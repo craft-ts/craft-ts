@@ -644,7 +644,6 @@ export interface ComponentMeta<
   Providers extends readonly ComponentProvider[] = readonly ComponentProvider[],
 > {
   readonly providers?: Providers;
-  readonly host?: Readonly<Record<string, unknown>>;
   /**
    * The contract this component answers once a host projects it into a slot.
    * Type-only: `projection<Contract>()` carries the contract, nothing else.

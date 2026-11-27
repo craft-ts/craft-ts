@@ -73,13 +73,11 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
       if (cell) yield* cell.recordAction();
     });
 
-    const sourceCount = yield* state('sourceCount', 0, ({ update }) => ({
+    const replaySource = yield* source$<void>('replaySource');
+    yield* state('sourceCount', 0, ({ update }) => ({
       increment: () => update((count) => count + 1),
+      incrementOnReplay: on$(replaySource, () => update((count) => count + 1)),
     }));
-    const replaySource = yield* source$<void>('source');
-    on$(replaySource, () => {
-      sourceCount.increment();
-    });
     yield* craftMethod('emitReplaySource', function* () {
       replaySource.emit();
     });

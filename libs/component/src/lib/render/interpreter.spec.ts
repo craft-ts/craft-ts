@@ -48,7 +48,6 @@ import {
   ɵINJECTOR_SCOPE,
 } from '../host-runtime';
 
-
 import { catchNode } from '../catch-node';
 import { deferNode } from '../defer-node';
 import { eventAction } from '../event-action';
@@ -232,27 +231,23 @@ describe('functional component interpreter', () => {
     destroy();
   });
 
-  it('updates reactive host props without rerunning the component template', async () => {
+  it('updates reactive root classes without rerunning the component template', async () => {
     const active = signal(false);
     const hostClass = vi.fn(() => ({ active: active() }));
-    const template = vi.fn(() => p('content'));
-    const component = craftComponent(
-      'granularHostBindings',
-      { host: { class: hostClass } },
-      template,
-    );
+    const template = vi.fn(() => p({ class: hostClass }, 'content'));
+    const component = craftComponent('granularHostBindings', {}, template);
     const {
       nativeElement: element,
       flush,
       destroy,
     } = await renderCraftComponent(component);
-    expect(hostClass).toHaveBeenCalledTimes(2);
+    expect(hostClass).toHaveBeenCalledTimes(1);
 
     active.set(true);
     await flush();
 
-    expect(element.classList.contains('active')).toBe(true);
-    expect(hostClass).toHaveBeenCalledTimes(4);
+    expect(element.querySelector('p')?.classList.contains('active')).toBe(true);
+    expect(hostClass).toHaveBeenCalledTimes(2);
     expect(template).toHaveBeenCalledTimes(1);
     destroy();
   });
@@ -603,11 +598,10 @@ describe('functional component interpreter', () => {
       'counter',
       {
         providers: [provideCounterView()],
-        host: { 'data-kind': 'counter' },
       },
       function* () {
         const { count } = yield* CounterView();
-        return div({ class: ['counter', 'active'] }, [
+        return div({ class: ['counter', 'active'], 'data-kind': 'counter' }, [
           p({ class: { value: true } }, `Count: ${count()}`),
           button({ click: () => count.update((value) => value + 1) }, '+'),
         ]);
@@ -619,7 +613,9 @@ describe('functional component interpreter', () => {
       destroy,
     } = await renderCraftComponent(counter);
 
-    expect(element.getAttribute('data-kind')).toBe('counter');
+    expect(
+      element.querySelector('[data-kind]')?.getAttribute('data-kind'),
+    ).toBe('counter');
     expect(element.querySelector('.value')?.textContent).toBe('Count: 0');
 
     element.querySelector('button')?.click();
@@ -2032,12 +2028,10 @@ describe('functional component interpreter', () => {
 
     const editableStatusComponent = craftComponent(
       'editableStatusComponent',
-      {
-        host: { class: 'status-base' },
-      },
+      {},
       function* (inputs: { readonly status: Input<string> }) {
         const { status } = yield* EditableStatusView();
-        return span(function* () {
+        return span({ class: 'status-base' }, function* () {
           return yield* status();
         });
       },
@@ -2106,11 +2100,10 @@ describe('functional component interpreter', () => {
       'reactiveStatusComponent',
       {
         providers: [provideReactiveStatusView()],
-        host: { class: 'status-base' },
       },
       function* () {
         yield* ReactiveStatusView();
-        return span('ready');
+        return span({ class: 'status-base' }, 'ready');
       },
     ).pipe(onlyEditable);
     const { ReactiveDirectivePageView, provideReactiveDirectivePageView } =
@@ -2134,16 +2127,15 @@ describe('functional component interpreter', () => {
       flush,
       destroy,
     } = await renderCraftComponent(reactiveDirectivePage);
-    // The directive dressed the children first, so its class leads the
-    // component's own.
+    // The root class precedes the directive and caller classes.
     expect(element.querySelector('span')?.className).toBe(
-      'visible status-base caller-class',
+      'status-base visible caller-class',
     );
 
     canEdit.set(false);
     await flush();
     expect(element.querySelector('span')?.className).toBe(
-      'hidden status-base caller-class',
+      'status-base hidden caller-class',
     );
     destroy();
   });

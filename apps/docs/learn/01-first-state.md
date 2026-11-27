@@ -26,7 +26,7 @@ Three arguments, and each has one job:
 | Argument    | What it is                                                  |
 | ----------- | ----------------------------------------------------------- |
 | `'Tasks'`   | the component's name — used by the tooling and by host tags |
-| `{}`        | meta: providers, styles, host properties (empty for now)    |
+| `{}`        | meta: component configuration (empty for now)               |
 | `function*` | the component itself — it declares, then returns nodes      |
 
 One function, read top to bottom: what the component takes (`yield*`), then
@@ -53,12 +53,12 @@ UserCard({
 });
 ```
 
-| Contract | Craft |
-| --- | --- |
-| Input | an `Input<T>` member of the inputs object |
-| Output | an `Output<H>` member, called directly |
-| Component call | `UserCard({ user: u, onRemove: fn })` |
-| Missing required input | **compile error** |
+| Contract               | Craft                                     |
+| ---------------------- | ----------------------------------------- |
+| Input                  | an `Input<T>` member of the inputs object |
+| Output                 | an `Output<H>` member, called directly    |
+| Component call         | `UserCard({ user: u, onRemove: fn })`     |
+| Missing required input | **compile error**                         |
 
 Because it's a function call, there is no template-binding layer between caller
 and component: a wrong input name or type is a plain TypeScript error.
@@ -163,9 +163,9 @@ change detection to think about.
 Right now the state is read-only from the outside. Give it a writer:
 
 ```typescript
-const tasks = yield* state('tasks', [] as Task[], ({ set }) => ({ set }));
+const tasks = yield * state('tasks', [] as Task[], ({ set }) => ({ set }));
 
-yield* tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
+yield * tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
 ```
 
 That third argument is an **insertion** — the mechanism you'll use in every step

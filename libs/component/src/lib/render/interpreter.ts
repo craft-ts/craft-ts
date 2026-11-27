@@ -120,7 +120,6 @@ import {
 } from '../types';
 import {
   normalizeChildren,
-  mergeHostProps,
   type AppliedCraftNodeDirective,
   type CraftDirectiveNode,
   type CraftNode,
@@ -3001,7 +3000,8 @@ class FragmentRenderedNode implements RenderedNode {
       if (current === last) break;
       current = current.nextSibling;
     }
-    for (const node of nodes) insertBefore(this.context.renderer, parent, node, null);
+    for (const node of nodes)
+      insertBefore(this.context.renderer, parent, node, null);
   }
 
   moveBefore(before: NativeNode): void {
@@ -5668,9 +5668,7 @@ class ComponentRenderedNode implements RenderedNode {
             : renderTemplate();
           this.view.patchChildren(this.latestTemplate);
           if (this.hostBindings) {
-            this.hostBindings.patch(
-              mergeHostProps(definition.meta.host ?? {}, callSiteHostProps),
-            );
+            this.hostBindings.patch(callSiteHostProps);
           }
           context.exceptionBoundaryResolved?.();
         } catch (error) {
@@ -6105,10 +6103,7 @@ class ComponentRenderedNode implements RenderedNode {
       }),
     );
     const callSiteHostProps = this.hostPropsSource();
-    const hostProps = mergeHostProps(
-      definition.meta.host ?? {},
-      callSiteHostProps,
-    );
+    const hostProps = callSiteHostProps;
     return {
       children: executeTemplateTrace(
         renderContext.injector,
@@ -6170,10 +6165,7 @@ class ComponentRenderedNode implements RenderedNode {
     }
 
     this.view.updateContext(renderContext);
-    const hostProps = mergeHostProps(
-      definition.meta.host ?? {},
-      this.hostPropsSource(),
-    );
+    const hostProps = this.hostPropsSource();
     if (tagHandler) {
       try {
         executeCraftComponentFactory(
@@ -6285,10 +6277,7 @@ class ComponentRenderedNode implements RenderedNode {
     this.templateArgs = [context];
     const definition = this.component[CRAFT_COMPONENT];
     const callSiteHostProps = this.hostPropsSource();
-    const hostProps = mergeHostProps(
-      definition.meta.host ?? {},
-      callSiteHostProps,
-    );
+    const hostProps = callSiteHostProps;
     this.traceState.renderCount += 1;
     this.latestTemplate = executeTemplateTrace(
       this.environmentInjector ?? this.context.injector,
