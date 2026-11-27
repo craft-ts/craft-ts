@@ -41,7 +41,7 @@ export const Switch = craftComponent(
           class: buttonUi.root,
           'data-variant': 'secondary',
           'aria-checked': ControlRoomSwitchView.on.checked,
-          click: ControlRoomSwitchView['toggle'],
+          click: ControlRoomSwitchView.toggle,
         },
         [inputs.name, ': ', ControlRoomSwitchView.on.stateLabel],
       ),

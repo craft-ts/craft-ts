@@ -43,7 +43,7 @@ export const Disclosure = craftComponent(
           'data-variant': 'link',
           'data-testid': 'control-room-disclosure',
           'aria-expanded': ControlRoomDisclosureView.open.expanded,
-          click: ControlRoomDisclosureView['toggle'],
+          click: ControlRoomDisclosureView.toggle,
         },
         inputs.topic,
       ),

@@ -6,6 +6,7 @@ const craftPrimitiveNameMatch = require('./craft-primitive-name-match.cjs');
 const noCraftServiceReturn = require('./no-craft-service-return.cjs');
 const noDuplicateCraftServiceExposure = require('./no-duplicate-craft-service-exposure.cjs');
 const noMutableCraftServiceClosureState = require('./no-mutable-craft-service-closure-state.cjs');
+const noImplicitCraftState = require('./no-implicit-craft-state.cjs');
 const noReexposedCraftServiceUtility = require('./no-reexposed-craft-service-utility.cjs');
 const requireCraftServiceInputScope = require('./require-craft-service-input-scope.cjs');
 const preferDirectCraftServiceExposure = require('./prefer-direct-craft-service-exposure.cjs');
@@ -37,6 +38,7 @@ const requireCraftMethodForYieldableCallback = require('./require-craft-method-f
 const requireYieldableReactiveRead = require('./require-yieldable-reactive-read.cjs');
 const requireYieldableInsertionWrite = require('./require-yieldable-insertion-write.cjs');
 const preferDirectYieldableCallback = require('./prefer-direct-yieldable-callback.cjs');
+const preferDotNotationInEventBinding = require('./prefer-dot-notation-in-event-binding.cjs');
 const preferDirectYieldableDestructuring = require('./prefer-direct-yieldable-destructuring.cjs');
 const preferDeepYieldableForItem = require('./prefer-deep-yieldable-for-item.cjs');
 const noCraftUseInTemplate = require('./no-craft-use-in-template.cjs');
@@ -73,6 +75,7 @@ const preferCraftTemplateBlocks = require('./prefer-craft-template-blocks.cjs');
 const requireCraftComputedForDynamicTemplateLookup = require('./require-craft-computed-for-dynamic-template-lookup.cjs');
 const noImperativeCraftResourceTrigger = require('./no-imperative-craft-resource-trigger.cjs');
 const noImperativeCraftMethodActions = require('./no-imperative-craft-method-actions.cjs');
+const noImperativeStreamActions = require('./no-imperative-stream-actions.cjs');
 const noExternalStateTransition = require('./no-external-state-transition.cjs');
 const noImportedStateActions = require('./no-imported-state-actions.cjs');
 const noStateFacade = require('./no-state-facade.cjs');
@@ -123,6 +126,7 @@ const noServerFunctionOutsideResource = require('./no-server-function-outside-re
 const noInvalidInsertionPipe = require('./no-invalid-insertion-pipe.cjs');
 const noRedundantPrimitiveInsertion = require('./no-redundant-primitive-insertion.cjs');
 const noReusedPrimitiveMethod = require('./no-reused-primitive-method.cjs');
+const onOnlyInInsertions = require('./on-only-in-insertions.cjs');
 const preferCraftLongPress = require('./prefer-craft-long-press.cjs');
 const requireCraftReplayTrigger = require('./require-craft-replay-trigger.cjs');
 const preferCraftPointerGestures = require('./prefer-craft-pointer-gestures.cjs');
@@ -169,6 +173,7 @@ const plugin = {
     'no-craft-service-return': noCraftServiceReturn,
     'no-duplicate-craft-service-exposure': noDuplicateCraftServiceExposure,
     'no-mutable-craft-service-closure-state': noMutableCraftServiceClosureState,
+    'no-implicit-craft-state': noImplicitCraftState,
     'no-reexposed-craft-service-utility': noReexposedCraftServiceUtility,
     'require-craft-service-input-scope': requireCraftServiceInputScope,
     'prefer-direct-craft-service-exposure': preferDirectCraftServiceExposure,
@@ -203,6 +208,7 @@ const plugin = {
     'require-yieldable-reactive-read': requireYieldableReactiveRead,
     'require-yieldable-insertion-write': requireYieldableInsertionWrite,
     'prefer-direct-yieldable-callback': preferDirectYieldableCallback,
+    'prefer-dot-notation-in-event-binding': preferDotNotationInEventBinding,
     'prefer-direct-yieldable-destructuring': preferDirectYieldableDestructuring,
     'prefer-deep-yieldable-for-item': preferDeepYieldableForItem,
     'no-craft-use-in-template': noCraftUseInTemplate,
@@ -244,6 +250,7 @@ const plugin = {
       requireCraftComputedForDynamicTemplateLookup,
     'no-imperative-craft-resource-trigger': noImperativeCraftResourceTrigger,
     'no-imperative-craft-method-actions': noImperativeCraftMethodActions,
+    'no-imperative-stream-actions': noImperativeStreamActions,
     'no-external-state-transition': noExternalStateTransition,
     'no-imported-state-actions': noImportedStateActions,
     'no-state-facade': noStateFacade,
@@ -296,6 +303,7 @@ const plugin = {
     'no-invalid-insertion-pipe': noInvalidInsertionPipe,
     'no-redundant-primitive-insertion': noRedundantPrimitiveInsertion,
     'no-reused-primitive-method': noReusedPrimitiveMethod,
+    'on-only-in-insertions': onOnlyInInsertions,
     'prefer-craft-long-press': preferCraftLongPress,
     'require-craft-replay-trigger': requireCraftReplayTrigger,
     'prefer-craft-pointer-gestures': preferCraftPointerGestures,

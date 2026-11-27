@@ -13,7 +13,7 @@ import type {
   ComponentMeta,
 } from './types';
 import type { CraftNodeChildren } from './render/vnode';
-import { applyHostPropsToChildren, mergeHostProps } from './render/vnode';
+import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 
 const INVALID_YIELD =
@@ -44,8 +44,6 @@ export function executeCraftComponentFactory<Factory extends ComponentFactory>(
       ) as ResolveGeneratorResult<ReturnType<Factory>>,
   );
 }
-
-const NO_HOST_PROPS: Readonly<Record<string, unknown>> = Object.freeze({});
 
 const COMPONENT_FACTORY_MESSAGES = {
   invalidYieldErrorMessage: INVALID_YIELD,
@@ -123,9 +121,5 @@ export function renderCraftComponentTemplate(
   }
 
   const rendered = children as CraftNodeChildren;
-  const effectiveHostProps = mergeHostProps(
-    definition.meta.host ?? NO_HOST_PROPS,
-    hostProps ?? NO_HOST_PROPS,
-  );
-  return applyHostPropsToChildren(rendered, effectiveHostProps);
+  return applyHostPropsToChildren(rendered, hostProps);
 }

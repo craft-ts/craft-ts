@@ -159,6 +159,7 @@ describe('demo pages', () => {
     ['state-machine-list', 'demo:state-machine-list'],
     ['replay-methods', 'demo:replay-methods'],
     ['temporal-stream-replay', 'demo:temporal-stream-replay'],
+    ['counter', 'demo:counter'],
     ['state-machine', 'demo:state-machine'],
     ['state-machine-text', 'demo:state-machine-text'],
     ['login-form', 'demo:login-form'],

@@ -1,4 +1,36 @@
 const CORE_PACKAGE = '@craft-ts/core';
+const STREAM_PACKAGE = '@craft-ts/stream';
+
+const TEMPORAL_CORE_APIS = new Set(['craftSleep', 'withCraftTimeout']);
+const TEMPORAL_STREAM_APIS = new Set([
+  'interval',
+  'timer',
+  'debounce',
+  'throttle',
+  'audit',
+  'auditTime',
+  'delay',
+  'delayWhen',
+  'timeout',
+  'retry',
+  'repeat',
+  'bufferTime',
+  'sampleTime',
+  'timestamp',
+  'timeInterval',
+]);
+const DIRECT_TIMER_APIS = new Set([
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'setImmediate',
+  'clearImmediate',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+]);
 
 const IMPERATIVE_ACTIONS = new Map([
   ['call', 'query.call'],
@@ -28,7 +60,9 @@ module.exports = {
     schema: [],
     messages: {
       multiple:
-        'craftMethod composes multiple imperative actions ({{actions}}). Emit a source$ event and let the affected query react with insertReactOnMutation(...).',
+        'craftMethod composes multiple imperative actions ({{actions}}). Emit one source$ event and let each affected primitive react declaratively.',
+      temporal:
+        'Time-based work ({{api}}) is not allowed inside craftMethod. Use asyncProcess for a one-shot async operation, or a time-based @craft-ts/stream source/operator for timed or recurring work.',
       multipleStateWrites:
         'craftExpose method writes to multiple states ({{states}}) imperatively. Emit one source$ event and let each state react with on$().',
       repeatedStateWrite:
@@ -43,13 +77,32 @@ module.exports = {
     const craftMethodCalls = [];
     const craftExposeCalls = [];
     const functions = new Map();
+    const temporalApiNames = new Map();
+    const temporalNamespaceNames = new Set();
 
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== CORE_PACKAGE) return;
+        if (
+          node.source.value !== CORE_PACKAGE &&
+          node.source.value !== STREAM_PACKAGE
+        )
+          return;
 
         for (const specifier of node.specifiers) {
           if (specifier.type === 'ImportSpecifier') {
+            const importedName = getIdentifierName(specifier.imported);
+            const temporalApis =
+              node.source.value === CORE_PACKAGE
+                ? TEMPORAL_CORE_APIS
+                : TEMPORAL_STREAM_APIS;
+            if (temporalApis.has(importedName)) {
+              temporalApiNames.set(specifier.local.name, importedName);
+            }
+          }
+          if (specifier.type === 'ImportNamespaceSpecifier') {
+            temporalNamespaceNames.add(specifier.local.name);
+          }
+          if (specifier.type === 'ImportSpecifier' && node.source.value === CORE_PACKAGE) {
             const importedName = getIdentifierName(specifier.imported);
             if (importedName === 'craftMethod') {
               craftMethodNames.add(specifier.local.name);
@@ -90,18 +143,31 @@ module.exports = {
 
       'Program:exit'() {
         for (const node of craftMethodCalls) {
-          if (isInsideCraftService(node, craftServiceNames)) continue;
-
           const callback = [...node.arguments].reverse().find(isFunction);
           if (!callback) continue;
 
           const actions = [];
+          const temporalCalls = [];
           walk(callback.body, (child) => {
             if (child.type !== 'CallExpression') return;
 
             const action = getImperativeAction(child);
             if (action) actions.push({ node: child, action });
+            const temporalApi = getTemporalApi(
+              child,
+              temporalApiNames,
+              temporalNamespaceNames,
+            );
+            if (temporalApi) temporalCalls.push({ node: child, api: temporalApi });
           });
+
+          for (const temporalCall of temporalCalls) {
+            context.report({
+              node: temporalCall.node,
+              messageId: 'temporal',
+              data: { api: temporalCall.api },
+            });
+          }
 
           if (actions.length < 2) continue;
 
@@ -215,6 +281,29 @@ function getImperativeAction(node) {
       : undefined;
 
   return property ? IMPERATIVE_ACTIONS.get(property) : undefined;
+}
+
+function getTemporalApi(node, importedNames, namespaceNames) {
+  const callee = node.callee;
+  if (callee.type === 'Identifier') {
+    return importedNames.get(callee.name) ??
+      (DIRECT_TIMER_APIS.has(callee.name) ? callee.name : undefined);
+  }
+  if (
+    callee.type === 'MemberExpression' &&
+    callee.object.type === 'Identifier' &&
+    namespaceNames.has(callee.object.name)
+  ) {
+    const property = callee.computed
+      ? callee.property.type === 'Literal'
+        ? String(callee.property.value)
+        : undefined
+      : callee.property.type === 'Identifier'
+        ? callee.property.name
+        : undefined;
+    return property && TEMPORAL_STREAM_APIS.has(property) ? property : undefined;
+  }
+  return undefined;
 }
 
 function getStateWrite(node, sourceCode) {

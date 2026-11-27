@@ -368,6 +368,16 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: counter */
+  {
+    path: 'counter',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/primitives/counter/counter')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  },
+
   /* demo-route-end */ /* demo-route: state-machine */
   {
     path: 'state-machine',
@@ -549,6 +559,7 @@ type DemoRoutePath =
   | 'state-machine-list'
   | 'replay-methods'
   | 'temporal-stream-replay'
+  | 'counter'
   | 'craft-service/counter'
   | 'craft-service/register-for'
   | 'craft-service/user-detail'
@@ -904,6 +915,15 @@ type _CanRunTemporalStreamReplay = CanRun<
     (typeof import('./examples/primitives/temporal-stream-replay/temporal-stream-replay'))['default'],
     never,
     'path: "temporal-stream-replay"'
+  >
+>;
+/* demo-check-end */
+/* demo-check: counter */
+type _CanRunCounter = CanRun<
+  DemoRouteCheckedDI<
+    (typeof import('./examples/primitives/counter/counter'))['default'],
+    never,
+    'path: "counter"'
   >
 >;
 /* demo-check-end */

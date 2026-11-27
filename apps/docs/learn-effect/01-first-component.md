@@ -10,18 +10,24 @@ declares what it takes and returns typed hyperscript:
 import { craftComponent, div, h1, li, ul, forNode } from '@craft-ts/component';
 import { state } from '@craft-ts/core';
 
-type Task = { readonly id: string; readonly title: string; readonly done: boolean };
+type Task = {
+  readonly id: string;
+  readonly title: string;
+  readonly done: boolean;
+};
 
 export const Tasks = craftComponent(
   'Tasks', // name: stable component name used by tooling and the graph
-  {}, // meta: providers, styles and host configuration
+  {}, // meta: component configuration
   function* () {
-    const tasks = yield* state('tasks', [ // name: state identifier
+    const tasks = yield* state('tasks', [
+      // name: state identifier
       { id: '1', title: 'Learn Craft components', done: true },
       { id: '2', title: 'Add the first Effect program', done: false },
     ] satisfies Task[]); // initial value: the seeded task list
 
-    return [ // what the component renders
+    return [
+      // what the component renders
       h1('Tasks'),
       ul(
         forNode(
@@ -38,11 +44,11 @@ export const Tasks = craftComponent(
 There is no class, decorator, selector or separate HTML file. The template is
 typed hyperscript. A component has three responsibilities:
 
-| Argument | Responsibility |
-| --- | --- |
-| `'Tasks'` | stable name used by tooling and the graph |
-| `{}` | providers, styles and host configuration |
-| `function*` | yield the dependencies, return the nodes |
+| Argument    | Responsibility                            |
+| ----------- | ----------------------------------------- |
+| `'Tasks'`   | stable name used by tooling and the graph |
+| `{}`        | providers, styles and host configuration  |
+| `function*` | yield the dependencies, return the nodes  |
 
 `tasks` is a Craft reader. Yield it when a generator reads it; pass it directly
 to a template binding. The renderer tracks the exact binding that reads it.
