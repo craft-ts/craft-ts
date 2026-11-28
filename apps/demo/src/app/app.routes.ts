@@ -92,6 +92,15 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
       ).then((module) => module.viewTransitionsRoutes),
   },
 
+  /* demo-route-end */ /* demo-route: effect-ui */
+  {
+    path: 'effect-ui',
+    loadChildren: ({ withRetry }) =>
+      withRetry(import('./examples/effect-ui/effect-ui.routes')).then(
+        (module) => module.effectUiRoutes,
+      ),
+  },
+
   /* demo-route-end */ /* demo-route: i18n */
   {
     path: 'i18n',
@@ -544,6 +553,22 @@ type DemoRoutePath =
   | 'css-vars/forwarding'
   | 'css-vars/property'
   | 'mutation/:userId'
+  | 'effect-ui'
+  | 'effect-ui/counter'
+  | 'effect-ui/counters'
+  | 'effect-ui/composition'
+  | 'effect-ui/posts'
+  | 'effect-ui/cart'
+  | 'effect-ui/people'
+  | 'effect-ui/people/:personId'
+  | 'effect-ui/auth'
+  | 'effect-ui/auth/login'
+  | 'effect-ui/auth/dashboard'
+  | 'effect-ui/auth/settings'
+  | 'effect-ui/canvas-art'
+  | 'effect-ui/snake'
+  | 'effect-ui/file-preview'
+  | 'effect-ui/uploads'
   | 'list-with-pagination'
   | 'granular-mutation'
   | 'full-demo'
@@ -1054,6 +1079,14 @@ type _CanRunLazyLayoutMount = CanRun<
   ChildMountCheckedDI<
     (typeof import('./examples/craft/lazy-layout/lazy-layout.routes'))['lazyLayoutRoutes'],
     'craft/lazy-layout/:teamId'
+  >
+>;
+/* demo-check-end */
+/* demo-check: effect-ui-mount */
+type _CanRunEffectUiMount = CanRun<
+  ChildMountCheckedDI<
+    (typeof import('./examples/effect-ui/effect-ui.routes'))['effectUiRoutes'],
+    'effect-ui'
   >
 >;
 /* demo-check-end */

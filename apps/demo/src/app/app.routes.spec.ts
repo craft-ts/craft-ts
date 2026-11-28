@@ -173,6 +173,20 @@ describe('demo pages', () => {
     ['view-transitions', 'viewTransitions:'],
     ['view-transitions/aurora', 'viewTransitions::photoId'],
     ['slow-page', 'slowPage:'],
+    ['effect-ui', 'effectUi:'],
+    ['effect-ui/counter', 'effectUi:counter'],
+    ['effect-ui/counters', 'effectUi:counters'],
+    ['effect-ui/composition', 'effectUi:composition'],
+    ['effect-ui/posts', 'effectUi:posts'],
+    ['effect-ui/cart', 'effectUi:cart'],
+    ['effect-ui/uploads', 'effectUi:uploads'],
+    ['effect-ui/file-preview', 'effectUi:file-preview'],
+    ['effect-ui/snake', 'effectUi:snake'],
+    ['effect-ui/canvas-art', 'effectUi:canvas-art'],
+    ['effect-ui/auth', 'effectUi:auth'],
+    ['effect-ui/auth/login', 'effectUi:auth/login'],
+    ['effect-ui/people', 'effectUi:people'],
+    ['effect-ui/people/2', 'effectUi:people/:personId'],
   ])('opens /%s', async (url, route) => {
     expect((await open(url, route)).activated).toContain(route);
   });
