@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   beforeAll,
@@ -38,7 +39,7 @@ describe('method re-trigger (nonce)', () => {
       );
 
       // idle until the first call: loader must not run on creation
-      expect(craftUse(logout.status())).toBe('idle');
+      expect(statusOf(logout)).toBe('idle');
       expect(loader).toHaveBeenCalledTimes(0);
 
       logout.mutate(undefined as never);
@@ -108,7 +109,7 @@ describe('method re-trigger (nonce)', () => {
         }),
       );
 
-      expect(craftUse(q.status())).toBe('idle');
+      expect(statusOf(q)).toBe('idle');
       expect(loader).toHaveBeenCalledTimes(0);
 
       q.call(undefined as never);
@@ -131,7 +132,7 @@ describe('method re-trigger (nonce)', () => {
         }),
       );
 
-      expect(craftUse(p.status())).toBe('idle');
+      expect(statusOf(p)).toBe('idle');
       expect(loader).toHaveBeenCalledTimes(0);
 
       p.method(undefined as never);

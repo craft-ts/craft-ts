@@ -81,7 +81,7 @@ const GlobalQuery = craftComponent(
         StatusComponent({
           status: function* () {
             const { userQuery } = yield* GlobalQueryView();
-            return yield* userQuery.status();
+            return yield* userQuery.matchStatus({ loading: (status) => status, otherwise: (status) => status });
           },
         }),
         ifNode(

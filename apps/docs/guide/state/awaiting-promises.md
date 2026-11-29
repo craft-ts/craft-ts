@@ -25,7 +25,8 @@ are not iterable, so replace `yield* sdk.readUser(...)` or
 
 A rejected promise or a synchronous factory throw becomes the typed
 `CRAFT_PROMISE_REJECTED` exception, with the original error in `payload.cause`.
-The enclosing resource reports `status() === 'exception'`, and exposes the
+The enclosing resource lands in the `exception` status (the `exception` case
+of `matchStatus`), and exposes the
 failure through `exception()` and `exceptions().loader.CRAFT_PROMISE_REJECTED`.
 It does not require access to an internal technical `error` member.
 

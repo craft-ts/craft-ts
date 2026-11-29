@@ -20,28 +20,28 @@ import {
 
 type PublicMutation = {
   readonly kind: 'mutation';
-  readonly resourceParamsSrc: YieldableReactiveValue<any>;
-  readonly value?: YieldableReactiveValue<any>;
+  readonly resourceParamsSrc: YieldableReactiveValue<any, any, any>;
+  readonly value?: YieldableReactiveValue<any, any, any>;
   readonly mutate?: (...args: any[]) => unknown;
   readonly select?: (...args: any[]) => unknown;
 };
 
 type PublicMutationState<Mutation> = Mutation extends {
-  readonly value: YieldableReactiveValue<infer Value>;
+  readonly value: YieldableReactiveValue<infer Value, any, any>;
 }
   ? Exclude<Value, undefined>
   : Mutation extends {
         readonly select: (...args: any[]) => infer Selected;
       }
     ? NonNullable<Selected> extends {
-        readonly value: YieldableReactiveValue<infer Value>;
+        readonly value: YieldableReactiveValue<infer Value, any, any>;
       }
       ? Exclude<Value, undefined>
       : unknown
     : unknown;
 
 type PublicMutationParams<Mutation> = Mutation extends {
-  readonly resourceParamsSrc: YieldableReactiveValue<infer Params>;
+  readonly resourceParamsSrc: YieldableReactiveValue<infer Params, any, any>;
 }
   ? Exclude<Params, undefined>
   : unknown;

@@ -1,3 +1,8 @@
+import type {
+  CraftLoadingDischarge,
+  CraftLoadingObligation,
+  CraftStatusMatcher,
+} from './render/channels';
 import {
   assertInInjectionContext,
   computed,
@@ -211,9 +216,9 @@ export type AsyncProcessRef<
     [unknown] extends [GroupIdentifier]
       ? {
           readonly resource: CraftResourceRef<Value, Params>;
-          readonly value: Signal<Value | undefined>;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+          readonly matchStatus: CraftStatusMatcher<Name>;
+          readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
           hasValue(): boolean;
           /**
            * The settled read: never `undefined`, never a value while an
@@ -258,9 +263,9 @@ export type AsyncProcessRef<
            */
           select: (id: GroupIdentifier) =>
             | ({
-                readonly value: Signal<Value | undefined>;
-                readonly status: Signal<CraftResourceStatus>;
-                readonly isLoading: Signal<boolean>;
+                readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+                readonly matchStatus: CraftStatusMatcher<Name>;
+                readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
                 hasValue(): boolean;
                 readonly settledValue: CraftSettledSignal<
                   Exclude<Value, undefined>,
@@ -273,9 +278,9 @@ export type AsyncProcessRef<
               >)
             | undefined;
           selectOrCreate: (id: GroupIdentifier) => {
-            readonly value: Signal<Value | undefined>;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+            readonly matchStatus: CraftStatusMatcher<Name>;
+            readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
             hasValue(): boolean;
             readonly settledValue: CraftSettledSignal<
               Exclude<Value, undefined>,

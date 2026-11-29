@@ -38,12 +38,14 @@ export function* insertReloadOnFocus<
   ResourceParams,
   Exceptions extends ResourceExceptionConstraints,
   PreviousInsertionsOutputs,
+  PrimitiveName extends string = string,
 >(
   { reload }: InsertionParams<
     ResourceState,
     ResourceParams,
     Exceptions,
-    PreviousInsertionsOutputs
+    PreviousInsertionsOutputs,
+    PrimitiveName
   >,
 ): Generator<unknown, Record<never, never>, unknown> {
   const injector = inject(Injector);

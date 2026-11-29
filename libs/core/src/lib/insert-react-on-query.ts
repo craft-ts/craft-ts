@@ -25,7 +25,7 @@ export type ReactOnQueryContext<QueryValue, StateValue, Insertions> = {
  */
 export function insertReactOnQuery<QueryValue, StateValue, Insertions>(
   query: {
-    readonly value: YieldableReactiveValue<QueryValue | undefined>;
+    readonly value: YieldableReactiveValue<QueryValue | undefined, any, any>;
   },
   options: {
     readonly filter?: (

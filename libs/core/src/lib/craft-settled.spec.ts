@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { computed, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
@@ -179,7 +180,7 @@ describe('settledValue on query', () => {
       ]);
 
       currentId.set('second');
-      expect(craftUse(users.status())).toBe('loading');
+      expect(statusOf(users)).toBe('loading');
       // Stale-while-revalidate: a refetch must not blank a filled screen.
       expect(craftUse(users.settledValue())).toEqual([
         { id: 'first', name: 'Ada' },

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { statusOf } from './status-of.fixture';
 import { afterEach, expect, expectTypeOf, it, vi } from 'vitest';
 import {
   asyncProcess,
@@ -28,7 +29,7 @@ it('awaits an SDK in a query and continues with its typed result', async () => {
       }),
     ),
   );
-  await vi.waitFor(() => expect(craftUse(ref.status())).toBe('resolved'));
+  await vi.waitFor(() => expect(statusOf(ref)).toBe('resolved'));
   expect(craftUse(ref.value())).toBe(43);
   expect(sdk).toHaveBeenCalledTimes(1);
 });
@@ -77,7 +78,7 @@ it('exposes a rejected SDK promise through the typed exception channel', async (
       }),
     ),
   );
-  await vi.waitFor(() => expect(craftUse(ref.status())).toBe('exception'));
+  await vi.waitFor(() => expect(statusOf(ref)).toBe('exception'));
   expect(craftUse(ref.exception())).toMatchObject({
     _tag: CRAFT_PROMISE_REJECTED_CODE,
     payload: { cause },

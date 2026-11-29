@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from './host/craft-compat';
 import { craftSignal } from './host/craft-signal';
@@ -31,19 +32,19 @@ describe('query stream lifecycle', () => {
 
         params.set(undefined);
         first.set({ value: { label: 'stale' } });
-        expect(craftUse(live.status())).toBe('idle');
+        expect(statusOf(live)).toBe('idle');
         expect(craftUse(live.value())).toBeUndefined();
 
         params.set(2);
         await vi.runAllTimersAsync();
         first.set({ value: { label: 'still stale' } });
         second.set({ value: { label: 'updated' } });
-        expect(craftUse(live.status())).toBe('resolved');
+        expect(statusOf(live)).toBe('resolved');
         expect(craftUse(live.value())).toEqual({ label: 'updated' });
 
         injector.destroy();
         second.set({ value: { label: 'after destroy' } });
-        expect(craftUse(live.status())).toBe('idle');
+        expect(statusOf(live)).toBe('idle');
         expect(craftUse(live.value())).toBeUndefined();
       } finally {
         injector.destroy();
@@ -72,7 +73,7 @@ describe('query stream lifecycle', () => {
       resolve(updates);
       await vi.runAllTimersAsync();
       updates.set({ value: { label: 'later' } });
-      expect(craftUse(live.status())).toBe('idle');
+      expect(statusOf(live)).toBe('idle');
       expect(craftUse(live.value())).toBeUndefined();
     } finally {
       injector.destroy();

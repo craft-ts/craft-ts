@@ -115,7 +115,7 @@ const MutationDemoComponent = craftComponent(
         StatusComponent({
           status: function* () {
             const { userQuery } = yield* MutationDemoView();
-            return yield* userQuery.status();
+            return yield* userQuery.matchStatus({ loading: (status) => status, otherwise: (status) => status });
           },
         }),
         ifNode(
@@ -170,7 +170,7 @@ const MutationDemoComponent = craftComponent(
             StatusComponent({
               status: function* () {
                 const { updateUserName } = yield* MutationDemoView();
-                return yield* updateUserName.status();
+                return yield* updateUserName.matchStatus({ loading: (status) => status, otherwise: (status) => status });
               },
             }),
           ],

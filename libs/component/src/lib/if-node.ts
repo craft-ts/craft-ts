@@ -27,17 +27,19 @@ type ConditionDependencies<Condition> = Condition extends (
 /** Creates a conditionally rendered Craft template block. */
 export function ifNode<
   Name extends string,
+  C extends Condition<Name>,
   TrueBranch extends () => CraftNodeChildren,
   FalseBranch extends (() => CraftNodeChildren) | undefined = undefined,
 >(
-  condition: Condition<Name>,
+  condition: C & Condition<Name>,
   whenTrue: TrueBranch,
   whenFalse?: FalseBranch,
 ): IfNode<
   Name,
   BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>,
   ReturnType<TrueBranch>,
-  FalseBranch extends (...args: any[]) => infer False ? False : never
+  FalseBranch extends (...args: any[]) => infer False ? False : never,
+  C
 >;
 
 export function ifNode<
@@ -55,7 +57,8 @@ export function ifNode<
   ConditionDependencies<ConditionFactory> &
     (BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>),
   ReturnType<TrueBranch>,
-  FalseBranch extends (...args: any[]) => infer False ? False : never
+  FalseBranch extends (...args: any[]) => infer False ? False : never,
+  ConditionFactory
 >;
 
 export function ifNode(

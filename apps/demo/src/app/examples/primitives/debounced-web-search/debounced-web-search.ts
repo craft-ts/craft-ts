@@ -176,13 +176,14 @@ export const { DebouncedWebSearchView } = craftService(
           return { term: params };
         },
       },
-      ({ resource }) => ({
-        isDebouncing: computed(() => craftUse(resource.isLoading())),
-        statusValue: computed(() => {
-          const status = rawReactiveFacade(resource).status();
-          return status === 'error' ? 'exception' : status;
-        }),
-      }),
+      function* ({ resource }) {
+        return {
+          isDebouncing: computed(() => craftUse(resource.isLoading())),
+          statusValue: yield* craftComputed('statusValue', function* () {
+            return yield* resource.matchStatus({ loading: (status) => status, otherwise: (status) => status });
+          }),
+        };
+      },
     );
 
     // query owns the server state. It only sees values emitted after the
@@ -284,7 +285,9 @@ const DebouncedWebSearch = craftComponent('DebouncedWebSearch', {}, () =>
       span([
         'HTTP query: ',
         StatusComponent({
-          status: DebouncedWebSearchView.searchQuery.status,
+          status: function* () {
+            return yield* DebouncedWebSearchView.searchQuery.matchStatus({ loading: (status) => status, otherwise: (status) => status });
+          },
         }),
       ]),
     ]),

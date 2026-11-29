@@ -1,3 +1,8 @@
+import type {
+  CraftLoadingDischarge,
+  CraftLoadingObligation,
+  CraftStatusMatcher,
+} from './render/channels';
 import {
   assertInInjectionContext,
   batch,
@@ -593,9 +598,9 @@ export type ResourceLikeMutationRef<
           >,
           'reload'
         >;
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+        readonly matchStatus: CraftStatusMatcher<Name>;
+        readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
         hasValue(): boolean;
         /**
          * The settled read: never `undefined`, never a value while an exception
@@ -656,9 +661,9 @@ export type ResourceByIdLikeMutationRef<
    */
   select: (id: GroupIdentifier) =>
     | ({
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+        readonly matchStatus: CraftStatusMatcher<Name>;
+        readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
         hasValue(): boolean;
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
@@ -672,9 +677,9 @@ export type ResourceByIdLikeMutationRef<
    * not exist yet.
    */
   selectOrCreate: (id: GroupIdentifier) => {
-    readonly value: Signal<Value | undefined>;
-    readonly status: Signal<CraftResourceStatus>;
-    readonly isLoading: Signal<boolean>;
+    readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+    readonly matchStatus: CraftStatusMatcher<Name>;
+    readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
     hasValue(): boolean;
     readonly settledValue: CraftSettledSignal<
       Exclude<Value, undefined>,

@@ -98,7 +98,11 @@ const FullDemo = craftComponent(
   () => div({ class: example.card }, [
         heading({ class: example.title }, [
           'Full primitives demo ',
-          StatusComponent({ status: FullDemoView.todos.status }),
+          StatusComponent({
+            status: function* () {
+              return yield* FullDemoView.todos.matchStatus({ loading: (status) => status, otherwise: (status) => status });
+            },
+          }),
         ]),
         p(
           { class: example.text, 'data-exampleText': 'muted' },

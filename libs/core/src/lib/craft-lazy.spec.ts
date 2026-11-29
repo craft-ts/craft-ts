@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { statusOf } from './status-of.fixture';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   afterEach,
@@ -112,10 +113,10 @@ describe('craftLazy (inside an asyncProcess)', () => {
       );
 
       ref.method('go');
-      expect(craftUse(ref.status())).toBe('loading');
+      expect(statusOf(ref)).toBe('loading');
       await vi.runAllTimersAsync();
 
-      expect(craftUse(ref.status())).toBe('resolved');
+      expect(statusOf(ref)).toBe('resolved');
       expect(craftUse(ref.value())).toBe(moduleValue);
       expect(craftUse(ref.hasException())).toBe(false);
     });
@@ -144,7 +145,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
 
       // Initial attempt + one retry.
       expect(load).toHaveBeenCalledTimes(2);
-      expect(craftUse(ref.status())).toBe('exception');
+      expect(statusOf(ref)).toBe('exception');
       expect(craftUse(ref.hasException())).toBe(true);
       expect(craftUse(ref.exception())?._tag).toBe(CRAFT_LAZY_LOAD_ERROR_CODE);
       expect(
@@ -183,7 +184,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
 
       // Initial attempt (fails), then two retries — the second succeeds.
       expect(calls).toBe(3);
-      expect(craftUse(ref.status())).toBe('resolved');
+      expect(statusOf(ref)).toBe('resolved');
       expect(craftUse(ref.value())).toEqual({ ok: true });
     });
   });
@@ -213,7 +214,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
       await vi.runAllTimersAsync();
 
       // The lazy-load failure was caught: the resource resolves to the fallback.
-      expect(craftUse(ref.status())).toBe('resolved');
+      expect(statusOf(ref)).toBe('resolved');
       expect(craftUse(ref.value())).toEqual({ ok: false });
       expect(craftUse(ref.hasException())).toBe(false);
     });

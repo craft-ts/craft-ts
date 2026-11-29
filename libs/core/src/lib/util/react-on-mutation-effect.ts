@@ -1,3 +1,4 @@
+import { ɵreadCraftStatus } from '../craft-settled';
 import {
   ResourceRef,
   Injector,
@@ -118,7 +119,7 @@ export function reactOnMutationEffect<
   if (mutationTargeted.type === 'resourceLike') {
     const mutationResource = mutationTargeted;
     return effect(() => {
-      const mutationStatus = mutationResource.status();
+      const mutationStatus = ɵreadCraftStatus(mutationResource);
       const mutationParamsSrc = mutationTargeted.resourceParamsSrc;
       // use to track the value of the mutation
       const _mutationValueChanged = mutationResource.hasValue()

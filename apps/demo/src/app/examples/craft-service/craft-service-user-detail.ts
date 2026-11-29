@@ -2,7 +2,6 @@ import {
   craftComponent,
   div,
   h,
-  ifNode,
   option,
   p,
   select,
@@ -80,10 +79,8 @@ export const { CraftServiceUserDetailView, provideCraftServiceUserDetailView } =
         selectUser: (value: string) => set(value),
       }));
       const { user } = yield* craftPrivate(User({ userId }));
-      yield* craftComputed('hasValue', () => user.hasValue());
-      yield* craftComputed('hasException', function* () {
-        return yield* user.hasException();
-      });
+      // Exposed so the template says what each status shows.
+      yield* craftExpose('user', user);
       yield* craftComputed('userIdValue', function* () {
         return (yield* user.value())?.id ?? '';
       });
@@ -121,13 +118,18 @@ const CraftServiceUserDetailComponent = craftComponent(
         ),
       ]),
       div({ class: example.box, 'data-testid': 'user-card' }, [
-        ifNode(
-          'hasValue',
-          function* () {
-            const { hasValue } = yield* CraftServiceUserDetailView();
-            return yield* hasValue();
-          },
-          () =>
+        CraftServiceUserDetailView.user.matchStatus({
+          loading: () =>
+            p(
+              { class: example.text, 'data-exampleText': 'muted' },
+              'Loading user…',
+            ),
+          exception: () =>
+            p(
+              { class: example.text, 'data-exampleText': 'error' },
+              'Failed to load user.',
+            ),
+          otherwise: () =>
             h('dl', { class: example.definitions }, [
               h('dt', { class: example.term }, 'ID'),
               h('dd', { class: example.definition }, CraftServiceUserDetailView.userIdValue),
@@ -136,22 +138,7 @@ const CraftServiceUserDetailComponent = craftComponent(
               h('dt', { class: example.term }, 'Email'),
               h('dd', { class: example.definition }, CraftServiceUserDetailView.userEmail),
             ]),
-          () =>
-            ifNode(
-              'hasException',
-              CraftServiceUserDetailView.hasException,
-              () =>
-                p(
-                  { class: example.text, 'data-exampleText': 'error' },
-                  'Failed to load user.',
-                ),
-              () =>
-                p(
-                  { class: example.text, 'data-exampleText': 'muted' },
-                  'Loading user…',
-                ),
-            ),
-        ),
+        }),
       ]),
     ]),
 );

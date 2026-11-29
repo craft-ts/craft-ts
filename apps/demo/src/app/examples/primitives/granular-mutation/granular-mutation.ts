@@ -152,13 +152,14 @@ const GranularMutation = craftComponent(
                                   // Read through the row's own mutation entry,
                                   // as the status badge below does: the entry's
                                   // status is the reactive reader it exposes.
-                                  return (
-                                    (yield* (
-                                      yield* GranularMutationView.updateUserName.selectOrCreate(
-                                        (yield* user()).id,
-                                      )
-                                    ).status()) === 'loading'
-                                  );
+                                  return yield* (
+                                    yield* GranularMutationView.updateUserName.selectOrCreate(
+                                      (yield* user()).id,
+                                    )
+                                  ).matchStatus({
+                                    loading: () => true,
+                                    otherwise: () => false,
+                                  });
                                 },
                                 *click() {
                                   yield* GranularMutationView.updateUserName.mutate(yield* user());
@@ -172,7 +173,7 @@ const GranularMutation = craftComponent(
                                       yield* GranularMutationView.updateUserName.selectOrCreate(
                                         (yield* user()).id,
                                       )
-                                    ).status();
+                                    ).matchStatus({ loading: (status) => status, otherwise: (status) => status });
                                   },
                                 }),
                               ],

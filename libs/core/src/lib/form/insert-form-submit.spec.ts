@@ -1,3 +1,4 @@
+import { statusOf } from '../status-of.fixture';
 import {
   signal,
 } from '../host/craft-compat';
@@ -630,7 +631,7 @@ describe('insertFormSubmit — parallel forms', () => {
         await vi.advanceTimersByTimeAsync(10);
 
         expect(submitted).toEqual(['hello']);
-        expect(craftUse(add.status())).toBe('resolved');
+        expect(statusOf(add)).toBe('resolved');
         expect(craftUse(view.titleForm.form.submitting())).toBe(false);
       });
     });

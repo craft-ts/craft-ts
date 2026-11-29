@@ -1,9 +1,9 @@
+import { statusOf } from './status-of.fixture';
 import {
   Signal,
   signal,
   WritableSignal,
 } from './host/craft-compat';
-import { CraftResourceStatus } from './util/craft-resource-status';
 import { afterRecomputation } from './after-recomputation';
 import { signalSource } from './signal-source';
 import { ReadonlySource } from './util/source.type';
@@ -31,12 +31,21 @@ import { craftUse } from './craft-use';
 import type {
   YieldableReactiveProperties,
   YieldableReactiveSignal,
-  YieldableReactiveValue,
 } from './reactive-read';
 import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import type {
+  CraftLoadingDischarge,
+  CraftLoadingObligation,
+} from './render/channels';
+
+/** The shape of a named source's `value` / `isLoading`: the loading brand is part of it. */
+type LoadingValue<Name extends string, Value> = Signal<Value> &
+  CraftLoadingObligation<Name>;
+type LoadingFlag<Name extends string> = Signal<boolean> &
+  CraftLoadingDischarge<Name>;
 
 
 const runInInjectionContext = <T>(fn: () => T): T =>
@@ -88,14 +97,14 @@ describe('mutation', () => {
         }),
       );
 
-      expect(craftUse(mutationInstance.status())).toBe('idle');
+      expect(statusOf(mutationInstance)).toBe('idle');
       mutationInstance.mutate({
         searchChange: 'test',
         timeToWait: 1000,
       });
-      expect(craftUse(mutationInstance.status())).toBe('loading');
+      expect(statusOf(mutationInstance)).toBe('loading');
       await vi.runAllTimersAsync();
-      expect(craftUse(mutationInstance.status())).toBe('resolved');
+      expect(statusOf(mutationInstance)).toBe('resolved');
       expect(craftUse(mutationInstance.value())).toEqual({
         searchChange: 'test',
       });
@@ -130,7 +139,7 @@ describe('mutation', () => {
         }),
       );
 
-      expect(craftUse(myMutation.status())).toBe('idle');
+      expect(statusOf(myMutation)).toBe('idle');
       expectTypeOf(myMutation.source).toEqualTypeOf<
         YieldableReactiveSignal<
           ReadonlySource<
@@ -148,9 +157,9 @@ describe('mutation', () => {
         timeToWait: 1000,
       });
       await vi.advanceTimersByTimeAsync(100);
-      expect(craftUse(myMutation.status())).toBe('loading');
+      expect(statusOf(myMutation)).toBe('loading');
       await vi.runAllTimersAsync();
-      expect(craftUse(myMutation.status())).toBe('resolved');
+      expect(statusOf(myMutation)).toBe('resolved');
       expect(craftUse(myMutation.value())).toEqual({ searchChange: 'test' });
     });
   });
@@ -173,7 +182,7 @@ describe('mutation', () => {
       expect(craftUse(mutationRef.value())).toEqual({ value: 'first' });
 
       mutationRef.mutate('second');
-      expect(craftUse(mutationRef.status())).toBe('loading');
+      expect(statusOf(mutationRef)).toBe('loading');
       expect(craftUse(mutationRef.value())).toEqual({ value: 'first' });
 
       await vi.runAllTimersAsync();
@@ -195,12 +204,12 @@ describe('mutation', () => {
         }),
       );
 
-      expect(craftUse(mutationInstance.status())).toBe('idle');
+      expect(statusOf(mutationInstance)).toBe('idle');
       mutationInstance.mutate(true);
-      expect(craftUse(mutationInstance.status())).toBe('loading');
+      expect(statusOf(mutationInstance)).toBe('loading');
       await vi.runAllTimersAsync();
       // A thrown (technical) error surfaces as the craft `'exception'` status.
-      expect(craftUse(mutationInstance.status())).toBe('exception');
+      expect(statusOf(mutationInstance)).toBe('exception');
       expect(mutationInstance.hasValue()).toBe(false);
 
       // value should return undefined without throwing
@@ -390,14 +399,13 @@ describe('mutation types without identifier', () => {
         YieldableReactiveProperties<{
           searchChange: {
             '~InternalType': 'Used to avoid TS type erasure';
-            readonly value: Signal<
+            readonly value: LoadingValue<'searchChange',
               | {
                   searchChange: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'searchChange'>;
             hasValue: () => boolean;
             readonly resourceParamsSrc: WritableSignal<
               NoInfer<{
@@ -410,14 +418,13 @@ describe('mutation types without identifier', () => {
           };
           filterChange: {
             '~InternalType': 'Used to avoid TS type erasure';
-            readonly value: Signal<
+            readonly value: LoadingValue<'filterChange',
               | {
                   filter: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'filterChange'>;
             hasValue: () => boolean;
             readonly resourceParamsSrc: WritableSignal<
               NoInfer<{
@@ -511,14 +518,13 @@ describe('mutation types without identifier', () => {
         YieldableReactiveProperties<{
           searchChange: {
             '~InternalType': 'Used to avoid TS type erasure';
-            readonly value: Signal<
+            readonly value: LoadingValue<'searchChange',
               | {
                   searchChangeText: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'searchChange'>;
             hasValue: () => boolean;
             readonly resourceParamsSrc: WritableSignal<
               NoInfer<
@@ -536,14 +542,13 @@ describe('mutation types without identifier', () => {
           };
           filterChange: {
             '~InternalType': 'Used to avoid TS type erasure';
-            readonly value: Signal<
+            readonly value: LoadingValue<'filterChange',
               | {
                   filter: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'filterChange'>;
             hasValue: () => boolean;
             readonly resourceParamsSrc: WritableSignal<
               NoInfer<{
@@ -670,7 +675,7 @@ describe('mutation types with identifier', () => {
 
       const selected = mutationRef.selectOrCreate('missing');
       expect(selected).toBeDefined();
-      expect(craftUse(selected.status())).toBe('idle');
+      expect(statusOf(selected)).toBe('idle');
       expect(mutationRef.select('missing')).toBeDefined();
     });
   });
@@ -758,7 +763,6 @@ describe('mutation types with identifier', () => {
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
             readonly isLoading: Signal<boolean>;
             hasValue(): boolean;
           }
@@ -772,14 +776,13 @@ describe('mutation types with identifier', () => {
       expectTypeOf<typeof filter>().toMatchTypeOf<
         YieldableReactiveProperties<{
           '~InternalType': 'Used to avoid TS type erasure';
-          readonly value: Signal<
+          readonly value: LoadingValue<'filterChange',
             | {
                 filter: string;
               }
             | undefined
           >;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly isLoading: LoadingFlag<'filterChange'>;
           hasValue: () => boolean;
           readonly resourceParamsSrc: WritableSignal<
             NoInfer<{
@@ -877,7 +880,6 @@ describe('mutation types with identifier', () => {
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
             readonly isLoading: Signal<boolean>;
             hasValue(): boolean;
           }
@@ -888,14 +890,13 @@ describe('mutation types with identifier', () => {
       expectTypeOf<typeof filter>().toMatchTypeOf<
         YieldableReactiveProperties<{
           '~InternalType': 'Used to avoid TS type erasure';
-          readonly value: Signal<
+          readonly value: LoadingValue<'filterChange',
             | {
                 filter: string;
               }
             | undefined
           >;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly isLoading: LoadingFlag<'filterChange'>;
           hasValue: () => boolean;
           readonly resourceParamsSrc: WritableSignal<
             NoInfer<{
@@ -943,7 +944,6 @@ describe('mutation types with identifier', () => {
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
             readonly isLoading: Signal<boolean>;
             hasValue(): boolean;
           }
@@ -1655,9 +1655,7 @@ describe('mutation — providers', () => {
           },
         }),
       );
-      expectTypeOf(withNull.value).toMatchTypeOf<
-        YieldableReactiveValue<null | undefined>
-      >();
+      expectTypeOf(craftUse(withNull.value())).toEqualTypeOf<null | undefined>();
 
       const withString = craftUse(
         mutation('withString', {
@@ -1667,9 +1665,7 @@ describe('mutation — providers', () => {
           },
         }),
       );
-      expectTypeOf(withString.value).toMatchTypeOf<
-        YieldableReactiveValue<string | undefined>
-      >();
+      expectTypeOf(craftUse(withString.value())).toEqualTypeOf<string | undefined>();
     });
   });
 });

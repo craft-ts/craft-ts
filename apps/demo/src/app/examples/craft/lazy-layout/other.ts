@@ -67,7 +67,7 @@ export const OtherComponent = craftComponent(
       p(OtherView.other.getValue),
       p(function* () {
         const { users } = yield* OtherView();
-        return `Query status: ${yield* users.query.status()}`;
+        return `Query status: ${yield* users.query.matchStatus({ loading: (status) => status, otherwise: (status) => status })}`;
       }),
     ]),
 );

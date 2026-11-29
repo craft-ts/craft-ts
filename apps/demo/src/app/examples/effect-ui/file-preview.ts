@@ -127,17 +127,22 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
 
       yield* craftComputed('phase', function* () {
         const name = yield* chosenName();
-        const status = yield* preview.status();
-        const read = yield* preview.value();
-        if (status === 'loading') return phaseOf.reading(name);
-        if (read !== undefined && status === 'resolved') {
-          return read.readable
-            ? phaseOf.read(name, read.lines, read.head)
-            : phaseOf.failed(name);
-        }
-        return (yield* wasCancelled())
-          ? phaseOf.cancelled(name)
-          : phaseOf.noFile();
+        const settledPhase = function* () {
+          return (yield* wasCancelled())
+            ? phaseOf.cancelled(name)
+            : phaseOf.noFile();
+        };
+        return yield* preview.matchStatus({
+          loading: () => phaseOf.reading(name),
+          resolved: function* () {
+            const read = yield* preview.value();
+            if (read === undefined) return yield* settledPhase();
+            return read.readable
+              ? phaseOf.read(name, read.lines, read.head)
+              : phaseOf.failed(name);
+          },
+          otherwise: settledPhase,
+        });
       });
     },
   );

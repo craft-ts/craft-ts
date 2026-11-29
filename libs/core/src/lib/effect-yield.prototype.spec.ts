@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 // ---------------------------------------------------------------------------
 // ɵ WAVE-0 EFFECT PROTOTYPE — THROWAWAY (plan task 0.1).
 //
@@ -133,7 +134,7 @@ describe('wave-0 prototype: yield* Effect in the craft pump', () => {
 
         await vi.runAllTimersAsync();
 
-        expect(craftUse(queryRef.status())).toBe('exception');
+        expect(statusOf(queryRef)).toBe('exception');
         expect(craftUse(queryRef.hasException())).toBe(true);
 
         // FINDING (0.1-b) — the runtime is right, the types are not. `E` does
@@ -167,7 +168,7 @@ describe('wave-0 prototype: yield* Effect in the craft pump', () => {
 
         await vi.runAllTimersAsync();
 
-        expect(craftUse(queryRef.status())).toBe('resolved');
+        expect(statusOf(queryRef)).toBe('resolved');
         expect(craftUse(queryRef.value())).toEqual({ id: 'u-7' });
         expect(craftUse(queryRef.exception())).toBeUndefined();
       });

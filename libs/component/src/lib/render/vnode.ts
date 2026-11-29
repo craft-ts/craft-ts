@@ -2,6 +2,9 @@ import type {
   AnyCraftException,
   CraftChannels,
   CraftChannelsCarrier,
+  CraftChannelSetFromYielded,
+  CraftLoadingDischargeChannels,
+  CraftStatusMatch,
   CRAFT_CHANNELS,
   EmptyChannels,
   MergeChannelUnion,
@@ -198,7 +201,10 @@ type CraftNodeChildrenDependenciesOf<Value> =
       : Value extends readonly (infer Child)[]
         ? CraftNodeChildrenDependenciesOf<Child>
         : Value extends object
-          ? Value extends Generator<infer Yielded, any, any>
+          ? Value extends CraftStatusMatch<infer Output, any, any>
+            ? CraftNodeChildrenDependenciesOf<Output> &
+                ServiceHelperDependencyMapOf<Value>
+            : Value extends Generator<infer Yielded, any, any>
             ? ServiceDependencyMapFromYielded<Yielded>
             : typeof CRAFT_NODE_DEPS extends keyof Value
               ? Value extends CraftNodeDepsCarrier<
@@ -285,11 +291,39 @@ type CraftNodeRawChannelsOf<
  * obligation in the tree through `Exclude`. Same guard the deps carrier uses.
  */
 type DeclaredChannelsOf<Value> = Value extends object
-  ? typeof CRAFT_CHANNELS extends keyof Value
+  ? Value extends CraftStatusMatch<infer Output, infer Source, any>
+    ? // `source.matchStatus(...)`: what its handlers render, plus the
+      // discharge of `source`'s loading (its `loading` case is mandatory).
+      | CraftNodeRawChannelsOf<Output>
+      | (string extends Source ? never : CraftLoadingDischargeChannels<Source>)
+    : Value extends Generator<infer Yielded, any, any>
+      ? // A generator prop handed to a child component (`status: function* …`)
+        // is code of the caller: what it reads counts here.
+        CraftChannelSetFromYielded<Yielded>
+    : typeof CRAFT_CHANNELS extends keyof Value
     ? Value extends CraftChannelsCarrier<infer Channels extends CraftChannels>
       ? Channels
       : never
-    : never
+    : // EXPERIMENT — a bound generator (inline `function* () { … }`, or the
+      // projected form of a computed) carries channels on its yields.
+      | CraftChannelSetFromYielded<ChildBindingYielded<Value>>
+      // A `Service.member` shortcut resolves to the member itself: its
+      // channels ride on what the generator returns.
+      | ReturnedMemberChannelsOf<Value>
+  : never;
+
+type ReturnedMemberChannelsOf<Value> = Value extends (
+  ...args: any[]
+) => Generator<any, infer Member, any>
+  ? IsAny<Member> extends true
+    ? never
+    : Member extends object
+      ? typeof CRAFT_CHANNELS extends keyof Member
+        ? Member extends CraftChannelsCarrier<infer Channels extends CraftChannels>
+          ? Channels
+          : never
+        : never
+      : never
   : never;
 
 /** The single channel set a children list hands its parent. */
@@ -910,9 +944,12 @@ export interface MatchNode<
     | undefined,
   Children extends CraftNodeChildren = CraftNodeChildren,
   HandledExceptions extends string = string,
+  // EXPERIMENT — a channel the match itself answers (a status match that must
+  // handle `loading` discharges that source's loading obligation).
+  OwnChannels = never,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftNodeHandledExceptionsCarrier<HandledExceptions>,
-    CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
+    CraftChannelsCarrier<CraftNodeChildrenChannels<Children | OwnChannels>>,
     CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Children>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Children>
@@ -989,13 +1026,16 @@ export interface IfNode<
   Dependencies extends object = {},
   TrueChildren extends CraftNodeChildren = CraftNodeChildren,
   FalseChildren extends CraftNodeChildren = CraftNodeChildren,
+  // EXPERIMENT — the condition is read by the template too: a channel it
+  // carries (a loading discharge on `isLoading`) joins the branches'.
+  ConditionValue = never,
 > extends CraftNodeDepsCarrier<Dependencies>,
     // A union, not a product: what the two branches demand is the sum of what
     // each demands, and a discharge in either branch is not a discharge for
     // the other. Task 16 tags the branches so the *variant* contract can tell
     // them apart; the demands themselves merge here.
     CraftChannelsCarrier<
-      CraftNodeChildrenChannels<TrueChildren | FalseChildren>
+      CraftNodeChildrenChannels<TrueChildren | FalseChildren | ConditionValue>
     >,
     CraftNodePendingCarrier<
       | CraftNodeChildrenPendingSources<TrueChildren>

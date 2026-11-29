@@ -79,14 +79,23 @@ the machine. Register `afterRecomputation(...)` in the destination step and
 pass the value to `transit(...)`:
 
 ```typescript
+// In the machine context: a derived value, read through matchStatus.
+saveSettled: yield* craftComputed('saveSettled', function* () {
+  return yield* saveProfile.matchStatus({
+    loading: () => false,
+    resolved: () => true,
+    otherwise: () => false,
+  });
+}),
+
 reading: transitionStep(function* () {
-  yield* afterRecomputation(context.saveProfile.status, function* (status) {
-    if (status === 'resolved') yield* transit(status);
+  yield* afterRecomputation(context.saveSettled, function* (settled) {
+    if (settled) yield* transit();
   });
 }),
 ```
 
-Here `transit(status)` attempts to enter `reading`, because that is the step
+Here `transit()` attempts to enter `reading`, because that is the step
 that declares the callback. Add a `transitionGuard(({ from, event }) => ... )`
 when only particular source steps or values may enter it. Do not forward a
 derived value through a second `source$` and an insertion method that switches

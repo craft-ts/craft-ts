@@ -76,14 +76,56 @@ result carries the full async state:
 ```typescript
 userQuery.value(); // User | undefined — never throws
 userQuery.isLoading(); // boolean
-userQuery.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
 userQuery.exception(); // craftException | undefined
+userQuery.matchStatus({
+  loading: () => 'Loading…',
+  otherwise: (status) => status, // 'idle' | 'reloading' | 'resolved' | 'local' | 'exception'
+});
 ```
 
 ::: tip
 `value()` is safe to read in templates and computed signals: it returns
 `undefined` when the query has no resolved value.
 :::
+
+## Saying what loading shows
+
+A query, mutation or asyncProcess has no `status()` to read. Its status is
+read through `matchStatus`, which makes you write the `loading` case:
+
+```typescript
+users.matchStatus({
+  loading: () => p('Loading…'),
+  otherwise: () => span(firstName),
+});
+```
+
+- `loading` and `otherwise` are required. The other statuses (`idle`,
+  `reloading`, `resolved`, `local`, `exception`) are optional and fall to
+  `otherwise` when left out. A key that is not a status is a compile error.
+- Each case receives the status, so `otherwise: (status) => status` renders it
+  as is.
+- In a template it is a node. From a service shortcut it works the same way:
+  `UsersView.users.matchStatus({ ... })`.
+- In a `craftComputed` or an insertion, drive it with `yield*`. A case may be a
+  generator:
+
+```typescript
+const label = yield* craftComputed('label', function* () {
+  return yield* users.matchStatus({
+    loading: () => 'Loading…',
+    otherwise: function* () {
+      return (yield* users.value())?.name ?? '';
+    },
+  });
+});
+```
+
+Rendering a source's `value` (directly, or through a computed that read it)
+without a `matchStatus` (or an `isLoading` read) of that source in the same
+component is a compile error on the component: the loading state has to be decided somewhere. When the
+value really never needs a loading state, say so with
+`yield* loadingIgnored(users, 'why')` in the computed that reads it.
 
 ## Reading only settled data
 

@@ -1300,8 +1300,12 @@ describe('functional component interpreter', () => {
       { providers: [provideQueryChildView()] },
       function* () {
         const { value } = yield* QueryChildView();
-        return p(function* () {
-          return (yield* value.value())?.status ?? 'loading';
+        return value.matchStatus({
+          loading: () => p('loading'),
+          otherwise: () =>
+            p(function* () {
+              return (yield* value.value())?.status ?? '';
+            }),
         });
       },
     );
@@ -1360,7 +1364,10 @@ describe('functional component interpreter', () => {
         return section([
           p('source'),
           p(function* () {
-            return yield* todos.status();
+            return yield* todos.matchStatus({
+              loading: (status) => status,
+              otherwise: (status) => status,
+            });
           }),
           button({ click: () => add.mutate('new todo') }, 'Add'),
         ]);

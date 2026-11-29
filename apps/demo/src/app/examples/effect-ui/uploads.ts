@@ -110,16 +110,25 @@ export const { EffectUploadRowView, provideEffectUploadRowView } =
             cancel: () => cancelLoading(),
             cancelOnCancelAll: on$(UploadsEvents, () => cancelLoading()),
             phase: yield* craftComputed('phase', function* () {
-              const status = yield* resource.status();
-              if (status === 'resolved') return 'Done';
-              return status === 'idle' ? 'Cancelled' : 'Uploading';
+              return yield* resource.matchStatus({
+                loading: () => 'Uploading',
+                resolved: () => 'Done',
+                idle: () => 'Cancelled',
+                otherwise: () => 'Uploading',
+              });
             }),
             isUploading: yield* craftComputed('isUploading', function* () {
-              const status = yield* resource.status();
-              return status === 'loading';
+              return yield* resource.matchStatus({
+                loading: () => true,
+                otherwise: () => false,
+              });
             }),
             isCancelled: yield* craftComputed('isCancelled', function* () {
-              return (yield* resource.status()) === 'idle';
+              return yield* resource.matchStatus({
+                loading: () => false,
+                idle: () => true,
+                otherwise: () => false,
+              });
             }),
           };
         },

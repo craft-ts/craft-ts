@@ -1,3 +1,8 @@
+import type {
+  CraftLoadingDischarge,
+  CraftLoadingObligation,
+  CraftStatusMatcher,
+} from './render/channels';
 import {
   assertInInjectionContext,
   computed,
@@ -528,9 +533,9 @@ export type ResourceLikeQueryRef<
           >,
           'reload'
         >;
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+        readonly matchStatus: CraftStatusMatcher<Name>;
+        readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
         /** Cancels this query instance's active load and restores its prior state. */
         cancelLoading(): boolean;
         hasValue(): boolean;
@@ -596,9 +601,9 @@ export type ResourceByIdLikeQueryRef<
    */
   select: (id: GroupIdentifier) =>
     | ({
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+        readonly matchStatus: CraftStatusMatcher<Name>;
+        readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
         /** Cancels this query instance's active load and restores its prior state. */
         cancelLoading(): boolean;
         hasValue(): boolean;
@@ -617,9 +622,9 @@ export type ResourceByIdLikeQueryRef<
    * not exist yet.
    */
   selectOrCreate: (id: GroupIdentifier) => {
-    readonly value: Signal<Value | undefined>;
-    readonly status: Signal<CraftResourceStatus>;
-    readonly isLoading: Signal<boolean>;
+    readonly value: Signal<Value | undefined> & CraftLoadingObligation<Name>;
+    readonly matchStatus: CraftStatusMatcher<Name>;
+    readonly isLoading: Signal<boolean> & CraftLoadingDischarge<Name>;
     /** Cancels this query instance's active load and restores its prior state. */
     cancelLoading(): boolean;
     hasValue(): boolean;

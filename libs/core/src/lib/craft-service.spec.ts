@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { inject, InjectionToken, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { state } from './state';
@@ -92,10 +93,10 @@ describe('craftService', () => {
 
     CraftTestBed.runInInjectionContext(() => {
       const direct = craftUse(DirectUserQuery({ userId: () => 'user-1' }));
-      expect(craftUse(direct.userQuery.status())).toBe('loading');
+      expect(statusOf(direct.userQuery)).toBe('loading');
 
       const resolved = craftUse(UserQueryWithState());
-      expect(craftUse(resolved.userQuery.status())).toBe('loading');
+      expect(statusOf(resolved.userQuery)).toBe('loading');
       expect(craftUse(resolved.refresh())).toBe(0);
       resolved.refresh.increment();
       expect(craftUse(resolved.refresh())).toBe(1);

@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { computed, signal, type Signal } from './host/craft-compat';
 import { query, ResourceByIdLikeQueryRef } from './query';
 import type { IdentifierQueryInsertionOutput } from './query.core';
@@ -33,6 +34,7 @@ import {
 import { craftSignal } from './host/craft-signal';
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import type { CraftLoadingBrandedRef } from './render/channels';
 
 const runInInjectionContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
@@ -88,7 +90,7 @@ describe('query', () => {
       expect(craftUse(queryRef.value())).toEqual({ id: 'first' });
 
       currentId.set('second');
-      expect(craftUse(queryRef.status())).toBe('loading');
+      expect(statusOf(queryRef)).toBe('loading');
       expect(craftUse(queryRef.value())).toEqual({ id: 'first' });
 
       await vi.runAllTimersAsync();
@@ -112,7 +114,7 @@ describe('query', () => {
 
       await vi.runAllTimersAsync();
       currentId.set('second');
-      expect(craftUse(queryRef.status())).toBe('loading');
+      expect(statusOf(queryRef)).toBe('loading');
       expect(craftUse(queryRef.value())).toBeUndefined();
     });
   });
@@ -136,7 +138,7 @@ describe('query', () => {
       await vi.runAllTimersAsync();
       // A thrown (technical) error surfaces as the craft `'exception'` status
       // without a business `craftException`.
-      expect(craftUse(queryRef.status())).toBe('exception');
+      expect(statusOf(queryRef)).toBe('exception');
       expect(craftUse(queryRef.hasException())).toBe(false);
       expect(craftUse(queryRef.exception())).toBeUndefined();
 
@@ -160,7 +162,7 @@ describe('query', () => {
 
       await vi.runAllTimersAsync();
 
-      expect(craftUse(queryRef.status())).toBe('exception');
+      expect(statusOf(queryRef)).toBe('exception');
       expect(craftUse(queryRef.hasException())).toBe(true);
       expect(craftUse(queryRef.exception())?._tag).toBe('INVALID_QUERY');
       expect(craftUse(queryRef.value())).toBeUndefined();
@@ -567,7 +569,7 @@ describe('query with identifier>', () => {
       const initialA = requests.find((request) => request.id === 'A')!;
       initialA.resolve({ id: 'A', version: initialA.version });
       await vi.runAllTimersAsync();
-      expect(craftUse(queryRef.select('A')!.status())).toBe('resolved');
+      expect(statusOf(queryRef.select('A')!)).toBe('resolved');
 
       craftUse(queryRef._resourceById())['A']!.reload();
       params.set({ id: 'B' });
@@ -578,12 +580,12 @@ describe('query with identifier>', () => {
       const selectedA = queryRef.select('A')!;
       const selectedB = queryRef.select('B')!;
 
-      expect(craftUse(selectedA.status())).toBe('reloading');
-      expect(craftUse(selectedB.status())).toBe('loading');
+      expect(statusOf(selectedA)).toBe('reloading');
+      expect(statusOf(selectedB)).toBe('loading');
       expect(craftUse(selectedA.undo())).toBe(true);
-      expect(craftUse(selectedA.status())).toBe('resolved');
+      expect(statusOf(selectedA)).toBe('resolved');
       expect(craftUse(selectedA.value())).toEqual({ id: 'A', version: 1 });
-      expect(craftUse(selectedB.status())).toBe('loading');
+      expect(statusOf(selectedB)).toBe('loading');
       expect(reloadA.signal.aborted).toBe(true);
       expect(firstB.signal.aborted).toBe(false);
 
@@ -591,7 +593,7 @@ describe('query with identifier>', () => {
       firstB.resolve({ id: 'B', version: 1 });
       await vi.runAllTimersAsync();
 
-      expect(craftUse(selectedA.status())).toBe('resolved');
+      expect(statusOf(selectedA)).toBe('resolved');
       expect(craftUse(selectedA.value())).toEqual({ id: 'A', version: 1 });
       expect(craftUse(selectedB.value())).toEqual({ id: 'B', version: 1 });
     });
@@ -697,7 +699,7 @@ describe('query with identifier>', () => {
 
       const selected = queryRef.selectOrCreate('missing');
       expect(selected).toBeDefined();
-      expect(craftUse(selected.status())).toBe('idle');
+      expect(statusOf(selected)).toBe('idle');
       expect(queryRef.select('missing')).toBeDefined();
     });
   });
@@ -820,17 +822,22 @@ describe('query Insertions output', () => {
           (data) => {
             // `toMatchTypeOf`, like the resourceById sibling below: the
             // context replaces `settledValue` with its yieldable counterpart,
-            // so the ref is a structural superset rather than an equal.
+            // so the ref is a structural superset rather than an equal. The
+            // insertion sees the named source: `status` gives way to
+            // `matchStatus`, and `value` / `isLoading` carry the loading brand.
             expectTypeOf(data.resource).toMatchTypeOf<
               YieldableReactiveProperties<
                 Omit<
-                  CraftResourceRef<
-                    NoInfer<{
-                      id: string;
-                      name: string;
-                      email: string;
-                    }>,
-                    string,
+                  CraftLoadingBrandedRef<
+                    CraftResourceRef<
+                      NoInfer<{
+                        id: string;
+                        name: string;
+                        email: string;
+                      }>,
+                      string,
+                      'user'
+                    >,
                     'user'
                   >,
                   'settledValue'
@@ -1417,7 +1424,7 @@ describe('query exceptions', () => {
       expect(loader).not.toHaveBeenCalled();
       expect(craftUse(queryRef.resourceParamsSrc())).toBeUndefined();
       expect(craftUse(queryRef.hasException())).toBe(true);
-      expect(craftUse(queryRef.status())).toBe('exception');
+      expect(statusOf(queryRef)).toBe('exception');
       expect(craftUse(queryRef.exception())).toBe(
         craftUse(queryRef.exceptions()).list[0],
       );
@@ -1432,7 +1439,7 @@ describe('query exceptions', () => {
       expect(craftUse(queryRef.hasException())).toBe(false);
       expect(craftUse(queryRef.exception())).toBeUndefined();
 
-      expect(craftUse(queryRef.status())).toBe('resolved');
+      expect(statusOf(queryRef)).toBe('resolved');
     });
   });
 
@@ -1458,7 +1465,7 @@ describe('query exceptions', () => {
       expect(craftUse(queryRef.hasException())).toBe(true);
       // Returning a `craftException` from the loader flips the craft status to
       // `'exception'` and exposes the primary exception via `exception()`.
-      expect(craftUse(queryRef.status())).toBe('exception');
+      expect(statusOf(queryRef)).toBe('exception');
       expect(craftUse(queryRef.exception())).toBe(
         craftUse(queryRef.exceptions()).list[0],
       );
@@ -1946,7 +1953,7 @@ describe('query — loader programs (async pump)', () => {
 
       await vi.runAllTimersAsync();
 
-      expect(craftUse(queryRef.status())).toBe('resolved');
+      expect(statusOf(queryRef)).toBe('resolved');
       expect(craftUse(queryRef.value())?.id).toBe('user-1');
     });
   });
@@ -1966,7 +1973,7 @@ describe('query — loader programs (async pump)', () => {
       await vi.runAllTimersAsync();
 
       // No technical rethrow: the short-circuit feeds the exception channel.
-      expect(craftUse(queryRef.status())).toBe('exception');
+      expect(statusOf(queryRef)).toBe('exception');
       expect(craftUse(queryRef.hasException())).toBe(true);
       expect(craftUse(queryRef.exception())?._tag).toBe('USER_NOT_FOUND');
       expect(craftUse(queryRef.exception())?.payload).toEqual({
@@ -1993,7 +2000,7 @@ describe('query — loader programs (async pump)', () => {
 
       await vi.runAllTimersAsync();
 
-      expect(craftUse(queryRef.status())).toBe('resolved');
+      expect(statusOf(queryRef)).toBe('resolved');
       expect(craftUse(queryRef.hasException())).toBe(false);
       expect(craftUse(queryRef.value())?.id).toBe('guest');
     });
@@ -2022,7 +2029,7 @@ describe('query — loader programs (async pump)', () => {
       await vi.runAllTimersAsync();
 
       expect(calls).toBe(3);
-      expect(craftUse(queryRef.status())).toBe('resolved');
+      expect(statusOf(queryRef)).toBe('resolved');
       expect(craftUse(queryRef.value())?.id).toBe('user-1');
     });
   });
