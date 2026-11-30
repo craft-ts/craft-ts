@@ -160,6 +160,7 @@ describe('demo architecture', () => {
         'people',
         'transfer',
         'signIn',
+        'preview',
       ],
     });
   });

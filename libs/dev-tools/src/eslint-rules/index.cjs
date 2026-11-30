@@ -1,3 +1,8 @@
+const noSequentialPrimitiveActions = require('./no-sequential-primitive-actions.cjs');
+const preferInjectAtPointOfUse = require('./prefer-inject-at-point-of-use.cjs');
+const noReexposedCraftServiceDependency = require('./no-reexposed-craft-service-dependency.cjs');
+const noUntrackedInputRead = require('./no-untracked-input-read.cjs');
+const preferInsertStateReactOnMutation = require('./prefer-insert-state-react-on-mutation.cjs');
 const appStartRegistryMatch = require('./app-start-registry-match.cjs');
 const globalExceptionRegistryMatch = require('./global-exception-registry-match.cjs');
 const craftMethodNameMatch = require('./craft-method-name-match.cjs');
@@ -304,6 +309,11 @@ const plugin = {
     'no-redundant-primitive-insertion': noRedundantPrimitiveInsertion,
     'no-reused-primitive-method': noReusedPrimitiveMethod,
     'on-only-in-insertions': onOnlyInInsertions,
+    'no-sequential-primitive-actions': noSequentialPrimitiveActions,
+    'prefer-inject-at-point-of-use': preferInjectAtPointOfUse,
+    'no-reexposed-craft-service-dependency': noReexposedCraftServiceDependency,
+    'no-untracked-input-read': noUntrackedInputRead,
+    'prefer-insert-state-react-on-mutation': preferInsertStateReactOnMutation,
     'prefer-craft-long-press': preferCraftLongPress,
     'require-craft-replay-trigger': requireCraftReplayTrigger,
     'prefer-craft-pointer-gestures': preferCraftPointerGestures,

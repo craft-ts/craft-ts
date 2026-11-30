@@ -110,6 +110,13 @@ module.exports = {
   'craft-ts/no-redundant-primitive-insertion': 'error',
   'craft-ts/no-reused-primitive-method': 'error',
   'craft-ts/on-only-in-insertions': 'error',
+  // Declarative form: found by how a binding was obtained, never by a name.
+  // Advisory: they point at orchestration the primitives can declare.
+  'craft-ts/no-sequential-primitive-actions': 'warn',
+  'craft-ts/prefer-inject-at-point-of-use': 'warn',
+  'craft-ts/no-reexposed-craft-service-dependency': 'warn',
+  'craft-ts/no-untracked-input-read': 'warn',
+  'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
   'craft-ts/prefer-craft-long-press': 'error',
   'craft-ts/require-craft-replay-trigger': 'error',
   'craft-ts/prefer-craft-pointer-gestures': 'error',

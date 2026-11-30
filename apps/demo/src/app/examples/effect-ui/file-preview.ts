@@ -4,10 +4,11 @@
  * Effect UI models the page as a tagged union (NoFile, Reading, Read,
  * Cancelled, Failed), runs a `ReadFile` Command in `switch` mode and sends
  * `Command.interrupt(ReadFile)` to cancel it. Craft derives the same five
- * phases from what is already there: the status of the `asyncProcess` that reads the
- * file, and one flag for the cancel the user asked for. Nothing mirrors the
- * query's progress, and the file is read by awaiting the browser's promise
- * through `craftAwait`, so a rejection stays a typed exception.
+ * phases from one `query`: its loading state and the shape of its result.
+ * Cancelling is another call with no file, since a new call replaces the run
+ * in flight. (`cancelLoading()` of an `asyncProcess` does not stop the work.)
+ * The file is read by awaiting the browser's promise through `craftAwait`, so
+ * a rejection stays a typed exception.
  *
  * Source: https://github.com/Effect-TS/ui/tree/main/examples/file-preview
  */
@@ -24,14 +25,12 @@ import {
   section,
 } from '@craft-ts/component';
 import {
-  asyncProcess,
   catchTag,
   CRAFT_PROMISE_REJECTED_CODE,
   craftAwait,
   craftComputed,
-  craftMethod,
   craftService,
-  state,
+  query,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
@@ -39,19 +38,26 @@ import { eventFile } from './event-file';
 
 const HEAD_LINES = 10;
 
-// One object shape, not a union: a union of result shapes defeats the loader's
-// inference.
-type ReadResult = {
+// One object shape for every outcome: a union of result shapes defeats the
+// loader's inference. An empty `name` means "no file".
+type Read = {
+  readonly name: string;
+  readonly cancelled: boolean;
   readonly readable: boolean;
   readonly lines: number;
   readonly head: string;
 };
 
-function toReadResult(text: string | undefined): ReadResult {
-  if (text === undefined) return { readable: false, lines: 0, head: '' };
-  const lines = text.split('\n');
+function toRead(
+  name: string,
+  text: string | undefined,
+  cancelled = false,
+): Read {
+  const lines = (text ?? '').split('\n');
   return {
-    readable: true,
+    name,
+    cancelled,
+    readable: text !== undefined,
     lines: lines.length,
     head: lines.slice(0, HEAD_LINES).join('\n'),
   };
@@ -59,47 +65,31 @@ function toReadResult(text: string | undefined): ReadResult {
 
 type Phase =
   | { readonly phase: 'NoFile' }
-  | { readonly phase: 'Reading'; readonly name: string }
+  | { readonly phase: 'Reading' }
   | {
       readonly phase: 'Read';
       readonly name: string;
       readonly lines: number;
       readonly head: string;
     }
-  | { readonly phase: 'Cancelled'; readonly name: string }
+  | { readonly phase: 'Cancelled' }
   | { readonly phase: 'Failed'; readonly name: string };
-
-// One constructor per phase, so the union is built and never widened.
-const phaseOf = {
-  noFile: (): Phase => ({ phase: 'NoFile' }),
-  reading: (name: string): Phase => ({ phase: 'Reading', name }),
-  read: (name: string, lines: number, head: string): Phase => ({
-    phase: 'Read',
-    name,
-    lines,
-    head,
-  }),
-  cancelled: (name: string): Phase => ({ phase: 'Cancelled', name }),
-  failed: (name: string): Phase => ({ phase: 'Failed', name }),
-};
 
 export const { EffectFilePreviewView, provideEffectFilePreviewView } =
   craftService(
     { name: 'effectFilePreviewView', providedIn: 'toProvide' },
     function* () {
-      const chosenName = yield* state('chosenName', '', ({ set }) => ({
-        choose: (name: string) => set(name),
-      }));
-      const wasCancelled = yield* state('wasCancelled', false, ({ set }) => ({
-        forget: () => set(false),
-        markCancelled: () => set(true),
-      }));
-
-      const preview = yield* asyncProcess(
+      // The query is the whole model. A new call replaces the run in flight,
+      // so cancelling is just a call with no file: no flag, no second write.
+      yield* query(
         'preview',
         {
-          method: (file: File) => ({ file }),
-          loader: function* ({ params: { file } }) {
+          method: (event: Event) => ({
+            file: eventFile(event),
+            cancelled: event.type === 'click',
+          }),
+          loader: function* ({ params: { file, cancelled } }) {
+            if (file === undefined) return toRead('', undefined, cancelled);
             // A rejected read is recovered here, so the route never has to
             // handle it: the file is just reported as unreadable.
             const text = yield* craftAwait(() => file.text()).pipe(
@@ -107,38 +97,25 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
                 return undefined;
               }),
             );
-            return toReadResult(text);
+            return toRead(file.name, text);
           },
         },
-        ({ cancelLoading }) => ({ cancel: () => cancelLoading() }),
+        function* ({ resource }) {
+          return {
+            phase: yield* craftComputed('phase', function* () {
+              if (yield* resource.isLoading()) return { phase: 'Reading' } satisfies Phase;
+              const read = yield* resource.value();
+              if (read === undefined || (read.name === '' && !read.cancelled)) {
+                return { phase: 'NoFile' } satisfies Phase;
+              }
+              if (read.cancelled) return { phase: 'Cancelled' } satisfies Phase;
+              return read.readable
+                ? ({ phase: 'Read', ...read } satisfies Phase)
+                : ({ phase: 'Failed', name: read.name } satisfies Phase);
+            }),
+          };
+        },
       );
-
-      yield* craftMethod('chooseFile', function* (event: Event) {
-        const file = eventFile(event);
-        if (file === undefined) return;
-        yield* chosenName.choose(file.name);
-        yield* wasCancelled.forget();
-        yield* preview.method(file);
-      });
-      yield* craftMethod('cancelReading', function* () {
-        yield* preview.cancel();
-        yield* wasCancelled.markCancelled();
-      });
-
-      yield* craftComputed('phase', function* () {
-        const name = yield* chosenName();
-        const status = yield* preview.status();
-        const read = yield* preview.value();
-        if (status === 'loading') return phaseOf.reading(name);
-        if (read !== undefined && status === 'resolved') {
-          return read.readable
-            ? phaseOf.read(name, read.lines, read.head)
-            : phaseOf.failed(name);
-        }
-        return (yield* wasCancelled())
-          ? phaseOf.cancelled(name)
-          : phaseOf.noFile();
-      });
     },
   );
 
@@ -153,25 +130,25 @@ const EffectFilePreview = craftComponent(
         input('choose-file', {
           type: 'file',
           class: example.input,
-          change: EffectFilePreviewView.chooseFile,
+          change: EffectFilePreviewView.preview.call,
         }),
       ]),
-      matchNode.exhaustive(EffectFilePreviewView.phase, 'phase', {
+      matchNode.exhaustive(EffectFilePreviewView.preview.phase, 'phase', {
         NoFile: () =>
           p(
             { class: example.hint },
             'Choose a text file to preview it.',
           ),
-        Reading: (reading) =>
+        Reading: () =>
           div({ class: example.row }, [
-            p(['Reading ', reading.name, '…']),
+            p('Reading…'),
             button(
               'cancel-reading',
               {
                 type: 'button',
                 class: buttonUi.root,
                 'data-variant': 'secondary',
-                click: EffectFilePreviewView.cancelReading,
+                click: EffectFilePreviewView.preview.call,
               },
               'Cancel',
             ),
@@ -186,8 +163,8 @@ const EffectFilePreview = craftComponent(
             ]),
             pre({ class: example.code }, read.head),
           ]),
-        Cancelled: (cancelled) =>
-          p({ class: example.hint }, ['Cancelled reading ', cancelled.name, '.']),
+        Cancelled: () =>
+          p({ class: example.hint }, 'Cancelled reading.'),
         Failed: (failed) =>
           p({ class: example.error, role: 'alert' }, [
             "Couldn't read ",
