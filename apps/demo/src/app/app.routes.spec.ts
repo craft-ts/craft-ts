@@ -187,6 +187,20 @@ describe('demo pages', () => {
     ['effect-ui/auth/login', 'effectUi:auth/login'],
     ['effect-ui/people', 'effectUi:people'],
     ['effect-ui/people/2', 'effectUi:people/:personId'],
+    ['effect-ui-direct', 'effectUiDirect:'],
+    ['effect-ui-direct/counter', 'effectUiDirect:counter'],
+    ['effect-ui-direct/counters', 'effectUiDirect:counters'],
+    ['effect-ui-direct/composition', 'effectUiDirect:composition'],
+    ['effect-ui-direct/posts', 'effectUiDirect:posts'],
+    ['effect-ui-direct/cart', 'effectUiDirect:cart'],
+    ['effect-ui-direct/uploads', 'effectUiDirect:uploads'],
+    ['effect-ui-direct/file-preview', 'effectUiDirect:file-preview'],
+    ['effect-ui-direct/snake', 'effectUiDirect:snake'],
+    ['effect-ui-direct/canvas-art', 'effectUiDirect:canvas-art'],
+    ['effect-ui-direct/auth', 'effectUiDirect:auth'],
+    ['effect-ui-direct/auth/login', 'effectUiDirect:auth/login'],
+    ['effect-ui-direct/people', 'effectUiDirect:people'],
+    ['effect-ui-direct/people/2', 'effectUiDirect:people/:personId'],
   ])('opens /%s', async (url, route) => {
     expect((await open(url, route)).activated).toContain(route);
   });

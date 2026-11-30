@@ -101,6 +101,15 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
       ),
   },
 
+  /* demo-route-end */ /* demo-route: effect-ui-direct */
+  {
+    path: 'effect-ui-direct',
+    loadChildren: ({ withRetry }) =>
+      withRetry(
+        import('./examples/effect-ui-direct/effect-ui-direct.routes'),
+      ).then((module) => module.effectUiDirectRoutes),
+  },
+
   /* demo-route-end */ /* demo-route: i18n */
   {
     path: 'i18n',
@@ -569,6 +578,22 @@ type DemoRoutePath =
   | 'effect-ui/snake'
   | 'effect-ui/file-preview'
   | 'effect-ui/uploads'
+  | 'effect-ui-direct'
+  | 'effect-ui-direct/counter'
+  | 'effect-ui-direct/counters'
+  | 'effect-ui-direct/composition'
+  | 'effect-ui-direct/posts'
+  | 'effect-ui-direct/cart'
+  | 'effect-ui-direct/people'
+  | 'effect-ui-direct/people/:personId'
+  | 'effect-ui-direct/auth'
+  | 'effect-ui-direct/auth/login'
+  | 'effect-ui-direct/auth/dashboard'
+  | 'effect-ui-direct/auth/settings'
+  | 'effect-ui-direct/canvas-art'
+  | 'effect-ui-direct/snake'
+  | 'effect-ui-direct/file-preview'
+  | 'effect-ui-direct/uploads'
   | 'list-with-pagination'
   | 'granular-mutation'
   | 'full-demo'
@@ -1087,6 +1112,14 @@ type _CanRunEffectUiMount = CanRun<
   ChildMountCheckedDI<
     (typeof import('./examples/effect-ui/effect-ui.routes'))['effectUiRoutes'],
     'effect-ui'
+  >
+>;
+/* demo-check-end */
+/* demo-check: effect-ui-direct-mount */
+type _CanRunEffectUiDirectMount = CanRun<
+  ChildMountCheckedDI<
+    (typeof import('./examples/effect-ui-direct/effect-ui-direct.routes'))['effectUiDirectRoutes'],
+    'effect-ui-direct'
   >
 >;
 /* demo-check-end */

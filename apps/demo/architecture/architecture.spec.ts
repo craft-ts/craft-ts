@@ -123,6 +123,8 @@ describe('demo architecture', () => {
         // Effect UI auth example: the session state reacts to the sign-in
         // result itself, there is no read-side query to refresh.
         'signIn',
+        // effect-ui-direct: the sign-in mutation is the session itself.
+        'session',
       ],
     });
   });
@@ -160,6 +162,8 @@ describe('demo architecture', () => {
         'people',
         'transfer',
         'signIn',
+        // effect-ui-direct: the same fixture, held by the session mutation.
+        'session',
       ],
     });
   });
@@ -182,6 +186,18 @@ describe('demo architecture', () => {
           // A restart is a new attempt: the row's transfer re-runs when it changes.
           name: 'attempt',
           file: 'apps/demo/src/app/examples/effect-ui/uploads.ts',
+        },
+        {
+          // effect-ui-direct: the search box is ephemeral like the debounced
+          // web search; the query's loader waits before it fetches.
+          name: 'search',
+          file: 'apps/demo/src/app/examples/effect-ui-direct/posts.ts',
+        },
+        {
+          // effect-ui-direct: the picked file is a browser object, it cannot
+          // live in the URL.
+          name: 'file',
+          file: 'apps/demo/src/app/examples/effect-ui-direct/file-preview.ts',
         },
       ],
     });
