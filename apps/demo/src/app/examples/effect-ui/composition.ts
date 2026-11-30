@@ -19,7 +19,7 @@ import {
   span,
   type Input,
 } from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 
@@ -28,10 +28,10 @@ import { example } from '../shared/example.style';
 export const { EffectLabelledCounterView, provideEffectLabelledCounterView } = craftService(
   { name: 'effectLabelledCounterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('count', 0, ({ update }) => ({
-      decrement: () => update((count) => count - 1),
-      increment: () => update((count) => count + 1),
-    }));
+    yield* state('count', 0, function* ({ update }) {
+      yield* craftMethod('decrement', () => update((count) => count - 1));
+      yield* craftMethod('increment', () => update((count) => count + 1));
+    });
   },
 );
 
@@ -69,9 +69,9 @@ export const { EffectCompositionView, provideEffectCompositionView } =
   craftService(
     { name: 'effectCompositionView', providedIn: 'toProvide' },
     function* () {
-      yield* state('isCounterShown', true, ({ update }) => ({
-        toggle: () => update((isShown) => !isShown),
-      }));
+      yield* state('isCounterShown', true, function* ({ update }) {
+        yield* craftMethod('toggle', () => update((isShown) => !isShown));
+      });
     },
   );
 

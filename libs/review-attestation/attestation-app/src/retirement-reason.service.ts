@@ -1,4 +1,4 @@
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import {
   initialRetirementReason,
   isRetirementReason,
@@ -13,11 +13,11 @@ export const { RetirementReasonChoice } = craftService(
     yield* state(
       'retirementReason',
       initialRetirementReason(),
-      ({ set }) => ({
-        choose: (value: string) => {
+      function* ({ set }) {
+        yield* craftMethod('choose', (value: string) => {
           if (isRetirementReason(value)) set(value);
-        },
-      }),
+        });
+      },
     );
   },
 );

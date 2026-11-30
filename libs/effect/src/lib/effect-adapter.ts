@@ -5,6 +5,7 @@ import {
   mutation as craftMutation,
   query as craftQuery,
   type AsyncProcessOutput,
+  type InsertionOutputs,
   type InsertionParams,
   type MutationOutput,
   type NamedCraftPrimitiveGen,
@@ -73,12 +74,11 @@ type EffectMethodFactory<
   ...args: Args
 ) => EffectMethodResult<Value, Error, Requirements>;
 
+// An insertion exposes what it yields (see `InsertionOutputs`).
 type EffectInsertionResult<Insertion> = Insertion extends (
   ...args: never[]
-) => infer Result
-  ? Result extends Generator<unknown, infer Output, unknown>
-    ? Output
-    : Result
+) => Generator<infer Yielded, unknown, unknown>
+  ? InsertionOutputs<Yielded>
   : Record<never, never>;
 
 type EffectInsertionContext<
@@ -405,7 +405,7 @@ export function queryEffect<
       Value,
       Error
     >
-  ) => any,
+  ) => Generator<unknown, void, unknown>,
 >(
   name: Name,
   config: EffectQueryConfig<Params, Value, Error, Requirements>,
@@ -467,7 +467,7 @@ export function queryEffect<
   Requirements,
   Insertion extends (
     context: EffectInsertionContext<Name, Params, Value, Error>
-  ) => any,
+  ) => Generator<unknown, void, unknown>,
 >(
   name: Name,
   config: EffectQueryMethodConfig<

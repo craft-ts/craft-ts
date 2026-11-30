@@ -6,6 +6,7 @@ import {
   markYieldableValue,
   setupCraftServiceTestingByRegister,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
@@ -17,12 +18,12 @@ type Task = { id: string; title: string; done: boolean };
 const { TaskList, provideTaskList } = craftService(
   { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
-    yield* state('tasks', [] as Task[], ({ update: _update }) => ({
-      remaining: () => 0,
-      add: (_title: string) => undefined,
-      toggle: (_id: string) => undefined,
-      remove: (_id: string) => undefined,
-    }));
+    yield* state('tasks', [] as Task[], function* ({ update: _update }) {
+      yield* craftMethod('remaining', () => 0);
+      yield* craftMethod('add', (_title: string) => undefined);
+      yield* craftMethod('toggle', (_id: string) => undefined);
+      yield* craftMethod('remove', (_id: string) => undefined);
+    });
   },
 );
 

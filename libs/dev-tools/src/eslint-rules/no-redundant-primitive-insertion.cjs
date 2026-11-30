@@ -1,3 +1,5 @@
+const { insertionExposures } = require('./craft-insertion-utils.cjs');
+
 const CORE_PACKAGE = '@craft-ts/core';
 const EFFECT_PACKAGE = '@craft-ts/effect';
 const ANGULAR_PACKAGE = '@angular/core';
@@ -100,28 +102,12 @@ module.exports = {
       const resourceParameter = getResourceParameter(node);
       if (!resourceParameter) return;
 
-      const object = getReturnedObject(node);
-      if (!object) return;
+      for (const exposure of insertionExposures(node)) {
+        const propertyName = exposure.name;
+        if (!NATIVE_PROPERTIES.has(propertyName)) continue;
 
-      for (const property of object.properties) {
-        if (
-          property.type !== 'Property' ||
-          property.computed ||
-          property.kind !== 'init'
-        ) {
-          continue;
-        }
-
-        const propertyName = getPropertyName(property.key);
-        if (!propertyName || !NATIVE_PROPERTIES.has(propertyName)) continue;
-
-        const computed = getComputedCall(property.value, computedBindings);
-        if (
-          !computed ||
-          (computed.name !== undefined && computed.name !== propertyName)
-        ) {
-          continue;
-        }
+        const computed = getExposedComputed(exposure, computedBindings);
+        if (!computed) continue;
 
         const read = getReturnedResourceRead(
           computed.callback,
@@ -129,7 +115,7 @@ module.exports = {
         );
         if (read === propertyName) {
           context.report({
-            node: property,
+            node: exposure.statement,
             messageId: 'redundant',
             data: { property: propertyName },
           });
@@ -138,6 +124,22 @@ module.exports = {
     }
   },
 };
+
+/**
+ * The computed callback behind an exposure: `yield* craftComputed('value', cb)`
+ * or `yield* craftExpose('value', computed(cb))`.
+ */
+function getExposedComputed(exposure, computedBindings) {
+  const call = exposure.call;
+  if (call.callee.type !== 'Identifier') return undefined;
+  if (computedBindings.get(call.callee.name) === 'craftComputed') {
+    return getComputedCall(call, computedBindings);
+  }
+  if (call.callee.name === 'craftExpose' && call.arguments[1]) {
+    return getComputedCall(call.arguments[1], computedBindings);
+  }
+  return undefined;
+}
 
 function isInsertionCallback(node, primitiveBindings, pipeBindings) {
   const parent = node.parent;
@@ -168,24 +170,6 @@ function getResourceParameter(node) {
   }
 
   return undefined;
-}
-
-function getReturnedObject(node) {
-  const body = unwrap(node.body);
-  if (body.type === 'ObjectExpression') return body;
-  if (body.type !== 'BlockStatement') return undefined;
-
-  const returnStatement = body.body.find(
-    (statement) => statement.type === 'ReturnStatement',
-  );
-  return returnStatement?.argument
-    ? getObjectExpression(returnStatement.argument)
-    : undefined;
-}
-
-function getObjectExpression(node) {
-  const expression = unwrap(node);
-  return expression.type === 'ObjectExpression' ? expression : undefined;
 }
 
 function getComputedCall(node, computedBindings) {

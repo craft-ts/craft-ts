@@ -6,6 +6,7 @@ import { queryParams } from '../query-params';
 import { state } from '../state';
 import { insertForm } from './insert-form';
 import { craftUse } from '../craft-use';
+import { craftMethod } from '../craft-method';
 
 type User = {
   id: string;
@@ -48,12 +49,11 @@ describe('insertForm compatibility with queryParams', () => {
               },
             },
           },
-          insertForm(({ field }) => {
+          insertForm(function* ({ field }) {
             // The whole point: `field` is typed from the query param state,
             // so accessing nested fields is type-safe (not `unknown`).
             expectTypeOf(field.name.value()).toEqualTypeOf<string>();
             expectTypeOf(field.page.value()).toEqualTypeOf<number>();
-            return {};
           }),
         ),
       );
@@ -111,12 +111,14 @@ describe('insertForm compatibility with queryParams', () => {
             },
           },
           insertForm(
-            ({ field }) => ({
-              getName: () => field.name.value(),
-            }),
-            ({ insertions }) => ({
-              upperName: () => craftUse(insertions.getName()).toUpperCase(),
-            }),
+            function* ({ field }) {
+              yield* craftMethod('getName', () => field.name.value());
+            },
+            function* ({ insertions }) {
+              yield* craftMethod('upperName', () =>
+                craftUse(insertions.getName()).toUpperCase(),
+              );
+            },
           ),
         ),
       );
@@ -147,11 +149,10 @@ describe('insertForm compatibility with query', () => {
             email: 'john@doe.com',
           }),
         },
-        insertForm(({ field }) => {
+        insertForm(function* ({ field }) {
           expectTypeOf(field.name.value()).toEqualTypeOf<string>();
           expectTypeOf(field.email.value()).toEqualTypeOf<string>();
           expectTypeOf(field.id.value()).toEqualTypeOf<string>();
-          return {};
         }),
       );
     });
@@ -195,12 +196,10 @@ describe('insertForm regression with state primitive', () => {
         state(
           'loginForm',
           { name: 'romain', password: 'secret' },
-          insertForm(({ field }) => {
+          insertForm(function* ({ field }) {
             expectTypeOf(field.name.value()).toEqualTypeOf<string>();
             expectTypeOf(field.password.value()).toEqualTypeOf<string>();
-            return {
-              getName: () => field.name.value(),
-            };
+            yield* craftMethod('getName', () => field.name.value());
           }),
         ),
       );

@@ -1,5 +1,5 @@
 import { button, craftComponent, div, small, span, strong, withComponentProviders, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, craftUse, state, type CraftServiceInput } from '@craft-ts/core';
+import { craftComputed, craftMethod, craftService, state, type CraftServiceInput } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
@@ -20,32 +20,30 @@ export const { ControlRoomGaugeView, provideControlRoomGaugeView } =
         readonly max: CraftServiceInput<number>;
       };
     }) {
-      const offset = yield* state('offset', 0, ({ state: read, update, set }) => {
-        return {
-          increment: () => update((current) => current + 1),
-          decrement: () => update((current) => current - 1),
-          reset: () => set(0),
-          reading: craftUse(craftComputed('reading', function* () {
-            return Math.max(0, (yield* inputs.$provided.start()) + (yield* read()));
-          })),
-          level: craftUse(craftComputed('level', function* () {
-            const ratio = Math.max(0, (yield* inputs.$provided.start()) + (yield* read())) / (yield* inputs.$provided.max());
-            if (ratio >= 0.85) return 'high';
-            if (ratio <= 0.15) return 'low';
-            return 'ok';
-          })),
-          readingLabel: craftUse(craftComputed('readingLabel', function* () {
-            const units = yield* ControlRoomView.units();
-            const kind = yield* inputs.$provided.kind();
-            const value = Math.max(0, (yield* inputs.$provided.start()) + (yield* read()));
-            return `${value} ${UNIT_LABELS[kind][units]}`;
-          })),
-          percentLabel: craftUse(craftComputed('percentLabel', function* () {
-            const value = Math.max(0, (yield* inputs.$provided.start()) + (yield* read()));
-            const percent = Math.round((value / (yield* inputs.$provided.max())) * 100);
-            return `${percent}% of max`;
-          })),
-        };
+      const offset = yield* state('offset', 0, function* ({ state: read, update, set }) {
+        yield* craftMethod('increment', () => update((current) => current + 1));
+        yield* craftMethod('decrement', () => update((current) => current - 1));
+        yield* craftMethod('reset', () => set(0));
+        yield* craftComputed('reading', function* () {
+          return Math.max(0, (yield* inputs.$provided.start()) + (yield* read()));
+        });
+        yield* craftComputed('level', function* () {
+          const ratio = Math.max(0, (yield* inputs.$provided.start()) + (yield* read())) / (yield* inputs.$provided.max());
+          if (ratio >= 0.85) return 'high';
+          if (ratio <= 0.15) return 'low';
+          return 'ok';
+        });
+        yield* craftComputed('readingLabel', function* () {
+          const units = yield* ControlRoomView.units();
+          const kind = yield* inputs.$provided.kind();
+          const value = Math.max(0, (yield* inputs.$provided.start()) + (yield* read()));
+          return `${value} ${UNIT_LABELS[kind][units]}`;
+        });
+        yield* craftComputed('percentLabel', function* () {
+          const value = Math.max(0, (yield* inputs.$provided.start()) + (yield* read()));
+          const percent = Math.round((value / (yield* inputs.$provided.max())) * 100);
+          return `${percent}% of max`;
+        });
       });
       yield* craftMethod('decrement', function* () {
         yield* offset.decrement();

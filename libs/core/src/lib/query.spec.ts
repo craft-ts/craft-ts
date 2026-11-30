@@ -1,6 +1,10 @@
 import { computed, signal, type Signal } from './host/craft-compat';
 import { query, ResourceByIdLikeQueryRef } from './query';
-import type { IdentifierQueryInsertionOutput } from './query.core';
+import type {
+  IdentifierQueryInsertionContext,
+  IdentifierQueryInsertionFactory,
+} from './query.core';
+import { craftMethod } from './craft-method';
 import { craftService } from './craft-service';
 import { craftPipe } from './craft-pipe';
 import { ResourceByIdRef } from './resource-by-id';
@@ -285,9 +289,7 @@ describe('query', () => {
           function* () {
             const queryTools = yield* QueryTools();
 
-            return {
-              queryKey: `${queryTools.prefix()}:details`,
-            };
+            yield* craftExpose('queryKey', `${queryTools.prefix()}:details`);
           },
         ),
       );
@@ -367,9 +369,7 @@ describe('query', () => {
             const logger = yield* QueryLoggerRuntime();
             logger.log('auto:init');
 
-            return {
-              initialized: true,
-            };
+            yield* craftExpose('initialized', true);
           },
         ),
       );
@@ -424,35 +424,45 @@ describe('query', () => {
 describe('query with identifier>', () => {
   it('adds identifier insertions only to selected resources in either pipe order', async () => {
     await runInInjectionContext(async () => {
-      const perIdentifier = insertByIdentifierQuery<
-        {
-          undo: () => boolean;
-          identifierLabel: string;
-          derivedId: Signal<string>;
-        },
+      const perIdentifier = insertByIdentifierQuery(function* ({
+        id,
+        params,
+        resource,
+      }: IdentifierQueryInsertionContext<
         string,
         { id: string },
         { id: string }
-      >(function* ({ id, params, resource }) {
+      >) {
         expectTypeOf(id).toEqualTypeOf<string>();
         expectTypeOf(params).toEqualTypeOf<
           Signal<{ id: string } | undefined>
         >();
         expectTypeOf(resource.cancelLoading).toBeFunction();
-        return {
-          undo: () => resource.cancelLoading(),
-          identifierLabel: id,
-          derivedId: computed(() => id),
-        };
+        yield* craftMethod('undo', () => resource.cancelLoading());
+        yield* craftExpose('identifierLabel', id);
+        yield* craftExpose(
+          'derivedId',
+          computed(() => id),
+        );
       });
-      const globalInsertion = () => ({ globalMarker: true });
-      expectTypeOf<ReturnType<typeof perIdentifier>>().toEqualTypeOf<
-        IdentifierQueryInsertionOutput<{
-          undo: () => boolean;
-          identifierLabel: string;
-          derivedId: Signal<string>;
-        }>
+      const globalInsertion = function* () {
+        yield* craftExpose('globalMarker', true);
+      };
+      type PerIdentifierOutputs =
+        typeof perIdentifier extends IdentifierQueryInsertionFactory<
+          string,
+          { id: string },
+          { id: string },
+          infer Outputs
+        >
+          ? Outputs
+          : never;
+      expectTypeOf<keyof PerIdentifierOutputs>().toEqualTypeOf<
+        'undo' | 'identifierLabel' | 'derivedId'
       >();
+      expectTypeOf<
+        PerIdentifierOutputs['identifierLabel']
+      >().toEqualTypeOf<string>();
       const direct = craftUse(
         query(
           'identifierDirect',
@@ -546,12 +556,15 @@ describe('query with identifier>', () => {
                 });
               }),
           },
-          insertByIdentifierQuery<
-            { undo: () => boolean },
+          insertByIdentifierQuery(function* ({
+            id,
+            params,
+            resource,
+          }: IdentifierQueryInsertionContext<
             string,
             { id: string; version: number },
             { id: string }
-          >(({ id, params, resource }) => {
+          >) {
             expectTypeOf(id).toEqualTypeOf<string>();
             expectTypeOf(params).toEqualTypeOf<
               Signal<{ id: string } | undefined>
@@ -559,7 +572,7 @@ describe('query with identifier>', () => {
             expectTypeOf(resource.value).toEqualTypeOf<
               Signal<{ id: string; version: number } | undefined>
             >();
-            return { undo: () => resource.cancelLoading() };
+            yield* craftMethod('undo', () => resource.cancelLoading());
           }),
         ),
       );
@@ -606,7 +619,9 @@ describe('query with identifier>', () => {
           params: () => 'item',
           loader: async ({ params }) => ({ id: params }),
         },
-        insertByIdentifierQuery(() => ({ onlyOnSelection: true })),
+        insertByIdentifierQuery(function* () {
+          yield* craftExpose('onlyOnSelection', true);
+        }),
       );
       query(
         'ungroupedIdentifierPipe',
@@ -616,10 +631,66 @@ describe('query with identifier>', () => {
           loader: async ({ params }) => ({ id: params }),
         },
         insertQueryPipe(
-          insertByIdentifierQuery(() => ({ onlyOnSelection: true })),
-          () => ({ global: true }),
+          insertByIdentifierQuery(function* () {
+            yield* craftExpose('onlyOnSelection', true);
+          }),
+          function* () {
+            yield* craftExpose('global', true);
+          },
         ),
       );
+    });
+  });
+
+  it('runs an identifier insertion delegated with yield* (directly, in craftPipe, in a typed pipe)', async () => {
+    await runInInjectionContext(async () => {
+      const perId = insertByIdentifierQuery(function* ({ id }) {
+        yield* craftExpose('label', id);
+      });
+      const config = {
+        params: () => 'a',
+        identifier: (id: string) => id,
+        loader: () => ({}),
+      };
+      const delegated = craftUse(
+        query('delegatedIdentifier', config, function* (
+          ctx: Parameters<typeof perId>[0],
+        ) {
+          yield* perId(ctx);
+        }),
+      );
+      const viaCraftPipe = craftUse(
+        query('craftPipeIdentifier', config, function* (
+          ctx: Parameters<typeof perId>[0],
+        ) {
+          yield* craftPipe(ctx, perId, function* () {
+            yield* craftExpose('globalMarker', true);
+          });
+        }),
+      );
+      const typedPipe = insertQueryPipe(perId, function* () {
+        yield* craftExpose('globalMarker', true);
+      });
+      const viaNestedTypedPipe = craftUse(
+        query('nestedTypedPipeIdentifier', config, function* (
+          ctx: Parameters<typeof perId>[0],
+        ) {
+          yield* typedPipe(ctx as never);
+        }),
+      );
+
+      expectTypeOf(delegated.selectOrCreate('b').label).toEqualTypeOf<string>();
+      expect(delegated.selectOrCreate('b').label).toBe('b');
+      expect(delegated.select('a')?.label).toBe('a');
+      expect('label' in delegated).toBe(false);
+
+      expectTypeOf(viaCraftPipe.selectOrCreate('b').label).toEqualTypeOf<string>();
+      expect(viaCraftPipe.selectOrCreate('b').label).toBe('b');
+      expect(viaCraftPipe.globalMarker).toBe(true);
+      expect('label' in viaCraftPipe).toBe(false);
+
+      expect(viaNestedTypedPipe.selectOrCreate('b').label).toBe('b');
+      expect(viaNestedTypedPipe.globalMarker).toBe(true);
     });
   });
 
@@ -635,10 +706,9 @@ describe('query with identifier>', () => {
               profile: { displayName: 'Ada Lovelace' },
             }),
           },
-          insertQueryPipe(
-            insertDeepYieldableValue(),
-            () => ({ marker: true }),
-          ),
+          insertQueryPipe(insertDeepYieldableValue(), function* () {
+            yield* craftExpose('marker', true);
+          }),
         ),
       );
 
@@ -786,11 +856,11 @@ describe('query Insertions output', () => {
               };
             },
           },
-          () => ({
-            pagination: {
+          function* () {
+            yield* craftExpose('pagination', {
               page: 1,
-            },
-          }),
+            });
+          },
         );
       },
     );
@@ -817,7 +887,7 @@ describe('query Insertions output', () => {
               };
             },
           },
-          (data) => {
+          function* (data) {
             // `toMatchTypeOf`, like the resourceById sibling below: the
             // context replaces `settledValue` with its yieldable counterpart,
             // so the ref is a structural superset rather than an equal.
@@ -838,11 +908,9 @@ describe('query Insertions output', () => {
               >
             >();
             expect(data.resource).toBeDefined();
-            return {
-              pagination: {
-                page: 1,
-              },
-            };
+            yield* craftExpose('pagination', {
+              page: 1,
+            });
           },
         );
       },
@@ -871,7 +939,7 @@ describe('query Insertions output', () => {
               };
             },
           },
-          (data) => {
+          function* (data) {
             expectTypeOf(data.resourceById).toMatchTypeOf<
               YieldableReactiveProperties<
                 ResourceByIdRef<
@@ -886,11 +954,9 @@ describe('query Insertions output', () => {
               >
             >();
             expect(data.resourceById).toBeDefined();
-            return {
-              pagination: {
-                page: 1,
-              },
-            };
+            yield* craftExpose('pagination', {
+              page: 1,
+            });
           },
         );
       },
@@ -918,13 +984,11 @@ describe('query Insertions output', () => {
               } satisfies User;
             },
           },
-          (data) => {
+          function* (data) {
             console.log('data', data);
-            return {
-              pagination: {
-                page: 1,
-              },
-            };
+            yield* craftExpose('pagination', {
+              page: 1,
+            });
           },
         );
       },
@@ -953,29 +1017,26 @@ describe('query Insertions output', () => {
               } satisfies User;
             },
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
               // insert 1
-              () => {
-                return {
-                  pagination: {
-                    page: 1,
-                  },
-                };
+              function* () {
+                yield* craftExpose('pagination', {
+                  page: 1,
+                });
               },
               // insert 2
-              ({ insertions: inserts }) => {
+              function* ({ insertions: inserts }) {
                 expectTypeOf(inserts).toEqualTypeOf<{
                   pagination: {
                     page: number;
                   };
                 }>();
-                return {
-                  someOtherInfo: true,
-                };
+                yield* craftExpose('someOtherInfo', true);
               },
-            ),
+            );
+          },
         );
       },
     );
@@ -1008,24 +1069,39 @@ describe('query Insertions output', () => {
               } satisfies User;
             },
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
               // insert 1
-              () => ({ ext1: 1 }),
+              function* () {
+                yield* craftExpose('ext1', 1);
+              },
               // insert 2
-              ({ insertions: inserts }) => ({ ext2: inserts.ext1 + 1 }),
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext2', inserts.ext1 + 1);
+              },
               // insert 3
-              ({ insertions: inserts }) => ({ ext3: inserts.ext2 + 1 }),
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext3', inserts.ext2 + 1);
+              },
               // insert 4
-              ({ insertions: inserts }) => ({ ext4: inserts.ext3 + 1 }),
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext4', inserts.ext3 + 1);
+              },
               // insert 5
-              ({ insertions: inserts }) => ({ ext5: inserts.ext4 + 1 }),
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext5', inserts.ext4 + 1);
+              },
               // insert 6
-              ({ insertions: inserts }) => ({ ext6: inserts.ext5 + 1 }),
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext6', inserts.ext5 + 1);
+              },
               // insert 7
-              ({ insertions: inserts }) => ({ ext7: inserts.ext6 + 1 }),
-            ),
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext7', inserts.ext6 + 1);
+              },
+            );
+          },
         );
       },
     );
@@ -1150,7 +1226,6 @@ describe('query exceptions', () => {
             expectTypeOf(_exceptions2).toHaveProperty('params');
             const _exceptions = yield* exceptions();
             expectTypeOf(_exceptions).toHaveProperty('loader');
-            return {};
           },
         ),
       );
@@ -1506,16 +1581,19 @@ describe('query exceptions', () => {
             params: () => 'x',
             loader: async () => ({ id: 'x' }),
           },
-          () => ({
-            computedFailure: computed(() =>
-              shouldFail()
-                ? craftException(
-                    { _tag: 'COMPUTED_FAILURE' },
-                    { from: 'computed' as const },
-                  )
-                : undefined,
-            ),
-          }),
+          function* () {
+            yield* craftExpose(
+              'computedFailure',
+              computed(() =>
+                shouldFail()
+                  ? craftException(
+                      { _tag: 'COMPUTED_FAILURE' },
+                      { from: 'computed' as const },
+                    )
+                  : undefined,
+              ),
+            );
+          },
         ),
       );
 
@@ -1541,15 +1619,16 @@ describe('query exceptions', () => {
             params: () => 'x',
             loader: async () => ({ id: 'x' }),
           },
-          () => ({
-            validateName: () =>
+          function* () {
+            yield* craftMethod('validateName', () =>
               shouldFail()
                 ? craftException(
                     { _tag: 'PARAM_VALUE_MISMATCH' },
                     { expected: 'x', actual: 'y' },
                   )
                 : undefined,
-          }),
+            );
+          },
         ),
       );
 
@@ -1643,19 +1722,23 @@ describe('query exceptions', () => {
                 : current(),
             loader: async ({ params }) => ({ id: params }),
           },
-          () => ({
-            computedFailure: computed(() =>
-              craftException(
-                { _tag: 'COMPUTED_VALUE_MISMATCH' },
-                { from: 'insertion-1' as const },
+          function* () {
+            yield* craftExpose(
+              'computedFailure',
+              computed(() =>
+                craftException(
+                  { _tag: 'COMPUTED_VALUE_MISMATCH' },
+                  { from: 'insertion-1' as const },
+                ),
               ),
-            ),
-            validate: () =>
+            );
+            yield* craftMethod('validate', () =>
               craftException(
                 { _tag: 'METHOD_VALUE_MISMATCH' },
                 { value: 'x' as string },
               ),
-          }),
+            );
+          },
         ),
       );
 
@@ -1700,9 +1783,9 @@ describe('query — providers', () => {
             params: () => 'initial',
             loader: async () => ({ count: 0 }),
           },
-          ({ set }) => ({
-            initialize: () => set({ count: 1 }),
-          }),
+          function* ({ set }) {
+            yield* craftMethod('initialize', () => set({ count: 1 }));
+          },
         ),
       );
 

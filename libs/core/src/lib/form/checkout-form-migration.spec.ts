@@ -94,32 +94,34 @@ describe('migrated checkout form', () => {
       const { insertDeliveryTree } = makeFormTreeInsert(
         'Delivery',
         formTreeNeed<CheckoutForm['delivery']>(),
-        (deliveryContext) =>
-          craftPipe(
+        function* (deliveryContext) {
+          yield* craftPipe(
             deliveryContext,
-            (context) =>
-              selectFormTree(context, 'street', (fieldContext) =>
-                craftPipe(
+            function* (context) {
+              yield* selectFormTree(context, 'street', function* (fieldContext) {
+                yield* craftPipe(
                   fieldContext,
                   insertNoopTypingAnchor,
                   insertFormAttributes(() => ({
                     validators: [cRequired(), cMaxLength({ maxLength: 250 })],
                   })),
-                ),
-              ),
-            (context) =>
-              selectFormTree(context, 'location', (fieldContext) =>
-                craftPipe(
+                );
+              });
+            },
+            function* (context) {
+              yield* selectFormTree(context, 'location', function* (fieldContext) {
+                yield* craftPipe(
                   fieldContext,
                   insertNoopTypingAnchor,
                   insertFormAttributes(() => ({
                     validators: [cRequired()],
                   })),
-                ),
-              ),
-            (context) =>
-              selectFormTree(context, 'billingStreet', (fieldContext) =>
-                craftPipe(
+                );
+              });
+            },
+            function* (context) {
+              yield* selectFormTree(context, 'billingStreet', function* (fieldContext) {
+                yield* craftPipe(
                   fieldContext,
                   insertNoopTypingAnchor,
                   insertFormAttributes(() => ({
@@ -129,16 +131,18 @@ describe('migrated checkout form', () => {
                       }),
                     ],
                   })),
-                ),
-              ),
-          ),
+                );
+              });
+            },
+          );
+        },
       );
       const { insertCouponTree } = makeFormTreeInsert(
         'Coupon',
         formTreeNeed<CheckoutForm['coupon']>(),
-        (context) =>
-          selectFormTree(context, 'code', (fieldContext) =>
-            craftPipe(
+        function* (context) {
+          yield* selectFormTree(context, 'code', function* (fieldContext) {
+            yield* craftPipe(
               fieldContext,
               insertNoopTypingAnchor,
               insertFormAttributes(() => ({
@@ -156,8 +160,9 @@ describe('migrated checkout form', () => {
                   }),
                 ],
               })),
-            ),
-          ),
+            );
+          });
+        },
       );
 
       const checkout = craftUse(

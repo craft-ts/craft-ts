@@ -32,8 +32,8 @@ describe('no-sequential-primitive-actions', () => {
       rule,
       `${header}
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
-        const first = yield* state('first', 0, ({ update }) => ({ bump: () => update((n) => n + 1) }));
-        const second = yield* state('second', 0, ({ update }) => ({ bump: () => update((n) => n + 1) }));
+        const first = yield* state('first', 0, function* ({ update }) { yield* craftMethod('bump', () => update((n) => n + 1)); });
+        const second = yield* state('second', 0, function* ({ update }) { yield* craftMethod('bump', () => update((n) => n + 1)); });
         yield* craftMethod('both', function* () {
           yield* first.bump();
           yield* second.bump();
@@ -49,13 +49,13 @@ describe('no-sequential-primitive-actions', () => {
       rule,
       `${header}
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
-        const id = yield* state('id', 0, ({ update }) => ({ advance: () => update((n) => n + 1) }));
-        yield* state('ids', [0], ({ update }) => ({
-          add: function* () {
+        const id = yield* state('id', 0, function* ({ update }) { yield* craftMethod('advance', () => update((n) => n + 1)); });
+        yield* state('ids', [0], function* ({ update }) {
+          yield* craftMethod('add', function* () {
             yield* id.advance();
             yield* update((ids) => [...ids, 1]);
-          },
-        }));
+          });
+        });
       });`,
     );
     expect(messages).toHaveLength(1);
@@ -67,8 +67,8 @@ describe('no-sequential-primitive-actions', () => {
       `${header}
       import { Console } from '@craft-ts/core';
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
-        const first = yield* state('first', 0, ({ update }) => ({ bump: () => update((n) => n + 1) }));
-        const second = yield* state('second', 0, ({ update }) => ({ bump: () => update((n) => n + 1) }));
+        const first = yield* state('first', 0, function* ({ update }) { yield* craftMethod('bump', () => update((n) => n + 1)); });
+        const second = yield* state('second', 0, function* ({ update }) { yield* craftMethod('bump', () => update((n) => n + 1)); });
         yield* craftMethod('one', function* () {
           const current = yield* first();
           yield* Console.log(current);
@@ -108,7 +108,9 @@ describe('no-untracked-input-read', () => {
       `${header}
       const { A } = craftService({ name: 'a', providedIn: 'toProvide' }, function* (inputs) {
         const initial = yield* inputs.$provided.label();
-        yield* state('draft', { label: initial }, ({ set }) => ({ edit: set }));
+        yield* state('draft', { label: initial }, function* ({ set }) {
+          yield* craftMethod('edit', set);
+        });
       });`,
     );
     expect(messages).toEqual([]);
@@ -141,9 +143,9 @@ describe('prefer-insert-state-react-on-mutation', () => {
       import { afterRecomputation, mutation } from '@craft-ts/core';
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
         const signIn = yield* mutation('signIn', { method: (x: number) => x, loader: function* ({ params }) { return params; } });
-        yield* state('last', 0, ({ set }) => ({
-          follow: afterRecomputation(signIn.value, (value) => set(value ?? 0)),
-        }));
+        yield* state('last', 0, function* ({ set }) {
+          yield* afterRecomputation(signIn.value, (value) => set(value ?? 0));
+        });
       });`,
     );
     expect(messages).toHaveLength(1);
@@ -158,10 +160,10 @@ describe('prefer-insert-state-react-on-mutation', () => {
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
         const save = yield* mutation('save', { method: (id) => id, loader: async ({ params }) => params });
         const grouped = yield* mutation('grouped', { method: (id) => id, identifier: (id) => id, loader: async ({ params }) => params });
-        yield* state('last', 0, ({ set }) => ({
-          progress: afterRecomputation(save.status, (status) => set(status === 'loading' ? 1 : 0)),
-          follow: afterRecomputation(grouped.value, (value) => set(value)),
-        }));
+        yield* state('last', 0, function* ({ set }) {
+          yield* afterRecomputation(save.status, (status) => set(status === 'loading' ? 1 : 0));
+          yield* afterRecomputation(grouped.value, (value) => set(value));
+        });
       });`,
     );
     expect(messages).toEqual([]);
@@ -175,9 +177,9 @@ describe('prefer-insert-state-react-on-mutation', () => {
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
         const signIn = yield* mutation('signIn', { method: (x: number) => x, loader: function* ({ params }) { return params; } });
         const other = yield* state('other', 0);
-        yield* state('last', 0, ({ set }) => ({
-          follow: afterRecomputation(other, (value) => set(value)),
-        }));
+        yield* state('last', 0, function* ({ set }) {
+          yield* afterRecomputation(other, (value) => set(value));
+        });
         yield* asyncProcess('go', {
           method: afterRecomputation(signIn.value, (value) => value),
           loader: function* ({ params }) { return params; },

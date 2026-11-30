@@ -29,6 +29,8 @@ import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
+import { craftComputed } from './craft-computed';
 
 
 const { PipeSpecHost } = craftService(
@@ -79,17 +81,23 @@ describe('craftPipe with state', () => {
         state(
           'myState',
           computed(() => origin() * 2),
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
-              ({ update, set }) => ({
-                increment: () => update((current) => current + 1),
-                reset: () => set(0),
-              }),
-              ({ state: stateSignal }) => ({
-                isOdd: computed(() => craftUse(stateSignal()) % 2 === 1),
-              }),
-            ),
+              function* ({ update, set }) {
+                yield* craftMethod('increment', () =>
+                  update((current) => current + 1),
+                );
+                yield* craftMethod('reset', () => set(0));
+              },
+              function* ({ state: stateSignal }) {
+                yield* craftComputed(
+                  'isOdd',
+                  () => craftUse(stateSignal()) % 2 === 1,
+                );
+              },
+            );
+          },
         ),
       );
 
@@ -110,23 +118,22 @@ describe('craftPipe with state', () => {
     await runInInjectionContext(async () => {
       const executionOrder: string[] = [];
       const myState = craftUse(
-        state('myState', 0, (context) =>
-          craftPipe(
+        state('myState', 0, function* (context) {
+          yield* craftPipe(
             context,
-            () => {
+            function* () {
               executionOrder.push('first');
-              return { a: computed(() => 1), shared: () => 'first' };
+              yield* craftExpose('a', computed(() => 1));
+              yield* craftMethod('shared', () => 'first');
             },
-            ({ insertions }) => {
+            function* ({ insertions }) {
               executionOrder.push('second');
               expectTypeOf(insertions.a).toEqualTypeOf<Signal<number>>();
-              return {
-                b: computed(() => insertions.a() + 1),
-                shared: () => 'second',
-              };
+              yield* craftExpose('b', computed(() => insertions.a() + 1));
+              yield* craftMethod('shared', () => 'second');
             },
-          ),
-        ),
+          );
+        }),
       );
 
       expect(executionOrder).toEqual(['first', 'second']);
@@ -137,21 +144,124 @@ describe('craftPipe with state', () => {
     });
   });
 
+  it('types a name exposed by several members as the union of their values, the rightmost winning at runtime', async () => {
+    const { PipeOverriddenDep } = craftService(
+      { name: 'PipeOverriddenDep', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('value', (): number => 1);
+      },
+    );
+    await runInInjectionContext(async () => {
+      const ref = craftUse(
+        state('overridden', 0, function* (context) {
+          yield* craftPipe(
+            context,
+            function* () {
+              // The overridden exposure goes at runtime, its dependency stays.
+              yield* PipeOverriddenDep();
+              yield* craftExpose('tag', 'first' as const);
+              yield* craftExpose('kept', 'kept' as const);
+            },
+            function* ({ insertions }) {
+              expectTypeOf(insertions.tag).toEqualTypeOf<'first'>();
+              yield* craftExpose('tag', 2 as const);
+            },
+            function* ({ insertions }) {
+              // A union, never `never` (no intersection of the two refs).
+              expectTypeOf(insertions.tag).toEqualTypeOf<'first' | 2>();
+              expect(insertions.tag).toBe(2);
+              yield* craftExpose('third', true);
+            },
+          );
+        }),
+      );
+
+      expect(ref.tag).toBe(2);
+      expectTypeOf(ref.tag).toEqualTypeOf<'first' | 2>();
+      expectTypeOf(ref.kept).toEqualTypeOf<'kept'>();
+      expectTypeOf(ref.third).toEqualTypeOf<boolean>();
+      expect(ref.kept).toBe('kept');
+      expectTypeOf<keyof ExtractDeps<typeof ref>>().toEqualTypeOf<'PipeOverriddenDep'>();
+    });
+  });
+
+  it('does not narrow a name to a member that may not expose it (conditional override)', async () => {
+    await runInInjectionContext(async () => {
+      const build = (override: boolean) =>
+        craftUse(
+          state('conditional', 0, function* (context) {
+            yield* craftPipe(
+              context,
+              function* () {
+                yield* craftExpose('tag', 'fallback' as const);
+              },
+              function* () {
+                if (override) {
+                  yield* craftExpose('tag', 2 as const);
+                }
+              },
+            );
+          }),
+        );
+
+      const kept = build(false);
+      expect(kept.tag).toBe('fallback');
+      expectTypeOf(kept.tag).toEqualTypeOf<'fallback' | 2>();
+      // @ts-expect-error the override may not run: `tag` is not provably 2
+      const tag: 2 = kept.tag;
+      expect(tag).toBe('fallback');
+      expect(build(true).tag).toBe(2);
+    });
+  });
+
+  it("merges an inner pipe member's name with the context's insertions as a union, not never", async () => {
+    await runInInjectionContext(async () => {
+      const ref = craftUse(
+        state('outerConflict', 0, function* (context) {
+          yield* craftPipe(
+            context,
+            function* () {
+              yield* craftExpose('tag', 'outer' as const);
+            },
+            function* (innerContext) {
+              yield* craftPipe(
+                innerContext,
+                function* ({ insertions }) {
+                  expect(insertions.tag).toBe('outer');
+                  yield* craftExpose('tag', 2 as const);
+                },
+                function* ({ insertions }) {
+                  // context's `tag` & member's `tag` would be `never`
+                  expectTypeOf(insertions.tag).toEqualTypeOf<'outer' | 2>();
+                  expect(insertions.tag).toBe(2);
+                  yield* craftExpose('seen', insertions.tag);
+                },
+              );
+            },
+          );
+        }),
+      );
+
+      expect(ref.seen).toBe(2);
+      expectTypeOf(ref.seen).toEqualTypeOf<'outer' | 2>();
+    });
+  });
+
   it('supports insertSelect as a member', async () => {
     await runInInjectionContext(async () => {
       const counter = craftUse(
-        state('counter', { value: 0, nestedValue: 'hello' }, (context) =>
-          craftPipe(
+        state('counter', { value: 0, nestedValue: 'hello' }, function* (context) {
+          yield* craftPipe(
             context,
-            insertSelect('value', ({ state: st, update }) => ({
-              increment: () => update((c) => c + 1),
-              isOdd: computed(() => craftUse(st()) % 2 === 1),
-            })),
-            insertSelect('nestedValue', ({ state: st }) => ({
-              totalLength: computed(() => craftUse(st()).length),
-            })),
-          ),
-        ),
+            insertSelect('value', function* ({ state: st, update }) {
+              yield* craftMethod('increment', () => update((c) => c + 1));
+              yield* craftComputed('isOdd', () => craftUse(st()) % 2 === 1);
+            }),
+            insertSelect('nestedValue', function* ({ state: st }) {
+              yield* craftComputed('totalLength', () => craftUse(st()).length);
+            }),
+          );
+        }),
       );
 
       expectTypeOf(counter.selectValue().increment).toBeFunction();
@@ -160,7 +270,7 @@ describe('craftPipe with state', () => {
       flushHost();
       expect(craftUse(counter()).value).toBe(1);
       expect(craftUse(counter.selectValue().isOdd())).toBe(true);
-      expect(counter.selectNestedValue().totalLength()).toBe(5);
+      expect(craftUse(counter.selectNestedValue().totalLength())).toBe(5);
     });
   });
 
@@ -170,29 +280,37 @@ describe('craftPipe with state', () => {
         state(
           'board',
           { cell: { style: { color: 'white', paintCount: 0 } } },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
-              insertSelect('cell', (cellContext) =>
-                craftPipe(
+              insertSelect('cell', function* (cellContext) {
+                yield* craftPipe(
                   cellContext,
-                  ({ state: st }) => ({
-                    styleColor: () => craftUse(st()).style.color,
-                  }),
-                  insertSelect('style', ({ update }) => ({
-                    paint: () =>
+                  function* ({ state: st }) {
+                    yield* craftMethod(
+                      'styleColor',
+                      () => craftUse(st()).style.color,
+                    );
+                  },
+                  insertSelect('style', function* ({ update }) {
+                    yield* craftMethod('paint', () =>
                       update((s) => ({
                         ...s,
                         color: 'black',
                         paintCount: s.paintCount + 1,
                       })),
-                  })),
-                ),
-              ),
-              ({ state: st }) => ({
-                paintCount: () => craftUse(st()).cell.style.paintCount,
+                    );
+                  }),
+                );
               }),
-            ),
+              function* ({ state: st }) {
+                yield* craftMethod(
+                  'paintCount',
+                  () => craftUse(st()).cell.style.paintCount,
+                );
+              },
+            );
+          },
         ),
       );
 
@@ -230,20 +348,23 @@ describe('craftPipe with state', () => {
             }));
             return counter.read();
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
               function* ({ update }) {
                 const counterStep = yield* PipeCounterStep();
-                return {
-                  increment: () =>
-                    update((current) => current + counterStep.step()),
-                };
+                yield* craftMethod('increment', () =>
+                  update((current) => current + counterStep.step()),
+                );
               },
-              ({ state: stateSignal }) => ({
-                doubled: computed(() => craftUse(stateSignal()) * 2),
-              }),
-            ),
+              function* ({ state: stateSignal }) {
+                yield* craftComputed(
+                  'doubled',
+                  () => craftUse(stateSignal()) * 2,
+                );
+              },
+            );
+          },
         ),
       );
 
@@ -300,29 +421,26 @@ describe('craftPipe with query', () => {
               } satisfies User;
             },
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
               // insert 1
-              () => {
-                return {
-                  pagination: {
-                    page: 1,
-                  },
-                };
+              function* () {
+                yield* craftExpose('pagination', {
+                  page: 1,
+                });
               },
               // insert 2
-              ({ insertions: inserts }) => {
+              function* ({ insertions: inserts }) {
                 expectTypeOf(inserts).toEqualTypeOf<{
                   pagination: {
                     page: number;
                   };
                 }>();
-                return {
-                  someOtherInfo: true,
-                };
+                yield* craftExpose('someOtherInfo', true as boolean);
               },
-            ),
+            );
+          },
         );
       },
     );
@@ -356,17 +474,32 @@ describe('craftPipe with query', () => {
               } satisfies User;
             },
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
-              () => ({ ext1: 1 }),
-              ({ insertions: inserts }) => ({ ext2: inserts.ext1 + 1 }),
-              ({ insertions: inserts }) => ({ ext3: inserts.ext2 + 1 }),
-              ({ insertions: inserts }) => ({ ext4: inserts.ext3 + 1 }),
-              ({ insertions: inserts }) => ({ ext5: inserts.ext4 + 1 }),
-              ({ insertions: inserts }) => ({ ext6: inserts.ext5 + 1 }),
-              ({ insertions: inserts }) => ({ ext7: inserts.ext6 + 1 }),
-            ),
+              function* () {
+                yield* craftExpose('ext1', 1 as number);
+              },
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext2', inserts.ext1 + 1);
+              },
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext3', inserts.ext2 + 1);
+              },
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext4', inserts.ext3 + 1);
+              },
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext5', inserts.ext4 + 1);
+              },
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext6', inserts.ext5 + 1);
+              },
+              function* ({ insertions: inserts }) {
+                yield* craftExpose('ext7', inserts.ext6 + 1);
+              },
+            );
+          },
         );
       },
     );
@@ -411,8 +544,8 @@ describe('craftPipe with query', () => {
             identifier: (p) => `${p.page}`,
             loader: async () => [] as User[],
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
               insertStoragePersister(craftUnique({
                 storeName: 'probe',
@@ -430,7 +563,8 @@ describe('craftPipe with query', () => {
                   queryResource.value()?.length === 0,
                 reload: { onMutationResolved: true },
               }),
-            ),
+            );
+          },
         ),
       );
 
@@ -489,22 +623,22 @@ describe('craftPipe with query', () => {
                 email: 'john@doe.com',
               }) satisfies User,
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
               function* () {
                 const queryTools = yield* PipeQueryTools();
-                return {
-                  queryKey: `${queryTools.prefix()}:details`,
-                };
+                yield* craftExpose(
+                  'queryKey',
+                  `${queryTools.prefix()}:details` as string,
+                );
               },
               function* () {
                 const queryTools2 = yield* PipeQueryTools2();
-                return {
-                  querySuffix: queryTools2.suffix(),
-                };
+                yield* craftExpose('querySuffix', queryTools2.suffix());
               },
-            ),
+            );
+          },
         ),
       );
 
@@ -543,12 +677,17 @@ describe('craftPipe with query', () => {
             method: (user: User) => user,
             loader: async ({ params }) => params,
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
-              () => ({ label: 'save-user' }),
-              ({ insertions }) => ({ labelLength: insertions.label.length }),
-            ),
+              function* () {
+                yield* craftExpose('label', 'save-user' as string);
+              },
+              function* ({ insertions }) {
+                yield* craftExpose('labelLength', insertions.label.length);
+              },
+            );
+          },
         ),
       );
 
@@ -570,22 +709,26 @@ describe('craftPipe — fn-wrapper interaction', () => {
   });
 
   it('each member factory is individually wrapped (per-member observability)', () => {
-    const m1 = ({
+    const m1 = function* ({
       update,
     }: {
       update: YieldableInsertionWrite<[
         fn: (c: number) => number,
       ], number>;
-    }) => ({
-      increment: () => update((c) => c + 1),
-    });
-    const m2 = ({ state: st }: { state: Signal<number> }) => ({
-      isOdd: computed(() => st() % 2 === 1),
-    });
+    }) {
+      yield* craftMethod('increment', () => update((c) => c + 1));
+    };
+    const m2 = function* ({ state: st }: { state: Signal<number> }) {
+      yield* craftComputed('isOdd', () => st() % 2 === 1);
+    };
     const wrappedFactories: string[] = [];
     runInInjectionContext(
       () =>
-        craftUse(state('counter', 0, (context) => craftPipe(context, m1, m2))),
+        craftUse(
+          state('counter', 0, function* (context) {
+            yield* craftPipe(context, m1, m2);
+          }),
+        ),
       [
         provideFnWrapObserver((factory) => {
           wrappedFactories.push(factory.name || '(anonymous)');
@@ -605,23 +748,23 @@ describe('craftPipe — fn-wrapper interaction', () => {
     const myState = runInInjectionContext(
       () =>
         craftUse(
-          state('myState', 0, (context) =>
-            craftPipe(
+          state('myState', 0, function* (context) {
+            yield* craftPipe(
               context,
               (memberContext) =>
                 (function* () {
-                  return {
-                    inc: () => memberContext.update((current) => current + 1),
-                  };
+                  yield* craftMethod('inc', () =>
+                    memberContext.update((current) => current + 1),
+                  );
                 })(),
-              ({ insertions }) => ({
-                incTwice: () => {
+              function* ({ insertions }) {
+                yield* craftMethod('incTwice', () => {
                   insertions.inc();
                   return insertions.inc();
-                },
-              }),
-            ),
-          ),
+                });
+              },
+            );
+          }),
         ),
       [
         provideFnWrapper(
@@ -646,15 +789,18 @@ describe('craftPipe — fn-wrapper interaction', () => {
       runInInjectionContext(
         () =>
           craftUse(
-            state('counter', 0, (context) =>
-              craftPipe(
+            state('counter', 0, function* (context) {
+              yield* craftPipe(
                 context,
-                () => ({ ok: () => 1 }),
-                () => {
+                function* () {
+                  yield* craftMethod('ok', () => 1);
+                },
+                // eslint-disable-next-line require-yield
+                function* () {
                   throw new Error('member boom');
                 },
-              ),
-            ),
+              );
+            }),
           ),
         [
           provideFnWrapper(
@@ -679,15 +825,17 @@ describe('craftPipe — injector capture timing', () => {
   it('outside an injection context, construction throws like the direct forms', async () => {
     expect(() =>
       craftUse(
-        state('counter', 0, (context) =>
-          craftPipe(
+        state('counter', 0, function* (context) {
+          yield* craftPipe(
             context,
             function* ({ update }) {
-              return { inc: () => update((c) => c + 1) };
+              yield* craftMethod('inc', () => update((c) => c + 1));
             },
-            ({ insertions }) => ({ inc2: insertions.inc }),
-          ),
-        ),
+            function* ({ insertions }) {
+              yield* craftExpose('inc2', insertions.inc);
+            },
+          );
+        }),
       ),
     ).toThrowError(/injection context/);
   });
@@ -695,15 +843,17 @@ describe('craftPipe — injector capture timing', () => {
   it('constructed inside a context, insertion methods stay callable outside any context', async () => {
     const s = runInInjectionContext(() =>
       craftUse(
-        state('s', 0, (context) =>
-          craftPipe(
+        state('s', 0, function* (context) {
+          yield* craftPipe(
             context,
             function* ({ update }) {
-              return { inc: () => update((c) => c + 1) };
+              yield* craftMethod('inc', () => update((c) => c + 1));
             },
-            ({ state: st }) => ({ double: computed(() => craftUse(st()) * 2) }),
-          ),
-        ),
+            function* ({ state: st }) {
+              yield* craftComputed('double', () => craftUse(st()) * 2);
+            },
+          );
+        }),
       ),
     );
     // outside any injection context now

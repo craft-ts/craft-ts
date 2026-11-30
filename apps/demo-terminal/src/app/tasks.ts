@@ -2,7 +2,7 @@
  * The app's state: plain Craft, nothing about the platform. The same service
  * would run in a browser app unchanged.
  */
-import { craftComputed, craftService, craftUse, state } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
 
 export interface Task {
   readonly label: string;
@@ -56,12 +56,11 @@ export const { Tasks, provideTasks } = craftService(
     yield* state(
       'board',
       INITIAL_BOARD,
-      ({ state: board, update }) => ({
-        press: (key: string) => update((current) => pressKey(current, key)),
-        select: (index: number) =>
-          update((current) => ({ ...current, selected: index })),
-        lines: craftUse(
-          craftComputed('lines', function* () {
+      function* ({ state: board, update }) {
+        yield* craftMethod('press', (key: string) => update((current) => pressKey(current, key)));
+        yield* craftMethod('select', (index: number) =>
+          update((current) => ({ ...current, selected: index })));
+        yield* craftComputed('lines', function* () {
             const { tasks, selected } = yield* board();
             return tasks.map((task, index) => {
               const color: LineColor = task.done ? 'green' : 'gray';
@@ -72,15 +71,12 @@ export const { Tasks, provideTasks } = craftService(
                 index,
               };
             });
-          }),
-        ),
-        progress: craftUse(
-          craftComputed('progress', function* () {
+          });
+        yield* craftComputed('progress', function* () {
             const { tasks } = yield* board();
             return `${tasks.filter((task) => task.done).length}/${tasks.length} done`;
-          }),
-        ),
-      }),
+          });
+      },
     );
   },
 );

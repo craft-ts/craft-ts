@@ -6,7 +6,7 @@ import {
   type CraftNodeChild,
   type Input,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { iconButtonUi } from '../button/button.style.ts';
 import {
   isSeasonChoice,
@@ -77,9 +77,11 @@ export const { DocSeasonView, provideDocSeasonView } = craftService(
         resolveSeason(initial),
       );
     }
-    const choice = yield* state('choice', initial, ({ update }) => ({
-      choose: (next: SeasonChoice) => update(() => apply(next)),
-    }));
+    const choice = yield* state('choice', initial, function* ({ update }) {
+      yield* craftMethod('choose', (next: SeasonChoice) =>
+        update(() => apply(next)),
+      );
+    });
     yield* craftExpose('choose', choice.choose);
   },
 );

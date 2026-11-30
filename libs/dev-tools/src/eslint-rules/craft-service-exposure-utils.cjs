@@ -139,11 +139,11 @@ function isServiceFactory(fn) {
 }
 
 /**
- * `true` when `call` is a named primitive a `craftService` exposes: yielded at
- * the top level of the factory body, and not wrapped in `craftPrivate(...)`.
- * Renaming such a primitive renames the service's public key.
+ * `true` when `call` is yielded at the top level of the body of a function
+ * accepted by `isHost`, and not wrapped in `craftPrivate(...)`: a named
+ * primitive the host exposes under its name.
  */
-function isServiceExposure(call) {
+function isTopLevelYieldExposure(call, isHost) {
   let node = call;
   let parent = node.parent;
   while (
@@ -173,10 +173,16 @@ function isServiceExposure(call) {
     return false;
   }
   const body = statement.parent;
-  return (
-    body?.type === 'BlockStatement' &&
-    isServiceFactory(body.parent)
-  );
+  return body?.type === 'BlockStatement' && isHost(body.parent);
+}
+
+/**
+ * `true` when `call` is a named primitive a `craftService` exposes: yielded at
+ * the top level of the factory body, and not wrapped in `craftPrivate(...)`.
+ * Renaming such a primitive renames the service's public key.
+ */
+function isServiceExposure(call) {
+  return isTopLevelYieldExposure(call, isServiceFactory);
 }
 
 module.exports = {
@@ -186,6 +192,7 @@ module.exports = {
   isCraftPrivateCall,
   isNamedPrimitiveCall,
   isServiceExposure,
+  isTopLevelYieldExposure,
   isServiceFactory,
   isStringLiteral,
   stringValue,

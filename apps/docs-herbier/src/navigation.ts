@@ -1,4 +1,4 @@
-import { craftExpose, craftService, fromEventToSource$, state } from '@craft-ts/core';
+import { craftExpose, craftService, fromEventToSource$, state, craftMethod } from '@craft-ts/core';
 import { MODE_STORAGE_KEY, NAVIGATED_EVENT } from '@craft-ts/ui';
 import { LOCKED_DARK_PATH } from './locked.ts';
 import {
@@ -122,9 +122,9 @@ const scrollTo = (hash: string, y: number | undefined): void => {
 export const { DocsNavigation, provideDocsNavigation } = craftService(
   { name: 'docsNavigation', providedIn: 'toProvide' },
   function* () {
-    const shown = yield* state('page', null as PageData | null, ({ update }) => ({
-      show: (page: PageData) => update(() => page),
-    }));
+    const shown = yield* state('page', null as PageData | null, function* ({ update }) {
+      yield* craftMethod('show', (page: PageData) => update(() => page));
+    });
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const base = document.documentElement.getAttribute('data-base') ?? '/';

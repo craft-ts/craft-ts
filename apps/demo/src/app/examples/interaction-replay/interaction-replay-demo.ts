@@ -13,7 +13,7 @@ import {
   strong,
   heading,
 } from '@craft-ts/component';
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import {
   interactionReplayDemo as demo,
@@ -24,31 +24,27 @@ export const { provideInteractionReplayDemoView, InteractionReplayDemoView } =
     { name: 'interactionReplayDemoView', providedIn: 'toProvide' },
     function* () {
       yield* state('expanded', false, function* ({ update, state: isExpanded }) {
-        return {
-          toggle: () => update((value) => !value),
-          expandedReplayState: yield* craftComputed('expandedReplayState', function* () {
-            return (yield* isExpanded()) ? 'open' : 'closed';
-          }),
-          expandedButtonText: yield* craftComputed('expandedButtonText', function* () {
-            return (yield* isExpanded())
-              ? 'Close the expanded content'
-              : 'Open the expanded content';
-          }),
-        };
+        yield* craftMethod('toggle', () => update((value) => !value));
+        yield* craftComputed('expandedReplayState', function* () {
+          return (yield* isExpanded()) ? 'open' : 'closed';
+        });
+        yield* craftComputed('expandedButtonText', function* () {
+          return (yield* isExpanded())
+            ? 'Close the expanded content'
+            : 'Open the expanded content';
+        });
       });
       yield* state(
         'animationRunning',
         false,
         function* ({ update, state: isRunning }) {
-          return {
-            toggle: () => update((value) => !value),
-            animationButtonText: yield* craftComputed('animationButtonText', function* () {
-              return (yield* isRunning()) ? 'Stop animation' : 'Start animation';
-            }),
-            replayAnimationState: yield* craftComputed('replayAnimationState', function* () {
-              return (yield* isRunning()) ? 'running' : 'idle';
-            }),
-          };
+          yield* craftMethod('toggle', () => update((value) => !value));
+          yield* craftComputed('animationButtonText', function* () {
+            return (yield* isRunning()) ? 'Stop animation' : 'Start animation';
+          });
+          yield* craftComputed('replayAnimationState', function* () {
+            return (yield* isRunning()) ? 'running' : 'idle';
+          });
         },
       );
     },

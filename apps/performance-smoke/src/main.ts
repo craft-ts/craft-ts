@@ -17,6 +17,7 @@ import {
   craftComputed,
   craftService,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { smokeStyle } from './smoke.style';
 import { version } from './version';
@@ -59,27 +60,31 @@ const initialRows = Array.from({ length: rowCount }, (_, id) => ({
 const { Smoke, provideSmoke } = craftService(
   { name: 'Smoke', providedIn: 'toProvide' },
   function* () {
-    yield* state('count', 0, ({ update }) => ({
-      increment: () => update((n) => n + 1),
-    }));
-    const rows = yield* state('rows', initialRows, ({ update }) => ({
-      updateOne: () =>
+    yield* state('count', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((n) => n + 1));
+    });
+    const rows = yield* state('rows', initialRows, function* ({ update }) {
+      yield* craftMethod('updateOne', () =>
         update((current) =>
           current.map((row, i) =>
             i === 0 ? { ...row, label: `${row.label}!` } : row,
           ),
         ),
-      updateEveryTenth: () =>
+      );
+      yield* craftMethod('updateEveryTenth', () =>
         update((current) =>
           current.map((row, i) =>
             i % 10 === 0 ? { ...row, label: `${row.label}!` } : row,
           ),
         ),
-      reverse: () => update((current) => [...current].reverse()),
-    }));
-    const filtered = yield* state('filtered', false, ({ update }) => ({
-      toggle: () => update((value) => !value),
-    }));
+      );
+      yield* craftMethod('reverse', () =>
+        update((current) => [...current].reverse()),
+      );
+    });
+    const filtered = yield* state('filtered', false, function* ({ update }) {
+      yield* craftMethod('toggle', () => update((value) => !value));
+    });
     yield* craftComputed('visibleRows', function* () {
       const current = yield* rows();
       return (yield* filtered())

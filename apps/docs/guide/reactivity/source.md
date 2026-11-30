@@ -214,12 +214,12 @@ class DataService {
 ```typescript
 const resetTrigger$ = source$<void>('resetTrigger$');
 
-const { counter } = state('counter', 0, ({ set, update }) => ({
-  increment: () => update((v) => v + 1),
-  decrement: () => update((v) => v - 1),
+const { counter } = state('counter', 0, function* ({ set, update }) {
+  yield* craftMethod('increment', () => update((v) => v + 1));
+  yield* craftMethod('decrement', () => update((v) => v - 1));
   // Reset when source emits
-  reset: on$(resetTrigger$, () => set(0)),
-}));
+  yield* on$(resetTrigger$, () => set(0));
+});
 ```
 
 ## Examples
@@ -228,19 +228,19 @@ const { counter } = state('counter', 0, ({ set, update }) => ({
 
 ```typescript
 import { button, craftComponent, p } from '@craft-ts/component';
-import { on$, source$, state } from '@craft-ts/core';
+import { on$, source$, state, craftMethod } from '@craft-ts/core';
 
 export const Counter = craftComponent('Counter', {}, function* () {
   // a source for reset events
   const reset$ = source$<void>('reset$');
 
-  const counter = yield* state('counter', 0, ({ set, update }) => ({
-    increment: () => update((v) => v + 1),
-    decrement: () => update((v) => v - 1),
+  const counter = yield* state('counter', 0, function* ({ set, update }) {
+    yield* craftMethod('increment', () => update((v) => v + 1));
+    yield* craftMethod('decrement', () => update((v) => v - 1));
     // internal: listens to reset$ and sets counter to 0.
     // NOT exposed on the ref, because it is bound with on$
-    reset: on$(reset$, () => set(0)),
-  }));
+    yield* on$(reset$, () => set(0));
+  });
 
   return [
     p(function* () {
@@ -262,11 +262,11 @@ import { source$, state, on$ } from '@craft-ts/core';
 const userLogin$ = source$<User>('userLogin$');
 const userLogout$ = source$<void>('userLogout$');
 
-const { authState } = state<User | null>('authState', null, ({ set }) => ({
+const { authState } = state<User | null>('authState', null, function* ({ set }) {
   // Respond to multiple sources
-  onLogin: on$(userLogin$, (user) => set(user)),
-  onLogout: on$(userLogout$, () => set(null)),
-}));
+  yield* on$(userLogin$, (user) => set(user));
+  yield* on$(userLogout$, () => set(null));
+});
 
 // Trigger events
 userLogin$.emit({ id: 1, name: 'Alice' });

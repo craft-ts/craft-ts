@@ -6,6 +6,7 @@ import {
   state,
   ɵcraftTestProviders,
   type CraftHost,
+  craftMethod,
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftComponent } from '../component';
@@ -208,12 +209,12 @@ describe('test host', () => {
     const { CounterView, provideCounterView } = craftService(
       { name: 'counterView', providedIn: 'toProvide' },
       function* () {
-        yield* state('count', 0, ({ update }) => ({
-          addOne: () => update((value) => value + 1),
-        }));
-        yield* state('isLocked', false, ({ set }) => ({
-          lock: () => set(true),
-        }));
+        yield* state('count', 0, function* ({ update }) {
+          yield* craftMethod('addOne', () => update((value) => value + 1));
+        });
+        yield* state('isLocked', false, function* ({ set }) {
+          yield* craftMethod('lock', () => set(true));
+        });
       },
     );
     const counter = craftComponent(

@@ -58,19 +58,19 @@ Create granular state and derive its public API directly from it:
 
 ```ts
 import { button, craftComponent, p } from '@craft-ts/component';
-import { craftComputed, state } from '@craft-ts/core';
+import { craftComputed, state, craftMethod } from '@craft-ts/core';
 
 export const Counter = craftComponent(
   'Counter',
   {},
   function* () {
-    const counter = yield* state('counter', 0, ({ state, update, set }) => ({
-      increment: () => update((value) => value + 1),
-      reset: () => set(0),
-      doubled: craftComputed(function* () {
+    const counter = yield* state('counter', 0, function* ({ state, update, set }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('reset', () => set(0));
+      yield* craftComputed('doubled', function* () {
         return (yield* state()) * 2;
-      }),
-    }));
+      });
+    });
     return { counter };
   },
   ({ counter }) => [
@@ -85,14 +85,14 @@ export const Counter = craftComponent(
 When logic must be shared, package the same primitives in a named service:
 
 ```ts
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 
 const { Counter } = craftService(
   { name: 'Counter', scope: 'global' },
   function* () {
-    const counter = yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    const counter = yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
     return counter;
   },
 );

@@ -32,10 +32,14 @@ export const { ReviewFilters } = craftService(
   function* () {
     const clearFilters$ = source$<void>('clearFilters$');
 
-    const componentFilter = yield* state('componentFilter', '', ({ set }) => ({
-      writeFromInput: (value: string) => set(value),
-      clearFromFilterEvent: on$(clearFilters$, () => set('')),
-    }));
+    const componentFilter = yield* state(
+      'componentFilter',
+      '',
+      function* ({ set }) {
+        yield* craftMethod('writeFromInput', (value: string) => set(value));
+        yield* on$(clearFilters$, () => set(''));
+      },
+    );
     const textParams = yield* craftPrivate(
       queryParams(
         'reviewTextFilter',
@@ -47,14 +51,14 @@ export const { ReviewFilters } = craftService(
           // replaced query sent the reviewer back to the review queue.
           queryParamsHandling: 'merge',
         },
-        ({ patch }) => ({
-          writeFromInput: function* (value: string) {
+        function* ({ patch }) {
+          yield* craftMethod('writeFromInput', function* (value: string) {
             yield* patch({ text: value }, { replaceUrl: true });
-          },
-          clearText: function* () {
+          });
+          yield* craftMethod('clearText', function* () {
             yield* patch({ text: '' }, { replaceUrl: true });
-          },
-        }),
+          });
+        },
       ),
     );
     const textFilter = textParams.text;
@@ -64,32 +68,32 @@ export const { ReviewFilters } = craftService(
     const kindFilter = yield* state(
       'kindFilter',
       initialKindFilter(),
-      ({ set }) => ({
-        chooseFromInput: (value: string) => {
+      function* ({ set }) {
+        yield* craftMethod('chooseFromInput', (value: string) => {
           if (isKindFilter(value)) set(value);
-        },
-        clearFromFilterEvent: on$(clearFilters$, () => set('all')),
-      }),
+        });
+        yield* on$(clearFilters$, () => set('all'));
+      },
     );
     const stateFilter = yield* state(
       'stateFilter',
       initialStateFilter(),
-      ({ set }) => ({
-        chooseFromInput: (value: string) => {
+      function* ({ set }) {
+        yield* craftMethod('chooseFromInput', (value: string) => {
           if (isStateFilter(value)) set(value);
-        },
-        clearFromFilterEvent: on$(clearFilters$, () => set('all')),
-      }),
+        });
+        yield* on$(clearFilters$, () => set('all'));
+      },
     );
     const directionFilter = yield* state(
       'directionFilter',
       initialDirectionFilter(),
-      ({ set }) => ({
-        chooseFromInput: (value: string) => {
+      function* ({ set }) {
+        yield* craftMethod('chooseFromInput', (value: string) => {
           if (isDirectionFilter(value)) set(value);
-        },
-        clearFromFilterEvent: on$(clearFilters$, () => set('all')),
-      }),
+        });
+        yield* on$(clearFilters$, () => set('all'));
+      },
     );
 
     yield* craftMethod('clearFilters', function* () {

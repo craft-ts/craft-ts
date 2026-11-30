@@ -24,6 +24,7 @@ import {
   state,
   type ValidatedFormValue,
   craftPrivate,
+  craftMethod,
 } from '@craft-ts/core';
 import { StatusComponent } from '../../../ui/status.component';
 import { example } from '../../shared/example.style';
@@ -34,25 +35,25 @@ type Todo = { readonly id: number; readonly title: string };
 export const { FullDemoView, provideFullDemoView } = craftService(
   { name: 'fullDemoView', providedIn: 'toProvide' },
   function* () {
-    const nextId = yield* craftPrivate(state('nextId', 3, ({ state, update }) => ({
-      take: function* () {
+    const nextId = yield* craftPrivate(state('nextId', 3, function* ({ state, update }) {
+      yield* craftMethod('take', function* () {
         const _state = yield* state();
         const id = _state;
         yield* update((value) => value + 1);
         return id;
-      },
-    })));
+      });
+    }));
     const records = yield* craftPrivate(state(
       'records',
       [
         { id: 1, title: 'Learn Craft primitives' },
         { id: 2, title: 'Build functional components' },
       ] satisfies Todo[],
-      ({ update }) => ({
-        add: (todo: Todo) => update((current) => [...current, todo]),
-        remove: (id: number) =>
-          update((current) => current.filter((todo) => todo.id !== id)),
-      }),
+      function* ({ update }) {
+        yield* craftMethod('add', (todo: Todo) => update((current) => [...current, todo]));
+        yield* craftMethod('remove', (id: number) =>
+          update((current) => current.filter((todo) => todo.id !== id)));
+      },
     ));
     const todos = yield* query('todos', {
       method: (_: undefined) => undefined,

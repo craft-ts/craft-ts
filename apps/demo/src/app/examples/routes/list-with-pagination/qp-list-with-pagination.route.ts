@@ -1,23 +1,23 @@
-import { abstract, craftGen, craftService, queryParams } from '@craft-ts/core';
+import { abstract, craftGen, craftService, queryParams, craftMethod } from '@craft-ts/core';
 import { paginationQueryParams } from '../../../query-params.utils';
 
 export const routePaginationQueryParams = craftGen(function* () {
   return yield* queryParams(
     'pagination',
     paginationQueryParams(),
-    ({ patch, state }) => ({
-      nextPage: function* () {
+    function* ({ patch, state }) {
+      yield* craftMethod('nextPage', function* () {
         const current = yield* state();
         return yield* patch({ page: current.page + 1 });
-      },
-      previousPage: function* () {
+      });
+      yield* craftMethod('previousPage', function* () {
         const current = yield* state();
         return yield* patch({ page: Math.max(1, current.page - 1) });
-      },
-      updatePageSize: function* (pageSize: number) {
+      });
+      yield* craftMethod('updatePageSize', function* (pageSize: number) {
         return yield* patch({ pageSize, page: 1 });
-      },
-    }),
+      });
+    },
   );
 });
 

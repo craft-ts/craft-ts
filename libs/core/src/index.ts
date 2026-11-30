@@ -96,6 +96,12 @@ export * from './lib/insert-reload-on-focus';
 export * from './lib/insert-react-on-query';
 export * from './lib/insert-state-react-on-mutation';
 export * from './lib/craft-pipe';
+export {
+  type InsertionGenerator,
+  ɵcollectInsertionExposures,
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './lib/insertion-runtime';
 export * from './lib/insert-typed-pipes';
 export * from './lib/insert-pagination-placeholder-data';
 export * from './lib/resource-by-id';

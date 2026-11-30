@@ -39,6 +39,12 @@ import {
   createYieldableReactiveValue,
   rawReactiveValue,
 } from '../reactive-read';
+import type { InsertionOutputs } from '../craft-primitive-gen';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+  type ɵNestedInsertionYields,
+} from '../insertion-expose-record';
 
 export { validatedFormValueSymbol } from './insert-form-internals';
 export type {
@@ -69,9 +75,10 @@ type InsertFormSimpleReturn<
   Yielded = never,
 > = InsertionsStateFactory<
   StateType,
-  InsertFormSimpleOutput<StateType, Insertions>,
+  {},
   PreviousInsertionsOutputs,
-  Yielded
+  | ExposeRequestsOf<InsertFormSimpleOutput<StateType, Insertions>>
+  | ɵNestedInsertionYields<Yielded>
 >;
 
 type InsertFormParallelReturn<
@@ -81,9 +88,10 @@ type InsertFormParallelReturn<
   Yielded = never,
 > = InsertionsStateFactory<
   StateType,
-  InsertFormParallelOutput<StateType, Insertions>,
+  {},
   PreviousInsertionsOutputs,
-  Yielded
+  | ExposeRequestsOf<InsertFormParallelOutput<StateType, Insertions>>
+  | ɵNestedInsertionYields<Yielded>
 >;
 
 type ParallelInsertFormConfig<
@@ -111,7 +119,8 @@ function buildSimpleForm<Model>(
     Model,
     unknown,
     Record<string, unknown>,
-    Record<string, unknown>
+    Record<string, unknown>,
+    unknown
   >[],
   inheritedInsertions: Record<string, unknown>,
   injector: Injector,
@@ -243,27 +252,24 @@ export function insertForm<
 >(): InsertFormSimpleReturn<StateType, {}, PreviousInsertionsOutputs>;
 export function insertForm<
   StateType,
-  Insertion1,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
 >(
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1,
+  InsertionOutputs<Insertion1Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -271,28 +277,25 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 & Insertion2,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
-  Insertion3,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -301,36 +304,32 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 & Insertion2 & Insertion3,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
-  Insertion3,
-  Insertion4,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -340,44 +339,39 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion4,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2 & Insertion3,
+    InsertionOutputs<Insertion4Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 & Insertion2 & Insertion3 & Insertion4,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
-  Insertion3,
-  Insertion4,
-  Insertion5,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -388,45 +382,45 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion4,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2 & Insertion3,
+    InsertionOutputs<Insertion4Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion5,
+    InsertionOutputs<Insertion5Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded>,
     Insertion5Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded> & InsertionOutputs<Insertion5Yielded>,
   PreviousInsertionsOutputs,
   | Insertion1Yielded
   | Insertion2Yielded
@@ -436,12 +430,6 @@ export function insertForm<
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
-  Insertion3,
-  Insertion4,
-  Insertion5,
-  Insertion6,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -453,57 +441,57 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion4,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2 & Insertion3,
+    InsertionOutputs<Insertion4Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion5,
+    InsertionOutputs<Insertion5Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded>,
     Insertion5Yielded
   >,
   insertion6: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion6,
+    InsertionOutputs<Insertion6Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4 &
-      Insertion5,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded> &
+      InsertionOutputs<Insertion5Yielded>,
     Insertion6Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5 & Insertion6,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded> & InsertionOutputs<Insertion5Yielded> & InsertionOutputs<Insertion6Yielded>,
   PreviousInsertionsOutputs,
   | Insertion1Yielded
   | Insertion2Yielded
@@ -514,13 +502,6 @@ export function insertForm<
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
-  Insertion3,
-  Insertion4,
-  Insertion5,
-  Insertion6,
-  Insertion7,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -533,76 +514,76 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion4,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2 & Insertion3,
+    InsertionOutputs<Insertion4Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion5,
+    InsertionOutputs<Insertion5Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded>,
     Insertion5Yielded
   >,
   insertion6: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion6,
+    InsertionOutputs<Insertion6Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4 &
-      Insertion5,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded> &
+      InsertionOutputs<Insertion5Yielded>,
     Insertion6Yielded
   >,
   insertion7: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion7,
+    InsertionOutputs<Insertion7Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4 &
-      Insertion5 &
-      Insertion6,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded> &
+      InsertionOutputs<Insertion5Yielded> &
+      InsertionOutputs<Insertion6Yielded>,
     Insertion7Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 &
-    Insertion2 &
-    Insertion3 &
-    Insertion4 &
-    Insertion5 &
-    Insertion6 &
-    Insertion7,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded> &
+    InsertionOutputs<Insertion4Yielded> &
+    InsertionOutputs<Insertion5Yielded> &
+    InsertionOutputs<Insertion6Yielded> &
+    InsertionOutputs<Insertion7Yielded>,
   PreviousInsertionsOutputs,
   | Insertion1Yielded
   | Insertion2Yielded
@@ -614,14 +595,6 @@ export function insertForm<
 >;
 export function insertForm<
   StateType,
-  Insertion1,
-  Insertion2,
-  Insertion3,
-  Insertion4,
-  Insertion5,
-  Insertion6,
-  Insertion7,
-  Insertion8,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -635,91 +608,91 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion4,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2 & Insertion3,
+    InsertionOutputs<Insertion4Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion5,
+    InsertionOutputs<Insertion5Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded>,
     Insertion5Yielded
   >,
   insertion6: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion6,
+    InsertionOutputs<Insertion6Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4 &
-      Insertion5,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded> &
+      InsertionOutputs<Insertion5Yielded>,
     Insertion6Yielded
   >,
   insertion7: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion7,
+    InsertionOutputs<Insertion7Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4 &
-      Insertion5 &
-      Insertion6,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded> &
+      InsertionOutputs<Insertion5Yielded> &
+      InsertionOutputs<Insertion6Yielded>,
     Insertion7Yielded
   >,
   insertion8: InsertionsFormFactory<
     StateType,
     unknown,
-    Insertion8,
+    InsertionOutputs<Insertion8Yielded>,
     PreviousInsertionsOutputs &
-      Insertion1 &
-      Insertion2 &
-      Insertion3 &
-      Insertion4 &
-      Insertion5 &
-      Insertion6 &
-      Insertion7,
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded> &
+      InsertionOutputs<Insertion4Yielded> &
+      InsertionOutputs<Insertion5Yielded> &
+      InsertionOutputs<Insertion6Yielded> &
+      InsertionOutputs<Insertion7Yielded>,
     Insertion8Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  Insertion1 &
-    Insertion2 &
-    Insertion3 &
-    Insertion4 &
-    Insertion5 &
-    Insertion6 &
-    Insertion7 &
-    Insertion8,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded> &
+    InsertionOutputs<Insertion4Yielded> &
+    InsertionOutputs<Insertion5Yielded> &
+    InsertionOutputs<Insertion6Yielded> &
+    InsertionOutputs<Insertion7Yielded> &
+    InsertionOutputs<Insertion8Yielded>,
   PreviousInsertionsOutputs
 >;
 
@@ -737,7 +710,6 @@ export function insertForm<
 export function insertForm<
   StateType extends unknown[],
   GroupIdentifier extends string | number,
-  Insertion1,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
 >(
@@ -745,21 +717,19 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
 ): InsertFormParallelReturn<
   StateType,
-  Insertion1,
+  InsertionOutputs<Insertion1Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded
 >;
 export function insertForm<
   StateType extends unknown[],
   GroupIdentifier extends string | number,
-  Insertion1,
-  Insertion2,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -768,29 +738,26 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
 ): InsertFormParallelReturn<
   StateType,
-  Insertion1 & Insertion2,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded
 >;
 export function insertForm<
   StateType extends unknown[],
   GroupIdentifier extends string | number,
-  Insertion1,
-  Insertion2,
-  Insertion3,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -800,37 +767,33 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
 ): InsertFormParallelReturn<
   StateType,
-  Insertion1 & Insertion2 & Insertion3,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
 >;
 export function insertForm<
   StateType extends unknown[],
   GroupIdentifier extends string | number,
-  Insertion1,
-  Insertion2,
-  Insertion3,
-  Insertion4,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -841,34 +804,34 @@ export function insertForm<
   insertion1: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
   insertion3: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion3,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2,
+    InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
-    Insertion4,
-    PreviousInsertionsOutputs & Insertion1 & Insertion2 & Insertion3,
+    InsertionOutputs<Insertion4Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
 ): InsertFormParallelReturn<
   StateType,
-  Insertion1 & Insertion2 & Insertion3 & Insertion4,
+  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded>,
   PreviousInsertionsOutputs
 >;
 
@@ -886,12 +849,21 @@ export function insertForm(...args: any[]): any {
     unknown,
     unknown,
     Record<string, unknown>,
-    Record<string, unknown>
+    Record<string, unknown>,
+    unknown
   >[];
 
-  return (
+  return function* insertFormInsertion(
     context: InsertionStateFactoryContext<unknown, Record<string, unknown>>,
-  ) => {
+  ): Generator<unknown, void, unknown> {
+    // Driven by the primitive's insertion runtime: the form is built on this
+    // first synchronous segment (inject() available), then exposed.
+    yield* ɵexposeInsertionRecord(buildInsertForm(context));
+  };
+
+  function buildInsertForm(
+    context: InsertionStateFactoryContext<unknown, Record<string, unknown>>,
+  ): Record<string, unknown> {
     const inheritedInsertions =
       (context.insertions as Record<string, unknown> | undefined) ?? {};
     const formInjector = ɵcreateHostTaggedInjector(inject(Injector), 'form');

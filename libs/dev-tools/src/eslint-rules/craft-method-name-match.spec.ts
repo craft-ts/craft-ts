@@ -148,20 +148,25 @@ describe('craft-method-name-match', () => {
     expect(messages).toEqual([]);
   });
 
-  it('accepts an object-literal property whose first arg matches its key', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { craftMethod } from '@craft-ts/core';
+  it('reports, without fixing, a mismatched method an insertion exposes', async () => {
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/demo.ts': `
+import { craftMethod, state } from '@craft-ts/core';
 
-        const insertions = {
-          increment: craftMethod('increment', function* () {
-            return 1;
-          }),
-        };
-      `,
-    });
+export const counter = state('counter', 0, function* ({ update }) {
+  const inc = yield* craftMethod('increment', () => update((count) => count + 1));
+});
+`,
+      },
+      { fix: true },
+    );
 
-    expect(messages).toEqual([]);
+    expect(messages).toEqual([
+      "craftMethod first argument 'increment' must match the declared name 'inc'.",
+    ]);
+    // Renaming it would rename the state's public member `increment`.
+    expect(output ?? '').not.toContain("craftMethod('inc'");
   });
 
   it('accepts an object config whose name property matches the declared name', async () => {

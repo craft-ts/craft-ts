@@ -19,11 +19,14 @@ import type {
 } from './craft-service';
 import {
   createNamedPrimitiveGen,
+  type InsertionOutputs,
   type NamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import { isSource } from './util/util';
+import { ɵexecuteInsertion } from './insertion-runtime';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   isYieldableMethod,
   type BrandReactiveProperties,
@@ -479,10 +482,13 @@ type CurrentStepWithContextFactory<Context, Yielded, StepContexts> = (
   context: Context,
 ) => Generator<Yielded, StepContexts, unknown>;
 
-type MachineInsertion<Context, Steps extends string, StepContexts, Yielded, Insertions> =
-  (
-    context: CraftMachineInsertionContext<Context, Steps, StepContexts>,
-  ) => Generator<Yielded, Insertions, unknown> | Insertions;
+/**
+ * The machine's insertion: a generator function of its controls whose API is
+ * the named primitives it yields (`craftMethod`, `craftComputed`, …).
+ */
+type MachineInsertion<Context, Steps extends string, StepContexts, Yielded> = (
+  context: CraftMachineInsertionContext<Context, Steps, StepContexts>,
+) => Generator<Yielded, void, unknown>;
 
 /** Everything the transitions advertise: the setup's yields plus each step's. */
 type MachineYielded<SetupYielded, StepsRecord extends AnyStepsRecord> =
@@ -507,7 +513,6 @@ export function craftStateMachine<
   StepContextYielded,
   StepContexts extends Record<MachineSteps<StepsRecord>, unknown>,
   InsertionYielded,
-  Insertions,
 >(
   name: Name,
   contextFactory: ContextFactory<ContextYielded, Context>,
@@ -526,8 +531,7 @@ export function craftStateMachine<
     NoInfer<Context>,
     NoInfer<MachineSteps<StepsRecord>>,
     NoInfer<StepContexts>,
-    InsertionYielded,
-    Insertions
+    InsertionYielded
   >,
 ): NamedCraftPrimitiveGen<
   Name,
@@ -535,7 +539,7 @@ export function craftStateMachine<
     Context,
     MachineSteps<StepsRecord>,
     StepContexts,
-    Insertions,
+    InsertionOutputs<InsertionYielded>,
     MachineDependencies<
       ContextYielded,
       MachineYielded<SetupYielded, StepsRecord>,
@@ -589,7 +593,6 @@ export function craftStateMachine<
   StepContextYielded,
   StepContexts extends Record<MachineSteps<StepsRecord>, unknown>,
   InsertionYielded,
-  Insertions,
 >(
   contextFactory: ContextFactory<ContextYielded, Context>,
   transitions: CraftTransitionsInput<
@@ -607,8 +610,7 @@ export function craftStateMachine<
     NoInfer<Context>,
     NoInfer<MachineSteps<StepsRecord>>,
     NoInfer<StepContexts>,
-    InsertionYielded,
-    Insertions
+    InsertionYielded
   >,
 ): NamedCraftPrimitiveGen<
   'stateMachine',
@@ -616,7 +618,7 @@ export function craftStateMachine<
     Context,
     MachineSteps<StepsRecord>,
     StepContexts,
-    Insertions,
+    InsertionOutputs<InsertionYielded>,
     MachineDependencies<
       ContextYielded,
       MachineYielded<SetupYielded, StepsRecord>,
@@ -787,6 +789,13 @@ function driveFactory(
   );
 }
 
+const MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE =
+  'craftStateMachine insertion method generators can only yield craftService dependencies or exposed dependency helpers.';
+const MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE =
+  'craftStateMachine insertion methods do not support multiple onAppStart(...) declarations.';
+const MACHINE_INSERTION_APP_START_ERROR_MESSAGE =
+  'craftStateMachine insertion methods do not support onAppStart(...).';
+
 function exposeInsertionOutput(
   output: Record<string, unknown>,
   injector: Injector,
@@ -799,6 +808,24 @@ function exposeInsertionOutput(
           key,
           'craftStateMachine',
           `craftStateMachine.${key}`,
+        );
+        return exposed;
+      }
+
+      if (isCraftMethod(value)) {
+        // A craftMethod yielded by the insertion already owns its
+        // `method:<name>` injector and replay registration; only its result
+        // becomes a yieldable invocation.
+        exposed[key] = createYieldableInsertionMethod(
+          value as (...args: unknown[]) => unknown,
+          {
+            injector,
+            invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage:
+              MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage:
+              MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
+          },
         );
         return exposed;
       }
@@ -818,12 +845,9 @@ function exposeInsertionOutput(
         );
         const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
           injector: methodInjector,
-          invalidYieldErrorMessage:
-            'craftStateMachine insertion method generators can only yield craftService dependencies or exposed dependency helpers.',
-          multipleAppStartErrorMessage:
-            'craftStateMachine insertion methods do not support multiple onAppStart(...) declarations.',
-          onAppStartNotSupportedErrorMessage:
-            'craftStateMachine insertion methods do not support onAppStart(...).',
+          invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage: MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage: MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
         });
         ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
           const result = runInInjectionContext(methodInjector, () =>
@@ -834,12 +858,9 @@ function exposeInsertionOutput(
                 iterator: result,
                 injector: methodInjector,
                 hostScope: 'function',
-                invalidYieldErrorMessage:
-                  'craftStateMachine insertion method generators can only yield craftService dependencies or exposed dependency helpers.',
-                multipleAppStartErrorMessage:
-                  'craftStateMachine insertion methods do not support multiple onAppStart(...) declarations.',
-                onAppStartNotSupportedErrorMessage:
-                  'craftStateMachine insertion methods do not support onAppStart(...).',
+                invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage: MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage: MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
               }).value
             : result;
         });
@@ -989,24 +1010,28 @@ function createStateMachineRef(
           ɵwithSuspendedMachine(runtime, restore),
       };
 
-      const output = driveFactory(
-        insertion as (...args: never[]) => unknown,
+      const output = ɵexecuteInsertion(
+        insertion,
+        [
+          {
+            context,
+            currentStep: currentStepReader,
+            currentStepWithContext: currentStepWithContextReader,
+            machine: controls,
+          },
+        ],
         injector,
         {
-          context,
-          currentStep: currentStepReader,
-          currentStepWithContext: currentStepWithContextReader,
-          machine: controls,
+          owner: `craftStateMachine("${name}")`,
+          invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage:
+            MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage:
+            MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
         },
       );
 
-      Object.assign(
-        ref,
-        exposeInsertionOutput(
-          (output ?? {}) as Record<string, unknown>,
-          injector,
-        ),
-      );
+      Object.assign(ref, exposeInsertionOutput(output, injector));
     }
 
     return ref;

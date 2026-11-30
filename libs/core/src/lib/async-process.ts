@@ -63,8 +63,13 @@ import {
 import {
   createNamedPrimitiveGen,
   type CraftPrimitiveGen,
+  type InsertionOutputs,
   type NamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
+import {
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './insertion-runtime';
 import {
   createSchemaValidationRuntime,
   type CraftSchema,
@@ -89,7 +94,9 @@ import {
 import type {
   BrandedServiceProvider,
   SERVICE_HELPER_DEPENDENCIES,
-  ServiceDependencyMapFromYieldedAndValues,
+  CompleteServiceDependencyMapFromYielded,
+  MergeServiceDependencyMaps,
+  ServiceDependencyMapFromValues,
 } from './craft-service';
 import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
 import { injectFnWrapper } from './fn-wrapper';
@@ -102,6 +109,7 @@ import {
 } from './primitive-resource-runtime-context';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
 } from './yieldable';
@@ -147,22 +155,26 @@ type AsyncProcessTrackedDependencies<
   Providers = never,
   Insertions = never,
 > = [AsyncProcessConfigProviderNames<Providers>] extends [never]
-  ? ServiceDependencyMapFromYieldedAndValues<
-      | ParamsYielded
-      | MethodYielded
-      | LoaderYielded
-      | StreamYielded
-      | InsertionsYielded,
-      Insertions
-    >
-  : SatisfyDependencies<
-      ServiceDependencyMapFromYieldedAndValues<
+  ? MergeServiceDependencyMaps<
+      CompleteServiceDependencyMapFromYielded<
         | ParamsYielded
         | MethodYielded
         | LoaderYielded
         | StreamYielded
-        | InsertionsYielded,
-        Insertions
+        | InsertionsYielded
+      >,
+      ServiceDependencyMapFromValues<Insertions>
+    >
+  : SatisfyDependencies<
+      MergeServiceDependencyMaps<
+        CompleteServiceDependencyMapFromYielded<
+          | ParamsYielded
+          | MethodYielded
+          | LoaderYielded
+          | StreamYielded
+          | InsertionsYielded
+        >,
+        ServiceDependencyMapFromValues<Insertions>
       >,
       AsyncProcessConfigProviderNames<Providers>
     >;
@@ -630,7 +642,6 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   GroupIdentifier extends string = string,
-  Insertion = {},
   InsertionYielded = never,
   Providers extends readonly Provider[] = never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
@@ -669,7 +680,7 @@ export function asyncProcess<
     NoInfer<StripCraftException<Awaited<State>>>,
     NoInfer<StripCraftException<Params>>,
     NoInfer<Exceptions>,
-    Insertion,
+    InsertionOutputs<InsertionYielded>,
     {},
     InsertionYielded,
     Name
@@ -682,7 +693,7 @@ export function asyncProcess<
     Params,
     unknown,
     GroupIdentifier,
-    Insertion,
+    InsertionOutputs<InsertionYielded>,
     Exceptions,
     AsyncProcessTrackedDependencies<
       never,
@@ -691,7 +702,7 @@ export function asyncProcess<
       never,
       InsertionYielded,
       Providers,
-      Insertion
+      InsertionOutputs<InsertionYielded>
     >,
     false,
     MethodYielded,
@@ -997,7 +1008,9 @@ export function asyncProcess<
  *   loader: async ({ params }) => {
  *      return navigator.share(params);
  *   },
- * }, ({resource}) => ({isMenuOpen: computed(() => resource.status() === 'loading')} )));
+ * }, function* ({ resource }) {
+ *   yield* craftComputed('isMenuOpen', () => resource.status() === 'loading');
+ * }));
  *
  * // Trigger shareContent
  * shareContent.method({ title: 'Hello AI!', url: 'https://example.com' });
@@ -1072,7 +1085,6 @@ export function asyncProcess<
   AsyncProcessArgsParams,
   SourceParams,
   GroupIdentifier,
-  Insertion1,
   ParamsYielded = never,
   MethodYielded = never,
   LoaderYielded = never,
@@ -1109,7 +1121,7 @@ export function asyncProcess<
     NoInfer<StripCraftException<AsyncProcesstate>>,
     NoInfer<StripCraftException<AsyncProcessParams>>,
     NoInfer<Exceptions>,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded,
     Name
@@ -1122,7 +1134,7 @@ export function asyncProcess<
     AsyncProcessArgsParams,
     SourceParams,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     Exceptions,
     AsyncProcessTrackedDependencies<
       ParamsYielded,
@@ -1131,7 +1143,7 @@ export function asyncProcess<
       StreamYielded,
       Insertion1Yielded,
       Providers,
-      Insertion1
+      InsertionOutputs<Insertion1Yielded>
     >,
     false,
     MethodYielded,
@@ -2086,6 +2098,16 @@ function createAsyncProcessRef<
     return resourceCancelLoadingFn?.() ?? false;
   };
 
+  const asyncProcessMethodRuntimeContext = {
+    state: resourceTarget.state,
+    set: resourceTarget.set,
+    update: resourceTarget.update,
+    patch: (patchFn: (current: any) => object) =>
+      resourceTarget.update((current: any) => ({
+        ...current,
+        ...patchFn(current),
+      })),
+  } as Parameters<typeof ɵprovidePrimitiveMethodRuntimeContext>[1];
   const insertionsResult = (
     insertions as InsertionsResourcesFactory<
       NoInfer<GroupIdentifier>,
@@ -2097,12 +2119,13 @@ function createAsyncProcessRef<
     >[]
   )?.reduce(
     (acc, insert) => {
+      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
+        ɵprovidePrimitiveMethodRuntimeContext('asyncProcess', asyncProcessMethodRuntimeContext, method),
+      );
       const rawResult = ɵoutsideBehaviorProof(() =>
-        executeGeneratorCompatibleFactory({
-          factory: insert as (context: unknown) => Record<string, unknown>,
-          thisArg: undefined,
-          getInjector,
-          args: [
+        ɵexecuteInsertion(
+          insert as (context: unknown) => unknown,
+          [
             {
               ...(isUsingIdentifier
                 ? {
@@ -2152,14 +2175,37 @@ function createAsyncProcessRef<
               __primitiveKind: 'asyncProcess',
             } as any,
           ],
-          invalidYieldErrorMessage: ASYNC_PROCESS_INVALID_YIELD_ERROR_MESSAGE,
-          multipleAppStartErrorMessage: ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
-          onAppStartNotSupportedErrorMessage:
-            ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
-        }),
+          insertionInjector,
+          {
+            owner: `asyncProcess("${name}")`,
+            invalidYieldErrorMessage: ASYNC_PROCESS_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage: ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage:
+              ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
+          },
+          getInjector(),
+        ),
       );
       const wrappedResult = Object.entries(rawResult).reduce(
         (wrappedAcc, [key, value]) => {
+          if (isCraftMethod(value)) {
+            // A craftMethod yielded by the insertion already owns its
+            // `method:<name>` injector and replay registration; only its
+            // result becomes a yieldable invocation.
+            wrappedAcc[key] = createYieldableInsertionMethod(
+              value as (...args: unknown[]) => unknown,
+              {
+                injector: insertionInjector,
+                invalidYieldErrorMessage:
+                  ASYNC_PROCESS_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage:
+                  ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
+              },
+            );
+            return wrappedAcc;
+          }
           if (
             typeof value === 'function' &&
             !isSignal(value) &&
@@ -2173,16 +2219,7 @@ function createAsyncProcessRef<
               [
                 ɵprovidePrimitiveMethodRuntimeContext(
                   'asyncProcess',
-                  {
-                    state: resourceTarget.state,
-                    set: resourceTarget.set,
-                    update: resourceTarget.update,
-                    patch: (patchFn) =>
-                      resourceTarget.update((current: any) => ({
-                        ...current,
-                        ...patchFn(current),
-                      })),
-                  },
+                  asyncProcessMethodRuntimeContext,
                   value as (...args: never[]) => unknown,
                 ),
               ],

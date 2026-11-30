@@ -5,7 +5,7 @@ import {
   type CraftNodeChild,
   type Input,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { tabsUi } from './tabs.style.ts';
 
 export interface TabItem {
@@ -29,9 +29,9 @@ export interface TabsInput {
 export const { DocTabsView, provideDocTabsView } = craftService(
   { name: 'docTabsView', providedIn: 'toProvide' },
   function* () {
-    const selected = yield* state('selected', 0, ({ update }) => ({
-      select: (index: number) => update(() => index),
-    }));
+    const selected = yield* state('selected', 0, function* ({ update }) {
+      yield* craftMethod('select', (index: number) => update(() => index));
+    });
     yield* craftExpose('select', selected.select);
   },
 );

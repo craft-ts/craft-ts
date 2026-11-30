@@ -28,10 +28,11 @@ describe('prefer-query-method-over-state-trigger', () => {
         const request = yield* state(
           'request',
           { scenario: 'success', attempt: 0 },
-          ({ update }) => ({
-            run: (scenario) =>
+          function* ({ update }) {
+            yield* craftMethod('run', (scenario) =>
               update((previous) => ({ scenario, attempt: previous.attempt + 1 })),
-          }),
+            );
+          },
         );
 
         const profileQuery = yield* queryEffect(
@@ -40,9 +41,9 @@ describe('prefer-query-method-over-state-trigger', () => {
             params: request,
             loader: ({ params }) => loadUserProfile(params.scenario),
           },
-          ({ resource }) => ({
-            hasProfile: resource.hasValue,
-          }),
+          function* ({ resource }) {
+            yield* craftExpose('hasProfile', resource.hasValue);
+          },
         );
 
         function* click() {
@@ -52,7 +53,7 @@ describe('prefer-query-method-over-state-trigger', () => {
     `);
 
     expect(messages).toEqual([
-      "'request' is only used to feed 'params' into queryEffect(...); it is never read for anything else. Drop the state() and trigger queryEffect directly with its own \`method\` option instead.",
+      "'request' is only used to feed 'params' into queryEffect(...); it is never read for anything else. Drop the state() and trigger queryEffect directly with its own `method` option instead.",
     ]);
   });
 
@@ -65,10 +66,11 @@ describe('prefer-query-method-over-state-trigger', () => {
         const request = yield* state(
           'request',
           { scenario: 'success', attempt: 0 },
-          ({ update }) => ({
-            run: (scenario) =>
+          function* ({ update }) {
+            yield* craftMethod('run', (scenario) =>
               update((previous) => ({ scenario, attempt: previous.attempt + 1 })),
-          }),
+            );
+          },
         );
 
         const profileQuery = yield* queryEffect(
@@ -77,9 +79,9 @@ describe('prefer-query-method-over-state-trigger', () => {
             params: request,
             loader: ({ params }) => loadUserProfile(params.scenario),
           },
-          ({ resource }) => ({
-            hasProfile: resource.hasValue,
-          }),
+          function* ({ resource }) {
+            yield* craftExpose('hasProfile', resource.hasValue);
+          },
         );
 
         const attemptCount = craftComputed('attemptCount', () => request().attempt);
@@ -96,9 +98,9 @@ describe('prefer-query-method-over-state-trigger', () => {
       export const { SearchView } = craftService(
         { name: 'searchView', providedIn: 'global' },
         function* () {
-          const search = yield* state('search', '', ({ set }) => ({
-            change: (value) => set(value),
-          }));
+          const search = yield* state('search', '', function* ({ set }) {
+            yield* craftMethod('change', (value) => set(value));
+          });
           yield* query('results', {
             params: search,
             loader: function* ({ params }) {
@@ -125,9 +127,9 @@ describe('prefer-query-method-over-state-trigger', () => {
             method: (scenario) => scenario,
             loader: ({ params }) => loadUserProfile(params),
           },
-          ({ resource }) => ({
-            hasProfile: resource.hasValue,
-          }),
+          function* ({ resource }) {
+            yield* craftExpose('hasProfile', resource.hasValue);
+          },
         );
       }
     `);

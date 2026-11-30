@@ -5,20 +5,23 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region counter-nested
-import { craftComputed, craftService, state, craftUse } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { button, craftComponent, div } from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ state, update }) => ({
-      disabled: craftUse(
-        craftComputed('disabled', function* () {
-          return (yield* state()) === 0;
-        }),
-      ),
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ state, update }) {
+      yield* craftComputed('disabled', function* () {
+        return (yield* state()) === 0;
+      });
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 

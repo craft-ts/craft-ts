@@ -105,15 +105,6 @@ function createCoreImportTracker() {
   };
 }
 
-/** The `{ … }` config and the insertion of `query('name', config, insertion)`. */
-function primitiveParts(call) {
-  return {
-    name: call.arguments[0]?.type === 'Literal' ? call.arguments[0].value : undefined,
-    config: unwrap(call.arguments[1]),
-    insertion: call.arguments[2],
-  };
-}
-
 /** `const x = yield* query(...)` → `{ x: CallExpression }` for every resource primitive in `root`. */
 function collectResourceBindings(root, imports) {
   const bindings = new Map();
@@ -170,7 +161,6 @@ module.exports = {
   createCoreImportTracker,
   findProperty,
   isFunction,
-  primitiveParts,
   propertyName,
   returnedExpression,
   unwrap,

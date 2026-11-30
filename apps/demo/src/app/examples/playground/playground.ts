@@ -47,14 +47,14 @@ const TODO_ICONS: Readonly<Record<string, string>> = {
 const { ApiServicePlaygroundPlayground: ApiService } = craftService(
   { name: 'ApiServicePlaygroundPlayground', providedIn: 'global' },
   function* () {
-    const nextId = yield* craftPrivate(state('nextId', 4, ({ state, update }) => ({
-      take: function* () {
+    const nextId = yield* craftPrivate(state('nextId', 4, function* ({ state, update }) {
+      yield* craftMethod('take', function* () {
         const _state = yield* state();
         const id = _state;
         yield* update((value) => value + 1);
         return id;
-      },
-    })));
+      });
+    }));
 
     yield* craftExpose('getTodos', craftGen(function* () {
       yield* craftSleep(500);
@@ -159,10 +159,10 @@ export const { PlaygroundView, providePlaygroundView } = craftService(
   { name: 'playgroundView', providedIn: 'toProvide' },
   function* () {
     const pg = yield* Playground();
-    const titleInput = yield* state('titleInput', '', ({ set }) => ({
-      setTitle: (value: string) => set(value),
-      clearTitle: () => set(''),
-    }));
+    const titleInput = yield* state('titleInput', '', function* ({ set }) {
+      yield* craftMethod('setTitle', (value: string) => set(value));
+      yield* craftMethod('clearTitle', () => set(''));
+    });
     yield* craftMethod('add', function* () {
       const title = (yield* titleInput()).trim();
       if (!title) return;

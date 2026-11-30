@@ -6,18 +6,16 @@ useSnippetHarness();
 
 // #region counter-derived
 import { button, craftComponent } from '@craft-ts/component';
-import { craftComputed, craftService, state, craftUse } from '@craft-ts/core';
+import { craftComputed, craftService, state } from '@craft-ts/core';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ state }) => ({
-      disabled: craftUse(
-        craftComputed('disabled', function* () {
-          return (yield* state()) % 2 === 0;
-        }),
-      ),
-    }));
+    yield* state('counter', 0, function* ({ state }) {
+      yield* craftComputed('disabled', function* () {
+        return (yield* state()) % 2 === 0;
+      });
+    });
   },
 );
 

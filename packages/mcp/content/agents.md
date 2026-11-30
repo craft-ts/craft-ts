@@ -19,7 +19,7 @@ For SSR, use `renderCraft` to render one isolated request. On the browser,
 ## Non-negotiable rules
 
 - `yield*` every Craft reader (`state`, `query.value()`, service helpers). Use `craftUse` only at synchronous boundaries such as tests.
-- One primitive family: `state` / `query` / `mutation` / `queryParams` / `asyncProcess`. Compose insertions with `craftPipe`.
+- One primitive family: `state` / `query` / `mutation` / `queryParams` / `asyncProcess`. Insertions are generators that yield what they expose (`yield* craftMethod('name', …)`), never `return { … }`; compose several with the primitive's typed pipe (`insertStatePipe`, `insertQueryPipe`, …) or `craftPipe`.
 - `craftService` + generated `X()` helpers for explicit dependency composition.
 - `craftRoutes` + `componentDeps` + a per-file DI check. Split with `loadChildren` on `TS2589` from a route collection.
 - `TS2589`, `TS2321` or `TS7056` on a component tree (deep page, condition between components, slot, `forNode` row, exported component): seal the component at that boundary with `sealComponent(Component)`; it keeps the DI contract, exceptions and heading need. Never type a component as `CraftComponent<…>`.

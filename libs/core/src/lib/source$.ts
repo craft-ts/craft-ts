@@ -146,24 +146,19 @@ export type ReadonlySource$<
  * @example
  * Basic usage with state coordination
  * ```typescript
- * import { source$, state, on$ } from '@craft-ts/core';
+ * import { craftMethod, craftUse, on$, source$, state } from '@craft-ts/core';
  *
- * @Component({
- *   selector: 'app-counter',
- *   template: `
- *     <p>Count: {{ counter() }}</p>
- *     <button (click)="counter.increment()">+1</button>
- *     <button (click)="reset$.emit()">Reset</button>
- *   `,
- * })
- * export class CounterComponent {
- *   reset$ = source$<void>('reset$');
+ * const reset$ = source$<void>('reset$');
  *
- *   counter = craftUse(state(0, ({ set, update }) => ({
- *     increment: () => update((v) => v + 1),
- *     reset: on$(this.reset$, () => set(0)),
- *   })));
- * }
+ * // The insertion is a `function*`: it reads `reset$` from the enclosing
+ * // scope (`this` is not bound inside it).
+ * const counter = craftUse(state('counter', 0, function* ({ set, update }) {
+ *   yield* craftMethod('increment', () => update((v) => v + 1));
+ *   yield* on$(reset$, () => set(0)); // a listener: never exposed
+ * }));
+ *
+ * craftUse(counter.increment()); // 1
+ * reset$.emit(); // counter() === 0
  * ```
  *
  *

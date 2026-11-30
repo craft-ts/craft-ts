@@ -18,15 +18,15 @@ framework runtime dependency: reactivity is built on
 ## Quick start
 
 ```ts
-import { craftComputed, state } from '@craft-ts/core';
+import { craftComputed, state, craftMethod } from '@craft-ts/core';
 
 function* createCounter() {
-  const counter = yield* state('counter', 0, ({ state, update }) => ({
-    doubled: craftComputed(function* () {
+  const counter = yield* state('counter', 0, function* ({ state, update }) {
+    yield* craftComputed('doubled', function* () {
       return (yield* state()) * 2;
-    }),
-    increment: () => update((value) => value + 1),
-  }));
+    });
+    yield* craftMethod('increment', () => update((value) => value + 1));
+  });
 
   yield* counter.increment();
   const value = yield* counter(); // 1
@@ -36,7 +36,7 @@ function* createCounter() {
 ```
 
 All reactive values exposed by Craft are readers delegated with `yield*`.
-This includes primitive roots, derived insertions and nested resource properties
+This includes primitive roots, values exposed by insertions and nested resource properties
 such as `yield* query.value()`, `yield* query.status()` and
 `yield* query.resource.value()`. Signals remain internal to the
 primitives. In tests and other synchronous boundaries, `craftUse(reader())`

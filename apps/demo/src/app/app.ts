@@ -241,25 +241,24 @@ export const { AppView, provideAppView } = craftService(
           typeof document === 'undefined'
             ? undefined
             : fromEventToSource$<PointerEvent>(document, 'pointerdown');
-        return {
-          toggle: () => update((isOpen) => !isOpen),
-          close: () => set(false),
-          ...(pointerDown$ && {
-            closeOnOutsidePointerDown: on$(pointerDown$, (event) => {
-              const target = event.target;
-              if (!(target instanceof Node)) return;
+        yield* craftMethod('toggle', () => update((isOpen) => !isOpen));
+        yield* craftMethod('close', () => set(false));
+        if (pointerDown$) {
+          // A listener: subscribed here, never exposed.
+          yield* on$(pointerDown$, (event) => {
+            const target = event.target;
+            if (!(target instanceof Node)) return;
 
-              const panel = document.querySelector('[data-testid="nav-panel"]');
-              const toggle = document.querySelector('[data-testid="nav-toggle"]');
-              if (!panel?.contains(target) && !toggle?.contains(target)) {
-                set(false);
-              }
-            }),
-          }),
-          navToggleLabel: yield* craftComputed('navToggleLabel', function* () {
-            return (yield* open()) ? 'Close examples' : 'Browse examples';
-          }),
-        };
+            const panel = document.querySelector('[data-testid="nav-panel"]');
+            const toggle = document.querySelector('[data-testid="nav-toggle"]');
+            if (!panel?.contains(target) && !toggle?.contains(target)) {
+              set(false);
+            }
+          });
+        }
+        yield* craftComputed('navToggleLabel', function* () {
+          return (yield* open()) ? 'Close examples' : 'Browse examples';
+        });
       },
     );
     yield* craftMethod('clearCache', function* () {

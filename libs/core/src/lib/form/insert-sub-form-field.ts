@@ -13,6 +13,12 @@ import {
   type NonYieldableInsertionMethod,
 } from '../yieldable';
 import { rawReactiveValue } from '../reactive-read';
+import type { InsertionOutputs } from '../craft-primitive-gen';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+  type ɵNestedInsertionYields,
+} from '../insertion-expose-record';
 
 type MergeInsertions<
   Insertions extends readonly unknown[],
@@ -41,11 +47,14 @@ type InsertSubFormFieldReturn<
   FormIdentifier extends string | number | unknown,
   Insertions extends readonly unknown[],
   PreviousInsertionsOutputs,
+  Yielded = never,
 > = InsertionsFormFactory<
   Source,
   FormIdentifier,
-  InsertSubFormFieldOutput<Sub, Name, Insertions>,
-  PreviousInsertionsOutputs
+  {},
+  PreviousInsertionsOutputs,
+  | ExposeRequestsOf<InsertSubFormFieldOutput<Sub, Name, Insertions>>
+  | ɵNestedInsertionYields<Yielded>
 >;
 
 // =====================================================================
@@ -77,24 +86,26 @@ export function insertSubFormField<
   Sub,
   const Name extends string,
   FormIdentifier extends string | number | unknown = unknown,
-  Insertion1 = {},
   PreviousInsertionsOutputs = {},
+  Insertion1Yielded = never,
 >(
   name: Name,
   lens: FieldLens<Source, Sub>,
   insertion1: InsertionsFormFactory<
     Sub,
     FormIdentifier,
-    Insertion1,
-    PreviousInsertionsOutputs
+    {},
+    PreviousInsertionsOutputs,
+    Insertion1Yielded
   >,
 ): InsertSubFormFieldReturn<
   Source,
   Sub,
   Name,
   FormIdentifier,
-  [Insertion1],
-  PreviousInsertionsOutputs
+  [InsertionOutputs<Insertion1Yielded>],
+  PreviousInsertionsOutputs,
+  Insertion1Yielded
 >;
 
 // =====================================================================
@@ -105,14 +116,14 @@ export function insertSubFormField(
   name: string,
   lens: FieldLens<unknown, unknown>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion1?: InsertionsFormFactory<any, any, any, any>,
+  insertion1?: InsertionsFormFactory<any, any, any, any, any>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): InsertionsFormFactory<any, any, any, any> {
+): InsertionsFormFactory<any, any, any, any, any> {
   const insertions = insertion1 ? [insertion1] : [];
-  return (
+  return function* insertSubFormFieldInsertion(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     context: InsertionFormFactoryContext<any, any, any>,
-  ) => {
+  ) {
     const injector = ɵcreateHostTaggedInjector(
       inject(Injector),
       `subForm:${name}`,
@@ -143,13 +154,14 @@ export function insertSubFormField(
         setSub,
         insertions: insertions as never,
         injector,
+        owner: `insertSubFormField("${name}")`,
       });
 
       return cachedForm;
     };
 
-    return {
+    yield* ɵexposeInsertionRecord({
       [methodName]: markNonYieldableInsertionMethod(() => buildIfNeeded()),
-    };
+    });
   };
 }

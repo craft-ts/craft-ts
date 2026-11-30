@@ -225,12 +225,12 @@ describe('fromEventToSource$', () => {
     const { ClickEventConsumer: Counter } = craftService(
       { name: 'ClickEventConsumer', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ set }) => ({
-          increment: on$(Click, (event) => {
+        yield* state('counter', 0, function* ({ set }) {
+          yield* on$(Click, (event) => {
             expectTypeOf(event).toEqualTypeOf<MouseEvent>();
             return set(1);
-          }),
-        }));
+          });
+        });
 
       },
     );

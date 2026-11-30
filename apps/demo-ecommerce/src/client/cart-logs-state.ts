@@ -28,8 +28,8 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
     const lines = yield* state(
       'lines',
       [] as readonly CartLine[],
-      ({ set, update }) => ({
-        add: function* (productId: string) {
+      function* ({ set, update, state: currentLines }) {
+        yield* craftMethod('add', function* (productId: string) {
           yield* logAction('cart.lines.add', { productId });
           yield* update((current) => {
             const existing = current.find((line) => line.productId === productId);
@@ -41,8 +41,8 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
                 )
               : [...current, { productId, quantity: 1 }];
           });
-        },
-        adjust: function* (productId: string, delta: number) {
+        });
+        yield* craftMethod('adjust', function* (productId: string, delta: number) {
           yield* logAction('cart.lines.adjust', { productId, delta });
           yield* update((current) =>
             current.flatMap((line) => {
@@ -51,18 +51,18 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
               return quantity > 0 ? [{ ...line, quantity }] : [];
             }),
           );
-        },
-        remove: function* (productId: string) {
+        });
+        yield* craftMethod('remove', function* (productId: string) {
           yield* logAction('cart.lines.remove', { productId });
           yield* update((current) =>
             current.filter((line) => line.productId !== productId),
           );
-        },
-        clear: function* () {
-          yield* logAction('cart.lines.clear', { previousLineCount: (yield* lines()).length });
+        });
+        yield* craftMethod('clear', function* () {
+          yield* logAction('cart.lines.clear', { previousLineCount: (yield* currentLines()).length });
           yield* set([]);
-        },
-      }),
+        });
+      },
     );
 
     yield* craftMethod('addProduct', function* (productId: string) {

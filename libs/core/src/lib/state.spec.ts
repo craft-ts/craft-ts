@@ -9,7 +9,7 @@ import { signalSource } from './signal-source';
 import { afterRecomputation } from './after-recomputation';
 import { Source$, source$ } from './source$';
 import { on$ } from './on$';
-import { InsertionsStateFactory } from './query.core';
+import type { InsertionStateFactoryContext } from './query.core';
 import { craftPipe } from './craft-pipe';
 import { craftService, type CraftServiceProvider } from './craft-service';
 import type { ExtractDeps } from './branded-component/branded-component';
@@ -30,6 +30,8 @@ import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
+import { craftComputed } from './craft-computed';
 
 const { StateSpecHost } = craftService(
   { name: 'StateSpecHost', providedIn: 'global' },
@@ -77,7 +79,6 @@ describe('state', () => {
           yield* StateSpecHost();
           yield* set(value);
         });
-        return {};
       })),
     );
     next?.(7);
@@ -91,9 +92,11 @@ describe('state', () => {
     runInInjectionContext(
       () => {
         const counter = craftUse(
-          state('counter', 0, ({ update }) => ({
-            increment: () => update((current) => current + 1),
-          })),
+          state('counter', 0, function* ({ update }) {
+            yield* craftMethod('increment', () =>
+              update((current) => current + 1),
+            );
+          }),
         );
 
         counter.increment();
@@ -118,10 +121,10 @@ describe('state', () => {
   it('makes direct callbacks returning set yieldable', async () => {
     runInInjectionContext(() => {
       const dialog = craftUse(
-        state('dialogOpen', false, ({ set }) => ({
-          open: () => set(true),
-          close: () => set(false),
-        })),
+        state('dialogOpen', false, function* ({ set }) {
+          yield* craftMethod('open', () => set(true));
+          yield* craftMethod('close', () => set(false));
+        }),
       );
 
       const openInvocation = dialog.open();
@@ -143,9 +146,15 @@ describe('state', () => {
 
     runInInjectionContext(() => {
       craftUse(
-        state('counter', { $self: 0, providers: [observer] }, ({ update }) => ({
-          increment: () => update((current) => current + 1),
-        })),
+        state(
+          'counter',
+          { $self: 0, providers: [observer] },
+          function* ({ update }) {
+            yield* craftMethod('increment', () =>
+              update((current) => current + 1),
+            );
+          },
+        ),
       );
     });
 
@@ -199,9 +208,9 @@ describe('state', () => {
     runInInjectionContext(() => {
       const origin = craftSignal(5);
       const myState = craftUse(
-        state('myState', origin, ({ set }) => ({
-          replace: (value: number) => set(value),
-        })),
+        state('myState', origin, function* ({ set }) {
+          yield* craftMethod('replace', (value: number) => set(value));
+        }),
       );
 
       myState.replace(9);
@@ -218,17 +227,23 @@ describe('state', () => {
         state(
           'myState',
           linkedSignal(() => origin() * 2),
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
-              ({ update, set }) => ({
-                increment: () => update((current) => current + 1),
-                reset: () => set(0),
-              }),
-              ({ state }) => ({
-                isOdd: computed(() => craftUse(state()) % 2 === 1),
-              }),
-            ),
+              function* ({ update, set }) {
+                yield* craftMethod('increment', () =>
+                  update((current) => current + 1),
+                );
+                yield* craftMethod('reset', () => set(0));
+              },
+              function* ({ state }) {
+                yield* craftComputed(
+                  'isOdd',
+                  () => craftUse(state()) % 2 === 1,
+                );
+              },
+            );
+          },
         ),
       );
 
@@ -283,10 +298,9 @@ describe('state', () => {
           function* ({ update }) {
             const counterStep = yield* CounterStep();
 
-            return {
-              increment: () =>
-                update((current) => current + counterStep.step()),
-            };
+            yield* craftMethod('increment', () =>
+              update((current) => current + counterStep.step()),
+            );
           },
         ),
       );
@@ -346,10 +360,9 @@ describe('state', () => {
           function* ({ update }) {
             const counterStep = yield* CounterStepRuntime();
 
-            return {
-              increment: () =>
-                update((current) => current + counterStep.step()),
-            };
+            yield* craftMethod('increment', () =>
+              update((current) => current + counterStep.step()),
+            );
           },
         ),
       );
@@ -364,12 +377,15 @@ describe('state', () => {
     await runInInjectionContext(async () => {
       const sourceSignal = signalSource<number>('sourceSignal');
       const myState = craftUse(
-        state('myState', 0, ({ set }) => ({
-          setValue: afterRecomputation(sourceSignal, (value) => {
-            set(value);
-          }),
-          reset: () => set(0),
-        })),
+        state('myState', 0, function* ({ set }) {
+          yield* craftExpose(
+            'setValue',
+            afterRecomputation(sourceSignal, (value) => {
+              set(value);
+            }),
+          );
+          yield* craftMethod('reset', () => set(0));
+        }),
       );
 
       expect(myState).toBeDefined();
@@ -397,12 +413,15 @@ describe('state', () => {
       const reader = createYieldableReactiveValue(source, 'source');
       const values: Array<number | undefined> = [];
       const result = craftUse(
-        state('result', 7, ({ set }) => ({
-          updateOnRecomputation: afterRecomputation(reader, (value) => {
-            values.push(value);
-            if (value !== undefined) set(value);
-          }),
-        })),
+        state('result', 7, function* ({ set }) {
+          yield* craftExpose(
+            'updateOnRecomputation',
+            afterRecomputation(reader, (value) => {
+              values.push(value);
+              if (value !== undefined) set(value);
+            }),
+          );
+        }),
       );
 
       await vi.runAllTimersAsync();
@@ -425,12 +444,12 @@ describe('state', () => {
     await runInInjectionContext(async () => {
       const sourceSignal = source$<number>('sourceSignal');
       const myState = craftUse(
-        state('myState', 0, ({ set }) => ({
-          setValue: on$(sourceSignal, (value) => {
+        state('myState', 0, function* ({ set }) {
+          yield* on$(sourceSignal, (value) => {
             set(value);
-          }),
-          reset: () => set(0),
-        })),
+          });
+          yield* craftMethod('reset', () => set(0));
+        }),
       );
 
       expect(myState).toBeDefined();
@@ -453,18 +472,18 @@ describe('state', () => {
   it('should expose root source$ insertions as callable methods', async () => {
     await runInInjectionContext(async () => {
       const myState = craftUse(
-        state('myState', 0, (context) =>
-          craftPipe(
+        state('myState', 0, function* (context) {
+          yield* craftPipe(
             context,
-            ({ set }) => ({
-              resetAll$: source$<void>('resetAll$'),
-              increment: () => set(1),
-            }),
-            ({ insertions: { resetAll$ }, set }) => ({
-              syncReset: on$(resetAll$, () => set(0)),
-            }),
-          ),
-        ),
+            function* ({ set }) {
+              yield* source$<void, 'resetAll$'>('resetAll$');
+              yield* craftMethod('increment', () => set(1));
+            },
+            function* ({ insertions: { resetAll$ }, set }) {
+              yield* on$(resetAll$, () => set(0));
+            },
+          );
+        }),
       );
 
       craftUse(myState.increment());
@@ -478,26 +497,25 @@ describe('state', () => {
   it('it should work with a linked signal as readonly', async () => {
     await runInInjectionContext(async () => {
       const myRefSigal = signal([0]);
-      const insertion: InsertionsStateFactory<
-        number[],
-        {
-          addNumber: (
-            numberValue: number,
-          ) => YieldableInvocation<never, number[]>;
-          filterNumber: (
-            filterValue: number,
-          ) => YieldableInvocation<never, number[]>;
-        }
-      > = ({ set, state }) => ({
-        addNumber: (numberValue: number) => {
-          const stateValue = craftUse(state());
-          return set([...stateValue, numberValue]);
-        },
-        filterNumber: (filterValue: number) => {
-          const stateValue = craftUse(state());
-          return set(stateValue.filter((num) => num !== filterValue));
-        },
-      });
+      const insertion = function* ({
+        set,
+        state,
+      }: InsertionStateFactoryContext<number[], {}>) {
+        yield* craftMethod(
+          'addNumber',
+          (numberValue: number): YieldableInvocation<never, number[]> => {
+            const stateValue = craftUse(state());
+            return set([...stateValue, numberValue]);
+          },
+        );
+        yield* craftMethod(
+          'filterNumber',
+          (filterValue: number): YieldableInvocation<never, number[]> => {
+            const stateValue = craftUse(state());
+            return set(stateValue.filter((num) => num !== filterValue));
+          },
+        );
+      };
 
       const s = craftUse(
         state('s', linkedSignal(() => myRefSigal()).asReadonly(), insertion),
@@ -552,9 +570,9 @@ describe('state — $self config with providers', () => {
   it('should work with insertions alongside $self', async () => {
     runInInjectionContext(() => {
       const myState = craftUse(
-        state('myState', { $self: 0 }, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        })),
+        state('myState', { $self: 0 }, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        }),
       );
 
       expectTypeOf(craftUse(myState())).toEqualTypeOf<number>();
@@ -613,7 +631,9 @@ describe('state — $self config with providers', () => {
               ),
             ],
           },
-          ({ update }) => ({ increment: () => update((v) => v + 1) }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         ),
       );
 
@@ -647,13 +667,15 @@ describe('state — $self config with providers', () => {
               ),
             ],
           },
-          ({ update }) => ({ increment: () => update((v) => v + 1) }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         ),
       );
       const withoutProvider = craftUse(
-        state('withoutProvider', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        })),
+        state('withoutProvider', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        }),
       );
 
       withoutProvider.increment();

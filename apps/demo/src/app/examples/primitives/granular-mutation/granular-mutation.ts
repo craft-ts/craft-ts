@@ -26,6 +26,7 @@ import {
   mutation,
   query,
   queryParams,
+  craftMethod,
 } from '@craft-ts/core';
 import { paginationQueryParams } from '../../../query-params.utils';
 import { StatusComponent } from '../../../ui/status.component';
@@ -41,19 +42,19 @@ export const { GranularMutationView, provideGranularMutationView } =
       const pagination = yield* queryParams(
         'pagination',
         paginationQueryParams(),
-        ({ patch, state }) => ({
-          nextPage: function* () {
+        function* ({ patch, state }) {
+          yield* craftMethod('nextPage', function* () {
             const _state = yield* state();
             return yield* patch({ page: _state.page + 1 });
-          },
-          previousPage: function* () {
+          });
+          yield* craftMethod('previousPage', function* () {
             const _state = yield* state();
             return yield* patch({ page: Math.max(1, _state.page - 1) });
-          },
-          updatePageSize: function* (pageSize: number) {
+          });
+          yield* craftMethod('updatePageSize', function* (pageSize: number) {
             return yield* patch({ pageSize, page: 1 });
-          },
-        }),
+          });
+        },
       );
 
       const updateUserName = yield* mutation('updateUserName', {
@@ -79,7 +80,6 @@ export const { GranularMutationView, provideGranularMutationView } =
               key: 'granular',
             }),
           ),
-          insertPaginationPlaceholderData({ initialValue: Array<User>() }),
           insertReactOnMutation(updateUserName, {
             filter: ({ mutationIdentifier, queryResource }) =>
               queryResource
@@ -94,6 +94,10 @@ export const { GranularMutationView, provideGranularMutationView } =
                 user.id === mutationIdentifier ? mutationParams : user,
               ),
           }),
+          // Last on purpose: the pipe can only infer the outputs of
+          // `insertPaginationPlaceholderData` (a generic factory) when no
+          // later member depends on them.
+          insertPaginationPlaceholderData({ initialValue: Array<User>() }),
         ),
       );
     },

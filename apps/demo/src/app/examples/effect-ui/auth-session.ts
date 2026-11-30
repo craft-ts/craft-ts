@@ -20,6 +20,7 @@ import {
   mutation,
   state,
   type ValidatedFormValue,
+  craftMethod,
 } from '@craft-ts/core';
 
 export type Credentials = {
@@ -56,15 +57,13 @@ export const { EffectAuthSession } = craftService(
         },
       },
       function* ({ resource }) {
-        return {
-          // A sign-in that answered without a session was refused.
-          errorMessage: yield* craftComputed('errorMessage', function* () {
-            const refused =
-              (yield* resource.status()) === 'resolved' &&
-              (yield* resource.value()) === undefined;
-            return refused ? 'Invalid credentials' : '';
-          }),
-        };
+        // A sign-in that answered without a session was refused.
+        yield* craftComputed('errorMessage', function* () {
+          const refused =
+            (yield* resource.status()) === 'resolved' &&
+            (yield* resource.value()) === undefined;
+          return refused ? 'Invalid credentials' : '';
+        });
       },
     );
     yield* state(
@@ -75,7 +74,9 @@ export const { EffectAuthSession } = craftService(
           update: ({ mutationValue, stateValue }) =>
             mutationValue ?? stateValue,
         }),
-        ({ set }) => ({ signOut: () => set(noSession()) }),
+        function* ({ set }) {
+          yield* craftMethod('signOut', () => set(noSession()));
+        },
       ),
     );
   },

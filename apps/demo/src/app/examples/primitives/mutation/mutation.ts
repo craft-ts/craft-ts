@@ -46,11 +46,11 @@ export const { MutationDemoView, provideMutationDemoView } = craftService(
         return yield* ApiService.updateItem(user);
       },
     });
-    yield* state('nameInput', '', ({ set }) => ({
-      setName: (value: string) => {
+    yield* state('nameInput', '', function* ({ set }) {
+      yield* craftMethod('setName', (value: string) => {
         return set(value.trim());
-      },
-    }));
+      });
+    });
     const userQuery = yield* query(
       'userQuery',
       {
@@ -68,12 +68,10 @@ export const { MutationDemoView, provideMutationDemoView } = craftService(
           }),
         ),
         function* ({ resource }) {
-          return {
-            hasUser: yield* craftComputed('hasUser', () => resource.hasValue()),
-            userValueJson: yield* craftComputed('userValueJson', function* () {
-              return JSON.stringify(yield* resource.value(), null, 2);
-            }),
-          };
+          yield* craftComputed('hasUser', () => resource.hasValue());
+          yield* craftComputed('userValueJson', function* () {
+            return JSON.stringify(yield* resource.value(), null, 2);
+          });
         },
         insertReactOnMutation(updateUserName, {
           optimisticPatch: {

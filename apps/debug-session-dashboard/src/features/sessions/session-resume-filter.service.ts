@@ -1,4 +1,9 @@
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 
 /**
  * Which sessions the list shows: the ones a person recorded, the ones the
@@ -16,15 +21,12 @@ export const { SessionResumeFilter } = craftService(
   { name: 'sessionResumeFilter', providedIn: 'global' },
   function* () {
     yield* state('filter', defaultView(), function* ({ state: read, set }) {
-      const view = yield* craftComputed('view', function* () {
+      yield* craftComputed('view', function* () {
         return yield* read();
       });
-      return {
-        view,
-        show: function* (next: SessionListView) {
-          yield* set(next);
-        },
-      };
+      yield* craftMethod('show', function* (next: SessionListView) {
+        yield* set(next);
+      });
     });
   },
 );

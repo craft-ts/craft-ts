@@ -345,11 +345,11 @@ const ItemList = craftComponent('ItemList', {}, function* () {
   const items = yield* state(
     'items',
     [{ key: 'first' }, { key: 'second' }],
-    insertSelect('item', ({ state: selectedItem }) => ({
-      translatedLabel: craftComputed(function* () {
+    insertSelect('item', function* ({ state: selectedItem }) {
+      yield* craftComputed('translatedLabel', function* () {
         return `translated:${(yield* selectedItem()).key}`;
-      }),
-    })),
+      });
+    }),
   );
 
   return forNode(items, { track: (item) => item.key }, (_item, index) =>

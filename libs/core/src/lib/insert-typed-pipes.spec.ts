@@ -12,6 +12,8 @@ import {
 } from './insert-typed-pipes';
 import { asyncProcess } from './async-process';
 import { craftComputed } from './craft-computed';
+import { craftMethod } from './craft-method';
+import { craftExpose } from './craft-primitive-gen';
 import { craftUse } from './craft-use';
 import { insertReactOnMutation } from './insert-react-on-mutation';
 import { mutation } from './mutation';
@@ -94,14 +96,15 @@ describe('typed insertion pipes', () => {
           insertStatePipe(
             function* () {
               executionOrder.push('first');
-              return { first: 1 };
+              yield* craftExpose('first', 1);
             },
-            ({ state: value, insertions }) => {
+            function* ({ state: value, insertions }) {
               executionOrder.push('second');
               expectTypeOf(insertions.first).toEqualTypeOf<number>();
-              return {
-                second: computed(() => craftUse(value()) + insertions.first),
-              };
+              yield* craftExpose(
+                'second',
+                computed(() => craftUse(value()) + insertions.first),
+              );
             },
           ),
         ),
@@ -115,6 +118,115 @@ describe('typed insertion pipes', () => {
     });
   });
 
+  it('types a name exposed by several members as the union of their values, the rightmost winning at runtime', async () => {
+    await CraftTestBed.runInInjectionContext(async () => {
+      const counter = craftUse(
+        state(
+          'overriddenCounter',
+          0,
+          insertStatePipe(
+            function* () {
+              yield* craftExpose('tag', 'first' as const);
+              yield* craftExpose('kept', 'kept' as const);
+            },
+            function* ({ insertions }) {
+              expectTypeOf(insertions.tag).toEqualTypeOf<'first'>();
+              yield* craftExpose('tag', 2 as const);
+            },
+            function* ({ insertions }) {
+              // A union, never `never` (no intersection of the two refs).
+              expectTypeOf(insertions.tag).toEqualTypeOf<'first' | 2>();
+              expect(insertions.tag).toBe(2);
+              yield* craftExpose('third', true);
+            },
+          ),
+        ),
+      );
+      expect(counter.tag).toBe(2);
+      expectTypeOf(counter.tag).toEqualTypeOf<'first' | 2>();
+      expectTypeOf(counter.kept).toEqualTypeOf<'kept'>();
+      expect(counter.kept).toBe('kept');
+      expect(counter.third).toBe(true);
+
+      const users = craftUse(
+        query(
+          'overriddenUsers',
+          { params: () => 'user-1', loader: async () => ({ id: 'user-1' }) },
+          insertQueryPipe(
+            function* () {
+              yield* craftExpose('tag', 'first' as const);
+            },
+            function* () {
+              yield* craftExpose('tag', 2 as const);
+            },
+            function* ({ insertions }) {
+              expectTypeOf(insertions.tag).toEqualTypeOf<'first' | 2>();
+              expect(insertions.tag).toBe(2);
+              yield* craftExpose('third', true);
+            },
+          ),
+        ),
+      );
+      expectTypeOf(users.tag).toEqualTypeOf<'first' | 2>();
+      expect(users.tag).toBe(2);
+      expect(users.third).toBe(true);
+    });
+  });
+
+  it('does not narrow a name to a member that may not expose it (conditional override)', async () => {
+    await CraftTestBed.runInInjectionContext(async () => {
+      const buildState = (override: boolean) =>
+        craftUse(
+          state(
+            'conditionalCounter',
+            0,
+            insertStatePipe(
+              function* () {
+                yield* craftExpose('tag', 'fallback' as const);
+              },
+              function* () {
+                if (override) {
+                  yield* craftExpose('tag', 2 as const);
+                }
+              },
+            ),
+          ),
+        );
+      const counter = buildState(false);
+      expect(counter.tag).toBe('fallback');
+      expectTypeOf(counter.tag).toEqualTypeOf<'fallback' | 2>();
+      // @ts-expect-error the override may not run: `tag` is not provably 2
+      const stateTag: 2 = counter.tag;
+      expect(stateTag).toBe('fallback');
+      expect(buildState(true).tag).toBe(2);
+
+      const buildQuery = (override: boolean) =>
+        craftUse(
+          query(
+            'conditionalUsers',
+            { params: () => 'user-1', loader: async () => ({ id: 'user-1' }) },
+            insertQueryPipe(
+              function* () {
+                yield* craftExpose('tag', 'fallback' as const);
+              },
+              function* () {
+                if (override) {
+                  yield* craftExpose('tag', 2 as const);
+                }
+              },
+            ),
+          ),
+        );
+      const users = buildQuery(false);
+      expect(users.tag).toBe('fallback');
+      expectTypeOf(users.tag).toEqualTypeOf<'fallback' | 2>();
+      // @ts-expect-error the override may not run: `tag` is not provably 2
+      const queryTag: 2 = users.tag;
+      expect(queryTag).toBe('fallback');
+      expect(buildQuery(true).tag).toBe(2);
+    });
+  });
+
   it('composes query insertions without an explicit context', async () => {
     await CraftTestBed.runInInjectionContext(async () => {
       const users = craftUse(
@@ -125,8 +237,12 @@ describe('typed insertion pipes', () => {
             loader: async () => ({ id: 'user-1' }),
           },
           insertQueryPipe(
-            () => ({ first: 'user' }),
-            ({ insertions }) => ({ second: `${insertions.first}-query` }),
+            function* () {
+              yield* craftExpose('first', 'user');
+            },
+            function* ({ insertions }) {
+              yield* craftExpose('second', `${insertions.first}-query`);
+            },
           ),
         ),
       );
@@ -159,7 +275,9 @@ describe('typed insertion pipes', () => {
             insertReactOnMutation(save, {
               reload: { onMutationResolved: true },
             }),
-            ({ reload }) => ({ refetch: () => reload() }),
+            function* ({ reload }) {
+              yield* craftMethod('refetch', () => reload());
+            },
           ),
         ),
       );
@@ -168,7 +286,9 @@ describe('typed insertion pipes', () => {
           'reactionLast',
           { params: () => 'item', loader: async () => ({ id: 'item' }) },
           insertQueryPipe(
-            ({ reload }) => ({ refetch: () => reload() }),
+            function* ({ reload }) {
+              yield* craftMethod('refetch', () => reload());
+            },
             insertReactOnMutation(save, {
               reload: { onMutationResolved: true },
             }),
@@ -202,14 +322,14 @@ describe('typed insertion pipes', () => {
             insertReactOnMutation(save, {
               reload: { onMutationResolved: true },
             }),
-            ({ reload }) => ({ refetch: () => reload() }),
+            function* ({ reload }) {
+              yield* craftMethod('refetch', () => reload());
+            },
             function* ({ state: answered, insertions }) {
               expectTypeOf(insertions.refetch).toBeFunction();
-              return {
-                label: yield* craftComputed('label', function* () {
-                  return (yield* answered())?.id ?? '';
-                }),
-              };
+              yield* craftComputed('label', function* () {
+                return (yield* answered())?.id ?? '';
+              });
             },
           ),
         ),
@@ -253,10 +373,12 @@ describe('typed insertion pipes', () => {
             loader: async () => ({ id: 'item' }),
           },
           insertQueryPipe(
-            insertByIdentifierQuery(({ resource }) => ({
-              stop: () => resource.cancelLoading(),
-            })),
-            () => ({ all: () => true }),
+            insertByIdentifierQuery(function* ({ resource }) {
+              yield* craftMethod('stop', () => resource.cancelLoading());
+            }),
+            function* () {
+              yield* craftMethod('all', () => true);
+            },
           ),
         ),
       );
@@ -269,10 +391,12 @@ describe('typed insertion pipes', () => {
             loader: async () => ({ id: 'item' }),
           },
           insertQueryPipe(
-            () => ({ all: () => true }),
-            insertByIdentifierQuery(({ resource }) => ({
-              stop: () => resource.cancelLoading(),
-            })),
+            function* () {
+              yield* craftMethod('all', () => true);
+            },
+            insertByIdentifierQuery(function* ({ resource }) {
+              yield* craftMethod('stop', () => resource.cancelLoading());
+            }),
           ),
         ),
       );
@@ -296,8 +420,12 @@ describe('typed insertion pipes', () => {
             loader: async ({ params }) => ({ value: params }),
           },
           insertMutationPipe(
-            () => ({ first: 'mutation' }),
-            ({ insertions }) => ({ second: insertions.first.length }),
+            function* () {
+              yield* craftExpose('first', 'mutation');
+            },
+            function* ({ insertions }) {
+              yield* craftExpose('second', insertions.first.length);
+            },
           ),
         ),
       );
@@ -327,12 +455,15 @@ describe('typed insertion pipes', () => {
             },
           },
           insertQueryParamsPipe(
-            ({ state }) => ({
-              currentPage: computed(() => craftUse(state()).page),
-            }),
-            ({ insertions }) => ({
-              nextPage: () => insertions.currentPage() + 1,
-            }),
+            function* ({ state }) {
+              yield* craftExpose(
+                'currentPage',
+                computed(() => craftUse(state()).page),
+              );
+            },
+            function* ({ insertions }) {
+              yield* craftMethod('nextPage', () => insertions.currentPage() + 1);
+            },
           ),
         ),
       );
@@ -354,8 +485,12 @@ describe('typed insertion pipes', () => {
             loader: async ({ params }) => ({ value: params }),
           },
           insertAsyncProcessPipe(
-            () => ({ first: 'async' }),
-            ({ insertions }) => ({ second: insertions.first.length }),
+            function* () {
+              yield* craftExpose('first', 'async');
+            },
+            function* ({ insertions }) {
+              yield* craftExpose('second', insertions.first.length);
+            },
           ),
         ),
       );
@@ -370,19 +505,22 @@ describe('typed insertion pipes', () => {
   it('registers methods from every stateful primitive insertion for replay', async () => {
     CraftTestBed.configureTestingModule({ providers: [...provideCraftRouter([])] });
     const calls: Array<readonly [string, unknown]> = [];
-    const insertion = (primitive: string) => ({
-      replayCall: (payload: unknown) => calls.push([primitive, payload]),
-    });
+    const insertion = (primitive: string) =>
+      function* () {
+        yield* craftMethod('replayCall', (payload: unknown) =>
+          calls.push([primitive, payload]),
+        );
+      };
 
     const { registry, before } = CraftTestBed.runInInjectionContext(() => {
       const registry = ɵinjectCraftMethodReplayRegistry();
       const before = new Set(registry.addresses());
-      craftUse(state('replay-state', 0, () => insertion('state')));
+      craftUse(state('replay-state', 0, insertion('state')));
       craftUse(
         query(
           'replay-query',
           { params: () => 'query', loader: async () => 'query-result' },
-          () => insertion('query'),
+          insertion('query'),
         ),
       );
       craftUse(
@@ -396,7 +534,7 @@ describe('typed insertion pipes', () => {
               },
             },
           },
-          () => insertion('queryParams'),
+          insertion('queryParams'),
         ),
       );
       craftUse(
@@ -406,7 +544,7 @@ describe('typed insertion pipes', () => {
             method: (payload: string) => payload,
             loader: async ({ params }) => ({ params }),
           },
-          () => insertion('asyncProcess'),
+          insertion('asyncProcess'),
         ),
       );
       craftUse(
@@ -416,7 +554,7 @@ describe('typed insertion pipes', () => {
             method: (payload: string) => payload,
             loader: async ({ params }) => params,
           },
-          () => insertion('mutation'),
+          insertion('mutation'),
         ),
       );
       return { registry, before };
@@ -471,11 +609,11 @@ describe('typed insertion pipes', () => {
           },
           insertStateMachinePipe(
             function* () {
-              return { first: 'machine' };
+              yield* craftExpose('first', 'machine');
             },
-            ({ insertions }) => ({
-              second: `${insertions.first}-pipe`,
-            }),
+            function* ({ insertions }) {
+              yield* craftExpose('second', `${insertions.first}-pipe`);
+            },
           ),
         ),
       ),

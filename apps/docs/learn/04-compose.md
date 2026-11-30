@@ -69,12 +69,12 @@ const { TaskList } = craftService(
   { name: 'TaskList', providedIn: 'function' },
   function* () {
     const api = yield* TaskApi();
-    yield* state('tasks', [] as Task[], ({ set }) => ({
+    yield* state('tasks', [] as Task[], function* ({ set }) {
       // For this demo only; we'll later see why this belongs in a mutation instead.
-      load: function* () {
+      yield* craftMethod('load', function* () {
         return yield* set(yield* api.fetchAll());
-      },
-    }));
+      });
+    });
   },
 );
 

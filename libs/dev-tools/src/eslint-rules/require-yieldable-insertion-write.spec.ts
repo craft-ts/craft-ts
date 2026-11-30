@@ -30,18 +30,18 @@ describe('require-yieldable-insertion-write', () => {
         }) => unknown,
       ): void;
 
-      insertion(({ state, patch, update, set }) => ({
-        nextPage: function* () {
+      insertion(function* ({ state, patch, update, set }) {
+        yield* craftMethod('nextPage', function* () {
           const current = yield* state();
           return patch(current);
-        },
-        previousPage: function* () {
+        });
+        yield* craftMethod('previousPage', function* () {
           return update({ page: 1 });
-        },
-        reset: function* () {
+        });
+        yield* craftMethod('reset', function* () {
           set({ page: 1 });
-        },
-      }));
+        });
+      });
     `);
 
     expect(result.messages).toEqual([
@@ -57,12 +57,16 @@ describe('require-yieldable-insertion-write', () => {
         factory: (context: { patch: (value: { page: number }) => { page: number } }) => unknown,
       ): void;
 
-      insertion(({ patch }) => ({
-        nextPage: function* () {
+      insertion(function* ({ patch }) {
+        yield* craftMethod('nextPage', function* () {
           return yield* patch({ page: 2 });
-        },
-        updatePageSize: (pageSize: number) => patch({ page: pageSize }),
-      }));
+        });
+        yield* craftMethod('updatePageSize', (pageSize: number) =>
+          patch({ page: pageSize }),
+        );
+        yield* on$(reset$, () => patch({ page: 1 }));
+        patch({ page: 0 });
+      });
     `);
 
     expect(result.messages).toEqual([]);

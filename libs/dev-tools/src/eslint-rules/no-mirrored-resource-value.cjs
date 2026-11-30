@@ -20,6 +20,7 @@ const {
   delegatedCall,
   findVariable,
 } = require('./craft-handle-utils.cjs');
+const { insertionStatementCalls } = require('./craft-insertion-utils.cjs');
 
 const REACTIONS = new Set(['afterRecomputation', 'on$']);
 
@@ -76,12 +77,8 @@ module.exports = {
 
     /** The resource a state's insertion copies through a reaction, if any. */
     function mirroredResource(insertion) {
-      const members = returnedExpression(insertion);
-      if (members?.type !== 'ObjectExpression') return undefined;
-      for (const property of members.properties) {
-        if (property.type !== 'Property') continue;
-        const reaction = unwrap(property.value);
-        if (reaction?.type !== 'CallExpression') continue;
+      if (!isFunction(insertion)) return undefined;
+      for (const reaction of insertionStatementCalls(insertion)) {
         if (!REACTIONS.has(imports.resolve(calleeName(reaction) ?? '')))
           continue;
         const source = unwrap(reaction.arguments[0]);

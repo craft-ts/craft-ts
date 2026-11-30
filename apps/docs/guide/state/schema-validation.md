@@ -120,7 +120,9 @@ keeping the dependency reactive:
 
 ```typescript
 const price = yield* state('price', 10);
-const quantity = yield* state('quantity', 2, ({ set }) => ({ set }));
+const quantity = yield* state('quantity', 2, function* ({ set }) {
+  yield* craftExpose('set', set);
+});
 
 const total = yield* state('total', {
   $self: craftUse(craftComputed('totalSelf', function* () {

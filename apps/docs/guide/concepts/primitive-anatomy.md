@@ -69,17 +69,15 @@ See [craftService](/guide/app/craft-service#what-a-service-exposes).
 
 ## Insertions add to the result
 
-The last argument receives the primitive's internals and returns what to expose:
+The last argument receives the primitive's internals and yields what to expose:
 
 ```typescript
-state('counter', 0, ({ state, update }) => ({
-  increment: () => update((value) => value + 1),
-  isEven: craftUse(
-    craftComputed('isEven', function* () {
-      return (yield* state()) % 2 === 0;
-    }),
-  ),
-}));
+state('counter', 0, function* ({ state, update }) {
+  yield* craftMethod('increment', () => update((value) => value + 1));
+  yield* craftComputed('isEven', function* () {
+    return (yield* state()) % 2 === 0;
+  });
+});
 ```
 
 Compose several with the primitive-specific helpers described in

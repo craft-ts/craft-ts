@@ -46,7 +46,9 @@ const { Catalog } = craftService(
           return [params];
         },
       },
-      ({ resource }) => ({ hasProducts: () => resource.hasValue() }),
+      function* ({ resource }) {
+        yield* craftMethod('hasProducts', () => resource.hasValue());
+      },
     );
   },
 );

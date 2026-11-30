@@ -37,6 +37,7 @@ import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 
 
 const runInInjectionContext = <T>(fn: () => T): T =>
@@ -245,9 +246,7 @@ describe('mutation', () => {
           },
           function* () {
             const tools = yield* MutationTools();
-            return {
-              mutationLabel: tools.label(),
-            };
+            yield* craftExpose('mutationLabel', tools.label());
           },
         ),
       );
@@ -297,9 +296,7 @@ describe('mutation', () => {
           function* () {
             const logger = yield* MutationLoggerRuntime();
             logger.log('insert:init');
-            return {
-              initialized: true,
-            };
+            yield* craftExpose('initialized', true);
           },
         ),
       );
@@ -356,9 +353,12 @@ describe('mutation types without identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -484,9 +484,12 @@ describe('mutation types without identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -717,9 +720,12 @@ describe('mutation types with identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -846,9 +852,12 @@ describe('mutation types with identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -1078,7 +1087,6 @@ describe('mutation exceptions', () => {
                       expectTypeOf(_exceptions2).toHaveProperty('params');
               const _exceptions = yield* exceptions();
                       expectTypeOf(_exceptions).toHaveProperty('loader');
-                      return {};
                     },
         ),
       );
@@ -1465,9 +1473,9 @@ describe('mutation — providers', () => {
             method: (id: string) => id,
             loader: async () => ({ count: 0 }),
           },
-          ({ set }) => ({
-            initialize: () => set({ count: 1 }),
-          }),
+          function* ({ set }) {
+            yield* craftMethod('initialize', () => set({ count: 1 }));
+          },
         ),
       );
 

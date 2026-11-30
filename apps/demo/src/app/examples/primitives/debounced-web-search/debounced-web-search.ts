@@ -33,6 +33,8 @@ import {
   rawReactiveFacade,
   retry,
   state,
+  craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { eventValue } from '../../../event-value';
 import { StatusComponent } from '../../../ui/status.component';
@@ -157,11 +159,21 @@ export const { DebouncedWebSearchView } = craftService(
       'The search could not be completed. Try again later.',
     );
 
-    const searchInput = yield* state('searchInput', '', ({ state, set }) => ({
-      setSearchInput: (value: string) => set(value),
-      currentTerm: computed(() => craftUse(state())?.trim() ?? ''),
-      tooShort: computed(() => craftUse(state()).trim().length < 2),
-    }));
+    const searchInput = yield* state(
+      'searchInput',
+      '',
+      function* ({ state, set }) {
+        yield* craftMethod('setSearchInput', (value: string) => set(value));
+        yield* craftExpose(
+          'currentTerm',
+          computed(() => craftUse(state())?.trim() ?? ''),
+        );
+        yield* craftExpose(
+          'tooShort',
+          computed(() => craftUse(state()).trim().length < 2),
+        );
+      },
+    );
 
     // asyncProcess owns the debounce. The new temporal runtime makes the wait
     // cancellable and replaceable by a virtual clock in tests.
@@ -176,13 +188,19 @@ export const { DebouncedWebSearchView } = craftService(
           return { term: params };
         },
       },
-      ({ resource }) => ({
-        isDebouncing: computed(() => craftUse(resource.isLoading())),
-        statusValue: computed(() => {
-          const status = rawReactiveFacade(resource).status();
-          return status === 'error' ? 'exception' : status;
-        }),
-      }),
+      function* ({ resource }) {
+        yield* craftExpose(
+          'isDebouncing',
+          computed(() => craftUse(resource.isLoading())),
+        );
+        yield* craftExpose(
+          'statusValue',
+          computed(() => {
+            const status = rawReactiveFacade(resource).status();
+            return status === 'error' ? 'exception' : status;
+          }),
+        );
+      },
     );
 
     // query owns the server state. It only sees values emitted after the
@@ -207,7 +225,7 @@ export const { DebouncedWebSearchView } = craftService(
           );
         },
       },
-      ({ resource, hasException }) => {
+      function* ({ resource, hasException }) {
         const rawResource = rawReactiveFacade(resource);
         const rawHasException = hasException;
         const rawSearchFailure = searchFailure;
@@ -216,32 +234,48 @@ export const { DebouncedWebSearchView } = craftService(
           return isSearchResults(value) && value.books.length > 0;
         });
 
-        return {
-          hasResults,
-          resultCount: computed(() => {
+        yield* craftExpose('hasResults', hasResults);
+        yield* craftExpose(
+          'resultCount',
+          computed(() => {
             const value = rawResource.value();
             return String(isSearchResults(value) ? value.total : 0);
           }),
-          resultBooks: computed(() => {
+        );
+        yield* craftExpose(
+          'resultBooks',
+          computed(() => {
             const value = rawResource.value();
             return isSearchResults(value) ? value.books : [];
           }),
-          hasSearchError: computed(() => craftUse(rawHasException())),
-          searchFailureMessage: computed(() => craftUse(rawSearchFailure())),
-          showResults: computed(
+        );
+        yield* craftExpose(
+          'hasSearchError',
+          computed(() => craftUse(rawHasException())),
+        );
+        yield* craftExpose(
+          'searchFailureMessage',
+          computed(() => craftUse(rawSearchFailure())),
+        );
+        yield* craftExpose(
+          'showResults',
+          computed(
             () =>
               !rawResource.isLoading() &&
               !craftUse(rawHasException()) &&
               hasResults(),
           ),
-          showEmpty: computed(
+        );
+        yield* craftExpose(
+          'showEmpty',
+          computed(
             () =>
               craftUse(searchInput()).trim().length >= 2 &&
               !rawResource.isLoading() &&
               !craftUse(rawHasException()) &&
               !hasResults(),
           ),
-        };
+        );
       },
     );
 

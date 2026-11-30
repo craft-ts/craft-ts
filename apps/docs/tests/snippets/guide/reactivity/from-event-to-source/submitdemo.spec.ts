@@ -9,7 +9,6 @@ import { button, craftComponent, form, input, p } from '@craft-ts/component';
 import {
   craftComputed,
   craftService,
-  craftUse,
   fromEventToSource$,
   on$,
   state,
@@ -29,15 +28,13 @@ const { SubmitDemoView, provideSubmitDemoView } = craftService(
     yield* state(
       'formData',
       null as Record<string, unknown> | null,
-      ({ state, set }) => ({
+      function* ({ state, set }) {
         // bound to the source, so NOT exposed on the ref
-        handleSubmit: on$(submit$, (data) => set(data)),
-        formDataJson: craftUse(
-          craftComputed('formDataJson', function* () {
-            return JSON.stringify(yield* state());
-          }),
-        ),
-      }),
+        yield* on$(submit$, (data) => set(data));
+        yield* craftComputed('formDataJson', function* () {
+          return JSON.stringify(yield* state());
+        });
+      },
     );
   },
 );

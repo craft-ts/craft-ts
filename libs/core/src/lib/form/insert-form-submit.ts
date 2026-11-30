@@ -1,4 +1,8 @@
 import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+} from '../insertion-expose-record';
+import {
   computed,
   effect,
   inject,
@@ -368,6 +372,23 @@ type ToSubmitExceptions<
   undefined
 >;
 
+/**
+ * `insertFormSubmit` is an insertion: it exposes its `Outputs` members by
+ * yielding them (plus the submit source's own yields).
+ */
+type FormSubmitInsertion<
+  FormValue,
+  FormIdentifier extends string | number | unknown,
+  Outputs,
+  Yielded = never,
+> = InsertionsFormFactory<
+  FormValue,
+  FormIdentifier,
+  {},
+  {},
+  ExposeRequestsOf<Outputs> | Yielded
+>;
+
 export function insertFormSubmit<
   FormValue,
   SubmitCraftResource extends {
@@ -387,16 +408,16 @@ export function insertFormSubmit<
       unknown,
       unknown
     >,
-): InsertionsFormFactory<
+): FormSubmitInsertion<
   FormValue,
   unknown,
   {
-    submit: () => void;
-    hasSubmitExceptions: Signal<boolean>;
-    submitExceptions: Signal<
-      ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
-    >;
-  }
+      submit: () => void;
+      hasSubmitExceptions: Signal<boolean>;
+      submitExceptions: Signal<
+        ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
+      >;
+    }
 >;
 export function insertFormSubmit<
   FormValue,
@@ -414,17 +435,16 @@ export function insertFormSubmit<
       unknown,
       unknown
     >,
-): InsertionsFormFactory<
+): FormSubmitInsertion<
   FormValue,
   unknown,
   {
-    submit: () => void;
-    hasSubmitExceptions: Signal<boolean>;
-    submitExceptions: Signal<
-      ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
-    >;
-  },
-  {},
+      submit: () => void;
+      hasSubmitExceptions: Signal<boolean>;
+      submitExceptions: Signal<
+        ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
+      >;
+    },
   YieldedOfSource<SubmitSource>
 >;
 export function insertFormSubmit<
@@ -453,16 +473,16 @@ export function insertFormSubmit<
       NoInfer<MutationIdentifier>,
       NoInfer<FormIdentifier>
     >,
-): InsertionsFormFactory<
+): FormSubmitInsertion<
   FormValue,
   FormIdentifier,
   {
-    submit: () => void;
-    hasSubmitExceptions: Signal<boolean>;
-    submitExceptions: Signal<
-      ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
-    >;
-  }
+      submit: () => void;
+      hasSubmitExceptions: Signal<boolean>;
+      submitExceptions: Signal<
+        ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
+      >;
+    }
 >;
 export function insertFormSubmit<
   FormValue,
@@ -486,17 +506,16 @@ export function insertFormSubmit<
       NoInfer<MutationIdentifier>,
       NoInfer<FormIdentifier>
     >,
-): InsertionsFormFactory<
+): FormSubmitInsertion<
   FormValue,
   FormIdentifier,
   {
-    submit: () => void;
-    hasSubmitExceptions: Signal<boolean>;
-    submitExceptions: Signal<
-      ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
-    >;
-  },
-  {},
+      submit: () => void;
+      hasSubmitExceptions: Signal<boolean>;
+      submitExceptions: Signal<
+        ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
+      >;
+    },
   YieldedOfSource<SubmitSourceById>
 >;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -508,7 +527,7 @@ export function insertFormSubmit(
     submitCraftResourceInput,
   );
 
-  return ({
+  return function* insertFormSubmitInsertion({
     field,
     setAttemptedSubmit,
     setSubmitting,
@@ -523,7 +542,7 @@ export function insertFormSubmit(
     formIdentifier: unknown;
     injector: Injector;
     validatedFormValue: Signal<ValidatedFormValue<unknown>>;
-  }) => {
+  }) {
     const callbackInjector = injector ?? inject(Injector);
     const submitCraftResource = resolveSubmitSource(callbackInjector);
     const submitCraftResourceTarget = computed(() => {
@@ -669,10 +688,10 @@ export function insertFormSubmit(
       yield* triggerSubmitResource(submitCraftResource, validatedFormValue);
     };
 
-    return {
+    yield* ɵexposeInsertionRecord({
       submit: submitForm,
       hasSubmitExceptions,
       submitExceptions,
-    };
+    });
   };
 }

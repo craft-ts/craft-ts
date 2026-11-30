@@ -428,7 +428,7 @@ describe('unused primitive methods', () => {
         ${STUBS}
         export const { ClientCurrency } = craftService({ name: 'ClientCurrency' }, function* () {
           yield* state('client', 'acme', function* ({ set }: { set: (value: string) => unknown }) {
-            return { changeClient: (next: string) => set(next) };
+            yield* craftMethod('changeClient', (next: string) => set(next));
           });
         });
       `,
@@ -538,7 +538,7 @@ describe('createArchitectureGraph', () => {
         export const { ProjectsView, provideProjectsView } = craftService(
           { name: 'ProjectsView' },
           function* () {
-            const name = yield* state('projectName', '', ({ set }) => ({ setValue: set }));
+            const name = yield* state('projectName', '', function* ({ set }) { yield* craftMethod('setValue', set); });
             const formName = craftComputed('formName', function* () { return yield* name(); });
             const add = yield* mutation('addProject', {
               method: (project: { name: string }) => project,
@@ -2127,7 +2127,7 @@ describe('declarative architecture rules', () => {
         ${STUBS}
         const { View } = craftService({ name: 'View' }, function* () {
           yield* state('showcase', { tone: 'info' }, function* ({ state: showcase }: { state: () => Generator<never, { tone: string }, unknown> }) {
-            return { tone: yield* craftComputed('tone', function* () { return (yield* showcase()).tone; }) };
+            yield* craftComputed('tone', function* () { return (yield* showcase()).tone; });
           });
         });
       `,

@@ -21,14 +21,14 @@ describe('no-reused-primitive-method', () => {
 
   it('accepts an exposed insertion method used once', async () => {
     const { messages } = await lint(`
-      import { queryParams } from '@craft-ts/core';
+      import { craftMethod, queryParams } from '@craft-ts/core';
 
       const pagination = queryParams(
         'pagination',
         {},
-        ({ patch }) => ({
-          nextPage: () => patch({ page: 2 }),
-        }),
+        function* ({ patch }) {
+          yield* craftMethod('nextPage', () => patch({ page: 2 }));
+        },
       );
 
       button({ click: pagination.nextPage });
@@ -39,14 +39,14 @@ describe('no-reused-primitive-method', () => {
 
   it('reports a method used at two call sites', async () => {
     const { messages } = await lint(`
-      import { queryParams } from '@craft-ts/core';
+      import { craftMethod, queryParams } from '@craft-ts/core';
 
       const pagination = queryParams(
         'pagination',
         {},
-        ({ patch }) => ({
-          nextPage: () => patch({ page: 2 }),
-        }),
+        function* ({ patch }) {
+          yield* craftMethod('nextPage', () => patch({ page: 2 }));
+        },
       );
 
       button({ click: pagination.nextPage });
@@ -58,16 +58,52 @@ describe('no-reused-primitive-method', () => {
     ]);
   });
 
+  it('sees methods yielded by craftPipe members and pipe members, not private ones', async () => {
+    const { messages } = await lint(`
+      import { craftMethod, craftPipe, craftPrivate, insertStatePipe, state } from '@craft-ts/core';
+
+      const counter = state(
+        'counter',
+        0,
+        function* (context) {
+          yield* craftPipe(context, function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          });
+          yield* craftPrivate(craftMethod('internal', () => context.set(0)));
+        },
+      );
+      const total = state(
+        'total',
+        0,
+        insertStatePipe(function* ({ set }) {
+          yield* craftMethod('reset', () => set(0));
+        }),
+      );
+
+      button({ click: counter.increment });
+      button({ click: counter.increment });
+      button({ click: counter.internal });
+      button({ click: counter.internal });
+      button({ click: total.reset });
+      button({ click: total.reset });
+    `);
+
+    expect(messages).toEqual([
+      "Primitive method 'counter.increment' is reused at multiple call sites in this file, including possible aliases or template context bindings. Create one context-specific insertion method per call site.",
+      "Primitive method 'total.reset' is reused at multiple call sites in this file, including possible aliases or template context bindings. Create one context-specific insertion method per call site.",
+    ]);
+  });
+
   it('reports repeated methods exposed by a craft service', async () => {
     const { messages } = await lint(`
-      import { craftService, state } from '@craft-ts/core';
+      import { craftMethod, craftService, state } from '@craft-ts/core';
 
       const { View } = craftService(
         { name: 'view', providedIn: 'global' },
         function* () {
-          const searchFailure = yield* state('searchFailure', '', ({ set }) => ({
-            show: (message: string) => set(message),
-          }));
+          const searchFailure = yield* state('searchFailure', '', function* ({ set }) {
+            yield* craftMethod('show', (message: string) => set(message));
+          });
 
           catchTag.exhaustive({
             TransientHttpError: function* () { yield* searchFailure.show('a'); },
@@ -86,14 +122,14 @@ describe('no-reused-primitive-method', () => {
 
   it('counts an explicit generator call and supports a simple primitive alias', async () => {
     const { messages } = await lint(`
-      import { state } from '@craft-ts/core';
+      import { craftMethod, state } from '@craft-ts/core';
 
       const counter = state(
         'counter',
         0,
-        ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }),
+        function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        },
       );
       const alias = counter;
 
@@ -110,14 +146,14 @@ describe('no-reused-primitive-method', () => {
 
   it('follows a method reference through a component template context', async () => {
     const { messages } = await lint(`
-      import { state } from '@craft-ts/core';
+      import { craftMethod, state } from '@craft-ts/core';
 
       const counter = state(
         'counter',
         0,
-        ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }),
+        function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        },
       );
       const myPrimitiveMethod = counter.increment;
 
@@ -136,14 +172,14 @@ describe('no-reused-primitive-method', () => {
 
   it('accepts an unchanged method alias used once', async () => {
     const { messages } = await lint(`
-      import { state } from '@craft-ts/core';
+      import { craftMethod, state } from '@craft-ts/core';
 
       const counter = state(
         'counter',
         0,
-        ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }),
+        function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        },
       );
       const increment = counter.increment;
 
@@ -161,9 +197,9 @@ describe('no-reused-primitive-method', () => {
       const counter = state(
         'counter',
         0,
-        ({ set }) => ({
-          reset: on$(reset$, () => set(0)),
-        }),
+        function* ({ set }) {
+          yield* on$(reset$, () => set(0));
+        },
       );
 
       void counter;
@@ -174,13 +210,18 @@ describe('no-reused-primitive-method', () => {
 
   it('recognizes methods inside a typed insertion pipe', async () => {
     const { messages } = await lint(`
-      import { insertQueryParamsPipe, queryParams } from '@craft-ts/core';
+      import { craftExpose, craftMethod, insertQueryParamsPipe, queryParams } from '@craft-ts/core';
 
       const pagination = queryParams(
         'pagination',
         {},
         insertQueryParamsPipe(
-          ({ patch }) => ({ nextPage: () => patch({ page: 2 }) }),
+          function* ({ patch }) {
+            yield* craftMethod('nextPage', () => patch({ page: 2 }));
+          },
+          function* ({ state }) {
+            yield* craftExpose('page', state);
+          },
         ),
       );
 

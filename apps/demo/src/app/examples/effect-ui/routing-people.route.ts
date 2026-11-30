@@ -15,6 +15,7 @@ import {
   pathParams,
   queryParams,
   type PathParamsRefOf,
+  craftMethod,
 } from '@craft-ts/core';
 
 const textCodec = {
@@ -27,11 +28,11 @@ export const peopleQueryParams = craftGen(function* () {
   return yield* queryParams(
     'people',
     { state: { searchText: { fallbackValue: '', codec: textCodec } } },
-    ({ patch }) => ({
-      search: function* (searchText: string) {
+    function* ({ patch }) {
+      yield* craftMethod('search', function* (searchText: string) {
         return yield* patch({ searchText });
-      },
-    }),
+      });
+    },
   );
 });
 

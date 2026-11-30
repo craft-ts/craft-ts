@@ -30,11 +30,14 @@ import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
 import {
   createNamedPrimitiveGen,
   type CraftPrimitiveGen,
+  type InsertionOutputs,
   type NamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import type {
+  CompleteServiceDependencyMapFromYielded,
+  MergeServiceDependencyMaps,
   SERVICE_HELPER_DEPENDENCIES,
-  ServiceDependencyMapFromYieldedAndValues,
+  ServiceDependencyMapFromValues,
 } from './craft-service';
 import {
   InsertionSnapshotRegistry,
@@ -50,9 +53,15 @@ import {
 } from './primitive-resource-runtime-context';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
 } from './yieldable';
+import {
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './insertion-runtime';
+import { isHiddenSourceExposure } from './util/util';
 import {
   ɵinjectCraftHistory,
   ɵinjectCraftLocation,
@@ -82,14 +91,16 @@ export interface QueryParamsNavigationOptions {
   preserveFragment?: boolean;
 }
 
-type ResolveGeneratorResult<Result> =
-  Result extends Generator<any, infer Output, unknown> ? Output : Result;
-
 type QueryParamsTrackedDependencies<
   QueryParamsType,
   InsertionsYielded = never,
   Insertions = never,
-> = ServiceDependencyMapFromYieldedAndValues<InsertionsYielded, Insertions>;
+> = MergeServiceDependencyMaps<
+  // Complete: listeners (`yield* on$(Service, cb)`) carry their dependencies
+  // on a tracked-deps request.
+  CompleteServiceDependencyMapFromYielded<InsertionsYielded>,
+  ServiceDependencyMapFromValues<Insertions>
+>;
 
 type AnyQueryParamsConfig = {
   codec: QueryParamsCodec<any, any>;
@@ -223,30 +234,6 @@ const QUERY_PARAM_INVALID_YIELD_ERROR_MESSAGE =
 const QUERY_PARAM_APP_START_ERROR_MESSAGE =
   'queryParams generators do not support onAppStart(...).';
 
-function executeQueryParamsFactory<This, Args extends unknown[], Result>(
-  injector: Injector,
-  factory: (this: This, ...args: Args) => Result,
-  thisArg: This,
-  ...args: Args
-): ResolveGeneratorResult<Result> {
-  return runInInjectionContext(injector, () => {
-    const result = factory.apply(thisArg, args);
-
-    if (!isGenerator(result)) {
-      return result as ResolveGeneratorResult<Result>;
-    }
-
-    return runCraftGenerator({
-      iterator: result,
-      injector,
-      hostScope: 'function',
-      invalidYieldErrorMessage: QUERY_PARAM_INVALID_YIELD_ERROR_MESSAGE,
-      multipleAppStartErrorMessage: QUERY_PARAM_APP_START_ERROR_MESSAGE,
-      onAppStartNotSupportedErrorMessage: QUERY_PARAM_APP_START_ERROR_MESSAGE,
-    }).value as ResolveGeneratorResult<Result>;
-  });
-}
-
 export interface QueryParamsCodecConfig<
   T = unknown,
   Encoded = unknown,
@@ -289,8 +276,9 @@ export type QueryParamsConfig<
  *   - `onSameUrlNavigation` (optional): Behavior on same URL navigation ('reload' | 'ignore')
  *   - `replaceUrl` (optional): Whether to replace the URL in browser history
  *   - `skipLocationChange` (optional): Whether to skip updating the browser's location
- * @param insertion1 - Optional single insertion factory to add custom methods, computed values or side effects to the query param manager.
- *   The insertion receives a context with `state`, `config`, `set`, `update`, `patch` and `reset`.
+ * @param insertion1 - Optional single insertion to add custom methods, computed values or side effects to the query param manager.
+ *   It is a generator function of a context with `state`, `config`, `set`, `update`, `patch` and `reset`;
+ *   its API is what it yields (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`, `yield* craftExpose('name', value)`).
  *   To attach several insertions, compose them with `insertQueryParamsPipe`:
  *   `queryParams('name', config, insertQueryParamsPipe(insertion1, insertion2))` —
  *   each member then also sees the previous members' outputs on `context.insertions`.
@@ -328,7 +316,12 @@ export type QueryParamsConfig<
  *       },
  *     },
  *   },
- *   ({ set, update, patch, reset }) => ({ set, update, patch, reset })
+ *   function* ({ set, update, patch, reset }) {
+ *     yield* craftExpose('set', set);
+ *     yield* craftExpose('update', update);
+ *     yield* craftExpose('patch', patch);
+ *     yield* craftExpose('reset', reset);
+ *   },
  * );
  *
  * // Access state
@@ -355,12 +348,12 @@ export type QueryParamsConfig<
  *       },
  *     },
  *   },
- *   ({ state, patch }) => ({
- *     goTo: function* (newPage: number) {
+ *   function* ({ state, patch }) {
+ *     yield* craftMethod('goTo', function* (newPage: number) {
  *       const current = yield* state();
  *       return yield* patch({ ...current, page: newPage });
- *     },
- *   })
+ *     });
+ *   },
  * );
  *
  * yield* myQueryParams.goTo(5); // Custom method from insertion
@@ -407,7 +400,6 @@ export function queryParams<
 export function queryParams<
   Name extends string,
   QueryParamsType extends Record<string, AnyQueryParamsConfig>,
-  Insertion1,
   Insertion1Yielded = never,
   QueryParamsState = Prettify<QueryParamsToState<QueryParamsType>>,
 >(
@@ -415,7 +407,7 @@ export function queryParams<
   config: { state: QueryParamsType } & QueryParamsNavigationOptions,
   insertion1: InsertionsQueryParamsFactory<
     NoInfer<QueryParamsType>,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded
   >,
@@ -423,12 +415,12 @@ export function queryParams<
   Name,
   QueryParamsOutput<
     QueryParamsType,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     QueryParamsState,
     QueryParamsTrackedDependencies<
       QueryParamsType,
       Insertion1Yielded,
-      Insertion1
+      InsertionOutputs<Insertion1Yielded>
     >
   >
 >;
@@ -468,8 +460,9 @@ function createQueryParamsRef<
   }
 
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
+  const baseInjector = inject(Injector);
   const injector = ɵcreateHostTaggedInjector(
-    inject(Injector),
+    baseInjector,
     `queryParams:${name}`,
     [provideInsertionSnapshotRegistry(insertionSnapshotRegistry)],
   );
@@ -729,24 +722,67 @@ function createQueryParamsRef<
     'exceptions',
     { primitive: 'queryParams', path: `${name}.exceptions` },
   );
+  const createMethodRuntimeContextProvider = (
+    fn: (...args: never[]) => unknown,
+  ) =>
+    ɵprovidePrimitiveMethodRuntimeContext(
+      'queryParams',
+      {
+        state: queryParamsState.asReadonly(),
+        set: (next) => methods.set(next as QueryParamsToState<QueryParamsType>),
+        update: (updater) =>
+          methods.update(
+            (current) =>
+              updater(current) as QueryParamsToState<QueryParamsType>,
+          ),
+        patch: (patchFn) =>
+          methods.patch(
+            (current) =>
+              patchFn(current) as Partial<QueryParamsToState<QueryParamsType>>,
+          ),
+      },
+      fn,
+    );
   const insertionResults =
     (insertions as InsertionsQueryParamsFactory<QueryParamsType, {}>[])?.reduce(
       (acc, insert) => {
-        const newInsertions = executeQueryParamsFactory(
+        const insertionInjector = ɵcreateInsertionInjector(
           injector,
-          insert,
-          undefined,
+          createMethodRuntimeContextProvider,
+        );
+        const newInsertions = ɵexecuteInsertion(
+          insert as (context: unknown) => unknown,
+          [
+            {
+              state: publicStateReader,
+              config: queryParamsConfig,
+              hasException: publicHasException,
+              exceptions: publicExceptions,
+              ...insertionMethods,
+              insertions: acc as {},
+            } as InsertionQueryParamsFactoryContext<QueryParamsType, {}>,
+          ],
+          insertionInjector,
           {
-            state: publicStateReader,
-            config: queryParamsConfig,
-            hasException: publicHasException,
-            exceptions: publicExceptions,
-            ...insertionMethods,
-            insertions: acc as {},
-          } as InsertionQueryParamsFactoryContext<QueryParamsType, {}>,
+            owner: `queryParams("${name}")`,
+            invalidYieldErrorMessage: QUERY_PARAM_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage: QUERY_PARAM_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage:
+              QUERY_PARAM_APP_START_ERROR_MESSAGE,
+          },
+          // Wrapped by the fn-wrappers of the injector the queryParams is
+          // created in, not by those provided on the primitive itself.
+          baseInjector,
         );
         const wrappedInsertions = Object.entries(newInsertions).reduce(
           (wrappedAcc, [key, value]) => {
+            // A listener or a derived source reader is hidden (its type is
+            // source-branded too, see FilterSource). A source$, a readonly
+            // source$ or a fromEventToSource$ is exposed as the source object
+            // itself, as queryParams always did and as its type says.
+            if (isHiddenSourceExposure(value)) {
+              return wrappedAcc;
+            }
             if (
               typeof value !== 'function' ||
               isSignal(value) ||
@@ -769,31 +805,29 @@ function createQueryParamsRef<
               );
               return wrappedAcc;
             }
+            if (isCraftMethod(value)) {
+              // A craftMethod yielded by the insertion already owns its
+              // `method:<name>` injector and replay registration; only its
+              // result becomes a yieldable invocation.
+              wrappedAcc[key] = createYieldableInsertionMethod(
+                value as (...args: unknown[]) => unknown,
+                {
+                  injector: insertionInjector,
+                  invalidYieldErrorMessage:
+                    QUERY_PARAM_INVALID_YIELD_ERROR_MESSAGE,
+                  multipleAppStartErrorMessage:
+                    QUERY_PARAM_APP_START_ERROR_MESSAGE,
+                  onAppStartNotSupportedErrorMessage:
+                    QUERY_PARAM_APP_START_ERROR_MESSAGE,
+                },
+              );
+              return wrappedAcc;
+            }
             const methodInjector = ɵcreateHostTaggedInjector(
               injector,
               `method:${key}`,
               [
-                ɵprovidePrimitiveMethodRuntimeContext(
-                  'queryParams',
-                  {
-                    state: queryParamsState.asReadonly(),
-                    set: (next) =>
-                      methods.set(next as QueryParamsToState<QueryParamsType>),
-                    update: (updater) =>
-                      methods.update(
-                        (current) =>
-                          updater(
-                            current,
-                          ) as QueryParamsToState<QueryParamsType>,
-                      ),
-                    patch: (patchFn) =>
-                      methods.patch(
-                        (current) =>
-                          patchFn(current) as Partial<
-                            QueryParamsToState<QueryParamsType>
-                          >,
-                      ),
-                  },
+                createMethodRuntimeContextProvider(
                   value as (...args: never[]) => unknown,
                 ),
               ],

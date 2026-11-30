@@ -90,14 +90,14 @@ const { tasksQuery } =
     {
       /* … */
     },
-    ({ value, isLoading }) => ({
-      count: craftUse(craftComputed('count', function* () {
+    function* ({ value, isLoading }) {
+      yield* craftComputed('count', function* () {
         return (yield* value())?.length ?? 0;
-      })),
-      isEmpty: craftUse(craftComputed('isEmpty', function* () {
+      });
+      yield* craftComputed('isEmpty', function* () {
         return !(yield* isLoading()) && (yield* value())?.length === 0;
-      })),
-    }),
+      });
+    },
   );
 
 yield* tasksQuery.count();

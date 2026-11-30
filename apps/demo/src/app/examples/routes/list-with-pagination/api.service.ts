@@ -6,6 +6,7 @@ import {
   craftException,
   craftPrivate,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 
 export type User = {
@@ -30,9 +31,9 @@ export const { ApiServiceListWithPaginationApiService3: ApiService } = craftServ
         { id: '9', name: 'Timou' },
         { id: '10', name: 'Lupette' },
       ] satisfies User[],
-      ({ state, update }) => ({
-        addItem: (newItem: User) => update((items) => [newItem, ...items]),
-        deleteItem: function* (itemId: User['id']) {
+      function* ({ state, update }) {
+        yield* craftMethod('addItem', (newItem: User) => update((items) => [newItem, ...items]));
+        yield* craftMethod('deleteItem', function* (itemId: User['id']) {
           const _state = yield* state();
           const deletedItem = _state.find((item) => item.id === itemId);
           if (!deletedItem) {
@@ -43,14 +44,14 @@ export const { ApiServiceListWithPaginationApiService3: ApiService } = craftServ
           }
           yield* update((items) => items.filter((item) => item.id !== itemId));
           return deletedItem;
-        },
-        updateItem: (updatedItem: User) =>
+        });
+        yield* craftMethod('updateItem', (updatedItem: User) =>
           update((items) =>
             items.map((item) =>
               item.id === updatedItem.id ? updatedItem : item,
             ),
-          ),
-      }),
+          ));
+      },
     ));
 
     const updateError = yield* state('updateErrorListWithPaginationApiService3', false);

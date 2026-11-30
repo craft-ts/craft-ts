@@ -163,7 +163,9 @@ change detection to think about.
 Right now the state is read-only from the outside. Give it a writer:
 
 ```typescript
-const tasks = yield * state('tasks', [] as Task[], ({ set }) => ({ set }));
+const tasks = yield * state('tasks', [] as Task[], function* ({ set }) {
+  yield* craftExpose('set', set);
+});
 
 yield * tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
 ```

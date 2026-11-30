@@ -114,6 +114,7 @@ The individual stages are available for focused work:
 craft-migrate-primitives --project tsconfig.app.json --root src --write
 craft-migrate-services --project tsconfig.app.json --root src --write
 craft-migrate-streams --project tsconfig.app.json --root src --write
+craft-migrate-insertions --project tsconfig.app.json --root src --write
 craft-migrate-routes --project tsconfig.app.json --root src --write
 craft-migrate-components --project tsconfig.app.json --root src --write
 craft-migrate-architecture --project tsconfig.app.json --root src --write
@@ -121,6 +122,12 @@ craft-migrate-architecture --project tsconfig.app.json --root src --write
 
 The migration keeps ambiguous code intact and emits a diagnostic instead of
 guessing business or lifecycle semantics. Use `--json <path>` for a report.
+
+`craft-migrate-insertions` rewrites insertions written as an object
+(`(ctx) => ({ … })`, `return { … }`, `(ctx) => craftPipe(ctx, …)`) into the
+generator form that yields what it exposes (`yield* craftMethod('name', …)`).
+Name `.md` files on the command line, or pass `--markdown`, to also rewrite the
+```` ```ts ```` fences of your documentation.
 
 For standalone markup conversion:
 

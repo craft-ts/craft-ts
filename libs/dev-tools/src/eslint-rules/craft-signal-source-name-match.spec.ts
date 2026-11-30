@@ -46,36 +46,6 @@ describe('craft-signal-source-name-match', () => {
     expect(messages).toEqual([]);
   });
 
-  it('accepts an object property whose first arg matches its key', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { signalSource } from '@craft-ts/core';
-
-        const insertions = {
-          search: signalSource<string>('search'),
-        };
-      `,
-    });
-
-    expect(messages).toEqual([]);
-  });
-
-  it('reports a mismatch between object property key and first arg', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { signalSource } from '@craft-ts/core';
-
-        const insertions = {
-          search: signalSource<string>('wrong'),
-        };
-      `,
-    });
-
-    expect(messages).toEqual([
-      "signalSource first argument 'wrong' must match the declared name 'search'.",
-    ]);
-  });
-
   it('reports a missing first arg on a const', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `

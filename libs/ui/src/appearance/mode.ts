@@ -1,5 +1,5 @@
 import { craftComponent, type Input } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { DocIconButton } from '../button/button.ts';
 import { MODE_STORAGE_KEY } from '../foundation/season.ts';
 
@@ -53,10 +53,10 @@ export const { DocModeView, provideDocModeView } = craftService(
     if (typeof document !== 'undefined' && stored()) {
       document.documentElement.setAttribute('data-mode', initial);
     }
-    const mode = yield* state('mode', initial as Mode, ({ update }) => ({
-      choose: (next: Mode) => update(() => apply(next)),
-      toggle: () => update((value) => apply(value === 'dark' ? 'light' : 'dark')),
-    }));
+    const mode = yield* state('mode', initial as Mode, function* ({ update }) {
+      yield* craftMethod('choose', (next: Mode) => update(() => apply(next)));
+      yield* craftMethod('toggle', () => update((value) => apply(value === 'dark' ? 'light' : 'dark')));
+    });
     yield* craftExpose('toggle', mode.toggle);
     yield* craftExpose('choose', mode.choose);
   },

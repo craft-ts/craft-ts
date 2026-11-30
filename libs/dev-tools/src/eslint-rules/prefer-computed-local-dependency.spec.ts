@@ -86,7 +86,9 @@ describe('prefer-computed-local-dependency', () => {
   it('allows a named state only read by one computed', async () => {
     expect(await lint(`
       function* Page() {
-        const category = yield* state('category', 'all', ({ set }) => ({ choose: set }));
+        const category = yield* state('category', 'all', function* ({ set }) {
+          yield* craftMethod('choose', set);
+        });
         return yield* craftComputed('visible', function* () {
           return yield* category();
         });

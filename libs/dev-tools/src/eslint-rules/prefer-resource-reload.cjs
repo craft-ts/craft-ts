@@ -15,6 +15,7 @@ const {
   returnedExpression,
   unwrap,
 } = require('./declarative-pattern-utils.cjs');
+const { insertionYields } = require('./craft-insertion-utils.cjs');
 
 module.exports = {
   meta: {
@@ -106,18 +107,51 @@ function yieldedCall(init) {
   return call?.type === 'CallExpression' ? call : undefined;
 }
 
-/** `({ update }) => ({ again: () => update((n) => n + 1) })` */
+/**
+ * `function* ({ update }) { yield* craftMethod('again', () => update((n) => n + 1)); }`:
+ * every statement of the insertion yields a method that only increments.
+ */
 function onlyIncrements(insertion) {
-  const members = returnedExpression(insertion);
-  if (members?.type !== 'ObjectExpression') return false;
-  const methods = members.properties.filter(
-    (property) => property.type === 'Property',
-  );
+  const methods = insertionMethods(insertion);
   return (
+    methods !== undefined &&
     methods.length > 0 &&
-    methods.length === members.properties.length &&
-    methods.every((property) => isIncrement(returnedExpression(property.value)))
+    methods.every((method) => isIncrement(methodExpression(method.callback)))
   );
+}
+
+/**
+ * The methods an insertion yields, when its body only yields methods:
+ * `[{ name, callback }]`, else `undefined`.
+ */
+function insertionMethods(insertion) {
+  if (!isFunction(insertion) || insertion.body.type !== 'BlockStatement') {
+    return undefined;
+  }
+  const yields = insertionYields(insertion);
+  if (yields.length !== insertion.body.body.length) return undefined;
+  const methods = [];
+  for (const entry of yields) {
+    if (entry.callee !== 'craftMethod' || entry.name === undefined) {
+      return undefined;
+    }
+    methods.push({
+      name: entry.name,
+      callback: entry.call.arguments[entry.call.arguments.length - 1],
+    });
+  }
+  return methods;
+}
+
+/** `() => x`, `{ return x; }` or `{ x; }` (a generator delegating its write). */
+function methodExpression(fn) {
+  const returned = returnedExpression(fn);
+  if (returned) return returned;
+  if (!isFunction(fn) || fn.body.type !== 'BlockStatement') return undefined;
+  const statements = fn.body.body;
+  return statements.length === 1 && statements[0].type === 'ExpressionStatement'
+    ? unwrap(statements[0].expression)
+    : undefined;
 }
 
 function isIncrement(node) {
@@ -170,8 +204,8 @@ function isIncrementAction(identifier, counter) {
   ) {
     return false;
   }
-  const methods = returnedExpression(counter.arguments[2]).properties;
+  const methods = insertionMethods(counter.arguments[2]) ?? [];
   return methods.some(
-    (method) => propertyName(method.key) === propertyName(member.property),
+    (method) => method.name === propertyName(member.property),
   );
 }

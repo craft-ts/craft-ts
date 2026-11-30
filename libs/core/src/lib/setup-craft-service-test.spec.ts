@@ -2,6 +2,7 @@ import { type GetDeps, type GetPublicComponentProperties } from '../index';
 import { craftService } from './craft-service';
 import { mock, setupCraftServiceTest } from './setup-craft-service-test';
 import { state } from './state';
+import { craftMethod } from './craft-method';
 import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
 
@@ -12,9 +13,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter: Counter, COUNTER_META_DATA } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -44,9 +45,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -67,9 +68,9 @@ describe('setupCraftServiceTest', () => {
     const { ChildCounter } = craftService(
       { name: 'ChildCounter', providedIn: 'toProvide' },
       function* () {
-        yield* state('childCounter', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('childCounter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -103,9 +104,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -140,9 +141,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 10, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 10, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -167,9 +168,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 10, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 10, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -202,9 +203,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter: Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 10, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 10, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -240,10 +241,10 @@ describe('setupCraftServiceTest', () => {
         const counter = yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () => update((value) => value + 1),
-            decrement: () => update((value) => value - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+            yield* craftMethod('decrement', () => update((value) => value - 1));
+          },
         );
         yield* craftExpose('increment', counter.increment);
         yield* craftExpose('decrement', counter.decrement);
@@ -296,9 +297,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter: Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -331,9 +332,9 @@ describe('setupCraftServiceTest', () => {
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state('counter', 10, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 10, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -363,9 +364,9 @@ describe('setupCraftServiceTest', () => {
         yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () => update((value) => value + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          },
         );
       },
     );
@@ -396,9 +397,9 @@ describe('setupCraftServiceTest', () => {
         yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () => update((value) => value + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          },
         );
       },
     );
@@ -423,9 +424,9 @@ describe('setupCraftServiceTest', () => {
       { name: 'Service1', providedIn: 'global' },
       function* () {
         yield* craftExpose('value', craftUse(
-          state('service1', 0, ({ update }) => ({
-            increment: () => update((value) => value + 1),
-          })),
+          state('service1', 0, function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          }),
         ));
       },
     );
@@ -434,9 +435,9 @@ describe('setupCraftServiceTest', () => {
       { name: 'Service2', providedIn: 'global' },
       function* () {
         yield* craftExpose('value', craftUse(
-          state('service2', 0, ({ update }) => ({
-            increment: () => update((value) => value + 1),
-          })),
+          state('service2', 0, function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          }),
         ));
       },
     );
@@ -447,9 +448,9 @@ describe('setupCraftServiceTest', () => {
         const _service1 = yield* Service1();
         const _service2 = yield* Service2();
 
-        yield* craftExpose('state', yield* state('serviceHost', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        })));
+        yield* craftExpose('state', yield* state('serviceHost', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        }));
       },
     );
 

@@ -85,8 +85,13 @@ import {
 import {
   createNamedPrimitiveGen,
   type CraftPrimitiveGen,
+  type InsertionOutputs,
   type NamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
+import {
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './insertion-runtime';
 import {
   InsertionSnapshotRegistry,
   provideInsertionSnapshotRegistry,
@@ -98,7 +103,9 @@ import {
 import type {
   BrandedServiceProvider,
   SERVICE_HELPER_DEPENDENCIES,
-  ServiceDependencyMapFromYieldedAndValues,
+  CompleteServiceDependencyMapFromYielded,
+  MergeServiceDependencyMaps,
+  ServiceDependencyMapFromValues,
 } from './craft-service';
 import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
 import { injectFnWrapper } from './fn-wrapper';
@@ -111,6 +118,7 @@ import {
 } from './primitive-resource-runtime-context';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
 } from './yieldable';
@@ -156,22 +164,26 @@ type MutationTrackedDependencies<
   Providers = never,
   Insertions = never,
 > = [MutationConfigProviderNames<Providers>] extends [never]
-  ? ServiceDependencyMapFromYieldedAndValues<
-      | ParamsYielded
-      | MethodYielded
-      | LoaderYielded
-      | StreamYielded
-      | InsertionsYielded,
-      Insertions
-    >
-  : SatisfyDependencies<
-      ServiceDependencyMapFromYieldedAndValues<
+  ? MergeServiceDependencyMaps<
+      CompleteServiceDependencyMapFromYielded<
         | ParamsYielded
         | MethodYielded
         | LoaderYielded
         | StreamYielded
-        | InsertionsYielded,
-        Insertions
+        | InsertionsYielded
+      >,
+      ServiceDependencyMapFromValues<Insertions>
+    >
+  : SatisfyDependencies<
+      MergeServiceDependencyMaps<
+        CompleteServiceDependencyMapFromYielded<
+          | ParamsYielded
+          | MethodYielded
+          | LoaderYielded
+          | StreamYielded
+          | InsertionsYielded
+        >,
+        ServiceDependencyMapFromValues<Insertions>
       >,
       MutationConfigProviderNames<Providers>
     >;
@@ -891,7 +903,6 @@ export function mutation<
   MethodYielded = never,
   LoaderYielded = never,
   GroupIdentifier = unknown,
-  Insertion = {},
   InsertionYielded = never,
   Providers extends readonly Provider[] = never[],
   Exceptions extends ResourceExceptionConstraints = {
@@ -931,7 +942,7 @@ export function mutation<
     NoInfer<StripCraftException<Awaited<State>>>,
     NoInfer<StripCraftException<Params>>,
     NoInfer<Exceptions>,
-    Insertion,
+    InsertionOutputs<InsertionYielded>,
     {},
     InsertionYielded,
     Name
@@ -944,7 +955,7 @@ export function mutation<
     Params,
     StripCraftException<Params>,
     GroupIdentifier,
-    Insertion,
+    InsertionOutputs<InsertionYielded>,
     Exceptions,
     MutationTrackedDependencies<
       never,
@@ -953,7 +964,7 @@ export function mutation<
       never,
       InsertionYielded,
       Providers,
-      Insertion
+      InsertionOutputs<InsertionYielded>
     >,
     false,
     MethodYielded,
@@ -1164,7 +1175,6 @@ export function mutation<
   FromObjectGroupIdentifier extends string,
   FromObjectState,
   FromObjectResourceParams,
-  Insertion1,
   ParamsYielded = never,
   MethodYielded = never,
   LoaderYielded = never,
@@ -1204,7 +1214,7 @@ export function mutation<
     NoInfer<StripCraftException<MutationState>>,
     NoInfer<StripCraftException<MutationParams>>,
     NoInfer<Exceptions>,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded,
     Name
@@ -1217,7 +1227,7 @@ export function mutation<
     MutationArgsParams,
     StripCraftException<MutationParams>,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     Exceptions,
     MutationTrackedDependencies<
       ParamsYielded,
@@ -1226,7 +1236,7 @@ export function mutation<
       StreamYielded,
       Insertion1Yielded,
       Providers,
-      Insertion1
+      InsertionOutputs<Insertion1Yielded>
     >,
     false,
     MethodYielded,
@@ -1404,12 +1414,12 @@ export function mutation<
  *       return response.json();
  *     },
  *   },
- *   ({ value, isLoading }) => ({
- *     isSuccess: computed(() => value() !== undefined && !isLoading()),
- *     reset: () => {
+ *   function* ({ value, isLoading }) {
+ *     yield* craftComputed('isSuccess', () => value() !== undefined && !isLoading());
+ *     yield* craftMethod('reset', () => {
  *       // Custom reset logic
- *     },
- *   })
+ *     });
+ *   },
  * ));
  *
  * createPost.mutate({ title: 'Hello', content: 'World' });
@@ -2409,6 +2419,16 @@ function createMutationRef<
         },
       );
 
+  const mutationMethodRuntimeContext = {
+    state: resourceTarget.state,
+    set: resourceTarget.set,
+    update: resourceTarget.update,
+    patch: (patchFn: (current: any) => object) =>
+      resourceTarget.update((current: any) => ({
+        ...current,
+        ...patchFn(current),
+      })),
+  } as Parameters<typeof ɵprovidePrimitiveMethodRuntimeContext>[1];
   const insertionsResult = (
     insertions as InsertionsResourcesFactory<
       NoInfer<GroupIdentifier>,
@@ -2420,12 +2440,13 @@ function createMutationRef<
     >[]
   )?.reduce(
     (acc, insert) => {
+      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
+        ɵprovidePrimitiveMethodRuntimeContext('mutation', mutationMethodRuntimeContext, method),
+      );
       const rawResult = ɵoutsideBehaviorProof(() =>
-        executeGeneratorCompatibleFactory({
-          factory: insert as (context: unknown) => Record<string, unknown>,
-          thisArg: undefined,
-          getInjector,
-          args: [
+        ɵexecuteInsertion(
+          insert as (context: unknown) => unknown,
+          [
             {
               ...(isUsingIdentifier
                 ? {
@@ -2461,13 +2482,35 @@ function createMutationRef<
               __primitiveKind: 'mutation',
             } as any,
           ],
-          invalidYieldErrorMessage: MUTATION_INVALID_YIELD_ERROR_MESSAGE,
-          multipleAppStartErrorMessage: MUTATION_APP_START_ERROR_MESSAGE,
-          onAppStartNotSupportedErrorMessage: MUTATION_APP_START_ERROR_MESSAGE,
-        }),
+          insertionInjector,
+          {
+            owner: `mutation("${name}")`,
+            invalidYieldErrorMessage: MUTATION_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage: MUTATION_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage:
+              MUTATION_APP_START_ERROR_MESSAGE,
+          },
+          getInjector(),
+        ),
       );
       const wrappedResult = Object.entries(rawResult).reduce(
         (wrappedAcc, [key, value]) => {
+          if (isCraftMethod(value)) {
+            // A craftMethod yielded by the insertion already owns its
+            // `method:<name>` injector and replay registration; only its
+            // result becomes a yieldable invocation.
+            wrappedAcc[key] = createYieldableInsertionMethod(
+              value as (...args: unknown[]) => unknown,
+              {
+                injector: insertionInjector,
+                invalidYieldErrorMessage: MUTATION_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage: MUTATION_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  MUTATION_APP_START_ERROR_MESSAGE,
+              },
+            );
+            return wrappedAcc;
+          }
           if (
             typeof value === 'function' &&
             !isSignal(value) &&
@@ -2481,16 +2524,7 @@ function createMutationRef<
               [
                 ɵprovidePrimitiveMethodRuntimeContext(
                   'mutation',
-                  {
-                    state: resourceTarget.state,
-                    set: resourceTarget.set,
-                    update: resourceTarget.update,
-                    patch: (patchFn) =>
-                      resourceTarget.update((current: any) => ({
-                        ...current,
-                        ...patchFn(current),
-                      })),
-                  },
+                  mutationMethodRuntimeContext,
                   value as (...args: never[]) => unknown,
                 ),
               ],

@@ -1,12 +1,15 @@
 # Pattern Recipes
 
 > Composition rule: a primitive takes ONE insertion. When a recipe below lists
-> several insertions for the same primitive, compose them with `craftPipe`,
-> passing the context explicitly, e.g.
-> `query(name, cfg, (context) => craftPipe(context, insertLocalStoragePersister(...), insertReactOnMutation(...), insertReactOnMutation(...)))`.
-> The same form works for the nested insertions of `insertSelect`:
-> `insertSelect('grid', (gridContext) => craftPipe(gridContext, ...))`.
+> several insertions for the same primitive, compose them with the primitive's
+> typed pipe, e.g.
+> `query(name, cfg, insertQueryPipe(insertLocalStoragePersister(...), insertReactOnMutation(...), insertReactOnMutation(...)))`.
+> The nested insertions of `insertSelect` use `craftPipe` with an explicit
+> context: `insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`.
 > Exception: the form-tree helpers stay variadic.
+> An insertion you write is a `function* (context) { … }` that yields what it
+> exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`);
+> it never returns an object.
 
 ## Read-Only List Page
 
@@ -46,7 +49,7 @@ Default policy:
 - For single delete, prefer `optimisticUpdate` with `removeOne`.
 - For bulk delete, prefer `optimisticUpdate` with `removeMany`.
 - Enable `reload: { onMutationError: true }` on both optimistic reactions by default.
-- Add a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })` when optimistic delete can empty the current page and the next page should be reloaded; compose all the reactions on the list `query` with `(context) => craftPipe(context, ...)`.
+- Add a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })` when optimistic delete can empty the current page and the next page should be reloaded; compose all the reactions on the list `query` with `insertQueryPipe(...)`.
 - Add `mutation.identifier` when row-level loading or cancel buttons matter.
 
 ## Inline Edit Or Create Form

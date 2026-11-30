@@ -44,8 +44,8 @@ already receive those methods as arguments — see
 | Symbol                   | What it does                                    | Page                                                     |
 | ------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
 | `craftPipe`              | Composes several insertions into one            | [Insertions](/guide/concepts/insertions)                 |
-| `craftPrivate`           | Keeps a primitive internal to a craftService    | [craftService](/guide/app/craft-service)                 |
-| `craftExpose`            | Exposes any value on a craftService             | [craftService](/guide/app/craft-service)                 |
+| `craftPrivate`           | Keeps a primitive internal to a craftService or insertion | [craftService](/guide/app/craft-service)       |
+| `craftExpose`            | Exposes any value on a craftService or insertion | [Insertions](/guide/concepts/insertions)                |
 | `insertStatePipe`        | Composes several `state` insertions             | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
 | `insertQueryPipe`        | Composes several `query` insertions             | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
 | `insertMutationPipe`     | Composes several `mutation` insertions          | [Typed insertion pipes](/guide/concepts/insertion-pipes) |

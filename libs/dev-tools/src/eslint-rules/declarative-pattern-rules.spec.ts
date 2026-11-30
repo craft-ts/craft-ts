@@ -92,9 +92,9 @@ describe('no-reactive-navigation', () => {
         yield* craftEffect('closeRemoved', () => {
           if (deleted()) void router.navigate({ to: '' });
         });
-        yield* state('x', 0, () => ({
-          leave: on$(expired$, () => navigate({ to: 'login' })),
-        }));
+        yield* state('x', 0, function* () {
+          yield* on$(expired$, () => navigate({ to: 'login' }));
+        });
       }
     `,
     );
@@ -129,11 +129,11 @@ describe('prefer-resource-reload', () => {
     const messages = await lint(
       'prefer-resource-reload',
       `
-      import { query, state } from '@craft-ts/core';
+      import { craftMethod, query, state } from '@craft-ts/core';
       function* body() {
-        const attempt = yield* state('attempt', 0, ({ update }) => ({
-          again: () => update((count) => count + 1),
-        }));
+        const attempt = yield* state('attempt', 0, function* ({ update }) {
+          yield* craftMethod('again', () => update((count) => count + 1));
+        });
         yield* query('transfer', {
           params: function* () {
             return yield* attempt();
@@ -154,20 +154,22 @@ describe('prefer-resource-reload', () => {
     const messages = await lint(
       'prefer-resource-reload',
       `
-      import { query, state } from '@craft-ts/core';
+      import { craftMethod, query, state } from '@craft-ts/core';
       function* visibleCounter() {
-        const refresh = yield* state('visibleCount', 0, ({ update }) => ({
-          again: () => update((n) => n + 1),
-        }));
+        const refresh = yield* state('visibleCount', 0, function* ({ update }) {
+          yield* craftMethod('again', () => update((n) => n + 1));
+        });
         return refresh;
       }
       function* anotherScope(refresh) {
         yield* query('list', { params: refresh, loader: () => [] });
       }
       function* sharedCounter() {
-        const counter = yield* state('counter', 0, ({ update }) => ({
-          again: () => update((n) => n + 1),
-        }));
+        const counter = yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('again', function* () {
+            yield* update((n) => n + 1);
+          });
+        });
         yield* query('list', { params: counter, loader: () => [] });
         return yield* counter();
       }
@@ -180,15 +182,15 @@ describe('prefer-resource-reload', () => {
     const messages = await lint(
       'prefer-resource-reload',
       `
-      import { query, state } from '@craft-ts/core';
+      import { craftMethod, query, state } from '@craft-ts/core';
       function* body() {
-        const nextId = yield* state('nextId', 1, ({ update }) => ({
-          advance: () => update((id) => id + 1),
-        }));
-        const page = yield* state('page', 1, ({ update, set }) => ({
-          next: () => update((current) => current + 1),
-          first: () => set(1),
-        }));
+        const nextId = yield* state('nextId', 1, function* ({ update }) {
+          yield* craftMethod('advance', () => update((id) => id + 1));
+        });
+        const page = yield* state('page', 1, function* ({ update, set }) {
+          yield* craftMethod('next', () => update((current) => current + 1));
+          yield* craftMethod('first', () => set(1));
+        });
         yield* query('rows', { params: page, loader: function* ({ params }) { return params; } });
       }
     `,
@@ -348,9 +350,9 @@ describe('no-mirrored-resource-value', () => {
           params: search,
           loader: function* ({ params }) { return findPeople(params); },
         });
-        yield* state('copy', [], ({ set: replace }) => ({
-          copyOnRead: afterRecomputation(people.value, (people) => replace(people)),
-        }));
+        yield* state('copy', [], function* ({ set: replace }) {
+          yield* afterRecomputation(people.value, (people) => replace(people));
+        });
       }
     `,
     );
@@ -364,21 +366,21 @@ describe('no-mirrored-resource-value', () => {
       import { afterRecomputation, mutation, query, state } from '@craft-ts/core';
       function* body() {
         const people = yield* query('people', { params: searchParams, loader: function* () { return []; } });
-        yield* state('history', [], ({ update }) => ({
-          remember: afterRecomputation(searchParams, ({ searchText }) =>
+        yield* state('history', [], function* ({ update }) {
+          yield* afterRecomputation(searchParams, ({ searchText }) =>
             update((current) => [searchText, ...current]),
-          ),
-        }));
+          );
+        });
         const save = yield* mutation('save', { method: (count) => count, loader: async ({ params }) => params });
-        yield* state('total', 0, ({ update }) => ({
-          add: afterRecomputation(save.value, (amount) => update((total) => total + amount)),
-        }));
-        yield* state('names', [], ({ set }) => ({
-          project: afterRecomputation(people.value, (result) => set(result.map((person) => person.name))),
-        }));
-        yield* state('loads', 0, ({ update }) => ({
-          count: afterRecomputation(people.value, () => update((n) => n + 1)),
-        }));
+        yield* state('total', 0, function* ({ update }) {
+          yield* afterRecomputation(save.value, (amount) => update((total) => total + amount));
+        });
+        yield* state('names', [], function* ({ set }) {
+          yield* afterRecomputation(people.value, (result) => set(result.map((person) => person.name)));
+        });
+        yield* state('loads', 0, function* ({ update }) {
+          yield* afterRecomputation(people.value, () => update((n) => n + 1));
+        });
       }
     `,
     );

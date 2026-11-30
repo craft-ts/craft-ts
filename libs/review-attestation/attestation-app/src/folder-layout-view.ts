@@ -17,7 +17,6 @@ import {
   craftComputed,
   craftMethod,
   state,
-  craftUse,
   craftService,
   craftPrivate,
   craftExpose,
@@ -105,22 +104,22 @@ export const { FolderLayoutViewState, provideFolderLayoutViewState } =
         state(
           'collapsedFolders',
           noCollapsedFolders(),
-          ({ state: ids, update }) => ({
-            toggle: (id: string) =>
+          function* ({ state: ids, update }) {
+            yield* craftMethod('toggle', (id: string) =>
               update((current) =>
                 current.includes(id)
                   ? current.filter((other) => other !== id)
                   : [...current, id],
-              ),
-            collapseSide: (
+              ));
+            yield* craftMethod('collapseSide', (
               side: FolderLayoutSide,
               sideIds: readonly string[],
             ) =>
-              update((current) => [...withoutSide(current, side), ...sideIds]),
-            expandSide: (side: FolderLayoutSide) =>
-              update((current) => withoutSide(current, side)),
+              update((current) => [...withoutSide(current, side), ...sideIds]));
+            yield* craftMethod('expandSide', (side: FolderLayoutSide) =>
+              update((current) => withoutSide(current, side)));
             /** Unfolds whatever hides these files in the `side` tree. */
-            reveal: function* (
+            yield* craftMethod('reveal', function* (
               side: FolderLayoutSide,
               links: readonly string[],
             ) {
@@ -133,26 +132,22 @@ export const { FolderLayoutViewState, provideFolderLayoutViewState } =
               yield* update((current) =>
                 current.filter((id) => !unfold.includes(id)),
               );
-            },
-            sourceRows: craftUse(
-              craftComputed('sourceRows', function* () {
+            });
+            yield* craftComputed('sourceRows', function* () {
                 return visibleRows(
                   (yield* trees()).source,
                   'source',
                   yield* ids(),
                 );
-              }),
-            ),
-            proposedRows: craftUse(
-              craftComputed('proposedRows', function* () {
+              });
+            yield* craftComputed('proposedRows', function* () {
                 return visibleRows(
                   (yield* trees()).proposed,
                   'proposed',
                   yield* ids(),
                 );
-              }),
-            ),
-          }),
+              });
+          },
         ),
       );
       const { sourceRows, proposedRows } = collapsed;

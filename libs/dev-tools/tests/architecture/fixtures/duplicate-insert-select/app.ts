@@ -6,8 +6,8 @@ export const { Grid } = craftService(
     yield* state(
       'cells',
       [],
-      insertSelect('cell', () => ({})),
-      insertSelect('cell', () => ({})),
+      insertSelect('cell', function* () {}),
+      insertSelect('cell', function* () {}),
     );
   },
 );

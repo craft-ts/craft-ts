@@ -1,5 +1,5 @@
 import { a, article, aside, button, craftComponent, div, forNode, heading, headingSection, ifNode, input, li, main, p, section, span, strong, ul } from '@craft-ts/component';
-import { CraftRouter, CraftRouterLink, craftComputed, craftService, craftSleep, craftUse, isCraftException, query } from '@craft-ts/core';
+import { CraftRouter, CraftRouterLink, craftComputed, craftService, craftSleep, isCraftException, query } from '@craft-ts/core';
 import { catalog, placeOrder, searchCatalog } from './api';
 import { categoryName, categoryTone, euros, eventValue, failureOf, groupRule, lineKey, productEmoji, stockLabel } from './shop-format';
 import { ProductIdPathParams } from './product-id-path-params';
@@ -23,16 +23,16 @@ export const { StorefrontView, provideStorefrontView } = craftService({ name: 's
   yield* query('storeQuery', {
     params: () => true,
     loader: loadStore,
-  }, ({ resource }) => ({
-    products: craftUse(craftComputed('storeProducts', function* () { return (yield* resource.value())?.products ?? []; })),
-    simpleProducts: craftUse(craftComputed('storeSimpleProducts', function* () { return ((yield* resource.value())?.products ?? []).filter((product) => product.kind === 'simple'); })),
-    featuredProducts: craftUse(craftComputed('featuredProducts', function* () {
+  }, function* ({ resource }) {
+    yield* craftComputed('products', function* () { return (yield* resource.value())?.products ?? []; });
+    yield* craftComputed('simpleProducts', function* () { return ((yield* resource.value())?.products ?? []).filter((product) => product.kind === 'simple'); });
+    yield* craftComputed('featuredProducts', function* () {
       const products = (yield* resource.value())?.products ?? [];
       return [...products.filter((product) => product.kind === 'formule'), ...products.filter((product) => product.kind === 'simple' && product.stock > 0)].slice(0, 3);
-    })),
-    categories: craftUse(craftComputed('storeCategories', function* () { return (yield* resource.value())?.categories ?? []; })),
-    promotion: craftUse(craftComputed('storePromotion', function* () { return (yield* resource.value())?.promotion; })),
-  }));
+    });
+    yield* craftComputed('categories', function* () { return (yield* resource.value())?.categories ?? []; });
+    yield* craftComputed('promotion', function* () { return (yield* resource.value())?.promotion; });
+  });
   yield* query('placeOrderProcess', {
     method: (lines: readonly CartLine[]) => lines,
     loader: function* ({ params: lines }) {

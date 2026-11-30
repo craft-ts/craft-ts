@@ -35,11 +35,9 @@ export const { CloseReview } = craftService(
         },
       },
       function* ({ hasException }) {
-        return {
-          closeReviewFailed: yield* craftComputed('closeReviewFailed', function* () {
-            return yield* hasException();
-          }),
-        };
+        yield* craftComputed('closeReviewFailed', function* () {
+          return yield* hasException();
+        });
       },
     );
 

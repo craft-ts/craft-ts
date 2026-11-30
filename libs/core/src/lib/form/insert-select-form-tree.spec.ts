@@ -20,6 +20,7 @@ import {
   setupCraftServiceTest,
 } from '../setup-craft-service-test';
 import { craftExpose } from '../craft-primitive-gen';
+import { craftMethod } from '../craft-method';
 
 
 const runInInjectionContext = <T>(fn: () => T): T => {
@@ -89,23 +90,29 @@ describe('insertSelectFormTree', () => {
             status: 'draft',
           } satisfies ProfileFormValue,
           insertForm(
-            insertSelectFormTree('credentials', (context) =>
-              craftPipe(
+            insertSelectFormTree('credentials', function* (context) {
+              yield* craftPipe(
                 context,
-                ({ field }) => ({
-                  getNameFromForm: () => field.name.value(),
-                }),
-                ({ insertions }) => ({
-                  upperName: computed(() =>
-                    craftUse(insertions.getNameFromForm()).toUpperCase(),
-                  ),
-                }),
-                ({ update }) => ({
-                  clearPassword: () =>
+                function* ({ field }) {
+                  yield* craftMethod('getNameFromForm', () =>
+                    field.name.value(),
+                  );
+                },
+                function* ({ insertions }) {
+                  yield* craftExpose(
+                    'upperName',
+                    computed(() =>
+                      craftUse(insertions.getNameFromForm()).toUpperCase(),
+                    ),
+                  );
+                },
+                function* ({ update }) {
+                  yield* craftMethod('clearPassword', () =>
                     update((credentials) => ({ ...credentials, password: '' })),
-                }),
-              ),
-            ),
+                  );
+                },
+              );
+            }),
           ),
         ),
       );
@@ -148,9 +155,9 @@ describe('insertSelectFormTree', () => {
             status: 'draft',
           } satisfies ProfileFormValue,
           insertForm(
-            insertSelectFormTree('credentials', () => ({
-              hostTags: inject(HOST_TAG_LIST),
-            })),
+            insertSelectFormTree('credentials', function* () {
+              yield* craftExpose('hostTags', inject(HOST_TAG_LIST));
+            }),
           ),
         ),
       );
@@ -172,26 +179,30 @@ describe('insertSelectFormTree', () => {
             addresses: [{ city: 'Paris', zip: '75000' }],
           } satisfies AddressBookFormValue,
           insertForm(
-            insertSelectFormTree('addresses', (context) =>
-              craftPipe(
+            insertSelectFormTree('addresses', function* (context) {
+              yield* craftPipe(
                 context,
                 insertNoopTypingAnchor,
-                insertSelectFormTree('address', (itemContext) =>
-                  craftPipe(
+                insertSelectFormTree('address', function* (itemContext) {
+                  yield* craftPipe(
                     itemContext,
-                    ({ field }) => ({
-                      cityLabel: computed(
-                        () => `${field.city.value()} (${field.zip.value()})`,
-                      ),
-                    }),
-                    ({ update }) => ({
-                      renameCity: (city: string) =>
+                    function* ({ field }) {
+                      yield* craftExpose(
+                        'cityLabel',
+                        computed(
+                          () => `${field.city.value()} (${field.zip.value()})`,
+                        ),
+                      );
+                    },
+                    function* ({ update }) {
+                      yield* craftMethod('renameCity', (city: string) =>
                         update((address) => ({ ...address, city })),
-                    }),
-                  ),
-                ),
-              ),
-            ),
+                      );
+                    },
+                  );
+                }),
+              );
+            }),
           ),
         ),
       );
@@ -237,15 +248,15 @@ describe('insertSelectFormTree', () => {
             ],
           } satisfies AddressBookFormValue,
           insertForm(
-            insertSelectFormTree('addresses', (context) =>
-              craftPipe(
+            insertSelectFormTree('addresses', function* (context) {
+              yield* craftPipe(
                 context,
                 insertNoopTypingAnchor,
-                insertSelectFormTree('address', () => ({
-                  hostTags: inject(HOST_TAG_LIST),
-                })),
-              ),
-            ),
+                insertSelectFormTree('address', function* () {
+                  yield* craftExpose('hostTags', inject(HOST_TAG_LIST));
+                }),
+              );
+            }),
           ),
         ),
       );
@@ -279,10 +290,13 @@ describe('insertSelectFormTree', () => {
             status: 'draft',
           } satisfies ProfileFormValue,
           insertForm(
-            insertSelectFormTree('status', ({ field, state: s }) => ({
-              isDraft: computed(() => craftUse(s()) === 'draft'),
-              statusValue: field.value,
-            })),
+            insertSelectFormTree('status', function* ({ field, state: s }) {
+              yield* craftExpose(
+                'isDraft',
+                computed(() => craftUse(s()) === 'draft'),
+              );
+              yield* craftExpose('statusValue', field.value);
+            }),
           ),
         ),
       );
@@ -315,9 +329,9 @@ describe('selectFormTree', () => {
           'loginForm',
           { email: '', password: '' } satisfies LoginData,
           insertForm(
-            (context) =>
-              selectFormTree(context, 'email', (fieldContext) =>
-                craftPipe(
+            function* (context) {
+              yield* selectFormTree(context, 'email', function* (fieldContext) {
+                yield* craftPipe(
                   fieldContext,
                   insertNoopTypingAnchor,
                   insertFormAttributes(() => ({
@@ -327,18 +341,24 @@ describe('selectFormTree', () => {
                       cMinLength({ minLength: 5 }),
                     ],
                   })),
-                ),
-              ),
-            (context) =>
-              selectFormTree(context, 'password', (fieldContext) =>
-                craftPipe(
-                  fieldContext,
-                  insertNoopTypingAnchor,
-                  insertFormAttributes(() => ({
-                    validators: [cRequired()],
-                  })),
-                ),
-              ),
+                );
+              });
+            },
+            function* (context) {
+              yield* selectFormTree(
+                context,
+                'password',
+                function* (fieldContext) {
+                  yield* craftPipe(
+                    fieldContext,
+                    insertNoopTypingAnchor,
+                    insertFormAttributes(() => ({
+                      validators: [cRequired()],
+                    })),
+                  );
+                },
+              );
+            },
           ),
         ),
       );
@@ -378,25 +398,38 @@ describe('selectFormTree', () => {
             credentials: { name: 'romain', password: 'secret' },
             status: 'draft',
           } satisfies ProfileFormValue,
-          insertForm((context) =>
-            selectFormTree(context, 'credentials', (fieldContext) =>
-              craftPipe(
-                fieldContext,
-                ({ field }) => ({
-                  getNameFromForm: () => field.name.value(),
-                }),
-                ({ insertions }) => ({
-                  upperName: computed(() =>
-                    craftUse(insertions.getNameFromForm()).toUpperCase(),
-                  ),
-                }),
-                ({ update }) => ({
-                  clearPassword: () =>
-                    update((credentials) => ({ ...credentials, password: '' })),
-                }),
-              ),
-            ),
-          ),
+          insertForm(function* (context) {
+            yield* selectFormTree(
+              context,
+              'credentials',
+              function* (fieldContext) {
+                yield* craftPipe(
+                  fieldContext,
+                  function* ({ field }) {
+                    yield* craftMethod('getNameFromForm', () =>
+                      field.name.value(),
+                    );
+                  },
+                  function* ({ insertions }) {
+                    yield* craftExpose(
+                      'upperName',
+                      computed(() =>
+                        craftUse(insertions.getNameFromForm()).toUpperCase(),
+                      ),
+                    );
+                  },
+                  function* ({ update }) {
+                    yield* craftMethod('clearPassword', () =>
+                      update((credentials) => ({
+                        ...credentials,
+                        password: '',
+                      })),
+                    );
+                  },
+                );
+              },
+            );
+          }),
         ),
       );
 
@@ -424,20 +457,33 @@ describe('selectFormTree', () => {
           {
             addresses: [{ city: 'Paris', zip: '75000' }],
           } satisfies AddressBookFormValue,
-          insertForm((context) =>
-            selectFormTree(context, 'addresses', (addressesContext) =>
-              craftPipe(
-                addressesContext,
-                insertNoopTypingAnchor,
-                (subContext) =>
-                  selectFormTree(subContext, 'address', ({ field }) => ({
-                    cityLabel: computed(
-                      () => `${field.city.value()} (${field.zip.value()})`,
-                    ),
-                  })),
-              ),
-            ),
-          ),
+          insertForm(function* (context) {
+            yield* selectFormTree(
+              context,
+              'addresses',
+              function* (addressesContext) {
+                yield* craftPipe(
+                  addressesContext,
+                  insertNoopTypingAnchor,
+                  function* (subContext) {
+                    yield* selectFormTree(
+                      subContext,
+                      'address',
+                      function* ({ field }) {
+                        yield* craftExpose(
+                          'cityLabel',
+                          computed(
+                            () =>
+                              `${field.city.value()} (${field.zip.value()})`,
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            );
+          }),
         ),
       );
 
@@ -472,11 +518,11 @@ describe('selectFormTree', () => {
             credentials: { name: 'romain', password: 'secret' },
             status: 'draft',
           } satisfies ProfileFormValue,
-          insertForm((context) =>
-            selectFormTree(context, 'credentials', () => ({
-              hostTags: inject(HOST_TAG_LIST),
-            })),
-          ),
+          insertForm(function* (context) {
+            yield* selectFormTree(context, 'credentials', function* () {
+              yield* craftExpose('hostTags', inject(HOST_TAG_LIST));
+            });
+          }),
         ),
       );
 
@@ -499,12 +545,19 @@ describe('selectFormTree', () => {
             credentials: { name: 'romain', password: 'secret' },
             status: 'draft',
           } satisfies ProfileFormValue,
-          insertForm((context) =>
-            selectFormTree(context, 'status', ({ field, state: s }) => ({
-              isDraft: computed(() => craftUse(s()) === 'draft'),
-              statusValue: field.value,
-            })),
-          ),
+          insertForm(function* (context) {
+            yield* selectFormTree(
+              context,
+              'status',
+              function* ({ field, state: s }) {
+                yield* craftExpose(
+                  'isDraft',
+                  computed(() => craftUse(s()) === 'draft'),
+                );
+                yield* craftExpose('statusValue', field.value);
+              },
+            );
+          }),
         ),
       );
 
@@ -545,12 +598,10 @@ describe('insertSelectFormTree with generator insertions', () => {
           insertForm(
             insertSelectFormTree('credentials', function* ({ update }) {
               const logger = yield* ObjFormLogger();
-              return {
-                clearPassword: () => {
-                  logger.log('clearPassword');
-                  return update((creds) => ({ ...creds, password: '' }));
-                },
-              };
+              yield* craftMethod('clearPassword', () => {
+                logger.log('clearPassword');
+                return update((creds) => ({ ...creds, password: '' }));
+              });
             }),
           ),
         ),
@@ -582,21 +633,19 @@ describe('insertSelectFormTree with generator insertions', () => {
             addresses: [{ city: 'Paris', zip: '75000' }],
           } satisfies AddressBookFormValue,
           insertForm(
-            insertSelectFormTree('addresses', (context) =>
-              craftPipe(
+            insertSelectFormTree('addresses', function* (context) {
+              yield* craftPipe(
                 context,
                 insertNoopTypingAnchor,
                 insertSelectFormTree('item', function* ({ update }) {
                   const logger = yield* ArrFormLogger();
-                  return {
-                    updateCity: (city: string) => {
-                      logger.log(`updateCity:${city}`);
-                      return update((addr) => ({ ...addr, city }));
-                    },
-                  };
+                  yield* craftMethod('updateCity', (city: string) => {
+                    logger.log(`updateCity:${city}`);
+                    return update((addr) => ({ ...addr, city }));
+                  });
                 }),
-              ),
-            ),
+              );
+            }),
           ),
         ),
       );
@@ -625,7 +674,6 @@ describe('insertSelectFormTree with generator insertions', () => {
           insertForm(
             insertSelectFormTree('credentials', function* () {
               yield* onAppStart(() => {});
-              return {};
             }),
           ),
         ),
@@ -642,16 +690,15 @@ describe('insertSelectFormTree with generator insertions', () => {
             addresses: [{ city: 'Paris', zip: '75000' }],
           } satisfies AddressBookFormValue,
           insertForm(
-            insertSelectFormTree('addresses', (context) =>
-              craftPipe(
+            insertSelectFormTree('addresses', function* (context) {
+              yield* craftPipe(
                 context,
                 insertNoopTypingAnchor,
                 insertSelectFormTree('item', function* () {
                   yield* onAppStart(() => {});
-                  return {};
                 }),
-              ),
-            ),
+              );
+            }),
           ),
         ),
       );

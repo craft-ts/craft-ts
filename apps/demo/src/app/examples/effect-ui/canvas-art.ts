@@ -27,6 +27,7 @@ import {
   craftService,
   on$,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { interval, never, switchMap, toStream } from '@craft-ts/stream';
 import { assign, unit } from '@craft-ts/style';
@@ -63,43 +64,41 @@ export const { EffectCanvasArtView, provideEffectCanvasArtView } =
       const random = yield* CraftRandomRuntime();
       const next = () => random.next();
 
-      const running = yield* state('running', true, ({ update }) => ({
-        toggle: () => update((isRunning) => !isRunning),
-      }));
+      const running = yield* state('running', true, function* ({ update }) {
+        yield* craftMethod('toggle', () => update((isRunning) => !isRunning));
+      });
 
       yield* state(
         'balls',
         NO_BALLS,
         function* ({ set, update, state: balls }) {
-          return {
-            spawn: (event: PointerEvent) => {
-              const at = canvasPosition(event);
-              if (at === undefined) return;
-              update((current) => [
-                ...current,
-                spawnBall(random.uuid(), at.x, at.y, next),
-              ]);
-            },
-            clear: () => set(NO_BALLS),
-            // The animation: one step per frame while the board is running.
-            animate: on$(
-              toStream(running).pipe(
-                switchMap((isRunning) =>
-                  isRunning ? interval(FRAME_MS) : never(),
-                ),
+          yield* craftMethod('spawn', (event: PointerEvent) => {
+            const at = canvasPosition(event);
+            if (at === undefined) return;
+            update((current) => [
+              ...current,
+              spawnBall(random.uuid(), at.x, at.y, next),
+            ]);
+          });
+          yield* craftMethod('clear', () => set(NO_BALLS));
+          // The animation: one step per frame while the board is running.
+          yield* on$(
+            toStream(running).pipe(
+              switchMap((isRunning) =>
+                isRunning ? interval(FRAME_MS) : never(),
               ),
-              () =>
-                update((current) =>
-                  current.map((ball) => advance(ball, FRAME_MS)),
-                ),
             ),
-            shapes: yield* craftComputed('shapes', function* () {
-              return (yield* balls()).map(ballValues);
-            }),
-            count: yield* craftComputed('count', function* () {
-              return (yield* balls()).length;
-            }),
-          };
+            () =>
+              update((current) =>
+                current.map((ball) => advance(ball, FRAME_MS)),
+              ),
+          );
+          yield* craftComputed('shapes', function* () {
+            return (yield* balls()).map(ballValues);
+          });
+          yield* craftComputed('count', function* () {
+            return (yield* balls()).length;
+          });
         },
       );
     },

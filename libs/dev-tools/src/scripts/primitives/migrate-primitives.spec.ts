@@ -134,9 +134,9 @@ describe('primitives migration', () => {
     const output = await readFile(join(root, 'wizard.ts'), 'utf8');
     expect(result.diagnostics).toEqual([]);
     expect(output).toContain("import { computed } from '@angular/core'");
-    expect(output).toContain("import { craftUse, state } from '@craft-ts/core'");
+    expect(output).toContain("import { craftMethod, craftUse, state } from '@craft-ts/core'");
     expect(output).toContain(
-      "activeStep = craftUse(state('activeStep', 'delivery', ({ set, update }) => ({ set, update })))",
+      "activeStep = craftUse(state('activeStep', 'delivery', function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); }))",
     );
     expect(output).toContain(
       '// CRAFT_IMPERATIVE_CODE_DETECTED: imperative code detected, prefer a declarative approach.',
@@ -168,7 +168,7 @@ describe('primitives migration', () => {
 
     const output = await readFile(join(root, 'wizard.ts'), 'utf8');
     expect(output).toContain(
-      "state('activeStep', 'delivery' as WizardStep satisfies WizardStep, ({ set, update }) => ({ set, update }))",
+      "state('activeStep', 'delivery' as WizardStep satisfies WizardStep, function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); })",
     );
     expect(output).toContain("state('stepStatus', {");
     expect(output).toContain(
@@ -265,7 +265,7 @@ describe('primitives migration', () => {
 
     const output = await readFile(join(root, 'checkout-wizard.ts'), 'utf8');
     expect(output).toContain(
-      "craftUse(state('discount', 0, ({ set, update }) => ({ set, update })))",
+      "craftUse(state('discount', 0, function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); }))",
     );
     expect(output).toContain("craftUse(state('checkoutForm', { coupon: { code:");
     expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([

@@ -58,15 +58,16 @@ import {
   setupCraftServiceTestingByRegister,
   state,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { vi } from 'vitest';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 10, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 10, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 

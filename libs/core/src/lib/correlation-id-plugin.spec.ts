@@ -11,6 +11,7 @@ import {
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
 import { state } from './state';
+import { craftMethod } from './craft-method';
 import { VirtualCraftTemporalRuntime } from './temporal-runtime';
 import { craftWatch } from './host/craft-signal';
 import { ɵinjectCraftDomEventHooks } from './dom-event-hook';
@@ -257,7 +258,9 @@ describe('the flow of a scheduled call, as a recorder reads it', () => {
       return yield* factory.apply(thisArg, args);
     };
     const { RecordedCountdown } = craftService({ name: 'RecordedCountdown', providedIn: 'global' }, function* () {
-      const now = yield* state('now', 0, ({ set }) => ({ tick: (value: number) => set(value) }));
+      const now = yield* state('now', 0, function* ({ set }) {
+        yield* craftMethod('tick', (value: number) => set(value));
+      });
       const tick = () => {
         now.tick(clock.now());
         clock.schedule(tick, 1_000);

@@ -4,7 +4,7 @@ import {
   span,
   type Input,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { DocIcon } from '../icon/icon.ts';
 import { codeUi } from './code.style.ts';
 
@@ -15,12 +15,12 @@ const CONFIRMATION_MS = 2000;
 export const { DocCopyView, provideDocCopyView } = craftService(
   { name: 'docCopyView', providedIn: 'toProvide' },
   function* () {
-    const copied = yield* state('copied', false, ({ update }) => ({
-      flash: () => {
+    const copied = yield* state('copied', false, function* ({ update }) {
+      yield* craftMethod('flash', () => {
         update(() => true);
         setTimeout(() => update(() => false), CONFIRMATION_MS);
-      },
-    }));
+      });
+    });
     yield* craftExpose('flash', copied.flash);
   },
 );

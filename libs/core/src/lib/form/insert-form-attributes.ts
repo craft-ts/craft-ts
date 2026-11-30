@@ -28,6 +28,14 @@ import type {
   InsertionsFormFactory,
 } from './insert-form-internals';
 import { VALIDATOR_OUTPUT_SYMBOL, type ValidatorOutput } from './validator';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+} from '../insertion-expose-record';
+import {
+  ɵinsertionMarker,
+  type CraftInsertionMarkerRequest,
+} from '../insertion-marker';
 
 type FormAttributeInput<T> = Signal<T> | (() => T);
 
@@ -127,6 +135,14 @@ type ExceptionsByValidator<Validators> = ExceptionsByValidatorFromTuple<
 type ExceptionUnion<Validators> = ExtractValidatorMetadata<
   NonNullable<Validators>
 >;
+
+/**
+ * What `insertFormAttributes` yields: its members, plus the validators carrier
+ * as an insertion marker (it is a symbol key, not a member).
+ */
+type FormAttributesYielded<Validators> =
+  | ExposeRequestsOf<FormAttributesOutputs<Validators>>
+  | CraftInsertionMarkerRequest<CraftFieldValidatorsCarrier<Validators>>;
 
 type FormAttributesOutputs<Validators> =
   CraftFieldValidatorsCarrier<Validators> & {
@@ -342,11 +358,21 @@ export function insertFormAttributes<
 ): InsertionsFormFactory<
   StateType,
   FormIdentifier,
-  FormAttributesOutputs<Validators>,
-  PreviousInsertionsOutputs
+  {},
+  PreviousInsertionsOutputs,
+  FormAttributesYielded<Validators>
 > {
-  return (context) => applyFormAttributes(context, _factory(context));
+  return function* insertFormAttributesInsertion(context) {
+    yield* formAttributes(context, _factory(context));
+  };
 }
+
+/**
+ * Context-first variant of {@link insertFormAttributes}, yielded from inside an
+ * insertion: `yield* formAttributes(context, { validators: [cRequired()] })`.
+ * It exposes the attribute members on the enclosing insertion and resolves to
+ * them.
+ */
 
 export function formAttributes<
   StateType,
@@ -360,8 +386,20 @@ export function formAttributes<
     FormIdentifier
   >,
   config: InsertFormAttributesConfig<StateType, Validators>,
-): FormAttributesOutputs<Validators> {
-  return applyFormAttributes(context, config);
+): Generator<
+  FormAttributesYielded<Validators>,
+  FormAttributesOutputs<Validators>,
+  unknown
+> {
+  return (function* () {
+    // Applied on the first synchronous segment, driven in the insertion's
+    // injection context (validators are tagged under it).
+    const outputs = applyFormAttributes(context, config);
+    yield* ɵexposeInsertionRecord(outputs);
+    // Type-level only: brands the outputs with the validators carrier.
+    yield* ɵinsertionMarker<CraftFieldValidatorsCarrier<Validators>>();
+    return outputs;
+  })();
 }
 
 function matchesBrand(error: unknown, brands: ReadonlyArray<string>): boolean {

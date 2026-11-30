@@ -94,6 +94,7 @@
     "craft-migrate-primitives": "./src/bin/craft-migrate-primitives.js",
     "craft-migrate-services": "./src/bin/craft-migrate-services.js",
     "craft-migrate-streams": "./src/bin/craft-migrate-streams.js",
+    "craft-migrate-insertions": "./src/bin/craft-migrate-insertions.js",
     "craft-migrate-routes": "./src/bin/craft-migrate-routes.js",
     "craft-migrate-components": "./src/bin/craft-migrate-components.js",
     "craft-migrate-architecture": "./src/bin/craft-migrate-architecture.js",

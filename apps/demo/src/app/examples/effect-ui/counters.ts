@@ -19,7 +19,7 @@ import {
   span,
   type Input,
 } from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 
@@ -29,11 +29,11 @@ const nextId = (ids: readonly number[]) => Math.max(0, ...ids) + 1;
 export const { EffectCountersView, provideEffectCountersView } = craftService(
   { name: 'effectCountersView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counterIds', [1, 2, 3], ({ update }) => ({
-      add: () => update((ids) => [...ids, nextId(ids)]),
-      remove: (id: number) =>
-        update((ids) => ids.filter((counterId) => counterId !== id)),
-    }));
+    yield* state('counterIds', [1, 2, 3], function* ({ update }) {
+      yield* craftMethod('add', () => update((ids) => [...ids, nextId(ids)]));
+      yield* craftMethod('remove', (id: number) =>
+        update((ids) => ids.filter((counterId) => counterId !== id)));
+    });
   },
 );
 
@@ -42,10 +42,10 @@ export const { EffectCounterRowView, provideEffectCounterRowView } =
   craftService(
     { name: 'effectCounterRowView', providedIn: 'toProvide' },
     function* () {
-      yield* state('count', 0, ({ update }) => ({
-        decrement: () => update((count) => count - 1),
-        increment: () => update((count) => count + 1),
-      }));
+      yield* state('count', 0, function* ({ update }) {
+        yield* craftMethod('decrement', () => update((count) => count - 1));
+        yield* craftMethod('increment', () => update((count) => count + 1));
+      });
     },
   );
 

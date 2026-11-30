@@ -22,19 +22,19 @@ describe('no-redundant-primitive-insertion', () => {
   it('reports native query properties re-declared by an insertion', async () => {
     const { messages } = await lintFixture(`
       import { computed } from '@angular/core';
-      import { craftComputed, query } from '@craft-ts/core';
+      import { craftComputed, craftExpose, query } from '@craft-ts/core';
 
-      query('users', {}, ({ resource }) => ({
-        status: craftComputed('status', function* () {
+      query('users', {}, function* ({ resource }) {
+        yield* craftComputed('status', function* () {
           return yield* resource.status();
-        }),
-        isLoading: craftComputed('isLoading', function* () {
+        });
+        const isLoading = yield* craftComputed('isLoading', function* () {
           const currentStatus = yield* resource.status();
           return currentStatus === 'loading' || currentStatus === 'reloading';
-        }),
-        value: computed(() => resource.value()),
-        hasValue: craftComputed('hasValue', () => resource.hasValue()),
-      }));
+        });
+        yield* craftExpose('value', computed(() => resource.value()));
+        yield* craftComputed('hasValue', () => resource.hasValue());
+      });
     `);
 
     expect(messages).toEqual([
@@ -54,14 +54,14 @@ describe('no-redundant-primitive-insertion', () => {
         'users',
         {},
         insertQueryPipe(
-          ({ resource }) => ({
-            status: craftComputed('status', function* () {
+          function* ({ resource }) {
+            yield* craftComputed('status', function* () {
               return yield* resource.status();
-            }),
-          }),
-          ({ resource }) => ({
-            isLoading: craftComputed('isLoading', () => resource.isLoading()),
-          }),
+            });
+          },
+          function* ({ resource }) {
+            yield* craftComputed('isLoading', () => resource.isLoading());
+          },
         ),
       );
     `);
@@ -76,21 +76,24 @@ describe('no-redundant-primitive-insertion', () => {
     const { messages } = await lintFixture(`
       import { craftComputed, query } from '@craft-ts/core';
 
-      query('users', {}, ({ resource }) => ({
-        currentStatus: craftComputed('currentStatus', function* () {
+      query('users', {}, function* ({ resource }) {
+        yield* craftComputed('currentStatus', function* () {
           return yield* resource.status();
-        }),
-        status: craftComputed('status', function* () {
+        });
+        yield* craftComputed('status', function* () {
           const currentStatus = yield* resource.status();
           return currentStatus === 'resolved' ? 'ready' : currentStatus;
-        }),
-      }));
-
-      const notAnInsertion = ({ resource }) => ({
-        status: craftComputed('status', function* () {
-          return yield* resource.status();
-        }),
+        });
+        yield* craftPrivate(craftComputed('value', function* () {
+          return yield* resource.value();
+        }));
       });
+
+      const notAnInsertion = function* ({ resource }) {
+        yield* craftComputed('status', function* () {
+          return yield* resource.status();
+        });
+      };
     `);
 
     expect(messages).toEqual([]);

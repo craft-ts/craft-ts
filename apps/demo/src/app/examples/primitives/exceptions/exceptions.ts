@@ -18,6 +18,7 @@ import {
   query,
   craftComputed,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -29,7 +30,9 @@ export const { ExceptionsView, provideExceptionsView } = craftService(
     yield* state(
       'lastHandledException',
       '',
-      ({ set }) => ({ record: (tag: string) => set(tag) }),
+      function* ({ set }) {
+        yield* craftMethod('record', (tag: string) => set(tag));
+      },
     );
 
     const userQuery = yield* query(
@@ -60,37 +63,35 @@ export const { ExceptionsView, provideExceptionsView } = craftService(
         }),
       },
       function* ({ resource, exceptions }) {
-        return {
-          hasUser: yield* craftComputed('hasUser', () => resource.hasValue()),
-          userExceptionLoader: yield* craftComputed(
-            'userExceptionLoader',
-            function* () {
-              return (yield* exceptions()).loader;
-            },
-          ),
-          userIsLoading: yield* craftComputed('userIsLoading', function* () {
-            const status = yield* resource.status();
-            return status === 'loading' || status === 'reloading';
-          }),
-          userStatusLabel: yield* craftComputed('userStatusLabel', function* () {
-            return yield* resource.status();
-          }),
-          userId: yield* craftComputed('userId', function* () {
-            return (yield* resource.value())?.id ?? '';
-          }),
-          userName: yield* craftComputed('userName', function* () {
-            return (yield* resource.value())?.name ?? '';
-          }),
-          userEmail: yield* craftComputed('userEmail', function* () {
-            return (yield* resource.value())?.email ?? '';
-          }),
-          typedUserExceptionLoader: yield* craftComputed(
-            'typedUserExceptionLoader',
-            function* () {
-              return (yield* exceptions()).loader;
-            },
-          ),
-        };
+        yield* craftComputed('hasUser', () => resource.hasValue());
+        yield* craftComputed(
+          'userExceptionLoader',
+          function* () {
+            return (yield* exceptions()).loader;
+          },
+        );
+        yield* craftComputed('userIsLoading', function* () {
+          const status = yield* resource.status();
+          return status === 'loading' || status === 'reloading';
+        });
+        yield* craftComputed('userStatusLabel', function* () {
+          return yield* resource.status();
+        });
+        yield* craftComputed('userId', function* () {
+          return (yield* resource.value())?.id ?? '';
+        });
+        yield* craftComputed('userName', function* () {
+          return (yield* resource.value())?.name ?? '';
+        });
+        yield* craftComputed('userEmail', function* () {
+          return (yield* resource.value())?.email ?? '';
+        });
+        yield* craftComputed(
+          'typedUserExceptionLoader',
+          function* () {
+            return (yield* exceptions()).loader;
+          },
+        );
       },
     );
     yield* userQuery.call('success'); // trigger first call

@@ -15,6 +15,7 @@ module.exports = {
   },
 
   create(context) {
+    const sourceCode = context.sourceCode ?? context.getSourceCode();
     const insertionWriteBindings = new Set();
 
     return {
@@ -23,13 +24,14 @@ module.exports = {
       ArrowFunctionExpression: collectInsertionWriteBindings,
 
       CallExpression(node) {
-        if (
-          !isInsideGeneratorFunction(node) ||
-          isDelegated(node) ||
-          !isInsertionWrite(node)
-        ) {
+        const generator = enclosingGeneratorFunction(node);
+        if (!generator || isDelegated(node) || !isInsertionWrite(node)) {
           return;
         }
+        // A write in the body of the insertion generator itself (the function
+        // receiving the context) runs once at setup; only generator methods
+        // declared inside it must delegate their writes.
+        if (declaringFunction(node.callee) === generator) return;
 
         context.report({ node, messageId: 'requireYield' });
       },
@@ -41,6 +43,19 @@ module.exports = {
         return insertionWriteBindings.has(callee.name);
       }
       return false;
+    }
+
+    function declaringFunction(identifier) {
+      let scope = sourceCode.getScope ? sourceCode.getScope(identifier) : undefined;
+      while (scope) {
+        const variable = scope.set.get(identifier.name);
+        if (variable) {
+          const definition = variable.defs[0];
+          return definition?.type === 'Parameter' ? definition.node : undefined;
+        }
+        scope = scope.upper;
+      }
+      return undefined;
     }
 
     function collectInsertionWriteBindings(node) {
@@ -68,19 +83,19 @@ module.exports = {
   },
 };
 
-function isInsideGeneratorFunction(node) {
+function enclosingGeneratorFunction(node) {
   let current = node.parent;
   while (current) {
-    if (current.type === 'ArrowFunctionExpression') return false;
+    if (current.type === 'ArrowFunctionExpression') return undefined;
     if (
       current.type === 'FunctionDeclaration' ||
       current.type === 'FunctionExpression'
     ) {
-      return current.generator === true;
+      return current.generator === true ? current : undefined;
     }
     current = current.parent;
   }
-  return false;
+  return undefined;
 }
 
 function isDelegated(node) {

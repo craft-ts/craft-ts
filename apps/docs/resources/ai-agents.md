@@ -119,7 +119,8 @@ Point the agent at `node_modules/@craft-ts/mcp/skills`, or let it call
 ## Verify the agent can see Craft
 
 Ask it to add a `state` counter, a paged `query`, or a `craftRoutes` file.
-It should `yield*` readers, compose insertions with `craftPipe`, and put a DI
+It should `yield*` readers, write insertions as generators that yield what
+they expose, compose them with the primitive's typed pipe, and put a DI
 check in the routes file. If the app already has `architecture/`, it should
 run that suite rather than invent a new rule. If it emits legacy runtime APIs
 or a plain routes array, the MCP server or `AGENTS.md`

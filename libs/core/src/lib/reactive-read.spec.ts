@@ -5,6 +5,7 @@ import {
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { craftComputed } from './craft-computed';
+import { craftMethod } from './craft-method';
 import { craftException } from './craft-exception';
 import { craftUse } from './craft-use';
 import { insertStatePipe } from './insert-typed-pipes';
@@ -32,22 +33,22 @@ describe('yieldable reactive reads', () => {
           'counter',
           1,
           insertStatePipe(
-            ({ state, set }) => ({
-              setValue: (value: number) => set(value),
-              doubled: craftUse(craftComputed('doubled', function* () {
+            function* ({ state, set }) {
+              yield* craftMethod('setValue', (value: number) => set(value));
+              yield* craftComputed('doubled', function* () {
                 return (yield* state()) * 2;
-              })),
-            }),
-            ({ insertions }) => ({
-              tripled: craftUse(craftComputed('tripled', function* () {
+              });
+            },
+            function* ({ insertions }) {
+              yield* craftComputed('tripled', function* () {
                 return (yield* insertions.doubled()) * 3;
-              })),
-            }),
-            ({ insertions }) => ({
-              quadrupled: craftUse(craftComputed('quadrupled', function* () {
+              });
+            },
+            function* ({ insertions }) {
+              yield* craftComputed('quadrupled', function* () {
                 return (yield* insertions.tripled()) * 4;
-              })),
-            }),
+              });
+            },
           ),
         ),
       ),
@@ -78,16 +79,16 @@ describe('yieldable reactive reads', () => {
           'counter',
           3,
           insertStatePipe(
-            ({ state }) => ({
-              forwarded: craftUse(craftComputed('forwarded', function* () {
+            function* ({ state }) {
+              yield* craftComputed('forwarded', function* () {
                 return yield* state();
-              })),
-            }),
-            ({ insertions }) => ({
-              derived: craftUse(craftComputed('derived', function* () {
+              });
+            },
+            function* ({ insertions }) {
+              yield* craftComputed('derived', function* () {
                 return (yield* insertions.forwarded()) + 1;
-              })),
-            }),
+              });
+            },
           ),
         ),
       ),
@@ -171,7 +172,7 @@ describe('yieldable reactive reads', () => {
           { products: [{ id: 1 }] },
           insertStatePipe(
             insertDeepYieldable('products'),
-            () => ({}),
+            function* () {},
           ),
         ),
       ),

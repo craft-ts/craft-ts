@@ -164,9 +164,9 @@ function isStateCreation(node, stateLocalNames) {
 //   of a tracked query/mutation/asyncProcess trigger primitive.
 // - 'trigger-call': it is the receiver of a custom action, e.g. `request.run(x)`
 //   — this is exactly how the trigger fires today and is not a "read".
-// - 'exposure': it is only handed back through `return { request, ... }` (or an
-//   arrow's implicit object return) so a caller/template can reach the trigger
-//   call above — not itself a read of the state's value.
+// - 'exposure': it is only handed back through `return { request, ... }` (a
+//   craftStateMachine setup, a component setup) so a caller/template can reach
+//   the trigger call above — not itself a read of the state's value.
 // - 'read': anything else (the state's value is consumed for real, e.g.
 //   displayed in a template) — this disqualifies the rule.
 function classifyReference(identifier, primitiveLocalNames) {

@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import {
+  CraftTestBed,
+  ɵInjector as Injector,
+  craftMethod,
+} from '@craft-ts/core';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -22,9 +26,9 @@ type UnitSystem = 'metric' | 'imperial';
 const { Units } = craftService(
   { name: 'Units', providedIn: 'global' },
   function* () {
-    yield* state('system', 'metric' as UnitSystem, ({ set }) => ({
-      useImperial: () => set('imperial'),
-    }));
+    yield* state('system', 'metric' as UnitSystem, function* ({ set }) {
+      yield* craftMethod('useImperial', () => set('imperial'));
+    });
   },
 );
 

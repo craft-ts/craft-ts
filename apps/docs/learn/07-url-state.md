@@ -72,19 +72,19 @@ queryParams(
   {
     /* … */
   },
-  ({ state, patch }) => ({
-    nextPage: function* () {
+  function* ({ state, patch }) {
+    yield* craftMethod('nextPage', function* () {
       const current = yield* state();
       return yield* patch({ page: current.page + 1 });
-    },
-    previousPage: function* () {
+    });
+    yield* craftMethod('previousPage', function* () {
       const current = yield* state();
       return yield* patch({ page: current.page - 1 });
-    },
-    setPageSize: function* (pageSize: number) {
+    });
+    yield* craftMethod('setPageSize', function* (pageSize: number) {
       return yield* patch({ pageSize, page: 1 });
-    },
-  }),
+    });
+  },
 );
 ```
 

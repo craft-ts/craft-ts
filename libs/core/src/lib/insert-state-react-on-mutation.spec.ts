@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftException } from './craft-exception';
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
+import { craftMethod } from './craft-method';
 import { insertStateReactOnMutation } from './insert-state-react-on-mutation';
 import { mutation } from './mutation';
 import { setupCraftServiceTest } from './setup-craft-service-test';
@@ -115,9 +116,11 @@ describe('insertStateReactOnMutation', () => {
               return { text: params };
             },
           },
-          ({ set }) => ({
-            replace: (value: string) => set({ text: value }),
-          }),
+          function* ({ set }) {
+            yield* craftMethod('replace', (value: string) =>
+              set({ text: value }),
+            );
+          },
         ),
       );
       const saved = craftUse(

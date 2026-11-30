@@ -22,24 +22,22 @@ export const { QuickstartTaskPageView, provideQuickstartTaskPageView } = craftSe
         loader: ({ params }) => loadTask(params),
       },
       function* ({ resource, exceptions }) {
-        return {
-          hasTask: yield* craftComputed('hasTask', () => resource.hasValue()),
-          hasTaskException: yield* craftComputed('hasTaskException', function* () {
-            return Boolean((yield* exceptions()).loader);
-          }),
-          title: yield* craftComputed('title', function* () {
-            return (yield* resource.value())?.title ?? 'Loading…';
-          }),
-          exception: yield* craftComputed('exception', function* () {
-            return (yield* exceptions()).loader;
-          }),
-          exceptionTag: yield* craftComputed('exceptionTag', function* () {
-            return (yield* exceptions()).loader?._tag ?? 'Unknown';
-          }),
-          taskStatus: yield* craftComputed('taskStatus', function* () {
-            return yield* resource.status();
-          }),
-        };
+        yield* craftComputed('hasTask', () => resource.hasValue());
+        yield* craftComputed('hasTaskException', function* () {
+          return Boolean((yield* exceptions()).loader);
+        });
+        yield* craftComputed('title', function* () {
+          return (yield* resource.value())?.title ?? 'Loading…';
+        });
+        yield* craftComputed('exception', function* () {
+          return (yield* exceptions()).loader;
+        });
+        yield* craftComputed('exceptionTag', function* () {
+          return (yield* exceptions()).loader?._tag ?? 'Unknown';
+        });
+        yield* craftComputed('taskStatus', function* () {
+          return yield* resource.status();
+        });
       },
     );
 

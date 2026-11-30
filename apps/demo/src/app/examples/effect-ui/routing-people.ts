@@ -34,6 +34,8 @@ import {
   CraftRouterLink,
   query,
   state,
+  craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../event-value';
@@ -54,23 +56,24 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
     const searchParams = yield* EffectPeopleQueryParams();
 
     // What is typed in the box; the URL only changes on submit.
-    yield* state('searchInput', '', ({ set }) => ({
-      change: (value: string) => set(value),
-    }));
+    yield* state('searchInput', '', function* ({ set }) {
+      yield* craftMethod('change', (value: string) => set(value));
+    });
     // The history follows the URL, not the submit button: a link or the back
     // button that lands on a search counts as one too.
     yield* state(
       'searchHistory',
       NO_SEARCHES,
       function* ({ update, state: history }) {
-        return {
-          remember: afterRecomputation(searchParams, ({ searchText }) =>
+        yield* craftExpose(
+          'remember',
+          afterRecomputation(searchParams, ({ searchText }) =>
             update((current) => addSearchToHistory(current, searchText)),
           ),
-          isNotEmpty: yield* craftComputed('isNotEmpty', function* () {
-            return (yield* history()).length > 0;
-          }),
-        };
+        );
+        yield* craftComputed('isNotEmpty', function* () {
+          return (yield* history()).length > 0;
+        });
       },
     );
 
@@ -86,15 +89,13 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
         preservePreviousValue: () => true,
       },
       function* ({ resource }) {
-        return {
-          statusText: yield* craftComputed('statusText', function* () {
-            const { searchText } = yield* searchParams();
-            const found = ((yield* resource.value()) ?? NO_PEOPLE).length;
-            return searchText === ''
-              ? 'Click on any person to view their details:'
-              : `${found} ${found === 1 ? 'result' : 'results'} for “${searchText}”`;
-          }),
-        };
+        yield* craftComputed('statusText', function* () {
+          const { searchText } = yield* searchParams();
+          const found = ((yield* resource.value()) ?? NO_PEOPLE).length;
+          return searchText === ''
+            ? 'Click on any person to view their details:'
+            : `${found} ${found === 1 ? 'result' : 'results'} for “${searchText}”`;
+        });
       },
     );
   },

@@ -63,32 +63,28 @@ export const { EffectSnakeView, provideEffectSnakeView } = craftService(
       insertStatePipe(
         insertDeepYieldable(),
         function* ({ update, state: current }) {
-          return {
-            // The keyboard: every key goes through the rules.
-            press: on$(
-              fromEvent<KeyboardEvent>(keyboard, 'keydown').pipe(
-                map((event) => event.key),
-              ),
-              (key) => update((value) => pressKey(value, key, next)),
+          // The keyboard: every key goes through the rules.
+          yield* on$(
+            fromEvent<KeyboardEvent>(keyboard, 'keydown').pipe(
+              map((event) => event.key),
             ),
-            // The clock: a new period, or none, whenever the game changes pace.
-            advance: on$(
-              toStream(current).pipe(
-                map(tickInterval),
-                distinctUntilChanged(),
-                switchMap((period) =>
-                  period > 0 ? interval(period) : never(),
-                ),
-              ),
-              () => update((value) => tick(value, next)),
+            (key) => update((value) => pressKey(value, key, next)),
+          );
+          // The clock: a new period, or none, whenever the game changes pace.
+          yield* on$(
+            toStream(current).pipe(
+              map(tickInterval),
+              distinctUntilChanged(),
+              switchMap((period) => (period > 0 ? interval(period) : never())),
             ),
-            cells: yield* craftComputed('cells', function* () {
-              return boardCells(yield* current());
-            }),
-            statusText: yield* craftComputed('statusText', function* () {
-              return GAME_STATE_TEXT[(yield* current()).status];
-            }),
-          };
+            () => update((value) => tick(value, next)),
+          );
+          yield* craftComputed('cells', function* () {
+            return boardCells(yield* current());
+          });
+          yield* craftComputed('statusText', function* () {
+            return GAME_STATE_TEXT[(yield* current()).status];
+          });
         },
       ),
     );

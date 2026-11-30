@@ -71,12 +71,10 @@ export const {
         }),
       },
       function* ({ resource }) {
-        return {
-          summary: yield* craftComputed('summary', function* () {
-            const invoice = yield* settled(resource);
-            return `${invoice.reference} — ${(invoice.amount / 100).toFixed(2)} €`;
-          }),
-        };
+        yield* craftComputed('summary', function* () {
+          const invoice = yield* settled(resource);
+          return `${invoice.reference} — ${(invoice.amount / 100).toFixed(2)} €`;
+        });
       },
     );
 

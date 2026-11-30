@@ -25,6 +25,10 @@ import {
 import { ɵinjectCraftHistory, ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { Schema } from 'effect';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
+import { source$ } from './source$';
+import { on$ } from './on$';
+import { fromEventToSource$ } from './from-event-to-source$';
 
 let queryParamsResourceObserver:
   | ((context: PrimitiveResourceRuntimeContext) => void)
@@ -123,7 +127,11 @@ describe('queryParams', () => {
               },
             },
           },
-          ({ set, update, patch }) => ({ set, update, patch }),
+          function* ({ set, update, patch }) {
+            yield* craftExpose('set', set);
+            yield* craftExpose('update', update);
+            yield* craftExpose('patch', patch);
+          },
         ),
       );
       expectTypeOf(craftUse(myQueryParams())).toEqualTypeOf<{
@@ -226,9 +234,11 @@ describe('queryParams', () => {
               },
             },
           },
-          ({ patch }) => ({
-            nextPage: () => patch((current) => ({ page: current.page + 1 })),
-          }),
+          function* ({ patch }) {
+            yield* craftMethod('nextPage', () =>
+              patch((current) => ({ page: current.page + 1 })),
+            );
+          },
         ),
       );
 
@@ -267,17 +277,15 @@ describe('queryParams', () => {
           function* ({ patch, state }) {
             const rules = yield* PaginationRulesDeps();
 
-            return {
-              nextPage: () => {
-                if (craftUse(state()).page >= rules.maxPage()) {
-                  return;
-                }
+            yield* craftMethod('nextPage', () => {
+              if (craftUse(state()).page >= rules.maxPage()) {
+                return;
+              }
 
-                patch(({ page }) => ({
-                  page: page + 1,
-                }));
-              },
-            };
+              patch(({ page }) => ({
+                page: page + 1,
+              }));
+            });
           },
         ),
       );
@@ -344,8 +352,8 @@ describe('queryParams', () => {
               },
             },
           },
-          ({ state, set }) => ({
-            goTo: function* (newPage: number) {
+          function* ({ state, set }) {
+            yield* craftMethod('goTo', function* (newPage: number) {
               const _state2 = yield* state();
               expectTypeOf(_state2).toEqualTypeOf<{
                 page: number;
@@ -356,8 +364,8 @@ describe('queryParams', () => {
                 ..._state,
                 page: newPage,
               });
-            },
-          }),
+            });
+          },
         ),
       );
     });
@@ -386,37 +394,35 @@ describe('queryParams', () => {
               },
             },
           },
-          ({ state, set, update, patch, reset, config }) => {
+          function* ({ state, set, update, patch, reset, config }) {
             expect(update).toBeDefined();
             expect(patch).toBeDefined();
             expect(reset).toBeDefined();
             expect(config).toBeDefined();
-            return {
-              _setPage: (newPage: number) => {
-                expectTypeOf(craftUse(state())).toEqualTypeOf<{
-                  page: number;
-                  pageSize: number;
-                }>();
-                set({
-                  ...craftUse(state()),
-                  page: newPage,
-                });
-              },
-              _updatePage: (inc: number) => {
-                update((current) => ({
-                  ...current,
-                  page: current.page + inc,
-                }));
-              },
-              _patchPageSize: (newPageSize: number) => {
-                patch({
-                  pageSize: newPageSize,
-                });
-              },
-              _reset: () => {
-                reset();
-              },
-            };
+            yield* craftMethod('_setPage', (newPage: number) => {
+              expectTypeOf(craftUse(state())).toEqualTypeOf<{
+                page: number;
+                pageSize: number;
+              }>();
+              set({
+                ...craftUse(state()),
+                page: newPage,
+              });
+            });
+            yield* craftMethod('_updatePage', (inc: number) => {
+              update((current) => ({
+                ...current,
+                page: current.page + inc,
+              }));
+            });
+            yield* craftMethod('_patchPageSize', (newPageSize: number) => {
+              patch({
+                pageSize: newPageSize,
+              });
+            });
+            yield* craftMethod('_reset', () => {
+              reset();
+            });
           },
         ),
       );
@@ -461,37 +467,35 @@ describe('queryParams', () => {
             replaceUrl: true,
             skipLocationChange: false,
           },
-          ({ state, set, update, patch, reset, config }) => {
+          function* ({ state, set, update, patch, reset, config }) {
             expect(update).toBeDefined();
             expect(patch).toBeDefined();
             expect(reset).toBeDefined();
             expect(config).toBeDefined();
-            return {
-              _set: (newPage: number) => {
-                expectTypeOf(craftUse(state())).toEqualTypeOf<{
-                  page: number;
-                  pageSize: number;
-                }>();
-                set({
-                  ...craftUse(state()),
-                  page: newPage,
-                });
-              },
-              _update: (inc: number) => {
-                update((current) => ({
-                  ...current,
-                  page: current.page + inc,
-                }));
-              },
-              _patch: (newPageSize: number) => {
-                patch({
-                  pageSize: newPageSize,
-                });
-              },
-              _reset: () => {
-                reset();
-              },
-            };
+            yield* craftMethod('_set', (newPage: number) => {
+              expectTypeOf(craftUse(state())).toEqualTypeOf<{
+                page: number;
+                pageSize: number;
+              }>();
+              set({
+                ...craftUse(state()),
+                page: newPage,
+              });
+            });
+            yield* craftMethod('_update', (inc: number) => {
+              update((current) => ({
+                ...current,
+                page: current.page + inc,
+              }));
+            });
+            yield* craftMethod('_patch', (newPageSize: number) => {
+              patch({
+                pageSize: newPageSize,
+              });
+            });
+            yield* craftMethod('_reset', () => {
+              reset();
+            });
           },
         ),
       );
@@ -522,9 +526,10 @@ describe('queryParams', () => {
               },
             },
           },
-          ({ state, set }) => {
-            return {
-              _setPage: afterRecomputation(mySource, (newPage: number) => {
+          function* ({ state, set }) {
+            yield* craftExpose(
+              '_setPage',
+              afterRecomputation(mySource, (newPage: number) => {
                 expectTypeOf(craftUse(state())).toEqualTypeOf<{
                   page: number;
                   pageSize: number;
@@ -534,7 +539,7 @@ describe('queryParams', () => {
                   page: newPage,
                 });
               }),
-            };
+            );
           },
         ),
       );
@@ -567,7 +572,10 @@ describe('queryParams', () => {
               },
             },
           },
-          ({ set, reset }) => ({ set, reset }),
+          function* ({ set, reset }) {
+            yield* craftExpose('set', set);
+            yield* craftExpose('reset', reset);
+          },
         ),
       );
 
@@ -632,7 +640,9 @@ describe('queryParams codecs', () => {
               },
             },
           },
-          ({ set }) => ({ set }),
+          function* ({ set }) {
+            yield* craftExpose('set', set);
+          },
         ),
       );
 
@@ -664,7 +674,9 @@ describe('queryParams codecs', () => {
               },
             },
           },
-          ({ set }) => ({ set }),
+          function* ({ set }) {
+            yield* craftExpose('set', set);
+          },
         ),
       );
 
@@ -694,7 +706,9 @@ describe('queryParams codecs', () => {
             },
             queryParamsHandling: 'merge',
           },
-          ({ set }) => ({ set }),
+          function* ({ set }) {
+            yield* craftExpose('set', set);
+          },
         ),
       );
 
@@ -727,7 +741,9 @@ describe('queryParams codecs', () => {
               },
             },
           },
-          ({ set }) => ({ set }),
+          function* ({ set }) {
+            yield* craftExpose('set', set);
+          },
         ),
       );
 
@@ -796,13 +812,80 @@ describe('queryParams codecs', () => {
               },
             },
           },
-          ({ set }) => ({ set }),
+          function* ({ set }) {
+            yield* craftExpose('set', set);
+          },
         ),
       );
 
       expect(() => filters.set({ page: 2 })).toThrowError();
       expect(navigate).not.toHaveBeenCalled();
       expect(craftUse(filters.page())).toBe(1);
+    });
+  });
+
+  describe('an explicitly exposed source keeps the shape its type gives', () => {
+    it('exposes a yielded source$ as the source itself, with emit', () => {
+      CraftTestBed.runInInjectionContext(() => {
+        const pings: number[] = [];
+        const params = craftUse(
+          queryParams('params', { state: {} }, function* () {
+            const ping$ = yield* source$<number, 'ping'>('ping');
+            yield* on$(ping$, (value) => {
+              pings.push(value);
+            });
+          }),
+        );
+
+        expectTypeOf(params.ping).toHaveProperty('emit');
+        expectTypeOf(params.ping).toHaveProperty('subscribe');
+        craftUse(params.ping.emit(5));
+        expect(pings).toEqual([5]);
+        const seen: number[] = [];
+        params.ping.subscribe((value) => seen.push(value));
+        params.ping.emit(6);
+        expect(seen).toEqual([6]);
+        expect(pings).toEqual([5, 6]);
+      });
+    });
+
+    it('exposes a yielded fromEventToSource$ as a readonly source with dispose', () => {
+      CraftTestBed.runInInjectionContext(() => {
+        const target = new EventTarget();
+        const params = craftUse(
+          queryParams('params', { state: {} }, function* () {
+            yield* fromEventToSource$<Event, 'tick'>(target, 'tick');
+          }),
+        );
+
+        expectTypeOf(params.tick.dispose).toEqualTypeOf<() => void>();
+        expectTypeOf(params.tick).not.toHaveProperty('emit');
+        const seen: string[] = [];
+        params.tick.subscribe((event) => seen.push(event.type));
+        target.dispatchEvent(new Event('tick'));
+        params.tick.dispose();
+        target.dispatchEvent(new Event('tick'));
+        expect(seen).toEqual(['tick']);
+      });
+    });
+
+    it('still hides a derived source reader given to craftExpose', () => {
+      CraftTestBed.runInInjectionContext(() => {
+        const trigger = signalSource<number>('trigger');
+        const params = craftUse(
+          queryParams('params', { state: {} }, function* () {
+            yield* craftExpose(
+              'follow',
+              afterRecomputation(trigger, () => {
+                // listener only
+              }),
+            );
+          }),
+        );
+
+        expectTypeOf(params).not.toHaveProperty('follow');
+        expect(Object.keys(params)).not.toContain('follow');
+      });
     });
   });
 });

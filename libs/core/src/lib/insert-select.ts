@@ -12,17 +12,28 @@ import { ɵcreateHostTaggedInjector } from './craft-service';
 import { Source$ as SourceDollarType, source$ } from './source$';
 import { MergeObject } from './util/types/util.type';
 import { FilterSource, IsEmptyObject } from './util/util.type';
-import { capitalize, isSource } from './util/util';
+import { capitalize, isHiddenSourceExposure } from './util/util';
 import {
   provideInsertionSnapshotRegistry,
   ɵinjectInsertionSnapshotRegistry,
   snapshotSelectProxy,
 } from './take-app-snapshot';
-import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
+import type { InsertionOutputs } from './craft-primitive-gen';
+import {
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './insertion-runtime';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+} from './insertion-expose-record';
+
+export type { ExposeRequestsOf } from './insertion-expose-record';
 import { ɵprovidePrimitiveMethodRuntimeContext } from './primitive-method-runtime-context';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   markNonYieldableInsertionMethod,
   yieldableInvocation,
@@ -73,13 +84,19 @@ function isSource$(value: unknown): value is SourceDollarType<unknown> {
   );
 }
 
+/** A `source$` an insertion exposes: emitted through a yieldable method. */
+type ExposedSource$<SourceType> = {
+  emit: (value: SourceType) => unknown;
+  subscribe: (callback: (value: SourceType) => void) => unknown;
+};
+
 type ExposedInsertions<Insertions> = YieldableInsertionMethods<
   MergeObject<
     IsEmptyObject<Insertions> extends true ? {} : FilterSource<Insertions>,
     {
-      [K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends SourceDollarType<any>
+      [K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends ExposedSource$<any>
         ? K
-        : never]: FilterSource<Insertions>[K] extends SourceDollarType<
+        : never]: FilterSource<Insertions>[K] extends ExposedSource$<
         infer SourceType
       >
         ? Source$Method<SourceType>
@@ -148,6 +165,13 @@ export type InsertSelectOutput<
   ? ArrayInsertSelectOutput<StateType, Name, Insertions>
   : ObjectInsertSelectOutput<StateType, Name, Insertions>;
 
+/** What `insertSelect(name, insertion)` yields: its select method(s). */
+export type InsertSelectYielded<
+  StateType,
+  Name extends string,
+  Insertions extends readonly unknown[],
+> = ExposeRequestsOf<InsertSelectOutput<StateType, Name, Insertions>>;
+
 type InsertSelectReturn<
   StateType,
   Name extends string,
@@ -155,8 +179,9 @@ type InsertSelectReturn<
   PreviousInsertionsOutputs,
 > = InsertionsStateFactory<
   StateType,
-  InsertSelectOutput<StateType, Name, Insertions>,
-  PreviousInsertionsOutputs
+  {},
+  PreviousInsertionsOutputs,
+  InsertSelectYielded<StateType, Name, Insertions>
 >;
 
 type PathSegment = string | number | symbol;
@@ -200,7 +225,7 @@ const INSERT_SELECT_APP_START_ERROR_MESSAGE =
 function createInsertSelectItemRuntime(
   entityName: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ...itemInsertions: InsertionsStateFactory<any, any, any>[]
+  ...itemInsertions: InsertionsStateFactory<any, any, any, any>[]
 ) {
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -255,9 +280,6 @@ function createInsertSelectItemRuntime(
       const { rawInsertionsOutput, exposedInsertionsOutput } =
         itemInsertions.reduce(
           (acc, insertion) => {
-            const wrappedInsertion = runInInjectionContext(itemInjector, () =>
-              injectFnWrapper()(insertion),
-            );
             const insertionContext = {
               state: createYieldableReactiveValue(
                 selectedStateSignal,
@@ -362,26 +384,30 @@ function createInsertSelectItemRuntime(
                 } as Record<string, unknown>,
               ) as never,
             };
-            const insertionCallResult = wrappedInsertion(insertionContext);
-            const nextRawInsertions = (
-              isGenerator(insertionCallResult)
-                ? runInInjectionContext(
-                    itemInjector,
-                    () =>
-                      runCraftGenerator({
-                        iterator: insertionCallResult,
-                        injector: itemInjector,
-                        hostScope: 'function',
-                        invalidYieldErrorMessage:
-                          INSERT_SELECT_INVALID_YIELD_ERROR_MESSAGE,
-                        multipleAppStartErrorMessage:
-                          INSERT_SELECT_APP_START_ERROR_MESSAGE,
-                        onAppStartNotSupportedErrorMessage:
-                          INSERT_SELECT_APP_START_ERROR_MESSAGE,
-                      }).value,
-                  )
-                : insertionCallResult
-            ) as Record<string, unknown>;
+            const insertionInjector = ɵcreateInsertionInjector(
+              itemInjector,
+              (method) =>
+                ɵprovidePrimitiveMethodRuntimeContext(
+                  primitiveKind,
+                  { ...insertionContext, state: selectedStateSignal },
+                  method,
+                ),
+            );
+            const nextRawInsertions = ɵexecuteInsertion(
+              insertion as (context: unknown) => unknown,
+              [insertionContext],
+              insertionInjector,
+              {
+                owner: `insertSelect("${entityName}")`,
+                invalidYieldErrorMessage:
+                  INSERT_SELECT_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage:
+                  INSERT_SELECT_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  INSERT_SELECT_APP_START_ERROR_MESSAGE,
+              },
+              itemInjector,
+            );
 
             const nextExposedInsertions = Object.entries(
               nextRawInsertions,
@@ -415,7 +441,28 @@ function createInsertSelectItemRuntime(
                   return exposedAcc;
                 }
 
-                if (isSource(value)) {
+                // A listener or a derived source reader is hidden; a
+                // readonly source$ or fromEventToSource$ is exposed as is.
+                if (isHiddenSourceExposure(value)) {
+                  return exposedAcc;
+                }
+
+                if (isCraftMethod(value)) {
+                  // A craftMethod yielded by the insertion already owns its
+                  // `method:<name>` injector and replay registration; only
+                  // its result becomes a yieldable invocation.
+                  exposedAcc[key] = createYieldableInsertionMethod(
+                    value as (...args: unknown[]) => unknown,
+                    {
+                      injector: insertionInjector,
+                      invalidYieldErrorMessage:
+                        INSERT_SELECT_INVALID_YIELD_ERROR_MESSAGE,
+                      multipleAppStartErrorMessage:
+                        INSERT_SELECT_APP_START_ERROR_MESSAGE,
+                      onAppStartNotSupportedErrorMessage:
+                        INSERT_SELECT_APP_START_ERROR_MESSAGE,
+                    },
+                  );
                   return exposedAcc;
                 }
 
@@ -552,7 +599,7 @@ function createInsertSelectItemRuntime(
 function createInsertSelectPropertyRuntime(
   propertyKey: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ...propertyInsertions: InsertionsStateFactory<any, any, any>[]
+  ...propertyInsertions: InsertionsStateFactory<any, any, any, any>[]
 ) {
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -630,9 +677,6 @@ function createInsertSelectPropertyRuntime(
       const { rawInsertionsOutput, exposedInsertionsOutput } =
         propertyInsertions.reduce(
           (acc, insertion) => {
-            const wrappedInsertion = runInInjectionContext(injector, () =>
-              injectFnWrapper()(insertion),
-            );
             const insertionContext = {
               state: createYieldableReactiveValue(
                 selectedPropertySignal,
@@ -666,26 +710,30 @@ function createInsertSelectPropertyRuntime(
                 } as Record<string, unknown>,
               ) as never,
             };
-            const insertionCallResult = wrappedInsertion(insertionContext);
-            const nextRawInsertions = (
-              isGenerator(insertionCallResult)
-                ? runInInjectionContext(
-                    injector,
-                    () =>
-                      runCraftGenerator({
-                        iterator: insertionCallResult,
-                        injector,
-                        hostScope: 'function',
-                        invalidYieldErrorMessage:
-                          INSERT_SELECT_INVALID_YIELD_ERROR_MESSAGE,
-                        multipleAppStartErrorMessage:
-                          INSERT_SELECT_APP_START_ERROR_MESSAGE,
-                        onAppStartNotSupportedErrorMessage:
-                          INSERT_SELECT_APP_START_ERROR_MESSAGE,
-                      }).value,
-                  )
-                : insertionCallResult
-            ) as Record<string, unknown>;
+            const insertionInjector = ɵcreateInsertionInjector(
+              injector,
+              (method) =>
+                ɵprovidePrimitiveMethodRuntimeContext(
+                  primitiveKind,
+                  { ...insertionContext, state: selectedPropertySignal },
+                  method,
+                ),
+            );
+            const nextRawInsertions = ɵexecuteInsertion(
+              insertion as (context: unknown) => unknown,
+              [insertionContext],
+              insertionInjector,
+              {
+                owner: `insertSelect("${propertyKey}")`,
+                invalidYieldErrorMessage:
+                  INSERT_SELECT_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage:
+                  INSERT_SELECT_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  INSERT_SELECT_APP_START_ERROR_MESSAGE,
+              },
+              injector,
+            );
 
             const nextExposedInsertions = Object.entries(
               nextRawInsertions,
@@ -742,7 +790,28 @@ function createInsertSelectPropertyRuntime(
                   return exposedAcc;
                 }
 
-                if (isSource(value)) {
+                // A listener or a derived source reader is hidden; a
+                // readonly source$ or fromEventToSource$ is exposed as is.
+                if (isHiddenSourceExposure(value)) {
+                  return exposedAcc;
+                }
+
+                if (isCraftMethod(value)) {
+                  // A craftMethod yielded by the insertion already owns its
+                  // `method:<name>` injector and replay registration; only
+                  // its result becomes a yieldable invocation.
+                  exposedAcc[key] = createYieldableInsertionMethod(
+                    value as (...args: unknown[]) => unknown,
+                    {
+                      injector: insertionInjector,
+                      invalidYieldErrorMessage:
+                        INSERT_SELECT_INVALID_YIELD_ERROR_MESSAGE,
+                      multipleAppStartErrorMessage:
+                        INSERT_SELECT_APP_START_ERROR_MESSAGE,
+                      onAppStartNotSupportedErrorMessage:
+                        INSERT_SELECT_APP_START_ERROR_MESSAGE,
+                    },
+                  );
                   return exposedAcc;
                 }
 
@@ -855,7 +924,7 @@ function createInsertSelectPropertyRuntime(
 function createDeferredInsertSelectRuntime(
   entityName: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ...insertions: InsertionsStateFactory<any, any, any>[]
+  ...insertions: InsertionsStateFactory<any, any, any, any>[]
 ) {
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -924,14 +993,15 @@ type IsArray<T> = T extends any[] ? true : false;
  *   {
  *     cell: { color: 'white', paintCount: 0 },
  *   },
- *   insertSelect('cell', ({ update }) => ({
- *     paintBlack: () =>
+ *   insertSelect('cell', function* ({ update }) {
+ *     yield* craftMethod('paintBlack', () =>
  *       update((cell) => ({
  *         ...cell,
  *         color: 'black',
  *         paintCount: cell.paintCount + 1,
  *       })),
- *   })),
+ *     );
+ *   }),
  * ));
  *
  * yield* board.selectCell().paintBlack();
@@ -942,14 +1012,15 @@ type IsArray<T> = T extends any[] ? true : false;
  * ```ts
  * const cells = yield* state(
  *   [{ color: 'white', paintCount: 0 }],
- *   insertSelect('cell', ({ update }) => ({
- *     paint: () =>
+ *   insertSelect('cell', function* ({ update }) {
+ *     yield* craftMethod('paint', () =>
  *       update((cell) => ({
  *         ...cell,
  *         color: 'black',
  *         paintCount: cell.paintCount + 1,
  *       })),
- *   })),
+ *     );
+ *   }),
  * ));
  *
  * const cell = cells.selectCell(0);
@@ -964,20 +1035,22 @@ type IsArray<T> = T extends any[] ? true : false;
  *
  * @example
  * ```ts
- * insertSelect('grid', (gridContext) =>
- *   craftPipe(
+ * insertSelect('grid', function* (gridContext) {
+ *   yield* craftPipe(
  *     gridContext,
- *     ({ state, update }) => ({
- *       addRow: () => update((grid) => [...grid, createNextRow(grid)]),
- *       rowIndexes: craftComputed(function* () {
+ *     function* ({ state, update }) {
+ *       yield* craftMethod('addRow', () =>
+ *         update((grid) => [...grid, createNextRow(grid)]),
+ *       );
+ *       yield* craftComputed('rowIndexes', function* () {
  *         return (yield* state()).map((_row, index) => index);
- *       }),
- *     }),
- *     insertSelect('row', ({ update }) => ({
+ *       });
+ *     },
+ *     insertSelect('row', function* ({ update }) {
  *       // ...
- *     })),
- *   ),
- * );
+ *     }),
+ *   );
+ * });
  * ```
  *
  * `insertSelect` itself also composes as a member of an `insertStatePipe` at
@@ -990,9 +1063,11 @@ type IsArray<T> = T extends any[] ? true : false;
  *       storeName: 'app',
  *       key: 'cells',
  *     })),
- *     insertSelect('cell', ({ update }) => ({
- *       paint: () => update((cell) => ({ ...cell, painted: true })),
- *     })),
+ *     insertSelect('cell', function* ({ update }) {
+ *       yield* craftMethod('paint', () =>
+ *         update((cell) => ({ ...cell, painted: true })),
+ *       );
+ *     }),
  *   ),
  * );
  * ```
@@ -1000,7 +1075,6 @@ type IsArray<T> = T extends any[] ? true : false;
 export function insertSelect<
   StateType,
   const Name extends AutoCompleteName & string,
-  Insertions1 = {},
   PreviousInsertionsOutputs = {},
   Insertions1Yielded = never,
   AutoCompleteName = NoInfer<StateType> extends readonly object[]
@@ -1010,38 +1084,39 @@ export function insertSelect<
   name: Name,
   insertion1: InsertionsStateFactory<
     SelectedTarget<StateType, Name>,
-    Insertions1,
+    {},
     PreviousInsertionsOutputs,
     Insertions1Yielded
   >,
 ): InsertSelectReturn<
   StateType,
   Name,
-  [Insertions1],
+  [InsertionOutputs<Insertions1Yielded>],
   PreviousInsertionsOutputs
 >;
 
 export function insertSelect(
   name: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ...insertions: InsertionsStateFactory<any, any, any>[]
+  ...insertions: InsertionsStateFactory<any, any, any, any>[]
 ): any {
-  return (
+  return function* insertSelectInsertion(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
-  ) => {
+  ): Generator<unknown, void, unknown> {
+    // Driven by the primitive's insertion runtime inside its insertion
+    // injector: inject() is available on this first synchronous segment.
     const currentState = readInsertionState(context.state);
-    if (
+    const exposed: Record<string, unknown> =
       currentState === undefined &&
       context.__primitiveKind &&
       context.__primitiveKind !== 'state'
-    ) {
-      return createDeferredInsertSelectRuntime(name, ...insertions)(context);
-    }
-
-    if (Array.isArray(currentState)) {
-      return createInsertSelectItemRuntime(name, ...insertions)(context);
-    }
-    return createInsertSelectPropertyRuntime(name, ...insertions)(context);
+        ? createDeferredInsertSelectRuntime(name, ...insertions)(context)
+        : Array.isArray(currentState)
+          ? createInsertSelectItemRuntime(name, ...insertions)(context)
+          : createInsertSelectPropertyRuntime(name, ...insertions)(context);
+    // An insertion's API is what it yields: expose the select method(s) (and
+    // the cross-layer sources of a property selection) under their names.
+    yield* ɵexposeInsertionRecord(exposed);
   };
 }

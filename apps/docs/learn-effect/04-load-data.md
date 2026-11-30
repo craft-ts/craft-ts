@@ -63,7 +63,7 @@ import {
   matchNode,
   p,
 } from '@craft-ts/component';
-import { craftComputed, craftUse } from '@craft-ts/core';
+import { craftComputed } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 import { loadUserProfile, type ProfileScenario } from './profile-domain';
 
@@ -77,12 +77,12 @@ const Profile = craftComponent(
         params: inputs.scenario,
         loader: ({ params }) => loadUserProfile(params),
       },
-      ({ resource, exceptions }) => ({
-        hasProfile: craftUse(craftComputed('hasProfile', () => resource.hasValue())),
-        currentError: craftUse(craftComputed('currentError', function* () {
+      function* ({ resource, exceptions }) {
+        yield* craftComputed('hasProfile', () => resource.hasValue());
+        yield* craftComputed('currentError', function* () {
           return (yield* exceptions()).loader;
-        })),
-      }),
+        });
+      },
     );
 
     return [

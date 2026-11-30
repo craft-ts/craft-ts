@@ -2,10 +2,10 @@
 import {
   craftService,
   craftSignal as signal,
-  craftUse,
   craftPrivate,
   provideSendContextSession,
   SendContextSession as SendContextSessionService,
+  craftMethod,
 } from '@craft-ts/core';
 import {
   afterEach,
@@ -199,9 +199,9 @@ describe('pendingNode', () => {
     const { PendingReloadingView, providePendingReloadingView } = craftService(
       { name: 'pendingReloadingView', providedIn: 'toProvide' },
       function* () {
-        const reload = yield* state('reload', 0, ({ update }) => ({
-          again: () => update((current) => current + 1),
-        }));
+        const reload = yield* state('reload', 0, function* ({ update }) {
+          yield* craftMethod('again', () => update((current) => current + 1));
+        });
         const users = yield* craftPrivate(
           query('users', {
             params: function* () {
@@ -490,13 +490,11 @@ describe('pendingNode type-level contract', () => {
             params: () => true,
             loader: async (): Promise<User[]> => [],
           },
-          ({ resource }) => ({
-            count: craftUse(
-              craftComputed('count', function* () {
-                return (yield* settled(resource)).length;
-              }),
-            ),
-          }),
+          function* ({ resource }) {
+            yield* craftComputed('count', function* () {
+              return (yield* settled(resource)).length;
+            });
+          },
         );
       },
     );

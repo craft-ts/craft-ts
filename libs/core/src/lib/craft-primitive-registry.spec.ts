@@ -8,13 +8,14 @@ import { craftService, ɵcreateHostTaggedInjector } from './craft-service';
 import { craftSignal } from './host/craft-signal';
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { state } from './state';
+import { craftMethod } from './craft-method';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'function' },
   function* () {
-    yield* state('count', 0, ({ set }) => ({
-      to: (value: number) => set(value),
-    }));
+    yield* state('count', 0, function* ({ set }) {
+      yield* craftMethod('to', (value: number) => set(value));
+    });
   },
 );
 
@@ -295,9 +296,9 @@ describe('craft primitive registry', () => {
     const { LateDesk } = craftService(
       { name: 'LateDesk', providedIn: 'global' },
       function* () {
-        yield* state('draft', 'espresso', ({ set }) => ({
-          edit: (value: string) => set(value),
-        }));
+        yield* state('draft', 'espresso', function* ({ set }) {
+          yield* craftMethod('edit', (value: string) => set(value));
+        });
       },
     );
     const dashboard = injector.run(() =>

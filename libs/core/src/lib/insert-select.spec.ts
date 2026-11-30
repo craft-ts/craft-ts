@@ -21,6 +21,7 @@ import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 
 const { InsertSelectSpecHost } = craftService(
   { name: 'InsertSelectSpecHost', providedIn: 'global' },
@@ -55,9 +56,11 @@ describe('insertSelect', () => {
           state(
             'counter',
             { value: 0 },
-            insertSelect('value', ({ update }) => ({
-              increment: () => update((current) => current + 1),
-            })),
+            insertSelect('value', function* ({ update }) {
+              yield* craftMethod('increment', () =>
+                update((current) => current + 1),
+              );
+            }),
           ),
         );
 
@@ -104,27 +107,29 @@ describe('insertSelect', () => {
               ],
             ] as PixelCellState[][],
           },
-          insertSelect('grid', (gridContext) =>
-            craftPipe(
+          insertSelect('grid', function* (gridContext) {
+            yield* craftPipe(
               gridContext,
-              insertSelect('row', (rowContext) =>
-                craftPipe(
+              insertSelect('row', function* (rowContext) {
+                yield* craftPipe(
                   rowContext,
-                  ({ state }) => ({
-                    paintRowWithTargetCellColor$: source$<PaintCellEvent>(
-                      'paintRowWithTargetCellColor$',
-                    ),
-                  }),
-                  insertSelect('cell', ({ state }) => ({})),
-                ),
-              ),
-              ({ state, set, update }) => ({
-                paintColumnWithTargetCellColor$: source$<PaintCellEvent>(
-                  'paintColumnWithTargetCellColor$',
-                ),
+                  function* ({ state }) {
+                    yield* source$<
+                      PaintCellEvent,
+                      'paintRowWithTargetCellColor$'
+                    >('paintRowWithTargetCellColor$');
+                  },
+                  insertSelect('cell', function* ({ state }) {}),
+                );
               }),
-            ),
-          ),
+              function* ({ state, set, update }) {
+                yield* source$<
+                  PaintCellEvent,
+                  'paintColumnWithTargetCellColor$'
+                >('paintColumnWithTargetCellColor$');
+              },
+            );
+          }),
         ),
       );
 
@@ -152,17 +157,21 @@ describe('insertSelect', () => {
               paintCount: 0,
             },
           },
-          insertSelect('cell', ({ state, update }) => ({
-            paint: () =>
+          insertSelect('cell', function* ({ state, update }) {
+            yield* craftMethod('paint', () =>
               update((cell) => ({
                 ...cell,
                 color: 'black',
                 paintCount: cell.paintCount + 1,
               })),
-            paintCountStr: markNonYieldableInsertionMethod(
-              () => `Painted ${craftUse(state()).paintCount} times`,
-            ),
-          })),
+            );
+            yield* craftExpose(
+              'paintCountStr',
+              markNonYieldableInsertionMethod(
+                () => `Painted ${craftUse(state()).paintCount} times`,
+              ),
+            );
+          }),
         ),
       );
       expectTypeOf(board.selectCell().paint).toBeFunction();
@@ -187,9 +196,9 @@ describe('insertSelect', () => {
               color: 'white',
             },
           },
-          insertSelect('cell', () => ({
-            hostTags: inject(HOST_TAG_LIST),
-          })),
+          insertSelect('cell', function* () {
+            yield* craftExpose('hostTags', inject(HOST_TAG_LIST));
+          }),
         ),
       );
 
@@ -203,17 +212,21 @@ describe('insertSelect', () => {
         state(
           'cells',
           [{ index: 0, color: 'white', paintCount: 0 }],
-          insertSelect('cell', ({ state, update }) => ({
-            paint: () =>
+          insertSelect('cell', function* ({ state, update }) {
+            yield* craftMethod('paint', () =>
               update((cell) => ({
                 ...cell,
                 color: 'black',
                 paintCount: cell.paintCount + 1,
               })),
-            paintCountStr: markNonYieldableInsertionMethod(
-              () => `Painted ${craftUse(state()).paintCount} times`,
-            ),
-          })),
+            );
+            yield* craftExpose(
+              'paintCountStr',
+              markNonYieldableInsertionMethod(
+                () => `Painted ${craftUse(state()).paintCount} times`,
+              ),
+            );
+          }),
         ),
       );
       expectTypeOf(cells.selectCell(0)?.paintCountStr()).toEqualTypeOf<
@@ -237,9 +250,9 @@ describe('insertSelect', () => {
             { index: 0, color: 'white' },
             { index: 1, color: 'black' },
           ],
-          insertSelect('cell', () => ({
-            hostTags: inject(HOST_TAG_LIST),
-          })),
+          insertSelect('cell', function* () {
+            yield* craftExpose('hostTags', inject(HOST_TAG_LIST));
+          }),
         ),
       );
 
@@ -262,26 +275,27 @@ describe('insertSelect', () => {
               },
             },
           ],
-          insertSelect('row', (rowContext) =>
-            craftPipe(
+          insertSelect('row', function* (rowContext) {
+            yield* craftPipe(
               rowContext,
-              () => ({}),
-              insertSelect('cell', (cellContext) =>
-                craftPipe(
+              function* () {},
+              insertSelect('cell', function* (cellContext) {
+                yield* craftPipe(
                   cellContext,
-                  () => ({}),
-                  insertSelect('style', ({ update }) => ({
-                    paintStyle: () =>
+                  function* () {},
+                  insertSelect('style', function* ({ update }) {
+                    yield* craftMethod('paintStyle', () =>
                       update((style) => ({
                         ...style,
                         color: 'black',
                         paintCount: style.paintCount + 1,
                       })),
-                  })),
-                ),
-              ),
-            ),
-          ),
+                    );
+                  }),
+                );
+              }),
+            );
+          }),
         ),
       );
 
@@ -309,32 +323,34 @@ describe('insertSelect', () => {
               paintCount: 0,
             },
           },
-          (context) =>
-            craftPipe(
+          function* (context) {
+            yield* craftPipe(
               context,
-              () => {
-                const test = source$<number>('test');
-                return {
-                  test,
-                  emitTest: (value: number) => test.emit(value),
-                };
+              function* () {
+                const test = yield* source$<number, 'test'>('test');
+                yield* craftMethod('emitTest', (value: number) =>
+                  test.emit(value),
+                );
               },
-              insertSelect('cell', ({ state, update, insertions }) => {
+              insertSelect('cell', function* ({ state, update, insertions }) {
                 expectTypeOf(insertions).toHaveProperty('emitTest');
-                return {
-                  paintFromTest: () =>
-                    update((cell) => ({
-                      ...cell,
-                      paintCount:
-                        cell.paintCount + (insertions.test.value() ?? 0),
-                    })),
-                  paintCountStr: computed(
+                yield* craftMethod('paintFromTest', () =>
+                  update((cell) => ({
+                    ...cell,
+                    paintCount:
+                      cell.paintCount + (insertions.test.value() ?? 0),
+                  })),
+                );
+                yield* craftExpose(
+                  'paintCountStr',
+                  computed(
                     () =>
                       `Painted ${craftUse(state()).paintCount} times with ${insertions.test.value() ?? 0}`,
                   ),
-                };
+                );
               }),
-            ),
+            );
+          },
         ),
       );
 
@@ -354,33 +370,33 @@ describe('insertSelect', () => {
   it('should allow first insertSelect insertion to access previous state insertions on array states', async () => {
     await runInInjectionContext(async () => {
       const cells = craftUse(
-        state('cells', [{ index: 0, paintCount: 0 }], (context) =>
-          craftPipe(
+        state('cells', [{ index: 0, paintCount: 0 }], function* (context) {
+          yield* craftPipe(
             context,
-            () => {
-              const test = source$<number>('test');
-              return {
-                test,
-                emitTest: (value: number) => test.emit(value),
-              };
+            function* () {
+              const test = yield* source$<number, 'test'>('test');
+              yield* craftMethod('emitTest', (value: number) =>
+                test.emit(value),
+              );
             },
-            insertSelect('cell', ({ state, update, insertions }) => {
+            insertSelect('cell', function* ({ state, update, insertions }) {
               expectTypeOf(insertions).toHaveProperty('emitTest');
-              return {
-                incrementFromTest: () =>
-                  update((cell) => ({
-                    ...cell,
-                    paintCount:
-                      cell.paintCount + (insertions.test.value() ?? 0),
-                  })),
-                paintCountStr: computed(
+              yield* craftMethod('incrementFromTest', () =>
+                update((cell) => ({
+                  ...cell,
+                  paintCount: cell.paintCount + (insertions.test.value() ?? 0),
+                })),
+              );
+              yield* craftExpose(
+                'paintCountStr',
+                computed(
                   () =>
                     `Painted ${craftUse(state()).paintCount} times with ${insertions.test.value() ?? 0}`,
                 ),
-              };
+              );
             }),
-          ),
-        ),
+          );
+        }),
       );
 
       flushHost();
@@ -405,23 +421,23 @@ describe('insertSelect', () => {
         state(
           'cells',
           [{ index: 0, paintCount: 0, color: 'white' }],
-          insertSelect('cell', (cellContext) =>
-            craftPipe(
+          insertSelect('cell', function* (cellContext) {
+            yield* craftPipe(
               cellContext,
-              () => ({
-                paintCell$: source$<string>('paintCell$'),
-              }),
-              ({ update, insertions: { paintCell$ } }) => ({
-                _paintCell: on$(paintCell$, (color) =>
+              function* () {
+                yield* source$<string, 'paintCell$'>('paintCell$');
+              },
+              function* ({ update, insertions: { paintCell$ } }) {
+                yield* on$(paintCell$, (color) =>
                   update((cell) => ({
                     ...cell,
                     color,
                     paintCount: cell.paintCount + 1,
                   })),
-                ),
-              }),
-            ),
-          ),
+                );
+              },
+            );
+          }),
         ),
       );
       flushHost();
@@ -436,29 +452,29 @@ describe('insertSelect', () => {
         state(
           'cells',
           { data: [{ index: 0, paintCount: 0, color: 'white' }] },
-          insertSelect('data', (dataContext) =>
-            craftPipe(
+          insertSelect('data', function* (dataContext) {
+            yield* craftPipe(
               dataContext,
-              () => ({}),
-              insertSelect('cell', (cellContext) =>
-                craftPipe(
+              function* () {},
+              insertSelect('cell', function* (cellContext) {
+                yield* craftPipe(
                   cellContext,
-                  () => ({
-                    paintCell$: source$<string>('paintCell$'),
-                  }),
-                  ({ update, insertions: { paintCell$ } }) => ({
-                    _paintCell: on$(paintCell$, (color) =>
+                  function* () {
+                    yield* source$<string, 'paintCell$'>('paintCell$');
+                  },
+                  function* ({ update, insertions: { paintCell$ } }) {
+                    yield* on$(paintCell$, (color) =>
                       update((cell) => ({
                         ...cell,
                         color,
                         paintCount: cell.paintCount + 1,
                       })),
-                    ),
-                  }),
-                ),
-              ),
-            ),
-          ),
+                    );
+                  },
+                );
+              }),
+            );
+          }),
         ),
       );
       flushHost();
@@ -487,16 +503,14 @@ describe('insertSelect with generator insertions', () => {
           { cell: { color: 'white', paintCount: 0 } },
           insertSelect('cell', function* ({ update }) {
             const logger = yield* ObjLogger();
-            return {
-              paint: () => {
-                logger.log('paint');
-                return update((cell) => ({
-                  ...cell,
-                  color: 'black',
-                  paintCount: cell.paintCount + 1,
-                }));
-              },
-            };
+            yield* craftMethod('paint', () => {
+              logger.log('paint');
+              return update((cell) => ({
+                ...cell,
+                color: 'black',
+                paintCount: cell.paintCount + 1,
+              }));
+            });
           }),
         ),
       );
@@ -527,16 +541,14 @@ describe('insertSelect with generator insertions', () => {
           [{ color: 'white', paintCount: 0 }],
           insertSelect('cell', function* ({ update }) {
             const logger = yield* ArrLogger();
-            return {
-              paint: (color: string) => {
-                logger.log(`paint:${color}`);
-                return update((cell) => ({
-                  ...cell,
-                  color,
-                  paintCount: cell.paintCount + 1,
-                }));
-              },
-            };
+            yield* craftMethod('paint', (color: string) => {
+              logger.log(`paint:${color}`);
+              return update((cell) => ({
+                ...cell,
+                color,
+                paintCount: cell.paintCount + 1,
+              }));
+            });
           }),
         ),
       );
@@ -559,7 +571,6 @@ describe('insertSelect with generator insertions', () => {
             { cell: { color: 'white' } },
             insertSelect('cell', function* () {
               yield* onAppStart(() => {});
-              return {};
             }),
           ),
         );
@@ -576,7 +587,6 @@ describe('insertSelect with generator insertions', () => {
             [{ color: 'white' }],
             insertSelect('cell', function* () {
               yield* onAppStart(() => {});
-              return {};
             }),
           ),
         );
@@ -592,9 +602,12 @@ describe('previous regressions on insertSelect typings', () => {
         state(
           'counter',
           { value: 0 },
-          insertSelect('value', ({ state }) => ({
-            isOdd: computed(() => craftUse(state()) % 2 === 1),
-          })),
+          insertSelect('value', function* ({ state }) {
+            yield* craftExpose(
+              'isOdd',
+              computed(() => craftUse(state()) % 2 === 1),
+            );
+          }),
         ),
       ),
     );

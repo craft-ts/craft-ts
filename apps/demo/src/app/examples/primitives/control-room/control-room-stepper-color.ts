@@ -1,5 +1,5 @@
 import { button, craftComponent, div, small, span, strong, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, craftUse, state } from '@craft-ts/core';
+import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -15,19 +15,19 @@ export const { ControlRoomStepperView, provideControlRoomStepperView } =
   craftService(
     { name: 'controlRoomStepperView', providedIn: 'toProvide' },
     function* () {
-      const step = yield* state('step', 1, ({ state: read, update }) => ({
-        advance: () => update((current) => Math.min(STEP_COUNT, current + 1)),
-        goBack: () => update((current) => Math.max(1, current - 1)),
-        atStart: craftUse(craftComputed('atStart', function* () {
+      const step = yield* state('step', 1, function* ({ state: read, update }) {
+        yield* craftMethod('advance', () => update((current) => Math.min(STEP_COUNT, current + 1)));
+        yield* craftMethod('goBack', () => update((current) => Math.max(1, current - 1)));
+        yield* craftComputed('atStart', function* () {
           return (yield* read()) === 1;
-        })),
-        atEnd: craftUse(craftComputed('atEnd', function* () {
+        });
+        yield* craftComputed('atEnd', function* () {
           return (yield* read()) === STEP_COUNT;
-        })),
-        progress: craftUse(craftComputed('progress', function* () {
+        });
+        yield* craftComputed('progress', function* () {
           return `Step ${yield* read()} of ${STEP_COUNT}`;
-        })),
-      }));
+        });
+      });
       yield* craftMethod('goBack', function* () {
         yield* step.goBack();
         yield* ControlRoomView.activity.stepperMovedBack();
@@ -88,12 +88,12 @@ export const {
   { name: 'controlRoomColorChooserView', providedIn: 'toProvide' },
   function* () {
     const initialColor = (): string => COLORS[0];
-    const chosen = yield* state('chosen', initialColor(), ({ state: read, set }) => ({
-      choose: (color: string) => set(color),
-      label: craftUse(craftComputed('label', function* () {
+    const chosen = yield* state('chosen', initialColor(), function* ({ state: read, set }) {
+      yield* craftMethod('choose', (color: string) => set(color));
+      yield* craftComputed('label', function* () {
         return `Signal colour ${yield* read()}`;
-      })),
-    }));
+      });
+    });
     yield* craftMethod('chooseColor', function* (color: string) {
       yield* chosen.choose(color);
       yield* ControlRoomView.activity.colorChosen();

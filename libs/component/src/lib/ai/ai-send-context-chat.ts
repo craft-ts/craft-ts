@@ -171,43 +171,47 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
     };
 
     const instruction = (yield* craftPrivate(
-      state('sendContextInstruction', '', ({ set }) => ({
-        setInstruction: (value: string) => set(value),
-      })),
+      state('sendContextInstruction', '', function* ({ set }) {
+        yield* craftMethod('setInstruction', (value: string) => set(value));
+      }),
     )) as unknown as InstructionState;
     const promptOptions = (yield* craftPrivate(
       state(
         'sendContextPromptOptions',
         DEFAULT_SEND_CONTEXT_PROMPT_OPTIONS,
-        ({ set }) => ({
-          setOptions: (value: SendContextPromptOptions) => set(value),
-        }),
+        function* ({ set }) {
+          yield* craftMethod('setOptions', (value: SendContextPromptOptions) =>
+            set(value),
+          );
+        },
       ),
     )) as unknown as OptionsState;
     const status = (yield* craftPrivate(
-      state('status', '', ({ set }) => ({
-        setStatus: (value: string) => set(value),
-      })),
+      state('status', '', function* ({ set }) {
+        yield* craftMethod('setStatus', (value: string) => set(value));
+      }),
     )) as unknown as StatusState;
     const error = (yield* craftPrivate(
-      state('error', '', ({ set }) => ({
-        setError: (value: string) => set(value),
-      })),
+      state('error', '', function* ({ set }) {
+        yield* craftMethod('setError', (value: string) => set(value));
+      }),
     )) as unknown as ErrorState;
     const busy = (yield* craftPrivate(
-      state('busy', false, ({ set }) => ({
-        setBusy: (value: boolean) => set(value),
-      })),
+      state('busy', false, function* ({ set }) {
+        yield* craftMethod('setBusy', (value: boolean) => set(value));
+      }),
     )) as unknown as BusyState;
     const panelOffset = (yield* craftPrivate(
-      state('panelOffset', { x: 0, y: 0 } as PanelOffset, ({ set }) => ({
-        setPanelOffset: (value: PanelOffset) => set(value),
-      })),
+      state('panelOffset', { x: 0, y: 0 } as PanelOffset, function* ({ set }) {
+        yield* craftMethod('setPanelOffset', (value: PanelOffset) =>
+          set(value),
+        );
+      }),
     )) as unknown as PanelOffsetState;
     const timelineExpanded = (yield* craftPrivate(
-      state('timelineExpanded', false, ({ set }) => ({
-        setExpanded: (value: boolean) => set(value),
-      })),
+      state('timelineExpanded', false, function* ({ set }) {
+        yield* craftMethod('setExpanded', (value: boolean) => set(value));
+      }),
     )) as unknown as TimelineExpandedState;
     const setStatus: (value: string) => void = yield* craftPrivate(
       craftMethod('setStatus', function* (value: string) {

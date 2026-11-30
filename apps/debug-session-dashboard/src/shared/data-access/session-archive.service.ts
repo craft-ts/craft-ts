@@ -8,6 +8,7 @@ import {
   mutation,
   query,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { timer } from '@craft-ts/stream';
 import { isRecord } from '../util/replay-model';
@@ -468,20 +469,12 @@ export const { SessionArchive } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        return {
-          resumeRequestSending: yield* craftComputed(
-            'resumeRequestSending',
-            function* () {
-              return yield* resource.isLoading();
-            },
-          ),
-          resumeRequestFailed: yield* craftComputed(
-            'resumeRequestFailed',
-            function* () {
-              return yield* hasException();
-            },
-          ),
-        };
+        yield* craftComputed('resumeRequestSending', function* () {
+          return yield* resource.isLoading();
+        });
+        yield* craftComputed('resumeRequestFailed', function* () {
+          return yield* hasException();
+        });
       },
     );
 
@@ -498,20 +491,18 @@ export const { SessionArchive } = craftService(
       },
       insertQueryPipe(
         function* ({ resource, hasException }) {
-          return {
-            savedSessions: yield* craftComputed('savedSessions', function* () {
-              return (yield* resource.value())?.sessions ?? [];
-            }),
-            retentionDays: yield* craftComputed('retentionDays', function* () {
-              return (yield* resource.value())?.retentionDays ?? 30;
-            }),
-            storageBytes: yield* craftComputed('storageBytes', function* () {
-              return (yield* resource.value())?.storageBytes ?? 0;
-            }),
-            reachable: yield* craftComputed('reachable', function* () {
-              return !(yield* hasException());
-            }),
-          };
+          yield* craftComputed('savedSessions', function* () {
+            return (yield* resource.value())?.sessions ?? [];
+          });
+          yield* craftComputed('retentionDays', function* () {
+            return (yield* resource.value())?.retentionDays ?? 30;
+          });
+          yield* craftComputed('storageBytes', function* () {
+            return (yield* resource.value())?.storageBytes ?? 0;
+          });
+          yield* craftComputed('reachable', function* () {
+            return !(yield* hasException());
+          });
         },
         insertReactOnMutation(deleteSession, {
           reload: { onMutationResolved: true },
@@ -541,7 +532,9 @@ export const { SessionArchive } = craftService(
           }));
         },
       },
-      () => ({}),
+      function* () {
+        // Exposes nothing: only selects the overload that types `value`.
+      },
     );
 
     // The points of one session, read when it opens: "Reprendre ici" reopens
@@ -558,14 +551,9 @@ export const { SessionArchive } = craftService(
         },
       },
       function* ({ resource }) {
-        return {
-          resumeCheckpointList: yield* craftComputed(
-            'resumeCheckpointList',
-            function* () {
-              return (yield* resource.value()) ?? [];
-            },
-          ),
-        };
+        yield* craftComputed('resumeCheckpointList', function* () {
+          return (yield* resource.value()) ?? [];
+        });
       },
     );
     yield* query(
@@ -580,14 +568,9 @@ export const { SessionArchive } = craftService(
         },
       },
       function* ({ resource }) {
-        return {
-          resumeRecipeList: yield* craftComputed(
-            'resumeRecipeList',
-            function* () {
-              return (yield* resource.value()) ?? [];
-            },
-          ),
-        };
+        yield* craftComputed('resumeRecipeList', function* () {
+          return (yield* resource.value()) ?? [];
+        });
       },
     );
     yield* query(
@@ -602,14 +585,9 @@ export const { SessionArchive } = craftService(
         },
       },
       function* ({ resource }) {
-        return {
-          resumeRecipeDetail: yield* craftComputed(
-            'resumeRecipeDetail',
-            function* () {
-              return (yield* resource.value()) ?? undefined;
-            },
-          ),
-        };
+        yield* craftComputed('resumeRecipeDetail', function* () {
+          return (yield* resource.value()) ?? undefined;
+        });
       },
     );
 
@@ -618,10 +596,10 @@ export const { SessionArchive } = craftService(
     const resumeNotice = yield* state(
       'resumeNotice',
       undefined as ResumeNotice | undefined,
-      ({ set }) => ({
-        show: (notice: ResumeNotice) => set(notice),
-        dismiss: () => set(undefined),
-      }),
+      function* ({ set }) {
+        yield* craftMethod('show', (notice: ResumeNotice) => set(notice));
+        yield* craftMethod('dismiss', () => set(undefined));
+      },
     );
     yield* craftExpose(
       'requestResume',

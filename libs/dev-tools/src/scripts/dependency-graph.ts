@@ -316,14 +316,6 @@ const INSERTION_PIPES = new Set([
   'insertQueryPipe',
   'insertStatePipe',
 ]);
-const INSERTION_CONTEXT_KEYS = new Set([
-  'insertions',
-  'patch',
-  'resource',
-  'set',
-  'state',
-  'update',
-]);
 
 const SOURCE_CREATORS = new Set(['source$', 'signalSource']);
 const CRAFT_HTTP_CLIENT_ROOTS = new Set([
@@ -2813,6 +2805,9 @@ function analyzeServiceBodies(builder: GraphBuilder): void {
       SyntaxKind.CallExpression,
     )) {
       if (call.getExpression().getText() !== 'craftExpose') continue;
+      // A craftExpose in an insertion exposes a member of that primitive, not
+      // of the service.
+      if (nearestPrimitiveFactory(call)) continue;
       const name = getStringArgument(call, 0);
       const target = resolveReactiveTarget(
         builder,
@@ -4172,22 +4167,28 @@ function collectInsertionMethods(node: Node, methods: Set<string>): void {
   const current = unwrapExpression(node);
   if (!current) return;
 
-  if (
-    (Node.isArrowFunction(current) || Node.isFunctionExpression(current)) &&
-    isInsertionCallback(current)
-  ) {
-    const returned = returnedObject(current);
-    for (const property of returned?.getProperties() ?? []) {
-      if (Node.isPropertyAssignment(property)) {
-        const value = property.getInitializer();
-        if (
-          value &&
-          (Node.isArrowFunction(value) || Node.isFunctionExpression(value))
-        ) {
-          methods.add(property.getName());
+  // An insertion is a generator function of the primitive's context.
+  if (Node.isFunctionExpression(current) && current.isGenerator()) {
+    // An insertion exposes what it yields: `yield* craftMethod('name', …)`,
+    // `yield* craftExpose('name', fn)`, and the members of a nested
+    // `yield* craftPipe(context, …)`.
+    for (const yielded of insertionYieldedCalls(current)) {
+      if (yielded.isPrivate) continue;
+      const callee = yielded.call.getExpression().getText();
+      if (callee === 'craftPipe') {
+        for (const member of yielded.call.getArguments().slice(1)) {
+          collectInsertionMethods(member, methods);
         }
-      } else if (Node.isMethodDeclaration(property)) {
-        methods.add(property.getName());
+        continue;
+      }
+      const name = getStringArgument(yielded.call, 0);
+      if (!name) continue;
+      if (callee === 'craftMethod') methods.add(name);
+      if (callee === 'craftExpose') {
+        const value = unwrapExpression(yielded.call.getArguments()[1]);
+        if (value && (Node.isArrowFunction(value) || Node.isFunctionExpression(value))) {
+          methods.add(name);
+        }
       }
     }
     return;
@@ -4204,21 +4205,49 @@ function collectInsertionMethods(node: Node, methods: Set<string>): void {
   }
 }
 
-function isInsertionCallback(
-  node:
-    | import('ts-morph').ArrowFunction
-    | import('ts-morph').FunctionExpression,
-): boolean {
-  const parameter = node.getParameters()[0]?.getNameNode();
-  if (!parameter || !Node.isObjectBindingPattern(parameter)) return false;
-  return parameter
-    .getElements()
-    .some((element) =>
-      INSERTION_CONTEXT_KEYS.has(
-        element.getPropertyNameNode()?.getText() ??
-          element.getNameNode().getText(),
-      ),
-    );
+/**
+ * The calls an insertion body yields as statements — `yield* <call>` or
+ * `const x = yield* <call>` — looking through `craftPrivate(<call>)`.
+ */
+function insertionYieldedCalls(
+  node: import('ts-morph').FunctionExpression,
+): { call: CallExpression; isPrivate: boolean }[] {
+  const body = node.getBody();
+  if (!Node.isBlock(body)) return [];
+  const result: { call: CallExpression; isPrivate: boolean }[] = [];
+  for (const statement of body.getStatements()) {
+    const expressions: (Node | undefined)[] = Node.isExpressionStatement(
+      statement,
+    )
+      ? [statement.getExpression()]
+      : Node.isVariableStatement(statement)
+        ? statement.getDeclarations().map((declaration) =>
+            declaration.getInitializer(),
+          )
+        : [];
+    for (const expression of expressions) {
+      const yielded = unwrapExpression(expression);
+      if (
+        !yielded ||
+        !Node.isYieldExpression(yielded) ||
+        !yielded.getAsteriskToken()
+      ) {
+        continue;
+      }
+      // `unwrapExpression` looks through `craftPrivate(...)`: test it first.
+      let call: Node | undefined = yielded.getExpression();
+      while (call && Node.isParenthesizedExpression(call)) {
+        call = call.getExpression();
+      }
+      const isPrivate =
+        call !== undefined &&
+        Node.isCallExpression(call) &&
+        call.getExpression().getText() === 'craftPrivate';
+      call = unwrapExpression(call);
+      if (call && Node.isCallExpression(call)) result.push({ call, isPrivate });
+    }
+  }
+  return result;
 }
 
 function returnedObject(
@@ -5456,6 +5485,15 @@ export function collectPrimitiveMethodAliases(
     );
     if (target?.kind !== 'calls') return undefined;
     const property = builder.nodes.get(target.id);
+    // `counter.increment`, where the insertion yields
+    // `craftMethod('increment', …)`: the member resolves to that craftMethod.
+    if (
+      property?.kind === 'primitive' &&
+      property.details?.['primitive'] === 'craftMethod' &&
+      typeof property.details?.['name'] === 'string'
+    ) {
+      return { propertyId: target.id, method: property.details['name'] };
+    }
     const method = property?.details?.['member'];
     return property?.kind === 'property' &&
       property.details?.['exposedMethod'] === true &&

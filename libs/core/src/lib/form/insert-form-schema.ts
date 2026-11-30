@@ -17,6 +17,10 @@ import type {
   CraftFieldSchemaErrorEntry,
   CraftFieldSchemaErrorSource,
 } from './craft-field';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+} from '../insertion-expose-record';
 
 export type FormSchemaInsertionOutputs = {
   hasSchema: Signal<true>;
@@ -82,12 +86,13 @@ export function insertFormSchema<Schema extends CraftSchema>(
 ): InsertionsFormFactory<
   SchemaInput<Schema>,
   unknown,
-  FormSchemaInsertionOutputs,
-  {}
+  {},
+  {},
+  ExposeRequestsOf<FormSchemaInsertionOutputs>
 > {
-  return (
+  return function* insertFormSchemaInsertion(
     context: InsertionFormFactoryContext<SchemaInput<Schema>, {}, unknown>,
-  ) => {
+  ) {
     const stateValue = craftLinkedSignal({
       source: () => rawReactiveValue(context.state)(),
       computation: (value) => value,
@@ -99,12 +104,12 @@ export function insertFormSchema<Schema extends CraftSchema>(
 
     context.field.ɵregisterSchemaErrorSource(errors);
 
-    return {
+    yield* ɵexposeInsertionRecord<FormSchemaInsertionOutputs>({
       hasSchema: computed(() => true as const),
       hasSchemaExceptions: computed(() => errors().length > 0),
       schemaExceptions: computed(() =>
         errors().map((entry) => entry.error as SchemaValidationException),
       ),
-    };
+    });
   };
 }

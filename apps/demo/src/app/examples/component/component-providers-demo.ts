@@ -15,6 +15,7 @@ import {
   craftService,
   state,
   type CraftServiceInput,
+  craftMethod,
 } from '@craft-ts/core';
 import { componentUi, projectionDemo } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -30,9 +31,9 @@ const { ComponentProfileContext, provideComponentProfileContext } =
       yield* craftComputed('profileId', function* () {
         return yield* inputs.$provided.profileId();
       });
-      yield* state('clicks', 0, ({ update }) => ({
-        increment: () => update((count) => count + 1),
-      }));
+      yield* state('clicks', 0, function* ({ update }) {
+        yield* craftMethod('increment', () => update((count) => count + 1));
+      });
     },
   );
 
@@ -79,13 +80,13 @@ const { ComponentProvidersDemoView, provideComponentProvidersDemoView } =
   craftService(
     { name: 'ComponentProvidersDemoView', providedIn: 'toProvide' },
     function* () {
-      yield* state('firstProfileId', 'ada', ({ update }) => ({
-        change: () => update((id) => (id === 'ada' ? 'grace' : 'ada')),
-      }));
-      yield* state('secondProfileId', 'katherine', ({ update }) => ({
-        change: () =>
-          update((id) => (id === 'katherine' ? 'margaret' : 'katherine')),
-      }));
+      yield* state('firstProfileId', 'ada', function* ({ update }) {
+        yield* craftMethod('change', () => update((id) => (id === 'ada' ? 'grace' : 'ada')));
+      });
+      yield* state('secondProfileId', 'katherine', function* ({ update }) {
+        yield* craftMethod('change', () =>
+          update((id) => (id === 'katherine' ? 'margaret' : 'katherine')));
+      });
     },
   );
 

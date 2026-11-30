@@ -1,4 +1,4 @@
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 
 /** Every rule at once: the filter's resting state. */
 export const ALL_BYPASS_RULES = '*all*';
@@ -14,7 +14,9 @@ export const { BypassRuleFilter } = craftService(
     yield* state(
       'bypassRule',
       ALL_BYPASS_RULES,
-      ({ set }) => ({ choose: (rule: string) => set(rule) }),
+      function* ({ set }) {
+        yield* craftMethod('choose', (rule: string) => set(rule));
+      },
     );
   },
 );

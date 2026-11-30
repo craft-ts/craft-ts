@@ -65,10 +65,12 @@ In a Craft component there is no `this`: declare the method with
 
 ```typescript
 import { button, craftComponent, div, p } from '@craft-ts/component';
-import { Console, craftMethod, state } from '@craft-ts/core';
+import { Console, craftMethod, state, craftExpose } from '@craft-ts/core';
 
 export const Counter = craftComponent('Counter', {}, function* () {
-  const counter = yield* state('counter', 0, ({ update }) => ({ update }));
+  const counter = yield* state('counter', 0, function* ({ update }) {
+    yield* craftExpose('update', update);
+  });
 
   const increment = yield* craftMethod('increment', function* (step = 1) {
     yield* Console.log('increment is called');

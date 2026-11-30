@@ -28,6 +28,7 @@ import {
   state,
   craftUse,
   craftPrivate,
+  craftExpose,
 } from '@craft-ts/core';
 import { CurrentUser, requireAdmin } from '../shared/authenticated-user';
 import { getAuthenticatedUsers } from '../users/authenticated-list.fn-client';
@@ -43,11 +44,10 @@ export const { ServerFunctionDemoView, provideServerFunctionDemoView } =
       const searchInput = yield* state(
         'searchInputClientServerFunctionDemo',
         '',
-        ({ set }) => {
+        function* ({ set }) {
           writeSearchInput = function* (value: string) {
             return yield* set(value);
           };
-          return {};
         },
       );
       yield* craftMethod(
@@ -87,7 +87,7 @@ export const { ServerFunctionDemoView, provideServerFunctionDemoView } =
             return yield* getAuthenticatedUsers({ filter: params });
           },
         },
-        ({ resource, exceptions }) => {
+        function* ({ resource, exceptions }) {
           const hasUsers = craftUse(
             craftComputed('hasUsersClientServerFunctionDemo', () =>
               resource.hasValue(),
@@ -114,71 +114,48 @@ export const { ServerFunctionDemoView, provideServerFunctionDemoView } =
               return `404 · ${String(message ?? 'No matching users.')}`;
             }),
           );
-          return {
-            accessDenied: craftUse(
-              craftComputed('accessDenied', function* () {
-                return (yield* currentUser())?.role === 'member';
-              }),
-            ),
-            hasUsers,
-            notFound,
-            notFoundMessage,
-            isEmpty: craftUse(
-              craftComputed('isEmptyClientServerFunctionDemo', function* () {
-                const currentStatus = yield* resource.status();
-                return (
-                  (yield* currentUser())?.role !== 'member' &&
-                  !(yield* notFound()) &&
-                  currentStatus !== 'loading' &&
-                  currentStatus !== 'reloading' &&
-                  !resource.hasValue()
-                );
-              }),
-            ),
-            requestTitle: craftUse(
-              craftComputed(
-                'requestTitleClientServerFunctionDemo',
-                function* () {
-                  const currentStatus = yield* resource.status();
-                  if ((yield* currentUser())?.role === 'member') {
-                    return 'Client-side access denied';
-                  }
-                  if (yield* notFound()) return 'Server returned 404';
-                  return currentStatus === 'loading' ||
-                    currentStatus === 'reloading'
-                    ? 'Calling demo.users.authenticated-list…'
-                    : 'Server function ready';
-                },
-              ),
-            ),
-            requestDetail: craftUse(
-              craftComputed(
-                'requestDetailClientServerFunctionDemo',
-                function* () {
-                  const currentStatus = yield* resource.status();
-                  if ((yield* currentUser())?.role === 'member') {
-                    return `Role “${(yield* currentUser())?.role ?? '…'}” · no request sent`;
-                  }
-                  if (yield* notFound()) {
-                    return 'No matching users were found on the server';
-                  }
-                  return currentStatus === 'loading' ||
-                    currentStatus === 'reloading'
-                    ? 'POST /__server-functions · Effect is running'
-                    : `Status: ${currentStatus}`;
-                },
-              ),
-            ),
-            resultCount: craftUse(
-              craftComputed(
-                'resultCountClientServerFunctionDemo',
-                function* () {
-                  const value = yield* resource.value();
-                  return Array.isArray(value) ? value.length.toString() : '—';
-                },
-              ),
-            ),
-          };
+          yield* craftComputed('accessDenied', function* () {
+            return (yield* currentUser())?.role === 'member';
+          });
+          yield* craftExpose('hasUsers', hasUsers);
+          yield* craftExpose('notFound', notFound);
+          yield* craftExpose('notFoundMessage', notFoundMessage);
+          yield* craftComputed('isEmpty', function* () {
+            const currentStatus = yield* resource.status();
+            return (
+              (yield* currentUser())?.role !== 'member' &&
+              !(yield* notFound()) &&
+              currentStatus !== 'loading' &&
+              currentStatus !== 'reloading' &&
+              !resource.hasValue()
+            );
+          });
+          yield* craftComputed('requestTitle', function* () {
+            const currentStatus = yield* resource.status();
+            if ((yield* currentUser())?.role === 'member') {
+              return 'Client-side access denied';
+            }
+            if (yield* notFound()) return 'Server returned 404';
+            return currentStatus === 'loading' || currentStatus === 'reloading'
+              ? 'Calling demo.users.authenticated-list…'
+              : 'Server function ready';
+          });
+          yield* craftComputed('requestDetail', function* () {
+            const currentStatus = yield* resource.status();
+            if ((yield* currentUser())?.role === 'member') {
+              return `Role “${(yield* currentUser())?.role ?? '…'}” · no request sent`;
+            }
+            if (yield* notFound()) {
+              return 'No matching users were found on the server';
+            }
+            return currentStatus === 'loading' || currentStatus === 'reloading'
+              ? 'POST /__server-functions · Effect is running'
+              : `Status: ${currentStatus}`;
+          });
+          yield* craftComputed('resultCount', function* () {
+            const value = yield* resource.value();
+            return Array.isArray(value) ? value.length.toString() : '—';
+          });
         },
       );
       yield* usersQuery.call(''); // trigger first call

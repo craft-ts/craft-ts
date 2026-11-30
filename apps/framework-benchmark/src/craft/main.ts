@@ -16,6 +16,7 @@ import {
   ɵinject,
   ɵInjector,
   ɵrunInInjectionContext,
+  craftMethod,
 } from '@craft-ts/core';
 import {
   initialModel,
@@ -28,10 +29,11 @@ import {
 const { Bench, provideBench } = craftService(
   { name: 'Bench', providedIn: 'toProvide' },
   function* () {
-    const model = yield* state('model', initialModel, ({ update }) => ({
-      action: (action: string) =>
+    const model = yield* state('model', initialModel, function* ({ update }) {
+      yield* craftMethod('action', (action: string) =>
         update((previous) => reduce(previous, action)),
-    }));
+      );
+    });
     yield* craftComputed('rows', function* () {
       return visibleRows(yield* model());
     });

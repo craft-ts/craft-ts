@@ -1,4 +1,4 @@
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import type { Category, Product } from '../shared/model';
 
 export type AdminTab = 'products' | 'categories' | 'orders';
@@ -80,23 +80,23 @@ export function productFromDraft(draft: ProductDraft, id: string): Product | str
 }
 
 export const { AdminDesk } = craftService({ name: 'adminDesk', providedIn: 'global' }, function* () {
-  yield* state('adminTab', 'products' as AdminTab, ({ set }) => ({
-    select: (tab: AdminTab) => set(tab),
-  }));
-  yield* state('productDraft', undefined as ProductDraft | undefined, ({ set, update }) => ({
-    open: (draft: ProductDraft) => set(draft),
-    close: () => set(undefined),
-    edit: (changes: Partial<ProductDraft>) => update((draft) => draft && { ...draft, ...changes }),
-    addGroup: (categoryId: string) => update((draft) => draft && { ...draft, groups: [...draft.groups, { id: nextGroupId(draft.groups), categoryId, min: '1', max: '1' }] }),
-    editGroup: (groupId: string, changes: Partial<GroupDraft>) => update((draft) => draft && { ...draft, groups: draft.groups.map((group) => group.id === groupId ? { ...group, ...changes } : group) }),
-    removeGroup: (groupId: string) => update((draft) => draft && { ...draft, groups: draft.groups.filter((group) => group.id !== groupId) }),
-  }));
-  yield* state('categoryDraft', undefined as CategoryDraft | undefined, ({ set, update }) => ({
-    open: (draft: CategoryDraft) => set(draft),
-    close: () => set(undefined),
-    edit: (changes: Partial<CategoryDraft>) => update((draft) => draft && { ...draft, ...changes }),
-  }));
-  yield* state('deskNotice', undefined as DeskNotice | undefined, ({ set }) => ({
-    show: (notice: DeskNotice | undefined) => set(notice),
-  }));
+  yield* state('adminTab', 'products' as AdminTab, function* ({ set }) {
+    yield* craftMethod('select', (tab: AdminTab) => set(tab));
+  });
+  yield* state('productDraft', undefined as ProductDraft | undefined, function* ({ set, update }) {
+    yield* craftMethod('open', (draft: ProductDraft) => set(draft));
+    yield* craftMethod('close', () => set(undefined));
+    yield* craftMethod('edit', (changes: Partial<ProductDraft>) => update((draft) => draft && { ...draft, ...changes }));
+    yield* craftMethod('addGroup', (categoryId: string) => update((draft) => draft && { ...draft, groups: [...draft.groups, { id: nextGroupId(draft.groups), categoryId, min: '1', max: '1' }] }));
+    yield* craftMethod('editGroup', (groupId: string, changes: Partial<GroupDraft>) => update((draft) => draft && { ...draft, groups: draft.groups.map((group) => group.id === groupId ? { ...group, ...changes } : group) }));
+    yield* craftMethod('removeGroup', (groupId: string) => update((draft) => draft && { ...draft, groups: draft.groups.filter((group) => group.id !== groupId) }));
+  });
+  yield* state('categoryDraft', undefined as CategoryDraft | undefined, function* ({ set, update }) {
+    yield* craftMethod('open', (draft: CategoryDraft) => set(draft));
+    yield* craftMethod('close', () => set(undefined));
+    yield* craftMethod('edit', (changes: Partial<CategoryDraft>) => update((draft) => draft && { ...draft, ...changes }));
+  });
+  yield* state('deskNotice', undefined as DeskNotice | undefined, function* ({ set }) {
+    yield* craftMethod('show', (notice: DeskNotice | undefined) => set(notice));
+  });
 });

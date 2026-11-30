@@ -1,4 +1,8 @@
 const {
+  insertionExposures,
+  isInsertionExposure,
+} = require('./craft-insertion-utils.cjs');
+const {
   isStringLiteral,
   stringValue,
   unwrap,
@@ -75,7 +79,7 @@ module.exports = {
       existingPrimitiveMember:
         'This craftExpose republishes "{{service}}.{{property}}", which is already part of the service API. Remove craftExpose and use the nested path directly.',
       insidePrimitive:
-        'Inside {{primitive}}, do not use craftExpose. Yield the value from the craftService body and expose it there.',
+        "Inside {{primitive}}, craftExpose only belongs at the top level of an insertion (yield* craftExpose('name', value)). Elsewhere, yield the value from the craftService body and expose it there.",
     },
   },
   create(context) {
@@ -84,7 +88,11 @@ module.exports = {
     return {
       CallExpression(node) {
         if (!isCraftExpose(node) || node.arguments.length < 2) return;
-        const enclosingPrimitive = findEnclosingPrimitive(node);
+        // `yield* craftExpose('name', value)` at the top level of an insertion
+        // is how an insertion exposes a value that is not a named primitive.
+        const enclosingPrimitive = isInsertionExposure(node)
+          ? undefined
+          : findEnclosingPrimitive(node);
         if (enclosingPrimitive) {
           context.report({
             node,
@@ -219,7 +227,7 @@ function findExistingPrimitiveMember(
   const primitive = primitiveCall(yieldedCall(variable.init));
   if (
     !primitive ||
-    !primitiveReturnsMember(primitive.primitive, variable.init, property)
+    !insertionExposesMember(primitive.primitive, variable.init, property)
   ) {
     return undefined;
   }
@@ -252,39 +260,16 @@ function isPrivateYield(node) {
   );
 }
 
-function primitiveReturnsMember(expectedPrimitive, init, propertyName) {
+/** `true` when the primitive's insertion yields a named primitive `propertyName`. */
+function insertionExposesMember(expectedPrimitive, init, propertyName) {
   const call = yieldedCall(init);
   if (calleeName(call) !== expectedPrimitive) return false;
-  const callback = unwrap(call.arguments?.[2]);
-  if (
-    callback?.type !== 'ArrowFunctionExpression' &&
-    callback?.type !== 'FunctionExpression'
-  ) {
-    return false;
-  }
+  const insertion = unwrap(call.arguments?.[2]);
+  if (insertion?.type !== 'FunctionExpression') return false;
 
-  const body = unwrap(callback.body);
-  let returned = body;
-  if (body?.type === 'BlockStatement') {
-    const returns = body.body.filter(
-      (statement) => statement.type === 'ReturnStatement',
-    );
-    if (returns.length !== 1) return false;
-    returned = unwrap(returns[0].argument);
-  }
-  if (returned?.type !== 'ObjectExpression') return false;
-
-  return returned.properties.some((candidate) => {
-    if (candidate.type !== 'Property') return false;
-    if (!candidate.computed && candidate.key.type === 'Identifier') {
-      return candidate.key.name === propertyName;
-    }
-    return (
-      candidate.key.type === 'Literal' &&
-      typeof candidate.key.value === 'string' &&
-      candidate.key.value === propertyName
-    );
-  });
+  return insertionExposures(insertion).some(
+    (exposure) => exposure.name === propertyName,
+  );
 }
 
 function findEnclosingPrimitive(node) {

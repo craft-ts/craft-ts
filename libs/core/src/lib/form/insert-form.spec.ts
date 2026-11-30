@@ -19,6 +19,8 @@ import {
 import { craftUse } from '../craft-use';
 import type { YieldableReactiveValue } from '../reactive-read';
 import { setupCraftServiceTest } from '../setup-craft-service-test';
+import { craftExpose } from '../craft-primitive-gen';
+import { craftMethod } from '../craft-method';
 
 type LoginData = {
   name: string;
@@ -32,12 +34,10 @@ describe('insertForm', () => {
         state(
           'loginForm',
           { name: '1', password: '' } satisfies LoginData,
-          insertForm(({ field, formIdentifier }) => {
+          insertForm(function* ({ field, formIdentifier }) {
             expect(field).toBeDefined();
             expectTypeOf(formIdentifier).toEqualTypeOf<unknown>();
-            return {
-              someInsertion: signal('test').asReadonly(),
-            };
+            yield* craftExpose('someInsertion', signal('test').asReadonly());
           }),
         ),
       );
@@ -56,13 +56,14 @@ describe('insertForm', () => {
           'loginForm',
           { name: 'romain', password: 'secret' },
           insertForm(
-            ({ field }) => ({
-              getName: () => field.name.value(),
-            }),
-            ({ insertions }) => ({
-              upperName: () =>
+            function* ({ field }) {
+              yield* craftMethod('getName', () => field.name.value());
+            },
+            function* ({ insertions }) {
+              yield* craftMethod('upperName', () =>
                 craftUse(insertions.getName()).toString().toUpperCase(),
-            }),
+              );
+            },
           ),
         ),
       );
@@ -81,9 +82,9 @@ describe('insertForm', () => {
             { id: 'a', name: 'Alpha' },
             { id: 'b', name: 'Beta' },
           ],
-          insertForm({ identifier: ({ item }) => item.id }, () => ({
-            kind: 'parallel-test' as const,
-          })),
+          insertForm({ identifier: ({ item }) => item.id }, function* () {
+            yield* craftExpose('kind', 'parallel-test' as const);
+          }),
         ),
       );
 
@@ -146,7 +147,7 @@ describe('insertForm', () => {
         state(
           'usersForm',
           items,
-          insertForm({ identifier: ({ item }) => item.id }, ({ field }) => {
+          insertForm({ identifier: ({ item }) => item.id }, function* ({ field }) {
             const linked = craftLinkedSignal({
               source: () => {
                 items();
@@ -156,7 +157,6 @@ describe('insertForm', () => {
               injector: inject(Injector),
             });
             linked();
-            return {};
           }),
         ),
       ),
@@ -188,7 +188,7 @@ describe('insertForm', () => {
         state(
           'usersForm',
           items,
-          insertForm({ identifier: ({ item }) => item.id }, ({ field }) => {
+          insertForm({ identifier: ({ item }) => item.id }, function* ({ field }) {
             const linked = craftLinkedSignal({
               source: () => {
                 items();
@@ -198,7 +198,6 @@ describe('insertForm', () => {
               injector: inject(Injector),
             });
             linked();
-            return {};
           }),
         ),
       ),
@@ -240,10 +239,10 @@ describe('insertForm', () => {
         state(
           'userForm',
           { name: 'a' },
-          insertForm(({ hasAttemptedSubmit, submitting }) => ({
-            attempted: hasAttemptedSubmit,
-            isSubmitting: submitting,
-          })),
+          insertForm(function* ({ hasAttemptedSubmit, submitting }) {
+            yield* craftExpose('attempted', hasAttemptedSubmit);
+            yield* craftExpose('isSubmitting', submitting);
+          }),
         ),
       );
 
@@ -309,7 +308,7 @@ describe('insertForm', () => {
         state(
           'loginForm',
           { name: 'romain' },
-          insertForm(({ field, setSubmitting, submitting }) => {
+          insertForm(function* ({ field, setSubmitting, submitting }) {
             expectTypeOf<typeof setSubmitting>().toEqualTypeOf<
               (submitting: boolean) => void
             >();
@@ -319,7 +318,6 @@ describe('insertForm', () => {
             setSubmitting(false);
             observedSubmitting.push(submitting());
             expect(field.value().name).toBe('romain');
-            return {};
           }),
         ),
       );
@@ -333,10 +331,10 @@ describe('insertForm', () => {
         state(
           'loginForm',
           { name: 'romain', password: 'secret' },
-          insertForm(({ setSubmitting, setAttemptedSubmit }) => ({
-            setSubmitting,
-            setAttemptedSubmit,
-          })),
+          insertForm(function* ({ setSubmitting, setAttemptedSubmit }) {
+            yield* craftExpose('setSubmitting', setSubmitting);
+            yield* craftExpose('setAttemptedSubmit', setAttemptedSubmit);
+          }),
         ),
       );
 
@@ -367,7 +365,9 @@ describe('insertForm', () => {
         state(
           'loginForm',
           { name: 'romain', password: 'secret' },
-          insertForm(({ setAttemptedSubmit }) => ({ setAttemptedSubmit })),
+          insertForm(function* ({ setAttemptedSubmit }) {
+            yield* craftExpose('setAttemptedSubmit', setAttemptedSubmit);
+          }),
         ),
       );
 
@@ -393,10 +393,10 @@ describe('insertForm', () => {
           ],
           insertForm(
             { identifier: ({ item: { id } }) => id },
-            ({ setSubmitting, submitting }) => ({
-              setSubmitting,
-              submitting,
-            }),
+            function* ({ setSubmitting, submitting }) {
+              yield* craftExpose('setSubmitting', setSubmitting);
+              yield* craftExpose('submitting', submitting);
+            },
           ),
         ),
       );
@@ -454,15 +454,27 @@ describe('insertForm', () => {
         state(
           'loginForm',
           { name: 'romain', password: 'secret' },
-          insertForm(() => ({
-            hasSubmitExceptions: computed(() => submitExceptions().length > 0),
-            submitExceptions: submitExceptions.asReadonly(),
-            hasValidationExceptions: computed(
-              () => validationExceptions().length > 0,
-            ),
-            validationExceptions: validationExceptions.asReadonly(),
-            clearSubmitExceptions: () => submitExceptions.set([]),
-          })),
+          insertForm(function* () {
+            yield* craftExpose(
+              'hasSubmitExceptions',
+              computed(() => submitExceptions().length > 0),
+            );
+            yield* craftExpose(
+              'submitExceptions',
+              submitExceptions.asReadonly(),
+            );
+            yield* craftExpose(
+              'hasValidationExceptions',
+              computed(() => validationExceptions().length > 0),
+            );
+            yield* craftExpose(
+              'validationExceptions',
+              validationExceptions.asReadonly(),
+            );
+            yield* craftMethod('clearSubmitExceptions', () =>
+              submitExceptions.set([]),
+            );
+          }),
         ),
       );
 

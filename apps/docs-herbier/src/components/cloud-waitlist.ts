@@ -15,7 +15,7 @@ import {
   span,
   textarea,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { buttonUi, fieldUi } from '@craft-ts/ui/style';
 import { CLOUD_WAITLIST_ENDPOINT } from '../cloud.ts';
 import { cloudWaitlistUi } from './cloud.style.ts';
@@ -61,8 +61,8 @@ const { CloudWaitlistView, provideCloudWaitlistView } = craftService(
     const submission = yield* state(
       'submission',
       { status: 'idle' } as { readonly status: Status },
-      ({ update }) => ({
-        send: (data: FormData) => {
+      function* ({ update }) {
+        yield* craftMethod('send', (data: FormData) => {
           if (!CLOUD_WAITLIST_ENDPOINT) {
             update(() => ({ status: 'closed' }));
             return;
@@ -77,8 +77,8 @@ const { CloudWaitlistView, provideCloudWaitlistView } = craftService(
               update(() => ({ status: response.ok ? 'sent' : 'failed' })),
             )
             .catch(() => update(() => ({ status: 'failed' })));
-        },
-      }),
+        });
+      },
     );
     yield* craftExpose('send', submission.send);
   },

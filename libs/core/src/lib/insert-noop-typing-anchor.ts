@@ -9,14 +9,14 @@ import type { InsertionStateFactoryContext } from './query.core';
  * `insertSelectFormTree('name', insertNoopTypingAnchor, insertFormAttributes(...))`
  *
  * It is NOT needed with `insertSelect`: use
- * `insertSelect('grid', (gridContext) => craftPipe(gridContext, ...))`,
+ * `insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`,
  * which preserves nested contextual typing by itself.
  */
-export function insertNoopTypingAnchor<
+export function* insertNoopTypingAnchor<
   StateType,
   PreviousInsertionsOutputs = {},
 >(
   _context: InsertionStateFactoryContext<StateType, PreviousInsertionsOutputs>,
-): {} {
-  return {};
+): Generator<never, void, unknown> {
+  // Nothing to expose: the anchor only pins the contextual type.
 }

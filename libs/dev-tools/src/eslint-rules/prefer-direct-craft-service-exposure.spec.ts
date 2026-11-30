@@ -51,9 +51,9 @@ describe('prefer-direct-craft-service-exposure', () => {
   it('reports a member already returned by a public primitive', async () => {
     const result = await lintFixture(`
       function* service() {
-        const searchInput = yield* state('searchInput', '', ({ set }) => ({
-          setSearchInput: (value: string) => set(value),
-        }));
+        const searchInput = yield* state('searchInput', '', function* ({ set }) {
+          yield* craftMethod('setSearchInput', (value: string) => set(value));
+        });
         yield* craftExpose('setSearchInput', searchInput.setSearchInput);
       }
     `);
@@ -66,9 +66,9 @@ describe('prefer-direct-craft-service-exposure', () => {
   it('reports a primitive member re-exposed under a different name', async () => {
     const result = await lintFixture(`
       function* service() {
-        const searchInput = yield* state('searchInput', '', ({ set }) => ({
-          setSearchInput: (value: string) => set(value),
-        }));
+        const searchInput = yield* state('searchInput', '', function* ({ set }) {
+          yield* craftMethod('setSearchInput', (value: string) => set(value));
+        });
         yield* craftExpose('replaceSearchInput', searchInput.setSearchInput);
       }
     `);
@@ -81,13 +81,17 @@ describe('prefer-direct-craft-service-exposure', () => {
   it('allows private and undeclared primitive members', async () => {
     const result = await lintFixture(`
       function* service() {
-        const searchInput = yield* state('searchInput', '', ({ set }) => ({
-          setSearchInput: (value: string) => set(value),
-        }));
+        const searchInput = yield* state('searchInput', '', function* ({ set }) {
+          yield* craftMethod('setSearchInput', (value: string) => set(value));
+        });
+        const hidden = yield* state('hidden', '', function* ({ set }) {
+          yield* craftPrivate(craftMethod('setHidden', (value: string) => set(value)));
+        });
+        yield* craftExpose('setHidden', hidden.setHidden);
         const privateInput = yield* craftPrivate(
-          state('privateInput', '', ({ set }) => ({
-            setPrivateInput: (value: string) => set(value),
-          })),
+          state('privateInput', '', function* ({ set }) {
+            yield* craftMethod('setPrivateInput', (value: string) => set(value));
+          }),
         );
         yield* craftExpose('unknown', searchInput.unknown);
         yield* craftExpose('setPrivateInput', privateInput.setPrivateInput);
@@ -109,7 +113,28 @@ describe('prefer-direct-craft-service-exposure', () => {
     `);
 
     expect(result.messages).toEqual([
-      'Inside asyncProcess, do not use craftExpose. Yield the value from the craftService body and expose it there.',
+      "Inside asyncProcess, craftExpose only belongs at the top level of an insertion (yield* craftExpose('name', value)). Elsewhere, yield the value from the craftService body and expose it there.",
+    ]);
+  });
+
+  it('allows craftExpose at the top level of an insertion, not nested in it', async () => {
+    const result = await lintFixture(`
+      function* service() {
+        yield* state('counter', 0, function* ({ set }) {
+          yield* craftExpose('label', 'counter');
+          yield* craftMethod('reset', function* () {
+            yield* craftExpose('nested', 1);
+            set(0);
+          });
+        });
+        yield* state('piped', 0, insertStatePipe(function* () {
+          yield* craftExpose('unit', 'items');
+        }));
+      }
+    `);
+
+    expect(result.messages).toEqual([
+      "Inside state, craftExpose only belongs at the top level of an insertion (yield* craftExpose('name', value)). Elsewhere, yield the value from the craftService body and expose it there.",
     ]);
   });
 

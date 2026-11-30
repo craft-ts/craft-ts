@@ -15,7 +15,7 @@ import {
   headingSection,
 } from '@craft-ts/component';
 import { craftComponent } from '@craft-ts/component';
-import { craftService, state, craftExpose, on$, source$ } from '@craft-ts/core';
+import { craftService, state, craftExpose, on$, source$, craftMethod } from '@craft-ts/core';
 
 import { card } from './content-projection-card';
 import { toolbarAction, userBadge } from './content-projection-actions';
@@ -47,27 +47,27 @@ export const { ContentProjectionDemoView, provideContentProjectionDemoView } =
   craftService(
     { name: 'contentProjectionDemoView', providedIn: 'toProvide' },
     function* () {
-      yield* state('showToolbar', true, ({ update }) => ({
-        toggle: () => update((visible) => !visible),
-      }));
+      yield* state('showToolbar', true, function* ({ update }) {
+        yield* craftMethod('toggle', () => update((visible) => !visible));
+      });
       const confirmed$ = yield* source$<void>('confirmed$');
-      yield* state('dialogOpen', false, ({ set }) => ({
-        open: () => set(true),
-        closeFromToolbar: () => set(false),
-        confirmed$,
-        closeOnConfirmation: on$(confirmed$, () => set(false)),
-      }));
+      yield* state('dialogOpen', false, function* ({ set }) {
+        yield* craftMethod('open', () => set(true));
+        yield* craftMethod('closeFromToolbar', () => set(false));
+        yield* craftExpose('confirmed$', confirmed$);
+        yield* on$(confirmed$, () => set(false));
+      });
       yield* state(
         'lastActionLabel',
         'No action triggered yet.',
-        ({ set }) => ({
-          recordSave: () => set('Last action: Save'),
-          recordCancel: () => set('Last action: Cancel'),
-          recordDirect: () => set('Last action: Direct action'),
-          recordOnConfirmation: on$(confirmed$, () =>
+        function* ({ set }) {
+          yield* craftMethod('recordSave', () => set('Last action: Save'));
+          yield* craftMethod('recordCancel', () => set('Last action: Cancel'));
+          yield* craftMethod('recordDirect', () => set('Last action: Direct action'));
+          yield* on$(confirmed$, () =>
             set('Last action: Confirm'),
-          ),
-        }),
+          );
+        },
       );
       const users = [
         { id: 1, name: 'Ada Lovelace', role: 'Algorithm pioneer' },

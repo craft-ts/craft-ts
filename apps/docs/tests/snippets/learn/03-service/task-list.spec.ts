@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { setupCraftServiceTestingByRegister } from '@craft-ts/core';
+import {
+  setupCraftServiceTestingByRegister,
+  craftMethod,
+} from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
 
@@ -20,19 +23,19 @@ import { craftComputed, craftService, craftUse, state } from '@craft-ts/core';
 export const { TaskList, provideTaskList } = craftService(
   { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
-    yield* state('tasks', [] as Task[], ({ state, update }) => ({
-      add: (title: string) =>
+    yield* state('tasks', [] as Task[], function* ({ state, update }) {
+      yield* craftMethod('add', (title: string) =>
         update((current) => [...current, newTask(current, title)]),
-      toggle: (id: number) =>
+      );
+      yield* craftMethod('toggle', (id: number) =>
         update((current) =>
           current.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
         ),
-      remaining: craftUse(
-        craftComputed('remaining', function* () {
-          return (yield* state()).filter((t) => !t.done).length;
-        }),
-      ),
-    }));
+      );
+      yield* craftComputed('remaining', function* () {
+        return (yield* state()).filter((t) => !t.done).length;
+      });
+    });
   },
 );
 // #endregion task-list

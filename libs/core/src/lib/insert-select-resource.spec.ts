@@ -17,7 +17,8 @@ import { insertQueryPipe } from './insert-typed-pipes';
 import { mutation } from './mutation';
 import { injectPrimitiveMethodRuntimeContext } from './primitive-method-runtime-context';
 import { query } from './query';
-import type { YieldableInvocation } from './yieldable';
+import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 
 type User = {
   id: string;
@@ -25,29 +26,6 @@ type User = {
   profile: {
     displayName: string;
   };
-};
-
-type ProfileInsertions = {
-  displayNameSignal: Signal<string>;
-  rename: (
-    displayName: string,
-  ) => YieldableInvocation<never, User['profile']>;
-};
-
-type UserInsertions = {
-  rename: (name: string) => YieldableInvocation<never, User>;
-  currentName: Signal<string>;
-};
-
-type UserRuntimeInsertions = UserInsertions & {
-  kind: () => string | undefined;
-};
-
-type ProfileRuntimeInsertions = {
-  rename: (
-    displayName: string,
-  ) => YieldableInvocation<never, User['profile']>;
-  kind: () => string | undefined;
 };
 
 describe('insertSelectResource types', () => {
@@ -70,18 +48,22 @@ describe('insertSelectResource types', () => {
                 },
               ] satisfies User[],
           },
-          insertSelectResource('user', (userContext) =>
-            craftPipe(
+          insertSelectResource('user', function* (userContext) {
+            yield* craftPipe(
               userContext,
-              ({ state }) => ({
-                label: computed(() => craftUse(state()).name),
-              }),
-              insertSelect('profile', ({ update }) => ({
-                rename: (displayName: string) =>
+              function* ({ state }) {
+                yield* craftExpose(
+                  'label',
+                  computed(() => craftUse(state()).name),
+                );
+              },
+              insertSelect('profile', function* ({ update }) {
+                yield* craftMethod('rename', (displayName: string) =>
                   update((profile) => ({ ...profile, displayName })),
-              })),
-            ),
-          ),
+                );
+              }),
+            );
+          }),
         ),
       );
 
@@ -101,16 +83,19 @@ describe('insertSelectResource types', () => {
           'saveUser',
           {
             method: (user: User) => user,
-            loader: async ({ params }) => params,
+            // Typed so the resource state is known before the insertion is
+            // checked: insertSelectResource infers it from the primitive.
+            loader: async ({ params }: { params: User }) => params,
           },
-          insertSelectResource<User, 'profile', ProfileInsertions>(
-            'profile',
-            ({ state, update }) => ({
-              displayNameSignal: computed(() => craftUse(state()).displayName),
-              rename: (displayName: string) =>
-                update((profile) => ({ ...profile, displayName })),
-            }),
-          ),
+          insertSelectResource('profile', function* ({ state, update }) {
+            yield* craftExpose(
+              'displayNameSignal',
+              computed(() => craftUse(state()).displayName),
+            );
+            yield* craftMethod('rename', (displayName: string) =>
+              update((profile) => ({ ...profile, displayName })),
+            );
+          }),
         ),
       );
 
@@ -129,15 +114,19 @@ describe('insertSelectResource types', () => {
           'processUsers',
           {
             method: (users: User[]) => users,
-            loader: async ({ params }) => params,
+            // Typed so the resource state is known before the insertion is
+            // checked: insertSelectResource infers it from the primitive.
+            loader: async ({ params }: { params: User[] }) => params,
           },
-          insertSelectResource<User[], 'user', UserInsertions>(
-            'user',
-            ({ state, update }) => ({
-              rename: (name: string) => update((user) => ({ ...user, name })),
-              currentName: computed(() => craftUse(state()).name),
-            }),
-          ),
+          insertSelectResource('user', function* ({ state, update }) {
+            yield* craftMethod('rename', (name: string) =>
+              update((user) => ({ ...user, name })),
+            );
+            yield* craftExpose(
+              'currentName',
+              computed(() => craftUse(state()).name),
+            );
+          }),
         ),
       );
 
@@ -169,8 +158,8 @@ describe('insertSelectResource types', () => {
               ] satisfies User[],
           },
           insertQueryPipe(
-            ({ set }) => ({
-              initialize: () =>
+            function* ({ set }) {
+              yield* craftMethod('initialize', () =>
                 set([
                   {
                     id: '1',
@@ -178,15 +167,21 @@ describe('insertSelectResource types', () => {
                     profile: { displayName: 'Ada Lovelace' },
                   },
                 ]),
+              );
+            },
+            insertSelectResource('user', function* ({ update }) {
+              yield* craftMethod('rename', (name: string) =>
+                update((user) => ({ ...user, name })),
+              );
+              yield* craftExpose(
+                'currentName',
+                computed(() => 'unused'),
+              );
+              yield* craftMethod(
+                'kind',
+                () => injectPrimitiveMethodRuntimeContext()?.kind,
+              );
             }),
-            insertSelectResource<User[], 'user', UserRuntimeInsertions>(
-              'user',
-              ({ update }) => ({
-                rename: (name: string) => update((user) => ({ ...user, name })),
-                currentName: computed(() => 'unused'),
-                kind: () => injectPrimitiveMethodRuntimeContext()?.kind,
-              }),
-            ),
           ),
         ),
       );
@@ -216,16 +211,19 @@ describe('insertSelectResource types', () => {
           'runtimeSaveUser',
           {
             method: (user: User) => user,
-            loader: async ({ params }) => params,
+            // Typed so the resource state is known before the insertion is
+            // checked: insertSelectResource infers it from the primitive.
+            loader: async ({ params }: { params: User }) => params,
           },
-          insertSelectResource<User, 'profile', ProfileRuntimeInsertions>(
-            'profile',
-            ({ update }) => ({
-              rename: (displayName: string) =>
-                update((profile) => ({ ...profile, displayName })),
-              kind: () => injectPrimitiveMethodRuntimeContext()?.kind,
-            }),
-          ),
+          insertSelectResource('profile', function* ({ update }) {
+            yield* craftMethod('rename', (displayName: string) =>
+              update((profile) => ({ ...profile, displayName })),
+            );
+            yield* craftMethod(
+              'kind',
+              () => injectPrimitiveMethodRuntimeContext()?.kind,
+            );
+          }),
         ),
       );
 
@@ -254,16 +252,23 @@ describe('insertSelectResource types', () => {
           'runtimeProcessUsers',
           {
             method: (users: User[]) => users,
-            loader: async ({ params }) => params,
+            // Typed so the resource state is known before the insertion is
+            // checked: insertSelectResource infers it from the primitive.
+            loader: async ({ params }: { params: User[] }) => params,
           },
-          insertSelectResource<User[], 'user', UserRuntimeInsertions>(
-            'user',
-            ({ update }) => ({
-              rename: (name: string) => update((user) => ({ ...user, name })),
-              currentName: computed(() => 'unused'),
-              kind: () => injectPrimitiveMethodRuntimeContext()?.kind,
-            }),
-          ),
+          insertSelectResource('user', function* ({ update }) {
+            yield* craftMethod('rename', (name: string) =>
+              update((user) => ({ ...user, name })),
+            );
+            yield* craftExpose(
+              'currentName',
+              computed(() => 'unused'),
+            );
+            yield* craftMethod(
+              'kind',
+              () => injectPrimitiveMethodRuntimeContext()?.kind,
+            );
+          }),
         ),
       );
 
@@ -299,9 +304,12 @@ describe('insertSelectResource types', () => {
               }),
             },
             // @ts-expect-error insertSelectResource intentionally targets one resource, not resourceById.
-            insertSelectResource('name', ({ state }) => ({
-              upper: computed(() => state().toUpperCase()),
-            })),
+            insertSelectResource('name', function* ({ state }) {
+              yield* craftExpose(
+                'upper',
+                computed(() => craftUse(state()).toUpperCase()),
+              );
+            }),
           ),
         ),
       ).toThrowError(
@@ -321,9 +329,11 @@ describe('resource select aliases', () => {
             params: () => 'users',
             loader: async () => [] as User[],
           },
-          insertQuerySelect('user', ({ update }) => ({
-            rename: (name: string) => update((user) => ({ ...user, name })),
-          })),
+          insertQuerySelect('user', function* ({ update }) {
+            yield* craftMethod('rename', (name: string) =>
+              update((user) => ({ ...user, name })),
+            );
+          }),
         ),
       );
       expectTypeOf<
@@ -335,16 +345,19 @@ describe('resource select aliases', () => {
           'mutationSelectAlias',
           {
             method: (user: User) => user,
-            loader: async ({ params }) => params,
+            // Typed so the resource state is known before the insertion is
+            // checked: insertSelectResource infers it from the primitive.
+            loader: async ({ params }: { params: User }) => params,
           },
-          insertMutationSelect<User, 'profile', ProfileInsertions>(
-            'profile',
-            ({ update }) => ({
-              displayNameSignal: computed(() => 'unused'),
-              rename: (displayName: string) =>
-                update((profile) => ({ ...profile, displayName })),
-            }),
-          ),
+          insertMutationSelect('profile', function* ({ update }) {
+            yield* craftExpose(
+              'displayNameSignal',
+              computed(() => 'unused'),
+            );
+            yield* craftMethod('rename', (displayName: string) =>
+              update((profile) => ({ ...profile, displayName })),
+            );
+          }),
         ),
       );
       expectTypeOf<
@@ -356,15 +369,19 @@ describe('resource select aliases', () => {
           'asyncProcessSelectAlias',
           {
             method: (users: User[]) => users,
-            loader: async ({ params }) => params,
+            // Typed so the resource state is known before the insertion is
+            // checked: insertSelectResource infers it from the primitive.
+            loader: async ({ params }: { params: User[] }) => params,
           },
-          insertAsyncProcessSelect<User[], 'user', UserInsertions>(
-            'user',
-            ({ update }) => ({
-              rename: (name: string) => update((user) => ({ ...user, name })),
-              currentName: computed(() => 'unused'),
-            }),
-          ),
+          insertAsyncProcessSelect('user', function* ({ update }) {
+            yield* craftMethod('rename', (name: string) =>
+              update((user) => ({ ...user, name })),
+            );
+            yield* craftExpose(
+              'currentName',
+              computed(() => 'unused'),
+            );
+          }),
         ),
       );
       expectTypeOf<

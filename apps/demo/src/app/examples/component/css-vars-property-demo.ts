@@ -1,5 +1,5 @@
 import { button, craftComponent, div, heading, p } from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import { CssVarsPageNav } from './css-vars-demo.shared';
 import { AssignedMeter, RegisteredMeter } from './css-vars-property.shared';
 import { cssVarsDemo } from './css-vars.style';
@@ -9,9 +9,11 @@ const { CssVarsPropertyDemoView, provideCssVarsPropertyDemoView } =
   craftService(
     { name: 'cssVarsPropertyDemoView', providedIn: 'toProvide' },
     function* () {
-      yield* state('meterValue', 78, ({ update }) => ({
-        nudge: () => update((current) => (current >= 100 ? 10 : current + 10)),
-      }));
+      yield* state('meterValue', 78, function* ({ update }) {
+        yield* craftMethod('nudge', () =>
+          update((current) => (current >= 100 ? 10 : current + 10)),
+        );
+      });
     },
   );
 

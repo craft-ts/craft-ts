@@ -6,6 +6,7 @@ import {
   craftUse,
   query,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { isRecord } from '../util/replay-model';
 
@@ -86,26 +87,31 @@ export const { ResumeThread } = craftService(
           }));
         },
       },
-      () => ({}),
+      function* () {
+        // Exposes nothing: only selects the overload that types `value`.
+      },
     );
 
     const watcher = yield* state(
       'watcher',
       { lookup: undefined as ResumeThreadLookup | undefined, run: 0 },
-      ({ update }) => ({
-        startForSession: (sessionId: string) =>
+      function* ({ update }) {
+        yield* craftMethod('startForSession', (sessionId: string) =>
           update((current) => ({
             lookup: { sessionId },
             run: current.run + 1,
           })),
-        startForRequest: (requestId: string) =>
+        );
+        yield* craftMethod('startForRequest', (requestId: string) =>
           update((current) => ({
             lookup: { requestId },
             run: current.run + 1,
           })),
-        stop: () =>
+        );
+        yield* craftMethod('stop', () =>
           update((current) => ({ lookup: undefined, run: current.run + 1 })),
-      }),
+        );
+      },
     );
     const watcherValue = watcher;
 

@@ -29,7 +29,7 @@ the dependency snapshot.
 ## The rule
 
 > Every named entity yields what it does not own. A factory, a `craftComputed`,
-> a `craftMethod`, a generator insertion member — each one records **its**
+> a `craftMethod`, an insertion — each one records **its**
 > dependencies with `yield*`.
 
 Owning means: the primitive internals handed to **this** insertion
@@ -37,12 +37,12 @@ Owning means: the primitive internals handed to **this** insertion
 service, a sibling method, an input, a nested resource reader — is yielded.
 
 ```typescript
-const counter = yield* state('counter', 0, ({ state, update }) => ({
-  increment: () => update((value) => value + 1),
-  doubled: craftUse(craftComputed('doubled', function* () {
+const counter = yield* state('counter', 0, function* ({ state, update }) {
+  yield* craftMethod('increment', () => update((value) => value + 1));
+  yield* craftComputed('doubled', function* () {
     return (yield* state()) * 2;
-  })),
-}));
+  });
+});
 
 const stats = craftUse(craftComputed('stats', function* () {
   return (yield* counter()) + (yield* counter.doubled());

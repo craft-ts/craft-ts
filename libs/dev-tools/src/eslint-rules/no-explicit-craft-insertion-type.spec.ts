@@ -13,15 +13,15 @@ describe('no-explicit-craft-insertion-type', () => {
 
       type View = { readonly value: string };
       insertQueryPipe(
-        ({ resource }: { resource: unknown }): View => ({
-          value: String(resource),
-        }),
+        function* ({ resource }: { resource: unknown }): Generator<View, void, unknown> {
+          yield* craftExpose('value', String(resource));
+        },
       );
     `);
 
     expect(messages).toEqual([
       'Do not annotate an insertion callback parameter explicitly: the Craft insertion pipe provides its context and must be allowed to infer it.',
-      'Do not annotate an insertion callback return type explicitly: Craft must infer the derived output so the primitive keeps its complete type.',
+      'Do not annotate an insertion callback return type explicitly: Craft must infer what the insertion yields so the primitive keeps its complete type.',
     ]);
   });
 
@@ -30,7 +30,9 @@ describe('no-explicit-craft-insertion-type', () => {
       import { insertStatePipe } from '@craft-ts/core';
 
       const format = (value: string): string => value;
-      insertStatePipe(({ state }) => ({ value: state }));
+      insertStatePipe(function* ({ state }) {
+        yield* craftExpose('value', state);
+      });
       unrelated(({ value }: { value: string }): string => value);
     `);
 
@@ -40,11 +42,24 @@ describe('no-explicit-craft-insertion-type', () => {
   it('follows aliased insertion pipe imports', async () => {
     const messages = await lint(`
       import { insertMutationPipe as pipe } from '@craft-ts/core';
-      pipe((context): { value: string } => ({ value: String(context) }));
+      pipe(function* (context): Generator<never, void, unknown> {});
     `);
 
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('return type explicitly');
+  });
+
+  it('checks craftPipe members, not its context', async () => {
+    const messages = await lint(`
+      import { craftPipe, state } from '@craft-ts/core';
+      state('counter', 0, function* (context) {
+        yield* craftPipe(context as never, function* ({ set }: { set: unknown }) {});
+      });
+    `);
+
+    expect(messages).toEqual([
+      'Do not annotate an insertion callback parameter explicitly: the Craft insertion pipe provides its context and must be allowed to infer it.',
+    ]);
   });
 });
 

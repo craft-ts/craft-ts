@@ -20,6 +20,7 @@ import {
   source$,
   state,
   transitionStep,
+  craftMethod,
 } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { editor } from './editor.style';
@@ -45,22 +46,22 @@ export const { TextEditorStateMachineView, provideTextEditorStateMachineView } =
               committedValue: '',
               value: '',
             },
-            insertStatePipe(insertDeepYieldable(), ({ patch }) => ({
-              change: (value: string) =>
+            insertStatePipe(insertDeepYieldable(), function* ({ patch }) {
+              yield* craftMethod('change', (value: string) =>
                 patch(() => ({
                   value,
-                })),
-              commit: on$(commit$, () =>
+                })));
+              yield* on$(commit$, () =>
                 patch((current) => ({
                   committedValue: current.value,
                 })),
-              ),
-              cancel: on$(cancel$, () =>
+              );
+              yield* on$(cancel$, () =>
                 patch((current) => ({
                   value: current.committedValue,
                 })),
-              ),
-            })),
+              );
+            }),
           );
 
           return { edit$, commit$, cancel$, text };
@@ -95,14 +96,12 @@ export const { TextEditorStateMachineView, provideTextEditorStateMachineView } =
         },
 
         function* ({ currentStep }) {
-          return {
-            readingStep: yield* craftComputed('readingStep', function* () {
-              return (yield* currentStep()) === 'reading' ? 'active' : null;
-            }),
-            editingStep: yield* craftComputed('editingStep', function* () {
-              return (yield* currentStep()) === 'editing' ? 'active' : null;
-            }),
-          };
+          yield* craftComputed('readingStep', function* () {
+            return (yield* currentStep()) === 'reading' ? 'active' : null;
+          });
+          yield* craftComputed('editingStep', function* () {
+            return (yield* currentStep()) === 'editing' ? 'active' : null;
+          });
         },
       );
 

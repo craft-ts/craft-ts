@@ -58,21 +58,19 @@ export const { ExceptionQueryParamsView, provideExceptionQueryParamsView } =
           },
         },
         function* ({ exceptions }) {
-          return {
-            hasParseException: yield* craftComputed(
-              'hasParseException',
-              function* () {
-              return (yield* exceptions()).parse.mode !== undefined;
-              },
-            ),
-            parseExceptionMessage: yield* craftComputed(
-              'parseExceptionMessage',
-              function* () {
-              const exception = (yield* exceptions()).parse.mode;
-              return exception ? formatParseException(exception) : '';
-              },
-            ),
-          };
+          yield* craftComputed(
+            'hasParseException',
+            function* () {
+            return (yield* exceptions()).parse.mode !== undefined;
+            },
+          );
+          yield* craftComputed(
+            'parseExceptionMessage',
+            function* () {
+            const exception = (yield* exceptions()).parse.mode;
+            return exception ? formatParseException(exception) : '';
+            },
+          );
         },
       );
       yield* craftMethod('navigate', function* (mode: string) {

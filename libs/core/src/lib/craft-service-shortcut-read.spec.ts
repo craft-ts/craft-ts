@@ -10,10 +10,10 @@ import { mutation } from './mutation';
 const { Store, provideStore } = craftService(
   { name: 'Store', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 1, ({ update, set }) => ({
-      increment: () => update((value) => value + 1),
-      reset: () => set(0),
-    }));
+    yield* state('counter', 1, function* ({ update, set }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('reset', () => set(0));
+    });
     yield* mutation('save', {
       method: (id: string) => id,
       identifier: (id: string) => id,

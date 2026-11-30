@@ -9,6 +9,7 @@ import {
   mutation,
   query,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import {
   addCartLine,
@@ -79,34 +80,33 @@ export const { Cart } = craftService(
       [] as readonly CartLine[],
       function* ({ set, update, state, patch, insertions }) {
         const context = { set, update, state, patch, insertions };
-        const persistence = yield* insertStoragePersister(
+        // A library insertion composes with yield*: its exposures are this
+        // insertion's.
+        yield* insertStoragePersister(
           craftUnique({ storeName: 'atelier', key: 'cart.v1' }),
         )(context);
         const changed = function* () {
           yield* syncServerCart.mutate(yield* context.state());
         };
-        return {
-          ...persistence,
-          add: function* (line: CartLine) {
-            yield* context.update((lines) => mergeLine(lines, line));
-            yield* changed();
-          },
-          shift: function* (key: string, delta: number) {
-            if (delta === 0) return;
-            yield* context.update((lines) => shiftQuantity(lines, key, delta));
-            yield* changed();
-          },
-          remove: function* (key: string) {
-            yield* context.update((lines) =>
-              lines.filter((item) => lineKey(item) !== key),
-            );
-            yield* changed();
-          },
-          clear: function* () {
-            yield* context.set([]);
-            yield* changed();
-          },
-        };
+        yield* craftMethod('add', function* (line: CartLine) {
+          yield* context.update((lines) => mergeLine(lines, line));
+          yield* changed();
+        });
+        yield* craftMethod('shift', function* (key: string, delta: number) {
+          if (delta === 0) return;
+          yield* context.update((lines) => shiftQuantity(lines, key, delta));
+          yield* changed();
+        });
+        yield* craftMethod('remove', function* (key: string) {
+          yield* context.update((lines) =>
+            lines.filter((item) => lineKey(item) !== key),
+          );
+          yield* changed();
+        });
+        yield* craftMethod('clear', function* () {
+          yield* context.set([]);
+          yield* changed();
+        });
       },
     );
     const cartState = yield* state(
@@ -114,13 +114,12 @@ export const { Cart } = craftService(
       undefined as ServerCart | undefined,
       function* ({ set, update, state, patch, insertions }) {
         const context = { set, update, state, patch, insertions };
-        const persistence = yield* insertStoragePersister(
+        yield* insertStoragePersister(
           craftUnique({ storeName: 'atelier', key: 'cart.server.v1' }),
         )(context);
-        return {
-          ...persistence,
-          replace: (cart: ServerCart | undefined) => context.set(cart),
-        };
+        yield* craftMethod('replace', (cart: ServerCart | undefined) =>
+          context.set(cart),
+        );
       },
     );
     /** Aligne le panier serveur sur ces lignes, en le créant s'il le faut. */
@@ -175,22 +174,21 @@ export const { Session } = craftService(
       undefined as AccountSession | undefined,
       function* ({ set, update, state, patch, insertions }) {
         const context = { set, update, state, patch, insertions };
-        const persistence = yield* insertStoragePersister(
+        yield* insertStoragePersister(
           craftUnique({ storeName: 'atelier', key: 'session.v1' }),
         )(context);
-        return {
-          ...persistence,
-          open: (session: AccountSession) => context.set(session),
-          close: () => context.set(undefined),
-        };
+        yield* craftMethod('open', (session: AccountSession) =>
+          context.set(session),
+        );
+        yield* craftMethod('close', () => context.set(undefined));
       },
     );
     const sessionNotice = yield* state(
       'sessionNotice',
       undefined as string | undefined,
-      ({ set }) => ({
-        show: (message: string | undefined) => set(message),
-      }),
+      function* ({ set }) {
+        yield* craftMethod('show', (message: string | undefined) => set(message));
+      },
     );
     const signInProcess = yield* mutation('signInProcess', {
       method: (credentials: {
@@ -249,9 +247,9 @@ export const { PromoClock } = craftService(
   { name: 'promoClock', providedIn: 'global' },
   function* () {
     const temporal = yield* CraftTemporalRuntime();
-    const promoNow = yield* state('promoNow', temporal.dateNow(), ({ set }) => ({
-      tick: (now: number) => set(now),
-    }));
+    const promoNow = yield* state('promoNow', temporal.dateNow(), function* ({ set }) {
+      yield* craftMethod('tick', (now: number) => set(now));
+    });
     const tick = () => {
       promoNow.tick(temporal.dateNow());
       temporal.schedule(tick, 1_000, { owner: 'promo-countdown' });
@@ -285,17 +283,17 @@ function togglePick(
 export const { ShopUi } = craftService(
   { name: 'shopUi', providedIn: 'global' },
   function* () {
-    yield* state('categoryFilter', 'all', ({ set }) => ({
-      choose: (categoryId: string) => set(categoryId),
-    }));
-    yield* state('searchTerm', '', ({ set }) => ({
-      search: (value: string) => set(value),
-    }));
-    yield* state('formulaPicks', {} as FormulaPicks, ({ update }) => ({
-      toggle: (formulaId: string, group: ChoiceGroup, productId: string) =>
-        update((picks) => togglePick(picks, formulaId, group, productId)),
-      forget: (formulaId: string) =>
-        update((picks) => ({ ...picks, [formulaId]: {} })),
-    }));
+    yield* state('categoryFilter', 'all', function* ({ set }) {
+      yield* craftMethod('choose', (categoryId: string) => set(categoryId));
+    });
+    yield* state('searchTerm', '', function* ({ set }) {
+      yield* craftMethod('search', (value: string) => set(value));
+    });
+    yield* state('formulaPicks', {} as FormulaPicks, function* ({ update }) {
+      yield* craftMethod('toggle', (formulaId: string, group: ChoiceGroup, productId: string) =>
+        update((picks) => togglePick(picks, formulaId, group, productId)));
+      yield* craftMethod('forget', (formulaId: string) =>
+        update((picks) => ({ ...picks, [formulaId]: {} })));
+    });
   },
 );

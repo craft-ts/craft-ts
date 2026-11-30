@@ -14,6 +14,7 @@ import {
   craftService,
   fromEventToSource$,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { DocBreadcrumb } from '../nav/breadcrumb.ts';
 import { DocOutline } from '../nav/outline.ts';
@@ -81,14 +82,21 @@ export const { DocLayoutView, provideDocLayoutView } = craftService(
     const ui = yield* state(
       'ui',
       { searchOpen: false, navOpen: false },
-      ({ update }) => ({
-        openSearch: () => update((value) => ({ ...value, searchOpen: true })),
-        closeSearch: () => update((value) => ({ ...value, searchOpen: false })),
-        toggleNav: () =>
+      function* ({ update }) {
+        yield* craftMethod('openSearch', () =>
+          update((value) => ({ ...value, searchOpen: true })),
+        );
+        yield* craftMethod('closeSearch', () =>
+          update((value) => ({ ...value, searchOpen: false })),
+        );
+        yield* craftMethod('toggleNav', () =>
           update((value) => ({ ...value, navOpen: !value.navOpen })),
+        );
         /** On another page: nothing the last one opened stays open. */
-        arrived: () => update(() => ({ searchOpen: false, navOpen: false })),
-      }),
+        yield* craftMethod('arrived', () =>
+          update(() => ({ searchOpen: false, navOpen: false })),
+        );
+      },
     );
     if (typeof document !== 'undefined') {
       fromEventToSource$<Event>(document, NAVIGATED_EVENT).subscribe(() =>

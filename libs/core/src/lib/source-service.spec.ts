@@ -9,6 +9,7 @@ import {
   state,
 } from '../index';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 
 describe('yieldable source services', () => {
   it('keeps the direct source API while resolving through yield*', () => {
@@ -38,14 +39,16 @@ describe('yieldable source services', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ set, state }) => ({
-          increment: function* () {
-                const _state = yield* state(); return set(_state + 1); },
-          reset: on$(Reset, (value) => {
+        yield* state('counter', 0, function* ({ set, state }) {
+          yield* craftMethod('increment', function* () {
+            const _state = yield* state();
+            return set(_state + 1);
+          });
+          yield* on$(Reset, (value) => {
             expectTypeOf(value).toEqualTypeOf<void>();
             return set(0);
-          }),
-        }));
+          });
+        });
 
         const reset = (yield* Reset()).reset$;
 

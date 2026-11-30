@@ -7,7 +7,12 @@
  * rendered below reads it or calls its methods directly, and nothing passes
  * through the components in between.
  */
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 
 const EMPTY_CART: readonly string[] = [];
 
@@ -18,13 +23,13 @@ export const { EffectCartView, provideEffectCartView } = craftService(
       'items',
       EMPTY_CART,
       function* ({ set, update, state: items }) {
-        return {
-          add: (name: string) => update((current) => [...current, name]),
-          clear: () => set(EMPTY_CART),
-          count: yield* craftComputed('count', function* () {
-            return (yield* items()).length;
-          }),
-        };
+        yield* craftMethod('add', (name: string) =>
+          update((current) => [...current, name]),
+        );
+        yield* craftMethod('clear', () => set(EMPTY_CART));
+        yield* craftComputed('count', function* () {
+          return (yield* items()).length;
+        });
       },
     );
   },

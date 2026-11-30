@@ -92,9 +92,9 @@ describe('template obligations', () => {
   it('derives one render promise per target and one command per handler target', async () => {
     const root = await fixture(`
       const Counter = craftComponent('Counter', {}, function* () {
-        const count = yield* state('count', 0, ({ update }: any) => ({
-          increment: () => update((value: number) => value + 1),
-        }));
+        const count = yield* state('count', 0, function* ({ update }: any) {
+          yield* craftMethod('increment', () => update((value: number) => value + 1));
+        });
         return div([
           span(function* () { return yield* count(); }),
           span(function* () { return yield* count(); }),
@@ -120,7 +120,8 @@ describe('template obligations', () => {
     expect(commands[0]).toMatchObject({
       element: 'button',
       elementName: 'add',
-      targetKind: 'property',
+      // The insertion yields `craftMethod('increment', …)`: a primitive.
+      targetKind: 'primitive',
     });
     expect(
       new Set(index.obligations.map((obligation) => obligation.subject)).size,
@@ -219,9 +220,9 @@ describe('template obligations', () => {
       const Review = craftComponent('Review', {}, function* () {
         const dialogOpen = yield* state('dialogOpen', true);
         const actions = yield* state('actions', [{ id: 'cancel' }]);
-        const dialog = yield* state('dialog', false, ({ update }: any) => ({
-          close: () => update(true),
-        }));
+        const dialog = yield* state('dialog', false, function* ({ update }: any) {
+          yield* craftMethod('close', () => update(true));
+        });
         return ifNode(
           dialogOpen,
           () => forNode(actions, { track: (action: any) => action.id }, (action: any) =>

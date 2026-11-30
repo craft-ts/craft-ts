@@ -15,7 +15,7 @@ import {
   strong,
   ul,
 } from '@craft-ts/component';
-import { craftService, craftComputed, query, craftUse } from '@craft-ts/core';
+import { craftService, craftComputed, query } from '@craft-ts/core';
 import { getPublicProducts } from '../products/public-products.fn-client';
 import { demoPage } from './demo.style';
 
@@ -36,45 +36,33 @@ export const { PublicProductsDemoView, providePublicProductsDemoView } =
             return yield* getPublicProducts({});
           },
         },
-        ({ resource }) => ({
-          hasProducts: craftUse(
-            craftComputed('hasProducts', () => resource.hasValue()),
-          ),
-          isEmpty: craftUse(
-            craftComputed('productsIsEmpty', function* () {
-              const currentStatus = yield* resource.status();
-              return (
-                currentStatus !== 'loading' &&
-                currentStatus !== 'reloading' &&
-                !resource.hasValue()
-              );
-            }),
-          ),
-          requestTitle: craftUse(
-            craftComputed('productsRequestTitle', function* () {
-              const currentStatus = yield* resource.status();
-              return currentStatus === 'loading' ||
-                currentStatus === 'reloading'
-                ? 'Calling demo.products.list…'
-                : 'Public response ready';
-            }),
-          ),
-          requestDetail: craftUse(
-            craftComputed('productsRequestDetail', function* () {
-              const currentStatus = yield* resource.status();
-              return currentStatus === 'loading' ||
-                currentStatus === 'reloading'
-                ? 'POST /__server-functions · no middleware'
-                : `Status: ${currentStatus}`;
-            }),
-          ),
-          resultCount: craftUse(
-            craftComputed('productsResultCount', function* () {
-              const value = yield* resource.value();
-              return Array.isArray(value) ? value.length.toString() : '—';
-            }),
-          ),
-        }),
+        function* ({ resource }) {
+          yield* craftComputed('hasProducts', () => resource.hasValue());
+          yield* craftComputed('isEmpty', function* () {
+            const currentStatus = yield* resource.status();
+            return (
+              currentStatus !== 'loading' &&
+              currentStatus !== 'reloading' &&
+              !resource.hasValue()
+            );
+          });
+          yield* craftComputed('requestTitle', function* () {
+            const currentStatus = yield* resource.status();
+            return currentStatus === 'loading' || currentStatus === 'reloading'
+              ? 'Calling demo.products.list…'
+              : 'Public response ready';
+          });
+          yield* craftComputed('requestDetail', function* () {
+            const currentStatus = yield* resource.status();
+            return currentStatus === 'loading' || currentStatus === 'reloading'
+              ? 'POST /__server-functions · no middleware'
+              : `Status: ${currentStatus}`;
+          });
+          yield* craftComputed('resultCount', function* () {
+            const value = yield* resource.value();
+            return Array.isArray(value) ? value.length.toString() : '—';
+          });
+        },
       );
     },
   );

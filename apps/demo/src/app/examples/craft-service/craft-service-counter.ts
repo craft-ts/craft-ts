@@ -6,6 +6,7 @@ import {
   injectStateMethodRuntimeContext,
   provideFnWrapper,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -35,11 +36,11 @@ export const { Counter } = craftService(
     ],
   },
   function* () {
-    yield* state('count', 0, ({ update, set }) => ({
-      increment: () => update((n) => n + 1),
-      decrement: () => update((n) => n - 1),
-      reset: () => set(0),
-    }));
+    yield* state('count', 0, function* ({ update, set }) {
+      yield* craftMethod('increment', () => update((n) => n + 1));
+      yield* craftMethod('decrement', () => update((n) => n - 1));
+      yield* craftMethod('reset', () => set(0));
+    });
   },
 );
 

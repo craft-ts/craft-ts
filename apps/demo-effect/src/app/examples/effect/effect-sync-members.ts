@@ -15,6 +15,7 @@ import {
   state,
   craftUse,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import {
   computedEffect,
@@ -53,7 +54,7 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
     { name: 'effectSyncMembersView', providedIn: 'toProvide' },
     function* () {
       // Everything derived from the quantity alone lives in its insertion.
-      const qty = yield* state('qty', 2, ({ state: read, update }) => {
+      const qty = yield* state('qty', 2, function* ({ state: read, update }) {
         const lines = craftUse(
           craftComputed('linesEffectEffectSyncMembers', function* () {
             const currentQty = yield* read();
@@ -61,25 +62,31 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
           }),
         );
 
-        return {
-          increment: () => update((value) => Math.min(20, value + 1)),
-          decrement: () => update((value) => Math.max(0, value - 1)),
-          lines,
-
-          // `computedEffect` is the Effect counterpart of `craftComputed`: the
-          // factory RETURNS the Effect, the adapter runs it in place. The value
-          // is ready before the computation returns — no pending state, no flash.
-          totalLabel: computedEffect('totalLabel', function* () {
+        yield* craftMethod('increment', () =>
+          update((value) => Math.min(20, value + 1)),
+        );
+        yield* craftMethod('decrement', () =>
+          update((value) => Math.max(0, value - 1)),
+        );
+        yield* craftExpose('lines', lines);
+        // `computedEffect` is the Effect counterpart of `craftComputed`: the
+        // factory RETURNS the Effect, the adapter runs it in place. The value
+        // is ready before the computation returns — no pending state, no flash.
+        yield* craftExpose(
+          'totalLabel',
+          computedEffect('totalLabel', function* () {
             return cartTotalLabel(yield* lines());
           }),
-
-          weightLabel: computedEffect('weightLabel', function* () {
+        );
+        yield* craftExpose(
+          'weightLabel',
+          computedEffect('weightLabel', function* () {
             return Effect.map(
               cartWeightGrams(yield* lines()),
               (grams) => `${(grams / 1_000).toFixed(2)} kg`,
             );
           }),
-        };
+        );
       });
 
       // Asynchronous: the carrier call belongs to a loader. Its params, however,
@@ -92,14 +99,12 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
           },
           loader: ({ params }) => quoteShipping(params),
         },
-        ({ resource }) => ({
-          quoteLabel: craftUse(
-            craftComputed('quoteLabel', function* () {
-              const quote = yield* settled(resource);
-              return `${quote.carrier} — ${(quote.cents / 100).toFixed(2)} €`;
-            }),
-          ),
-        }),
+        function* ({ resource }) {
+          yield* craftComputed('quoteLabel', function* () {
+            const quote = yield* settled(resource);
+            return `${quote.carrier} — ${(quote.cents / 100).toFixed(2)} €`;
+          });
+        },
       );
 
       // This is an imperative method triggered by a user action. Avoid this
@@ -112,9 +117,9 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
       yield* state(
         'formattedPreview',
         'Click the button to format the current cart',
-        ({ set }) => ({
-          setPreview: (value: string) => set(value),
-        }),
+        function* ({ set }) {
+          yield* craftMethod('setPreview', (value: string) => set(value));
+        },
       );
 
       yield* craftExpose('formatCurrentCart', formatCurrentCart);

@@ -19,6 +19,7 @@ import {
   craftException,
   craftExpose,
   craftPrivate,
+  craftMethod,
 } from '@craft-ts/core';
 import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
@@ -76,9 +77,9 @@ export const { CraftServiceUserDetailView, provideCraftServiceUserDetailView } =
   craftService(
     { name: 'craftServiceUserDetailView', providedIn: 'toProvide' },
     function* () {
-      const userId = yield* state('userId', '1', ({ set }) => ({
-        selectUser: (value: string) => set(value),
-      }));
+      const userId = yield* state('userId', '1', function* ({ set }) {
+        yield* craftMethod('selectUser', (value: string) => set(value));
+      });
       const { user } = yield* craftPrivate(User({ userId }));
       yield* craftComputed('hasValue', () => user.hasValue());
       yield* craftComputed('hasException', function* () {

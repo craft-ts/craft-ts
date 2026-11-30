@@ -4,6 +4,7 @@ const {
   collectPrimitiveMethodUsages,
 } = require('./primitive-method-equivalence.cjs');
 const { isServiceExposure } = require('./craft-service-exposure-utils.cjs');
+const { insertionYields } = require('./craft-insertion-utils.cjs');
 
 const PRIMITIVES = new Set([
   'asyncProcess',
@@ -22,15 +23,6 @@ const INSERTION_PIPES = new Set([
   'insertQueryParamsPipe',
   'insertQueryPipe',
   'insertStatePipe',
-]);
-
-const INSERTION_CONTEXT_KEYS = new Set([
-  'insertions',
-  'patch',
-  'resource',
-  'set',
-  'state',
-  'update',
 ]);
 
 module.exports = {
@@ -209,13 +201,25 @@ function collectInsertionMethods(node, pipeNames, methods) {
   const current = unwrap(node);
   if (!current) return;
 
-  if (isFunction(current) && isInsertionCallback(current)) {
-    const returned = getReturnedObject(current);
-    for (const property of returned?.properties ?? []) {
-      if (property.type !== 'Property' || property.computed) continue;
-      if (isFunction(property.value)) {
-        const name = getPropertyName(property.key);
-        if (name) methods.add(name);
+  if (current.type === 'FunctionExpression' && current.generator) {
+    // The methods an insertion exposes: the craftMethods it yields, the
+    // functions it exposes with craftExpose('name', fn), and those of the
+    // members of a nested `yield* craftPipe(context, …)`.
+    for (const entry of insertionYields(current)) {
+      if (entry.isPrivate) continue;
+      if (entry.callee === 'craftPipe') {
+        for (const member of entry.call.arguments.slice(1)) {
+          collectInsertionMethods(member, pipeNames, methods);
+        }
+        continue;
+      }
+      if (entry.name === undefined) continue;
+      if (
+        entry.callee === 'craftMethod' ||
+        (entry.callee === 'craftExpose' &&
+          isFunction(unwrap(entry.call.arguments[1])))
+      ) {
+        methods.add(entry.name);
       }
     }
     return;
@@ -230,34 +234,6 @@ function collectInsertionMethods(node, pipeNames, methods) {
       collectInsertionMethods(argument, pipeNames, methods);
     }
   }
-}
-
-function isInsertionCallback(node) {
-  const parameter = node.params[0];
-  if (!parameter || parameter.type !== 'ObjectPattern') return false;
-  return parameter.properties.some(
-    (property) =>
-      property.type === 'Property' &&
-      !property.computed &&
-      INSERTION_CONTEXT_KEYS.has(getPropertyName(property.key)),
-  );
-}
-
-function getReturnedObject(node) {
-  const body = unwrap(node.body);
-  if (body.type === 'ObjectExpression') return body;
-  if (body.type !== 'BlockStatement') return undefined;
-  const returned = body.body.find(
-    (statement) => statement.type === 'ReturnStatement',
-  );
-  return returned?.argument
-    ? getObjectExpression(returned.argument)
-    : undefined;
-}
-
-function getObjectExpression(node) {
-  const expression = unwrap(node);
-  return expression?.type === 'ObjectExpression' ? expression : undefined;
 }
 
 function resolvePrimitiveAliases(program, primitiveBindings) {
@@ -286,14 +262,6 @@ function isFunction(node) {
     node?.type === 'FunctionExpression' ||
     node?.type === 'ArrowFunctionExpression'
   );
-}
-
-function getPropertyName(node) {
-  if (node?.type === 'Identifier') return node.name;
-  if (node?.type === 'Literal' && typeof node.value === 'string') {
-    return node.value;
-  }
-  return undefined;
 }
 
 function getIdentifierName(node) {

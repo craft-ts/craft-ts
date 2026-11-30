@@ -17,6 +17,7 @@ import {
   type CraftMachineContext,
 } from './craft-state-machine';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
 
 type ChildrenOf<Deps> = Deps extends { dependencies: infer Children }
@@ -49,14 +50,16 @@ let authenticated = true;
 let editable = true;
 
 const contextFactory = function* () {
-  const formValid = yield* state('formValid', true, ({ set }) => ({
-    deny: () => set(false),
-  }));
+  const formValid = yield* state('formValid', true, function* ({ set }) {
+    yield* craftMethod('deny', () => set(false));
+  });
   const locked = yield* state('locked', false);
   const saveStatus = yield* state(
     'saveStatus',
     'idle' as SaveStatus,
-    ({ set }) => ({ to: (status: SaveStatus) => set(status) }),
+    function* ({ set }) {
+      yield* craftMethod('to', (status: SaveStatus) => set(status));
+    },
   );
   const touchEvent = yield* source$<TouchEvent>('touchEvent');
   const validateEvent = yield* source$<ValidateEvent>('validateEvent');
@@ -131,18 +134,18 @@ function createMachine() {
       },
 
       function* ({ context, currentStep, currentStepWithContext }) {
-        return {
-          back: () => context.validateEvent.emit({ reason: 'replay' }),
-          isReading: yield* craftComputed('isReading', function* () {
-            return (yield* currentStep()) === 'reading';
-          }),
-          isSaving: yield* craftComputed('isSaving', function* () {
-            return (yield* currentStep()) === 'saving';
-          }),
-          currentContext: yield* craftComputed('currentContext', function* () {
-            return yield* currentStepWithContext();
-          }),
-        };
+        yield* craftMethod('back', () =>
+          context.validateEvent.emit({ reason: 'replay' }),
+        );
+        yield* craftComputed('isReading', function* () {
+          return (yield* currentStep()) === 'reading';
+        });
+        yield* craftComputed('isSaving', function* () {
+          return (yield* currentStep()) === 'saving';
+        });
+        yield* craftComputed('currentContext', function* () {
+          return yield* currentStepWithContext();
+        });
       },
     ),
   );
@@ -362,7 +365,7 @@ describe('craftStateMachine typing', () => {
             };
           },
           function* ({ context }) {
-            return { touchEvent: context.touchEvent };
+            yield* craftExpose('touchEvent', context.touchEvent);
           },
         ),
       ),

@@ -51,12 +51,10 @@ export const { GlobalQueryView, provideGlobalQueryView } = craftService(
           { enabled: !isCraftDebugReplayLaunch() },
         ),
         function* ({ resource }) {
-          return {
-            hasUser: yield* craftComputed('hasUser', () => resource.hasValue()),
-            userValueJson: yield* craftComputed('userValueJson', function* () {
-              return JSON.stringify(yield* resource.value(), null, 2);
-            }),
-          };
+          yield* craftComputed('hasUser', () => resource.hasValue());
+          yield* craftComputed('userValueJson', function* () {
+            return JSON.stringify(yield* resource.value(), null, 2);
+          });
         },
       ),
     );

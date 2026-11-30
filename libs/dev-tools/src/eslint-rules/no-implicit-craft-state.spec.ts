@@ -59,12 +59,14 @@ describe('no-implicit-craft-state', () => {
 
   it('accepts immutable initial values, local scratch variables and primitive calls', async () => {
     expect(await lint(`
-      import { craftService, state } from '@craft-ts/core';
+      import { craftMethod, craftService, state } from '@craft-ts/core';
       const initial = { count: 0 };
       const service = craftService({ name: 'x' }, function* () {
         let scratch = 0;
         scratch++;
-        const count = yield* state('count', initial, ({ set }) => ({ reset: () => set(initial) }));
+        const count = yield* state('count', initial, function* ({ set }) {
+          yield* craftMethod('reset', () => set(initial));
+        });
         yield* count.reset();
       });
     `)).toEqual([]);

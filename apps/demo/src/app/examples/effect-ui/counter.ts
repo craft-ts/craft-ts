@@ -31,6 +31,8 @@ import {
   craftSleep,
   on$,
   state,
+  craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { interval, never, switchMap, toStream } from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -42,9 +44,9 @@ const TICK_MS = 1000;
 export const { EffectCounterView, provideEffectCounterView } = craftService(
   { name: 'effectCounterView', providedIn: 'toProvide' },
   function* () {
-    const isAutoCounting = yield* state('isAutoCounting', false, ({ update }) => ({
-      toggle: () => update((enabled) => !enabled),
-    }));
+    const isAutoCounting = yield* state('isAutoCounting', false, function* ({ update }) {
+      yield* craftMethod('toggle', () => update((enabled) => !enabled));
+    });
 
     // `DelayReset`: the wait alone. Pressing again while it runs replaces it.
     const delayedReset = yield* asyncProcess('delayedReset', {
@@ -55,19 +57,19 @@ export const { EffectCounterView, provideEffectCounterView } = craftService(
       },
     });
 
-    yield* state('count', 0, ({ set, update }) => ({
-      decrement: () => update((count) => count - 1),
-      increment: () => update((count) => count + 1),
-      resetWhenDelayEnds: afterRecomputation(delayedReset.value, () => set(0)),
+    yield* state('count', 0, function* ({ set, update }) {
+      yield* craftMethod('decrement', () => update((count) => count - 1));
+      yield* craftMethod('increment', () => update((count) => count + 1));
+      yield* craftExpose('resetWhenDelayEnds', afterRecomputation(delayedReset.value, () => set(0)));
       // The `tick` Subscription: an interval while auto-counting is on. The
       // first tick comes after one period, like `Stream.tick` minus its first.
-      countWhileAuto: on$(
+      yield* on$(
         toStream(isAutoCounting).pipe(
           switchMap((enabled) => (enabled ? interval(TICK_MS) : never())),
         ),
         () => update((count) => count + 1),
-      ),
-    }));
+      );
+    });
   },
 );
 

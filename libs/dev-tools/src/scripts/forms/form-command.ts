@@ -215,8 +215,8 @@ export const ${formName} = craftComponent('${type}Form', {}, function* () {
         insertNoopTypingAnchor,
         insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
       ),
-      insertSelectFormTree('address', (context) =>
-        craftPipe(
+      insertSelectFormTree('address', function* (context) {
+        yield* craftPipe(
           context,
           insertNoopTypingAnchor,
           insertSelectFormTree(
@@ -235,8 +235,8 @@ export const ${formName} = craftComponent('${type}Form', {}, function* () {
               hidden: () => !includeAddress(),
             })),
           ),
-        ),
-      ),
+        );
+      }),
       insertFormSubmit(save${type}),
     ),
   );

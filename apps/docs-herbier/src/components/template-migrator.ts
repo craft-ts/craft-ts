@@ -10,7 +10,7 @@ import {
   textarea,
   ul,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { migrateTemplateToCraft } from '@craft-ts/dev-tools/template-migration';
 import { migratorUi } from './template-migrator.style.ts';
 
@@ -37,14 +37,14 @@ const { MigratorView, provideMigratorView } = craftService(
     const form = yield* state(
       'form',
       { source: INITIAL_SOURCE, name: '', copied: false } as Form,
-      ({ update }) => ({
-        setSource: (source: string) => update((value) => ({ ...value, source })),
-        setName: (name: string) => update((value) => ({ ...value, name })),
-        flash: () => {
+      function* ({ update }) {
+        yield* craftMethod('setSource', (source: string) => update((value) => ({ ...value, source })));
+        yield* craftMethod('setName', (name: string) => update((value) => ({ ...value, name })));
+        yield* craftMethod('flash', () => {
           update((value) => ({ ...value, copied: true }));
           setTimeout(() => update((value) => ({ ...value, copied: false })), 1500);
-        },
-      }),
+        });
+      },
     );
     yield* craftExpose('setSource', form.setSource);
     yield* craftExpose('setName', form.setName);
