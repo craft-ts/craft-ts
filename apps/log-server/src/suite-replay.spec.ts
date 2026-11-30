@@ -123,7 +123,7 @@ describe('POST /sessions/:id/suite-replay', () => {
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), 'suite-replay-http-'));
     sessionStore = new DebugSessionStore(join(directory, 'sessions'));
-    sessionStore.begin(id, { format: 'craft-debug-session', version: 6, startUrl: 'http://localhost:4204/', exportedAt: 0, truncated: false, events: [], clips: [] } as never, '2026-11-07T08:00:00.000Z');
+    sessionStore.begin(id, { format: 'craft-debug-session', version: 6, startUrl: 'http://localhost:4204/', exportedAt: 0, truncated: false, events: [], clips: [] } as never, new Date().toISOString());
     sessionStore.finish(id, 'completed');
   });
 
