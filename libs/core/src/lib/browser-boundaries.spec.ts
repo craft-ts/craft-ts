@@ -287,4 +287,23 @@ describe('browser boundaries', () => {
     expect(performanceNowSpy).toHaveBeenCalledOnce();
     expect(randomUuidSpy).toHaveBeenCalledOnce();
   });
+  it('gives the window as an event source through BrowserWindow.eventTarget', () => {
+    const { KeyboardSource } = craftService(
+      { name: 'KeyboardSource', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('target', yield* BrowserWindow.eventTarget());
+      },
+    );
+
+    CraftTestBed.runInInjectionContext(() => {
+      const { target } = craftUse(KeyboardSource());
+      expect(target).toBe(window);
+      const keys: string[] = [];
+      const listener = (event: Event) => keys.push((event as KeyboardEvent).key);
+      target.addEventListener('keydown', listener);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      target.removeEventListener('keydown', listener);
+      expect(keys).toEqual(['ArrowUp']);
+    });
+  });
 });

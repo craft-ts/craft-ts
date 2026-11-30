@@ -2060,6 +2060,32 @@ function createAsyncProcessRef<
         },
       );
 
+  // The insertion context type (shared with `query`) promises `reload` and
+  // `cancelLoading`. Captured before the insertions are merged onto the
+  // resource: an insertion that publishes its own `reload` or `cancelLoading`
+  // must not shadow the real one for the insertions after it.
+  const resourceReloadFn = (
+    resourceTarget as { reload?: () => boolean }
+  ).reload?.bind(resourceTarget);
+  const rawResourceReload = (): boolean => resourceReloadFn?.() ?? false;
+  const resourceCancelLoadingFn = (
+    resourceTarget as { cancelLoading?: () => boolean }
+  ).cancelLoading?.bind(resourceTarget);
+  const rawResourceCancelLoading = (id?: GroupIdentifier): boolean => {
+    if (isUsingIdentifier) {
+      if (id == null) return false;
+      const selected = (
+        resourceTarget as ResourceByIdRef<
+          GroupIdentifier & string,
+          AsyncProcesstate,
+          AsyncProcessParams
+        >
+      )()[id as GroupIdentifier & string];
+      return selected?.cancelLoading() ?? false;
+    }
+    return resourceCancelLoadingFn?.() ?? false;
+  };
+
   const insertionsResult = (
     insertions as InsertionsResourcesFactory<
       NoInfer<GroupIdentifier>,
@@ -2118,6 +2144,11 @@ function createAsyncProcessRef<
                     ...patchFn(current),
                   })),
                 ),
+              reload: () => yieldableInvocation(rawResourceReload()),
+              cancelLoading: isUsingIdentifier
+                ? (id: GroupIdentifier) =>
+                    yieldableInvocation(rawResourceCancelLoading(id))
+                : () => yieldableInvocation(rawResourceCancelLoading()),
               __primitiveKind: 'asyncProcess',
             } as any,
           ],

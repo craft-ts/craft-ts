@@ -736,6 +736,24 @@ type CraftFieldValueOf<Field> = Field extends {
       ? Value
       : never;
 
+/**
+ * A service shortcut to a field selector (`View.loginForm.form.selectEmail`):
+ * the selector runs at mount, in the node's injector, so a service-driven
+ * template binds a selected field without the service republishing it.
+ */
+export function CraftFieldDirective<
+  Selector extends () => Generator<
+    any,
+    { readonly value: (...args: any[]) => unknown; set: (next: any) => void },
+    any
+  >,
+>(select: Selector): BoundCraftFieldDirective<Selector>;
+export function CraftFieldDirective<
+  Field extends {
+    readonly value: (...args: any[]) => unknown;
+    set: (next: any) => void;
+  },
+>(field: Field): BoundCraftFieldDirective<Field>;
 export function CraftFieldDirective<
   Field extends {
     readonly value: (...args: any[]) => unknown;
