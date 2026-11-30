@@ -80,6 +80,13 @@ const noExternalStateTransition = require('./no-external-state-transition.cjs');
 const noImportedStateActions = require('./no-imported-state-actions.cjs');
 const noStateFacade = require('./no-state-facade.cjs');
 const noEventOnlyCraftMethod = require('./no-event-only-craft-method.cjs');
+const noReactiveNavigation = require('./no-reactive-navigation.cjs');
+const preferResourceReload = require('./prefer-resource-reload.cjs');
+const noDelayRelayPrimitive = require('./no-delay-relay-primitive.cjs');
+const preferResourceDefaultValue = require('./prefer-resource-default-value.cjs');
+const preferResourceStatusFlags = require('./prefer-resource-status-flags.cjs');
+const noMirroredResourceValue = require('./no-mirrored-resource-value.cjs');
+const actionsOnlyFromGestures = require('./actions-only-from-gestures.cjs');
 const noRemoteWorkInCraftMethod = require('./no-remote-work-in-craft-method.cjs');
 const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resource-loader.cjs');
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
@@ -333,6 +340,13 @@ const plugin = {
     'no-i18n-composition': noI18nComposition,
     'no-direct-craft-reactivity': noDirectCraftReactivity,
     'no-direct-temporal-globals': noDirectTemporalGlobals,
+    'no-reactive-navigation': noReactiveNavigation,
+    'prefer-resource-reload': preferResourceReload,
+    'no-delay-relay-primitive': noDelayRelayPrimitive,
+    'prefer-resource-default-value': preferResourceDefaultValue,
+    'prefer-resource-status-flags': preferResourceStatusFlags,
+    'no-mirrored-resource-value': noMirroredResourceValue,
+    'actions-only-from-gestures': actionsOnlyFromGestures,
   },
 };
 
@@ -355,6 +369,23 @@ const a11yRuleSeverity = {
   'craft-ts/valid-aria': 'error',
   'craft-ts/role-has-required-aria': 'error',
   'craft-ts/target-blank-noopener': 'error',
+};
+
+/**
+ * The declarative-pattern rules: each one names a hand-written step the
+ * framework already does (a reload counter, a delay line, a copied value, a
+ * navigation that a live guard expresses). Opt-in until every app that takes
+ * `recommended` is clean; `apps/demo` takes it.
+ */
+const declarativeRules = {
+  'craft-ts/no-reactive-navigation': 'error',
+  'craft-ts/prefer-resource-reload': 'error',
+  'craft-ts/no-delay-relay-primitive': 'error',
+  'craft-ts/prefer-resource-default-value': 'error',
+  'craft-ts/prefer-resource-status-flags': 'error',
+  'craft-ts/no-mirrored-resource-value': 'error',
+  // Warn while existing code moves its orchestration into the primitives.
+  'craft-ts/actions-only-from-gestures': 'warn',
 };
 
 plugin.configs = {
@@ -385,6 +416,10 @@ plugin.configs = {
   a11y: {
     plugins: { 'craft-ts': plugin },
     rules: a11yRuleSeverity,
+  },
+  declarative: {
+    plugins: { 'craft-ts': plugin },
+    rules: declarativeRules,
   },
   // Conservé pour activer le préréglage seul, sur un projet qui ne prend pas
   // `recommended` (une lib partagée, un dossier d'outillage).
