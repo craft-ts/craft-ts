@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from './component';
 import { dialog, p } from './hyperscript';
@@ -46,6 +47,42 @@ describe('a dialog node given `open: true`', () => {
     expect(node.hasAttribute('open')).toBe(true);
     expect(node.getAttribute('role')).toBe('dialog');
     expect(node.getAttribute('aria-modal')).toBe('true');
+    rendered.destroy();
+  });
+});
+
+describe('a dialog node given `onClose`', () => {
+  it('calls it once when Escape closes the dialog, and once on close()', async () => {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    // As a browser: close() clears `open` and fires `close`.
+    proto.close = function (this: HTMLDialogElement) {
+      if (!this.hasAttribute('open')) return;
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
+    const calls: string[] = [];
+    const Closable = craftComponent('ClosableModal', {}, () =>
+      dialog(
+        {
+          open: true,
+          label: 'Search',
+          onClose: (event: Event) => calls.push(event.type),
+        },
+        [p('Inside')],
+      ),
+    );
+    const rendered = await renderCraftComponent(Closable as never);
+    const node = rendered.element.querySelector('dialog') as HTMLDialogElement;
+
+    node.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(calls).toEqual(['close']);
+    expect(node.hasAttribute('open')).toBe(false);
+
+    node.showModal();
+    node.close();
+    expect(calls).toEqual(['close', 'close']);
     rendered.destroy();
   });
 });

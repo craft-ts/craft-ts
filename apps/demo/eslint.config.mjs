@@ -62,6 +62,10 @@ export default [
     },
   },
   {
+    files: ['**/src/app/examples/effect-ui/**/*.ts'],
+    rules: { 'craft-ts/prefer-browser-boundaries': 'error' },
+  },
+  {
     // The demo registry, actor, trace and log files are protocol adapters:
     // their assertions narrow untyped browser/WebSocket payloads at the
     // boundary, rather than asserting Craft primitive values.

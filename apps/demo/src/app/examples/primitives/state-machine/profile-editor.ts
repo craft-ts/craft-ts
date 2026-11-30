@@ -107,6 +107,7 @@ export const {
             }),
             function* ({ resource }) {
               return {
+                // eslint-disable-next-line craft-ts/prefer-resource-default-value -- `draft` is seeded from this value and needs it never undefined; `defaultValue` does not narrow `value` yet.
                 profileSource: yield* craftComputed(
                   'profileSource',
                   function* () {

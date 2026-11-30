@@ -145,6 +145,20 @@ describe('no-imperative-template-action-chain', () => {
     expect(messages).toEqual([]);
   });
 
+  it('reads a component input around a single action', async () => {
+    const messages = await lintTyped(`${TYPED_PRELUDE}
+      craftComponent('Row', {}, (inputs: { readonly id: () => Generator<unknown, number, unknown> }) =>
+        button({
+          *click() {
+            yield* View.save(yield* inputs.id());
+          },
+        }),
+      );
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
   it('allows a trigger that only reads', async () => {
     const messages = await lintTyped(`${TYPED_PRELUDE}
       craftComponent('Demo', {}, () => toolbarAction({

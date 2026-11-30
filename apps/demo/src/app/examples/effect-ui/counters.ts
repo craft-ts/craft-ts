@@ -17,49 +17,31 @@ import {
   p,
   section,
   span,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
-import {
-  craftExpose,
-  craftMethod,
-  craftService,
-  state,
-  type CraftServiceInput,
-} from '@craft-ts/core';
+import { craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
+
+/** The next id is one past the largest: the list is all the state there is. */
+const nextId = (ids: readonly number[]) => Math.max(0, ...ids) + 1;
 
 export const { EffectCountersView, provideEffectCountersView } = craftService(
   { name: 'effectCountersView', providedIn: 'toProvide' },
   function* () {
-    const nextCounterId = yield* state('nextCounterId', 4, ({ update }) => ({
-      advance: () => update((id) => id + 1),
-    }));
-
     yield* state('counterIds', [1, 2, 3], ({ update }) => ({
-      add: function* () {
-        const id = yield* nextCounterId();
-        yield* nextCounterId.advance();
-        yield* update((ids) => [...ids, id]);
-      },
+      add: () => update((ids) => [...ids, nextId(ids)]),
       remove: (id: number) =>
         update((ids) => ids.filter((counterId) => counterId !== id)),
     }));
   },
 );
 
+// A row owns its count and nothing else: its id is the parent's input.
 export const { EffectCounterRowView, provideEffectCounterRowView } =
   craftService(
     { name: 'effectCounterRowView', providedIn: 'toProvide' },
-    function* (inputs: {
-      readonly $provided: { readonly counterId: CraftServiceInput<number> };
-    }) {
-      const counterId = yield* inputs.$provided.counterId();
-      yield* craftExpose('counterId', counterId);
-      yield* craftMethod('remove', function* () {
-        yield* EffectCountersView.counterIds.remove(counterId);
-      });
+    function* () {
       yield* state('count', 0, ({ update }) => ({
         decrement: () => update((count) => count - 1),
         increment: () => update((count) => count + 1),
@@ -67,16 +49,13 @@ export const { EffectCounterRowView, provideEffectCounterRowView } =
     },
   );
 
-const CounterRow = craftComponent(
-  'CounterRow',
-  {},
-  (_inputs: { readonly counterId: Input<number> }) =>
+const EffectCounterRow = craftComponent(
+  'EffectCounterRow',
+  { providers: [provideEffectCounterRowView()] },
+  (inputs: { readonly counterId: Input<number> }) =>
     div({ class: example.row }, [
-      span({ class: example.label }, function* () {
-        return `Counter ${(yield* EffectCounterRowView()).counterId}`;
-      }),
-      button(
-        'row-decrement',
+      span({ class: example.label }, ['Counter ', inputs.counterId]),
+      button('row-decrement',
         {
           type: 'button',
           class: buttonUi.root,
@@ -86,8 +65,7 @@ const CounterRow = craftComponent(
         '−',
       ),
       span({ class: example.mono }, EffectCounterRowView.count),
-      button(
-        'row-increment',
+      button('row-increment',
         {
           type: 'button',
           class: buttonUi.root,
@@ -96,21 +74,20 @@ const CounterRow = craftComponent(
         },
         '+',
       ),
-      button(
-        'row-remove',
+      button('row-remove',
         {
           type: 'button',
           class: buttonUi.root,
           'data-variant': 'secondary',
-          click: EffectCounterRowView.remove,
+          *click() {
+            yield* EffectCountersView.counterIds.remove(
+              yield* inputs.counterId(),
+            );
+          },
         },
         'Remove',
       ),
     ]),
-).pipe(
-  withComponentProviders(({ counterId }) => [
-    provideEffectCounterRowView({ counterId }),
-  ]),
 );
 
 const EffectCounters = craftComponent(
@@ -127,11 +104,10 @@ const EffectCounters = craftComponent(
         forNode(
           EffectCountersView.counterIds,
           { track: (counterId) => counterId },
-          (counterId) => CounterRow({ counterId }),
+          (counterId) => EffectCounterRow({ counterId }),
         ),
       ]),
-      button(
-        'add-counter',
+      button('add-counter',
         {
           type: 'button',
           class: buttonUi.root,

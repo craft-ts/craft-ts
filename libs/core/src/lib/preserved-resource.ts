@@ -1,6 +1,6 @@
-import { type ResourceOptions, type Signal } from './host/craft-compat';
+import { type Signal } from './host/craft-compat';
 import { CraftResourceRef } from './util/craft-resource-ref';
-import { craftResource } from './craft-resource';
+import { craftResource, type CraftResourceOptions } from './craft-resource';
 import { runCraftCleanups } from './lifecycle';
 import {
   CRAFT_SIGNAL,
@@ -12,7 +12,7 @@ import {
 } from './host/craft-signal';
 
 export function preservedResource<T, R>(
-  config: ResourceOptions<T, R>,
+  config: CraftResourceOptions<T, R>,
 ): CraftResourceRef<T | undefined, R> {
   const original = craftResource(config);
   const raw = original as unknown as {

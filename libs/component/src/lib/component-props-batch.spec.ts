@@ -1,10 +1,11 @@
-// @vitest-environment jsdom
+// @vitest-environment node
 import { craftExpose, craftService, state } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { craftComponent } from './component';
 import { button, div, p } from './hyperscript';
 import type { Input } from './types';
-import { renderCraftComponent } from './testing';
+import { craftTestGet, craftTestText } from './render/test-host';
+import { renderCraftComponentOnTestHost } from './testing';
 
 interface ChildInput {
   readonly a: Input<number>;
@@ -58,16 +59,16 @@ describe('a parent that gives a child new inputs', () => {
       },
     );
 
-    const rendered = await renderCraftComponent(Parent as never);
+    const rendered = await renderCraftComponentOnTestHost(Parent as never);
     expect(seen).toEqual(['1-1-1']);
 
-    (rendered.element.querySelector('button') as HTMLButtonElement).click();
+    rendered.host.fire(craftTestGet(rendered.root, 'button'), 'click');
     await rendered.flush();
 
     // One drawing for the change: never `2-1-1` or `2-2-1`, the child seen between two
     // of the writes, and never the same state drawn three times.
     expect(seen).toEqual(['1-1-1', '2-2-2']);
-    expect(rendered.element.querySelector('p')?.textContent).toBe('2-2-2');
+    expect(craftTestText(craftTestGet(rendered.root, 'p'))).toBe('2-2-2');
     rendered.destroy();
   });
 });

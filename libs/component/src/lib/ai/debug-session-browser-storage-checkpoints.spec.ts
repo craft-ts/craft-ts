@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SendContextEvent } from '@craft-ts/core';

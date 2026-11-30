@@ -226,6 +226,12 @@ export interface BrowserWindowServiceApi {
   alert(message?: string): void;
   confirm(message?: string): boolean;
   onFocus(callback: () => void): () => void;
+  /**
+   * The window as an event source, for `fromEvent(target, 'keydown')`. Reading
+   * it through the boundary keeps keyboard and resize listeners injectable: a
+   * test provides a plain `EventTarget` and dispatches the events itself.
+   */
+  eventTarget(): EventTarget;
 }
 
 function createBoundaryCall<
@@ -966,6 +972,7 @@ const browserWindowService: BrowserBoundaryService<
       browserWindow.addEventListener('focus', callback);
       return () => browserWindow.removeEventListener('focus', callback);
     },
+    eventTarget: () => getBrowserWindow(),
   }),
 );
 export const BrowserWindowService: BrowserBoundaryService<
@@ -1173,4 +1180,5 @@ export const BrowserWindow: BrowserBoundaryDsl<
   alert: callBrowserWindow('alert'),
   confirm: callBrowserWindow('confirm'),
   onFocus: callBrowserWindow('onFocus'),
+  eventTarget: callBrowserWindow('eventTarget'),
 };

@@ -2036,3 +2036,65 @@ export type TemplateRendersNamedElementWhen<
     TemplateContractOwner<Children>
   >
 >;
+
+/**
+ * The tags a template renders, its child components' included, read off its
+ * type. Walked only where a check asks for it (a mount on a host with its own
+ * vocabulary), so no component type carries them.
+ *
+ * An under-approximation: an element whose tag is not a literal
+ * (`customElement(name)`) and the nodes this walk does not enter add nothing,
+ * so a check built on it can miss a tag but never invents one.
+ */
+export type TemplateTags<
+  Children,
+  Depth extends unknown[] = [],
+> = Depth['length'] extends 12
+  ? never
+  : IsAny<Children> extends true
+    ? never
+    : Children extends readonly (infer Child)[]
+      ? TemplateTags<Child, Depth>
+      : Children extends ElementNodeBase<any, infer Tag, any>
+        ?
+            | (string extends Tag ? never : Tag)
+            | TemplateTags<Children['children'], [...Depth, unknown]>
+        : Children extends CraftDirectiveNode<any>
+          ? TemplateTags<Children['node'], [...Depth, unknown]>
+          : Children extends ComponentNode<any, any, infer Component>
+            ? ComponentTags<Component, [...Depth, unknown]>
+            : Children extends ForNode<any, any>
+              ? TemplateTags<
+                  | ReturnType<Children['itemTemplate']>
+                  | (Children['empty'] extends (...args: any[]) => infer Empty
+                      ? Empty
+                      : never),
+                  [...Depth, unknown]
+                >
+              : Children extends IfNode<any, any, infer True, infer False>
+                ? TemplateTags<True | False, [...Depth, unknown]>
+                : never;
+
+/** The tags `Component` renders (see {@link TemplateTags}). */
+export type ComponentTags<
+  Component,
+  Depth extends unknown[] = [],
+> = TemplateTags<TemplateChildren<ComponentTemplateOf<Component>>, Depth>;
+
+/**
+ * `unknown` when every tag `Component` renders is in `Vocabulary`, otherwise
+ * an error naming the tags the host cannot show. A `string` vocabulary (a host
+ * that shows every tag) accepts everything.
+ */
+export type HostShowsComponent<Component, Vocabulary extends string> =
+  string extends Vocabulary
+    ? unknown
+    : [Exclude<ComponentTags<Component>, Vocabulary>] extends [never]
+      ? unknown
+      : {
+          readonly ERROR_host_cannot_show: Exclude<
+            ComponentTags<Component>,
+            Vocabulary
+          >;
+          readonly host_shows: Vocabulary;
+        };

@@ -8,6 +8,7 @@ import {
   batch,
   computed,
   DestroyRef,
+  EventEmitter,
   inject,
   Injector,
   isSignal,
@@ -55,7 +56,12 @@ import {
   unwrapMethodParams,
   wrapMethodParams,
 } from './util/method-trigger-nonce';
-import { craftResource } from './craft-resource';
+import { craftResource, type CraftResourceOptions } from './craft-resource';
+import {
+  MUTATION_RESOLUTION,
+  type MutationResolution,
+  type SubscribeToMutationResolution,
+} from './util/mutation-resolution';
 import { preservedResource } from './preserved-resource';
 import {
   AnyCraftException,
@@ -584,6 +590,8 @@ export type ResourceLikeMutationRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceLike';
   kind: 'mutation';
+  /** @internal */
+  readonly [MUTATION_RESOLUTION]: SubscribeToMutationResolution<Value, Params>;
 } & MergeObjects<
     [
       {
@@ -1776,6 +1784,10 @@ function createMutationRef<
         }) as Signal<MutationParams | undefined>)
       : undefined;
 
+  const resolutions = !isUsingIdentifier
+    ? new EventEmitter<MutationResolution<MutationState, MutationParams>>()
+    : undefined;
+  const successfulLoads = resolutions ? new WeakSet<AbortSignal>() : undefined;
   const wrappedLoader =
     'loader' in mutationConfig && mutationConfig.loader
       ? ((async (param: ResourceLoaderParams<any>) => {
@@ -1855,6 +1867,7 @@ function createMutationRef<
 
             const successId = getIdentifierFromParams(rawParams);
             setLoaderException(undefined, successId);
+            successfulLoads?.add(param.abortSignal);
             return validatedResult;
           } catch (error) {
             if (!isCraftException(error)) {
@@ -1949,7 +1962,19 @@ function createMutationRef<
       : (mutationConfig as { equal?: (a: any, b: any) => boolean }).equal,
     loader: wrappedLoader,
     stream: wrappedStream,
-  } as ResourceOptions<any, any>;
+    onLoaderResolved: resolutions
+      ? (value: MutationState, params: MutationParams, signal: AbortSignal) => {
+          if (!successfulLoads?.has(signal)) return;
+          untracked(() => {
+            resolutions.emit({
+              mutationValue: value,
+              // The nonce transports the loader's original, typed params.
+              mutationParams: unwrapMethodParams(params) as MutationParams,
+            });
+          });
+        }
+      : undefined,
+  } as CraftResourceOptions<MutationState, MutationParams>;
 
   const resourceTarget = isUsingIdentifier
     ? resourceById<
@@ -2654,6 +2679,12 @@ function createMutationRef<
       },
       destroyRefMutation,
     );
+  }
+
+  if (resolutions) {
+    Object.defineProperty(output, MUTATION_RESOLUTION, {
+      value: resolutions.subscribe.bind(resolutions),
+    });
   }
 
   if (!('resource' in output)) {

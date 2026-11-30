@@ -1440,6 +1440,53 @@ describe('AsyncProcess with params config', () => {
       });
     });
   });
+
+  it('gives its insertions the cancelLoading and reload the context type promises', async () => {
+    await CraftTestBed.runInInjectionContext(async () => {
+      const file = signal<string | undefined>(undefined);
+      let reads = 0;
+      const preview = craftUse(
+        asyncProcess(
+          'preview',
+          {
+            params: file,
+            loader: async ({ params }) => {
+              reads += 1;
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              return `${params}#${reads}`;
+            },
+          },
+          ({ cancelLoading, reload }) => ({
+            cancel: () => cancelLoading(),
+            again: () => reload(),
+          }),
+        ),
+      );
+
+      // Cancelling a first load restores the idle state from before it.
+      file.set('a.txt');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(statusOf(preview)).toBe('loading');
+      expect(craftUse(preview.cancel())).toBe(true);
+      expect(statusOf(preview)).toBe('idle');
+      await vi.runAllTimersAsync();
+      expect(craftUse(preview.value())).toBeUndefined();
+
+      // reload() restarts the cancelled load for the same params.
+      expect(craftUse(preview.again())).toBe(true);
+      await vi.runAllTimersAsync();
+      expect(statusOf(preview)).toBe('resolved');
+      expect(craftUse(preview.value())).toBe('a.txt#2');
+
+      // Cancelling a later load keeps the previous result.
+      file.set('b.txt');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(craftUse(preview.cancel())).toBe(true);
+      await vi.runAllTimersAsync();
+      expect(statusOf(preview)).toBe('resolved');
+      expect(craftUse(preview.value())).toBe('a.txt#2');
+    });
+  });
 });
 
 describe('AsyncProcess types with params config', () => {

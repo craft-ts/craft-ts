@@ -5,6 +5,12 @@ import type {
   Subject,
   Subscribable,
   Unsubscribable,
+  YieldableReactiveValue,
+} from '@craft-ts/core';
+import {
+  ɵcraftWatch as craftWatch,
+  ɵRAW_REACTIVE_VALUE,
+  craftUntracked,
 } from '@craft-ts/core';
 import {
   captureStreamContext,
@@ -89,6 +95,24 @@ type PrimitiveYielded<Ref> =
   CraftPrimitiveGen<Ref> extends Generator<infer Yielded, any, any>
     ? Yielded
     : never;
+
+/** Emits the current value and every subsequent change of a Craft reactive value. */
+export function toStream<Ref extends YieldableReactiveValue<unknown, string>>(
+  value: Ref,
+): CraftStream<
+  Ref extends YieldableReactiveValue<infer A, string> ? A : never,
+  PrimitiveYielded<Ref>
+> {
+  return createCraftStream((_context, sink) => {
+    const signal = value[ɵRAW_REACTIVE_VALUE] as () =>
+      Ref extends YieldableReactiveValue<infer A, string> ? A : never;
+    const watch = craftWatch(() => {
+      const current = signal();
+      craftUntracked(() => sink.next(current));
+    });
+    return { unsubscribe: () => watch.destroy() };
+  });
+}
 
 /**
  * Lifts a `source$` (or its `asReadonly()` view) into a stream. The source's

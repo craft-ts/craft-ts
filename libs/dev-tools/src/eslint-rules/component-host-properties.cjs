@@ -44,6 +44,7 @@ const HOST_EVENT_NAMES = new Set([
   'touchend',
   'touchmove',
   'touchstart',
+  'wheel',
 ]);
 
 const HOST_PROPERTY_NAMES = new Set([

@@ -17,24 +17,17 @@ import {
   p,
   section,
   span,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
-import {
-  craftExpose,
-  craftService,
-  state,
-  type CraftServiceInput,
-} from '@craft-ts/core';
+import { craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 
-export const { LabelledCounterView, provideLabelledCounterView } = craftService(
-  { name: 'labelledCounterView', providedIn: 'toProvide' },
-  function* (inputs: {
-    readonly $provided: { readonly label: CraftServiceInput<string> };
-  }) {
-    yield* craftExpose('label', yield* inputs.$provided.label());
+// The service owns what the component owns: the count. The label is the
+// parent's, so the template reads it from the input, not through the service.
+export const { EffectLabelledCounterView, provideEffectLabelledCounterView } = craftService(
+  { name: 'effectLabelledCounterView', providedIn: 'toProvide' },
+  function* () {
     yield* state('count', 0, ({ update }) => ({
       decrement: () => update((count) => count - 1),
       increment: () => update((count) => count + 1),
@@ -44,36 +37,32 @@ export const { LabelledCounterView, provideLabelledCounterView } = craftService(
 
 // What the parent passes in is the component's input; the count stays private
 // to each instance.
-const LabelledCounter = craftComponent(
-  'LabelledCounter',
-  {},
-  (_inputs: { readonly label: Input<string> }) =>
+const EffectLabelledCounter = craftComponent(
+  'EffectLabelledCounter',
+  { providers: [provideEffectLabelledCounterView()] },
+  (inputs: { readonly label: Input<string> }) =>
     div({ class: example.row }, [
-      span({ class: example.label }, LabelledCounterView.label),
-      button(
-        'labelled-decrement',
+      span({ class: example.label }, inputs.label),
+      button('labelled-decrement',
         {
           type: 'button',
           class: buttonUi.root,
           'aria-label': 'Decrement',
-          click: LabelledCounterView.count.decrement,
+          click: EffectLabelledCounterView.count.decrement,
         },
         '−',
       ),
-      span({ class: example.mono }, LabelledCounterView.count),
-      button(
-        'labelled-increment',
+      span({ class: example.mono }, EffectLabelledCounterView.count),
+      button('labelled-increment',
         {
           type: 'button',
           class: buttonUi.root,
           'aria-label': 'Increment',
-          click: LabelledCounterView.count.increment,
+          click: EffectLabelledCounterView.count.increment,
         },
         '+',
       ),
     ]),
-).pipe(
-  withComponentProviders(({ label }) => [provideLabelledCounterView({ label })]),
 );
 
 export const { EffectCompositionView, provideEffectCompositionView } =
@@ -96,8 +85,7 @@ const EffectComposition = craftComponent(
         { class: example.text, 'data-exampleText': 'muted' },
         'The counter is rendered by calling it. Hide it and its count is gone: the state lives as long as the component does.',
       ),
-      button(
-        'toggle-counter',
+      button('toggle-counter',
         {
           type: 'button',
           class: buttonUi.root,
@@ -111,7 +99,7 @@ const EffectComposition = craftComponent(
         ),
       ),
       ifNode('counterShown', EffectCompositionView.isCounterShown, () =>
-        LabelledCounter({
+        EffectLabelledCounter({
           label: function* () {
             return 'Likes';
           },

@@ -53,6 +53,29 @@ describe('fieldErrorNode', () => {
     expect(view.element.textContent).toContain('Required.');
   });
 
+  it('binds a field selected through a service shortcut, without craftExpose', async () => {
+    const { SelectorLogin, provideSelectorLogin } = craftService(
+      { name: 'SelectorLogin', providedIn: 'toProvide' },
+      function* () {
+        yield* state('login', { email: '' }, insertForm(
+          insertSelectFormTree('email', insertNoopTypingAnchor,
+            insertFormAttributes(() => ({ validators: [cRequired()] }))),
+        ));
+      },
+    );
+    const LoginForm = craftComponent('SelectorShortcutLogin', { providers: [provideSelectorLogin()] }, () => {
+      const field = input('SelectorEmail', {}).pipe(
+        CraftFieldDirective(SelectorLogin.login.form.selectEmail),
+      );
+      expectTypeOf<CraftNodeChildrenFieldExceptions<typeof field>>().not.toEqualTypeOf<never>();
+      return field.pipe(fieldErrorNode.exhaustive({ required: () => p('Required.') }, { visibility: 'always' }));
+    });
+    const view = await renderCraftComponent(LoginForm);
+    await view.flush();
+    expect(view.element.textContent).toContain('Required.');
+    expect(view.element.querySelector('input')?.required).toBe(true);
+  });
+
   beforeEach(() => {
     document.body.replaceChildren();
   });

@@ -20,9 +20,12 @@ import {
   span,
 } from '@craft-ts/component';
 import {
+  BrowserWindow,
   craftComputed,
   CraftRandomRuntime,
   craftService,
+  insertDeepYieldable,
+  insertStatePipe,
   on$,
   state,
 } from '@craft-ts/core';
@@ -51,42 +54,43 @@ export const { EffectSnakeView, provideEffectSnakeView } = craftService(
   function* () {
     const random = yield* CraftRandomRuntime();
     const next = () => random.next();
+    // The window through its boundary service: a test provides its own target.
+    const keyboard = yield* BrowserWindow.eventTarget();
 
     yield* state(
       'game',
       newGame(next, 0),
-      function* ({ update, state: current }) {
-        return {
-          // The keyboard: every key goes through the rules.
-          press: on$(
-            fromEvent<KeyboardEvent>(window, 'keydown').pipe(
-              map((event) => event.key),
+      insertStatePipe(
+        insertDeepYieldable(),
+        function* ({ update, state: current }) {
+          return {
+            // The keyboard: every key goes through the rules.
+            press: on$(
+              fromEvent<KeyboardEvent>(keyboard, 'keydown').pipe(
+                map((event) => event.key),
+              ),
+              (key) => update((value) => pressKey(value, key, next)),
             ),
-            (key) => update((value) => pressKey(value, key, next)),
-          ),
-          // The clock: a new period, or none, whenever the game changes pace.
-          advance: on$(
-            toStream(current).pipe(
-              map(tickInterval),
-              distinctUntilChanged(),
-              switchMap((period) => (period > 0 ? interval(period) : never())),
+            // The clock: a new period, or none, whenever the game changes pace.
+            advance: on$(
+              toStream(current).pipe(
+                map(tickInterval),
+                distinctUntilChanged(),
+                switchMap((period) =>
+                  period > 0 ? interval(period) : never(),
+                ),
+              ),
+              () => update((value) => tick(value, next)),
             ),
-            () => update((value) => tick(value, next)),
-          ),
-          cells: yield* craftComputed('cells', function* () {
-            return boardCells(yield* current());
-          }),
-          statusText: yield* craftComputed('statusText', function* () {
-            return GAME_STATE_TEXT[(yield* current()).status];
-          }),
-          points: yield* craftComputed('points', function* () {
-            return (yield* current()).points;
-          }),
-          highScore: yield* craftComputed('highScore', function* () {
-            return (yield* current()).highScore;
-          }),
-        };
-      },
+            cells: yield* craftComputed('cells', function* () {
+              return boardCells(yield* current());
+            }),
+            statusText: yield* craftComputed('statusText', function* () {
+              return GAME_STATE_TEXT[(yield* current()).status];
+            }),
+          };
+        },
+      ),
     );
   },
 );

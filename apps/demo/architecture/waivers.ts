@@ -14,7 +14,7 @@ export const architectureWaiverList = defineArchitectureWaivers(
       rule: 'mutation-react-on',
       target: 'primitive:effectAuthSession.signIn',
       reason:
-        'The Effect UI auth example has no read-side query to refresh: the session state reacts to the sign-in result itself, through afterRecomputation.',
+        'The Effect UI auth example has no read-side query to refresh: the session state reacts to successful sign-in with insertStateReactOnMutation.',
     },
     {
       rule: 'runtime-entity-names-unique',

@@ -1,7 +1,4 @@
-/**
- * The map of the Effect UI examples. Each line names the example, the idea
- * Effect UI uses for it, and the Craft primitive that carries it here.
- */
+/** Effect UI examples implemented with Craft primitives. */
 import {
   a,
   article,
@@ -40,51 +37,53 @@ type Entry = {
 const EXAMPLES: readonly Entry[] = [
   {
     to: 'effect-ui/counter',
-    title: 'Counter',
-    effectUi: 'A Model, three Messages and one update function',
-    craft: 'state with named transitions',
+    title: 'Counter with delayed reset and auto-count',
+    effectUi:
+      'Five Messages, a DelayReset Command and a tick Subscription',
+    craft:
+      'named transitions; an asyncProcess that only waits; count reacting to it and to an interval',
   },
   {
     to: 'effect-ui/counters',
     title: 'Counters',
     effectUi: 'Keyed child Components, each with its own Model',
-    craft: 'a toProvide service per row',
+    craft: 'a row that reads its input and owns only its count',
   },
   {
     to: 'effect-ui/composition',
     title: 'Composing components',
     effectUi: 'A child rendered from the parent view, props down',
-    craft: 'component inputs and ifNode',
+    craft: 'an input read by the template, ifNode',
   },
   {
     to: 'effect-ui/posts',
     title: 'Posts',
     effectUi: 'A Query.Service with a debounce and a stale time',
-    craft: 'asyncProcess for the debounce, query for the data',
+    craft: 'one query whose loader starts by waiting',
   },
   {
     to: 'effect-ui/cart',
     title: 'Shop',
     effectUi: 'A Provider sharing part of its Model at any depth',
-    craft: 'a service provided by the shop',
+    craft: 'a provided cart; products need no service',
   },
   {
     to: 'effect-ui/uploads',
     title: 'File uploads',
     effectUi: 'Commands grouped by id, interrupted one by one or all',
-    craft: 'a query per upload, cancelLoading and a source$',
+    craft: 'a query per upload: cancelLoading, reload, a source$',
   },
   {
     to: 'effect-ui/file-preview',
     title: 'File preview',
     effectUi: 'A tagged-union Model and an interruptible ReadFile Command',
-    craft: 'asyncProcess, craftAwait and matchNode',
+    craft: 'the file as state, an asyncProcess with cancellation, matchNode',
   },
   {
     to: 'effect-ui/snake',
     title: 'Snake',
     effectUi: 'Subscriptions for the game clock and the shortcuts',
-    craft: 'on$ over interval and fromEvent streams',
+    craft: 'on$ over streams, insertDeepYieldable for the score',
   },
   {
     to: 'effect-ui/canvas-art',
@@ -96,19 +95,19 @@ const EXAMPLES: readonly Entry[] = [
     to: 'effect-ui/auth',
     title: 'Auth',
     effectUi: 'A route model re-guarded on every change, a SessionStore',
-    craft: 'a session service, canActivate and a form',
+    craft: 'a session state that reacts to sign-in, live guards',
   },
   {
     to: 'effect-ui/people',
     title: 'Routing',
     effectUi: 'Schema-typed search and path params, patchSearch',
-    craft: 'queryParams and pathParams',
+    craft: 'queryParams, pathParams, a history that follows the URL',
   },
 ];
 
 const EffectUiIndex = craftComponent('EffectUiIndex', {}, () =>
-  section({ class: example.page, 'data-testid': 'effect-ui-index' }, [
-    heading({ class: example.title }, 'Effect UI, the Craft way'),
+  section({ class: example.page, 'data-testid': 'effect-index' }, [
+    heading({ class: example.title }, 'Effect UI examples in Craft'),
     p(
       { class: example.text, 'data-exampleText': 'muted' },
       'The examples of ui.effect.website, rewritten with Craft. Effect UI states every transition as a Message handled by one update function; Craft names the state and exposes its transitions as methods, derives what can be derived and yields what it does not own.',

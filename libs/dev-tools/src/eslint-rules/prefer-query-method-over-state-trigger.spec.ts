@@ -89,6 +89,31 @@ describe('prefer-query-method-over-state-trigger', () => {
     expect(messages).toEqual([]);
   });
 
+  it('allows the state() when a template reads it through its service handle', async () => {
+    const { messages } = await lintFixture(`
+      import { craftService, query, state } from '@craft-ts/core';
+
+      export const { SearchView } = craftService(
+        { name: 'searchView', providedIn: 'global' },
+        function* () {
+          const search = yield* state('search', '', ({ set }) => ({
+            change: (value) => set(value),
+          }));
+          yield* query('results', {
+            params: search,
+            loader: function* ({ params }) {
+              return params;
+            },
+          });
+        },
+      );
+
+      input('search', { value: SearchView.search });
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
   it('allows a query triggered directly with its own method option', async () => {
     const { messages } = await lintFixture(`
       import { queryEffect } from '@craft-ts/effect';

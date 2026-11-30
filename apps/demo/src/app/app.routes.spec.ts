@@ -369,6 +369,25 @@ describe('demo pages', () => {
     await showsText(element, 'Login form submitted.');
   });
 
+  it('keeps guests on sign-in after refusal and reacts to sign-in and sign-out', async () => {
+    const { element } = await open(
+      'effect-ui/auth/settings',
+      'effectUi:auth/login',
+    );
+    await type(element, 'auth-email', 'ada@example.com');
+    await type(element, 'auth-password', 'incorrect');
+    await click(element, 'auth-submit');
+    await showsText(element, 'Invalid credentials');
+
+    await type(element, 'auth-password', 'password');
+    await click(element, 'auth-submit');
+    await showsText(element, 'Signed in as ada@example.com');
+    await click(element, 'go-settings');
+    await showsText(element, 'ada <ada@example.com>');
+    await click(element, 'sign-out');
+    await showsText(element, 'A public page.');
+  }, 15_000);
+
   it('issues an invoice behind the pending boundary', async () => {
     const { element } = await open(
       'pending-node/exception',

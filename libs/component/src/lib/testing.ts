@@ -1,4 +1,9 @@
-import { ɵcreateCraftCleanup } from '@craft-ts/core';
+import type { HostShowsComponent } from './template-contract';
+import {
+  provideCraftHost,
+  ɵcreateCraftCleanup,
+  type CraftHostVocabularyOf,
+} from '@craft-ts/core';
 import {
   createEnvironmentInjector,
   ElementRef,
@@ -26,6 +31,11 @@ import {
   mountInterpretedComponent,
   mountInterpretedComponentTemplate,
 } from './render/interpreter';
+import {
+  createCraftTestHost,
+  type CraftTestElement,
+  type CraftTestHost,
+} from './render/test-host';
 import { craftComponent } from './component';
 import { executeCraftComponentFactory } from './factory-runtime';
 import {
@@ -666,6 +676,69 @@ export async function renderCraftComponent<
       },
       () => mounted.destroy(),
       () => host.remove(),
+      () => parent.destroy(),
+    ]),
+  };
+}
+
+/**
+ * Renders a component on the test host: plain-object nodes, no DOM, no jsdom.
+ * `root` is the element the component is mounted into, and `host` fires
+ * events and counts the operations a patch ran.
+ *
+ * Covers what any host can show. DOM capabilities (portals to `body`, modal
+ * dialogs, focus restore, `deferNode` on viewport or idle) are not available.
+ */
+export async function renderCraftComponentOnTestHost<
+  Component extends CraftComponent<any>,
+  Host extends CraftTestHost = CraftTestHost,
+>(
+  // A host with its own vocabulary (`CraftTextHost`) refuses, at compile
+  // time, a component whose template renders a tag it does not show.
+  component: Component & HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
+  options: {
+    props?: PropsOf<Component>;
+    providers?: CraftServiceProvider[];
+    host?: Host;
+  } = {},
+) {
+  const host = options.host ?? createCraftTestHost();
+  // The host is provided like any service: every mount under this injector,
+  // the root's and those of nested templates, renders on it.
+  const parent = createTestingInjector([
+    provideCraftHost(host) as CraftServiceProvider,
+    ...(options.providers ?? []),
+  ]);
+  const root: CraftTestElement = host.createRoot();
+  const mounted = mountInterpretedComponent(
+    component as never,
+    root as unknown as Element,
+    parent,
+    (options.props ?? {}) as PropsOf<Component>,
+  );
+  const detectChanges = () => parent.get(ɵEffectScheduler).flush();
+  let destroyed = false;
+  const flush = async () => {
+    if (destroyed) return;
+    for (let index = 0; index < 5; index += 1) {
+      detectChanges();
+      await Promise.resolve();
+    }
+    if (!destroyed) detectChanges();
+  };
+  await flush();
+  return {
+    host,
+    root,
+    mounted,
+    injector: parent,
+    detectChanges,
+    flush,
+    destroy: ɵcreateCraftCleanup([
+      () => {
+        destroyed = true;
+      },
+      () => mounted.destroy(),
       () => parent.destroy(),
     ]),
   };

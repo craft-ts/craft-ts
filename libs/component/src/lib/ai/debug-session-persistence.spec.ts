@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSendContextSession, type SendContextSession } from '@craft-ts/core';
 import { connectDebugSessionPersistence } from './debug-session-persistence';

@@ -179,9 +179,16 @@ describe('demo architecture', () => {
           file: 'apps/demo/src/app/examples/craft-service/craft-service-user-detail.ts',
         },
         {
-          // A restart is a new attempt: the row's transfer re-runs when it changes.
-          name: 'attempt',
-          file: 'apps/demo/src/app/examples/effect-ui/uploads.ts',
+          // The search box is ephemeral like the debounced
+          // web search; the query's loader waits before it fetches.
+          name: 'search',
+          file: 'apps/demo/src/app/examples/effect-ui/posts.ts',
+        },
+        {
+          // The picked file is a browser object, it cannot
+          // live in the URL.
+          name: 'file',
+          file: 'apps/demo/src/app/examples/effect-ui/file-preview.ts',
         },
       ],
     });

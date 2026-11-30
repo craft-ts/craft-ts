@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { SendContextEvent } from '@craft-ts/core';
 import { planThumbnailCapturePoints } from './debug-session-thumbnail-plan';

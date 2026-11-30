@@ -4,8 +4,9 @@
  * Effect UI keeps the form in a `Validation` model, sends `SubmittedForm`, runs
  * a `SimulateAuthRequest` Command and emits `SignedIn` to its parent. Craft
  * declares the form's rules on the form state itself and hands the form's
- * submit to the sign-in mutation owned by the session. Nobody emits `SignedIn`:
- * the page reacts to the session appearing and leaves for the dashboard.
+ * submit to the sign-in mutation owned by the session. Nobody emits `SignedIn`
+ * and the page never navigates: its route only admits guests, so the session
+ * appearing is what sends the user to the dashboard.
  */
 import {
   button,
@@ -21,12 +22,8 @@ import {
   p,
 } from '@craft-ts/component';
 import {
-  afterRecomputation,
-  asyncProcess,
   CraftFieldDirective,
-  CraftRouter,
   cEmail,
-  craftExpose,
   craftService,
   cRequired,
   insertForm,
@@ -47,12 +44,9 @@ export const { EffectAuthLoginView, provideEffectAuthLoginView } =
   craftService(
     { name: 'effectAuthLoginView', providedIn: 'toProvide' },
     function* () {
-      const { signIn, session } = yield* EffectAuthSession();
-      const router = yield* CraftRouter(undefined, ({ navigate }) => ({
-        navigate,
-      }));
+      const { signIn } = yield* EffectAuthSession();
 
-      const loginForm = yield* state(
+      yield* state(
         'loginForm',
         { email: '', password: '' } satisfies Credentials,
         insertForm(
@@ -71,18 +65,6 @@ export const { EffectAuthLoginView, provideEffectAuthLoginView } =
           ),
         ),
       );
-      yield* craftExpose('emailField', loginForm.form.selectEmail());
-      yield* craftExpose('passwordField', loginForm.form.selectPassword());
-
-      // Whoever has a session has nothing to do on this page: the session
-      // appearing starts the way out.
-      yield* asyncProcess('leaveWhenSignedIn', {
-        method: afterRecomputation(session, (current) => current),
-        loader: function* () {
-          void router.navigate({ to: 'effect-ui/auth/dashboard' });
-          return {};
-        },
-      });
     },
   );
 
@@ -90,8 +72,7 @@ const EffectAuthLogin = craftComponent(
   'EffectAuthLogin',
   { providers: [provideEffectAuthLoginView()] },
   () =>
-    form(
-      'auth-login',
+    form('auth-login',
       {
         class: example.card,
         *submit(event) {
@@ -116,7 +97,7 @@ const EffectAuthLogin = craftComponent(
             'data-exampleField': 'wide',
             type: 'email',
             placeholder: 'you@example.com',
-          }).pipe(CraftFieldDirective(EffectAuthLoginView.emailField)),
+          }).pipe(CraftFieldDirective(EffectAuthLoginView.loginForm.form.selectEmail)),
         ]),
         div({ class: example.fieldset }, [
           label(
@@ -129,7 +110,7 @@ const EffectAuthLogin = craftComponent(
             'data-exampleField': 'wide',
             type: 'password',
             placeholder: 'Enter your password',
-          }).pipe(CraftFieldDirective(EffectAuthLoginView.passwordField)),
+          }).pipe(CraftFieldDirective(EffectAuthLoginView.loginForm.form.selectPassword)),
         ]),
         ifNode('signInRejected', EffectAuthSession.signIn.errorMessage, () =>
           p(
@@ -141,8 +122,7 @@ const EffectAuthLogin = craftComponent(
             EffectAuthSession.signIn.errorMessage,
           ),
         ),
-        button(
-          'auth-submit',
+        button('auth-submit',
           {
             class: buttonUi.root,
             'data-variant': 'primary',

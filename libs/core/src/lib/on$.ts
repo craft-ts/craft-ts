@@ -1,14 +1,24 @@
-import { DestroyRef, EventEmitter, inject } from './host/craft-compat';
+import {
+  DestroyRef,
+  EventEmitter,
+  inject,
+  Injector,
+  runInInjectionContext,
+} from './host/craft-compat';
+import { isGenerator, isGeneratorFunction } from './craft-generator-runtime';
 import { craftUse } from './craft-use';
 import type {
+  CompleteServiceDependencyMapFromYielded,
   ExtractServiceHelperDependencyMap,
   GetServiceOutput,
   SERVICE_HELPER_DEPENDENCIES,
   ServiceReference,
 } from './craft-service';
+import type { ExtractCraftGenExceptions } from './craft-gen';
 import type { HelperDependencyMap } from './craft-primitive-gen';
 import type { ReadonlySource$ } from './source$';
 import { SourceBranded } from './util/util';
+import { yieldableInvocation } from './yieldable';
 import type { ServiceTrackedDepsRequest } from './craft-primitive-gen';
 import {
   ɵactiveMachineScope,
@@ -22,6 +32,38 @@ type SourceSubscription<SourceType> = {
 type ExternalSource<SourceType> = {
   subscribe: EventEmitter<SourceType>['subscribe'];
 };
+
+// Typed exceptions must be handled by a stream terminal before on$ consumes it.
+type CraftStreamSource<SourceType, Yielded> = {
+  readonly __craftResourceMethodStream: true;
+  readonly __craftResourceMethodStreamTypes?: { readonly yielded: Yielded };
+  subscribe(observer: {
+    next(value: SourceType): void;
+    error(error: unknown): void;
+  }): { unsubscribe(): void };
+};
+
+type AnyCraftStreamSource = {
+  readonly __craftResourceMethodStream: true;
+  readonly __craftResourceMethodStreamTypes?: {
+    readonly params: unknown;
+    readonly yielded: unknown;
+  };
+  subscribe(observer: never): { unsubscribe(): void };
+};
+
+type StreamYielded<Stream> = Stream extends {
+  readonly __craftResourceMethodStreamTypes?: {
+    readonly yielded: infer Yielded;
+  };
+}
+  ? Yielded
+  : never;
+type StreamValue<Stream> = Stream extends {
+  readonly __craftResourceMethodStreamTypes?: { readonly params: infer Value };
+}
+  ? Value
+  : never;
 
 type TrackedOnSource<Dependencies extends object> =
   keyof Dependencies extends never
@@ -91,9 +133,36 @@ export function on$<State, SourceType, Name extends string>(
   callback: (source: SourceType) => State,
 ): TrackedOnSource<HelperDependencyMap<ReadonlySource$<SourceType, Name>>>;
 export function on$<State, SourceType>(
-  source: ExternalSource<SourceType>,
+  source: ExternalSource<SourceType> & {
+    readonly __craftResourceMethodStream?: never;
+  },
   callback: (source: SourceType) => State,
 ): SourceBranded;
+export function on$<Stream extends AnyCraftStreamSource, CallbackYielded>(
+  source: Stream &
+    ([ExtractCraftGenExceptions<StreamYielded<Stream>>] extends [never]
+      ? unknown
+      : never),
+  callback: (
+    source: StreamValue<Stream>,
+  ) => Generator<CallbackYielded, unknown, unknown>,
+): Generator<
+  | CallbackYielded
+  | ServiceTrackedDepsRequest<
+      CompleteServiceDependencyMapFromYielded<StreamYielded<Stream>>
+    >,
+  void,
+  unknown
+>;
+export function on$<State, Stream extends AnyCraftStreamSource>(
+  source: Stream &
+    ([ExtractCraftGenExceptions<StreamYielded<Stream>>] extends [never]
+      ? unknown
+      : never),
+  callback: (source: StreamValue<Stream>) => State,
+): TrackedOnSource<
+  CompleteServiceDependencyMapFromYielded<StreamYielded<Stream>>
+>;
 export function on$<State, Helper extends ServiceReference>(
   source: SourceHelper<Helper>,
   callback: (source: SourceHelperOutput<Helper>) => State,
@@ -101,6 +170,7 @@ export function on$<State, Helper extends ServiceReference>(
 export function on$<State, SourceType>(
   source:
     | SourceSubscription<SourceType>
+    | CraftStreamSource<SourceType, unknown>
     | ExternalSource<SourceType>
     | ServiceReference,
   callback: (source: SourceType) => State,
@@ -109,6 +179,25 @@ export function on$<State, SourceType>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   if (ɵactiveMachineScope()) {
+    if (
+      typeof source === 'object' &&
+      source !== null &&
+      '__craftResourceMethodStream' in source
+    ) {
+      const stream = source as CraftStreamSource<SourceType, unknown>;
+      return ɵregisterMachineSource(
+        {
+          subscribe: (next) =>
+            stream.subscribe({
+              next,
+              error: (error) => {
+                throw error;
+              },
+            }),
+        },
+        callback as (value: never) => unknown,
+      );
+    }
     return ɵregisterMachineSource(
       source as never,
       callback as (value: never) => unknown,
@@ -121,14 +210,49 @@ export function on$<State, SourceType>(
       : source
   ) as SourceSubscription<SourceType>;
 
+  if ('__craftResourceMethodStream' in resolvedSource) {
+    const stream = resolvedSource as unknown as CraftStreamSource<
+      SourceType,
+      unknown
+    >;
+    if (isGeneratorFunction(callback)) {
+      return (function* () {
+        subscribeToStream(stream, callback);
+      })();
+    }
+    subscribeToStream(stream, callback);
+    // Plain callbacks may also return an invocation, which selects the
+    // generator overload. This registration has already subscribed.
+    return Object.assign(yieldableInvocation(undefined), SourceBranded);
+  }
+
+  const destroyRef = inject(DestroyRef);
   const sub = resolvedSource.subscribe((value) => {
     callback(value);
   });
-
-  const destroyRef = inject(DestroyRef);
   destroyRef.onDestroy(() => sub.unsubscribe());
 
   return SourceBranded;
+}
+
+function subscribeToStream<SourceType>(
+  stream: CraftStreamSource<SourceType, unknown>,
+  callback: (value: SourceType) => unknown,
+): void {
+  const injector = inject(Injector);
+  const destroyRef = inject(DestroyRef);
+  const subscription = stream.subscribe({
+    next(value) {
+      runInInjectionContext(injector, () => {
+        const result = callback(value);
+        if (isGenerator(result)) craftUse(result);
+      });
+    },
+    error(error) {
+      throw error;
+    },
+  });
+  destroyRef.onDestroy(() => subscription.unsubscribe());
 }
 
 function isSubscribable(value: unknown): boolean {

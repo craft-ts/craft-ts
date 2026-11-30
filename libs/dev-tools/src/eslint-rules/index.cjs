@@ -80,6 +80,16 @@ const noExternalStateTransition = require('./no-external-state-transition.cjs');
 const noImportedStateActions = require('./no-imported-state-actions.cjs');
 const noStateFacade = require('./no-state-facade.cjs');
 const noEventOnlyCraftMethod = require('./no-event-only-craft-method.cjs');
+const noReactiveNavigation = require('./no-reactive-navigation.cjs');
+const preferResourceReload = require('./prefer-resource-reload.cjs');
+const noDelayRelayPrimitive = require('./no-delay-relay-primitive.cjs');
+const preferResourceDefaultValue = require('./prefer-resource-default-value.cjs');
+const preferResourceStatusFlags = require('./prefer-resource-status-flags.cjs');
+const noMirroredResourceValue = require('./no-mirrored-resource-value.cjs');
+const actionsOnlyFromGestures = require('./actions-only-from-gestures.cjs');
+const noSequentialPrimitiveActions = require('./no-sequential-primitive-actions.cjs');
+const noUntrackedInputRead = require('./no-untracked-input-read.cjs');
+const preferInsertStateReactOnMutation = require('./prefer-insert-state-react-on-mutation.cjs');
 const noRemoteWorkInCraftMethod = require('./no-remote-work-in-craft-method.cjs');
 const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resource-loader.cjs');
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
@@ -333,6 +343,16 @@ const plugin = {
     'no-i18n-composition': noI18nComposition,
     'no-direct-craft-reactivity': noDirectCraftReactivity,
     'no-direct-temporal-globals': noDirectTemporalGlobals,
+    'no-reactive-navigation': noReactiveNavigation,
+    'prefer-resource-reload': preferResourceReload,
+    'no-delay-relay-primitive': noDelayRelayPrimitive,
+    'prefer-resource-default-value': preferResourceDefaultValue,
+    'prefer-resource-status-flags': preferResourceStatusFlags,
+    'no-mirrored-resource-value': noMirroredResourceValue,
+    'actions-only-from-gestures': actionsOnlyFromGestures,
+    'no-sequential-primitive-actions': noSequentialPrimitiveActions,
+    'no-untracked-input-read': noUntrackedInputRead,
+    'prefer-insert-state-react-on-mutation': preferInsertStateReactOnMutation,
   },
 };
 
@@ -355,6 +375,20 @@ const a11yRuleSeverity = {
   'craft-ts/valid-aria': 'error',
   'craft-ts/role-has-required-aria': 'error',
   'craft-ts/target-blank-noopener': 'error',
+};
+
+// Migration advice. Applying a suggestion can change resource or route behavior.
+const declarativeRules = {
+  'craft-ts/no-reactive-navigation': 'warn',
+  'craft-ts/prefer-resource-reload': 'warn',
+  'craft-ts/no-delay-relay-primitive': 'warn',
+  'craft-ts/prefer-resource-default-value': 'warn',
+  'craft-ts/prefer-resource-status-flags': 'warn',
+  'craft-ts/no-mirrored-resource-value': 'warn',
+  'craft-ts/actions-only-from-gestures': 'warn',
+  'craft-ts/no-sequential-primitive-actions': 'warn',
+  'craft-ts/no-untracked-input-read': 'warn',
+  'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
 };
 
 plugin.configs = {
@@ -385,6 +419,10 @@ plugin.configs = {
   a11y: {
     plugins: { 'craft-ts': plugin },
     rules: a11yRuleSeverity,
+  },
+  declarative: {
+    plugins: { 'craft-ts': plugin },
+    rules: declarativeRules,
   },
   // Conservé pour activer le préréglage seul, sur un projet qui ne prend pas
   // `recommended` (une lib partagée, un dossier d'outillage).

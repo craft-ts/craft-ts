@@ -64,15 +64,38 @@ module.exports = {
 
         if (node.arguments.length >= 4) {
           const factoryHandlers = collectFactoryHandlers(node.arguments[2]);
-          inspectTemplate(node.arguments[3], factoryHandlers);
+          inspectTemplate(
+            node.arguments[3],
+            factoryHandlers,
+            inputsName(node.arguments[2]) ?? inputsName(node.arguments[3]),
+          );
           return;
         }
 
-        inspectTemplate(node.arguments[2]);
+        inspectTemplate(node.arguments[2], new Map(), inputsName(node.arguments[2]));
       },
     };
 
-    function inspectTemplate(template, factoryHandlers = new Map()) {
+    /** `(inputs: { … }) => …`: the component's inputs parameter. */
+    function inputsName(fn) {
+      if (!isFunction(fn)) return undefined;
+      const [first] = fn.params;
+      return first?.type === 'Identifier' ? first.name : undefined;
+    }
+
+    /** `yield* inputs.label()`: reading a component input is not an action. */
+    function isInputRead(call, inputs) {
+      if (!inputs || call.arguments.length > 0) return false;
+      const callee = call.callee;
+      return (
+        callee.type === 'MemberExpression' &&
+        !callee.computed &&
+        callee.object.type === 'Identifier' &&
+        callee.object.name === inputs
+      );
+    }
+
+    function inspectTemplate(template, factoryHandlers = new Map(), inputs) {
       walkTemplate(template, (node) => {
         if (node.type !== 'Property' || node.computed) return;
 
@@ -92,7 +115,7 @@ module.exports = {
             const call = skipParens(child.argument);
             if (call?.type !== 'CallExpression') return;
             delegated.add(call);
-            if (isReactiveRead(call)) return;
+            if (isInputRead(call, inputs) || isReactiveRead(call)) return;
             const action = getAction(call) ?? getDelegatedAction(call);
             if (action) actions.push({ node: call, action });
             return;
