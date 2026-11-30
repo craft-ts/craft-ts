@@ -22,12 +22,49 @@ export * from './lib/ai/send-context-ui.tokens';
 export * from './lib/ai/send-context-to-ai';
 export * from './lib/assert-defined-input';
 export * from './lib/bridge';
-export { bootstrapCraft, type CraftAppRef } from './lib/bootstrap';
+export {
+  bootstrapCraft,
+  bootstrapCraftOnHost,
+  type BootstrapCraftOnHostOptions,
+  type CraftAppRef,
+} from './lib/bootstrap';
 export * from './lib/server-render';
 export * from './lib/hydrate';
 export * from './lib/start';
 export * from './lib/render/hydration';
 export { createStringDomAdapter } from './lib/render/string-dom';
+export {
+  createCraftTestHost,
+  craftTestFind,
+  craftTestGet,
+  craftTestFindAll,
+  craftTestMarkup,
+  craftTestText,
+  type CraftTestAnchor,
+  type CraftTestElement,
+  type CraftTestEvent,
+  type CraftTestFragment,
+  type CraftTestHost,
+  type CraftTestNode,
+  type CraftTestText,
+} from './lib/render/test-host';
+export {
+  CRAFT_TEXT_ELEMENTS,
+  createCraftTextHost,
+  textUi,
+  type CraftTextBoxProps,
+  type CraftTextColor,
+  type CraftTextElement,
+  type CraftTextHost,
+  type CraftTextLineProps,
+} from './lib/render/text-host';
+export {
+  createCraftTerminalHost,
+  type CraftTerminalHost,
+  type CraftTerminalHostOptions,
+  type CraftTerminalInput,
+  type CraftTerminalOutput,
+} from './lib/render/terminal-host';
 // Registers Craft's default pending loader and lazy-route recovery host.
 // Side-effect only: the router resolves them through the generated services.
 import './lib/craft-defaults';

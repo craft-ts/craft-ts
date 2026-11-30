@@ -1,4 +1,4 @@
-import type { CraftDomAdapter } from '@craft-ts/core';
+import { ɵwriteCssStyle, type CraftDomAdapter } from '@craft-ts/core';
 import { hydrationKeyOf } from './hydration-metadata';
 import {
   assertCraftAttributeName as assertAttributeName,
@@ -354,7 +354,29 @@ export function createStringDomAdapter(): StringDom {
     setValue: (node, value) => {
       (node as unknown as StringText).nodeValue = value;
     },
+    setStyle: (element, name, value) =>
+      ɵwriteCssStyle((element as unknown as StringElement).style, name, value),
     listen: () => () => undefined,
+    parentOf: (node) =>
+      (node as unknown as StringNode).parentNode as unknown as Node | null,
+    nextOf: (node) =>
+      (node as unknown as StringNode).nextSibling as unknown as Node | null,
+    firstChildOf: (node) =>
+      ((node as unknown as Partial<StringParentNode>).firstChild ??
+        null) as unknown as Node | null,
+    isElement: (node): node is Element =>
+      (node as unknown as StringNode).nodeType === 1,
+    namespaceOf: (element) => element.namespaceURI,
+    tagOf: (element) => element.localName,
+    attributeOf: (element, name) =>
+      (element as unknown as StringElement).getAttribute(name),
+    // The same document as the DOM's: portals reach its body, focus is
+    // tracked, idle and viewport triggers fall back to the temporal runtime.
+    bodyOf: () => document.body as unknown as Node,
+    sameDocument: (left, right) =>
+      (left as unknown as StringNode).ownerDocument ===
+      (right as unknown as StringNode).ownerDocument,
+    activeElementOf: () => document.activeElement as unknown as Element | null,
   };
   return {
     document: document as unknown as Document,

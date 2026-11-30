@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { ɵcomputed as computed, craftExpose, type CraftServiceInput } from '@craft-ts/core';
 import { Context, Effect, Layer } from 'effect';
 import { expectTypeOf, it } from 'vitest';

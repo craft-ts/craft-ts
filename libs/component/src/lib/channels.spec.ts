@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
 import type { ChannelsOf, CraftChannelsCarrier } from '@craft-ts/core';

@@ -6,8 +6,13 @@ import {
   type ComponentExceptionsCarrier,
   type CraftRouteAdditionalProvidersCarrier,
   type CraftRouteLazyLoadHelpers,
+  type CraftHost,
+  type CraftHostNodeOf,
+  type CraftHostVocabularyOf,
   type CraftInjector,
   type Provider,
+  ɵcreateEnvironmentInjector as createEnvironmentInjector,
+  provideCraftHost,
 } from '@craft-ts/core';
 import {
   provideCraftGlobalErrorComponent as provideGlobalErrorComponentService,
@@ -20,6 +25,7 @@ import {
   mountInterpretedComponent,
   type MountedCraftComponent,
 } from './render/interpreter';
+import type { HostShowsComponent } from './template-contract';
 import type {
   ComponentFieldExceptionsOf,
   ComponentInitializationExceptionsOf,
@@ -50,6 +56,48 @@ export function mountCraftComponent<Component extends CraftComponent<any>>(
   props: PropsOf<Component> = {} as PropsOf<Component>,
 ): CraftMountRef<PropsOf<Component>> {
   return mountInterpretedComponent(component, hostElement, injector, props);
+}
+
+/**
+ * Mounts `component` on `host` (a terminal, the test host, any target other
+ * than the DOM), under `root`, one of the host's own nodes. Every component
+ * below renders on the same host.
+ *
+ * When the host types the tags it shows (`elements`), a component whose
+ * template renders another tag, in a child component included, does not
+ * compile. The host still refuses one the check cannot see
+ * (`CraftHostElementError`).
+ */
+export function mountCraftComponentOnHost<
+  Component extends CraftComponent<any>,
+  Host extends CraftHost<any>,
+>(
+  component: Component &
+    RequireHandledMountFieldExceptions<Component> &
+    HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
+  host: Host,
+  root: CraftHostNodeOf<Host>,
+  injector: CraftInjector,
+  props: PropsOf<Component> = {} as PropsOf<Component>,
+): CraftMountRef<PropsOf<Component>> {
+  const hostInjector = createEnvironmentInjector(
+    [provideCraftHost(host)],
+    injector,
+    'CraftHost',
+  );
+  const mounted = mountInterpretedComponent(
+    component,
+    root as unknown as Element,
+    hostInjector,
+    props,
+  );
+  return {
+    updateProps: (next) => mounted.updateProps(next),
+    destroy() {
+      mounted.destroy();
+      (hostInjector as { destroy?(): void }).destroy?.();
+    },
+  };
 }
 
 type Route = {

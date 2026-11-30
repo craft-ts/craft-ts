@@ -201,8 +201,18 @@ export type {
   ɵCraftPrivateCell,
 } from './lib/host/craft-signal';
 export {
+  CRAFT_HOST,
+  CraftHostElementError,
   createBrowserDomAdapter,
+  provideCraftHost,
+  ɵinjectCraftHost,
+  ɵdomDialog,
+  ɵwriteCssStyle,
+  type CraftHostDialog,
   type CraftDomAdapter,
+  type CraftHost,
+  type CraftHostNodeOf,
+  type CraftHostVocabularyOf,
 } from './lib/host/craft-dom';
 export {
   createBrowserHistory,

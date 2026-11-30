@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSendContextSession } from '@craft-ts/core';
 import { connectDebugSessionScrollCapture } from './debug-session-scroll';

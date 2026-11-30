@@ -3,7 +3,7 @@ import type {
   ComponentTemplateOf,
   TemplateChildren,
 } from './types';
-import { YIELDABLE_VALUE } from '@craft-ts/core';
+import { YIELDABLE_VALUE, type CraftHost } from '@craft-ts/core';
 import type {
   CraftDirectiveNode,
   ElementNodeBase,
@@ -549,14 +549,26 @@ export type CraftTemplateLocatorApi<
 
 export type RuntimeLocatorCriteria = Readonly<Record<string, unknown>>;
 
-/** Runtime marker for branded values rendered directly as element children. */
-export const CRAFT_LOCATOR_CONTENT_NAMES = Symbol(
-  'craft-locator-content-names',
-);
+/**
+ * The branded values each rendered element shows directly as children, by
+ * host node. Kept beside the nodes rather than on them, so any host's nodes
+ * can carry it.
+ */
+const locatorContentNames = new WeakMap<object, readonly string[]>();
 
-type LocatorContentMarkedElement = Element & {
-  readonly [CRAFT_LOCATOR_CONTENT_NAMES]?: readonly string[];
-};
+export function setCraftLocatorContentNames(
+  node: object,
+  names: readonly string[],
+): void {
+  if (names.length > 0) locatorContentNames.set(node, names);
+  else locatorContentNames.delete(node);
+}
+
+/** What `findCraftTemplateLocator` reads of the tree: the host's own reads. */
+export type CraftLocatorTreeReads<Node> = Pick<
+  CraftHost<Node>,
+  'firstChildOf' | 'nextOf' | 'isElement' | 'tagOf' | 'attributeOf'
+>;
 
 const NO_CONTENT_NAMES: readonly string[] = [];
 
@@ -789,32 +801,57 @@ function runtimeTemplateMatches(
   return matches;
 }
 
-export function findCraftTemplateLocator(
-  host: Element,
+/** Every element below `root`, depth first, as `querySelectorAll` orders them. */
+function descendantElements<Node>(
+  tree: CraftLocatorTreeReads<Node>,
+  root: Node,
+  tag: string,
+): Node[] {
+  const found: Node[] = [];
+  const visit = (parent: Node) => {
+    for (
+      let child = tree.firstChildOf(parent);
+      child !== null;
+      child = tree.nextOf(child)
+    ) {
+      if (tree.isElement(child)) {
+        if (tree.tagOf(child).toLowerCase() === tag) found.push(child);
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+  return found;
+}
+
+export function findCraftTemplateLocator<Node extends object>(
+  tree: CraftLocatorTreeReads<Node>,
+  host: Node,
   template: CraftNodeChildren,
   tag: string,
   criteria: RuntimeLocatorCriteria,
-): Element | undefined {
-  const matches = Array.from(host.querySelectorAll(tag)).filter((element) => {
+): Node | undefined {
+  const matches = descendantElements(tree, host, tag.toLowerCase()).filter(
+    (element) => {
     if (criteria['content'] !== undefined) {
-      const names = (element as LocatorContentMarkedElement)[
-        CRAFT_LOCATOR_CONTENT_NAMES
-      ];
+      const names = locatorContentNames.get(element);
       if (!names?.includes(String(criteria['content']))) return false;
     }
     if (criteria['class'] !== undefined) {
-      if (!element.classList.contains(String(criteria['class']))) return false;
+      const classes = (tree.attributeOf(element, 'class') ?? '').split(/\s+/);
+      if (!classes.includes(String(criteria['class']))) return false;
     }
     return Object.entries(criteria)
       .filter(([key]) => key !== 'class' && key !== 'content')
       .every(([key, expected]) => {
-        const actual = element.getAttribute(key);
+        const actual = tree.attributeOf(element, key);
         return (
           actual !== null &&
           actual === (expected === true ? '' : String(expected))
         );
       });
-  });
+    },
+  );
   const runtimeMatches = runtimeTemplateMatches(template, tag, criteria);
   const optional = runtimeMatches.some((match) => match.optional);
   if (matches.length === 0) {
