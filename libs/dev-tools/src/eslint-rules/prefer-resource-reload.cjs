@@ -7,7 +7,6 @@
  * why it loads.
  */
 const {
-  RESOURCE_PRIMITIVES,
   calleeName,
   createCoreImportTracker,
   findProperty,
@@ -15,7 +14,6 @@ const {
   propertyName,
   returnedExpression,
   unwrap,
-  walk,
 } = require('./declarative-pattern-utils.cjs');
 
 module.exports = {
@@ -34,6 +32,7 @@ module.exports = {
 
   create(context) {
     const imports = createCoreImportTracker();
+    const code = context.sourceCode ?? context.getSourceCode();
     const counters = new Map();
     const paramsReads = [];
 
@@ -43,41 +42,54 @@ module.exports = {
       VariableDeclarator(node) {
         if (node.id.type !== 'Identifier') return;
         const call = yieldedCall(node.init);
-        if (!call || imports.resolve(calleeName(call) ?? '') !== 'state') return;
+        if (!call || imports.resolve(calleeName(call) ?? '') !== 'state')
+          return;
         const initial = unwrap(call.arguments[1]);
         if (initial?.type !== 'Literal' || typeof initial.value !== 'number') {
           return;
         }
         if (!onlyIncrements(call.arguments[2])) return;
-        counters.set(node.id.name, { node: call, name: node.id.name });
+        const [variable] = code.getDeclaredVariables(node);
+        if (variable) counters.set(variable, call);
       },
 
       CallExpression(node) {
         const name = calleeName(node);
-        if (!name || !RESOURCE_PRIMITIVES.has(imports.resolve(name))) return;
-        const params = findProperty(node.arguments[1], 'params');
-        if (!params) return;
-        const resource =
-          node.arguments[0]?.type === 'Literal'
-            ? String(node.arguments[0].value)
-            : imports.resolve(name);
-        walk(params.value, (child) => {
-          if (child.type === 'Identifier') {
-            paramsReads.push({ name: child.name, resource });
-          }
-        });
+        const primitive = imports.resolve(name ?? '');
+        if (primitive !== 'query' && primitive !== 'asyncProcess') return;
+        const config = unwrap(node.arguments[1]);
+        const params = findProperty(config, 'params');
+        const loader = findProperty(config, 'loader');
+        if (!params || !isFunction(loader?.value) || loader.value.params.length)
+          return;
+        if (findProperty(config, 'identifier')) return;
+        paramsReads.push({ node, params: params.value, primitive });
       },
 
       'Program:exit'() {
-        const reported = new Set();
-        for (const read of paramsReads) {
-          const counter = counters.get(read.name);
-          if (!counter || reported.has(counter.node)) continue;
-          reported.add(counter.node);
+        for (const [variable, counter] of counters) {
+          const reads = variable.references.filter((reference) => {
+            const { identifier } = reference;
+            return (
+              reference.isRead() && !isIncrementAction(identifier, counter)
+            );
+          });
+          if (reads.length === 0) continue;
+          const consumer = paramsReads.find(({ params }) =>
+            reads.every(({ identifier }) => isWithin(identifier, params)),
+          );
+          if (!consumer) continue;
+          const name = consumer.node.arguments[0];
           context.report({
-            node: counter.node,
+            node: counter,
             messageId: 'counter',
-            data: { state: counter.name, resource: read.resource },
+            data: {
+              state: variable.name,
+              resource:
+                name?.type === 'Literal'
+                  ? String(name.value)
+                  : consumer.primitive,
+            },
           });
         }
       },
@@ -112,7 +124,10 @@ function isIncrement(node) {
   if (node?.type === 'YieldExpression' && node.delegate) {
     return isIncrement(unwrap(node.argument));
   }
-  if (node?.type !== 'CallExpression' || propertyName(node.callee) !== 'update') {
+  if (
+    node?.type !== 'CallExpression' ||
+    propertyName(node.callee) !== 'update'
+  ) {
     return false;
   }
   const updater = node.arguments[0];
@@ -130,5 +145,33 @@ function isIncrement(node) {
     [body.left, body.right].some(
       (side) => side.type === 'Literal' && side.value === 1,
     )
+  );
+}
+
+function isWithin(node, ancestor) {
+  for (let current = node; current; current = current.parent) {
+    if (current === ancestor) return true;
+  }
+  return false;
+}
+
+function isIncrementAction(identifier, counter) {
+  const member = identifier.parent;
+  if (
+    member?.type !== 'MemberExpression' ||
+    member.object !== identifier ||
+    member.computed
+  ) {
+    return false;
+  }
+  if (
+    member.parent?.type !== 'CallExpression' ||
+    member.parent.callee !== member
+  ) {
+    return false;
+  }
+  const methods = returnedExpression(counter.arguments[2]).properties;
+  return methods.some(
+    (method) => propertyName(method.key) === propertyName(member.property),
   );
 }

@@ -37,7 +37,7 @@ module.exports = {
     schema: [],
     messages: {
       reaction:
-        'This navigation runs because {{trigger}} changed. A page that must be left when a value changes states a route invariant: read the value in a canActivate guard (guards stay live while the page is shown) and redirect from the route\'s handleExceptions, instead of navigating from {{where}}.',
+        'This navigation runs because {{trigger}} changed. If this is a condition for staying on the page, read it in a canActivate guard and redirect from the route\'s handleExceptions. Keep explicit redirects for workflow transitions.',
     },
   },
 

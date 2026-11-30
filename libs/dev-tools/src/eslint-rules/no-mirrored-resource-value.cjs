@@ -8,7 +8,6 @@
  */
 const {
   calleeName,
-  collectResourceBindings,
   createCoreImportTracker,
   isFunction,
   propertyName,
@@ -16,6 +15,11 @@ const {
   unwrap,
   walk,
 } = require('./declarative-pattern-utils.cjs');
+const {
+  declaratorOf,
+  delegatedCall,
+  findVariable,
+} = require('./craft-handle-utils.cjs');
 
 const REACTIONS = new Set(['afterRecomputation', 'on$']);
 
@@ -35,6 +39,7 @@ module.exports = {
 
   create(context) {
     const imports = createCoreImportTracker();
+    const code = context.sourceCode ?? context.getSourceCode();
 
     return {
       ImportDeclaration: imports.ImportDeclaration,
@@ -42,15 +47,14 @@ module.exports = {
       'FunctionExpression, FunctionDeclaration, ArrowFunctionExpression'(fn) {
         // One service factory at a time: its resources and the states beside them.
         if (fn.body.type !== 'BlockStatement') return;
-        const resources = collectResourceBindings(fn.body, imports);
-        if (resources.size === 0) return;
 
         for (const statement of fn.body.body) {
           walk(statement, (node) => {
             if (isFunction(node)) return false;
             if (node.type !== 'CallExpression') return undefined;
-            if (imports.resolve(calleeName(node) ?? '') !== 'state') return undefined;
-            const mirrored = mirroredResource(node.arguments[2], resources);
+            if (imports.resolve(calleeName(node) ?? '') !== 'state')
+              return undefined;
+            const mirrored = mirroredResource(node.arguments[2]);
             if (mirrored) {
               context.report({
                 node,
@@ -71,53 +75,78 @@ module.exports = {
     };
 
     /** The resource a state's insertion copies through a reaction, if any. */
-    function mirroredResource(insertion, resources) {
+    function mirroredResource(insertion) {
       const members = returnedExpression(insertion);
       if (members?.type !== 'ObjectExpression') return undefined;
       for (const property of members.properties) {
         if (property.type !== 'Property') continue;
         const reaction = unwrap(property.value);
         if (reaction?.type !== 'CallExpression') continue;
-        if (!REACTIONS.has(imports.resolve(calleeName(reaction) ?? ''))) continue;
+        if (!REACTIONS.has(imports.resolve(calleeName(reaction) ?? '')))
+          continue;
         const source = unwrap(reaction.arguments[0]);
         if (
           source?.type === 'MemberExpression' &&
           !source.computed &&
           propertyName(source.property) === 'value' &&
           source.object.type === 'Identifier' &&
-          resources.has(source.object.name) &&
-          writesIncomingValue(reaction.arguments[1])
+          isReadResource(source.object) &&
+          writesIncomingValue(reaction.arguments[1], insertion, code)
         ) {
           return source.object.name;
         }
       }
       return undefined;
     }
+
+    function isReadResource(identifier) {
+      const declaration = declaratorOf(findVariable(identifier, code));
+      const call = delegatedCall(declaration?.init);
+      const name = imports.resolve(calleeName(call) ?? '');
+      return name === 'query' || name === 'asyncProcess';
+    }
   },
 };
 
-/**
- * `(value) => set(value)`, `(r) => update((current) => r?.ok ? r.session : current)`:
- * the callback writes something it reads from the incoming value. A callback
- * that ignores the value (a counter of changes, a reset) is not a copy.
- */
-function writesIncomingValue(callback) {
+/** Only a direct write of the incoming value to this insertion's state. */
+function writesIncomingValue(callback, insertion, code) {
   if (!isFunction(callback) || callback.params[0]?.type !== 'Identifier') {
     return false;
   }
-  const incoming = callback.params[0].name;
-  let writes = false;
-  walk(callback.body, (node) => {
-    if (
-      node.type === 'CallExpression' &&
-      ['set', 'update', 'patch'].includes(calleeName(node))
-    ) {
-      walk(node, (child) => {
-        if (child.type === 'Identifier' && child.name === incoming) {
-          writes = true;
-        }
-      });
-    }
-  });
-  return writes;
+  const returned = returnedExpression(callback);
+  const call =
+    returned?.type === 'YieldExpression' && returned.delegate
+      ? unwrap(returned.argument)
+      : returned;
+  if (
+    call?.type !== 'CallExpression' ||
+    call.callee.type !== 'Identifier' ||
+    call.arguments.length !== 1
+  ) {
+    return false;
+  }
+  const incoming = call.arguments[0];
+  if (
+    incoming.type !== 'Identifier' ||
+    incoming.name !== callback.params[0].name
+  ) {
+    return false;
+  }
+  const binding = findVariable(call.callee, code);
+  return (
+    binding?.defs.some((definition) => {
+      const parameter = insertion.params[0];
+      return (
+        definition.type === 'Parameter' &&
+        definition.node === insertion &&
+        parameter?.type === 'ObjectPattern' &&
+        parameter.properties.some(
+          (property) =>
+            property.type === 'Property' &&
+            propertyName(property.key) === 'set' &&
+            property.value === definition.name,
+        )
+      );
+    }) ?? false
+  );
 }

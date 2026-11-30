@@ -1380,12 +1380,10 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 
 ## Let the framework do the step (`declarative` preset)
 
-`craftRules.configs.declarative` holds seven rules. Six name a step written
-by hand that a primitive already performs, at `error`; the seventh,
-`actions-only-from-gestures`, is at `warn` while existing code moves its
-orchestration into the primitives. The preset is opt-in until every
-app that takes `recommended` passes it; `apps/demo` takes it, and
-`examples/effect-ui-direct` is the worked example of every rewrite below.
+`craftRules.configs.declarative` is an opt-in set of migration suggestions.
+Each rule is a warning. Read the affected code and check whether the proposed
+change preserves the behavior of the app. The demo enables the preset and
+`examples/effect-ui-direct` contains worked examples.
 
 ```ts
 import craftRules from '@craft-ts/dev-tools/eslint-rules';
@@ -1401,10 +1399,31 @@ export default [
 | `craft-ts/no-reactive-navigation` | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions` |
 | `craft-ts/prefer-resource-reload` | a number only incremented and read by a resource's `params` (attempt, refresh key) | the resource's `reload()`, published from its insertion |
 | `craft-ts/no-delay-relay-primitive` | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce) | the wait at the start of the consumer's loader: a query drops its running load when its params change |
-| `craft-ts/prefer-resource-default-value` | a `craftComputed` returning only `resource.value() ?? fallback` | `defaultValue: fallback` on the resource |
+| `craft-ts/prefer-resource-default-value` | a `craftComputed` returning only `resource.value() ?? fallback` | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole |
 | `craft-ts/prefer-resource-status-flags` | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined` | `isLoading` (also true while reloading), `hasException`, `hasValue` |
-| `craft-ts/no-mirrored-resource-value` | a `state` that copies `resource.value` through `afterRecomputation` / `on$` | read `resource.value`; publish the resource's `set()` to clear it |
+| `craft-ts/no-mirrored-resource-value` | a `state` that directly copies a query or process value | read the resource value where it is needed |
 | `craft-ts/actions-only-from-gestures` | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
+| `craft-ts/no-untracked-input-read` | a reactive service input frozen at service creation and used later | pass the reader as params or read it inside the consumer |
+| `craft-ts/no-sequential-primitive-actions` | multiple primitive actions in one generator block | check for derived values or a reaction that belongs to the target primitive |
+| `craft-ts/prefer-insert-state-react-on-mutation` | a state insertion writing when a loader-backed mutation's value changes | declare the successful-result reaction with `insertStateReactOnMutation` |
+
+### Reactive input reads
+
+```ts
+// Before: the getter keeps the value captured on service creation.
+const label = yield* inputs.$provided.label();
+yield* craftMethod('readLabel', function* () {
+  return label;
+});
+
+// After: the getter reads the input at the point of use.
+yield* craftMethod('readLabel', function* () {
+  return yield* inputs.$provided.label();
+});
+```
+
+A state initializer can intentionally capture an input, for example when
+creating a draft that users edit independently of subsequent prop changes.
 
 ### Who calls an action
 
@@ -1428,6 +1447,11 @@ file, the rule takes a call with arguments whose result is dropped for a
 command. It does not apply that guess in loaders (they call the API), effects
 (they write to the outside world, such as storage or history) or templates
 (their calls produce bindings).
+
+The warning from `no-sequential-primitive-actions` also asks whether two
+writes belong to one gesture. For example, a delayed reset that writes
+`count` in its loader can use the insertion shown below. A gesture that
+must explicitly perform two actions can keep them together.
 
 A `craftMethod`, or a function published with `craftExpose`, counts as part of
 the gesture that calls it. `['warn', { craftMethod: 'report' }]` reports those
@@ -1463,8 +1487,7 @@ yield* state('count', 0, ({ update }) => ({
 }));
 ```
 
-The auth case, before — the session is copied out of the sign-in mutation, and
-the sign-in page navigates when it appears:
+In the auth example, a state insertion previously reacted to changes of the sign-in value and a separate process redirected the sign-in page.
 
 ```ts
 yield* state('session', noSession(), ({ set, update }) => ({
@@ -1483,27 +1506,30 @@ yield* asyncProcess('leaveWhenSignedIn', {
 });
 ```
 
-After — the session is the mutation's value, and the routes state who may
-stay:
+The state now reacts to successful loader results. The guest route owns the
+redirect, and signing out clears the session through its own insertion.
 
 ```ts
-yield* mutation('session', { method: (credentials) => credentials, loader },
+const signIn = yield* mutation('signIn', { method: credentialsToParams, loader });
+
+yield* state('session', noSession(), insertStatePipe(
+  insertStateReactOnMutation(signIn, {
+    filter: ({ mutationValue }) => mutationValue.ok,
+    update: ({ mutationValue }) => mutationValue.session,
+  }),
   ({ set }) => ({ signOut: () => set(noSession()) }),
-);
+));
 
 export const guestGuard = craftGen(function* () {
   const { session } = yield* AuthSession();
-  return (yield* session.value()) === undefined
+  return (yield* session()) === undefined
     ? true
     : craftException({ _tag: 'ALREADY_SIGNED_IN' });
 });
-// route 'login': canActivate guestGuard, ALREADY_SIGNED_IN → redirect to the dashboard
-// signed-in routes: NOT_AUTHENTICATED → `phase === 'active'` ? home : login
 ```
 
-All six rules read syntax only, so they answer the same with or without type
-information. None has an autofix: each rewrite removes a declaration that the
-rest of the file may still name.
+There are no automatic fixes in this preset. Check the affected lifecycle,
+route, and UI states before replacing a matching pattern.
 
 ## Keep derived state in services
 

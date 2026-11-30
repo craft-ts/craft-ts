@@ -47,11 +47,17 @@ async function lint(rule: RuleName, source: string): Promise<string[]> {
 }
 
 describe('declarative preset', () => {
-  it('turns the declarative-pattern rules on, the gesture rule at warn', () => {
+  it('registers all migration suggestions as opt-in warnings', () => {
     expect(plugin.configs.declarative.rules).toEqual({
-      ...Object.fromEntries(RULES.map((rule) => [`craft-ts/${rule}`, 'error'])),
+      ...Object.fromEntries(RULES.map((rule) => [`craft-ts/${rule}`, 'warn'])),
       'craft-ts/actions-only-from-gestures': 'warn',
+      'craft-ts/no-sequential-primitive-actions': 'warn',
+      'craft-ts/no-untracked-input-read': 'warn',
+      'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
     });
+    for (const name of Object.keys(plugin.configs.declarative.rules)) {
+      expect(plugin.configs.recommended.rules).not.toHaveProperty(name);
+    }
   });
 });
 
@@ -144,6 +150,32 @@ describe('prefer-resource-reload', () => {
     ]);
   });
 
+  it('ignores a counter in another scope and a value read outside the resource', async () => {
+    const messages = await lint(
+      'prefer-resource-reload',
+      `
+      import { query, state } from '@craft-ts/core';
+      function* visibleCounter() {
+        const refresh = yield* state('visibleCount', 0, ({ update }) => ({
+          again: () => update((n) => n + 1),
+        }));
+        return refresh;
+      }
+      function* anotherScope(refresh) {
+        yield* query('list', { params: refresh, loader: () => [] });
+      }
+      function* sharedCounter() {
+        const counter = yield* state('counter', 0, ({ update }) => ({
+          again: () => update((n) => n + 1),
+        }));
+        yield* query('list', { params: counter, loader: () => [] });
+        return yield* counter();
+      }
+    `,
+    );
+    expect(messages).toEqual([]);
+  });
+
   it('allows an id counter that no resource reads, and a counter with other transitions', async () => {
     const messages = await lint(
       'prefer-resource-reload',
@@ -230,7 +262,7 @@ describe('prefer-resource-default-value', () => {
     `,
     );
     expect(messages).toEqual([
-      "'visible' only returns 'resource.value()' with a fallback. Give the resource `defaultValue: NO_POSTS` and read its `value` directly.",
+      "'visible' only returns 'resource.value()' with a fallback. Consider `defaultValue: NO_POSTS` if the fallback should apply to the whole resource.",
     ]);
   });
 
@@ -246,6 +278,9 @@ describe('prefer-resource-default-value', () => {
           }),
           label: yield* craftComputed('label', function* () {
             return (yield* resource.value()) ?? (yield* fallback());
+          }),
+          zeroLabel: yield* craftComputed('zeroLabel', function* () {
+            return (yield* resource.value()) || 'unset';
           }),
         };
       };
@@ -303,43 +338,43 @@ describe('prefer-resource-status-flags', () => {
 });
 
 describe('no-mirrored-resource-value', () => {
-  it('reports a state that copies a mutation value', async () => {
+  it('reports a state that directly copies a query value', async () => {
     const messages = await lint(
       'no-mirrored-resource-value',
       `
-      import { afterRecomputation, mutation, state } from '@craft-ts/core';
+      import { afterRecomputation, query, state } from '@craft-ts/core';
       function* body() {
-        const signIn = yield* mutation('signIn', {
-          method: (credentials: Credentials) => credentials,
-          loader: function* ({ params }) {
-            return authenticate(params);
-          },
+        const people = yield* query('people', {
+          params: search,
+          loader: function* ({ params }) { return findPeople(params); },
         });
-        yield* state('session', noSession(), ({ set, update }) => ({
-          signOut: () => set(noSession()),
-          startOnSignIn: afterRecomputation(signIn.value, (result) =>
-            update((current) => (result?.ok ? result.session : current)),
-          ),
+        yield* state('copy', [], ({ set: replace }) => ({
+          copyOnRead: afterRecomputation(people.value, (people) => replace(people)),
         }));
       }
     `,
     );
-    expect(messages).toEqual([
-      "'session' copies 'signIn.value' each time it changes: two sources of truth for one value. Read 'signIn.value' where it is needed, and publish the resource's own set() from its insertion to clear or correct it.",
-    ]);
+    expect(messages[0]).toContain("'copy' copies 'people.value'");
   });
 
   it('allows a state that accumulates from a non-resource value or ignores the value', async () => {
     const messages = await lint(
       'no-mirrored-resource-value',
       `
-      import { afterRecomputation, query, state } from '@craft-ts/core';
+      import { afterRecomputation, mutation, query, state } from '@craft-ts/core';
       function* body() {
         const people = yield* query('people', { params: searchParams, loader: function* () { return []; } });
         yield* state('history', [], ({ update }) => ({
           remember: afterRecomputation(searchParams, ({ searchText }) =>
             update((current) => [searchText, ...current]),
           ),
+        }));
+        const save = yield* mutation('save', { method: (count) => count, loader: async ({ params }) => params });
+        yield* state('total', 0, ({ update }) => ({
+          add: afterRecomputation(save.value, (amount) => update((total) => total + amount)),
+        }));
+        yield* state('names', [], ({ set }) => ({
+          project: afterRecomputation(people.value, (result) => set(result.map((person) => person.name))),
         }));
         yield* state('loads', 0, ({ update }) => ({
           count: afterRecomputation(people.value, () => update((n) => n + 1)),

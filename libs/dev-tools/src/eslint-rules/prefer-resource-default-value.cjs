@@ -23,7 +23,7 @@ module.exports = {
     schema: [],
     messages: {
       fallback:
-        "'{{name}}' only returns '{{resource}}.value()' with a fallback. Give the resource `defaultValue: {{fallback}}` and read its `value` directly.",
+        "'{{name}}' only returns '{{resource}}.value()' with a fallback. Consider `defaultValue: {{fallback}}` if the fallback should apply to the whole resource.",
     },
   },
 
@@ -40,7 +40,7 @@ module.exports = {
         const returned = returnedExpression(callback);
         if (
           returned?.type !== 'LogicalExpression' ||
-          (returned.operator !== '??' && returned.operator !== '||')
+          returned.operator !== '??'
         ) {
           return;
         }

@@ -3,11 +3,9 @@
  *
  * Effect UI keeps a `SessionStore` behind two Commands (`SaveSession`,
  * `ClearSession`) and re-guards the route model every time the route or the
- * session changes. In Craft the session is the value of the sign-in mutation:
- * signing in writes it, signing out clears it, and nothing copies it into a
- * second state. The two guards below read it, and a route guard stays live
- * while its page is shown, so the session appearing or disappearing is enough
- * to move the user: no page navigates by hand.
+ * session changes. In Craft the session has its own state. A successful
+ * sign-in supplies its value, signing out clears it, and live route guards
+ * react to both transitions.
  *
  * Source: https://github.com/Effect-TS/ui/tree/main/examples/auth
  */
@@ -17,7 +15,10 @@ import {
   craftGen,
   craftService,
   craftSleep,
+  insertStatePipe,
+  insertStateReactOnMutation,
   mutation,
+  state,
   type ValidatedFormValue,
 } from '@craft-ts/core';
 
@@ -44,8 +45,8 @@ function authenticate(email: string, password: string): Session | undefined {
 export const { DirectAuthSession } = craftService(
   { name: 'directAuthSession', providedIn: 'global' },
   function* () {
-    yield* mutation(
-      'session',
+    const signIn = yield* mutation(
+      'signIn',
       {
         method: (credentials: NonNullable<ValidatedFormValue<Credentials>>) =>
           credentials,
@@ -54,9 +55,8 @@ export const { DirectAuthSession } = craftService(
           return authenticate(params.email, params.password);
         },
       },
-      function* ({ set, resource }) {
+      function* ({ resource }) {
         return {
-          signOut: () => set(noSession()),
           // A sign-in that answered without a session was refused.
           errorMessage: yield* craftComputed('errorMessage', function* () {
             const refused =
@@ -67,21 +67,30 @@ export const { DirectAuthSession } = craftService(
         };
       },
     );
+    yield* state(
+      'session',
+      noSession(),
+      insertStatePipe(
+        insertStateReactOnMutation(signIn, {
+          update: ({ mutationValue, stateValue }) =>
+            mutationValue ?? stateValue,
+        }),
+        ({ set }) => ({ signOut: () => set(noSession()) }),
+      ),
+    );
   },
 );
 
 /** `canActivate` of every page that needs a session. */
 export const directSignedInGuard = craftGen(function* () {
   const { session } = yield* DirectAuthSession();
-  return (
-    (yield* session.value()) ?? craftException({ _tag: 'NOT_AUTHENTICATED' })
-  );
+  return (yield* session()) ?? craftException({ _tag: 'NOT_AUTHENTICATED' });
 });
 
 /** `canActivate` of the sign-in page: a session has nothing to do there. */
 export const directGuestGuard = craftGen(function* () {
   const { session } = yield* DirectAuthSession();
-  return (yield* session.value()) === undefined
+  return (yield* session()) === undefined
     ? true
     : craftException({ _tag: 'ALREADY_SIGNED_IN' });
 });

@@ -30,6 +30,7 @@ import {
   craftSleep,
   craftUse,
   query,
+  rawReactiveFacade,
   retry,
   state,
 } from '@craft-ts/core';
@@ -178,7 +179,7 @@ export const { DebouncedWebSearchView } = craftService(
       ({ resource }) => ({
         isDebouncing: computed(() => craftUse(resource.isLoading())),
         statusValue: computed(() => {
-          const status = craftUse(resource.status());
+          const status = rawReactiveFacade(resource).status();
           return status === 'error' ? 'exception' : status;
         }),
       }),
@@ -207,34 +208,37 @@ export const { DebouncedWebSearchView } = craftService(
         },
       },
       ({ resource, hasException }) => {
+        const rawResource = rawReactiveFacade(resource);
+        const rawHasException = hasException;
+        const rawSearchFailure = searchFailure;
         const hasResults = computed(() => {
-          const value = craftUse(resource.value());
+          const value = rawResource.value();
           return isSearchResults(value) && value.books.length > 0;
         });
 
         return {
           hasResults,
           resultCount: computed(() => {
-            const value = craftUse(resource.value());
+            const value = rawResource.value();
             return String(isSearchResults(value) ? value.total : 0);
           }),
           resultBooks: computed(() => {
-            const value = craftUse(resource.value());
+            const value = rawResource.value();
             return isSearchResults(value) ? value.books : [];
           }),
-          hasSearchError: computed(() => craftUse(hasException())),
-          searchFailureMessage: computed(() => craftUse(searchFailure())),
+          hasSearchError: computed(() => craftUse(rawHasException())),
+          searchFailureMessage: computed(() => craftUse(rawSearchFailure())),
           showResults: computed(
             () =>
-              !craftUse(resource.isLoading()) &&
-              !craftUse(hasException()) &&
+              !rawResource.isLoading() &&
+              !craftUse(rawHasException()) &&
               hasResults(),
           ),
           showEmpty: computed(
             () =>
               craftUse(searchInput()).trim().length >= 2 &&
-              !craftUse(resource.isLoading()) &&
-              !craftUse(hasException()) &&
+              !rawResource.isLoading() &&
+              !craftUse(rawHasException()) &&
               !hasResults(),
           ),
         };

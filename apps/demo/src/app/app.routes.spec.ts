@@ -383,6 +383,25 @@ describe('demo pages', () => {
     await showsText(element, 'Login form submitted.');
   });
 
+  it('keeps guests on sign-in after refusal and reacts to sign-in and sign-out', async () => {
+    const { element } = await open(
+      'effect-ui-direct/auth/settings',
+      'effectUiDirect:auth/login',
+    );
+    await type(element, 'direct-auth-email', 'ada@example.com');
+    await type(element, 'direct-auth-password', 'incorrect');
+    await click(element, 'direct-auth-submit');
+    await showsText(element, 'Invalid credentials');
+
+    await type(element, 'direct-auth-password', 'password');
+    await click(element, 'direct-auth-submit');
+    await showsText(element, 'Signed in as ada@example.com');
+    await click(element, 'direct-go-settings');
+    await showsText(element, 'ada <ada@example.com>');
+    await click(element, 'direct-sign-out');
+    await showsText(element, 'A public page.');
+  }, 15_000);
+
   it('issues an invoice behind the pending boundary', async () => {
     const { element } = await open(
       'pending-node/exception',

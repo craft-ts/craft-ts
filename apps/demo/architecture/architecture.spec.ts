@@ -123,8 +123,6 @@ describe('demo architecture', () => {
         // Effect UI auth example: the session state reacts to the sign-in
         // result itself, there is no read-side query to refresh.
         'signIn',
-        // effect-ui-direct: the sign-in mutation is the session itself.
-        'session',
       ],
     });
   });
@@ -162,8 +160,6 @@ describe('demo architecture', () => {
         'people',
         'transfer',
         'signIn',
-        // effect-ui-direct: the same fixture, held by the session mutation.
-        'session',
       ],
     });
   });

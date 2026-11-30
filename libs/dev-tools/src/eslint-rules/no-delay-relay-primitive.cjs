@@ -7,7 +7,6 @@
  * fetch together.
  */
 const {
-  RESOURCE_PRIMITIVES,
   calleeName,
   createCoreImportTracker,
   findProperty,
@@ -16,6 +15,7 @@ const {
   unwrap,
   walk,
 } = require('./declarative-pattern-utils.cjs');
+const { findVariable } = require('./craft-handle-utils.cjs');
 
 const SLEEPS = new Set(['craftSleep']);
 
@@ -35,7 +35,8 @@ module.exports = {
 
   create(context) {
     const imports = createCoreImportTracker();
-    /** Delay lines by binding name, reported once another primitive reads them. */
+    const code = context.sourceCode ?? context.getSourceCode();
+    /** Delay lines by lexical binding, reported once a query consumes their value. */
     const relays = new Map();
     const paramsReads = new Set();
 
@@ -43,17 +44,26 @@ module.exports = {
       ImportDeclaration: imports.ImportDeclaration,
 
       CallExpression(node) {
-        const primitive = calleeName(node);
-        if (!primitive || !RESOURCE_PRIMITIVES.has(imports.resolve(primitive))) {
-          return;
+        const primitive = imports.resolve(calleeName(node) ?? '');
+        if (primitive === 'query') {
+          const params = findProperty(node.arguments[1], 'params');
+          if (params) {
+            walk(params.value, (child) => {
+              if (
+                child.type !== 'MemberExpression' ||
+                child.computed ||
+                propertyName(child.property) !== 'value' ||
+                child.object.type !== 'Identifier'
+              )
+                return;
+              const resource = findVariable(child.object, code);
+              if (resource) paramsReads.add(resource);
+            });
+          }
         }
-        const params = findProperty(node.arguments[1], 'params');
-        if (params) {
-          walk(params.value, (child) => {
-            if (child.type === 'Identifier') paramsReads.add(child.name);
-          });
-        }
-        const binding = bindingOf(node);
+        if (primitive !== 'asyncProcess') return;
+        const identifier = bindingOf(node);
+        const binding = identifier && findVariable(identifier, code);
         if (!binding) return;
         const loader = findProperty(node.arguments[1], 'loader');
         const fn = loader && unwrap(loader.value);
@@ -83,7 +93,7 @@ module.exports = {
               name:
                 node.arguments[0]?.type === 'Literal'
                   ? String(node.arguments[0].value)
-                  : binding,
+                  : binding.name,
             },
           });
         }
@@ -114,7 +124,7 @@ function bindingOf(call) {
     node = node.parent;
   }
   return node?.type === 'VariableDeclarator' && node.id.type === 'Identifier'
-    ? node.id.name
+    ? node.id
     : undefined;
 }
 
@@ -122,9 +132,12 @@ function bindingOf(call) {
 function paramsBinding(parameter) {
   if (parameter?.type !== 'ObjectPattern') return undefined;
   const property = parameter.properties.find(
-    (entry) => entry.type === 'Property' && propertyName(entry.key) === 'params',
+    (entry) =>
+      entry.type === 'Property' && propertyName(entry.key) === 'params',
   );
-  return property?.value.type === 'Identifier' ? property.value.name : undefined;
+  return property?.value.type === 'Identifier'
+    ? property.value.name
+    : undefined;
 }
 
 /** `params`, `params.term`, `{ term: params }`, `{ term: params.term }`. */

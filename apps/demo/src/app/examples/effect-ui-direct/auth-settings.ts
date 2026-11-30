@@ -20,7 +20,7 @@ export const { DirectAuthSettingsView, provideDirectAuthSettingsView } =
     function* () {
       const { session } = yield* DirectAuthSession();
       yield* craftComputed('account', function* () {
-        const current = yield* session.value();
+        const current = yield* session();
         return current ? `${current.name} <${current.email}>` : '';
       });
     },

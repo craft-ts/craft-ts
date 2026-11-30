@@ -44,13 +44,13 @@ export const { DirectAuthLoginView, provideDirectAuthLoginView } =
   craftService(
     { name: 'directAuthLoginView', providedIn: 'toProvide' },
     function* () {
-      const { session } = yield* DirectAuthSession();
+      const { signIn } = yield* DirectAuthSession();
 
       yield* state(
         'loginForm',
         { email: '', password: '' } satisfies Credentials,
         insertForm(
-          insertFormSubmit(session),
+          insertFormSubmit(signIn),
           insertSelectFormTree(
             'email',
             insertNoopTypingAnchor,
@@ -112,14 +112,14 @@ const DirectAuthLogin = craftComponent(
             placeholder: 'Enter your password',
           }).pipe(CraftFieldDirective(DirectAuthLoginView.loginForm.form.selectPassword)),
         ]),
-        ifNode('signInRejected', DirectAuthSession.session.errorMessage, () =>
+        ifNode('signInRejected', DirectAuthSession.signIn.errorMessage, () =>
           p(
             {
               class: example.text,
               'data-exampleText': 'error',
               role: 'alert',
             },
-            DirectAuthSession.session.errorMessage,
+            DirectAuthSession.signIn.errorMessage,
           ),
         ),
         button('direct-auth-submit',
@@ -127,10 +127,10 @@ const DirectAuthLogin = craftComponent(
             class: buttonUi.root,
             'data-variant': 'primary',
             type: 'submit',
-            disabled: DirectAuthSession.session.isLoading,
+            disabled: DirectAuthSession.signIn.isLoading,
           },
           ifNode(
-            DirectAuthSession.session.isLoading,
+            DirectAuthSession.signIn.isLoading,
             () => 'Signing in...',
             () => 'Sign in',
           ),

@@ -1,7 +1,7 @@
 /**
  * The map of the Effect UI examples, rewritten a second time so that no step
  * is written by hand when a primitive already performs it. Compare with
- * `../effect-ui/`: same pages, same templates, less logic.
+ * `../effect-ui/`: try composition, cart and routing side by side.
  */
 import {
   a,
@@ -41,7 +41,7 @@ type Entry = {
 const EXAMPLES: readonly Entry[] = [
   {
     to: 'effect-ui-direct/counter',
-    title: 'Counter',
+    title: 'Counter with delayed reset and auto-count',
     effectUi:
       'Five Messages, a DelayReset Command and a tick Subscription',
     craft:
@@ -81,7 +81,7 @@ const EXAMPLES: readonly Entry[] = [
     to: 'effect-ui-direct/file-preview',
     title: 'File preview',
     effectUi: 'A tagged-union Model and an interruptible ReadFile Command',
-    craft: 'the file as state, a query that reads it, matchNode',
+    craft: 'the file as state, an asyncProcess with cancellation, matchNode',
   },
   {
     to: 'effect-ui-direct/snake',
@@ -99,7 +99,7 @@ const EXAMPLES: readonly Entry[] = [
     to: 'effect-ui-direct/auth',
     title: 'Auth',
     effectUi: 'A route model re-guarded on every change, a SessionStore',
-    craft: 'the sign-in mutation as the session, live guards',
+    craft: 'a session state that reacts to sign-in, live guards',
   },
   {
     to: 'effect-ui-direct/people',

@@ -16,7 +16,7 @@ export const { DirectAuthDashboardView, provideDirectAuthDashboardView } =
     function* () {
       const { session } = yield* DirectAuthSession();
       yield* craftComputed('greeting', function* () {
-        const current = yield* session.value();
+        const current = yield* session();
         return current ? `Signed in as ${current.email}` : '';
       });
     },

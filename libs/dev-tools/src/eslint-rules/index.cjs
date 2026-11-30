@@ -87,6 +87,9 @@ const preferResourceDefaultValue = require('./prefer-resource-default-value.cjs'
 const preferResourceStatusFlags = require('./prefer-resource-status-flags.cjs');
 const noMirroredResourceValue = require('./no-mirrored-resource-value.cjs');
 const actionsOnlyFromGestures = require('./actions-only-from-gestures.cjs');
+const noSequentialPrimitiveActions = require('./no-sequential-primitive-actions.cjs');
+const noUntrackedInputRead = require('./no-untracked-input-read.cjs');
+const preferInsertStateReactOnMutation = require('./prefer-insert-state-react-on-mutation.cjs');
 const noRemoteWorkInCraftMethod = require('./no-remote-work-in-craft-method.cjs');
 const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resource-loader.cjs');
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
@@ -347,6 +350,9 @@ const plugin = {
     'prefer-resource-status-flags': preferResourceStatusFlags,
     'no-mirrored-resource-value': noMirroredResourceValue,
     'actions-only-from-gestures': actionsOnlyFromGestures,
+    'no-sequential-primitive-actions': noSequentialPrimitiveActions,
+    'no-untracked-input-read': noUntrackedInputRead,
+    'prefer-insert-state-react-on-mutation': preferInsertStateReactOnMutation,
   },
 };
 
@@ -371,21 +377,18 @@ const a11yRuleSeverity = {
   'craft-ts/target-blank-noopener': 'error',
 };
 
-/**
- * The declarative-pattern rules: each one names a hand-written step the
- * framework already does (a reload counter, a delay line, a copied value, a
- * navigation that a live guard expresses). Opt-in until every app that takes
- * `recommended` is clean; `apps/demo` takes it.
- */
+// Migration advice. Applying a suggestion can change resource or route behavior.
 const declarativeRules = {
-  'craft-ts/no-reactive-navigation': 'error',
-  'craft-ts/prefer-resource-reload': 'error',
-  'craft-ts/no-delay-relay-primitive': 'error',
-  'craft-ts/prefer-resource-default-value': 'error',
-  'craft-ts/prefer-resource-status-flags': 'error',
-  'craft-ts/no-mirrored-resource-value': 'error',
-  // Warn while existing code moves its orchestration into the primitives.
+  'craft-ts/no-reactive-navigation': 'warn',
+  'craft-ts/prefer-resource-reload': 'warn',
+  'craft-ts/no-delay-relay-primitive': 'warn',
+  'craft-ts/prefer-resource-default-value': 'warn',
+  'craft-ts/prefer-resource-status-flags': 'warn',
+  'craft-ts/no-mirrored-resource-value': 'warn',
   'craft-ts/actions-only-from-gestures': 'warn',
+  'craft-ts/no-sequential-primitive-actions': 'warn',
+  'craft-ts/no-untracked-input-read': 'warn',
+  'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
 };
 
 plugin.configs = {
