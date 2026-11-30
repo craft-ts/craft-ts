@@ -67,6 +67,9 @@ export function mountCraftComponent<Component extends CraftComponent<any>>(
  * template renders another tag, in a child component included, does not
  * compile. The host still refuses one the check cannot see
  * (`CraftHostElementError`).
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
  */
 export function mountCraftComponentOnHost<
   Component extends CraftComponent<any>,
@@ -85,12 +88,33 @@ export function mountCraftComponentOnHost<
     injector,
     'CraftHost',
   );
-  const mounted = mountInterpretedComponent(
-    component,
-    root as unknown as Element,
-    hostInjector,
-    props,
-  );
+  // What the root held before: a mount that throws half way (a tag the host
+  // refuses, an exception) takes back what it inserted.
+  const before = new Set<object>();
+  for (
+    let child = host.firstChildOf(root);
+    child !== null;
+    child = host.nextOf(child)
+  ) {
+    before.add(child);
+  }
+  let mounted: CraftMountRef<PropsOf<Component>>;
+  try {
+    mounted = mountInterpretedComponent(
+      component,
+      root as unknown as Element,
+      hostInjector,
+      props,
+    );
+  } catch (error) {
+    for (let child = host.firstChildOf(root); child !== null; ) {
+      const next = host.nextOf(child);
+      if (!before.has(child)) host.removeChild(root, child);
+      child = next;
+    }
+    (hostInjector as { destroy?(): void }).destroy?.();
+    throw error;
+  }
   return {
     updateProps: (next) => mounted.updateProps(next),
     destroy() {
@@ -148,13 +172,13 @@ export function loadCraftComponent<
     },
     providers: [
       provideCraftRouteTarget(() => {
-          if (!loadedComponent) {
-            throw new Error(
-              'loadCraftComponent() must finish loading before its route target is resolved.',
-            );
-          }
-          return craftRouteTarget(loadedComponent);
-        }),
+        if (!loadedComponent) {
+          throw new Error(
+            'loadCraftComponent() must finish loading before its route target is resolved.',
+          );
+        }
+        return craftRouteTarget(loadedComponent);
+      }),
       {
         ...provideRoutedComponentService(() => {
           if (!loadedComponent) {

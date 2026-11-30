@@ -138,6 +138,9 @@ export type BootstrapCraftOnHostOptions<Host, Props> = {
  * stay in its type: when the host types its vocabulary, a component that
  * renders another tag does not compile. No browser platform is provided
  * (no `window`, no history).
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
  */
 export function bootstrapCraftOnHost<
   Component extends CraftComponent<any>,
@@ -152,20 +155,26 @@ export function bootstrapCraftOnHost<
     [],
     options.mode,
   );
-  ɵrunCraftAppInitializers(injector);
-  const mounted = mountCraftComponentOnHost(
-    component as never,
-    options.host,
-    options.root,
-    injector,
-    options.props ?? ({} as PropsOf<Component>),
-  );
+  const destroyInjector = () => (injector as { destroy?(): void }).destroy?.();
+  let mounted: ReturnType<typeof mountCraftComponentOnHost>;
+  try {
+    ɵrunCraftAppInitializers(injector);
+    // Takes back its own nodes and injector when it throws.
+    mounted = mountCraftComponentOnHost(
+      component as never,
+      options.host,
+      options.root,
+      injector,
+      options.props ?? ({} as PropsOf<Component>),
+    );
+  } catch (error) {
+    // The caller gets no app to destroy: what started runs its cleanup now.
+    destroyInjector();
+    throw error;
+  }
   return {
     injector,
-    destroy: ɵcreateCraftCleanup([
-      () => mounted.destroy(),
-      () => (injector as { destroy?(): void }).destroy?.(),
-    ]),
+    destroy: ɵcreateCraftCleanup([() => mounted.destroy(), destroyInjector]),
   };
 }
 

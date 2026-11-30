@@ -67,8 +67,15 @@ export interface CraftTerminalHostOptions {
  * patch that touches several nodes draws once. Keys typed in the terminal are
  * pressed on the focused element, else the first one, as `keydown` events
  * with the DOM's key names (`ArrowDown`, `Enter`, `Escape`, `a`…).
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
  */
-export interface CraftTerminalHost extends CraftTextHost {
+export interface CraftTerminalHost
+  extends Omit<
+    CraftTextHost,
+    'whenIdle' | 'whenVisible' | 'dialog' | 'idle' | 'reveal' | 'body'
+  > {
   /** The node to mount the app into. */
   readonly root: CraftTestElement;
   /** Draws the screen now. */
@@ -133,12 +140,26 @@ export type CraftTerminalInputEvent =
       readonly deltaY: number;
     };
 
-/** The events in one chunk read from the terminal. */
+/** The events in one chunk read from the terminal, taken as complete. */
 export function ɵcraftTerminalInput(chunk: string): CraftTerminalInputEvent[] {
+  return parseTerminalInput(chunk, true).events;
+}
+
+// The start of an escape sequence that more bytes may finish: `ESC`,
+// `ESC [`, `ESC [ < 0 ; 12`…
+// eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
+const UNFINISHED_SEQUENCE = /^\x1b(\[[0-9;<]*)?$/;
+
+function parseTerminalInput(
+  chunk: string,
+  final: boolean,
+): { events: CraftTerminalInputEvent[]; rest: string } {
   const events: CraftTerminalInputEvent[] = [];
   let index = 0;
   while (index < chunk.length) {
     const rest = chunk.slice(index);
+    // A sequence cut by the end of the chunk waits for the next one.
+    if (!final && UNFINISHED_SEQUENCE.test(rest)) return { events, rest };
     // eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
     const mouse = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])/.exec(rest);
     if (mouse) {
@@ -168,7 +189,46 @@ export function ɵcraftTerminalInput(chunk: string): CraftTerminalInputEvent[] {
     );
     index += raw.length;
   }
-  return events;
+  return { events, rest: '' };
+}
+
+/**
+ * Reads the terminal's input chunk by chunk. A key can arrive split across
+ * two `data` events (an arrow's `ESC` in one, `[B` in the next) and so can a
+ * UTF-8 character: both are kept until the rest arrives. An `ESC` alone is
+ * the Escape key or the start of a sequence; `flush` settles it as Escape
+ * when nothing followed.
+ */
+export interface CraftTerminalReader {
+  read(chunk: string | Uint8Array): CraftTerminalInputEvent[];
+  /** Whether bytes are held, waiting for the rest of a sequence. */
+  readonly pending: boolean;
+  /** Takes what is held as complete. */
+  flush(): CraftTerminalInputEvent[];
+}
+
+export function ɵcraftTerminalReader(): CraftTerminalReader {
+  const decoder = new TextDecoder();
+  let held = '';
+  return {
+    read(chunk) {
+      const text =
+        typeof chunk === 'string'
+          ? chunk
+          : decoder.decode(chunk, { stream: true });
+      const { events, rest } = parseTerminalInput(held + text, false);
+      held = rest;
+      return events;
+    },
+    get pending() {
+      return held !== '';
+    },
+    flush() {
+      const { events } = parseTerminalInput(held, true);
+      held = '';
+      return events;
+    },
+  };
 }
 
 /** The DOM key names of one chunk read from the terminal. */
@@ -207,11 +267,26 @@ const WRITES = [
   'setStyle',
 ] as const;
 
+/**
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
+ */
 export function createCraftTerminalHost(
   options: CraftTerminalHostOptions,
 ): CraftTerminalHost {
   const host = createCraftTextHost();
   const root = host.createRoot('box');
+  // Capabilities of the test host that nothing on a terminal fires: without
+  // them the interpreter falls back (an `idle` defer starts on a timer, a
+  // `viewport` one at once). A portal to `body` renders at the end of the
+  // screen, where the terminal draws it.
+  const capabilities = host as Partial<CraftTextHost>;
+  delete capabilities.whenIdle;
+  delete capabilities.whenVisible;
+  delete capabilities.dialog;
+  delete capabilities.idle;
+  delete capabilities.reveal;
+  host.bodyOf = () => root;
   let scheduled = false;
   let closed = false;
 
@@ -266,6 +341,7 @@ export function createCraftTerminalHost(
   const close = () => {
     if (closed) return;
     closed = true;
+    clearTimeout(escapeTimer);
     options.input?.off?.('data', onData);
     options.input?.setRawMode?.(false);
     options.input?.pause?.();
@@ -274,10 +350,22 @@ export function createCraftTerminalHost(
   };
   const interrupt = options.onInterrupt ?? close;
 
+  const reader = ɵcraftTerminalReader();
+  // How long an `ESC` alone waits for the rest of a sequence before it is
+  // taken as the Escape key.
+  const ESCAPE_WAIT_MS = 30;
+  let escapeTimer: ReturnType<typeof setTimeout> | undefined;
+
   function onData(chunk: string | Uint8Array) {
-    const text =
-      typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk);
-    for (const event of ɵcraftTerminalInput(text)) {
+    clearTimeout(escapeTimer);
+    handle(reader.read(chunk));
+    if (reader.pending && !closed) {
+      escapeTimer = setTimeout(() => handle(reader.flush()), ESCAPE_WAIT_MS);
+    }
+  }
+
+  function handle(events: readonly CraftTerminalInputEvent[]) {
+    for (const event of events) {
       if (closed) return;
       if (event.type === 'interrupt') interrupt();
       else if (event.type === 'key') host.press(root, event.key);

@@ -11,9 +11,13 @@ import { InjectionToken, type Injector, type Provider } from './craft-compat';
  * anything else as nodes. Anchors are the invisible nodes the interpreter
  * brackets conditional and repeated ranges with (comments on the DOM).
  *
+ * Nodes are objects: the interpreter keys what it remembers about a node
+ * (replay indexes, owners) in `WeakMap`s, so a number or a string id cannot
+ * be a node.
+ *
  * `CraftDomAdapter` is this contract on the DOM's own types.
  */
-export interface CraftHost<Node> {
+export interface CraftHost<Node extends object> {
   /**
    * The tags this host can show, when it is not every tag: a terminal host
    * shows its own vocabulary, not HTML. Rendering another tag on it fails
@@ -100,7 +104,7 @@ export type CraftHostVocabularyOf<Host> = Host extends {
 export type CraftHostNodeOf<Host> =
   Host extends CraftHost<infer Node> ? Node : never;
 
-export interface CraftHostDialog<Node> {
+export interface CraftHostDialog<Node extends object> {
   isOpen(dialog: Node): boolean;
   isModal(dialog: Node): boolean;
   /** Opens the dialog modally, closing a non-modal opening first. */
@@ -262,10 +266,12 @@ export function createBrowserDomAdapter(document: Document): CraftDomAdapter {
  * element's document. Read by every mount, so a test or another target swaps
  * the whole render with one provider.
  */
-export const CRAFT_HOST = new InjectionToken<CraftHost<unknown>>('CRAFT_HOST');
+export const CRAFT_HOST = new InjectionToken<CraftHost<object>>('CRAFT_HOST');
 
 /** Mounts every component under this injector on `host` instead of the DOM. */
-export function provideCraftHost<Node>(host: CraftHost<Node>): Provider {
+export function provideCraftHost<Node extends object>(
+  host: CraftHost<Node>,
+): Provider {
   return { provide: CRAFT_HOST, useValue: host };
 }
 
@@ -275,10 +281,9 @@ export function provideCraftHost<Node>(host: CraftHost<Node>): Provider {
  */
 export function ɵinjectCraftHost(
   injector: Injector,
-): CraftHost<unknown> | undefined {
+): CraftHost<object> | undefined {
   return injector.get(CRAFT_HOST, null) ?? undefined;
 }
-
 
 /** A tag rendered on a host that does not show it. */
 export class CraftHostElementError extends Error {

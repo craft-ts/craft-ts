@@ -25,6 +25,9 @@ import {
  * `text` with `inverse` is shown between brackets, as a terminal shows a
  * highlighted line; its `color` is left to hosts that draw colour. A line
  * wider than its room is cut with `…`.
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
  */
 export interface CraftTextHost extends CraftTestHost {
   /** Its vocabulary, typed: mounting a component that renders another tag is a compile error. */
@@ -135,6 +138,9 @@ function textLine(
 /**
  * The vocabulary of the text host. Each node keeps its tag in its type, so a
  * mount on a {@link CraftTextHost} checks the component renders only these.
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
  */
 export const textUi = {
   box: <
@@ -159,6 +165,10 @@ export const textUi = {
   text: textLine,
 };
 
+/**
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
+ */
 export function createCraftTextHost(): CraftTextHost {
   const host = createCraftTestHost({ elements: CRAFT_TEXT_ELEMENTS });
   return Object.assign(host, {
@@ -243,8 +253,35 @@ function value(element: CraftTestElement, name: string): string | undefined {
   return typeof property === 'string' ? property : undefined;
 }
 
+/**
+ * Text from the app, made safe to lay out and draw: line breaks and tabs
+ * become spaces, and control characters are dropped. A host that writes to a
+ * terminal would otherwise pass them on as commands (an `ESC [` sequence, a
+ * newline that breaks the screen's height), and they have no width to count.
+ */
+export function ɵcraftTextSafe(text: string): string {
+  return (
+    text
+      .replace(/\r\n|[\n\r\t\v\f\u2028\u2029]/g, ' ')
+      // C0 controls, DEL and C1 controls (`\u009b` is a one-byte CSI).
+      // eslint-disable-next-line no-control-regex -- the point is to remove them
+      .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
+  );
+}
+
+/** A colour prop, when it is one the hosts know; anything else is ignored. */
+function colorOf(
+  element: CraftTestElement,
+  name: 'color' | 'background',
+): CraftTextColor | undefined {
+  const color = value(element, name);
+  return color !== undefined && CRAFT_TEXT_COLORS.has(color as CraftTextColor)
+    ? (color as CraftTextColor)
+    : undefined;
+}
+
 function textOf(node: CraftTestNode): string {
-  if (node.kind === 'text') return node.value;
+  if (node.kind === 'text') return ɵcraftTextSafe(node.value);
   if (node.kind === 'anchor') return '';
   return node.children.map(textOf).join('');
 }
@@ -258,6 +295,16 @@ export type CraftTextColor =
   | 'magenta'
   | 'cyan'
   | 'gray';
+
+const CRAFT_TEXT_COLORS: ReadonlySet<CraftTextColor> = new Set([
+  'red',
+  'green',
+  'yellow',
+  'blue',
+  'magenta',
+  'cyan',
+  'gray',
+]);
 
 /**
  * How a host draws what is more than characters. All must keep the layout:
@@ -492,13 +539,10 @@ function layout(
     case 'anchor':
       return [];
     case 'text': {
-      if (node.value === '') return [];
+      const text = ɵcraftTextSafe(node.value);
+      if (text === '') return [];
       return [
-        plain(
-          available === undefined
-            ? node.value
-            : truncate(node.value, available),
-        ),
+        plain(available === undefined ? text : truncate(text, available)),
       ];
     }
     case 'fragment':
@@ -514,9 +558,9 @@ function layout(
     if (available !== undefined) {
       line = truncate(line, available - (inverse ? 2 : 0));
     }
-    const color = value(node, 'color') as CraftTextColor | undefined;
+    const color = colorOf(node, 'color');
     if (color) line = look.color(line, color);
-    const background = value(node, 'background') as CraftTextColor | undefined;
+    const background = colorOf(node, 'background');
     if (background) line = look.background(line, background);
     return own(node, [plain(inverse ? look.inverse(line) : line)]);
   }
@@ -579,7 +623,8 @@ function layout(
   // `│ ` and ` │` take four columns.
   const room = available === undefined ? undefined : Math.max(0, available - 4);
   const { lines: inner, position } = scrolled(children(room));
-  let title = value(node, 'title');
+  const rawTitle = value(node, 'title');
+  let title = rawTitle === undefined ? undefined : ɵcraftTextSafe(rawTitle);
   if (title && room !== undefined) title = truncate(title, room - 2);
   const content = Math.max(
     width(inner.map((line) => line.text)),
@@ -588,7 +633,7 @@ function layout(
   const size =
     room === undefined ? content : fill ? room : Math.min(content, room);
   // The frame takes the box's colour; its content keeps its own.
-  const color = value(node, 'color') as CraftTextColor | undefined;
+  const color = colorOf(node, 'color');
   const paint = (edge: string) => (color ? look.color(edge, color) : edge);
   const top = title
     ? `┌ ${title} ${'─'.repeat(Math.max(0, size - visibleLength(title)))}┐`

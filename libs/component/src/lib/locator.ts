@@ -565,7 +565,7 @@ export function setCraftLocatorContentNames(
 }
 
 /** What `findCraftTemplateLocator` reads of the tree: the host's own reads. */
-export type CraftLocatorTreeReads<Node> = Pick<
+export type CraftLocatorTreeReads<Node extends object> = Pick<
   CraftHost<Node>,
   'firstChildOf' | 'nextOf' | 'isElement' | 'tagOf' | 'attributeOf'
 >;
@@ -802,7 +802,7 @@ function runtimeTemplateMatches(
 }
 
 /** Every element below `root`, depth first, as `querySelectorAll` orders them. */
-function descendantElements<Node>(
+function descendantElements<Node extends object>(
   tree: CraftLocatorTreeReads<Node>,
   root: Node,
   tag: string,
@@ -833,23 +833,23 @@ export function findCraftTemplateLocator<Node extends object>(
 ): Node | undefined {
   const matches = descendantElements(tree, host, tag.toLowerCase()).filter(
     (element) => {
-    if (criteria['content'] !== undefined) {
-      const names = locatorContentNames.get(element);
-      if (!names?.includes(String(criteria['content']))) return false;
-    }
-    if (criteria['class'] !== undefined) {
-      const classes = (tree.attributeOf(element, 'class') ?? '').split(/\s+/);
-      if (!classes.includes(String(criteria['class']))) return false;
-    }
-    return Object.entries(criteria)
-      .filter(([key]) => key !== 'class' && key !== 'content')
-      .every(([key, expected]) => {
-        const actual = tree.attributeOf(element, key);
-        return (
-          actual !== null &&
-          actual === (expected === true ? '' : String(expected))
-        );
-      });
+      if (criteria['content'] !== undefined) {
+        const names = locatorContentNames.get(element);
+        if (!names?.includes(String(criteria['content']))) return false;
+      }
+      if (criteria['class'] !== undefined) {
+        const classes = (tree.attributeOf(element, 'class') ?? '').split(/\s+/);
+        if (!classes.includes(String(criteria['class']))) return false;
+      }
+      return Object.entries(criteria)
+        .filter(([key]) => key !== 'class' && key !== 'content')
+        .every(([key, expected]) => {
+          const actual = tree.attributeOf(element, key);
+          return (
+            actual !== null &&
+            actual === (expected === true ? '' : String(expected))
+          );
+        });
     },
   );
   const runtimeMatches = runtimeTemplateMatches(template, tag, criteria);

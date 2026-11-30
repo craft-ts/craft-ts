@@ -254,6 +254,26 @@ Peu utile tant que les vocabulaires non HTML (`textUi`) portent déjà leurs tag
   quickstart-effect ; démo à ses 11 erreurs antérieures ; component 694, eslint-rules 887, ui 193 verts.
   demo-stream / demo-effect : erreurs antérieures (références non construites TS6305, typage stream/effect).
 
+### Revue de la PR #59 — corrigée
+
+1. **Texte de l'app envoyé tel quel au terminal (P1)** : `ɵcraftTextSafe` (text-host.ts) change sauts de ligne
+   et tabulations en espaces et retire les contrôles C0, DEL et C1, avant le calcul de largeur, pour les
+   `text`, les nœuds texte et les titres de `box`. Une couleur inconnue est ignorée (plus de `\x1b[undefinedm`).
+2. **Montage refusé à moitié (P2)** : `mountCraftComponentOnHost` retire de la racine ce qu'il y a inséré
+   (ce que la racine tenait avant reste) et détruit son injecteur ; `bootstrapCraftOnHost` détruit l'injecteur
+   d'app, donc les `DestroyRef` posés au démarrage tournent. Le montage DOM (`mountCraftComponent`) n'est pas
+   touché.
+3. **Capacités annoncées sans être déclenchées (P2)** : le terminal retire `whenIdle`, `whenVisible`, `dialog`,
+   `idle`, `reveal` (repli de l'interpréteur : minuterie pour `idle`, chargement immédiat pour `viewport`) ;
+   `bodyOf` rend la racine, donc un portail vers `body` est dessiné en bas de l'écran.
+4. **Entrée coupée entre deux `data` (P2)** : `ɵcraftTerminalReader` garde un `TextDecoder` en flux et le début
+   d'une séquence inachevée ; un `ESC` seul devient `Escape` après 30 ms sans suite.
+5. **Nœuds non objets (P2)** : `CraftHost<Node extends object>` (et `CraftHostDialog`, `provideCraftHost`,
+   lectures du locator).
+- API de montage sur hôte, hôte texte et terminal marqués `@experimental`.
+- Vérifié : component 706 (dont 12 nouvelles specs, celles de 1 et 2 vérifiées en échec sur l'ancien code),
+  demo-terminal 6, tsc à 0 (component, core, ui, demo-terminal).
+
 ## Décisions à prendre
 
 1. **Ancres** gardées (commentaires sur le DOM, objets invisibles ailleurs) plutôt que des plages

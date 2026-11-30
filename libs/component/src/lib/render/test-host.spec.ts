@@ -5,8 +5,9 @@ import {
   provideCraftHost,
   state,
   ɵcraftTestProviders,
+  type CraftHost,
 } from '@craft-ts/core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftComponent } from '../component';
 import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
@@ -41,9 +42,7 @@ describe('test host', () => {
   it('renders elements, attributes and reactive text as plain objects', async () => {
     const name = signal('Ada');
     const greeting = craftComponent('Greeting', {}, () =>
-      div({ class: 'greeting', title: 'hello' }, [
-        p(() => `Hello ${name()}`),
-      ]),
+      div({ class: 'greeting', title: 'hello' }, [p(() => `Hello ${name()}`)]),
     );
     const { root, flush, destroy } =
       await renderCraftComponentOnTestHost(greeting);
@@ -120,7 +119,9 @@ describe('test host', () => {
     const { root, flush, destroy } =
       await renderCraftComponentOnTestHost(panel);
 
-    expect(craftTestMarkup(root)).toBe('<craft-root><div data-craft-root="Panel"></div></craft-root>');
+    expect(craftTestMarkup(root)).toBe(
+      '<craft-root><div data-craft-root="Panel"></div></craft-root>',
+    );
 
     open.set(true);
     await flush();
@@ -130,7 +131,9 @@ describe('test host', () => {
 
     open.set(false);
     await flush();
-    expect(craftTestMarkup(root)).toBe('<craft-root><div data-craft-root="Panel"></div></craft-root>');
+    expect(craftTestMarkup(root)).toBe(
+      '<craft-root><div data-craft-root="Panel"></div></craft-root>',
+    );
     destroy();
   });
 
@@ -248,7 +251,9 @@ describe('test host', () => {
     host.fire(lock!, 'click');
     await flush();
     expect(craftTestText(lock!)).toBe('Locked');
-    expect(add!.properties.get('disabled') ?? add!.attributes.has('disabled')).toBeTruthy();
+    expect(
+      add!.properties.get('disabled') ?? add!.attributes.has('disabled'),
+    ).toBeTruthy();
     destroy();
   });
 
@@ -323,7 +328,9 @@ describe('test host', () => {
         await renderCraftComponentOnTestHost(menu);
 
       expect(craftTestText(root)).toBe('');
-      expect(craftTestMarkup(host.body)).toBe('<body><ul><li>First</li></ul></body>');
+      expect(craftTestMarkup(host.body)).toBe(
+        '<body><ul><li>First</li></ul></body>',
+      );
 
       open.set(false);
       await flush();
@@ -420,5 +427,17 @@ describe('test host', () => {
     );
     mounted.destroy();
     injector.destroy();
+  });
+});
+
+describe('the host contract', () => {
+  it('takes objects as nodes, not ids', () => {
+    // The interpreter keys what it remembers about a node in `WeakMap`s.
+    // @ts-expect-error -- a number is not an object.
+    type _NumberHost = CraftHost<number>;
+    // @ts-expect-error -- nor is a string.
+    type _StringHost = CraftHost<string>;
+    type ObjectHost = CraftHost<{ readonly id: number }>;
+    expectTypeOf<ObjectHost['createText']>().toBeFunction();
   });
 });

@@ -1,18 +1,36 @@
 // @vitest-environment node
-import { craftComputed, craftService, state } from '@craft-ts/core';
-import { describe, expect, it } from 'vitest';
-import { ɵcreateCraftApplicationInjector } from '../bootstrap';
+import {
+  APP_INITIALIZER,
+  CraftHostElementError,
+  craftComputed,
+  craftService,
+  DestroyRef,
+  markYieldableValue,
+  state,
+  ɵinject as inject,
+} from '@craft-ts/core';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  bootstrapCraftOnHost,
+  ɵcreateCraftApplicationInjector,
+} from '../bootstrap';
 import { mountCraftComponentOnHost } from '../bridge';
 import { craftComponent } from '../component';
+import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
+import { div } from '../hyperscript';
+import { ifNode } from '../if-node';
+import { portalNode } from '../portal-node';
+import { signal } from '../host-runtime';
 import {
   createCraftTerminalHost,
   ɵcraftTerminalInput,
   ɵcraftTerminalKeys,
+  ɵcraftTerminalReader,
   ɵcraftTerminalView,
   type CraftTerminalInput,
 } from './terminal-host';
-import { textUi } from './text-host';
+import { createCraftTextHost, textUi } from './text-host';
 
 const { box, row, text } = textUi;
 
@@ -403,5 +421,228 @@ describe('terminal host', () => {
     expect(wheels).toEqual([1, 1, 1, 1, -1]);
     host.close();
     mounted.destroy();
+  });
+});
+
+describe('terminal host: what the app writes stays text', () => {
+  it('turns line breaks into spaces and drops control characters', async () => {
+    const terminal = fakeTerminal();
+    const host = createCraftTerminalHost({
+      output: { ...terminal.output, columns: 30, rows: 1 },
+    });
+    const board = craftComponent('UnsafeText', {}, () =>
+      box({ title: 'a\nb\x1b[2J' }, [
+        text('one\ntwo\r\nthree'),
+        text('\x1b]0;owned\x07bell\u009b31m'),
+      ]),
+    );
+    const mounted = mountCraftComponentOnHost(
+      board,
+      host,
+      host.root,
+      ɵcreateCraftApplicationInjector({ providers: [] }, []),
+    );
+    await settle();
+    const draw = terminal.writes.at(-1)!;
+    // One line on a one-row screen: the newline did not add a second one.
+    expect(draw.split('\r\n')).toHaveLength(1);
+    expect(terminal.screen()).toEqual(['one two three']);
+    // Only the host's own escapes are left: no OSC title, no clear screen.
+    expect(draw).not.toContain('\x1b]');
+    expect(draw).not.toContain('\x07');
+    expect(draw).not.toContain('\u009b');
+    expect(draw).not.toContain('\x1b[2J');
+    host.close();
+    mounted.destroy();
+  });
+
+  it('draws a box title and an unknown colour as plain text', () => {
+    const host = createCraftTextHost();
+    const root = host.createRoot('box');
+    const panel = craftComponent('UnsafeTitle', {}, () =>
+      box({ border: true, title: 'x\ty\x1b[31m' }, [
+        text({ color: 'nope' as never }, 'body'),
+      ]),
+    );
+    const mounted = mountCraftComponentOnHost(
+      panel,
+      host,
+      root,
+      ɵcreateCraftApplicationInjector({ providers: [] }, []),
+    );
+    // ESC is dropped: what is left of the sequence is visible text, not a
+    // colour.
+    expect(host.frame(root)).toEqual([
+      '┌ x y[31m ──┐',
+      '│ body      │',
+      '└───────────┘',
+    ]);
+    mounted.destroy();
+  });
+});
+
+describe('terminal host: input split across reads', () => {
+  it('keeps an arrow cut between two chunks', () => {
+    const reader = ɵcraftTerminalReader();
+    expect(reader.read('\x1b')).toEqual([]);
+    expect(reader.read('[')).toEqual([]);
+    expect(reader.read('Bq')).toEqual([
+      { type: 'key', key: 'ArrowDown' },
+      { type: 'key', key: 'q' },
+    ]);
+    expect(reader.pending).toBe(false);
+  });
+
+  it('keeps a mouse report cut in the middle', () => {
+    const reader = ɵcraftTerminalReader();
+    expect(reader.read('\x1b[<0;3')).toEqual([]);
+    expect(reader.read(';2M')).toEqual([{ type: 'click', column: 2, row: 1 }]);
+  });
+
+  it('keeps a UTF-8 character cut between two buffers', () => {
+    const reader = ɵcraftTerminalReader();
+    const bytes = new TextEncoder().encode('é日');
+    expect(reader.read(bytes.slice(0, 1))).toEqual([]);
+    expect(reader.read(bytes.slice(1, 3))).toEqual([{ type: 'key', key: 'é' }]);
+    expect(reader.read(bytes.slice(3))).toEqual([{ type: 'key', key: '日' }]);
+  });
+
+  it('takes an ESC alone as Escape once nothing follows', async () => {
+    const terminal = fakeTerminal();
+    const host = createCraftTerminalHost(terminal);
+    const keys: string[] = [];
+    const panel = craftComponent('EscapePanel', {}, () =>
+      box({ keydown: (event) => void keys.push(event.key) }, [text('x')]),
+    );
+    const mounted = mountCraftComponentOnHost(
+      panel,
+      host,
+      host.root,
+      ɵcreateCraftApplicationInjector({ providers: [] }, []),
+    );
+    terminal.type('\x1b');
+    expect(keys).toEqual([]);
+    await vi.waitFor(() => expect(keys).toEqual(['Escape']));
+    terminal.type('\x1b');
+    terminal.type('[A');
+    expect(keys).toEqual(['Escape', 'ArrowUp']);
+    host.close();
+    mounted.destroy();
+  });
+});
+
+describe('terminal host: capabilities', () => {
+  it('declares none it never fires', () => {
+    const host = createCraftTerminalHost(fakeTerminal());
+    expect('whenIdle' in host).toBe(false);
+    expect('whenVisible' in host).toBe(false);
+    expect('dialog' in host).toBe(false);
+    host.close();
+  });
+
+  it.each(['idle', 'viewport'] as const)(
+    'loads a deferNode on %s through the fallback',
+    async (trigger) => {
+      const terminal = fakeTerminal();
+      const host = createCraftTerminalHost(terminal);
+      const lazy = craftComponent(`TerminalLazy_${trigger}`, {}, () =>
+        box({}, [
+          deferNode(async () => 'Loaded', {
+            trigger,
+            resolve: (value) => text(value),
+            placeholder: () => text('Later'),
+          }),
+        ]),
+      );
+      const mounted = mountCraftComponentOnHost(
+        lazy,
+        host,
+        host.root,
+        ɵcreateCraftApplicationInjector({ providers: [] }, []),
+      );
+      await vi.waitFor(async () => {
+        await settle();
+        expect(terminal.screen()).toEqual(['Loaded']);
+      });
+      host.close();
+      mounted.destroy();
+    },
+  );
+
+  it('draws a portal to body at the end of the screen', async () => {
+    const terminal = fakeTerminal();
+    const host = createCraftTerminalHost(terminal);
+    const open = signal(true);
+    const isOpen = markYieldableValue(() => open(), 'isOpen');
+    const menu = craftComponent('TerminalPortal', {}, () =>
+      box({}, [
+        text('Page'),
+        ifNode(isOpen, () => portalNode('body', text('Menu'))),
+      ]),
+    );
+    const mounted = mountCraftComponentOnHost(
+      menu,
+      host,
+      host.root,
+      ɵcreateCraftApplicationInjector({ providers: [] }, []),
+    );
+    await settle();
+    expect(terminal.screen()).toEqual(['Page', 'Menu']);
+    open.set(false);
+    await settle();
+    expect(terminal.screen()).toEqual(['Page']);
+    host.close();
+    mounted.destroy();
+  });
+});
+
+describe('a mount the host refuses', () => {
+  it('takes back what it inserted and runs the boot cleanup', () => {
+    const host = createCraftTextHost();
+    const root = host.createRoot('box');
+    const cleaned = vi.fn();
+    const broken = craftComponent('HalfMounted', {}, () =>
+      box({}, [text('first'), div('not a text tag')]),
+    );
+    expect(() =>
+      bootstrapCraftOnHost(
+        // @ts-expect-error -- `div` is not in the text vocabulary.
+        broken,
+        {
+          host,
+          root,
+          providers: [
+            {
+              provide: APP_INITIALIZER,
+              multi: true,
+              useValue: () => inject(DestroyRef).onDestroy(cleaned),
+            },
+          ],
+        },
+      ),
+    ).toThrow(CraftHostElementError);
+    // The sibling mounted before the refusal is gone, and the cleanup ran.
+    expect(root.children).toEqual([]);
+    expect(cleaned).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves what the root held before', () => {
+    const host = createCraftTextHost();
+    const root = host.createRoot('box');
+    const kept = host.createElement('text');
+    host.appendChild(root, kept);
+    const broken = craftComponent('HalfMountedAgain', {}, () =>
+      box({}, [text('first'), div('no')]),
+    );
+    expect(() =>
+      mountCraftComponentOnHost(
+        // @ts-expect-error -- `div` is not in the text vocabulary.
+        broken,
+        host,
+        root,
+        ɵcreateCraftApplicationInjector({ providers: [] }, []),
+      ),
+    ).toThrow(CraftHostElementError);
+    expect(root.children).toEqual([kept]);
   });
 });
