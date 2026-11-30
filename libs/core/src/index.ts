@@ -260,7 +260,6 @@ export {
   isYieldableReactiveValue,
   nameInsertedReactiveValue,
   provideReactiveReadObserver,
-  rawReactiveFacade,
   ɵactiveReactiveReader,
   ɵwithActiveReactiveReader,
 } from './lib/reactive-read';

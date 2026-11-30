@@ -23,6 +23,7 @@ import {
   type StateMethodRuntimeContext,
 } from './state-method-runtime-context';
 import { craftUse } from './craft-use';
+import { createYieldableReactiveValue } from './reactive-read';
 import type { YieldableInvocation } from './yieldable';
 import { craftSignal } from './host/craft-signal';
 import {
@@ -358,6 +359,36 @@ describe('state', () => {
       myState.reset();
       await vi.runAllTimersAsync();
       expect(craftUse(myState())).toBe(0);
+    });
+  });
+
+  it('reacts to a Craft reader passed to afterRecomputation', async () => {
+    await runInInjectionContext(async () => {
+      const source = signal<number | undefined>(undefined);
+      const reader = createYieldableReactiveValue(source, 'source');
+      const values: Array<number | undefined> = [];
+      const result = craftUse(
+        state('result', 7, ({ set }) => ({
+          updateOnRecomputation: afterRecomputation(reader, (value) => {
+            values.push(value);
+            if (value !== undefined) set(value);
+          }),
+        })),
+      );
+
+      await vi.runAllTimersAsync();
+      expect(values).toEqual([]);
+      expect(craftUse(result())).toBe(7);
+
+      source.set(12);
+      await vi.runAllTimersAsync();
+      source.set(undefined);
+      await vi.runAllTimersAsync();
+      source.set(0);
+      await vi.runAllTimersAsync();
+
+      expect(values).toEqual([12, 0]);
+      expect(craftUse(result())).toBe(0);
     });
   });
 

@@ -42,7 +42,7 @@ import {
   isYieldableMethod,
   isYieldableReactiveValue,
   provideHostName,
-  rawReactiveFacade,
+  ɵunwrapFieldExceptionSource,
   toYieldable,
   yieldableInvocation,
   ɵfallbackComponentRegister,
@@ -4281,7 +4281,7 @@ function componentFieldExceptionSources(
     value as Partial<Record<typeof CRAFT_FIELD_EXCEPTION_SOURCE, unknown>>
   )[CRAFT_FIELD_EXCEPTION_SOURCE];
   if (source) {
-    return [rawReactiveFacade(source as CraftFieldExceptionSource)];
+    return [ɵunwrapFieldExceptionSource(source as CraftFieldExceptionSource)];
   }
   const sources: CraftFieldExceptionSource[] = [];
   if (depth >= 4) return sources;
@@ -4930,7 +4930,7 @@ class FieldErrorRenderedNode implements RenderedNode {
     source: CraftFieldExceptionSource,
     element?: Element,
   ): () => void {
-    const rawSource = rawReactiveFacade(source);
+    const rawSource = ɵunwrapFieldExceptionSource(source);
     const unregisterParent = this.context.fieldExceptionBoundary?.register(
       rawSource,
       element,

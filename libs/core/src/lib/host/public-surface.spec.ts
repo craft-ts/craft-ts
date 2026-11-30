@@ -80,10 +80,14 @@ describe('public surface', () => {
     expect(Object.keys(project.targets)).not.toContain('test-angular');
   });
 
-  it('does not export injectService from the core barrel', async () => {
-    const core = await import('@craft-ts/core');
-    expect('injectService' in core).toBe(false);
-  }, 30_000);
+  it.each(['injectService', 'rawReactiveFacade'])(
+    'does not export %s from the core barrel',
+    async (name) => {
+      const core = await import('@craft-ts/core');
+      expect(name in core).toBe(false);
+    },
+    30_000,
+  );
 
   // The Angular exit narrowed this suite to a handful of files, which hid a
   // batch of real regressions until it was widened again. Whole directories, or
