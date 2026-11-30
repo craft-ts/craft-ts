@@ -1,4 +1,11 @@
-import { DestroyRef, EventEmitter, inject } from './host/craft-compat';
+import {
+  DestroyRef,
+  EventEmitter,
+  inject,
+  Injector,
+  runInInjectionContext,
+} from './host/craft-compat';
+import { isGenerator, isGeneratorFunction } from './craft-generator-runtime';
 import { craftUse } from './craft-use';
 import type {
   CompleteServiceDependencyMapFromYielded,
@@ -11,6 +18,7 @@ import type { ExtractCraftGenExceptions } from './craft-gen';
 import type { HelperDependencyMap } from './craft-primitive-gen';
 import type { ReadonlySource$ } from './source$';
 import { SourceBranded } from './util/util';
+import { yieldableInvocation } from './yieldable';
 import type { ServiceTrackedDepsRequest } from './craft-primitive-gen';
 import {
   ɵactiveMachineScope,
@@ -202,26 +210,49 @@ export function on$<State, SourceType>(
       : source
   ) as SourceSubscription<SourceType>;
 
-  const sub =
-    '__craftResourceMethodStream' in resolvedSource
-      ? (
-          resolvedSource as unknown as CraftStreamSource<SourceType, unknown>
-        ).subscribe({
-          next: (value) => {
-            callback(value);
-          },
-          error: (error) => {
-            throw error;
-          },
-        })
-      : resolvedSource.subscribe((value) => {
-          callback(value);
-        });
+  if ('__craftResourceMethodStream' in resolvedSource) {
+    const stream = resolvedSource as unknown as CraftStreamSource<
+      SourceType,
+      unknown
+    >;
+    if (isGeneratorFunction(callback)) {
+      return (function* () {
+        subscribeToStream(stream, callback);
+      })();
+    }
+    subscribeToStream(stream, callback);
+    // Plain callbacks may also return an invocation, which selects the
+    // generator overload. This registration has already subscribed.
+    return Object.assign(yieldableInvocation(undefined), SourceBranded);
+  }
 
   const destroyRef = inject(DestroyRef);
+  const sub = resolvedSource.subscribe((value) => {
+    callback(value);
+  });
   destroyRef.onDestroy(() => sub.unsubscribe());
 
   return SourceBranded;
+}
+
+function subscribeToStream<SourceType>(
+  stream: CraftStreamSource<SourceType, unknown>,
+  callback: (value: SourceType) => unknown,
+): void {
+  const injector = inject(Injector);
+  const destroyRef = inject(DestroyRef);
+  const subscription = stream.subscribe({
+    next(value) {
+      runInInjectionContext(injector, () => {
+        const result = callback(value);
+        if (isGenerator(result)) craftUse(result);
+      });
+    },
+    error(error) {
+      throw error;
+    },
+  });
+  destroyRef.onDestroy(() => subscription.unsubscribe());
 }
 
 function isSubscribable(value: unknown): boolean {

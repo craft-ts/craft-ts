@@ -57,6 +57,35 @@ describe('state', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+  it('drives a stream reaction generator in its declaring injector and unsubscribes', () => {
+    const { injector } = setupCraftServiceTest();
+    let next: ((value: number) => void) | undefined;
+    const unsubscribe = vi.fn();
+    const stream = {
+      __craftResourceMethodStream: true as const,
+      __craftResourceMethodStreamTypes: undefined as
+        | { params: number; yielded: never }
+        | undefined,
+      subscribe(observer: { next(value: number): void }) {
+        next = observer.next;
+        return { unsubscribe };
+      },
+    };
+    const counter = injector.run(() =>
+      craftUse(state('streamCount', 0, function* ({ set }) {
+        yield* on$(stream, function* (value) {
+          yield* StateSpecHost();
+          yield* set(value);
+        });
+        return {};
+      })),
+    );
+    next?.(7);
+    expect(craftUse(counter())).toBe(7);
+    injector.destroy();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
   it('should expose the root state mutation context to method wrappers', async () => {
     let runtimeContext: StateMethodRuntimeContext | undefined;
     runInInjectionContext(
