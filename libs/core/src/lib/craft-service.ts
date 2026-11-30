@@ -1,3 +1,4 @@
+import type { CRAFT_CHANNELS, CraftStatusMatcher } from './render/channels';
 import {
   assertInInjectionContext,
   createEnvironmentInjector,
@@ -35,6 +36,8 @@ import type {
   CraftSettledExceptionsOf,
   CraftSettledSourcesOf,
 } from './craft-settled';
+import { ɵcreateCraftStatusMatch, ɵisCraftStatusMatcher } from './craft-settled';
+import type { CraftResourceStatus } from './util/craft-resource-status';
 import { isCraftSignal } from './host/craft-signal';
 import {
   createYieldableReactiveValue,
@@ -126,6 +129,17 @@ export type ServiceDependencies<
     dependencies: Simplify<Dependencies>;
   } & (Derived extends undefined ? {} : Derived)
 >;
+
+/**
+ * EXPERIMENT — a shortcut bound by reference (`span(View.query.label)`) stands
+ * for the member: it carries the member's render channels (a loading
+ * obligation or discharge) so the template sees them.
+ */
+type ShortcutMemberChannels<Member> = Member extends object
+  ? typeof CRAFT_CHANNELS extends keyof Member
+    ? { readonly [CRAFT_CHANNELS]?: Member[typeof CRAFT_CHANNELS] }
+    : {}
+  : {};
 
 type WithTrackedDependencies<Helper, Metadata> = Helper & {
   readonly [SERVICE_HELPER_DEPENDENCIES]?: Metadata;
@@ -1803,7 +1817,8 @@ type YieldPropertyShortcut<
   Output extends object,
   Metadata extends AnyServiceTrackingMetadata,
   Key extends OutputDependencyKeys<Output>,
-> = WithTrackedDependencies<
+> = ShortcutMemberChannels<Output[Key]> &
+  WithTrackedDependencies<
   (keyof ServiceCallInputs<Scope, Inputs> extends never
     ? IsMethodShortcutMember<Output[Key]> extends true
       ? {}
@@ -1916,51 +1931,26 @@ type ShortcutMember<
   Member
 >;
 
-type NestedYieldPropertyShortcut<
+/** The source a `matchStatus` member names (`never` for any other member). */
+type StatusMatcherSourceOf<Member> = Member extends object
+  ? '__craftStatusMatcherSource__' extends keyof Member
+    ? Member extends {
+        readonly __craftStatusMatcherSource__?: infer Source extends string;
+      }
+      ? Source
+      : never
+    : never
+  : never;
+
+/** A nested method member called through its shortcut (`View.todos.reload()`). */
+type NestedMethodShortcutCall<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
   Metadata extends AnyServiceTrackingMetadata,
   Key extends OutputDependencyKeys<Output>,
   NestedKey extends keyof (Output[Key] extends object ? Output[Key] : never),
-> = WithTrackedDependencies<
-  (IsMethodShortcutMember<NestedPropertyValue<Output[Key], NestedKey>> extends true
-    ? {}
-    : {
-        (): Generator<
-          ServiceYieldRequest<
-            Scope,
-            NestedPropertyValue<Output[Key], NestedKey>,
-            WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
-            NestedKey & string,
-            NestedPropertyValue<Output[Key], NestedKey>
-          >,
-          ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
-          unknown
-        >;
-      }) & {
-    <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
-      bindings: StrictBindings<
-        Partial<PublicInputBindings<Inputs, Scope>>,
-        Config
-      >,
-    ): Generator<
-      ServiceYieldRequest<
-        Scope,
-        NestedPropertyValue<Output[Key], NestedKey>,
-        WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
-        IsMethodShortcutMember<
-          NestedPropertyValue<Output[Key], NestedKey>
-        > extends true
-          ? never
-          : NestedKey & string,
-        NestedPropertyValue<Output[Key], NestedKey>
-      >,
-      ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
-      unknown
-    >;
-  } & (keyof ServiceCallInputs<Scope, Inputs> extends never
-    ? NestedPropertyValue<Output[Key], NestedKey> extends (
+> = NestedPropertyValue<Output[Key], NestedKey> extends (
         ...args: infer Args
       ) => infer Result
       ? (
@@ -1992,7 +1982,78 @@ type NestedYieldPropertyShortcut<
               ResolveGeneratorResult<Result>,
               ShortcutDepthBudget
             >
-      : {}
+      : {};
+
+type NestedYieldPropertyShortcut<
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Output extends object,
+  Metadata extends AnyServiceTrackingMetadata,
+  Key extends OutputDependencyKeys<Output>,
+  NestedKey extends keyof (Output[Key] extends object ? Output[Key] : never),
+> = ShortcutMemberChannels<NestedPropertyValue<Output[Key], NestedKey>> &
+  WithTrackedDependencies<
+  (IsMethodShortcutMember<NestedPropertyValue<Output[Key], NestedKey>> extends true
+    ? {}
+    : {
+        (): Generator<
+          ServiceYieldRequest<
+            Scope,
+            NestedPropertyValue<Output[Key], NestedKey>,
+            WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
+            NestedKey & string,
+            NestedPropertyValue<Output[Key], NestedKey>
+          >,
+          ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
+          unknown
+        >;
+      }) & ([StatusMatcherSourceOf<NestedPropertyValue<Output[Key], NestedKey>>] extends [never]
+    ? {
+    <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
+      bindings: StrictBindings<
+        Partial<PublicInputBindings<Inputs, Scope>>,
+        Config
+      >,
+    ): Generator<
+      ServiceYieldRequest<
+        Scope,
+        NestedPropertyValue<Output[Key], NestedKey>,
+        WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
+        IsMethodShortcutMember<
+          NestedPropertyValue<Output[Key], NestedKey>
+        > extends true
+          ? never
+          : NestedKey & string,
+        NestedPropertyValue<Output[Key], NestedKey>
+      >,
+      ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
+      unknown
+    >;
+  }
+    : {}) & (keyof ServiceCallInputs<Scope, Inputs> extends never
+    ? [StatusMatcherSourceOf<NestedPropertyValue<Output[Key], NestedKey>>] extends [
+        never,
+      ]
+      ? NestedMethodShortcutCall<Scope, Inputs, Output, Metadata, Key, NestedKey>
+      : // `View.users.matchStatus({...})`: built at template time as a match
+        // node, so it must carry the service dependency itself.
+        CraftStatusMatcher<
+          StatusMatcherSourceOf<NestedPropertyValue<Output[Key], NestedKey>>,
+          ServiceYieldRequest<
+            Scope,
+            MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+            WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>
+          >,
+          {
+            readonly [SERVICE_HELPER_DEPENDENCIES]?: WithNestedPropertyDerivedProperties<
+              Metadata,
+              Output,
+              Key,
+              NestedKey
+            >;
+          }
+        >
+
     : {}) &
     ShortcutName<NestedPropertyValue<Output[Key], NestedKey>, NestedKey & string> &
     ShortcutSettledBrand<NestedPropertyValue<Output[Key], NestedKey>> &
@@ -2127,7 +2188,8 @@ type DeepYieldPropertyShortcut<
   Value,
   Name extends string,
   Budget extends readonly unknown[],
-> = WithTrackedDependencies<
+> = ShortcutMemberChannels<Value> &
+  WithTrackedDependencies<
   (IsMethodShortcutMember<Value> extends true
     ? {}
     : {
@@ -3599,6 +3661,79 @@ function createShortcutCall(
   });
 }
 
+/** The argument shape of a status match (`{ loading, otherwise, … }`). */
+function isStatusMatchHandlers(
+  value: unknown,
+): value is Readonly<Record<string, (status: CraftResourceStatus) => unknown>> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>)['loading'] === 'function' &&
+    typeof (value as Record<string, unknown>)['otherwise'] === 'function'
+  );
+}
+
+/**
+ * `View.users.matchStatus({...})`: the status match of the member the
+ * shortcut reaches. Only a member whose `matchStatus` is the one Craft installs
+ * on a primitive is matched; any other method of that name is a plain call
+ * (driven with `yield*`, it runs the method like every other shortcut call).
+ */
+function createShortcutStatusMatch(
+  definition: ConcreteRuntimeDefinition,
+  key: string,
+  steps: readonly ShortcutStep[],
+  handlers: Readonly<Record<string, (status: CraftResourceStatus) => unknown>>,
+): object {
+  function* resolveMatch(): Generator<unknown, object | undefined, unknown> {
+    const owner = yield* driveShortcut(
+      definition,
+      key,
+      steps.slice(0, -1),
+      undefined,
+      false,
+    );
+    const matcher = Reflect.get(Object(owner), 'matchStatus');
+    return ɵisCraftStatusMatcher(matcher)
+      ? matcher.call(owner, handlers)
+      : undefined;
+  }
+  // The renderer reads `kind`, `key` and `handlers` before any service
+  // resolves; they depend on the handlers alone.
+  const node = ɵcreateCraftStatusMatch(function* () {
+    return 'idle' as CraftResourceStatus;
+  }, handlers) as Record<PropertyKey, unknown>;
+  return {
+    ...node,
+    source: function* () {
+      const match = (yield* resolveMatch()) as
+        | { readonly source: () => Generator<unknown, unknown, unknown> }
+        | undefined;
+      if (!match) {
+        throw new Error(
+          `${[key, ...steps].filter((step) => typeof step === 'string').join('.')} ` +
+            'is not the matchStatus of a query, mutation or asyncProcess: it ' +
+            'cannot be rendered as a status match.',
+        );
+      }
+      return yield* match.source();
+    },
+    *[Symbol.iterator]() {
+      const match = (yield* resolveMatch()) as Iterable<unknown> | undefined;
+      if (!match) {
+        return yield* driveShortcut(
+          definition,
+          key,
+          [...steps, { args: [handlers] }],
+          undefined,
+          true,
+        );
+      }
+      return yield* match as Iterable<unknown>;
+    },
+  };
+}
+
 /**
  * A shortcut below `service.<key>`: a generator function that resolves the
  * service, walks `steps` from the `key` member and returns what it finds (or
@@ -3629,6 +3764,15 @@ function createYieldPathShortcut(
     apply(target, thisArg, args) {
       if (definition.hasPublicInput || args[0] === OMIT_INPUTS_BINDINGS) {
         return Reflect.apply(target, thisArg, args);
+      }
+      // `View.users.matchStatus({...})` is a node the template holds before
+      // any service resolves: build it now, resolving `users` lazily.
+      if (
+        steps[steps.length - 1] === 'matchStatus' &&
+        args.length === 1 &&
+        isStatusMatchHandlers(args[0])
+      ) {
+        return createShortcutStatusMatch(definition, key, steps, args[0]);
       }
       return createShortcutCall(definition, key, [...steps, { args }]);
     },

@@ -69,7 +69,14 @@ function makeResource(): {
   });
 
   return {
-    resource: { status, value, error, hasException, exceptions },
+    resource: {
+      status,
+      matchStatus: () => undefined,
+      value,
+      error,
+      hasException,
+      exceptions,
+    } as ResourceLike,
     status,
     value,
     error,

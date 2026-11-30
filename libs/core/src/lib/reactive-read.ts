@@ -1,3 +1,4 @@
+import type { CraftChannelsMarkerOf } from './render/channels';
 import { isCraftSignal, type CraftSignal as Signal } from './host/craft-signal';
 import { inject, type InjectionToken, type Provider } from './host/craft-compat';
 import type { SourceBranded } from './util/util';
@@ -355,7 +356,8 @@ export type YieldableReactiveSignal<
   Name extends string,
 > = YieldableReactiveValue<
   Value extends Signal<infer State> ? State : never,
-  Name
+  Name,
+  CraftChannelsMarkerOf<Value>
 > &
   Omit<Value, keyof Signal<any>>;
 

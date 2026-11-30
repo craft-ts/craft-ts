@@ -59,10 +59,15 @@ export const { EffectAuthSession } = craftService(
         return {
           // A sign-in that answered without a session was refused.
           errorMessage: yield* craftComputed('errorMessage', function* () {
-            const refused =
-              (yield* resource.status()) === 'resolved' &&
-              (yield* resource.value()) === undefined;
-            return refused ? 'Invalid credentials' : '';
+            return yield* resource.matchStatus({
+              loading: () => '',
+              resolved: function* () {
+                return (yield* resource.value()) === undefined
+                  ? 'Invalid credentials'
+                  : '';
+              },
+              otherwise: () => '',
+            });
           }),
         };
       },

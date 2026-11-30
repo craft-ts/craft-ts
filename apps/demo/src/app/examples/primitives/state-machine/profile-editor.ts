@@ -144,10 +144,21 @@ export const {
           ),
         );
 
+        // The machine leaves `saving` when the mutation settles: a computed
+        // over `matchStatus`, since a mutation exposes no raw `status`.
+        const saveSettled = yield* craftComputed('saveSettled', function* () {
+          return yield* saveProfile.matchStatus({
+            loading: () => false,
+            resolved: () => true,
+            otherwise: () => false,
+          });
+        });
+
         return {
           profileQuery,
           draft,
           saveProfile,
+          saveSettled,
           edit$,
           cancel$,
           saveRequest$,
@@ -165,8 +176,8 @@ export const {
             yield* initStateMachine(() => transit());
 
             // Leaving `saving` is not an event — it is the mutation settling.
-            afterRecomputation(context.saveProfile.status, function* (status) {
-              if (status === 'resolved') {
+            afterRecomputation(context.saveSettled, function* (settled) {
+              if (settled) {
                 yield* transit();
               }
             });

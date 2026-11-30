@@ -208,7 +208,7 @@ An **uncaught** program exception does not crash the loader: it feeds the primit
 channel —
 
 ```typescript
-queryRef.status(); // 'exception'
+queryRef.matchStatus({ loading: () => '…', otherwise: (status) => status }); // 'exception'
 queryRef.hasException(); // true
 queryRef.exception()?._tag; // e.g. 'USER_NOT_FOUND'
 queryRef.exception()?.payload; // the exception payload

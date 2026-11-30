@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { provideCraftRouter } from './craft-router';
 import {
   signal,
@@ -285,15 +286,15 @@ describe('yieldable reactive reads', () => {
       ),
     }));
 
-    expect(craftUse(refs.query.status())).toBe('loading');
+    expect(statusOf(refs.query)).toBe('loading');
     expect(craftUse(refs.query.value())).toBeUndefined();
     expect(craftUse(refs.query.hasException())).toBe(false);
     expect(craftUse(refs.query.resource.status())).toBe('loading');
 
-    expect(craftUse(refs.mutation.status())).toBe('idle');
+    expect(statusOf(refs.mutation)).toBe('idle');
     expect(craftUse(refs.mutation.value())).toBeUndefined();
 
-    expect(craftUse(refs.asyncProcess.status())).toBe('idle');
+    expect(statusOf(refs.asyncProcess)).toBe('idle');
     expect(craftUse(refs.asyncProcess.value())).toBeUndefined();
     expect(craftUse(refs.asyncProcess.hasException())).toBe(false);
     expect(craftUse(refs.queryParams())).toEqual({ page: 1 });

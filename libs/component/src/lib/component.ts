@@ -4,6 +4,8 @@ import {
   type CraftServiceTransform,
   type SealDependencyMap,
   type UnmetRequirements,
+  type OpenLoadingNeeds,
+  type OpenStatusMatchGeneratorNeeds,
 } from '@craft-ts/core';
 import {
   CRAFT_COMPONENT,
@@ -111,6 +113,33 @@ type ValidSeals<Meta, Template> = Meta extends { readonly seals: unknown }
       }
   : unknown;
 
+/**
+ * EXPERIMENT — a template that renders an async `value` (or a computed that
+ * read one) must also render that source's `matchStatus` (or its
+ * `isLoading`), or say `loadingIgnored(source)`. Obligations and discharges
+ * meet anywhere in the template.
+ */
+type ValidLoadingHandled<Template> = [
+  OpenLoadingNeeds<ComponentTemplateChannels<Template>['obligations']>,
+] extends [never]
+  ? unknown
+  : {
+      readonly ERROR_async_value_rendered_without_handling_its_loading: OpenLoadingNeeds<
+        ComponentTemplateChannels<Template>['obligations']
+      >;
+    };
+
+/** A template cannot run a generator handler of `source.matchStatus(...)`. */
+type ValidStatusMatchHandlers<Template> = [
+  OpenStatusMatchGeneratorNeeds<ComponentTemplateChannels<Template>['obligations']>,
+] extends [never]
+  ? unknown
+  : {
+      readonly ERROR_matchStatus_generator_handler_rendered_in_a_template: OpenStatusMatchGeneratorNeeds<
+        ComponentTemplateChannels<Template>['obligations']
+      >;
+    };
+
 type ValidHeadingNeed<Template> =
   IsAny<TemplateHeadingNeed<Template>> extends true
     ? unknown
@@ -172,7 +201,9 @@ export function craftComponent<
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
     ValidHeadingNeed<NoInfer<Template>> &
-    ValidSeals<Meta, NoInfer<Template>>,
+    ValidSeals<Meta, NoInfer<Template>> &
+    ValidLoadingHandled<NoInfer<Template>> &
+    ValidStatusMatchHandlers<NoInfer<Template>>,
 ): ComponentOf<Name, Meta, Template> {
   return createCraftComponent<Name, Meta, Template>({
     name,

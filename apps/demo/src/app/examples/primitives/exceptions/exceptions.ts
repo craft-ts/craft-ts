@@ -69,11 +69,14 @@ export const { ExceptionsView, provideExceptionsView } = craftService(
             },
           ),
           userIsLoading: yield* craftComputed('userIsLoading', function* () {
-            const status = yield* resource.status();
-            return status === 'loading' || status === 'reloading';
+            return yield* resource.matchStatus({
+              loading: () => true,
+              reloading: () => true,
+              otherwise: () => false,
+            });
           }),
           userStatusLabel: yield* craftComputed('userStatusLabel', function* () {
-            return yield* resource.status();
+            return yield* resource.matchStatus({ loading: (status) => status, otherwise: (status) => status });
           }),
           userId: yield* craftComputed('userId', function* () {
             return (yield* resource.value())?.id ?? '';

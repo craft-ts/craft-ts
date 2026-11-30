@@ -1,3 +1,4 @@
+import type { CraftLoadingBrandedRef } from './render/channels';
 import { Signal, WritableSignal } from './host/craft-compat';
 import { CraftResourceStatus } from './util/craft-resource-status';
 import {
@@ -674,11 +675,14 @@ export type InsertionParams<
   resource: Omit<
     YieldableReactiveProperties<
       Omit<
-        CraftResourceRef<
-          ResourceState,
-          ResourceParams,
-          PrimitiveName,
-          Exceptions['params'] | Exceptions['loader']
+        CraftLoadingBrandedRef<
+          CraftResourceRef<
+            ResourceState,
+            ResourceParams,
+            PrimitiveName,
+            Exceptions['params'] | Exceptions['loader']
+          >,
+          PrimitiveName
         >,
         'settledValue'
       >

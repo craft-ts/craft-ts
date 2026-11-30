@@ -26,6 +26,7 @@ type QueryPipeFactory<
   InsertionsOutputs,
   PreviousInsertionsOutputs = {},
   Yielded = never,
+  PrimitiveName extends string = string,
 > = InsertionsResourcesFactory<
   GroupIdentifier,
   ResourceState,
@@ -33,7 +34,8 @@ type QueryPipeFactory<
   Exceptions,
   InsertionsOutputs,
   PreviousInsertionsOutputs,
-  Yielded
+  Yielded,
+  PrimitiveName
 >;
 
 type AnyInsertionFactory = (context: any) => any;
@@ -830,6 +832,7 @@ type QueryPipeArgs<
   Insertion,
   PreviousInsertions = {},
   Yielded = never,
+  PrimitiveName extends string = string,
 > = QueryPipeFactory<
   GroupIdentifier,
   NoInfer<ResourceState>,
@@ -837,7 +840,8 @@ type QueryPipeArgs<
   NoInfer<Exceptions>,
   Insertion,
   PreviousInsertions,
-  Yielded
+  Yielded,
+  NoInfer<PrimitiveName>
 >;
 
 // Keep this a plain alias of the factory type. `query`, `mutation` and
@@ -850,6 +854,7 @@ type QueryPipeReturn<
   Exceptions extends ResourceExceptionConstraints,
   Insertions,
   Yielded,
+  PrimitiveName extends string = string,
 > = QueryPipeFactory<
   GroupIdentifier,
   ResourceState,
@@ -857,7 +862,8 @@ type QueryPipeReturn<
   Exceptions,
   Insertions,
   {},
-  Yielded
+  Yielded,
+  PrimitiveName
 >;
 
 /**
@@ -883,6 +889,7 @@ export function insertQueryPipe<
   Insertion5Yielded = never,
   Insertion6Yielded = never,
   Insertion7Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     unknown,
@@ -891,7 +898,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     unknown,
@@ -900,7 +908,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3?: QueryPipeArgs<
     unknown,
@@ -909,7 +918,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4?: QueryPipeArgs<
     unknown,
@@ -918,7 +928,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5?: QueryPipeArgs<
     unknown,
@@ -927,7 +938,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
   insertion6?: QueryPipeArgs<
     unknown,
@@ -936,7 +948,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion6,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5,
-    Insertion6Yielded
+    Insertion6Yielded,
+    PrimitiveName
   >,
   insertion7?: QueryPipeArgs<
     unknown,
@@ -945,7 +958,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion7,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5 & Insertion6,
-    Insertion7Yielded
+    Insertion7Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   unknown,
@@ -965,8 +979,9 @@ export function insertQueryPipe<
   | Insertion4Yielded
   | Insertion5Yielded
   | Insertion6Yielded
-  | Insertion7Yielded
->;
+  | Insertion7Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -975,6 +990,7 @@ export function insertQueryPipe<
   Insertion2,
   Insertion1Yielded = never,
   Insertion2Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     string,
@@ -983,7 +999,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     string,
@@ -992,7 +1009,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   string,
@@ -1000,8 +1018,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   Insertion1 & Insertion2,
-  Insertion1Yielded | Insertion2Yielded
->;
+  Insertion1Yielded | Insertion2Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -1012,6 +1031,7 @@ export function insertQueryPipe<
   Insertion1Yielded = never,
   Insertion2Yielded = never,
   Insertion3Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     string,
@@ -1020,7 +1040,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     string,
@@ -1029,7 +1050,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     string,
@@ -1038,7 +1060,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   string,
@@ -1046,8 +1069,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   Insertion1 & Insertion2 & Insertion3,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
->;
+  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -1060,6 +1084,7 @@ export function insertQueryPipe<
   Insertion2Yielded = never,
   Insertion3Yielded = never,
   Insertion4Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     string,
@@ -1068,7 +1093,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     string,
@@ -1077,7 +1103,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     string,
@@ -1086,7 +1113,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     string,
@@ -1095,7 +1123,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   string,
@@ -1103,8 +1132,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   Insertion1 & Insertion2 & Insertion3 & Insertion4,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
->;
+  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -1119,6 +1149,7 @@ export function insertQueryPipe<
   Insertion3Yielded = never,
   Insertion4Yielded = never,
   Insertion5Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     string,
@@ -1127,7 +1158,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     string,
@@ -1136,7 +1168,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     string,
@@ -1145,7 +1178,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     string,
@@ -1154,7 +1188,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5: QueryPipeArgs<
     string,
@@ -1163,7 +1198,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   string,
@@ -1175,8 +1211,9 @@ export function insertQueryPipe<
   | Insertion2Yielded
   | Insertion3Yielded
   | Insertion4Yielded
-  | Insertion5Yielded
->;
+  | Insertion5Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -1193,6 +1230,7 @@ export function insertQueryPipe<
   Insertion4Yielded = never,
   Insertion5Yielded = never,
   Insertion6Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     string,
@@ -1201,7 +1239,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     string,
@@ -1210,7 +1249,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     string,
@@ -1219,7 +1259,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     string,
@@ -1228,7 +1269,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5: QueryPipeArgs<
     string,
@@ -1237,7 +1279,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
   insertion6: QueryPipeArgs<
     string,
@@ -1246,7 +1289,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion6,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5,
-    Insertion6Yielded
+    Insertion6Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   string,
@@ -1259,8 +1303,9 @@ export function insertQueryPipe<
   | Insertion3Yielded
   | Insertion4Yielded
   | Insertion5Yielded
-  | Insertion6Yielded
->;
+  | Insertion6Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -1279,6 +1324,7 @@ export function insertQueryPipe<
   Insertion5Yielded = never,
   Insertion6Yielded = never,
   Insertion7Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     string,
@@ -1287,7 +1333,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     string,
@@ -1296,7 +1343,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     string,
@@ -1305,7 +1353,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     string,
@@ -1314,7 +1363,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5: QueryPipeArgs<
     string,
@@ -1323,7 +1373,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
   insertion6: QueryPipeArgs<
     string,
@@ -1332,7 +1383,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion6,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5,
-    Insertion6Yielded
+    Insertion6Yielded,
+    PrimitiveName
   >,
   insertion7: QueryPipeArgs<
     string,
@@ -1341,7 +1393,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion7,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5 & Insertion6,
-    Insertion7Yielded
+    Insertion7Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   string,
@@ -1361,8 +1414,9 @@ export function insertQueryPipe<
   | Insertion4Yielded
   | Insertion5Yielded
   | Insertion6Yielded
-  | Insertion7Yielded
->;
+  | Insertion7Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   GroupIdentifier,
   ResourceState extends object | undefined,
@@ -1372,6 +1426,7 @@ export function insertQueryPipe<
   Insertion2,
   Insertion1Yielded = never,
   Insertion2Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     GroupIdentifier,
@@ -1380,7 +1435,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     GroupIdentifier,
@@ -1389,7 +1445,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   GroupIdentifier,
@@ -1397,8 +1454,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   Insertion1 & Insertion2,
-  Insertion1Yielded | Insertion2Yielded
->;
+  Insertion1Yielded | Insertion2Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   GroupIdentifier,
   ResourceState extends object | undefined,
@@ -1410,6 +1468,7 @@ export function insertQueryPipe<
   Insertion1Yielded = never,
   Insertion2Yielded = never,
   Insertion3Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     GroupIdentifier,
@@ -1418,7 +1477,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     GroupIdentifier,
@@ -1427,7 +1487,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     GroupIdentifier,
@@ -1436,7 +1497,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   GroupIdentifier,
@@ -1444,8 +1506,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   Insertion1 & Insertion2 & Insertion3,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
->;
+  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   GroupIdentifier,
   ResourceState extends object | undefined,
@@ -1459,6 +1522,7 @@ export function insertQueryPipe<
   Insertion2Yielded = never,
   Insertion3Yielded = never,
   Insertion4Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     GroupIdentifier,
@@ -1467,7 +1531,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     GroupIdentifier,
@@ -1476,7 +1541,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     GroupIdentifier,
@@ -1485,7 +1551,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     GroupIdentifier,
@@ -1494,7 +1561,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   GroupIdentifier,
@@ -1502,8 +1570,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   Insertion1 & Insertion2 & Insertion3 & Insertion4,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
->;
+  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   GroupIdentifier,
   ResourceState extends object | undefined,
@@ -1519,6 +1588,7 @@ export function insertQueryPipe<
   Insertion3Yielded = never,
   Insertion4Yielded = never,
   Insertion5Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     GroupIdentifier,
@@ -1527,7 +1597,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     GroupIdentifier,
@@ -1536,7 +1607,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     GroupIdentifier,
@@ -1545,7 +1617,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     GroupIdentifier,
@@ -1554,7 +1627,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5: QueryPipeArgs<
     GroupIdentifier,
@@ -1563,7 +1637,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   GroupIdentifier,
@@ -1575,8 +1650,9 @@ export function insertQueryPipe<
   | Insertion2Yielded
   | Insertion3Yielded
   | Insertion4Yielded
-  | Insertion5Yielded
->;
+  | Insertion5Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   GroupIdentifier,
   ResourceState extends object | undefined,
@@ -1594,6 +1670,7 @@ export function insertQueryPipe<
   Insertion4Yielded = never,
   Insertion5Yielded = never,
   Insertion6Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     GroupIdentifier,
@@ -1602,7 +1679,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     GroupIdentifier,
@@ -1611,7 +1689,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     GroupIdentifier,
@@ -1620,7 +1699,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     GroupIdentifier,
@@ -1629,7 +1709,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5: QueryPipeArgs<
     GroupIdentifier,
@@ -1638,7 +1719,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
   insertion6: QueryPipeArgs<
     GroupIdentifier,
@@ -1647,7 +1729,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion6,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5,
-    Insertion6Yielded
+    Insertion6Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   GroupIdentifier,
@@ -1660,8 +1743,9 @@ export function insertQueryPipe<
   | Insertion3Yielded
   | Insertion4Yielded
   | Insertion5Yielded
-  | Insertion6Yielded
->;
+  | Insertion6Yielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe<
   GroupIdentifier,
   ResourceState extends object | undefined,
@@ -1681,6 +1765,7 @@ export function insertQueryPipe<
   Insertion5Yielded = never,
   Insertion6Yielded = never,
   Insertion7Yielded = never,
+  PrimitiveName extends string = string,
 >(
   insertion1: QueryPipeArgs<
     GroupIdentifier,
@@ -1689,7 +1774,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion1,
     {},
-    Insertion1Yielded
+    Insertion1Yielded,
+    PrimitiveName
   >,
   insertion2: QueryPipeArgs<
     GroupIdentifier,
@@ -1698,7 +1784,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion2,
     Insertion1,
-    Insertion2Yielded
+    Insertion2Yielded,
+    PrimitiveName
   >,
   insertion3: QueryPipeArgs<
     GroupIdentifier,
@@ -1707,7 +1794,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion3,
     Insertion1 & Insertion2,
-    Insertion3Yielded
+    Insertion3Yielded,
+    PrimitiveName
   >,
   insertion4: QueryPipeArgs<
     GroupIdentifier,
@@ -1716,7 +1804,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion4,
     Insertion1 & Insertion2 & Insertion3,
-    Insertion4Yielded
+    Insertion4Yielded,
+    PrimitiveName
   >,
   insertion5: QueryPipeArgs<
     GroupIdentifier,
@@ -1725,7 +1814,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion5,
     Insertion1 & Insertion2 & Insertion3 & Insertion4,
-    Insertion5Yielded
+    Insertion5Yielded,
+    PrimitiveName
   >,
   insertion6: QueryPipeArgs<
     GroupIdentifier,
@@ -1734,7 +1824,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion6,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5,
-    Insertion6Yielded
+    Insertion6Yielded,
+    PrimitiveName
   >,
   insertion7: QueryPipeArgs<
     GroupIdentifier,
@@ -1743,7 +1834,8 @@ export function insertQueryPipe<
     Exceptions,
     Insertion7,
     Insertion1 & Insertion2 & Insertion3 & Insertion4 & Insertion5 & Insertion6,
-    Insertion7Yielded
+    Insertion7Yielded,
+    PrimitiveName
   >,
 ): QueryPipeReturn<
   GroupIdentifier,
@@ -1763,8 +1855,9 @@ export function insertQueryPipe<
   | Insertion4Yielded
   | Insertion5Yielded
   | Insertion6Yielded
-  | Insertion7Yielded
->;
+  | Insertion7Yielded,
+    PrimitiveName
+  >;
 // The identifier overloads must stay after the generic ones: declared first, they
 // become the contextual type of every pipe member, and a mutation reaction in an
 // ordinary pipe then matches no overload at all.
@@ -1778,6 +1871,7 @@ export function insertQueryPipe<
   GlobalOutputs,
   IdentifierYielded = never,
   GlobalYielded = never,
+  PrimitiveName extends string = string,
 >(
   identifierInsertion: IdentifierQueryInsertionFactory<
     GroupIdentifier,
@@ -1800,8 +1894,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   IdentifierQueryInsertionOutput<IdentifierOutputs> & GlobalOutputs,
-  IdentifierYielded | GlobalYielded
->;
+  IdentifierYielded | GlobalYielded,
+    PrimitiveName
+  >;
 /** Composes one query-wide insertion before a per-identifier factory. */
 export function insertQueryPipe<
   ResourceState extends object | undefined,
@@ -1812,6 +1907,7 @@ export function insertQueryPipe<
   GlobalOutputs,
   GlobalYielded = never,
   IdentifierYielded = never,
+  PrimitiveName extends string = string,
 >(
   globalInsertion: QueryPipeFactory<
     unknown,
@@ -1834,8 +1930,9 @@ export function insertQueryPipe<
   ResourceParams,
   Exceptions,
   IdentifierQueryInsertionOutput<IdentifierOutputs> & GlobalOutputs,
-  IdentifierYielded | GlobalYielded
->;
+  IdentifierYielded | GlobalYielded,
+    PrimitiveName
+  >;
 export function insertQueryPipe(...members: any[]): any {
   return createTypedInsertionPipe(...members);
 }

@@ -87,12 +87,19 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
       },
       function* ({ resource }) {
         return {
+          // The previous results stay listed during a search; this line is
+          // what says a search is running.
           statusText: yield* craftComputed('statusText', function* () {
-            const { searchText } = yield* searchParams();
-            const found = ((yield* resource.value()) ?? NO_PEOPLE).length;
-            return searchText === ''
-              ? 'Click on any person to view their details:'
-              : `${found} ${found === 1 ? 'result' : 'results'} for “${searchText}”`;
+            return yield* resource.matchStatus({
+              loading: () => 'Searching…',
+              otherwise: function* () {
+                const { searchText } = yield* searchParams();
+                const found = ((yield* resource.value()) ?? NO_PEOPLE).length;
+                return searchText === ''
+                  ? 'Click on any person to view their details:'
+                  : `${found} ${found === 1 ? 'result' : 'results'} for “${searchText}”`;
+              },
+            });
           }),
         };
       },

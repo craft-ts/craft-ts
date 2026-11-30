@@ -21,9 +21,15 @@ is nothing to yield.
 ```typescript
 tasksQuery.value(); // Task[] | undefined — never throws
 tasksQuery.isLoading(); // boolean
-tasksQuery.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
 tasksQuery.exception(); // craftException | undefined
+tasksQuery.matchStatus({
+  loading: () => 'Loading…',
+  otherwise: (status) => status, // 'idle' | 'reloading' | 'resolved' | 'local' | 'exception'
+});
 ```
+
+A template that renders the query's value must also say what loading shows,
+with `matchStatus`: see [Saying what loading shows](/guide/state/server-state#saying-what-loading-shows).
 
 ::: tip
 `value()` is safe to read in templates and computed signals: it returns

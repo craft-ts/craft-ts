@@ -5,7 +5,7 @@ being told at **compile time** when the loading state has nowhere to go.
 
 **Use it when** a template renders data that comes from a `query`.
 **Not when** you want to drive the loading state yourself: `query.value()`
-(`T | undefined`) and `query.status()` stay exactly as they were.
+(`T | undefined`) and `query.matchStatus(...)` stay exactly as they were.
 
 ## Import
 

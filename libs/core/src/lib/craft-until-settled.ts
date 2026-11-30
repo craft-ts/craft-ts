@@ -37,7 +37,9 @@ type ReactiveResourceValue<T> = Signal<T> | YieldableReactiveValue<T>;
  * re-throw a residual technical failure while public refs still match this shape.
  */
 export type ResourceLike = {
-  status: ReactiveResourceValue<string>;
+  // The public surface has no `status` any more; `matchStatus` is the witness
+  // that this is a primitive, and the status is read internally at runtime.
+  matchStatus: (...args: any[]) => unknown;
   value: ReactiveResourceValue<unknown>;
   error?: Signal<Error | undefined>;
   hasException: ReactiveResourceValue<boolean>;
@@ -55,7 +57,7 @@ export type ResourceExceptionUnion<R> = R extends {
 
 /** The settled (non-undefined) value a resource resolves to. */
 export type ResourceResolvedValue<R> = R extends {
-  value: YieldableReactiveValue<infer Value>;
+  value: YieldableReactiveValue<infer Value, any, any>;
 }
   ? Exclude<Value, undefined>
   : R extends { value: Signal<infer Value> }
@@ -101,7 +103,10 @@ function* craftUntilSettledResource(
   resource: ResourceLike,
 ): Generator<unknown, unknown, unknown> {
   const adapter = {
-    status: () => readResourceValue(resource.status),
+    status: () =>
+      readResourceValue(
+        Reflect.get(resource, 'status') as ReactiveResourceValue<string>,
+      ),
     value: () => readResourceValue(resource.value),
     error: () => resource.error?.(),
     hasException: () => readResourceValue(resource.hasException),

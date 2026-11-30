@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import {
   signal,
 } from './host/craft-compat';
@@ -106,7 +107,7 @@ describe('insertStoragePersister', () => {
       );
 
       expect(myQuery.persister).toBeDefined();
-      expect(craftUse(myQuery.status())).toBe('local');
+      expect(statusOf(myQuery)).toBe('local');
       expect(craftUse(myQuery.value())).toEqual({ data: 'cached' });
 
       const myQueryById = craftUse(
@@ -130,7 +131,7 @@ describe('insertStoragePersister', () => {
       await vi.runAllTimersAsync();
 
       expect(myQueryById.persister).toBeDefined();
-      expect(craftUse(myQueryById.select('id-1')?.status())).toBe('resolved');
+      expect(statusOf(myQueryById.select('id-1'))).toBe('resolved');
       expect(craftUse(myQueryById.select('id-1')?.value())).toEqual({
         data: 'server:id-1',
       });
@@ -195,9 +196,9 @@ describe('insertStoragePersister', () => {
 
       await vi.runAllTimersAsync();
 
-      expect(craftUse(myMutation.status())).toBe('resolved');
+      expect(statusOf(myMutation)).toBe('resolved');
       expect(craftUse(myMutation.value())).toEqual({ data: 'm-1' });
-      expect(craftUse(myMutationById.select('m-2')?.status())).toBe('resolved');
+      expect(statusOf(myMutationById.select('m-2'))).toBe('resolved');
       expect(craftUse(myMutationById.select('m-2')?.value())).toEqual({ data: 'm-2' });
 
       expect(localStorage.setItem).toHaveBeenCalledWith(
@@ -256,9 +257,9 @@ describe('insertStoragePersister', () => {
 
       await vi.runAllTimersAsync();
 
-      expect(craftUse(myAsyncProcess.status())).toBe('resolved');
+      expect(statusOf(myAsyncProcess)).toBe('resolved');
       expect(craftUse(myAsyncProcess.value())).toEqual({ data: 'a-1' });
-      expect(craftUse(myAsyncProcessById.select('a-2')?.status())).toBe('resolved');
+      expect(statusOf(myAsyncProcessById.select('a-2'))).toBe('resolved');
       expect(craftUse(myAsyncProcessById.select('a-2')?.value())).toEqual({
         data: 'a-2',
       });
@@ -308,7 +309,7 @@ describe('insertStoragePersister', () => {
       );
 
       // Fresh: restored without reload
-      expect(craftUse(myQuery.status())).toBe('local');
+      expect(statusOf(myQuery)).toBe('local');
       expect(craftUse(myQuery.value())).toEqual({ data: 'cached' });
     });
   });
@@ -350,7 +351,7 @@ describe('insertStoragePersister', () => {
       expect(myQuery).toBeDefined();
 
       await vi.runAllTimersAsync();
-      expect(craftUse(myQuery.status())).toBe('resolved');
+      expect(statusOf(myQuery)).toBe('resolved');
       expect(craftUse(myQuery.value())).toEqual({ data: 'server:p1' });
     });
   });
@@ -396,11 +397,11 @@ describe('insertStoragePersister', () => {
 
       // Resource was restored but reload triggered
       expect(['loading', 'reloading']).toContain(
-        craftUse(myQuery.select('id-1')?.status()),
+        statusOf(myQuery.select('id-1')),
       );
 
       await vi.runAllTimersAsync();
-      expect(craftUse(myQuery.select('id-1')?.status())).toBe('resolved');
+      expect(statusOf(myQuery.select('id-1'))).toBe('resolved');
       expect(craftUse(myQuery.select('id-1')?.value())).toEqual({ data: 'server:id-1' });
     });
   });
@@ -445,7 +446,7 @@ describe('insertStoragePersister', () => {
       );
 
       // Fresh: no reload, status stays local
-      expect(craftUse(myQuery.select('id-1')?.status())).toBe('local');
+      expect(statusOf(myQuery.select('id-1'))).toBe('local');
       expect(craftUse(myQuery.select('id-1')?.value())).toEqual({ data: 'cached-1' });
     });
   });
@@ -486,13 +487,13 @@ describe('insertStoragePersister', () => {
       );
 
       // Cache discarded — should be loading fresh
-      expect(craftUse(myQuery.status())).not.toBe('local');
+      expect(statusOf(myQuery)).not.toBe('local');
       expect(localStorage.removeItem).toHaveBeenCalledWith(
         'craft-ts-myTestStore-resource-myValidatedQuery',
       );
 
       await vi.runAllTimersAsync();
-      expect(craftUse(myQuery.status())).toBe('resolved');
+      expect(statusOf(myQuery)).toBe('resolved');
       expect(craftUse(myQuery.value())).toEqual({
         data: 'server:p1',
         version: 2,
@@ -531,7 +532,7 @@ describe('insertStoragePersister', () => {
         ),
       );
 
-      expect(craftUse(myQuery.status())).toBe('local');
+      expect(statusOf(myQuery)).toBe('local');
       expect(craftUse(myQuery.value())).toEqual({ data: 'cached', version: 1 });
     });
   });
@@ -576,10 +577,10 @@ describe('insertStoragePersister', () => {
       );
 
       // validate failed → no defaultValue → resource loads fresh
-      expect(craftUse(myQuery.select('id-1')?.status())).not.toBe('local');
+      expect(statusOf(myQuery.select('id-1'))).not.toBe('local');
 
       await vi.runAllTimersAsync();
-      expect(craftUse(myQuery.select('id-1')?.status())).toBe('resolved');
+      expect(statusOf(myQuery.select('id-1'))).toBe('resolved');
       expect(craftUse(myQuery.select('id-1')?.value())).toEqual({
         data: 'server:id-1',
         version: 2,

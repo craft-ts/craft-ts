@@ -1,10 +1,10 @@
+import { statusOf } from './status-of.fixture';
 import {
   Signal,
   signal,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { asyncProcess } from './async-process';
-import { CraftResourceStatus } from './util/craft-resource-status';
 import { afterRecomputation } from './after-recomputation';
 import { signalSource } from './signal-source';
 import { ReadonlySource } from './util/source.type';
@@ -31,6 +31,16 @@ import type {
   YieldableReactiveSignal,
 } from './reactive-read';
 import { craftExpose } from './craft-primitive-gen';
+import type {
+  CraftLoadingDischarge,
+  CraftLoadingObligation,
+} from './render/channels';
+
+/** The shape of a named source's `value` / `isLoading`: the loading brand is part of it. */
+type LoadingValue<Name extends string, Value> = Signal<Value> &
+  CraftLoadingObligation<Name>;
+type LoadingFlag<Name extends string> = Signal<boolean> &
+  CraftLoadingDischarge<Name>;
 
 type EmptyAsyncProcessExceptions = {
   hasException: Signal<boolean>;
@@ -77,14 +87,14 @@ describe('AsyncProcess', () => {
         }),
       );
 
-      expect(craftUse(myAsyncProcess.status())).toBe('idle');
+      expect(statusOf(myAsyncProcess)).toBe('idle');
       myAsyncProcess.method({
         searchChange: 'test',
         timeToWait: 1000,
       });
-      expect(craftUse(myAsyncProcess.status())).toBe('loading');
+      expect(statusOf(myAsyncProcess)).toBe('loading');
       await vi.runAllTimersAsync();
-      expect(craftUse(myAsyncProcess.status())).toBe('resolved');
+      expect(statusOf(myAsyncProcess)).toBe('resolved');
       expect(craftUse(myAsyncProcess.value())).toEqual({
         searchChange: 'test',
       });
@@ -112,7 +122,7 @@ describe('AsyncProcess', () => {
         }),
       );
 
-      expect(craftUse(myAsyncProcess.status())).toBe('idle');
+      expect(statusOf(myAsyncProcess)).toBe('idle');
       expectTypeOf(myAsyncProcess.source).toEqualTypeOf<
         YieldableReactiveSignal<
           ReadonlySource<{
@@ -128,9 +138,9 @@ describe('AsyncProcess', () => {
       });
 
       await vi.advanceTimersByTimeAsync(100);
-      expect(craftUse(myAsyncProcess.status())).toBe('loading');
+      expect(statusOf(myAsyncProcess)).toBe('loading');
       await vi.runAllTimersAsync();
-      expect(craftUse(myAsyncProcess.status())).toBe('resolved');
+      expect(statusOf(myAsyncProcess)).toBe('resolved');
       expect(craftUse(myAsyncProcess.value())).toEqual({
         searchChange: 'test',
       });
@@ -155,7 +165,7 @@ describe('AsyncProcess', () => {
       expect(craftUse(processRef.value())).toEqual({ value: 'first' });
 
       processRef.method('second');
-      expect(craftUse(processRef.status())).toBe('loading');
+      expect(statusOf(processRef)).toBe('loading');
       expect(craftUse(processRef.value())).toEqual({ value: 'first' });
 
       await vi.runAllTimersAsync();
@@ -177,13 +187,13 @@ describe('AsyncProcess', () => {
         }),
       );
 
-      expect(craftUse(myAsyncProcess.status())).toBe('idle');
+      expect(statusOf(myAsyncProcess)).toBe('idle');
       myAsyncProcess.method(true);
-      expect(craftUse(myAsyncProcess.status())).toBe('loading');
+      expect(statusOf(myAsyncProcess)).toBe('loading');
       await vi.runAllTimersAsync();
       // A thrown (technical) error surfaces as the craft `'exception'` status
       // without a business `craftException`.
-      expect(craftUse(myAsyncProcess.status())).toBe('exception');
+      expect(statusOf(myAsyncProcess)).toBe('exception');
       expect(craftUse(myAsyncProcess.hasException())).toBe(false);
       expect(myAsyncProcess.hasValue()).toBe(false);
 
@@ -371,14 +381,13 @@ describe('AsyncProcess types without identifier', () => {
       expectTypeOf<props>().toMatchTypeOf<
         YieldableReactiveProperties<{
           searchChange: {
-            readonly value: Signal<
+            readonly value: LoadingValue<'searchChange',
               | {
                   searchChange: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'searchChange'>;
             hasValue: () => boolean;
             hasException: Signal<boolean>;
             exception: Signal<undefined>;
@@ -389,14 +398,13 @@ describe('AsyncProcess types without identifier', () => {
             }>;
           };
           filterChange: {
-            readonly value: Signal<
+            readonly value: LoadingValue<'filterChange',
               | {
                   filter: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'filterChange'>;
             hasValue: () => boolean;
             additionalInsertion: 'injectedValue';
             hasException: Signal<boolean>;
@@ -478,7 +486,7 @@ describe('AsyncProcess types without identifier', () => {
       );
 
       const asyncProcessOutput = craftUse(AsyncProcessOutput());
-      expect(craftUse(asyncProcessOutput.props.filterChange.status())).toBe(
+      expect(statusOf(asyncProcessOutput.props.filterChange)).toBe(
         'idle',
       );
 
@@ -486,14 +494,13 @@ describe('AsyncProcess types without identifier', () => {
       expectTypeOf<props>().toMatchTypeOf<
         YieldableReactiveProperties<{
           searchChange: {
-            readonly value: Signal<
+            readonly value: LoadingValue<'searchChange',
               | {
                   searchChangeText: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'searchChange'>;
             hasValue: () => boolean;
             source: ReadonlySource<{
               searchChangeText: string;
@@ -507,14 +514,13 @@ describe('AsyncProcess types without identifier', () => {
             }>;
           };
           filterChange: {
-            readonly value: Signal<
+            readonly value: LoadingValue<'filterChange',
               | {
                   filter: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'filterChange'>;
             hasValue: () => boolean;
             additionalInsertion: 'injectedValue';
             hasException: Signal<boolean>;
@@ -553,14 +559,13 @@ describe('AsyncProcess types without identifier', () => {
       );
       expectTypeOf<typeof _AsyncProcessOutput>().toMatchTypeOf<
         YieldableReactiveProperties<{
-          readonly value: Signal<
+          readonly value: LoadingValue<'_AsyncProcessOutput',
             | {
                 searchChange: string;
               }
             | undefined
           >;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly isLoading: LoadingFlag<'_AsyncProcessOutput'>;
           hasValue: () => boolean;
           method: (args: string) => Generator<never, string, unknown>;
           hasException: Signal<boolean>;
@@ -594,14 +599,13 @@ describe('AsyncProcess types without identifier', () => {
       );
       expectTypeOf<typeof _AsyncProcessOutput>().toMatchTypeOf<
         YieldableReactiveProperties<{
-          readonly value: Signal<
+          readonly value: LoadingValue<'_AsyncProcessOutput',
             | {
                 searchChangeResult: string;
               }
             | undefined
           >;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly isLoading: LoadingFlag<'_AsyncProcessOutput'>;
           hasValue: () => boolean;
           source: ReadonlySource<{
             searchChange: string;
@@ -634,7 +638,7 @@ describe('AsyncProcess types with identifier', () => {
 
       const selected = asyncProcessRef.selectOrCreate('missing');
       expect(selected).toBeDefined();
-      expect(craftUse(selected.status())).toBe('idle');
+      expect(statusOf(selected)).toBe('idle');
       expect(asyncProcessRef.select('missing')).toBeDefined();
     });
   });
@@ -720,7 +724,6 @@ describe('AsyncProcess types with identifier', () => {
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
             readonly isLoading: Signal<boolean>;
             hasValue(): boolean;
           } & EmptyAsyncProcessExceptions)
@@ -733,14 +736,13 @@ describe('AsyncProcess types with identifier', () => {
       const filter = {} as f;
       expectTypeOf(filter).toMatchTypeOf<
         YieldableReactiveProperties<{
-          readonly value: Signal<
+          readonly value: LoadingValue<'filterChange',
             | {
                 filter: string;
               }
             | undefined
           >;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly isLoading: LoadingFlag<'filterChange'>;
           hasValue: () => boolean;
           additionalInsertion: 'injectedValue';
           hasException: Signal<boolean>;
@@ -822,7 +824,7 @@ describe('AsyncProcess types with identifier', () => {
       );
 
       const asyncProcessOutput = craftUse(AsyncProcessOutput());
-      expect(craftUse(asyncProcessOutput.props.filterChange.status())).toBe(
+      expect(statusOf(asyncProcessOutput.props.filterChange)).toBe(
         'idle',
       );
 
@@ -836,7 +838,6 @@ describe('AsyncProcess types with identifier', () => {
                   }
                 | undefined
               >;
-              readonly status: Signal<CraftResourceStatus>;
               readonly isLoading: Signal<boolean>;
               hasValue(): boolean;
             } & EmptyAsyncProcessExceptions)
@@ -846,14 +847,13 @@ describe('AsyncProcess types with identifier', () => {
         const filter = asyncProcessOutput.props.filterChange;
         expectTypeOf(filter).toMatchTypeOf<
           YieldableReactiveProperties<{
-            readonly value: Signal<
+            readonly value: LoadingValue<'filterChange',
               | {
                   filter: string;
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly isLoading: LoadingFlag<'filterChange'>;
             hasValue: () => boolean;
             additionalInsertion: 'injectedValue';
             hasException: Signal<boolean>;
@@ -902,7 +902,6 @@ describe('AsyncProcess types with identifier', () => {
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
             readonly isLoading: Signal<boolean>;
             hasValue(): boolean;
           } & EmptyAsyncProcessExceptions)
@@ -1406,7 +1405,7 @@ describe('AsyncProcess with params config', () => {
       );
 
       await vi.runAllTimersAsync();
-      expect(craftUse(myAsyncProcess.status())).toBe('resolved');
+      expect(statusOf(myAsyncProcess)).toBe('resolved');
       expect(craftUse(myAsyncProcess.value())).toEqual({
         id: '5',
         name: 'John Doe',
@@ -1467,16 +1466,16 @@ describe('AsyncProcess with params config', () => {
       // Cancelling a first load restores the idle state from before it.
       file.set('a.txt');
       await vi.advanceTimersByTimeAsync(0);
-      expect(craftUse(preview.status())).toBe('loading');
+      expect(statusOf(preview)).toBe('loading');
       expect(craftUse(preview.cancel())).toBe(true);
-      expect(craftUse(preview.status())).toBe('idle');
+      expect(statusOf(preview)).toBe('idle');
       await vi.runAllTimersAsync();
       expect(craftUse(preview.value())).toBeUndefined();
 
       // reload() restarts the cancelled load for the same params.
       expect(craftUse(preview.again())).toBe(true);
       await vi.runAllTimersAsync();
-      expect(craftUse(preview.status())).toBe('resolved');
+      expect(statusOf(preview)).toBe('resolved');
       expect(craftUse(preview.value())).toEqual({ text: 'a.txt#2' });
 
       // Cancelling a later load keeps the previous result.
@@ -1484,7 +1483,7 @@ describe('AsyncProcess with params config', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(craftUse(preview.cancel())).toBe(true);
       await vi.runAllTimersAsync();
-      expect(craftUse(preview.status())).toBe('resolved');
+      expect(statusOf(preview)).toBe('resolved');
       expect(craftUse(preview.value())).toEqual({ text: 'a.txt#2' });
     });
   });
@@ -1508,7 +1507,7 @@ describe('AsyncProcess types with params config', () => {
 
       expectTypeOf<typeof _asyncProcessOutput>().toMatchTypeOf<
         YieldableReactiveProperties<{
-          readonly value: Signal<
+          readonly value: LoadingValue<'_asyncProcessOutput',
             | {
                 id: string;
                 name: string;
@@ -1516,8 +1515,7 @@ describe('AsyncProcess types with params config', () => {
               }
             | undefined
           >;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          readonly isLoading: LoadingFlag<'_asyncProcessOutput'>;
           hasValue: () => boolean;
           readonly resourceParamsSrc: Signal<string | undefined>;
           hasException: Signal<boolean>;
@@ -1559,7 +1557,6 @@ describe('AsyncProcess types with params config', () => {
                 }
               | undefined
             >;
-            readonly status: Signal<CraftResourceStatus>;
             readonly isLoading: Signal<boolean>;
             hasValue(): boolean;
           } & EmptyAsyncProcessExceptions)

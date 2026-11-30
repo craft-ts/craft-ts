@@ -1,3 +1,7 @@
+import type {
+  CraftChannelsFromYielded,
+  CraftChannelsMarkerFromYielded,
+} from './render/channels';
 import {
   assertInInjectionContext,
   DestroyRef,
@@ -66,14 +70,15 @@ type TrackedCraftComputed<
   Name extends string,
   T,
   Yielded,
-> = YieldableReactiveValue<T, Name> & {
+> = YieldableReactiveValue<T, Name, CraftChannelsMarkerFromYielded<Yielded>> & {
   readonly [SERVICE_HELPER_DEPENDENCIES]?: ServiceDependencyMapFromYielded<Yielded>;
 } & ([ReactiveDependencyMapFromYielded<Yielded>] extends [never]
     ? {}
     : {
         readonly [REACTIVE_DEPENDENCIES]?: ReactiveDependencyMapFromYielded<Yielded>;
       }) &
-  SettledBrandFromYielded<Yielded>;
+  SettledBrandFromYielded<Yielded> &
+  CraftChannelsFromYielded<Yielded>;
 
 /**
  * A named computed signal, created eagerly and consumed like every craft

@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { vi } from 'vitest';
 import { craftException } from './craft-exception';
 import { craftMethod } from './craft-method';
@@ -96,7 +97,7 @@ describe('behaviour proof recording', () => {
       );
       craftUse(operation.mutate(1));
       await vi.waitFor(() =>
-        expect(craftUse(operation.status())).toBe('resolved'),
+        expect(statusOf(operation)).toBe('resolved'),
       );
       expect(fetchRequest).toHaveBeenCalledTimes(1);
       expect(craftUse(operation.value())).toEqual({ applied: true });

@@ -1,3 +1,6 @@
+import type { CraftResourceStatus } from '../util/craft-resource-status';
+import type { ReactiveReadRequest } from '../reactive-read';
+
 /**
  * Two opaque contract channels the render tree carries from a node to its
  * ancestors. The core never looks inside them: it only knows how to union them
@@ -209,4 +212,271 @@ export type CraftChannelsCarrier<
   Channels extends CraftChannels = EmptyChannels,
 > = {
   readonly [CRAFT_CHANNELS]?: Channels;
+};
+
+// ---- EXPERIMENT: loading obligation (kept in this file on purpose, see notes)
+/**
+ * EXPERIMENT — loading obligation.
+ *
+ * Rendering the `value` of an async source (query, mutation, asyncProcess) —
+ * directly or through a `craftComputed` that read it — opens an obligation:
+ * *something* in the component must say what happens while that source loads.
+ * A `source.matchStatus(...)` (which cannot leave `loading` out) or an
+ * `isLoading` read in the same template discharges it, as does an explicit
+ * `loadingIgnored(...)`.
+ *
+ * It rides on the render-tree channels: an obligation and its discharge cancel
+ * at the node that contains both, so "handled anywhere in the component" comes
+ * for free, and what stays open reaches the component boundary.
+ */
+export type CraftLoadingNeed<Source extends string> = CraftRequirement<
+  `loading:${Source}`,
+  'Render source.matchStatus({ loading, otherwise }) or its isLoading in this template, or say loadingIgnored(source).'
+>;
+
+export type CraftLoadingObligationChannels<Source extends string> =
+  SealedChannels<never, CraftLoadingNeed<Source>, never, never>;
+
+export type CraftLoadingDischargeChannels<Source extends string> =
+  SealedChannels<never, never, CraftLoadingNeed<Source>, never>;
+
+/** Carried by a source's `value`: rendering it opens the obligation. */
+export type CraftLoadingObligation<Source extends string> =
+  CraftChannelsCarrier<CraftLoadingObligationChannels<Source>>;
+
+/** Carried by a source's `isLoading` and its `matchStatus`: rendering either discharges it. */
+export type CraftLoadingDischarge<Source extends string> =
+  CraftChannelsCarrier<CraftLoadingDischargeChannels<Source>>;
+
+/**
+ * Type-only yield that carries a channel set out of a `yield* x()` read, so a
+ * `craftComputed` can inherit what it read. Never yielded at runtime.
+ */
+export interface CraftChannelsMarker<Obligations, Discharges> {
+  readonly __craftChannelObligations__: Obligations;
+  readonly __craftChannelDischarges__: Discharges;
+}
+
+/** The marker a read of `Value` contributes (`never` when it carries none). */
+export type CraftChannelsMarkerOf<Value> = Value extends object
+  ? typeof CRAFT_CHANNELS extends keyof Value
+    ? Value extends CraftChannelsCarrier<
+        infer Channels extends SealedChannels<any, any, any, any>
+      >
+      ? [Channels['obligations'] | Channels['discharges']] extends [never]
+        ? never
+        : CraftChannelsMarker<Channels['obligations'], Channels['discharges']>
+      : never
+    : never
+  : never;
+
+// `any` yields (an untyped generator, a handler) must carry nothing: an `any`
+// discharge would erase every obligation of the tree through `Exclude`.
+type MarkersOf<Yielded> = 0 extends 1 & Yielded
+  ? never
+  : Extract<Yielded, CraftChannelsMarker<any, any>>;
+
+/** The channels a computation inherits from what it read. */
+export type CraftChannelsFromYielded<Yielded> = [MarkersOf<Yielded>] extends [
+  never,
+]
+  ? unknown
+  : CraftChannelsCarrier<
+      SealedChannels<
+        never,
+        Exclude<
+          MarkersOf<Yielded>['__craftChannelObligations__'],
+          MarkersOf<Yielded>['__craftChannelDischarges__']
+        >,
+        MarkersOf<Yielded>['__craftChannelDischarges__'],
+        never
+      >
+    >;
+
+/** Loading needs still open in a channel payload. */
+export type OpenLoadingNeeds<Obligations> =
+  Obligations extends CraftRequirement<`loading:${infer Source}`, any>
+    ? Source
+    : never;
+
+/** Status matches with a generator handler that a template renders. */
+export type OpenStatusMatchGeneratorNeeds<Obligations> =
+  Obligations extends CraftRequirement<
+    `status-match-generator:${infer Source}`,
+    any
+  >
+    ? Source
+    : never;
+
+/**
+ * The explicit way out: this computation renders `source`'s value and chooses
+ * not to show its loading. `reason` is for the reader of the code; it is kept
+ * so the choice can be grepped and reviewed.
+ *
+ * ```ts
+ * const label = yield* craftComputed('label', function* () {
+ *   yield* loadingIgnored(users, 'seeded by SSR, never empty');
+ *   return (yield* users.value())?.name ?? '';
+ * });
+ * ```
+ */
+export function loadingIgnored<Source extends string>(
+  source: { readonly value: CraftLoadingObligation<Source> },
+  reason: string,
+): Generator<CraftChannelsMarker<never, CraftLoadingNeed<Source>>, void, unknown>;
+export function* loadingIgnored(): Generator<never, void, unknown> {
+  // Type-only: nothing is yielded at runtime.
+}
+
+/** What a computation that read `Yielded` re-emits when it is itself read. */
+export type CraftChannelsMarkerFromYielded<Yielded> = [
+  MarkersOf<Yielded>,
+] extends [never]
+  ? never
+  : CraftChannelsMarker<
+      Exclude<
+        MarkersOf<Yielded>['__craftChannelObligations__'],
+        MarkersOf<Yielded>['__craftChannelDischarges__']
+      >,
+      MarkersOf<Yielded>['__craftChannelDischarges__']
+    >;
+
+/** The channel set a bound generator contributes through its yields. */
+export type CraftChannelSetFromYielded<Yielded> = [MarkersOf<Yielded>] extends [
+  never,
+]
+  ? never
+  : SealedChannels<
+      never,
+      MarkersOf<Yielded>['__craftChannelObligations__'],
+      MarkersOf<Yielded>['__craftChannelDischarges__'],
+      never
+    >;
+
+/**
+ * A resource ref as an insertion sees it, with the loading brands of its
+ * source. Applied only where an insertion context is built, so the shared
+ * `CraftResourceRef` (and every constraint written against it) is untouched.
+ */
+export type CraftLoadingBrandedRef<
+  Ref extends { readonly value: unknown; readonly status: unknown; readonly isLoading: unknown },
+  Source extends string,
+> = string extends Source
+  ? Ref
+  : Omit<Ref, 'value' | 'status' | 'isLoading'> & {
+      readonly value: Ref['value'] & CraftLoadingObligation<Source>;
+      readonly isLoading: Ref['isLoading'] & CraftLoadingDischarge<Source>;
+      readonly matchStatus: CraftStatusMatcher<Source>;
+    };
+
+/**
+ * The handlers of `source.matchStatus(...)`. `loading` is required: a status
+ * match exists to say what the loading case does. `otherwise` covers every
+ * status not named, so the match stays short without forgetting one.
+ */
+export type CraftStatusMatchHandlers = {
+  readonly loading: (status: 'loading') => unknown;
+  // Every status but `loading`, which has its own mandatory case.
+  readonly otherwise: (status: Exclude<CraftResourceStatus, 'loading'>) => unknown;
+} & {
+  readonly [Status in Exclude<CraftResourceStatus, 'loading'>]?: (
+    status: Status,
+  ) => unknown;
+};
+
+/** Rejects a key that is not a status (a typo would silently fall to `otherwise`). */
+export type CraftStatusMatchExactKeys<Handlers> = {
+  readonly [Key in keyof Handlers]: Key extends keyof CraftStatusMatchHandlers
+    ? Handlers[Key]
+    : never;
+};
+
+type StatusHandlerResults<Handlers> = {
+  [Key in keyof Handlers]: Handlers[Key] extends (...args: any[]) => infer Result
+    ? Result
+    : never;
+}[keyof Handlers];
+
+/** A handler may be a generator (in a computed): its return is the output. */
+type StatusHandlerOutput<Result> =
+  Result extends Generator<any, infer Output, any> ? Output : Result;
+type StatusHandlerYields<Result> =
+  Result extends Generator<infer Yielded, any, any> ? Yielded : never;
+
+/**
+ * An unnamed source (`Name = string`, a generic helper's parameter) discharges
+ * nothing, yet a named source must stay assignable to it. Optional members do
+ * both: every named marker fits, and `MarkersOf` (which extracts *required*
+ * members) never picks it up, so no `string` discharge erases real needs.
+ */
+type UnnamedStatusMatchMarker = {
+  readonly __craftChannelObligations__?: never;
+  readonly __craftChannelDischarges__?: unknown;
+};
+
+type StatusMatchDischargeMarker<Source extends string> = string extends Source
+  ? UnnamedStatusMatchMarker
+  : CraftChannelsMarker<never, CraftLoadingNeed<Source>>;
+
+/**
+ * What `source.matchStatus(...)` returns. One value, two uses:
+ * - in a template it is a `match` node (the handlers return nodes);
+ * - in a computed it is driven with `yield*` (the handlers return values).
+ * Either way it discharges `source`'s loading obligation, since the `loading`
+ * case cannot be left out.
+ */
+export interface CraftStatusMatch<
+  Output,
+  Source extends string,
+  Yielded = never,
+  Driven extends boolean = false,
+> {
+  readonly kind: 'match';
+  // A generator handler runs only when the match is driven with `yield*` (in a
+  // computed): a template would get the generator, not what it returns, so a
+  // template raises `CraftStatusMatchGeneratorNeed` for such a match.
+  readonly __craftStatusMatchDriven__?: Driven;
+  readonly source: unknown;
+  readonly key: PropertyKey;
+  readonly handlers: Readonly<Record<string, () => unknown>>;
+  readonly __craftStatusMatchOutput__?: Output;
+  readonly __craftStatusMatchSource__?: Source;
+  [Symbol.iterator](): Generator<
+    | ReactiveReadRequest<CraftResourceStatus>
+    | Yielded
+    | StatusMatchDischargeMarker<Source>,
+    Output,
+    unknown
+  >;
+}
+
+/**
+ * Raised by a template that renders a status match with a generator handler.
+ * Nothing discharges it: the handler has to become a plain function there.
+ */
+export type CraftStatusMatchGeneratorNeed<Source extends string> = CraftRequirement<
+  `status-match-generator:${Source}`,
+  'A matchStatus handler written as a generator only runs with yield* in a computed. In a template, return the nodes from a plain function.'
+>;
+
+export type CraftStatusMatchGeneratorChannels<Source extends string> =
+  SealedChannels<never, CraftStatusMatchGeneratorNeed<Source>, never, never>;
+
+/** `source.matchStatus`: `Yielded` and `Carrier` let a service shortcut add its own request and dependencies. */
+export type CraftStatusMatcher<
+  Source extends string,
+  Yielded = never,
+  Carrier = unknown,
+> = (<const Handlers extends CraftStatusMatchHandlers>(
+  handlers: Handlers & CraftStatusMatchExactKeys<Handlers>,
+) => CraftStatusMatch<
+  StatusHandlerOutput<StatusHandlerResults<Handlers>>,
+  Source,
+  Yielded | StatusHandlerYields<StatusHandlerResults<Handlers>>,
+  [Extract<StatusHandlerResults<Handlers>, Generator<any, any, any>>] extends [never]
+    ? false
+    : true
+> &
+  Carrier) & {
+  readonly __craftStatusMatcherSource__?: Source;
 };

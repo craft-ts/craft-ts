@@ -33,7 +33,7 @@ async function runSearch(q: string) {
 
 | Concern                              | Manual `import()`      | `craftLazy`                                              |
 | ------------------------------------ | ---------------------- | -------------------------------------------------------- |
-| Loading / resolved / exception state | you wire it by hand    | inherited from the enclosing `asyncProcess` (`status()`) |
+| Loading / resolved / exception state | you wire it by hand    | inherited from the enclosing `asyncProcess` (`matchStatus`) |
 | Stale-chunk retry after a redeploy   | none                   | shared `withRetry` cache-busting engine                  |
 | Import failure                       | an unhandled rejection | a typed `CRAFT_LAZY_LOAD_ERROR` exception                |
 | The module's own business exceptions | erased to `any`        | preserved and propagated through the type system         |
@@ -56,7 +56,7 @@ interface CraftLazyLoadHelpers {
 - Its resolved value is the module `T`, **untouched** — the module's exported `craftGen`s keep their
   own exception unions.
 - On a final import failure it returns a `CraftLazyLoadError` (`code: 'CRAFT_LAZY_LOAD_ERROR'`),
-  which `craftGen` surfaces as a short-circuit → the enclosing resource's `status()` becomes
+  which `craftGen` surfaces as a short-circuit → the enclosing resource's status becomes
   `'exception'`.
 
 ::: warning It must run in an async driver
@@ -95,12 +95,15 @@ const searchModule = yield* asyncProcess('searchModule', {
 });
 ```
 
-`searchModule.status()` walks `idle → loading → resolved` (or `exception`), exactly like any other
+`searchModule` walks `idle → loading → resolved` (or `exception`), exactly like any other
 `asyncProcess`, so the template can drive the UI:
 
-```html
-@switch (searchModule.status()) { @case ('loading') { <spinner /> } @case
-('exception') { <button (click)="searchModule.reload()">Retry</button> } }
+```typescript
+searchModule.matchStatus({
+  loading: () => spinner(),
+  exception: () => button({ click: () => searchModule.reload() }, 'Retry'),
+  otherwise: () => null,
+});
 ```
 
 To **prefetch** as soon as some event fires (the reactive equivalent of an eager
@@ -236,7 +239,7 @@ loader: function* ({ params: q }) {
 }
 ```
 
-**Read it reactively** — anything left uncaught keeps `status()` at `'exception'` and shows up in
+**Read it reactively** — anything left uncaught keeps the status at `'exception'` and shows up in
 `exceptions()` / `hasException()`, ready to render in the template.
 
 See [Program Operators](/guide/advanced/program-operators) for `catchTag` / `catchTag.exhaustive`.

@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { CraftTestBed } from './host/craft-test-bed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mutation } from './mutation';
@@ -72,7 +73,7 @@ describe('insertion reload', () => {
       await vi.runAllTimersAsync();
       craftUse(users.reload());
 
-      expect(craftUse(users.status())).toBe('reloading');
+      expect(statusOf(users)).toBe('reloading');
       expect(craftUse(users.value())).toEqual({ id: 'x' });
     });
   });

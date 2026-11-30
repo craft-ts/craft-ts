@@ -1,3 +1,4 @@
+import { statusOf } from './status-of.fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Expect } from 'test-type';
 import { CraftTestBed } from './host/craft-test-bed';
@@ -525,7 +526,7 @@ describe('machine history with an async resource', () => {
 
     // The value came FROM the loader, so putting it back settles as resolved:
     // a `set` would mark the resource local and detach it from its loader.
-    expect(craftUse(machine.context.details.status())).toBe('resolved');
+    expect(statusOf(machine.context.details)).toBe('resolved');
 
     // And the resource is still attached: a later parameter change reloads.
     craftUse(machine.context.selectedId.to('c'));

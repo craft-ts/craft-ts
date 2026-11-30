@@ -27,7 +27,7 @@ const { delay } =
 // In a tracked generator, consume the trigger with yield*.
 yield * delay.method('success');
 
-delay.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+delay.matchStatus({ loading: () => 'busy', otherwise: (status) => status });
 delay.isLoading();
 delay.hasValue();
 delay.value(); // never throws
@@ -55,7 +55,10 @@ const { shareContent } =
     },
     ({ resource }) => ({
       isMenuOpen: craftUse(craftComputed('isMenuOpen', function* () {
-        return (yield* resource.status()) === 'loading';
+        return yield* resource.matchStatus({
+          loading: () => true,
+          otherwise: () => false,
+        });
       })),
     }),
   );
@@ -91,7 +94,7 @@ const { delayedSearch } =
 searchSource.emit('query text'); // runs automatically
 
 delayedSearch.source; // ReadonlySource
-delayedSearch.status();
+delayedSearch.matchStatus({ loading: () => 'Searching…', otherwise: () => '' });
 ```
 
 ## Exceptions

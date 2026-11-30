@@ -292,13 +292,13 @@ export function* settled<
     >
   | CraftGenExceptionMarker<CraftSettledExceptionsOf<SettledReaderOf<Ref>>>
   | ReactiveReadRequest,
-  SettledReaderOf<Ref> extends YieldableReactiveValue<infer Value>
+  SettledReaderOf<Ref> extends YieldableReactiveValue<infer Value, any, any>
     ? Value
     : never,
   unknown
 > {
   type Value =
-    SettledReaderOf<Ref> extends YieldableReactiveValue<infer T> ? T : never;
+    SettledReaderOf<Ref> extends YieldableReactiveValue<infer T, any, any> ? T : never;
   const read = resource.settledValue as () => Generator<
     ReactiveReadRequest<Value>,
     Value,
@@ -316,7 +316,109 @@ export function* settled<
  * enumerable members, so a hidden property would not survive the trip into the
  * template.
  */
+const CRAFT_STATUSES: readonly CraftResourceStatus[] = [
+  'idle',
+  'loading',
+  'reloading',
+  'resolved',
+  'local',
+  'exception',
+];
+
+function isRunningGenerator(value: unknown): value is Generator {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Generator).next === 'function' &&
+    typeof (value as Generator)[Symbol.iterator] === 'function'
+  );
+}
+
+/**
+ * Builds the value `source.matchStatus(handlers)` returns: a `match` node for
+ * the renderer (its source reads the status, one handler per status), and an
+ * iterable for `yield*` in a computed (reads the status, runs the handler,
+ * drives it when it is a generator).
+ */
+export function ɵcreateCraftStatusMatch(
+  readStatus: () => Generator<unknown, CraftResourceStatus, unknown>,
+  handlers: Readonly<
+    Record<string, ((status: CraftResourceStatus) => unknown) | undefined>
+  >,
+): object {
+  const pick = (status: CraftResourceStatus): unknown =>
+    (handlers[status] ?? handlers['otherwise'])!(status);
+  return {
+    kind: 'match' as const,
+    source: function* () {
+      return { value: yield* readStatus() };
+    },
+    key: 'value',
+    handlers: Object.fromEntries(
+      CRAFT_STATUSES.map((status) => [
+        status,
+        () => {
+          const result = pick(status);
+          if (isRunningGenerator(result)) {
+            throw new Error(
+              `matchStatus: the '${status}' handler is a generator, which only ` +
+                'runs with yield* in a computed. In a template, return the ' +
+                'nodes from a plain function.',
+            );
+          }
+          return result;
+        },
+      ]),
+    ),
+    *[Symbol.iterator]() {
+      const result = pick(yield* readStatus());
+      return isRunningGenerator(result) ? yield* result : result;
+    },
+  };
+}
+
+/**
+ * The craft status of a primitive, for Craft's own internals (devtools,
+ * mutation reactions, guards). The public surface has no `status`: reading it
+ * goes through `matchStatus`, which cannot leave `loading` out.
+ */
+export function ɵreadCraftStatus(ref: object): CraftResourceStatus {
+  return (Reflect.get(ref, 'status') as Signal<CraftResourceStatus>)();
+}
+
+/** Marks the `matchStatus` Craft installs, so a service shortcut can tell it from a user method of the same name. */
+const CRAFT_STATUS_MATCHER = Symbol('craftStatusMatcher');
+
+/** Whether `value` is the `matchStatus` member Craft installs on a primitive. */
+export function ɵisCraftStatusMatcher(
+  value: unknown,
+): value is (handlers: Readonly<Record<string, unknown>>) => object {
+  return typeof value === 'function' && CRAFT_STATUS_MATCHER in value;
+}
+
+function attachCraftStatusMatch(name: string, ref: object): void {
+  if ('matchStatus' in ref) return;
+  const status = Reflect.get(ref, 'status') as Signal<CraftResourceStatus>;
+  if (typeof status !== 'function') return;
+  const readStatus = createYieldableReactiveValue(status, 'status', {
+    primitive: name,
+    path: `${name}.status`,
+  });
+  const matchStatus = (
+    handlers: Readonly<Record<string, (status: CraftResourceStatus) => unknown>>,
+  ) => ɵcreateCraftStatusMatch(readStatus, handlers);
+  Object.defineProperty(matchStatus, CRAFT_STATUS_MATCHER, { value: true });
+  Object.defineProperty(ref, 'matchStatus', {
+    value: matchStatus,
+    // Enumerable like `settledValue`: the primitive's output is spread into
+    // the service output, and a non-enumerable member would not survive it.
+    enumerable: true,
+    configurable: true,
+  });
+}
+
 export function attachCraftSettledValue(name: string, ref: object): void {
+  attachCraftStatusMatch(name, ref);
   if ('settledValue' in ref) return;
 
   let cached: CraftSettledSignal<unknown> | undefined;
