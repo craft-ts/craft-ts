@@ -10,19 +10,11 @@ useSnippetHarness();
 import { craftComponent, div, h2 } from '@craft-ts/component';
 import { cardSheet } from './card.style';
 
-const Card = craftComponent(
-  'Card',
-  {
-    host: {
-      class: cardSheet.root,
-      attrs: { role: 'article' },
-    },
-  },
-  () => div([h2('A card')]),
+const Card = craftComponent('Card', {}, () =>
+  div({ class: cardSheet.root, role: 'article' }, [h2('A card')]),
 );
 
-// `class` merges with the host's; `attrs` would replace the host's `attrs` as a
-// whole, so a single attribute is passed as a property.
+// The caller's class merges with the root element's class.
 const FeaturedCard = craftComponent('FeaturedCard', {}, () =>
   Card({ class: cardSheet.featured, 'data-testid': 'featured-card' }),
 );

@@ -6,6 +6,11 @@ import {
   ɵactiveMachineScope,
   ɵregisterMachineRecomputation,
 } from './craft-state-machine-runtime';
+import {
+  isYieldableReactiveValue,
+  rawReactiveValue,
+  type YieldableReactiveValue,
+} from './reactive-read';
 
 /**
  * Creates a derived readonly source that transforms source emissions through a callback function.
@@ -15,6 +20,7 @@ import {
  * - Providing a readonly source suitable for method binding
  * - Maintaining reactivity through Craft effects
  * - Enabling source-based triggering patterns
+ * - Accepting Craft reactive readers such as `process.value` directly
  *
  * @remarks
  * **Primary Use Case:**
@@ -335,31 +341,34 @@ type AfterRecomputationResult<Result> = Result extends Generator<
   ? Generator<Yielded, void, unknown>
   : ReadonlySource<Result>;
 
+type RecomputationSource<T> =
+  | SignalSource<T>
+  | ReadonlySource<T>
+  | Signal<T>
+  | YieldableReactiveValue<T>;
+
 export function afterRecomputation<SourceType, Result>(
-  source:
-    | SignalSource<SourceType>
-    | ReadonlySource<SourceType>
-    | Signal<SourceType>,
+  source: RecomputationSource<SourceType>,
   callback: (value: SourceType) => Result,
 ): AfterRecomputationResult<Result>;
 export function afterRecomputation<State, SourceType>(
-  _source:
-    | SignalSource<SourceType>
-    | ReadonlySource<SourceType>
-    | Signal<SourceType>,
+  reader: RecomputationSource<SourceType>,
   callback: (source: SourceType) => State,
   // The machine overload resolves to a registration generator instead of a
   // readonly source, so the implementation signature stays deliberately loose.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
+  const source = (
+    isYieldableReactiveValue(reader) ? rawReactiveValue(reader) : reader
+  ) as Signal<SourceType | undefined>;
+
   if (ɵactiveMachineScope()) {
     return ɵregisterMachineRecomputation(
-      _source as unknown as Signal<unknown>,
+      source,
       callback as (value: never) => unknown,
     ) as unknown as ReadonlySource<State>;
   }
 
-  const source = _source as ReadonlySource<SourceType>;
   const initialValue = source();
   const derivedSource = signal<State | undefined>(
     initialValue && callback(initialValue),

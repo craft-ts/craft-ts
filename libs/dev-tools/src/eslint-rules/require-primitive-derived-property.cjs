@@ -45,6 +45,8 @@ module.exports = {
     messages: {
       deriveOnPrimitive:
         "'{{name}}' only depends on the '{{primitive}}' primitive in the same Craft entity. Define it in that primitive's insertion instead of creating a separate computed.",
+      methodOnPrimitive:
+        "'{{name}}' only depends on the '{{primitive}}' primitive in the same Craft entity. Define the method in that primitive's insertion instead of a separate craftMethod.",
     },
   },
 
@@ -53,6 +55,22 @@ module.exports = {
 
     return {
       CallExpression(node) {
+        if (node.callee.type === 'Identifier' &&
+            resolvesToImport(node.callee, '@craft-ts/core', 'craftMethod', sourceCode)) {
+          const callback = node.arguments.length === 2 && node.arguments[1];
+          const name = node.arguments[0];
+          const entity = findEntityFor(node);
+          if (!entity || !isFunction(callback) || isInsidePrimitive(node, sourceCode) ||
+              name?.type !== 'Literal' || typeof name.value !== 'string') return;
+          const dependencies = findPrimitiveDependencies(callback, sourceCode, entity, true);
+          if (dependencies.size !== 1) return;
+          const [dependency] = dependencies.values();
+          if (dependency.primitive === 'source$') return;
+          context.report({ node, messageId: 'methodOnPrimitive', data: {
+            name: name.value, primitive: dependency.name,
+          } });
+          return;
+        }
         const computedCall = getComputedCall(node, sourceCode);
         if (!computedCall || isInsidePrimitive(node, sourceCode)) {
           return;
@@ -147,7 +165,7 @@ function getComputationFunction(node, computedKind) {
   return isFunction(node.arguments[1]) ? node.arguments[1] : undefined;
 }
 
-function findPrimitiveDependencies(computation, sourceCode, entity) {
+function findPrimitiveDependencies(computation, sourceCode, entity, includeSources = false) {
   const dependencies = new Map();
 
   walk(computation, sourceCode, (child) => {
@@ -156,7 +174,7 @@ function findPrimitiveDependencies(computation, sourceCode, entity) {
     }
 
     const variable = findVariable(child, sourceCode);
-    const primitive = variable && getPrimitiveDeclaration(variable, sourceCode);
+    const primitive = variable && getPrimitiveDeclaration(variable, sourceCode, includeSources);
     if (!primitive || findEntityFor(primitive.declaration) !== entity) {
       return;
     }
@@ -172,7 +190,7 @@ function findPrimitiveDependencies(computation, sourceCode, entity) {
   return dependencies;
 }
 
-function getPrimitiveDeclaration(variable, sourceCode) {
+function getPrimitiveDeclaration(variable, sourceCode, includeSources = false) {
   for (const definition of variable.defs ?? []) {
     if (definition.type !== 'Variable' || !definition.node) {
       continue;
@@ -183,7 +201,13 @@ function getPrimitiveDeclaration(variable, sourceCode) {
       continue;
     }
 
-    const call = getPrimitiveCall(declarator.init, sourceCode);
+    let call = getPrimitiveCall(declarator.init, sourceCode);
+    const candidate = unwrapYield(declarator.init);
+    if (!call && includeSources && candidate?.type === 'CallExpression' &&
+        candidate.callee.type === 'Identifier' &&
+        resolvesToImport(candidate.callee, '@craft-ts/core', 'source$', sourceCode)) {
+      call = { node: candidate, primitive: 'source$' };
+    }
     if (call) {
       return {
         declaration: declarator,

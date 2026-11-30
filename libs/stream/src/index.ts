@@ -96,6 +96,7 @@ export {
   fromSource,
   fromSubscribable,
   of,
+  toStream,
   toSubscribable,
 } from './lib/sources';
 export { filter, map, scan, tap } from './lib/operators/transform';

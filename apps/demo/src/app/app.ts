@@ -23,6 +23,7 @@ import {
   CraftTemporalRuntime,
   GlobalPersisterHandlerService,
   fromEventToSource$,
+  on$,
   type CraftRouterLinkInput,
   state,
   craftService,
@@ -89,6 +90,7 @@ const NAV_GROUPS = [
       ['State Machine — list', { to: 'state-machine-list' }],
       ['Replay method coverage', { to: 'replay-methods' }],
       ['Temporal stream replay', { to: 'temporal-stream-replay' }],
+      ['Counter', { to: 'counter' }],
       ['Exception QueryParams', { to: 'exception-query-params' }],
     ],
   },
@@ -105,6 +107,23 @@ const NAV_GROUPS = [
       ['craftService Counter', { to: 'craft-service/counter' }],
       ['craftRegisterFor', { to: 'craft-service/register-for' }],
       ['craftService User Detail', { to: 'craft-service/user-detail' }],
+    ],
+  },
+  {
+    label: 'Effect UI',
+    links: [
+      ['Overview', { to: 'effect-ui' }],
+      ['Counter', { to: 'effect-ui/counter' }],
+      ['Counters', { to: 'effect-ui/counters' }],
+      ['Composing components', { to: 'effect-ui/composition' }],
+      ['Posts (query)', { to: 'effect-ui/posts' }],
+      ['Shop (shared state)', { to: 'effect-ui/cart' }],
+      ['File uploads', { to: 'effect-ui/uploads' }],
+      ['File preview', { to: 'effect-ui/file-preview' }],
+      ['Snake', { to: 'effect-ui/snake' }],
+      ['Canvas art', { to: 'effect-ui/canvas-art' }],
+      ['Auth', { to: 'effect-ui/auth' }],
+      ['Routing (people)', { to: 'effect-ui/people' }],
     ],
   },
   {
@@ -214,33 +233,35 @@ export function isEnabledDemoRoute(to: string): boolean {
 export const { AppView, provideAppView } = craftService(
   { name: 'appView', providedIn: 'toProvide' },
   function* () {
-    const navOpen = yield* state(
+    yield* state(
       'navOpen',
       false,
       function* ({ set, update, state: open }) {
+        const pointerDown$ =
+          typeof document === 'undefined'
+            ? undefined
+            : fromEventToSource$<PointerEvent>(document, 'pointerdown');
         return {
           toggle: () => update((isOpen) => !isOpen),
           close: () => set(false),
+          ...(pointerDown$ && {
+            closeOnOutsidePointerDown: on$(pointerDown$, (event) => {
+              const target = event.target;
+              if (!(target instanceof Node)) return;
+
+              const panel = document.querySelector('[data-testid="nav-panel"]');
+              const toggle = document.querySelector('[data-testid="nav-toggle"]');
+              if (!panel?.contains(target) && !toggle?.contains(target)) {
+                set(false);
+              }
+            }),
+          }),
           navToggleLabel: yield* craftComputed('navToggleLabel', function* () {
             return (yield* open()) ? 'Close examples' : 'Browse examples';
           }),
         };
       },
     );
-    if (typeof document !== 'undefined') {
-      fromEventToSource$<PointerEvent>(document, 'pointerdown').subscribe(
-        (event) => {
-          const target = event.target;
-          if (!(target instanceof Node)) return;
-
-          const panel = document.querySelector('[data-testid="nav-panel"]');
-          const toggle = document.querySelector('[data-testid="nav-toggle"]');
-          if (!panel?.contains(target) && !toggle?.contains(target)) {
-            navOpen.close();
-          }
-        },
-      );
-    }
     yield* craftMethod('clearCache', function* () {
       yield* GlobalPersisterHandlerService.clearAllCache();
       // This button is an explicit development reset action; reload so every

@@ -11,6 +11,12 @@ export const architectureWaiverList = defineArchitectureWaivers(
   architectureCatalog,
   [
     {
+      rule: 'mutation-react-on',
+      target: 'primitive:effectAuthSession.signIn',
+      reason:
+        'The Effect UI auth example has no read-side query to refresh: the session state reacts to successful sign-in with insertStateReactOnMutation.',
+    },
+    {
       rule: 'runtime-entity-names-unique',
       target: '*',
       reason:

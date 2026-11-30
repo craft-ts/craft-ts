@@ -1,6 +1,7 @@
 import { runInInjectionContext, type Injector, type Signal } from '../host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from '../craft-service';
 import type { AnyCraftException } from '../craft-exception';
+import { rawReactiveFacade } from '../reactive-read';
 import type { CraftField } from './craft-field';
 import type { ValidatorOutput } from './validator';
 
@@ -73,6 +74,13 @@ export type CraftFieldExceptionSource = {
 export type CraftFieldExceptionSourceCarrier = {
   readonly [CRAFT_FIELD_EXCEPTION_SOURCE]?: CraftFieldExceptionSource;
 };
+
+/** Restores the signal-based field exception source used by the renderer. */
+export function ɵunwrapFieldExceptionSource(
+  source: CraftFieldExceptionSource,
+): CraftFieldExceptionSource {
+  return rawReactiveFacade(source);
+}
 
 export type FieldExceptionBoundaryRegistration = {
   readonly register: (

@@ -43,6 +43,7 @@ module.exports = {
         const object = rootIdentifier(callee.object);
         if (!object) return;
         if (!isImportedBinding(object, sourceCode)) return;
+        if (isDelegatedTemplateAction(node, sourceCode)) return;
         if (
           method === 'delete' &&
           isImportedNamedBinding(
@@ -67,6 +68,25 @@ module.exports = {
     };
   },
 };
+
+/**
+ * `*click() { yield* CartView.items.add(name); }` in a craftComponent template:
+ * delegating with `yield*` resolves the service handle through the component's
+ * injector at the point of use, which is the owner resolution this rule asks
+ * for. A plain call (`CartView.items.add(name)`) is still reported.
+ */
+function isDelegatedTemplateAction(call, sourceCode) {
+  const parent = call.parent;
+  if (parent?.type !== 'YieldExpression' || !parent.delegate) return false;
+  return sourceCode
+    .getAncestors(call)
+    .some(
+      (ancestor) =>
+        ancestor.type === 'CallExpression' &&
+        ancestor.callee.type === 'Identifier' &&
+        ancestor.callee.name === 'craftComponent',
+    );
+}
 
 function isImportedBinding(identifier, sourceCode) {
   return findImportedDefinition(identifier, sourceCode) !== undefined;

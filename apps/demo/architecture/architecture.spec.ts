@@ -120,6 +120,9 @@ describe('demo architecture', () => {
         'issue',
         'saveProfile',
         'sendContextToAi',
+        // Effect UI auth example: the session state reacts to the sign-in
+        // result itself, there is no read-side query to refresh.
+        'signIn',
       ],
     });
   });
@@ -151,6 +154,12 @@ describe('demo architecture', () => {
         'auth',
         'saveProfile',
         'profileQuery',
+        // Effect UI examples: in-memory fixtures with a simulated latency,
+        // so the whole example runs without a server.
+        'posts',
+        'people',
+        'transfer',
+        'signIn',
       ],
     });
   });
@@ -168,6 +177,18 @@ describe('demo architecture', () => {
           // Teaches binding local state into a function-scoped service.
           name: 'userId',
           file: 'apps/demo/src/app/examples/craft-service/craft-service-user-detail.ts',
+        },
+        {
+          // The search box is ephemeral like the debounced
+          // web search; the query's loader waits before it fetches.
+          name: 'search',
+          file: 'apps/demo/src/app/examples/effect-ui/posts.ts',
+        },
+        {
+          // The picked file is a browser object, it cannot
+          // live in the URL.
+          name: 'file',
+          file: 'apps/demo/src/app/examples/effect-ui/file-preview.ts',
         },
       ],
     });

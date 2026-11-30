@@ -29,6 +29,7 @@ module.exports = {
     const stateLocalNames = new Set();
     const primitiveLocalNames = new Map();
     const declarators = [];
+    const handleReads = new Set();
 
     return {
       ImportDeclaration(node) {
@@ -67,6 +68,17 @@ module.exports = {
         declarators.push(node);
       },
 
+      // `value: View.search`: a template reading the state through its
+      // service handle, which the local binding's references do not show.
+      MemberExpression(node) {
+        if (node.computed || node.property.type !== 'Identifier') return;
+        const parent = node.parent;
+        if (parent?.type === 'MemberExpression' && parent.object === node) {
+          return;
+        }
+        handleReads.add(node.property.name);
+      },
+
       'Program:exit'() {
         for (const declarator of declarators) {
           const [variable] = sourceCode.getDeclaredVariables(declarator);
@@ -92,6 +104,10 @@ module.exports = {
             hasOtherRead = true;
           }
 
+          if (handleReads.has(stateName(declarator) ?? variable.name)) {
+            hasOtherRead = true;
+          }
+
           if (paramsUsage && !hasOtherRead) {
             context.report({
               node: paramsUsage.reportNode,
@@ -104,6 +120,18 @@ module.exports = {
     };
   },
 };
+
+/** The name a `state('name', …)` declares (the handle exposes it under it). */
+function stateName(declarator) {
+  let current = declarator.init;
+  while (current && current.type !== 'CallExpression') {
+    current = current.argument ?? current.expression;
+  }
+  const first = current?.arguments[0];
+  return first?.type === 'Literal' && typeof first.value === 'string'
+    ? first.value
+    : undefined;
+}
 
 function isStateCreation(node, stateLocalNames) {
   let current = node;

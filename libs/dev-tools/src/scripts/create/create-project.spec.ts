@@ -1527,3 +1527,16 @@ it.each(['plain', 'effect'] as const)(
     ).toBe('error');
   },
 );
+
+
+it.each(['plain', 'effect'] as const)(
+  'enables explicit Craft state checks in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const config = await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8');
+    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    expect(config).toContain(`craftRules.configs.${preset}.rules`);
+    const rules = require('../../eslint-rules/index.cjs');
+    expect(rules.configs[preset].rules['craft-ts/no-implicit-craft-state']).toBe('error');
+  },
+);

@@ -13,11 +13,6 @@ import {
   SERVICE_TRACKED_DEPS_REQUEST_MARKER,
 } from './craft-generator-runtime';
 import type { CraftWritableSignal } from './host/craft-signal';
-import {
-  isYieldableReactiveValue,
-  rawReactiveValue,
-  type YieldableReactiveValue,
-} from './reactive-read';
 
 /**
  * Runtime core of `craftStateMachine`, kept in its own module so `on$` and
@@ -189,14 +184,8 @@ export function ɵregisterMachineRecomputation(
   callback: (value: never) => unknown,
 ): Generator<unknown, void, unknown> {
   const scope = ɵrequireMachineScope('afterRecomputation(...)');
-  // A craft reactive value is itself the generator-shaped reader; reading it as
-  // a plain signal means going through its raw source.
-  const read = isYieldableReactiveValue(source)
-    ? (rawReactiveValue(source as YieldableReactiveValue<unknown>) as Signal<unknown>)
-    : source;
-
   effect(() => {
-    const value = read();
+    const value = source();
     ɵrunMachineCallback(scope, () => callback(value as never));
   });
   return ɵmachineRegistration();

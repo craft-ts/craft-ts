@@ -1,0 +1,214 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { ESLint, type Linter } from 'eslint';
+import tsParser from '@typescript-eslint/parser';
+import { describe, expect, it } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const plugin = require('./index.cjs');
+
+async function lint(
+  source: string,
+  options: { craftMethod?: 'allow' | 'report' } = {},
+): Promise<string[]> {
+  const directory = await mkdtemp(join(tmpdir(), 'actions-only-from-gestures-'));
+  try {
+    await writeFile(join(directory, 'fixture.ts'), source);
+    const eslint = new ESLint({
+      cwd: directory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ['**/*.ts'],
+          languageOptions: {
+            parser: tsParser as unknown as Linter.Parser,
+            parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+          },
+          plugins: { 'craft-ts': plugin },
+          rules: { 'craft-ts/actions-only-from-gestures': ['error', options] },
+        },
+      ],
+    });
+    return (await eslint.lintFiles(['fixture.ts'])).flatMap((result) =>
+      result.messages.map((message) => message.message),
+    );
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+}
+
+describe('actions-only-from-gestures', () => {
+  it("reports a loader that calls another primitive's transition", async () => {
+    const messages = await lint(`
+      import { asyncProcess, craftService, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const count = yield* state('count', 0, ({ update }) => ({
+          addOne: () => update((n) => n + 1),
+        }));
+        yield* asyncProcess('later', {
+          method: (_press: MouseEvent) => ({}),
+          loader: function* () {
+            yield* count.addOne();
+            return {};
+          },
+        });
+      });
+    `);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("'count.addOne' is called from a loader");
+  });
+
+  it('reports a reaction in one primitive that writes another', async () => {
+    const messages = await lint(`
+      import { craftService, on$, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const total = yield* state('total', 0);
+        yield* state('count', 0, () => ({
+          mirror: on$(ticks$, () => total.set(1)),
+        }));
+      });
+    `);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('a reaction (on$ / afterRecomputation)');
+  });
+
+  it('reports an emission from a craftEffect and from a computed', async () => {
+    const messages = await lint(`
+      import { craftComputed, craftEffect, craftService } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        yield* craftEffect('announce', function* () {
+          yield* Events.done$.emit();
+        });
+        yield* craftComputed('sneaky', function* () {
+          yield* refresh$.emit();
+          return 1;
+        });
+      });
+    `);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain('a craftEffect');
+    expect(messages[1]).toContain('a craftComputed');
+  });
+
+  it('allows a template event handler and a primitive writing its own value', async () => {
+    const messages = await lint(`
+      import { button, craftComponent } from '@craft-ts/component';
+      import { afterRecomputation, craftService, on$, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const reset = yield* state('reset', 0);
+        yield* state('count', 0, ({ set, update }) => ({
+          increment: () => update((n) => n + 1),
+          resetWhenAsked: afterRecomputation(reset, () => set(0)),
+          countTicks: on$(ticks$, () => update((n) => n + 1)),
+        }));
+      });
+      const Counter = craftComponent('Counter', {}, () =>
+        button('more', {
+          *click() {
+            yield* View.count.increment();
+            yield* Events.clicked$.emit();
+          },
+        }, '+1'),
+      );
+    `);
+    expect(messages).toEqual([]);
+  });
+
+  it('does not take a read named next for an emission', async () => {
+    const messages = await lint(`
+      import { craftService, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const random = yield* CraftRandomRuntime();
+        yield* state('seed', random.next());
+      });
+    `);
+    expect(messages).toEqual([]);
+  });
+
+  it('lets a craftMethod act by default and reports it on request', async () => {
+    const source = `
+      import { craftMethod, craftService, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const count = yield* state('count', 0);
+        yield* craftMethod('clear', function* () {
+          yield* count.set(0);
+        });
+      });
+    `;
+    expect(await lint(source)).toEqual([]);
+    const reported = await lint(source, { craftMethod: 'report' });
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toContain('a craftMethod');
+  });
+
+  it('never reports a helper whose caller it cannot see, nor a navigation', async () => {
+    const messages = await lint(`
+      import { craftEffect, craftService, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const count = yield* state('count', 0);
+        function clear() {
+          return count.set(0);
+        }
+        yield* craftEffect('leave', function* () {
+          yield* router.navigate({ to: 'home' });
+        });
+      });
+    `);
+    expect(messages).toEqual([]);
+  });
+
+  it('reports a subscription in a service body that drives a service declared elsewhere', async () => {
+    const messages = await lint(`
+      import { craftService } from '@craft-ts/core';
+      import { MenuState } from './menu-state';
+      export const { Menu } = craftService({ name: 'menu' }, function* () {
+        const open = yield* MenuState();
+        keydown$.subscribe(() => open.closeAll('escape'));
+      });
+    `);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("'open.closeAll' is called from a service body");
+  });
+
+  it('takes a used result for a read, and lets a loader call its API', async () => {
+    const messages = await lint(`
+      import { button, craftComponent, p } from '@craft-ts/component';
+      import { craftService, mutation } from '@craft-ts/core';
+      import { Api } from './api';
+      import { I18n } from './i18n';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const api = yield* Api();
+        yield* mutation('addTodo', {
+          method: (title: string) => title,
+          loader: function* ({ params }) {
+            yield* api.log(params);
+            return yield* api.addTodo(params);
+          },
+        });
+      });
+      const Page = craftComponent('Page', {}, () => p(I18n.translate('page.title')));
+    `);
+    expect(messages).toEqual([]);
+  });
+
+  it('lets craftExpose and component outputs act', async () => {
+    const messages = await lint(`
+      import { craftComponent } from '@craft-ts/component';
+      import { craftExpose, craftGen, craftService, state } from '@craft-ts/core';
+      import { DsButton } from './ds-button';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const tone = yield* state('tone', 'calm');
+        yield* craftExpose('pickTone', (next: string) => tone.set(next));
+        yield* craftExpose('load', craftGen(function* (next: string) {
+          yield* tone.set(next);
+        }));
+      });
+      const Page = craftComponent('Page', {}, () =>
+        DsButton({ press: function* () { yield* View.pickTone('loud'); } }),
+      );
+    `);
+    expect(messages).toEqual([]);
+  });
+});

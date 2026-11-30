@@ -165,7 +165,7 @@ export function craftComponent<
   Template extends ComponentFactory,
 >(
   name: Name,
-  meta: Meta,
+  meta: Meta & { readonly host?: never },
   template: Template &
     ValidDirectComponentTemplate<Template> &
     ValidComponentFactoryInputs<Template, Meta> &

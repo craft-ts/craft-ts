@@ -58,6 +58,13 @@ import type {
   TemplateRenderAvailableActionWhen,
 } from './template-contract';
 
+it('rejects removed host metadata', () => {
+  if (false) {
+    // @ts-expect-error Root properties belong on the template element.
+    craftComponent('NoHostMeta', { host: { class: 'example' } }, () => div());
+  }
+});
+
 it('exposes scheduleFor only on each nodes and preserves item/index types', () => {
   const scheduled = forNode(
     [{ id: 1 }],

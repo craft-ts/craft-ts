@@ -21,7 +21,7 @@ import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
 
-type CraftResourceOptions<Value, Params> = Omit<
+export type CraftResourceOptions<Value, Params> = Omit<
   ResourceOptions<Value, Params>,
   'loader' | 'stream'
 > & {
@@ -29,6 +29,8 @@ type CraftResourceOptions<Value, Params> = Omit<
   stream?: ResourceOptions<Value, Params>['stream'];
   /** @internal Source name used by the server policy gate. */
   ssrSourceName?: string;
+  /** @internal Notified when an active loader actually publishes its result. */
+  onLoaderResolved?: (value: Value, params: Params, signal: AbortSignal) => void;
 };
 
 export function craftResource<Value, Params>(
@@ -143,12 +145,13 @@ export function craftResource<Value, Params>(
           ) {
             return;
           }
+          requestActive = false;
+          previousRequestState = undefined;
           craftBatch(() => {
             valueState.set(value);
             statusState.set('resolved');
+            options.onLoaderResolved?.(value, params, controller.signal);
           });
-          requestActive = false;
-          previousRequestState = undefined;
         },
         (error) => finishWithError(version, error),
       );

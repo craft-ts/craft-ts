@@ -159,6 +159,7 @@ describe('demo pages', () => {
     ['state-machine-list', 'demo:state-machine-list'],
     ['replay-methods', 'demo:replay-methods'],
     ['temporal-stream-replay', 'demo:temporal-stream-replay'],
+    ['counter', 'demo:counter'],
     ['state-machine', 'demo:state-machine'],
     ['state-machine-text', 'demo:state-machine-text'],
     ['login-form', 'demo:login-form'],
@@ -172,6 +173,20 @@ describe('demo pages', () => {
     ['view-transitions', 'viewTransitions:'],
     ['view-transitions/aurora', 'viewTransitions::photoId'],
     ['slow-page', 'slowPage:'],
+    ['effect-ui', 'effectUi:'],
+    ['effect-ui/counter', 'effectUi:counter'],
+    ['effect-ui/counters', 'effectUi:counters'],
+    ['effect-ui/composition', 'effectUi:composition'],
+    ['effect-ui/posts', 'effectUi:posts'],
+    ['effect-ui/cart', 'effectUi:cart'],
+    ['effect-ui/uploads', 'effectUi:uploads'],
+    ['effect-ui/file-preview', 'effectUi:file-preview'],
+    ['effect-ui/snake', 'effectUi:snake'],
+    ['effect-ui/canvas-art', 'effectUi:canvas-art'],
+    ['effect-ui/auth', 'effectUi:auth'],
+    ['effect-ui/auth/login', 'effectUi:auth/login'],
+    ['effect-ui/people', 'effectUi:people'],
+    ['effect-ui/people/2', 'effectUi:people/:personId'],
   ])('opens /%s', async (url, route) => {
     expect((await open(url, route)).activated).toContain(route);
   });
@@ -353,6 +368,25 @@ describe('demo pages', () => {
     CraftTestBed.tick();
     await showsText(element, 'Login form submitted.');
   });
+
+  it('keeps guests on sign-in after refusal and reacts to sign-in and sign-out', async () => {
+    const { element } = await open(
+      'effect-ui/auth/settings',
+      'effectUi:auth/login',
+    );
+    await type(element, 'auth-email', 'ada@example.com');
+    await type(element, 'auth-password', 'incorrect');
+    await click(element, 'auth-submit');
+    await showsText(element, 'Invalid credentials');
+
+    await type(element, 'auth-password', 'password');
+    await click(element, 'auth-submit');
+    await showsText(element, 'Signed in as ada@example.com');
+    await click(element, 'go-settings');
+    await showsText(element, 'ada <ada@example.com>');
+    await click(element, 'sign-out');
+    await showsText(element, 'A public page.');
+  }, 15_000);
 
   it('issues an invoice behind the pending boundary', async () => {
     const { element } = await open(

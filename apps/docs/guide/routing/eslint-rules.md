@@ -1256,8 +1256,11 @@ An opaque third-party protocol may set `codecExemption` to a specific reason
 and handling location; vague or empty exemptions fail lint.
 
 - `craft-ts/prefer-craft-input-output`: keeps component inputs and outputs in the `Input`/`Output` model used by `craftComponent(...)`
-- `craft-ts/require-primitive-derived-property`: requires a `computed` or `craftComputed` that only depends on one primitive in the same component/service to be exposed by that primitive's insertion, including directly yielded named `craftComputed` values; simple cases are autofixed
+- `craft-ts/require-primitive-derived-property`: requires a `computed`, `craftComputed`, or `craftMethod` that depends on one local primitive in the same component/service to be defined in that primitive's insertion, including directly yielded named values and methods. Simple computed cases are autofixed; methods require a manual refactor. For example, move `yield* craftMethod('increment', function* () { yield* count.increment(); })` into the `count` insertion and expose its method directly.
 - `craft-ts/no-reused-primitive-method`: requires an exposed primitive insertion method to have one call site per file, including unchanged aliases; naming an alias is not a call site, binding it is. Create a context-specific insertion method for each distinct use
+- `craft-ts/on-only-in-insertions`: rejects service-level `on$(...)` registrations and manual `.subscribe(...)` calls inside `craftService(...)`. Put each reaction in the owning primitive insertion. `transitionStep(...)` source registrations remain supported. There is no autofix because moving a reaction changes which primitive owns its state transition.
+- `craft-ts/no-imperative-stream-actions`: rejects `.emit(...)` and calls to Craft insertion methods such as `state.update(...)` from callbacks passed to `@craft-ts/stream` operators. Keep state transitions in the owning primitive insertion. There is no autofix because changing event handling requires choosing the source and transition.
+- `craft-ts/no-implicit-craft-state`: rejects `@craft-ts/stream` `scan(...)` inside a Craft service, component or generator, and visible mutations of module-level variables in files containing one. Use `state(...)` with insertion reactions for application state. It detects assignments, property writes and common mutations on locally initialized arrays and collections; it cannot prove mutations through arbitrary functions, aliases or imports. Immutable initial values remain valid. There is no autofix because the owning primitive and transitions require a design choice.
 - `craft-ts/prefer-craft-long-press`: reports a local pointer/touch hold implementation that combines a start event, release/cancel events, and a timer. Use [`longPress`](/guide/components/directives#long-press) from `@craft-ts/core`; for a genuinely custom gesture, declare its semantic replay boundary with `runCraftReplayTrigger(...)`. No autofix is offered because replacing a gesture requires choosing its handler and options.
 - `craft-ts/prefer-craft-pointer-gestures`: reports native pointer listeners with coordinate tracking and drag/swipe phases. Use [`drag` or `swipe`](/guide/components/directives#drag-and-swipe) from `@craft-ts/core`; keep high-frequency preview work presentation-only and put semantic work in the terminal callback. No autofix is offered because gesture intent and thresholds need a human choice.
 - `craft-ts/require-craft-replay-trigger`: reports a direct native gesture listener whose callback contains a Craft generator or `executeYieldable(...)` without `runCraftReplayTrigger(...)`. Visual-only listeners and Craft template event bindings remain valid; the rule only claims the callback shapes it can recognize in the current file.
@@ -1267,10 +1270,32 @@ and handling location; vague or empty exemptions fail lint.
 - `craft-ts/require-generator-resource-loader`: requires `query`, `mutation`, and `asyncProcess` loaders to be generator functions because a plain or async return hides remote dependencies from the resource lifecycle; use `yield*` to keep each suspension tracked
 - `craft-ts/no-throw`: forbids `throw` in Craft code because it bypasses the typed resource exception channel, and offers a Quick Fix that returns `craftException({ _tag: 'UNEXPECTED_ERROR' }, { error: ... })`; keep technical boundaries and tests outside this rule when their contracts require thrown errors
 - `craft-ts/no-imperative-craft-resource-trigger`: forbids `query.call(...)`, `mutation.mutate(...)`, and `asyncProcess.method(...)` in a `craftEffect` dependency graph, including through `craftGen(...)`. The graph-wide counterpart, including `state` / `source$` writes, is [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync).
-- `craft-ts/no-imperative-craft-method-actions`: forbids composing multiple imperative actions in a `craftMethod`; emit a `source$` event and let the affected query react with `insertReactOnMutation(...)` instead. It also reports repeated `state.set` / `state.update` calls on the same state across methods exposed with `craftExpose(...)`, and writes to multiple states in one block of an exposed `craftService` method; emit one source event and let each state react with `on$(...)`. A handler such as `event.preventDefault()` followed by one `mutation.mutate(...)` remains valid. The rule checks exposed named functions and direct state writes, so it does not claim to detect every possible control-flow path.
+- `craft-ts/no-imperative-craft-method-actions`: forbids composing multiple imperative actions in a `craftMethod`, including ones declared in `craftService`; emit one `source$` event and let affected primitives react declaratively. It also reports repeated `state.set` / `state.update` calls on the same state across methods exposed with `craftExpose(...)`, and writes to multiple states in one block of an exposed `craftService` method; emit one source event and let each state react with `on$(...)`. `craftSleep`, native timer calls, and time-based APIs from `@craft-ts/stream` are also forbidden in `craftMethod`: use `asyncProcess` for one-shot asynchronous work, or put a stream such as `timer(...)` / `interval(...)` on the owning query, mutation, or async process. A handler such as `event.preventDefault()` followed by one `mutation.mutate(...)` remains valid. The rule checks exposed named functions and direct state writes, so it does not claim to detect every possible control-flow path.
 
 When one replay operation changes several pieces of state, keep the imperative
 method to one event emission. The state owner describes the resulting updates:
+
+`on$` belongs to the primitive insertion that owns the reaction. A stream
+operator callback must stay declarative. State transitions belong in the
+owning primitive insertion, not in a `tap` callback or a stream accumulator:
+
+```typescript
+// ❌ the module variable and stream accumulator retain application state
+let total = 0;
+const count = events.pipe(scan((value, delta) => value + delta, 0));
+function add(delta: number) { total += delta; }
+
+// ✅ state owns its initial value and event-driven transitions
+const increment$ = yield* source$<number>('increment$');
+yield* state('count', 0, ({ update }) => ({
+  increment: on$(increment$, (delta) => update((value) => value + delta)),
+}));
+```
+
+The rules report the module variable mutation and the `scan` inside a Craft
+entity. `eslint --fix` cannot choose the state owner or its transitions.
+`on$` used with `transitionStep(...)` remains valid because the machine step
+owns that registration.
 
 ```typescript
 // Before: the exposed method coordinates state updates itself.
@@ -1320,6 +1345,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls
 - `craft-ts/require-craft-method-for-yieldable-callback`: requires an event callback in a `craftComponent` template — a DOM event prop (`click`, `change`, `onClick`, …) or a component `Output` — to wrap yieldable Craft method calls in `craftMethod(...)`; render callbacks such as `matchNode` handlers, `forNode` renders or slots are not checked. See [Wrap event callbacks that call yieldable methods](#wrap-event-callbacks-that-call-yieldable-methods)
 - `craft-ts/prefer-direct-yieldable-callback`: replaces a template generator or generator method that only delegates `yield* callback()` with the callback reference itself (`callback` or `object.method`)
+- `craft-ts/prefer-dot-notation-in-event-binding`: requires a statically named event handler to be passed as a reference with dot notation (`click: CounterView.addOne`); reports bracket access and zero-argument calls in the template, and autofixes both to the reference form
 - `craft-ts/prefer-direct-yieldable-destructuring`: inlines a `yield*` result into its only object destructuring
 - `craft-ts/prefer-deep-yieldable-for-item`: warns when a `forNode` item is read repeatedly through `yield* item()` property accesses; expose a named `insertDeepYieldable('property')` collection and use direct item property readers
 - `craft-ts/require-yieldable-reactive-read`: requires Craft reactive readers to be delegated with `yield*` inside generator functions; a named `ifNode` condition callback may return one reader invocation directly
@@ -1351,6 +1377,159 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-craft-component-return-type`: rejects explicit annotations on `craftComponent(...)` results (also piped or sealed) so dependency and template inference remains intact, and rejects typing a component by hand with `CraftComponent<…>` (annotation or assertion), which drops its dependency contract. See [components typed by hand](#components-typed-by-hand)
 - `craft-ts/prefer-defer-node-pick`: requires a `deferNode` loader to return the module and name the component export with `.pick(name, options)`, so the loaded component keeps its dependency contract. See [lazily loaded components in `deferNode`](#lazily-loaded-components-in-defernode)
 - `craft-ts/no-reserved-component-input-name`: rejects `craftComponent(...)` inputs named like a DOM property (`title`, `id`, `slot`, …), a `data-*`/`aria-*` attribute or a DOM event (`error`, `input`, `onClick`, …); a component call sends those keys to its root element, so the input would never reach the component. See [component inputs with reserved names](#component-inputs-with-reserved-names)
+
+## Let the framework do the step (`declarative` preset)
+
+`craftRules.configs.declarative` is an opt-in set of migration suggestions.
+Each rule is a warning. Read the affected code and check whether the proposed
+change preserves the behavior of the app. The demo enables the preset and
+`examples/effect-ui` contains worked examples.
+
+```ts
+import craftRules from '@craft-ts/dev-tools/eslint-rules';
+
+export default [
+  { files: ['**/*.ts'], ...craftRules.configs.recommended },
+  { files: ['**/*.ts'], ...craftRules.configs.declarative },
+];
+```
+
+| Rule | Hand-written step | What does it instead |
+| --- | --- | --- |
+| `craft-ts/no-reactive-navigation` | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions` |
+| `craft-ts/prefer-resource-reload` | a number only incremented and read by a resource's `params` (attempt, refresh key) | the resource's `reload()`, published from its insertion |
+| `craft-ts/no-delay-relay-primitive` | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce) | the wait at the start of the consumer's loader: a query drops its running load when its params change |
+| `craft-ts/prefer-resource-default-value` | a `craftComputed` returning only `resource.value() ?? fallback` | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole |
+| `craft-ts/prefer-resource-status-flags` | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined` | `isLoading` (also true while reloading), `hasException`, `hasValue` |
+| `craft-ts/no-mirrored-resource-value` | a `state` that directly copies a query or process value | read the resource value where it is needed |
+| `craft-ts/actions-only-from-gestures` | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
+| `craft-ts/no-untracked-input-read` | a reactive service input frozen at service creation and used later | pass the reader as params or read it inside the consumer |
+| `craft-ts/no-sequential-primitive-actions` | multiple primitive actions in one generator block | check for derived values or a reaction that belongs to the target primitive |
+| `craft-ts/prefer-insert-state-react-on-mutation` | a state insertion writing when a loader-backed mutation's value changes | declare the successful-result reaction with `insertStateReactOnMutation` |
+
+### Reactive input reads
+
+```ts
+// Before: the getter keeps the value captured on service creation.
+const label = yield* inputs.$provided.label();
+yield* craftMethod('readLabel', function* () {
+  return label;
+});
+
+// After: the getter reads the input at the point of use.
+yield* craftMethod('readLabel', function* () {
+  return yield* inputs.$provided.label();
+});
+```
+
+A state initializer can intentionally capture an input, for example when
+creating a draft that users edit independently of subsequent prop changes.
+
+### Who calls an action
+
+`actions-only-from-gestures` holds one rule: **an action is called by a user
+gesture, or by a primitive writing its own value**.
+
+- A template event handler, or a component output such as `press`, calls an
+  action or emits an event (`click: Events.cancelAll$.emit`).
+- A primitive's insertion writes its own value through its context: `set`,
+  `update`, `reload`, `cancelLoading`, including from its reactions
+  (`afterRecomputation(delayedReset.value, () => set(0))`).
+- Anywhere else (a loader, a `craftEffect`, a `craftComputed`, a service body,
+  a reaction or an insertion that writes *another* primitive), the call
+  orchestrates by hand what the target should declare.
+
+An action is a built-in write (`set`, `update`, `patch`, `reset`, `reload`,
+`cancelLoading`, `mutate`, `method`, `call`), a member that an insertion or a
+`craftMethod` of the same file declares, or an `emit` / `next` on an event
+source (`x$`; `random.next()` is a read). For a service declared in another
+file, the rule takes a call with arguments whose result is dropped for a
+command. It does not apply that guess in loaders (they call the API), effects
+(they write to the outside world, such as storage or history) or templates
+(their calls produce bindings).
+
+The warning from `no-sequential-primitive-actions` also asks whether two
+writes belong to one gesture. For example, a delayed reset that writes
+`count` in its loader can use the insertion shown below. A gesture that
+must explicitly perform two actions can keep them together.
+
+A `craftMethod`, or a function published with `craftExpose`, counts as part of
+the gesture that calls it. `['warn', { craftMethod: 'report' }]` reports those
+too. A named helper is never reported, because its caller is not visible.
+Navigation is left to `no-reactive-navigation`.
+
+```ts
+// Before: the loader writes the count.
+const count = yield* state('count', 0, ({ update }) => ({
+  addOne: () => update((n) => n + 1),
+}));
+yield* asyncProcess('addLater', {
+  method: (_press: MouseEvent) => ({}),
+  loader: function* () {
+    yield* craftSleep(1000);
+    yield* count.addOne(); // reported
+    return {};
+  },
+});
+
+// After: the count reacts to the process ending.
+const addLater = yield* asyncProcess('addLater', {
+  method: (_press: MouseEvent) => ({}),
+  loader: function* () {
+    yield* craftSleep(1000);
+    return {};
+  },
+});
+yield* state('count', 0, ({ update }) => ({
+  addWhenLaterEnds: afterRecomputation(addLater.value, () =>
+    update((n) => n + 1),
+  ),
+}));
+```
+
+In the auth example, a state insertion previously reacted to changes of the sign-in value and a separate process redirected the sign-in page.
+
+```ts
+yield* state('session', noSession(), ({ set, update }) => ({
+  signOut: () => set(noSession()),
+  startOnSignIn: afterRecomputation(signIn.value, (result) =>
+    update((current) => (result?.ok ? result.session : current)),
+  ),
+}));
+// on the sign-in page
+yield* asyncProcess('leaveWhenSignedIn', {
+  method: afterRecomputation(session, (current) => current),
+  loader: function* () {
+    void router.navigate({ to: 'dashboard' });
+    return {};
+  },
+});
+```
+
+The state now reacts to successful loader results. The guest route owns the
+redirect, and signing out clears the session through its own insertion.
+
+```ts
+const signIn = yield* mutation('signIn', { method: credentialsToParams, loader });
+
+yield* state('session', noSession(), insertStatePipe(
+  insertStateReactOnMutation(signIn, {
+    filter: ({ mutationValue }) => mutationValue.ok,
+    update: ({ mutationValue }) => mutationValue.session,
+  }),
+  ({ set }) => ({ signOut: () => set(noSession()) }),
+));
+
+export const guestGuard = craftGen(function* () {
+  const { session } = yield* AuthSession();
+  return (yield* session()) === undefined
+    ? true
+    : craftException({ _tag: 'ALREADY_SIGNED_IN' });
+});
+```
+
+There are no automatic fixes in this preset. Check the affected lifecycle,
+route, and UI states before replacing a matching pattern.
 
 ## Keep derived state in services
 

@@ -19,6 +19,45 @@ describe('require-primitive-derived-property', () => {
     );
   });
 
+  it('reports methods that depend on one locally declared primitive', async () => {
+    const { messages } = await lintFixture({
+      'src/app/demo.ts': `
+        import { craftService, craftMethod as method, state } from '@craft-ts/core';
+        const { Counter } = craftService({ name: 'counter' }, function* () {
+          const count = yield* state('count', 0, ({ update }) => ({
+            addOne: () => update(value => value + 1),
+            subtractOne: () => update(value => value - 1),
+          }));
+          yield* method('addOne', function* () { yield* count.addOne(); });
+          yield* method('subtractOne', function* () { yield* count.subtractOne(); });
+        });
+      `,
+    });
+    expect(messages).toEqual([
+      "'addOne' only depends on the 'count' primitive in the same Craft entity. Define the method in that primitive's insertion instead of a separate craftMethod.",
+      "'subtractOne' only depends on the 'count' primitive in the same Craft entity. Define the method in that primitive's insertion instead of a separate craftMethod.",
+    ]);
+  });
+
+  it('leaves methods with multiple primitives or sources and unrelated methods alone', async () => {
+    const { messages } = await lintFixture({
+      'src/app/demo.ts': `
+        import { craftService, craftMethod, source$, state } from '@craft-ts/core';
+        const outside = state('outside', 0);
+        const { Counter } = craftService({ name: 'counter' }, function* () {
+          const count = yield* state('count', 0);
+          const other = yield* state('other', 0);
+          const changed$ = yield* source$('changed$');
+          yield* craftMethod('both', function* () { yield* count.set(1); yield* other.set(2); });
+          yield* craftMethod('eventAndState', function* () { changed$.emit(); yield* count.set(1); });
+          yield* craftMethod('event', function* () { changed$.emit(); });
+          yield* craftMethod('external', function* () { yield* outside.set(1); });
+        });
+      `,
+    });
+    expect(messages).toEqual([]);
+  });
+
   it('reports a computed that only depends on a query in the same component', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
