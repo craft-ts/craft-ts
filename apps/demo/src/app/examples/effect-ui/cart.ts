@@ -20,12 +20,12 @@ import {
 } from '@craft-ts/component';
 import { buttonUi, badgeUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
-import { CartProduct } from './cart-product';
+import { EffectCartProduct } from './cart-product';
 import { EffectCartView, provideEffectCartView } from './cart-view';
 
 const PRODUCTS: readonly string[] = ['Notebook', 'Fountain pen', 'Desk lamp'];
 
-const CartBadge = craftComponent('CartBadge', {}, () =>
+const EffectCartBadge = craftComponent('EffectCartBadge', {}, () =>
   span(
     { class: badgeUi.root, 'data-tone': 'info', 'data-testid': 'cart-count' },
     EffectCartView.items.count,
@@ -44,9 +44,8 @@ const EffectCart = craftComponent(
       ),
       div({ class: example.row }, [
         span('Items in cart'),
-        CartBadge({}),
-        button(
-          'clear-cart',
+        EffectCartBadge({}),
+        button('clear-cart',
           {
             type: 'button',
             class: buttonUi.root,
@@ -59,7 +58,7 @@ const EffectCart = craftComponent(
       ul(
         { class: example.list },
         forNode(PRODUCTS, { track: (name) => name }, (name) =>
-          CartProduct({ name }),
+          EffectCartProduct({ name }),
         ),
       ),
     ]),

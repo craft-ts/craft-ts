@@ -115,8 +115,7 @@ const EffectCanvasArt = craftComponent(
         { class: example.text, 'data-exampleText': 'muted' },
         'Click the board to spawn a ball. Each one gets its own direction, speed, size and colour.',
       ),
-      button(
-        'canvas-board',
+      button('canvas-board',
         {
           type: 'button',
           class: canvasArt.board,
@@ -142,8 +141,7 @@ const EffectCanvasArt = craftComponent(
         ),
       ),
       div({ class: example.row }, [
-        button(
-          'toggle-play',
+        button('toggle-play',
           {
             type: 'button',
             class: buttonUi.root,
@@ -156,8 +154,7 @@ const EffectCanvasArt = craftComponent(
             () => 'Play',
           ),
         ),
-        button(
-          'clear-balls',
+        button('clear-balls',
           {
             type: 'button',
             class: buttonUi.root,

@@ -2,11 +2,11 @@
  * Effect UI "Data fetching with Queries": a debounced search over posts.
  *
  * Effect UI declares a `Query.Service` with its args, its cache time and its
- * fetcher, then lists it on the Component with a `debounce`. Craft splits the
- * same job across two primitives that each own one thing: an `asyncProcess`
- * owns the debounce, and a `query` owns the server state. The query only ever
- * sees the debounced term, and loading and failure are derived from it, never
- * stored in the model.
+ * fetcher, then lists it on the Component with a `debounce`. In Craft the
+ * debounce needs no primitive of its own: a query drops its running load when
+ * its params change, so a load that starts by waiting 300 ms is a debounced
+ * load. One state for the box, one query that reads it; loading and failure
+ * are the query's.
  *
  * Source: https://ui.effect.website/ ("Data fetching with Queries")
  */
@@ -21,15 +21,7 @@ import {
   section,
   ul,
 } from '@craft-ts/component';
-import {
-  afterRecomputation,
-  asyncProcess,
-  craftComputed,
-  craftService,
-  craftSleep,
-  query,
-  state,
-} from '@craft-ts/core';
+import { craftService, craftSleep, query, state } from '@craft-ts/core';
 import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
 
@@ -53,6 +45,8 @@ const POSTS: readonly Post[] = [
 const searchPosts = (term: string): readonly Post[] =>
   POSTS.filter((post) => post.title.toLowerCase().includes(term.toLowerCase()));
 
+const NO_POSTS: readonly Post[] = [];
+
 export const { EffectPostsView } = craftService(
   // Global: the cache outlives the page, so coming back shows the last result
   // at once, like a query with a `staleTime`.
@@ -62,41 +56,18 @@ export const { EffectPostsView } = craftService(
       change: (value: string) => set(value),
     }));
 
-    const debouncedSearch = yield* asyncProcess('debouncedSearch', {
-      method: afterRecomputation(search, (term) => term.trim()),
+    yield* query('posts', {
+      params: search,
       loader: function* ({ params }) {
+        // The debounce: typing again replaces the params, which drops this
+        // load before it gets past the wait.
         yield* craftSleep(300, { owner: 'posts-search-debounce' });
-        return { term: params };
+        yield* craftSleep(400, { owner: 'posts-search-fetch' });
+        return searchPosts(params.trim());
       },
-      // The previous term stays in force while the next one is debounced.
+      defaultValue: NO_POSTS,
+      // The last result stays on screen while the next one loads.
       preservePreviousValue: () => true,
-    });
-
-    const posts = yield* query(
-      'posts',
-      {
-        params: function* () {
-          return (yield* debouncedSearch.value())?.term;
-        },
-        loader: function* ({ params }) {
-          if (params === undefined) return [];
-          yield* craftSleep(400, { owner: 'posts-search-fetch' });
-          return searchPosts(params);
-        },
-        // The last result stays on screen while the next one loads.
-        preservePreviousValue: () => true,
-      },
-      function* ({ resource }) {
-        return {
-          visible: yield* craftComputed('visible', function* () {
-            return (yield* resource.value()) ?? [];
-          }),
-        };
-      },
-    );
-
-    yield* craftComputed('isWaiting', function* () {
-      return (yield* posts.isLoading()) || (yield* debouncedSearch.isLoading());
     });
   },
 );
@@ -119,7 +90,7 @@ const EffectPosts = craftComponent('EffectPosts', {}, () =>
         yield* EffectPostsView.search.change(eventValue(event));
       },
     }),
-    ifNode('postsWaiting', EffectPostsView.isWaiting, () =>
+    ifNode('postsWaiting', EffectPostsView.posts.isLoading, () =>
       p({ class: example.hint }, 'Loading posts…'),
     ),
     ifNode('postsException', EffectPostsView.posts.hasException, () =>
@@ -128,7 +99,7 @@ const EffectPosts = craftComponent('EffectPosts', {}, () =>
     ul(
       { class: example.list },
       forNode(
-        EffectPostsView.posts.visible,
+        EffectPostsView.posts.value,
         { track: (post) => post.id },
         (post) =>
           article({ class: example.item }, function* () {

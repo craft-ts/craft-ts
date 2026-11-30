@@ -27,8 +27,6 @@ import {
 } from '@craft-ts/component';
 import {
   craftComputed,
-  craftExpose,
-  craftMethod,
   craftService,
   craftSleep,
   on$,
@@ -38,7 +36,10 @@ import {
 } from '@craft-ts/core';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
-import { provideUploadsEvents, UploadsEvents } from './uploads-events';
+import {
+  provideEffectUploadsEvents,
+  EffectUploadsEvents,
+} from './uploads-events';
 
 type Upload = {
   readonly id: number;
@@ -57,87 +58,69 @@ const FAKE_FILES: readonly Omit<Upload, 'id'>[] = [
 const MILLISECONDS_PER_MEGABYTE = 100;
 const NO_UPLOADS: readonly Upload[] = [];
 
+/** The list only grows, so its length is the next id. */
+const nextUpload = (uploads: readonly Upload[]): Upload => ({
+  ...FAKE_FILES[uploads.length % FAKE_FILES.length],
+  id: uploads.length,
+});
+
 export const { EffectUploadsView, provideEffectUploadsView } = craftService(
   { name: 'effectUploadsView', providedIn: 'toProvide' },
   function* () {
-    const { cancelAll$ } = yield* UploadsEvents();
-    yield* craftMethod('cancelAll', function* () {
-      cancelAll$.emit();
-    });
-    const nextUploadId = yield* state('nextUploadId', 0, ({ update }) => ({
-      advance: () => update((id) => id + 1),
-    }));
     yield* state('uploads', NO_UPLOADS, ({ update }) => ({
-      start: function* () {
-        const id = yield* nextUploadId();
-        yield* nextUploadId.advance();
-        const file = FAKE_FILES[id % FAKE_FILES.length];
-        yield* update((uploads) => [...uploads, { ...file, id }]);
-      },
+      start: () => update((uploads) => [...uploads, nextUpload(uploads)]),
     }));
   },
 );
 
-export const { EffectUploadRowView, provideEffectUploadRowView } =
-  craftService(
-    { name: 'effectUploadRowView', providedIn: 'toProvide' },
-    function* (inputs: {
-      readonly $provided: { readonly upload: CraftServiceInput<Upload> };
-    }) {
-      const upload = yield* inputs.$provided.upload();
-      yield* craftExpose('upload', upload);
-
-      // A new attempt is a new param: that is all a restart is.
-      const attempt = yield* state('attempt', 0, ({ update }) => ({
-        again: () => update((count) => count + 1),
-      }));
-
-      yield* query(
-        'transfer',
-        {
-          params: function* () {
-            return yield* attempt();
-          },
-          loader: function* () {
-            yield* craftSleep(upload.sizeMegabytes * MILLISECONDS_PER_MEGABYTE, {
-              owner: `upload-${upload.id}`,
-            });
-            return upload.fileName;
-          },
+// The row's whole model is one query: cancelling is the query's
+// `cancelLoading`, restarting is its `reload`, and the phase is its status.
+export const { EffectUploadRowView, provideEffectUploadRowView } = craftService(
+  { name: 'effectUploadRowView', providedIn: 'toProvide' },
+  function* (inputs: {
+    readonly $provided: { readonly upload: CraftServiceInput<Upload> };
+  }) {
+    yield* query(
+      'transfer',
+      {
+        params: inputs.$provided.upload,
+        loader: function* ({ params }) {
+          yield* craftSleep(params.sizeMegabytes * MILLISECONDS_PER_MEGABYTE, {
+            owner: `upload-${params.id}`,
+          });
+          return params.fileName;
         },
-        function* ({ cancelLoading, resource }) {
-          return {
-            cancel: () => cancelLoading(),
-            cancelOnCancelAll: on$(UploadsEvents, () => cancelLoading()),
-            phase: yield* craftComputed('phase', function* () {
-              const status = yield* resource.status();
-              if (status === 'resolved') return 'Done';
-              return status === 'idle' ? 'Cancelled' : 'Uploading';
-            }),
-            isUploading: yield* craftComputed('isUploading', function* () {
-              const status = yield* resource.status();
-              return status === 'loading';
-            }),
-            isCancelled: yield* craftComputed('isCancelled', function* () {
-              return (yield* resource.status()) === 'idle';
-            }),
-          };
-        },
-      );
-    },
-  );
+      },
+      function* ({ cancelLoading, reload, resource }) {
+        return {
+          cancel: () => cancelLoading(),
+          restart: () => reload(),
+          cancelOnCancelAll: on$(EffectUploadsEvents, () => cancelLoading()),
+          phase: yield* craftComputed('phase', function* () {
+            const status = yield* resource.status();
+            if (status === 'resolved') return 'Done';
+            return status === 'idle' ? 'Cancelled' : 'Uploading';
+          }),
+          isCancelled: yield* craftComputed('isCancelled', function* () {
+            return (yield* resource.status()) === 'idle';
+          }),
+        };
+      },
+    );
+  },
+);
 
-const UploadRow = craftComponent(
-  'UploadRow',
+const EffectUploadRow = craftComponent(
+  'EffectUploadRow',
   {},
-  (_inputs: { readonly upload: Input<Upload> }) =>
+  (inputs: { readonly upload: Input<Upload> }) =>
     li({ class: example.item }, [
       div({ class: example.row }, [
         span({ class: example.itemTitle }, function* () {
-          return (yield* EffectUploadRowView()).upload.fileName;
+          return (yield* inputs.upload()).fileName;
         }),
         span({ class: example.hint }, function* () {
-          return `${(yield* EffectUploadRowView()).upload.sizeMegabytes} MB`;
+          return `${(yield* inputs.upload()).sizeMegabytes} MB`;
         }),
         span(
           { class: badgeUi.root, 'data-tone': 'info' },
@@ -145,7 +128,7 @@ const UploadRow = craftComponent(
         ),
         ifNode(
           'uploadCancellable',
-          EffectUploadRowView.transfer.isUploading,
+          EffectUploadRowView.transfer.isLoading,
           () =>
             button(
               'cancel-upload',
@@ -168,7 +151,7 @@ const UploadRow = craftComponent(
                 type: 'button',
                 class: buttonUi.root,
                 'data-variant': 'secondary',
-                click: EffectUploadRowView.attempt.again,
+                click: EffectUploadRowView.transfer.restart,
               },
               'Restart',
             ),
@@ -183,7 +166,7 @@ const UploadRow = craftComponent(
 
 const EffectUploads = craftComponent(
   'EffectUploads',
-  { providers: [provideEffectUploadsView(), provideUploadsEvents()] },
+  { providers: [provideEffectUploadsView(), provideEffectUploadsEvents()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-uploads' }, [
       heading({ class: example.title }, 'File uploads'),
@@ -208,7 +191,7 @@ const EffectUploads = craftComponent(
             type: 'button',
             class: buttonUi.root,
             'data-variant': 'secondary',
-            click: EffectUploadsView.cancelAll,
+            click: EffectUploadsEvents.cancelAll$.emit,
           },
           'Cancel all',
         ),
@@ -218,7 +201,7 @@ const EffectUploads = craftComponent(
         forNode(
           EffectUploadsView.uploads,
           { track: (upload) => upload.id },
-          (upload) => UploadRow({ upload }),
+          (upload) => EffectUploadRow({ upload }),
         ),
       ),
     ]),

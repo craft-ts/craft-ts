@@ -27,9 +27,8 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
+  afterRecomputation,
   craftComputed,
-  craftExpose,
-  craftMethod,
   craftService,
   craftSleep,
   CraftRouterLink,
@@ -39,28 +38,35 @@ import {
 import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
-import { PeopleQueryParams } from './routing-people.route';
-import { addSearchToHistory, searchPeople } from './routing-domain';
+import { EffectPeopleQueryParams } from './routing-people.route';
+import {
+  addSearchToHistory,
+  type Person,
+  searchPeople,
+} from './routing-domain';
 
 const NO_SEARCHES: readonly string[] = [];
+const NO_PEOPLE: readonly Person[] = [];
 
 export const { EffectPeopleView, provideEffectPeopleView } = craftService(
   { name: 'effectPeopleView', providedIn: 'toProvide' },
   function* () {
-    const searchParams = yield* PeopleQueryParams();
-    yield* craftExpose('searchParams', searchParams);
+    const searchParams = yield* EffectPeopleQueryParams();
 
     // What is typed in the box; the URL only changes on submit.
-    const searchInput = yield* state('searchInput', '', ({ set }) => ({
+    yield* state('searchInput', '', ({ set }) => ({
       change: (value: string) => set(value),
     }));
-    const searchHistory = yield* state(
+    // The history follows the URL, not the submit button: a link or the back
+    // button that lands on a search counts as one too.
+    yield* state(
       'searchHistory',
       NO_SEARCHES,
       function* ({ update, state: history }) {
         return {
-          remember: (searchText: string) =>
+          remember: afterRecomputation(searchParams, ({ searchText }) =>
             update((current) => addSearchToHistory(current, searchText)),
+          ),
           isNotEmpty: yield* craftComputed('isNotEmpty', function* () {
             return (yield* history()).length > 0;
           }),
@@ -76,16 +82,14 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
           yield* craftSleep(300, { owner: 'people-search' });
           return searchPeople(params.searchText);
         },
+        defaultValue: NO_PEOPLE,
         preservePreviousValue: () => true,
       },
       function* ({ resource }) {
         return {
-          list: yield* craftComputed('list', function* () {
-            return (yield* resource.value()) ?? [];
-          }),
           statusText: yield* craftComputed('statusText', function* () {
             const { searchText } = yield* searchParams();
-            const found = ((yield* resource.value()) ?? []).length;
+            const found = ((yield* resource.value()) ?? NO_PEOPLE).length;
             return searchText === ''
               ? 'Click on any person to view their details:'
               : `${found} ${found === 1 ? 'result' : 'results'} for “${searchText}”`;
@@ -93,12 +97,6 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
         };
       },
     );
-
-    yield* craftMethod('submitSearch', function* () {
-      const searchText = yield* searchInput();
-      yield* searchHistory.remember(searchText);
-      yield* searchParams.search(searchText);
-    });
   },
 );
 
@@ -115,11 +113,18 @@ const EffectPeople = craftComponent(
           role: 'search',
           *submit(event) {
             event.preventDefault();
-            yield* EffectPeopleView.submitSearch();
+            // An abstract (route-provided) service has no property shortcuts
+            // yet, so the handler yields it instead of the view republishing it.
+            yield* (yield* EffectPeopleQueryParams()).search(
+              yield* EffectPeopleView.searchInput(),
+            );
           },
         },
         [
-          label({ class: example.label, htmlFor: 'search-text' }, 'Search people'),
+          label(
+            { class: example.label, htmlFor: 'search-text' },
+            'Search people',
+          ),
           input('search-text', {
             class: example.input,
             type: 'search',
@@ -151,20 +156,24 @@ const EffectPeople = craftComponent(
       ul(
         { class: example.list },
         forNode(
-          EffectPeopleView.people.list,
+          EffectPeopleView.people.value,
           { track: (person) => person.id },
           (person) =>
             li(
               { class: example.item },
-              a('person', { class: example.itemTitle, href: '/effect-ui/people' }, [
-                span(function* () {
-                  return (yield* person()).name;
-                }),
-                ' · ',
-                span({ class: example.hint }, function* () {
-                  return (yield* person()).role;
-                }),
-              ]).pipe(
+              a(
+                'person',
+                { class: example.itemTitle, href: '/effect-ui/people' },
+                [
+                  span(function* () {
+                    return (yield* person()).name;
+                  }),
+                  ' · ',
+                  span({ class: example.hint }, function* () {
+                    return (yield* person()).role;
+                  }),
+                ],
+              ).pipe(
                 CraftRouterLink(function* () {
                   return {
                     to: 'effect-ui/people/:personId',

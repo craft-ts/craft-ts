@@ -187,20 +187,6 @@ describe('demo pages', () => {
     ['effect-ui/auth/login', 'effectUi:auth/login'],
     ['effect-ui/people', 'effectUi:people'],
     ['effect-ui/people/2', 'effectUi:people/:personId'],
-    ['effect-ui-direct', 'effectUiDirect:'],
-    ['effect-ui-direct/counter', 'effectUiDirect:counter'],
-    ['effect-ui-direct/counters', 'effectUiDirect:counters'],
-    ['effect-ui-direct/composition', 'effectUiDirect:composition'],
-    ['effect-ui-direct/posts', 'effectUiDirect:posts'],
-    ['effect-ui-direct/cart', 'effectUiDirect:cart'],
-    ['effect-ui-direct/uploads', 'effectUiDirect:uploads'],
-    ['effect-ui-direct/file-preview', 'effectUiDirect:file-preview'],
-    ['effect-ui-direct/snake', 'effectUiDirect:snake'],
-    ['effect-ui-direct/canvas-art', 'effectUiDirect:canvas-art'],
-    ['effect-ui-direct/auth', 'effectUiDirect:auth'],
-    ['effect-ui-direct/auth/login', 'effectUiDirect:auth/login'],
-    ['effect-ui-direct/people', 'effectUiDirect:people'],
-    ['effect-ui-direct/people/2', 'effectUiDirect:people/:personId'],
   ])('opens /%s', async (url, route) => {
     expect((await open(url, route)).activated).toContain(route);
   });
@@ -385,20 +371,20 @@ describe('demo pages', () => {
 
   it('keeps guests on sign-in after refusal and reacts to sign-in and sign-out', async () => {
     const { element } = await open(
-      'effect-ui-direct/auth/settings',
-      'effectUiDirect:auth/login',
+      'effect-ui/auth/settings',
+      'effectUi:auth/login',
     );
-    await type(element, 'direct-auth-email', 'ada@example.com');
-    await type(element, 'direct-auth-password', 'incorrect');
-    await click(element, 'direct-auth-submit');
+    await type(element, 'auth-email', 'ada@example.com');
+    await type(element, 'auth-password', 'incorrect');
+    await click(element, 'auth-submit');
     await showsText(element, 'Invalid credentials');
 
-    await type(element, 'direct-auth-password', 'password');
-    await click(element, 'direct-auth-submit');
+    await type(element, 'auth-password', 'password');
+    await click(element, 'auth-submit');
     await showsText(element, 'Signed in as ada@example.com');
-    await click(element, 'direct-go-settings');
+    await click(element, 'go-settings');
     await showsText(element, 'ada <ada@example.com>');
-    await click(element, 'direct-sign-out');
+    await click(element, 'sign-out');
     await showsText(element, 'A public page.');
   }, 15_000);
 

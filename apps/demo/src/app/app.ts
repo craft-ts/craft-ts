@@ -127,23 +127,6 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: 'Effect UI — direct',
-    links: [
-      ['Overview', { to: 'effect-ui-direct' }],
-      ['Counter', { to: 'effect-ui-direct/counter' }],
-      ['Counters', { to: 'effect-ui-direct/counters' }],
-      ['Composing components', { to: 'effect-ui-direct/composition' }],
-      ['Posts (query)', { to: 'effect-ui-direct/posts' }],
-      ['Shop (shared state)', { to: 'effect-ui-direct/cart' }],
-      ['File uploads', { to: 'effect-ui-direct/uploads' }],
-      ['File preview', { to: 'effect-ui-direct/file-preview' }],
-      ['Snake', { to: 'effect-ui-direct/snake' }],
-      ['Canvas art', { to: 'effect-ui-direct/canvas-art' }],
-      ['Auth', { to: 'effect-ui-direct/auth' }],
-      ['Routing (people)', { to: 'effect-ui-direct/people' }],
-    ],
-  },
-  {
     label: 'Other',
     links: [
       ['Demo Send Context', { to: 'demo-send-context' }],

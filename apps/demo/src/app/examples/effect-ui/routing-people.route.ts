@@ -35,23 +35,23 @@ export const peopleQueryParams = craftGen(function* () {
   );
 });
 
-type PeopleQueryParamsRef = ReturnType<
+type EffectPeopleQueryParamsRef = ReturnType<
   typeof peopleQueryParams
 > extends Generator<infer _Yielded, infer Ref, infer _Next>
   ? Ref
   : never;
 
-export const { PeopleQueryParams, providePeopleQueryParams } = craftService(
-  { name: 'PeopleQueryParams', providedIn: 'abstract' },
-  abstract<PeopleQueryParamsRef>(),
+export const { EffectPeopleQueryParams, provideEffectPeopleQueryParams } = craftService(
+  { name: 'EffectPeopleQueryParams', providedIn: 'abstract' },
+  abstract<EffectPeopleQueryParamsRef>(),
 );
 
 /** `/people/:personId` */
 export const personIdPathParam = pathParams('personId');
 
-type PersonIdPathParamsRef = PathParamsRefOf<typeof personIdPathParam>;
+type EffectPersonIdPathParamsRef = PathParamsRefOf<typeof personIdPathParam>;
 
-export const { PersonIdPathParams, providePersonIdPathParams } = craftService(
-  { name: 'PersonIdPathParams', providedIn: 'abstract' },
-  abstract<PersonIdPathParamsRef>(),
+export const { EffectPersonIdPathParams, provideEffectPersonIdPathParams } = craftService(
+  { name: 'EffectPersonIdPathParams', providedIn: 'abstract' },
+  abstract<EffectPersonIdPathParamsRef>(),
 );

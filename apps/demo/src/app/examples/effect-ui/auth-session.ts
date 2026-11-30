@@ -3,20 +3,20 @@
  *
  * Effect UI keeps a `SessionStore` behind two Commands (`SaveSession`,
  * `ClearSession`) and re-guards the route model every time the route or the
- * session changes. In Craft the session is one global `state`, written only by
- * the sign-in `mutation` that lives next to it, and the guard is a plain
- * `craftGen` any route can put in `canActivate`: no route model to rebuild, no
- * page to redirect by hand.
+ * session changes. In Craft the session has its own state. A successful
+ * sign-in supplies its value, signing out clears it, and live route guards
+ * react to both transitions.
  *
  * Source: https://github.com/Effect-TS/ui/tree/main/examples/auth
  */
 import {
-  afterRecomputation,
   craftComputed,
   craftException,
   craftGen,
   craftService,
   craftSleep,
+  insertStatePipe,
+  insertStateReactOnMutation,
   mutation,
   state,
   type ValidatedFormValue,
@@ -33,28 +33,13 @@ export type Session = {
   readonly name: string;
 };
 
-// One object shape for both outcomes: a union of results defeats the loader's
-// inference.
-type SignInResult = {
-  readonly ok: boolean;
-  readonly session: Session;
-  readonly error: string;
-};
-
-const GUEST: Session = { userId: '', email: '', name: '' };
 const noSession = (): Session | undefined => undefined;
 
 /** The stand-in for the auth API: any email, with the password "password". */
-function authenticate(email: string, password: string): SignInResult {
-  if (password !== 'password') {
-    return { ok: false, session: GUEST, error: 'Invalid credentials' };
-  }
+function authenticate(email: string, password: string): Session | undefined {
+  if (password !== 'password') return noSession();
   const [name] = email.split('@');
-  return {
-    ok: true,
-    session: { userId: '1', email, name: name === '' ? email : (name ?? email) },
-    error: '',
-  };
+  return { userId: '1', email, name: name === '' ? email : (name ?? email) };
 }
 
 export const { EffectAuthSession } = craftService(
@@ -72,26 +57,40 @@ export const { EffectAuthSession } = craftService(
       },
       function* ({ resource }) {
         return {
+          // A sign-in that answered without a session was refused.
           errorMessage: yield* craftComputed('errorMessage', function* () {
-            return (yield* resource.value())?.error ?? '';
+            const refused =
+              (yield* resource.status()) === 'resolved' &&
+              (yield* resource.value()) === undefined;
+            return refused ? 'Invalid credentials' : '';
           }),
         };
       },
     );
-
-    yield* state('session', noSession(), ({ set, update }) => ({
-      signOut: () => set(noSession()),
-      // A successful sign-in is the only way a session appears.
-      startOnSignIn: afterRecomputation(signIn.value, (result) =>
-        update((current) => (result?.ok ? result.session : current)),
+    yield* state(
+      'session',
+      noSession(),
+      insertStatePipe(
+        insertStateReactOnMutation(signIn, {
+          update: ({ mutationValue, stateValue }) =>
+            mutationValue ?? stateValue,
+        }),
+        ({ set }) => ({ signOut: () => set(noSession()) }),
       ),
-    }));
+    );
   },
 );
 
 /** `canActivate` of every page that needs a session. */
-export const effectAuthGuard = craftGen(function* () {
+export const effectSignedInGuard = craftGen(function* () {
   const { session } = yield* EffectAuthSession();
-  const current = yield* session();
-  return current ?? craftException({ _tag: 'NOT_AUTHENTICATED' });
+  return (yield* session()) ?? craftException({ _tag: 'NOT_AUTHENTICATED' });
+});
+
+/** `canActivate` of the sign-in page: a session has nothing to do there. */
+export const effectGuestGuard = craftGen(function* () {
+  const { session } = yield* EffectAuthSession();
+  return (yield* session()) === undefined
+    ? true
+    : craftException({ _tag: 'ALREADY_SIGNED_IN' });
 });

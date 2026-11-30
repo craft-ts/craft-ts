@@ -1,10 +1,10 @@
 import { loadCraftComponent } from '@craft-ts/component';
-import { effectAuthGuard } from './auth-session';
+import { effectGuestGuard, effectSignedInGuard } from './auth-session';
 import {
   peopleQueryParams,
   personIdPathParam,
-  providePeopleQueryParams,
-  providePersonIdPathParams,
+  provideEffectPeopleQueryParams,
+  provideEffectPersonIdPathParams,
 } from './routing-people.route';
 import {
   assertExhaustiveRouteExceptions,
@@ -17,7 +17,7 @@ import {
   type RouteCheckedDI,
 } from '@craft-ts/core';
 
-// --- Effect UI examples, written the Craft way ------------------------------
+// --- Effect UI examples ----------------------------------------------------
 // Every page of https://ui.effect.website/ rewritten with Craft primitives.
 // The collection is lazy and pinned to the `effect-ui` mount path of
 // `app.routes`, like the other multi-page demos.
@@ -106,14 +106,24 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
       ),
     ),
   },
-  {
-    path: 'auth/login',
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./auth-login')).then(
-        ({ default: component }) => component,
+  craftRoute(
+    'auth/login',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./auth-login')).then(
+          ({ default: component }) => component,
+        ),
       ),
-    ),
-  },
+      canActivate: function* () {
+        return yield* effectGuestGuard();
+      },
+    },
+    {
+      ALREADY_SIGNED_IN: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/effect-ui/auth/dashboard');
+      }),
+    },
+  ),
   craftRoute(
     'auth/dashboard',
     {
@@ -123,12 +133,20 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
         ),
       ),
       canActivate: function* () {
-        return yield* effectAuthGuard();
+        return yield* effectSignedInGuard();
       },
     },
     {
-      NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
-        return redirectUrl('/effect-ui/auth/login');
+      // Arriving without a session: sign in. Losing it on the page: home.
+      NOT_AUTHENTICATED: craftExceptionHandler(function* ({
+        phase,
+        redirectUrl,
+      }) {
+        return redirectUrl(
+          phase === 'active'
+            ? '/effect-ui/auth'
+            : '/effect-ui/auth/login',
+        );
       }),
     },
   ),
@@ -141,12 +159,20 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
         ),
       ),
       canActivate: function* () {
-        return yield* effectAuthGuard();
+        return yield* effectSignedInGuard();
       },
     },
     {
-      NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
-        return redirectUrl('/effect-ui/auth/login');
+      // Arriving without a session: sign in. Losing it on the page: home.
+      NOT_AUTHENTICATED: craftExceptionHandler(function* ({
+        phase,
+        redirectUrl,
+      }) {
+        return redirectUrl(
+          phase === 'active'
+            ? '/effect-ui/auth'
+            : '/effect-ui/auth/login',
+        );
       }),
     },
   ),
@@ -158,7 +184,7 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
     ),
     queryParams: peopleQueryParams,
   }).withProviders(({ QueryParams }) => [
-    providePeopleQueryParams(function* () {
+    provideEffectPeopleQueryParams(function* () {
       return yield* QueryParams();
     }),
   ]),
@@ -170,13 +196,12 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
     ),
     pathParams: { personId: personIdPathParam },
   }).withProviders(({ PersonIdPathParams }) => [
-    providePersonIdPathParams(function* () {
+    provideEffectPersonIdPathParams(function* () {
       return yield* PersonIdPathParams();
     }),
   ]),
 ]).withParent<ParentRoutes<'effect-ui'>>();
 
-// None of these pages throws a route exception.
 assertExhaustiveRouteExceptions(effectUiRoutes);
 
 // O(1) component DI checks, one per page.
@@ -262,7 +287,7 @@ type _CanRunAuthHome = CanRun<_CheckAuthHomeDI>;
 
 type _CheckAuthLoginDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./auth-login'))['default']>,
-  'CraftRouter',
+  never,
   never,
   'component: effect-ui/auth/login'
 >;
@@ -278,7 +303,7 @@ type _CanRunAuthDashboard = CanRun<_CheckAuthDashboardDI>;
 
 type _CheckAuthSettingsDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./auth-settings'))['default']>,
-  'CraftRouter',
+  never,
   never,
   'component: effect-ui/auth/settings'
 >;
@@ -286,7 +311,7 @@ type _CanRunAuthSettings = CanRun<_CheckAuthSettingsDI>;
 
 type _CheckPeopleDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./routing-people'))['default']>,
-  'CraftRouter' | 'PeopleQueryParams',
+  'CraftRouter' | 'EffectPeopleQueryParams',
   never,
   'component: effect-ui/people'
 >;
@@ -294,7 +319,7 @@ type _CanRunPeople = CanRun<_CheckPeopleDI>;
 
 type _CheckPersonDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./routing-person'))['default']>,
-  'CraftRouter' | 'PersonIdPathParams',
+  'CraftRouter' | 'EffectPersonIdPathParams',
   never,
   'component: effect-ui/people/:personId',
   'personId'

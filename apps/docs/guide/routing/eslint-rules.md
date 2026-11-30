@@ -1383,7 +1383,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 `craftRules.configs.declarative` is an opt-in set of migration suggestions.
 Each rule is a warning. Read the affected code and check whether the proposed
 change preserves the behavior of the app. The demo enables the preset and
-`examples/effect-ui-direct` contains worked examples.
+`examples/effect-ui` contains worked examples.
 
 ```ts
 import craftRules from '@craft-ts/dev-tools/eslint-rules';

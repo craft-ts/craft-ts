@@ -62,21 +62,7 @@ export default [
     },
   },
   {
-    // `effect-ui` is the first port of the Effect UI examples, kept as the
-    // "before" of `effect-ui-direct`. The declarative-pattern rules are what
-    // tells the two apart, so they are off here only.
     files: ['**/src/app/examples/effect-ui/**/*.ts'],
-    rules: Object.fromEntries(
-      Object.keys(craftRules.configs.declarative.rules).map((rule) => [
-        rule,
-        'off',
-      ]),
-    ),
-  },
-  {
-    // `effect-ui-direct` is the reference for the declarative style: browser
-    // globals go through their @craft-ts boundary there, as in production code.
-    files: ['**/src/app/examples/effect-ui-direct/**/*.ts'],
     rules: { 'craft-ts/prefer-browser-boundaries': 'error' },
   },
   {

@@ -36,10 +36,9 @@ and which UI states must remain distinguishable.
 | Gesture with a relay method or several writes | Bind one action directly when possible, or derive state in its owner's insertion | Preserve ordering and explicit multi-action gestures when each action belongs to that gesture. |
 | Property projection wrappers | `insertDeepYieldable()` or a direct input read in a template | Check the resulting reader, especially array items. |
 
-Worked examples in `apps/demo/src/app/examples/effect-ui-direct/` include
-`auth-session.ts`, `file-preview.ts`, and `posts.ts`. Composition, cart, and
-routing can be read side by side with `effect-ui/`. The direct counter
-demonstrates additional behavior, including delayed reset and auto-count.
+Worked examples in `apps/demo/src/app/examples/effect-ui/` include
+`auth-session.ts`, `file-preview.ts`, and `posts.ts`. The counter demonstrates
+delayed reset and auto-count.
 
 ## Verify
 

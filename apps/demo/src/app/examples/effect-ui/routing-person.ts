@@ -21,12 +21,12 @@ import {
 } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { findPerson } from './routing-domain';
-import { PersonIdPathParams } from './routing-people.route';
+import { EffectPersonIdPathParams } from './routing-people.route';
 
 export const { EffectPersonView, provideEffectPersonView } = craftService(
   { name: 'effectPersonView', providedIn: 'toProvide' },
   function* () {
-    const personId = yield* PersonIdPathParams();
+    const personId = yield* EffectPersonIdPathParams();
     yield* craftComputed('lookup', function* () {
       const id = yield* personId();
       const person = findPerson(Number(id));
