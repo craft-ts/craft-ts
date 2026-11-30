@@ -1454,7 +1454,7 @@ describe('AsyncProcess with params config', () => {
             loader: async ({ params }) => {
               reads += 1;
               await new Promise((resolve) => setTimeout(resolve, 1000));
-              return `${params}#${reads}`;
+              return { text: `${params}#${reads}` };
             },
           },
           ({ cancelLoading, reload }) => ({
@@ -1477,7 +1477,7 @@ describe('AsyncProcess with params config', () => {
       expect(craftUse(preview.again())).toBe(true);
       await vi.runAllTimersAsync();
       expect(craftUse(preview.status())).toBe('resolved');
-      expect(craftUse(preview.value())).toBe('a.txt#2');
+      expect(craftUse(preview.value())).toEqual({ text: 'a.txt#2' });
 
       // Cancelling a later load keeps the previous result.
       file.set('b.txt');
@@ -1485,7 +1485,7 @@ describe('AsyncProcess with params config', () => {
       expect(craftUse(preview.cancel())).toBe(true);
       await vi.runAllTimersAsync();
       expect(craftUse(preview.status())).toBe('resolved');
-      expect(craftUse(preview.value())).toBe('a.txt#2');
+      expect(craftUse(preview.value())).toEqual({ text: 'a.txt#2' });
     });
   });
 });

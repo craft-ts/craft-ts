@@ -5,12 +5,11 @@ import { useSnippetHarness } from '../../snippet-harness';
 
 useSnippetHarness();
 
-type Task = { id: string; title: string; done: boolean };
+type Task = { id: number; title: string; done: boolean };
 
-let nextTaskId = 0;
-
-const newTask = (title: string): Task => ({
-  id: `task-${nextTaskId++}`,
+// One past the highest id, so removing a task never hands its id out again.
+const newTask = (tasks: readonly Task[], title: string): Task => ({
+  id: tasks.reduce((highest, task) => Math.max(highest, task.id), 0) + 1,
   title,
   done: false,
 });
@@ -26,7 +25,7 @@ export const { TaskList } = craftService(
       [] as Task[],
       insertStatePipe(
         ({ update }) => ({
-          add: (title: string) => update((c) => [...c, newTask(title)]),
+          add: (title: string) => update((c) => [...c, newTask(c, title)]),
         }),
         ({ state }) => ({
           remaining: craftUse(craftComputed('remaining', function* () {

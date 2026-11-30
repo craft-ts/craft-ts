@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "ebd12b30e1b25f5c",
+  "graphHash": "02a020caed5cc476",
   "routes": [
     "",
     "application",
@@ -132,14 +132,11 @@ export const architectureCatalog = {
     "chooseDevtoolView",
     "chooseIde",
     "chooseLocale",
-    "chooseRetirementReason",
-    "chooseRule",
     "chooseTheme",
     "chrome",
     "clearAllCache",
     "clearFilters",
     "clearMention",
-    "clearTemplateSelection",
     "closeIterationDialog",
     "closeRegenerationDialog",
     "closeReview",
@@ -306,7 +303,6 @@ export const architectureCatalog = {
     "replayReport",
     "replaySource",
     "replayTarget",
-    "requestTemplateReject",
     "retire",
     "retirementReason",
     "retirementVisible",
@@ -391,7 +387,6 @@ export const architectureCatalog = {
     "timelineExpanded",
     "toggleChrome",
     "toggleFolder",
-    "toggleTemplateCard",
     "trackSelection",
     "trees",
     "view",
@@ -409,8 +404,7 @@ export const architectureCatalog = {
     "visualTests",
     "warningHidden",
     "warningText",
-    "workspaceInert",
-    "writeTemplateGroupNote"
+    "workspaceInert"
   ],
   "sources": [
     "clearFilters$ (source$)",

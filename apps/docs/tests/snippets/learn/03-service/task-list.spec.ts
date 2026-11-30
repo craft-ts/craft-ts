@@ -5,12 +5,11 @@ import { useSnippetHarness } from '../../snippet-harness';
 
 useSnippetHarness();
 
-type Task = { id: string; title: string; done: boolean };
+type Task = { id: number; title: string; done: boolean };
 
-let nextTaskId = 0;
-
-const newTask = (title: string): Task => ({
-  id: `task-${nextTaskId++}`,
+// One past the highest id, so removing a task never hands its id out again.
+const newTask = (tasks: readonly Task[], title: string): Task => ({
+  id: tasks.reduce((highest, task) => Math.max(highest, task.id), 0) + 1,
   title,
   done: false,
 });
@@ -22,8 +21,9 @@ export const { TaskList, provideTaskList } = craftService(
   { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
     yield* state('tasks', [] as Task[], ({ state, update }) => ({
-      add: (title: string) => update((current) => [...current, newTask(title)]),
-      toggle: (id: string) =>
+      add: (title: string) =>
+        update((current) => [...current, newTask(current, title)]),
+      toggle: (id: number) =>
         update((current) =>
           current.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
         ),
@@ -46,7 +46,7 @@ describe('Learn 03 TaskList service', () => {
     sut.tasks.add('Move logic out');
     const id = craftUse(sut.tasks())[0]?.id;
     expect(id).toBeDefined();
-    sut.tasks.toggle(id as string);
+    sut.tasks.toggle(id as number);
     expect(craftUse(sut.tasks.remaining())).toBe(0);
   });
 });

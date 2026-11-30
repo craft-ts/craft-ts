@@ -26,14 +26,10 @@ import {
 } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
+import { todoServer } from './playground-server';
 
 // -- Types --
 
-type Todo = {
-  id: number;
-  title: string;
-  completed: boolean;
-};
 
 /** `data-exampleText` of a todo title: struck through once it is done. */
 const TODO_STATE: Readonly<Record<string, 'done' | null>> = {
@@ -45,14 +41,6 @@ const TODO_ICONS: Readonly<Record<string, string>> = {
   false: '⬜',
   true: '✅',
 };
-
-// -- Fake data store --
-
-const TODOS: Todo[] = [
-  { id: 1, title: 'Learn @craft-ts', completed: false },
-  { id: 2, title: 'Build a playground', completed: true },
-  { id: 3, title: 'Share on StackBlitz', completed: false },
-];
 
 // -- ApiService: global craftService with CRUD endpoints --
 
@@ -70,49 +58,44 @@ const { ApiServicePlaygroundPlayground: ApiService } = craftService(
 
     yield* craftExpose('getTodos', craftGen(function* () {
       yield* craftSleep(500);
-      // Fresh objects, as a server's JSON would be: a toggled todo is then a
-      // new item, and its row renders the change.
-      return TODOS.map((todo) => ({ ...todo }));
+      return todoServer.list();
     }));
     yield* craftExpose('getTodo', craftGen(function* (id: number) {
-      const todo = TODOS.find((t) => t.id === id);
+      const todo = todoServer.find(id);
       if (!todo)
         return craftException(
           { _tag: 'UNEXPECTED_ERROR' },
           { error: new Error(`Todo ${id} not found`) },
         );
       yield* craftSleep(500);
-      return { ...todo };
+      return todo;
     }));
     yield* craftExpose('addTodo', craftGen(function* (title: string) {
-      const todo: Todo = {
+      const todo = todoServer.insert({
         id: yield* nextId.take(),
         title,
         completed: false,
-      };
-      TODOS.push(todo);
+      });
       yield* craftSleep(500);
       return todo;
     }));
     yield* craftExpose('toggleTodo', craftGen(function* (id: number) {
-      const todo = TODOS.find((t) => t.id === id);
+      const todo = todoServer.toggle(id);
       if (!todo)
         return craftException(
           { _tag: 'UNEXPECTED_ERROR' },
           { error: new Error(`Todo ${id} not found`) },
         );
-      todo.completed = !todo.completed;
       yield* craftSleep(500);
-      return { ...todo };
+      return todo;
     }));
     yield* craftExpose('deleteTodo', craftGen(function* (id: number) {
-      const index = TODOS.findIndex((t) => t.id === id);
-      if (index === -1)
+      const removed = todoServer.remove(id);
+      if (!removed)
         return craftException(
           { _tag: 'UNEXPECTED_ERROR' },
           { error: new Error(`Todo ${id} not found`) },
         );
-      const removed = TODOS.splice(index, 1)[0];
       yield* craftSleep(500);
       return removed;
     }));

@@ -13,7 +13,6 @@ import {
 import {
   craftService,
   craftComputed,
-  craftMethod,
   craftSleep,
   query,
 } from '@craft-ts/core';
@@ -72,10 +71,6 @@ export const { PendingNodeDemoView, providePendingNodeDemoView } = craftService(
       },
     );
 
-    yield* craftMethod('reload', function* () {
-      yield* users.call(undefined);
-    });
-
     yield* users.call(undefined); // trigger first call
   },
 );
@@ -96,7 +91,11 @@ export const pendingNodeDemo = craftComponent(
         {
           type: 'button',
           class: buttonUi.root, 'data-variant': 'secondary',
-          click: PendingNodeDemoView.reload,
+          // A new call, not a reload: with `preservePreviousValue: false` it
+          // clears the value, so the boundary shows again.
+          click: function* () {
+            yield* PendingNodeDemoView.usersComponentPendingNodeDemo.call(undefined);
+          },
         },
         'Reload',
       ),

@@ -17,7 +17,6 @@ import {
   insertSelect,
   insertStatePipe,
   craftComputed,
-  craftMethod,
   state,
 } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
@@ -63,7 +62,7 @@ export const { PixelArtView, providePixelArtView } = craftService(
         ),
       ),
     );
-    const cells = yield* state(
+    yield* state(
       'cells',
       INDEXES.map((index) => ({
         index,
@@ -92,8 +91,13 @@ export const { PixelArtView, providePixelArtView } = craftService(
             },
           };
         }),
-        function* ({ state, update }) {
+        function* ({ state, update, insertions }) {
           return {
+            paintCell: function* (index: number) {
+              const cell = insertions.selectCell(index);
+              if (!cell) return;
+              yield* cell.paint();
+            },
             clearAll: () =>
               update((current) =>
                 current.map((cell) => ({ ...cell, color: EMPTY_COLOR })),
@@ -128,11 +132,6 @@ export const { PixelArtView, providePixelArtView } = craftService(
         },
       ),
     );
-    yield* craftMethod('paintCell', function* (index: number) {
-      const cell = cells.selectCell(index);
-      if (!cell) return;
-      yield* cell.paint();
-    });
   },
 );
 
@@ -200,7 +199,7 @@ const PixelArt = craftComponent(
               },
               title: function* () { return `Cell ${(yield* cell()).index + 1}`; },
               *click() {
-                yield* PixelArtView.paintCell((yield* cell()).index);
+                yield* PixelArtView.cells.paintCell((yield* cell()).index);
               },
             }),
         ).pipe(

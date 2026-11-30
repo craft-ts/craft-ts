@@ -28,7 +28,7 @@ export const RetirementReasonPicker = craftComponent(
             return yield* (yield* RetirementReasonChoice()).retirementReason();
           },
           *change(event: Event) {
-            (yield* RetirementReasonChoice()).chooseRetirementReason(
+            yield* (yield* RetirementReasonChoice()).retirementReason.choose(
               eventValue(event),
             );
           },
