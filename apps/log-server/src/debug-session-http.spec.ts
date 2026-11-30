@@ -274,7 +274,7 @@ describe('debug session local archive API', () => {
       runs: [{ file, traceHash: 'abc123', traceSchemaVersion: 2, recordedAt: '2026-10-24T15:02:11.000Z', durationMs: 12, retry: 0, gitSha: 'f40a123cb', dirty: false, title: 'checkout', specFile: 'e2e/checkout.spec.ts', environment: {}, sizeBytes: compressed.byteLength, markers: [] }],
     }));
     const observedId = '23e5a8e0-3f2c-4b09-a9fa-6b78ed0c5678';
-    sessionStore.begin(observedId, { format: 'craft-debug-session', version: 6, startUrl: 'http://localhost/', exportedAt: 1_000, truncated: false, clips: [], events: order(500) }, '2026-10-24T15:03:00.000Z');
+    sessionStore.begin(observedId, { format: 'craft-debug-session', version: 6, startUrl: 'http://localhost/', exportedAt: 1_000, truncated: false, clips: [], events: order(500) }, new Date().toISOString());
 
     const origin = 'http://localhost:4200';
     const compared = await fetch(`${baseUrl}/e2e-sessions/compare?test=shop.checkout&project=chromium&run=${observedId}`, { headers: { origin } });

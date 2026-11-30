@@ -80,6 +80,7 @@ test('runs release tests only for projects affected since the release tag', () =
     '--head=HEAD',
     '--exclude=docs',
     '--skipSync',
+    '--parallel=1',
   ]);
   assert.throws(
     () => releaseAffectedTestArguments(''),
