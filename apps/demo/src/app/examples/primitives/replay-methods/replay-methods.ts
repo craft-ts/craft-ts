@@ -25,7 +25,7 @@ import { example } from '../../shared/example.style';
 export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
   { name: 'replayMethodsView', providedIn: 'toProvide' },
   function* () {
-    const cells = yield* state(
+    yield* state(
       'cells',
       [
         { name: 'Premier élément', actions: 0 },
@@ -39,8 +39,12 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
             },
           };
         }),
-        function* ({ state }) {
+        function* ({ state, insertions }) {
           return {
+            recordCellAction: function* (index: number) {
+              const cell = insertions.selectCell(index);
+              if (cell) yield* cell.recordAction();
+            },
             cellSummaries: yield* craftComputed(
               'cellSummaries',
               function* () {
@@ -68,14 +72,8 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
         }),
       ),
     );
-    yield* craftMethod('recordCellAction', function* (index: number) {
-      const cell = cells.selectCell(index);
-      if (cell) yield* cell.recordAction();
-    });
-
     const replaySource = yield* source$<void>('replaySource');
     yield* state('sourceCount', 0, ({ update }) => ({
-      increment: () => update((count) => count + 1),
       incrementOnReplay: on$(replaySource, () => update((count) => count + 1)),
     }));
     yield* craftMethod('emitReplaySource', function* () {
@@ -128,7 +126,7 @@ const ReplayMethods = craftComponent(
                     return `record-cell-action-${(yield* item()).index}`;
                   },
                   click: function* () {
-                    yield* ReplayMethodsView.recordCellAction(
+                    yield* ReplayMethodsView.cells.recordCellAction(
                       (yield* item()).index,
                     );
                   },

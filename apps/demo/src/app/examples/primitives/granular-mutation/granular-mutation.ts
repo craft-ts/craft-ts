@@ -23,7 +23,6 @@ import {
   craftUnique,
   insertPaginationPlaceholderData,
   insertReactOnMutation,
-  craftMethod,
   mutation,
   query,
   queryParams,
@@ -97,10 +96,6 @@ export const { GranularMutationView, provideGranularMutationView } =
           }),
         ),
       );
-      yield* craftMethod('updatePageSize', function* (event: Event) {
-        const value = eventValue(event);
-        yield* pagination.updatePageSize(Number(value));
-      });
     },
   );
 
@@ -192,7 +187,11 @@ const GranularMutation = craftComponent(
                     value: function* () {
                       return String((yield* GranularMutationView.pagination()).pageSize);
                     },
-                    change: GranularMutationView.updatePageSize,
+                    change: function* (event: Event) {
+                      yield* GranularMutationView.pagination.updatePageSize(
+                        Number(eventValue(event)),
+                      );
+                    },
                   },
                   [2, 4, 8, 16].map((size) =>
                     option(

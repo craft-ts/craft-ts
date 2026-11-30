@@ -2,7 +2,7 @@
  * The app's state: plain Craft, nothing about the platform. The same service
  * would run in a browser app unchanged.
  */
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { craftComputed, craftService, craftUse, state } from '@craft-ts/core';
 
 export interface Task {
   readonly label: string;
@@ -20,36 +20,67 @@ export const INITIAL_TASKS: readonly Task[] = [
   { label: 'Ship it', done: false },
 ];
 
+type LineColor = 'green' | 'gray';
+
+interface Board {
+  readonly tasks: readonly Task[];
+  readonly selected: number;
+}
+
+const INITIAL_BOARD: Board = { tasks: INITIAL_TASKS, selected: 0 };
+
+/**
+ * One key, one transition, computed from the board as it is when the key
+ * arrives: two keys in one chunk (↓ then ⏎) come before any redraw.
+ */
+function pressKey(board: Board, key: string): Board {
+  const { tasks, selected } = board;
+  if (key === 'ArrowDown') {
+    return { tasks, selected: Math.min(selected + 1, tasks.length - 1) };
+  }
+  if (key === 'ArrowUp') return { tasks, selected: Math.max(selected - 1, 0) };
+  if (key === 'Enter') {
+    return {
+      tasks: tasks.map((task, at) =>
+        at === selected ? { ...task, done: !task.done } : task,
+      ),
+      selected,
+    };
+  }
+  return board;
+}
+
 export const { Tasks, provideTasks } = craftService(
   { name: 'tasks', providedIn: 'toProvide' },
   function* () {
-    const tasks = yield* state('tasks', INITIAL_TASKS, ({ update }) => ({
-      toggle: (index: number) =>
-        update((list) =>
-          list.map((task, at) =>
-            at === index ? { ...task, done: !task.done } : task,
-          ),
+    yield* state(
+      'board',
+      INITIAL_BOARD,
+      ({ state: board, update }) => ({
+        press: (key: string) => update((current) => pressKey(current, key)),
+        select: (index: number) =>
+          update((current) => ({ ...current, selected: index })),
+        lines: craftUse(
+          craftComputed('lines', function* () {
+            const { tasks, selected } = yield* board();
+            return tasks.map((task, index) => {
+              const color: LineColor = task.done ? 'green' : 'gray';
+              return {
+                label: `${task.done ? '✔' : '·'} ${task.label}`,
+                color,
+                selected: index === selected,
+                index,
+              };
+            });
+          }),
         ),
-    }));
-    const selected = yield* state('selected', 0, ({ set, update }) => ({
-      // Bounded by the caller, who knows how many tasks there are.
-      down: (last: number) => update((index) => Math.min(index + 1, last)),
-      up: () => update((index) => Math.max(index - 1, 0)),
-      select: (index: number) => set(index),
-    }));
-    yield* craftComputed('lines', function* () {
-      const list = yield* tasks();
-      const current = yield* selected();
-      return list.map((task, index) => ({
-        label: `${task.done ? '✔' : '·'} ${task.label}`,
-        color: task.done ? ('green' as const) : ('gray' as const),
-        selected: index === current,
-        index,
-      }));
-    });
-    yield* craftComputed('progress', function* () {
-      const list = yield* tasks();
-      return `${list.filter((task) => task.done).length}/${list.length} done`;
-    });
+        progress: craftUse(
+          craftComputed('progress', function* () {
+            const { tasks } = yield* board();
+            return `${tasks.filter((task) => task.done).length}/${tasks.length} done`;
+          }),
+        ),
+      }),
+    );
   },
 );

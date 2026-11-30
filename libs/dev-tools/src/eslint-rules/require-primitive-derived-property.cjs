@@ -66,6 +66,10 @@ module.exports = {
           if (dependencies.size !== 1) return;
           const [dependency] = dependencies.values();
           if (dependency.primitive === 'source$') return;
+          // A method that also acts outside its primitive (another service, a
+          // helper, the DOM, storage) is orchestration: moving it into the
+          // insertion would couple the primitive to those effects.
+          if (hasForeignEffect(callback, dependency, sourceCode)) return;
           context.report({ node, messageId: 'methodOnPrimitive', data: {
             name: name.value, primitive: dependency.name,
           } });
@@ -128,6 +132,57 @@ module.exports = {
   },
 };
 
+/**
+ * True when the method yields, or calls as a statement, something rooted
+ * outside both its primitive and its own local variables.
+ */
+function hasForeignEffect(callback, dependency, sourceCode) {
+  let foreign = false;
+  walk(callback.body, sourceCode, (child) => {
+    if (foreign) return;
+    let effect;
+    if (child.type === 'YieldExpression' && child.delegate) {
+      effect = child.argument;
+    } else if (child.type === 'ExpressionStatement') {
+      let expression = unwrap(child.expression);
+      if (expression?.type === 'UnaryExpression' && expression.operator === 'void') {
+        expression = unwrap(expression.argument);
+      }
+      if (expression?.type === 'AwaitExpression') {
+        expression = unwrap(expression.argument);
+      }
+      if (expression?.type === 'CallExpression') effect = expression;
+    }
+    if (!effect) return;
+    const root = getRootIdentifier(effect);
+    if (!root) {
+      foreign = true;
+      return;
+    }
+    const variable = findVariable(root, sourceCode);
+    if (variable === dependency.variable) return;
+    const definition = variable?.defs?.[0]?.node;
+    const isLocal =
+      definition &&
+      definition.range[0] >= callback.range[0] &&
+      definition.range[1] <= callback.range[1];
+    if (!isLocal) foreign = true;
+  });
+  return foreign;
+}
+
+function getRootIdentifier(node) {
+  let current = unwrap(node);
+  while (current) {
+    if (current.type === 'Identifier') return current;
+    if (current.type === 'CallExpression') current = unwrap(current.callee);
+    else if (current.type === 'MemberExpression') current = unwrap(current.object);
+    else if (current.type === 'TSNonNullExpression') current = unwrap(current.expression);
+    else return undefined;
+  }
+  return undefined;
+}
+
 function getComputedCall(node, sourceCode) {
   if (node.callee.type !== 'Identifier') {
     return undefined;
@@ -181,6 +236,7 @@ function findPrimitiveDependencies(computation, sourceCode, entity, includeSourc
 
     dependencies.set(variable, {
       ...primitive,
+      variable,
       name: child.name,
       reference: child,
       replaceable: isReplaceableReference(child),

@@ -77,13 +77,12 @@ type _ApiServiceDependencyMatches = Expect<
   >
 >;
 
-type _ComponentExposesPaginationMutationAndPageSizeMethod = Expect<
+type _ComponentExposesPaginationAndMutation = Expect<
   Equal<
     GranularLogic extends {
       pagination: unknown;
       updateUserName: unknown;
       usersQuery: unknown;
-      updatePageSize: (event: Event) => unknown;
     }
       ? true
       : false,
@@ -170,11 +169,6 @@ function createTemplateContext(
       pagination,
       updateUserName,
       usersQuery,
-      updatePageSize: (event: Event) => {
-        pagination.updatePageSize(
-          Number((event.target as HTMLSelectElement).value),
-        );
-      },
     },
     mutate,
   };
@@ -329,9 +323,7 @@ describe('primitive granular mutation logic', () => {
     const { sut, getDataList, injector } = await setupLogic();
 
     try {
-      sut.updatePageSize({
-        target: { value: '8' },
-      } as unknown as Event);
+      sut.pagination.updatePageSize(8);
 
       await vi.waitFor(() =>
         expect(getDataList).toHaveBeenCalledWith({ page: 1, pageSize: 8 }),

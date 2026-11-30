@@ -660,6 +660,9 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       }),
     );
     const showBand = yield* craftPrivate(
+      // Kept as a craftMethod: like selectNodes, it must be a plain function
+      // the frozen frame's listener can call from another document.
+      // eslint-disable-next-line craft-ts/require-primitive-derived-property
       craftMethod(
         'showBand',
         function* (
@@ -1688,9 +1691,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
     yield* craftComputed('previousRegenerationDecisions', function* () {
       return (yield* review.value())?.regeneration?.previousDecisions ?? 0;
     });
-    yield* craftMethod('toggleTemplateCard', function* (id: string) {
-      yield* selectedTemplateIds.toggle(id);
-    });
     yield* craftMethod('selectAllTemplateCards', function* () {
       const group = yield* activeTemplateGroup();
       if (!group) return;
@@ -1699,9 +1699,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
           .filter((card) => card.state !== 'removed')
           .map((card) => card.id),
       );
-    });
-    yield* craftMethod('clearTemplateSelection', function* () {
-      yield* selectedTemplateIds.clear();
     });
     yield* craftMethod('selectHumanTemplateCards', function* () {
       const group = yield* activeTemplateGroup();
@@ -1740,9 +1737,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         }));
       if (requests.length) decisionSubmitted$.emit(requests);
     });
-    yield* craftMethod('requestTemplateReject', function* () {
-      yield* rejectionAttempted.showForTemplateRejectedBatch();
-    });
     yield* craftMethod('cancelTemplateReject', function* () {
       yield* rejectionAttempted.clear();
       yield* note.clearForTemplateRejection();
@@ -1774,9 +1768,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       clearReason();
       navigation$.emit(index + offset);
       yield* navigationParams.setScenarioForTemplateGroup(card.shape);
-    });
-    yield* craftMethod('writeTemplateGroupNote', function* (value: string) {
-      yield* note.writeTemplateGroup(value);
     });
     yield* craftMethod('delegateTemplateSelection', function* () {
       const group = yield* activeTemplateGroup();
@@ -1884,6 +1875,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
      * takes the reference back out, because a reference to nothing is worse
      * than none.
      */
+    // Each emit sits in its own branch that returns: one action per call.
+    /* eslint-disable craft-ts/no-imperative-craft-method-actions */
     const trackSelection = yield* craftPrivate(
       craftMethod('trackSelection', function* (paths: readonly string[]) {
         const field = reasonField();
@@ -1977,6 +1970,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         field.focus();
       }),
     );
+    /* eslint-enable craft-ts/no-imperative-craft-method-actions */
 
     /** Paints the nodes a reference stands for, while it is pointed at. */
     function* updateMentionPreview(id: number | undefined) {

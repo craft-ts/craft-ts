@@ -32,7 +32,14 @@ const COLOR_SWATCHES = COLORS.map((color) => ({
   color,
   fill: pixelColor(color),
 }));
-let nextCellId = SIZE ** 2;
+// One past the highest id in the grid: ids stay unique without a counter
+// living outside the state.
+const nextCellId = (rows: readonly (readonly Cell[])[]) =>
+  rows.reduce(
+    (highest, row) =>
+      row.reduce((rowHighest, cell) => Math.max(rowHighest, cell.id), highest),
+    -1,
+  ) + 1;
 
 const trackGridRow = (row: Cell[]) => row[0]?.id ?? row.length;
 
@@ -103,8 +110,8 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
       addRow: () =>
         update((rows) => [
           ...rows,
-          Array.from({ length: rows[0]?.length ?? SIZE }, () => ({
-            id: nextCellId++,
+          Array.from({ length: rows[0]?.length ?? SIZE }, (_, index) => ({
+            id: nextCellId(rows) + index,
             color: EMPTY,
             count: 0,
           })),
@@ -113,7 +120,7 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
         update((rows) =>
           rows.map((row, r) =>
             r === rowIndex
-              ? [...row, { id: nextCellId++, color: EMPTY, count: 0 }]
+              ? [...row, { id: nextCellId(rows), color: EMPTY, count: 0 }]
               : row,
           ),
         ),

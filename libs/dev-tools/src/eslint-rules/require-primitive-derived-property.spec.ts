@@ -58,6 +58,40 @@ describe('require-primitive-derived-property', () => {
     expect(messages).toEqual([]);
   });
 
+  it('leaves methods that also act outside their primitive alone', async () => {
+    const { messages } = await lintFixture({
+      'src/app/demo.ts': `
+        import { craftService, craftMethod, state } from '@craft-ts/core';
+        import { Activity } from './activity';
+        import { storeChoice } from './storage';
+        const { Picker } = craftService({ name: 'picker' }, function* () {
+          const choice = yield* state('choice', '', ({ set }) => ({ choose: (value: string) => set(value) }));
+          const helper = function* (value: string) { yield* choice.choose(value); };
+          yield* craftMethod('withService', function* (value: string) {
+            yield* choice.choose(value);
+            yield* Activity.changed();
+          });
+          yield* craftMethod('withStorage', function* (value: string) {
+            yield* choice.choose(value);
+            storeChoice(value);
+          });
+          yield* craftMethod('withHelper', function* (value: string) {
+            yield* choice.choose(value);
+            yield* helper(value);
+          });
+          yield* craftMethod('withLocal', function* (value: string) {
+            const next = value.trim();
+            if (!next) return;
+            yield* choice.choose(next);
+          });
+        });
+      `,
+    });
+    expect(messages).toEqual([
+      "'withLocal' only depends on the 'choice' primitive in the same Craft entity. Define the method in that primitive's insertion instead of a separate craftMethod.",
+    ]);
+  });
+
   it('reports a computed that only depends on a query in the same component', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `

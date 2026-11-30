@@ -388,6 +388,54 @@ describe('demo pages', () => {
     await showsText(element, 'A public page.');
   }, 15_000);
 
+  it('resets the counter after a delay and toggles auto-count', async () => {
+    const { element } = await open('counter', 'demo:counter');
+    const value = () =>
+      element.querySelector('[data-testid="counter-value"]')?.textContent;
+    await click(element, 'counter-add');
+    await vi.waitFor(() => expect(value()).toBe('1'));
+    await click(element, 'counter-reset');
+    await showsText(element, 'Resetting…');
+    await vi.waitFor(() => expect(value()).toBe('0'), { timeout: 5_000 });
+    await click(element, 'counter-auto-count');
+    await showsText(element, 'Stop');
+    await click(element, 'counter-auto-count');
+    await showsText(element, 'Auto-count');
+  });
+
+  it('resets the Effect UI counter once the delay ends', async () => {
+    const { element } = await open('effect-ui/counter', 'effectUi:counter');
+    const value = () => element.querySelector('[role="status"]')?.textContent;
+    await click(element, 'increment');
+    await vi.waitFor(() => expect(value()).toBe('1'));
+    await click(element, 'reset-after-delay');
+    await vi.waitFor(() => expect(value()).toBe('0'), { timeout: 5_000 });
+  });
+
+  it('previews the text file the user chose', async () => {
+    const { element } = await open(
+      'effect-ui/file-preview',
+      'effectUi:file-preview',
+    );
+    const input = await vi.waitFor(() => {
+      const found = element.querySelector<HTMLInputElement>(
+        '[data-craft-name="choose-file"]',
+      );
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const content = 'first line\nsecond line';
+    const file = new File([content], 'notes.txt', { type: 'text/plain' });
+    // jsdom's File cannot read itself back.
+    Object.defineProperty(file, 'text', { value: () => Promise.resolve(content) });
+    Object.defineProperty(input, 'files', {
+      value: { length: 1, item: () => file, 0: file },
+    });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    CraftTestBed.tick();
+    await showsText(element, 'notes.txt: 2 lines');
+  });
+
   it('issues an invoice behind the pending boundary', async () => {
     const { element } = await open(
       'pending-node/exception',
