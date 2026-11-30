@@ -3,6 +3,8 @@ const MUTATORS = new Set([
   'copyWithin', 'set', 'add', 'delete', 'clear',
 ]);
 const FACTORIES = new Set(['craftService', 'craftComponent', 'craftGen']);
+// `craftComponent` is imported from `@craft-ts/component`, the others from core.
+const FACTORY_SOURCES = new Set(['@craft-ts/core', '@craft-ts/component']);
 
 module.exports = {
   meta: {
@@ -47,15 +49,16 @@ module.exports = {
     }
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== '@craft-ts/core' && node.source.value !== '@craft-ts/stream') return;
+        const isFactorySource = FACTORY_SOURCES.has(node.source.value);
+        if (!isFactorySource && node.source.value !== '@craft-ts/stream') return;
         for (const specifier of node.specifiers) {
           const declared = sourceCode.getDeclaredVariables(specifier)[0];
           if (!declared) continue;
           if (specifier.type === 'ImportNamespaceSpecifier') {
-            (node.source.value === '@craft-ts/core' ? coreNamespaces : streamNamespaces).add(declared);
+            (isFactorySource ? coreNamespaces : streamNamespaces).add(declared);
           } else if (specifier.type === 'ImportSpecifier') {
             const name = specifier.imported.name ?? specifier.imported.value;
-            if (node.source.value === '@craft-ts/core' && FACTORIES.has(name)) factoryVariables.add(declared);
+            if (isFactorySource && FACTORIES.has(name)) factoryVariables.add(declared);
             if (node.source.value === '@craft-ts/stream' && name === 'scan') scanVariables.add(declared);
           }
         }

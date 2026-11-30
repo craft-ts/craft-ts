@@ -57,6 +57,19 @@ describe('no-implicit-craft-state', () => {
     `)).toEqual(['moduleState', 'moduleState', 'moduleState', 'moduleState']);
   });
 
+  it('reports module state in a file whose only entity is a component from @craft-ts/component', async () => {
+    expect(await lint(`
+      import { craftComponent, div } from '@craft-ts/component';
+      let count = 0;
+      export const Counter = craftComponent('counter', {}, () => { count++; return div([]); });
+    `)).toEqual(['moduleState']);
+    expect(await lint(`
+      import * as component from '@craft-ts/component';
+      let count = 0;
+      export const Counter = component.craftComponent('counter', {}, () => { count++; return component.div([]); });
+    `)).toEqual(['moduleState']);
+  });
+
   it('accepts immutable initial values, local scratch variables and primitive calls', async () => {
     expect(await lint(`
       import { craftService, state } from '@craft-ts/core';

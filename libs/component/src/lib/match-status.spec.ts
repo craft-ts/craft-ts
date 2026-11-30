@@ -2,10 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   craftComputed,
+  craftExpose,
   craftService,
   insertQueryPipe,
   mutation,
   query,
+  settled,
 } from '@craft-ts/core';
 import { craftComponent, div, p, span } from '../index';
 import { renderCraftComponent } from './testing';
@@ -158,6 +160,81 @@ describe('source.matchStatus', () => {
     destroy();
   });
 
+  it('leaves a user method named matchStatus to the method, through a service shortcut', async () => {
+    const { GreeterView, provideGreeterView } = craftService(
+      { name: 'greeterView', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('api', {
+          matchStatus: (name: string) => `hello ${name}`,
+        });
+        yield* craftExpose('shaped', {
+          matchStatus: (handlers: {
+            loading: () => string;
+            otherwise: () => string;
+          }) => `shaped ${handlers.otherwise()}`,
+        });
+      },
+    );
+    // The shortcut's own typing of a nested user method is not what this
+    // checks: the runtime path is.
+    const view = GreeterView as unknown as {
+      api: { matchStatus: (name: string) => Iterable<unknown> };
+      shaped: {
+        matchStatus: (handlers: object) => Iterable<unknown>;
+      };
+    };
+
+    const root = craftComponent(
+      'userMatchStatus',
+      { providers: [provideGreeterView()] },
+      function* () {
+        const greeting = yield* craftComputed('greeting', function* () {
+          const plain = (yield* view.api.matchStatus('Ada')) as string;
+          const shaped = (yield* view.shaped.matchStatus({
+            loading: () => 'loading',
+            otherwise: () => 'otherwise',
+          })) as string;
+          return `${plain} / ${shaped}`;
+        });
+        return div([span(greeting)]);
+      },
+    );
+
+    const { nativeElement: element, destroy } =
+      await renderCraftComponent(root);
+    expect(element.textContent).toBe('hello Ada / shaped otherwise');
+    destroy();
+  });
+
+  it('refuses to render a generator handler in a template', async () => {
+    const { GeneratorView, provideGeneratorView } = craftService(
+      { name: 'generatorView', providedIn: 'toProvide' },
+      function* () {
+        yield* query('users', { params: () => true, loader: slowUser });
+      },
+    );
+    // The compiler refuses this template (see the type contract below).
+    const root = (craftComponent as (...args: unknown[]) => never)(
+      'generatorHandler',
+      { providers: [provideGeneratorView()] },
+      function* () {
+        const { users } = yield* GeneratorView();
+        return div([
+          users.matchStatus({
+            loading: function* () {
+              return p('chargement');
+            },
+            otherwise: () => p('ok'),
+          }),
+        ]);
+      },
+    );
+
+    await expect(renderCraftComponent(root)).rejects.toThrow(
+      /'loading' handler is a generator/,
+    );
+  });
+
   it('covers a mutation (idle falls to otherwise)', async () => {
     const { SaveView, provideSaveView } = craftService(
       { name: 'saveView', providedIn: 'toProvide' },
@@ -282,6 +359,40 @@ export function matchStatusTypeContract(): void {
     // @ts-expect-error status retiré
     void users.status;
     return div([]);
+  });
+
+  // 6b. Une branche qui lit une autre source réglée demande son pendingNode
+  craftComponent(
+    'branchPendingKo',
+    {},
+    // @ts-expect-error 'other' rendu dans une branche sans pendingNode
+    function* () {
+      const users = yield* query('users', { params: () => true, loader });
+      const other = yield* query('other', { params: () => true, loader });
+      const otherText = yield* craftComputed('otherText', function* () {
+        return (yield* settled(other)).text;
+      });
+      return div([
+        users.matchStatus({
+          loading: () => p('…'),
+          otherwise: () => span(otherText),
+        }),
+      ]);
+    },
+  );
+
+  // 6c. Gestionnaire générateur en gabarit -> ERREUR (il ne tourne qu'en yield*)
+  // @ts-expect-error gestionnaire générateur rendu dans un gabarit
+  craftComponent('generatorHandlerKo', {}, function* () {
+    const users = yield* query('users', { params: () => true, loader });
+    return div([
+      users.matchStatus({
+        loading: function* () {
+          return p('…');
+        },
+        otherwise: () => p('ok'),
+      }),
+    ]);
   });
 
   // 7. Service + raccourcis (style de la démo)

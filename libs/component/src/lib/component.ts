@@ -5,6 +5,7 @@ import {
   type SealDependencyMap,
   type UnmetRequirements,
   type OpenLoadingNeeds,
+  type OpenStatusMatchGeneratorNeeds,
 } from '@craft-ts/core';
 import {
   CRAFT_COMPONENT,
@@ -128,6 +129,17 @@ type ValidLoadingHandled<Template> = [
       >;
     };
 
+/** A template cannot run a generator handler of `source.matchStatus(...)`. */
+type ValidStatusMatchHandlers<Template> = [
+  OpenStatusMatchGeneratorNeeds<ComponentTemplateChannels<Template>['obligations']>,
+] extends [never]
+  ? unknown
+  : {
+      readonly ERROR_matchStatus_generator_handler_rendered_in_a_template: OpenStatusMatchGeneratorNeeds<
+        ComponentTemplateChannels<Template>['obligations']
+      >;
+    };
+
 type ValidHeadingNeed<Template> =
   IsAny<TemplateHeadingNeed<Template>> extends true
     ? unknown
@@ -190,7 +202,8 @@ export function craftComponent<
     ValidSettledExceptions<NoInfer<Template>> &
     ValidHeadingNeed<NoInfer<Template>> &
     ValidSeals<Meta, NoInfer<Template>> &
-    ValidLoadingHandled<NoInfer<Template>>,
+    ValidLoadingHandled<NoInfer<Template>> &
+    ValidStatusMatchHandlers<NoInfer<Template>>,
 ): ComponentOf<Name, Meta, Template> {
   return createCraftComponent<Name, Meta, Template>({
     name,

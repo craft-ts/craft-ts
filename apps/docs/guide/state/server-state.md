@@ -106,9 +106,12 @@ users.matchStatus({
 - Each case receives the status, so `otherwise: (status) => status` renders it
   as is.
 - In a template it is a node. From a service shortcut it works the same way:
-  `UsersView.users.matchStatus({ ... })`.
-- In a `craftComputed` or an insertion, drive it with `yield*`. A case may be a
-  generator:
+  `UsersView.users.matchStatus({ ... })`. Its cases are plain functions that
+  return nodes. What they render counts like any other child: a case that
+  shows a `settled` value still needs its `pendingNode`.
+- In a `craftComputed` or an insertion, drive it with `yield*`. Only there may a
+  case be a generator. Rendering a match with a generator case is a compile
+  error:
 
 ```typescript
 const label = yield* craftComputed('label', function* () {

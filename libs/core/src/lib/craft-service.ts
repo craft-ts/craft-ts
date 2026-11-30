@@ -36,7 +36,7 @@ import type {
   CraftSettledExceptionsOf,
   CraftSettledSourcesOf,
 } from './craft-settled';
-import { ɵcreateCraftStatusMatch } from './craft-settled';
+import { ɵcreateCraftStatusMatch, ɵisCraftStatusMatcher } from './craft-settled';
 import type { CraftResourceStatus } from './util/craft-resource-status';
 import { isCraftSignal } from './host/craft-signal';
 import {
@@ -3661,6 +3661,79 @@ function createShortcutCall(
   });
 }
 
+/** The argument shape of a status match (`{ loading, otherwise, … }`). */
+function isStatusMatchHandlers(
+  value: unknown,
+): value is Readonly<Record<string, (status: CraftResourceStatus) => unknown>> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>)['loading'] === 'function' &&
+    typeof (value as Record<string, unknown>)['otherwise'] === 'function'
+  );
+}
+
+/**
+ * `View.users.matchStatus({...})`: the status match of the member the
+ * shortcut reaches. Only a member whose `matchStatus` is the one Craft installs
+ * on a primitive is matched; any other method of that name is a plain call
+ * (driven with `yield*`, it runs the method like every other shortcut call).
+ */
+function createShortcutStatusMatch(
+  definition: ConcreteRuntimeDefinition,
+  key: string,
+  steps: readonly ShortcutStep[],
+  handlers: Readonly<Record<string, (status: CraftResourceStatus) => unknown>>,
+): object {
+  function* resolveMatch(): Generator<unknown, object | undefined, unknown> {
+    const owner = yield* driveShortcut(
+      definition,
+      key,
+      steps.slice(0, -1),
+      undefined,
+      false,
+    );
+    const matcher = Reflect.get(Object(owner), 'matchStatus');
+    return ɵisCraftStatusMatcher(matcher)
+      ? matcher.call(owner, handlers)
+      : undefined;
+  }
+  // The renderer reads `kind`, `key` and `handlers` before any service
+  // resolves; they depend on the handlers alone.
+  const node = ɵcreateCraftStatusMatch(function* () {
+    return 'idle' as CraftResourceStatus;
+  }, handlers) as Record<PropertyKey, unknown>;
+  return {
+    ...node,
+    source: function* () {
+      const match = (yield* resolveMatch()) as
+        | { readonly source: () => Generator<unknown, unknown, unknown> }
+        | undefined;
+      if (!match) {
+        throw new Error(
+          `${[key, ...steps].filter((step) => typeof step === 'string').join('.')} ` +
+            'is not the matchStatus of a query, mutation or asyncProcess: it ' +
+            'cannot be rendered as a status match.',
+        );
+      }
+      return yield* match.source();
+    },
+    *[Symbol.iterator]() {
+      const match = (yield* resolveMatch()) as Iterable<unknown> | undefined;
+      if (!match) {
+        return yield* driveShortcut(
+          definition,
+          key,
+          [...steps, { args: [handlers] }],
+          undefined,
+          true,
+        );
+      }
+      return yield* match as Iterable<unknown>;
+    },
+  };
+}
+
 /**
  * A shortcut below `service.<key>`: a generator function that resolves the
  * service, walks `steps` from the `key` member and returns what it finds (or
@@ -3693,22 +3766,13 @@ function createYieldPathShortcut(
         return Reflect.apply(target, thisArg, args);
       }
       // `View.users.matchStatus({...})` is a node the template holds before
-      // any service resolves: build it now, reading `users.status` lazily.
-      if (steps[steps.length - 1] === 'matchStatus' && args.length === 1) {
-        const statusSteps = [...steps.slice(0, -1), 'status', { args: [] }];
-        return ɵcreateCraftStatusMatch(
-          () =>
-            driveShortcut(
-              definition,
-              key,
-              statusSteps,
-              undefined,
-              true,
-            ) as Generator<unknown, CraftResourceStatus, unknown>,
-          args[0] as Readonly<
-            Record<string, (status: CraftResourceStatus) => unknown>
-          >,
-        );
+      // any service resolves: build it now, resolving `users` lazily.
+      if (
+        steps[steps.length - 1] === 'matchStatus' &&
+        args.length === 1 &&
+        isStatusMatchHandlers(args[0])
+      ) {
+        return createShortcutStatusMatch(definition, key, steps, args[0]);
       }
       return createShortcutCall(definition, key, [...steps, { args }]);
     },

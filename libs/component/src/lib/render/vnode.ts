@@ -5,6 +5,7 @@ import type {
   CraftChannelSetFromYielded,
   CraftLoadingDischargeChannels,
   CraftStatusMatch,
+  CraftStatusMatchGeneratorChannels,
   CRAFT_CHANNELS,
   EmptyChannels,
   MergeChannelUnion,
@@ -201,7 +202,7 @@ type CraftNodeChildrenDependenciesOf<Value> =
       : Value extends readonly (infer Child)[]
         ? CraftNodeChildrenDependenciesOf<Child>
         : Value extends object
-          ? Value extends CraftStatusMatch<infer Output, any, any>
+          ? Value extends CraftStatusMatch<infer Output, any, any, any>
             ? CraftNodeChildrenDependenciesOf<Output> &
                 ServiceHelperDependencyMapOf<Value>
             : Value extends Generator<infer Yielded, any, any>
@@ -291,11 +292,13 @@ type CraftNodeRawChannelsOf<
  * obligation in the tree through `Exclude`. Same guard the deps carrier uses.
  */
 type DeclaredChannelsOf<Value> = Value extends object
-  ? Value extends CraftStatusMatch<infer Output, infer Source, any>
+  ? Value extends CraftStatusMatch<infer Output, infer Source, any, infer Driven>
     ? // `source.matchStatus(...)`: what its handlers render, plus the
       // discharge of `source`'s loading (its `loading` case is mandatory).
       | CraftNodeRawChannelsOf<Output>
       | (string extends Source ? never : CraftLoadingDischargeChannels<Source>)
+      // A generator handler does not render in a template.
+      | (Driven extends true ? CraftStatusMatchGeneratorChannels<Source> : never)
     : Value extends Generator<infer Yielded, any, any>
       ? // A generator prop handed to a child component (`status: function* …`)
         // is code of the caller: what it reads counts here.
@@ -1381,10 +1384,37 @@ type ChildBindingYielded<Value> = Value extends (
 // They are routed at runtime instead (to the nearest `catchNode`, else
 // `CraftUnhandledExceptionError`); a deferred compile-time channel for them,
 // checked at `craftComponent` like the pending one, is the next iteration.
+/**
+ * What the branches of a `source.matchStatus(...)` render, per carrier: the
+ * match node holds its branches behind functions, so each carrier reads them
+ * through the match's `Output`, like `MatchNode` reads its `Children`.
+ */
+type StatusMatchBranches<
+  Value,
+  Carrier extends
+    | 'exceptions'
+    | 'pending'
+    | 'settled-exceptions'
+    | 'heading'
+    | 'field-exceptions',
+> = Value extends CraftStatusMatch<infer Output, any, any, any>
+  ? Carrier extends 'exceptions'
+    ? CraftNodeChildrenExceptions<Output>
+    : Carrier extends 'pending'
+      ? CraftNodeChildrenPendingSources<Output>
+      : Carrier extends 'settled-exceptions'
+        ? CraftNodeChildrenSettledExceptions<Output>
+        : Carrier extends 'heading'
+          ? CraftNodeChildrenHeadingNeed<Output>
+          : CraftNodeChildrenRawFieldExceptions<Output>
+  : never;
+
 type CraftNodeDirectExceptions<Value> =
   IsAny<Value> extends true
     ? never
-    : Value extends CraftNodeExceptionsCarrier<infer Exceptions>
+    : Value extends CraftStatusMatch<any, any, any, any>
+      ? StatusMatchBranches<Value, 'exceptions'>
+      : Value extends CraftNodeExceptionsCarrier<infer Exceptions>
       ? string extends Exceptions
         ? never
         : Exceptions
@@ -1402,6 +1432,7 @@ type CraftNodeDirectPendingSources<Value> =
     : // Either a bound `settledValue` / async `craftComputed` (branded signal),
       // or a child node that still carries uncovered sources of its own.
       | CraftSettledSourcesOf<Value>
+        | StatusMatchBranches<Value, 'pending'>
         | ExtractCraftPendingSources<ChildBindingYielded<Value>>
         | (Value extends CraftNodePendingCarrier<infer Sources>
             ? string extends Sources
@@ -1422,6 +1453,7 @@ type CraftNodeDirectSettledExceptions<Value> =
       // template context an async `craftComputed` is projected to a generator
       // callback, so the same markers arrive on its yields instead.
       | CraftSettledCodesOf<Value>
+        | StatusMatchBranches<Value, 'settled-exceptions'>
         | Extract<
             ExtractCraftGenExceptions<ChildBindingYielded<Value>>,
             { readonly _tag: string }
@@ -1441,7 +1473,9 @@ export type CraftNodeChildrenSettledExceptions<Value> = Value extends unknown
 type CraftNodeDirectHeadingNeed<Value> =
   IsAny<Value> extends true
     ? never
-    : Value extends CraftNodeHeadingNeedCarrier<infer Need>
+    : Value extends CraftStatusMatch<any, any, any, any>
+      ? StatusMatchBranches<Value, 'heading'>
+      : Value extends CraftNodeHeadingNeedCarrier<infer Need>
       ? string extends Need
         ? never
         : Need
@@ -1456,7 +1490,9 @@ export type CraftNodeChildrenHeadingNeed<Value> = Value extends unknown
 type CraftNodeDirectFieldExceptions<Value> =
   IsAny<Value> extends true
     ? never
-    : Value extends CraftNodeFieldExceptionsCarrier<infer Cases>
+    : Value extends CraftStatusMatch<any, any, any, any>
+      ? StatusMatchBranches<Value, 'field-exceptions'>
+      : Value extends CraftNodeFieldExceptionsCarrier<infer Cases>
       ? IsAny<Cases> extends true
         ? never
         : unknown extends Cases

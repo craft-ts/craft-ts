@@ -299,6 +299,15 @@ export type OpenLoadingNeeds<Obligations> =
     ? Source
     : never;
 
+/** Status matches with a generator handler that a template renders. */
+export type OpenStatusMatchGeneratorNeeds<Obligations> =
+  Obligations extends CraftRequirement<
+    `status-match-generator:${infer Source}`,
+    any
+  >
+    ? Source
+    : never;
+
 /**
  * The explicit way out: this computation renders `source`'s value and chooses
  * not to show its loading. `reason` is for the reader of the code; it is kept
@@ -416,8 +425,17 @@ type StatusMatchDischargeMarker<Source extends string> = string extends Source
  * Either way it discharges `source`'s loading obligation, since the `loading`
  * case cannot be left out.
  */
-export interface CraftStatusMatch<Output, Source extends string, Yielded = never> {
+export interface CraftStatusMatch<
+  Output,
+  Source extends string,
+  Yielded = never,
+  Driven extends boolean = false,
+> {
   readonly kind: 'match';
+  // A generator handler runs only when the match is driven with `yield*` (in a
+  // computed): a template would get the generator, not what it returns, so a
+  // template raises `CraftStatusMatchGeneratorNeed` for such a match.
+  readonly __craftStatusMatchDriven__?: Driven;
   readonly source: unknown;
   readonly key: PropertyKey;
   readonly handlers: Readonly<Record<string, () => unknown>>;
@@ -432,6 +450,18 @@ export interface CraftStatusMatch<Output, Source extends string, Yielded = never
   >;
 }
 
+/**
+ * Raised by a template that renders a status match with a generator handler.
+ * Nothing discharges it: the handler has to become a plain function there.
+ */
+export type CraftStatusMatchGeneratorNeed<Source extends string> = CraftRequirement<
+  `status-match-generator:${Source}`,
+  'A matchStatus handler written as a generator only runs with yield* in a computed. In a template, return the nodes from a plain function.'
+>;
+
+export type CraftStatusMatchGeneratorChannels<Source extends string> =
+  SealedChannels<never, CraftStatusMatchGeneratorNeed<Source>, never, never>;
+
 /** `source.matchStatus`: `Yielded` and `Carrier` let a service shortcut add its own request and dependencies. */
 export type CraftStatusMatcher<
   Source extends string,
@@ -442,7 +472,10 @@ export type CraftStatusMatcher<
 ) => CraftStatusMatch<
   StatusHandlerOutput<StatusHandlerResults<Handlers>>,
   Source,
-  Yielded | StatusHandlerYields<StatusHandlerResults<Handlers>>
+  Yielded | StatusHandlerYields<StatusHandlerResults<Handlers>>,
+  [Extract<StatusHandlerResults<Handlers>, Generator<any, any, any>>] extends [never]
+    ? false
+    : true
 > &
   Carrier) & {
   readonly __craftStatusMatcherSource__?: Source;

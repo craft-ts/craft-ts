@@ -355,7 +355,20 @@ export function ɵcreateCraftStatusMatch(
     },
     key: 'value',
     handlers: Object.fromEntries(
-      CRAFT_STATUSES.map((status) => [status, () => pick(status)]),
+      CRAFT_STATUSES.map((status) => [
+        status,
+        () => {
+          const result = pick(status);
+          if (isRunningGenerator(result)) {
+            throw new Error(
+              `matchStatus: the '${status}' handler is a generator, which only ` +
+                'runs with yield* in a computed. In a template, return the ' +
+                'nodes from a plain function.',
+            );
+          }
+          return result;
+        },
+      ]),
     ),
     *[Symbol.iterator]() {
       const result = pick(yield* readStatus());
@@ -373,6 +386,16 @@ export function ɵreadCraftStatus(ref: object): CraftResourceStatus {
   return (Reflect.get(ref, 'status') as Signal<CraftResourceStatus>)();
 }
 
+/** Marks the `matchStatus` Craft installs, so a service shortcut can tell it from a user method of the same name. */
+const CRAFT_STATUS_MATCHER = Symbol('craftStatusMatcher');
+
+/** Whether `value` is the `matchStatus` member Craft installs on a primitive. */
+export function ɵisCraftStatusMatcher(
+  value: unknown,
+): value is (handlers: Readonly<Record<string, unknown>>) => object {
+  return typeof value === 'function' && CRAFT_STATUS_MATCHER in value;
+}
+
 function attachCraftStatusMatch(name: string, ref: object): void {
   if ('matchStatus' in ref) return;
   const status = Reflect.get(ref, 'status') as Signal<CraftResourceStatus>;
@@ -381,10 +404,12 @@ function attachCraftStatusMatch(name: string, ref: object): void {
     primitive: name,
     path: `${name}.status`,
   });
+  const matchStatus = (
+    handlers: Readonly<Record<string, (status: CraftResourceStatus) => unknown>>,
+  ) => ɵcreateCraftStatusMatch(readStatus, handlers);
+  Object.defineProperty(matchStatus, CRAFT_STATUS_MATCHER, { value: true });
   Object.defineProperty(ref, 'matchStatus', {
-    value: (
-      handlers: Readonly<Record<string, (status: CraftResourceStatus) => unknown>>,
-    ) => ɵcreateCraftStatusMatch(readStatus, handlers),
+    value: matchStatus,
     // Enumerable like `settledValue`: the primitive's output is spread into
     // the service output, and a non-enumerable member would not survive it.
     enumerable: true,
