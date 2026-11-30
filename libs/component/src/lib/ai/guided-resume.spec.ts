@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { DEBUG_SESSION_EXPORT_VERSION } from '@craft-ts/core';
 import type { SendContextEvent, SendContextReplayExport } from '@craft-ts/core';
 import { afterAll, describe, expect, it } from 'vitest';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { craftService, overrideService, state, craftExpose } from '@craft-ts/core';
 import { craftComponent } from './component';

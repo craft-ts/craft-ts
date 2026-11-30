@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { DEBUG_SESSION_EXPORT_VERSION } from '@craft-ts/core';
 import type { SendContextEvent, SendContextReplayExport } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';

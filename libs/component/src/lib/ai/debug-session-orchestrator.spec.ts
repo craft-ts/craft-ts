@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {
   createSendContextSession,
   DEBUG_SESSION_EXPORT_VERSION,

@@ -1,3 +1,4 @@
+import type { HostEventName, HostPropertyName } from './render/host-properties';
 import type {
   CraftNodeChildrenDependencies,
   CraftNodeDependencies,
@@ -17,8 +18,32 @@ type ClassValueResult =
   | readonly ClassValueResult[]
   | Readonly<Record<string, boolean | null | undefined>>;
 
-/** Properties that can be supplied to a component's host element. */
-export type HostProps = ElementProps<'div'>;
+/**
+ * Properties that can be supplied to a component's host element: exactly the
+ * ones a component call forwards to its root element at run time
+ * (`HOST_PROPERTY_NAMES`, `HOST_EVENT_NAMES`, `data-*`, `aria-*`), typed as
+ * on a `div`. Any other key is the component's input, so an input may be
+ * named like a DOM event the call does not forward (`progress`, `toggle`).
+ */
+export type HostProps = Pick<
+  PrimitiveElementProps<HTMLDivElement>,
+  HostPropertyName & PrimitivePropertyKeys<HTMLDivElement>
+> & {
+  readonly [EventName in HostEventName]?: ElementEventHandler<
+    TypedDomEvent<HTMLDivElement, EventName>
+  >;
+} & {
+  readonly [EventName in HostEventName as `on${Capitalize<EventName>}`]?: ElementEventHandler<
+    TypedDomEvent<HTMLDivElement, EventName>
+  >;
+} & {
+  readonly class?: ClassValue;
+  readonly style?: StyleValue;
+  readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
+  readonly [dataAttribute: `data-${string}`]: unknown;
+  readonly [ariaAttribute: `aria-${string}`]: unknown;
+  readonly [property: string]: unknown;
+};
 
 export type YieldableRenderCallback<Value> = Yieldable<[], Value, unknown>;
 

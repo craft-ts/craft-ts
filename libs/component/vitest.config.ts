@@ -37,7 +37,7 @@ export default defineConfig({
   test: {
     name: 'craft-ts-component',
     globals: true,
-    environment: 'jsdom',
+    environment: 'node',
     include: ['src/**/*.spec.ts', 'security/**/*.spec.ts'],
     exclude: process.env.CRAFT_RELEASE_SKIP_SECURITY_TESTS
       ? ['security/**/*.spec.ts']

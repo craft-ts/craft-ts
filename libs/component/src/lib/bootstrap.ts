@@ -11,12 +11,16 @@ import {
   ɵgetCraftRootDefaultProviders as getCraftRootDefaultProviders,
   ɵinject as inject,
   ɵrunInInjectionContext as runInInjectionContext,
+  type CraftHost,
+  type CraftHostNodeOf,
+  type CraftHostVocabularyOf,
   type CraftInjector,
   type CraftRuntimeMode,
 } from '@craft-ts/core';
-import { mountCraftComponent } from './bridge';
+import { mountCraftComponent, mountCraftComponentOnHost } from './bridge';
+import type { HostShowsComponent } from './template-contract';
 import { ɵinjectCraftRootComponent } from './craft-host-tokens';
-import type { CraftComponent } from './types';
+import type { CraftComponent, PropsOf } from './types';
 
 export type BootstrapCraftOptions = {
   /**
@@ -112,6 +116,65 @@ export function bootstrapCraft(options: BootstrapCraftOptions): CraftAppRef {
       () => platform.history.dispose(),
       () => (injector as { destroy?(): void }).destroy?.(),
     ]),
+  };
+}
+
+export type BootstrapCraftOnHostOptions<Host, Props> = {
+  /** The render target: a terminal host, any `CraftHost` other than the DOM. */
+  readonly host: Host;
+  /** The host node to mount into. */
+  readonly root: CraftHostNodeOf<Host>;
+  /** The app's providers (`craftAppConfig(...).providers` works too). */
+  readonly providers?: readonly unknown[];
+  readonly props?: Props;
+  readonly mode?: CraftRuntimeMode;
+};
+
+/**
+ * Boots a Craft application on a host other than the DOM: builds the root
+ * injector, runs the app-start hooks, then mounts `component` on `host`.
+ *
+ * The component is passed here rather than through the config so its tags
+ * stay in its type: when the host types its vocabulary, a component that
+ * renders another tag does not compile. No browser platform is provided
+ * (no `window`, no history).
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
+ */
+export function bootstrapCraftOnHost<
+  Component extends CraftComponent<any>,
+  Host extends CraftHost<any>,
+>(
+  component: Component &
+    HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
+  options: BootstrapCraftOnHostOptions<Host, PropsOf<Component>>,
+): CraftAppRef {
+  const injector = ɵcreateCraftApplicationInjector(
+    { providers: options.providers ?? [] },
+    [],
+    options.mode,
+  );
+  const destroyInjector = () => (injector as { destroy?(): void }).destroy?.();
+  let mounted: ReturnType<typeof mountCraftComponentOnHost>;
+  try {
+    ɵrunCraftAppInitializers(injector);
+    // Takes back its own nodes and injector when it throws.
+    mounted = mountCraftComponentOnHost(
+      component as never,
+      options.host,
+      options.root,
+      injector,
+      options.props ?? ({} as PropsOf<Component>),
+    );
+  } catch (error) {
+    // The caller gets no app to destroy: what started runs its cleanup now.
+    destroyInjector();
+    throw error;
+  }
+  return {
+    injector,
+    destroy: ɵcreateCraftCleanup([() => mounted.destroy(), destroyInjector]),
   };
 }
 

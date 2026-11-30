@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { ComponentDepsCarrier } from '@craft-ts/core';
 import type { Equal, Expect } from 'test-type';

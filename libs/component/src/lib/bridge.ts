@@ -6,8 +6,13 @@ import {
   type ComponentExceptionsCarrier,
   type CraftRouteAdditionalProvidersCarrier,
   type CraftRouteLazyLoadHelpers,
+  type CraftHost,
+  type CraftHostNodeOf,
+  type CraftHostVocabularyOf,
   type CraftInjector,
   type Provider,
+  ɵcreateEnvironmentInjector as createEnvironmentInjector,
+  provideCraftHost,
 } from '@craft-ts/core';
 import {
   provideCraftGlobalErrorComponent as provideGlobalErrorComponentService,
@@ -20,6 +25,7 @@ import {
   mountInterpretedComponent,
   type MountedCraftComponent,
 } from './render/interpreter';
+import type { HostShowsComponent } from './template-contract';
 import type {
   ComponentFieldExceptionsOf,
   ComponentInitializationExceptionsOf,
@@ -50,6 +56,72 @@ export function mountCraftComponent<Component extends CraftComponent<any>>(
   props: PropsOf<Component> = {} as PropsOf<Component>,
 ): CraftMountRef<PropsOf<Component>> {
   return mountInterpretedComponent(component, hostElement, injector, props);
+}
+
+/**
+ * Mounts `component` on `host` (a terminal, the test host, any target other
+ * than the DOM), under `root`, one of the host's own nodes. Every component
+ * below renders on the same host.
+ *
+ * When the host types the tags it shows (`elements`), a component whose
+ * template renders another tag, in a child component included, does not
+ * compile. The host still refuses one the check cannot see
+ * (`CraftHostElementError`).
+ *
+ * @experimental Mounting on a custom host is an experiment: its behaviour
+ * (cleanup, capabilities, input) may still change in a minor release.
+ */
+export function mountCraftComponentOnHost<
+  Component extends CraftComponent<any>,
+  Host extends CraftHost<any>,
+>(
+  component: Component &
+    RequireHandledMountFieldExceptions<Component> &
+    HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
+  host: Host,
+  root: CraftHostNodeOf<Host>,
+  injector: CraftInjector,
+  props: PropsOf<Component> = {} as PropsOf<Component>,
+): CraftMountRef<PropsOf<Component>> {
+  const hostInjector = createEnvironmentInjector(
+    [provideCraftHost(host)],
+    injector,
+    'CraftHost',
+  );
+  // What the root held before: a mount that throws half way (a tag the host
+  // refuses, an exception) takes back what it inserted.
+  const before = new Set<object>();
+  for (
+    let child = host.firstChildOf(root);
+    child !== null;
+    child = host.nextOf(child)
+  ) {
+    before.add(child);
+  }
+  let mounted: CraftMountRef<PropsOf<Component>>;
+  try {
+    mounted = mountInterpretedComponent(
+      component,
+      root as unknown as Element,
+      hostInjector,
+      props,
+    );
+  } catch (error) {
+    for (let child = host.firstChildOf(root); child !== null; ) {
+      const next = host.nextOf(child);
+      if (!before.has(child)) host.removeChild(root, child);
+      child = next;
+    }
+    (hostInjector as { destroy?(): void }).destroy?.();
+    throw error;
+  }
+  return {
+    updateProps: (next) => mounted.updateProps(next),
+    destroy() {
+      mounted.destroy();
+      (hostInjector as { destroy?(): void }).destroy?.();
+    },
+  };
 }
 
 type Route = {
@@ -100,13 +172,13 @@ export function loadCraftComponent<
     },
     providers: [
       provideCraftRouteTarget(() => {
-          if (!loadedComponent) {
-            throw new Error(
-              'loadCraftComponent() must finish loading before its route target is resolved.',
-            );
-          }
-          return craftRouteTarget(loadedComponent);
-        }),
+        if (!loadedComponent) {
+          throw new Error(
+            'loadCraftComponent() must finish loading before its route target is resolved.',
+          );
+        }
+        return craftRouteTarget(loadedComponent);
+      }),
       {
         ...provideRoutedComponentService(() => {
           if (!loadedComponent) {

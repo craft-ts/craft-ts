@@ -17,6 +17,8 @@ import {
   type FnFactoryAdapter,
   craftLazy,
   createBrowserDomAdapter,
+  ɵinjectCraftHost,
+  CraftHostElementError,
   registerCraftSyncTemplateFlush,
   executeYieldable,
   HOST_TAG_LIST,
@@ -50,6 +52,7 @@ import {
   ɵregisterCraftTarget,
   type CraftServiceProvider,
   type CraftDomAdapter,
+  type CraftHost,
   type CraftDomEvent,
   type CraftDomEventHook,
   type CraftNodeDirectiveContext,
@@ -178,7 +181,7 @@ import {
 } from '../security';
 import { scopeIdFor } from './scope-id';
 import {
-  CRAFT_LOCATOR_CONTENT_NAMES,
+  setCraftLocatorContentNames,
   directCraftContentNames,
   findCraftTemplateLocator,
   type RuntimeLocatorCriteria,
@@ -186,16 +189,101 @@ import {
 import { HydrationMismatchError, type HydrationCursor } from './hydration';
 import { setNodeHydrationKey } from './hydration-metadata';
 import {
-  HOST_EVENT_NAMES,
+  ELEMENT_EVENT_NAMES,
   isComponentHostPropertyName,
 } from './host-properties';
 import type { CraftSsrCoordinator } from './ssr-coordinator';
 
-type NativeNode = Node;
-type NativeParent = Node;
+declare const HOST_NODE: unique symbol;
+/**
+ * A node of the host the tree renders on. Opaque: the interpreter only hands
+ * it back to the host, which alone knows what it is (a DOM node, a plain
+ * object of the test host, a string-DOM node on the server).
+ */
+type NativeNode = { readonly [HOST_NODE]: true };
+type NativeParent = NativeNode;
+type NativeElement = NativeNode;
+type NativeText = NativeNode;
+/** The invisible node that bounds a range: a comment on the DOM. */
+type NativeAnchor = NativeNode;
+/** A detached holder for nodes taken out of the tree. */
+type NativeHolder = NativeNode;
+type Renderer = CraftHost<NativeNode>;
+
+/**
+ * The DOM's view of a host node, for the APIs that are DOM-facing by
+ * contract (event hooks, node directives, locators, field directives). On
+ * another host they receive that host's node.
+ */
+function domView(node: NativeNode): Element;
+function domView(node: NativeNode | null | undefined): Element | undefined;
+function domView(node: NativeNode | null | undefined): Element | undefined {
+  return (node ?? undefined) as unknown as Element | undefined;
+}
+
+/** The host as the DOM-facing APIs type it (`CraftNodeDirectiveContext`). */
+function domAdapterView(renderer: Renderer): CraftDomAdapter {
+  return renderer as unknown as CraftDomAdapter;
+}
+
+/** Any host, as the interpreter drives it. */
+function asRenderer(host: CraftHost<any>): Renderer {
+  return host as Renderer;
+}
+
+/**
+ * Orders two nodes of the same tree as a depth-first walk meets them: a
+ * negative number when `left` comes first. Read through the host, so it holds
+ * on every host.
+ */
+function compareTreeOrder(
+  renderer: Renderer,
+  left: NativeNode,
+  right: NativeNode,
+): number {
+  if (left === right) return 0;
+  const chain = (node: NativeNode) => {
+    const nodes: NativeNode[] = [];
+    for (let current: NativeNode | null = node; current; ) {
+      nodes.unshift(current);
+      current = renderer.parentOf(current);
+    }
+    return nodes;
+  };
+  const leftChain = chain(left);
+  const rightChain = chain(right);
+  let depth = 0;
+  while (
+    depth < leftChain.length &&
+    depth < rightChain.length &&
+    leftChain[depth] === rightChain[depth]
+  ) {
+    depth += 1;
+  }
+  // One contains the other: the ancestor comes first.
+  if (depth === leftChain.length) return -1;
+  if (depth === rightChain.length) return 1;
+  const leftBranch = leftChain[depth];
+  const rightBranch = rightChain[depth];
+  for (
+    let current: NativeNode | null = renderer.nextOf(leftBranch);
+    current;
+    current = renderer.nextOf(current)
+  ) {
+    if (current === rightBranch) return -1;
+  }
+  return 1;
+}
+
+/** The host node behind an element a DOM-facing caller handed in. */
+function hostNode(node: Node): NativeNode;
+function hostNode(node: Node | null | undefined): NativeNode | undefined;
+function hostNode(node: Node | null | undefined): NativeNode | undefined {
+  return (node ?? undefined) as unknown as NativeNode | undefined;
+}
 
 interface RenderContext {
-  readonly renderer: CraftDomAdapter;
+  readonly renderer: Renderer;
   readonly injector: Injector;
   readonly componentContext?: unknown;
   readonly componentName?: string;
@@ -326,7 +414,7 @@ function ambientOf(context: RenderContext): RenderAmbient {
  * boundary makes its own; the nodes below share it.
  */
 class RenderEnvironment {
-  renderer: CraftDomAdapter;
+  renderer: Renderer;
   injector: Injector;
   componentContext: unknown;
   componentName: string | undefined;
@@ -399,7 +487,7 @@ class RenderContextState implements RenderContext {
     this.traceState = traceState;
   }
 
-  get renderer(): CraftDomAdapter {
+  get renderer(): Renderer {
     return this.environment.renderer;
   }
   get injector(): Injector {
@@ -1262,7 +1350,7 @@ class CraftNodeDirectiveMount {
 
   constructor(
     descriptor: AppliedCraftNodeDirective,
-    element: Element,
+    element: NativeElement,
     context: RenderContext,
   ) {
     this.inputs = signal(descriptor.inputs);
@@ -1286,9 +1374,9 @@ class CraftNodeDirectiveMount {
     );
     const inputs = this.inputs;
     const nodeContext = {
-      element,
+      element: domView(element),
       injector: this.environmentInjector,
-      renderer: context.renderer,
+      renderer: domAdapterView(context.renderer),
       get props() {
         return inputs();
       },
@@ -1354,7 +1442,7 @@ function sameCraftNodeDirectives(
 }
 
 function insertBefore(
-  renderer: CraftDomAdapter,
+  renderer: Renderer,
   parent: NativeParent,
   node: NativeNode,
   before: NativeNode | null,
@@ -1365,23 +1453,31 @@ function insertBefore(
   renderer.insertBefore(
     parent,
     node,
-    before && before.parentNode === parent ? before : null,
+    before && renderer.parentOf(before) === parent ? before : null,
   );
 }
 
-function removeNode(renderer: CraftDomAdapter, node: NativeNode): void {
-  const parent = node.parentNode;
+function removeNode(renderer: Renderer, node: NativeNode): void {
+  const parent = renderer.parentOf(node);
   if (parent) {
     renderer.removeChild(parent, node);
   }
 }
 
-function isElementNode(node: unknown): node is Element {
-  return (
-    typeof node === 'object' &&
-    node !== null &&
-    (node as { readonly nodeType?: number }).nodeType === 1
-  );
+/** Is `node` `ancestor` or below it, as the host sees the tree? */
+function containsNode(
+  renderer: Renderer,
+  ancestor: NativeNode,
+  node: NativeNode,
+): boolean {
+  for (
+    let current: NativeNode | null = node;
+    current;
+    current = renderer.parentOf(current)
+  ) {
+    if (current === ancestor) return true;
+  }
+  return false;
 }
 
 /** Is this node still being claimed from server HTML, rather than created? */
@@ -1400,12 +1496,11 @@ function mountComment(
   value: string,
   before: NativeNode | null,
   context: RenderContext,
-): Comment {
+): NativeAnchor {
   if (isHydrating(context)) {
     try {
-      return context.hydration.claimBoundary(
-        context.identity.hydrationKey,
-        value,
+      return hostNode(
+        context.hydration.claimBoundary(context.identity.hydrationKey, value),
       );
     } catch (error) {
       if (!(error instanceof HydrationMismatchError)) throw error;
@@ -1424,15 +1519,19 @@ function mountComment(
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 function createNativeElement(
-  renderer: CraftDomAdapter,
+  renderer: Renderer,
   tag: string,
   parent: NativeParent,
-): Element {
-  const parentElement = parent as Element;
+): NativeElement {
+  if (renderer.elements && !renderer.elements.has(tag)) {
+    throw new CraftHostElementError(tag, renderer.elements);
+  }
+  const parentElement = parent as NativeElement;
   const svg =
     tag === 'svg' ||
-    (parentElement.namespaceURI === SVG_NAMESPACE &&
-      parentElement.localName !== 'foreignObject');
+    (renderer.isElement(parentElement) &&
+      renderer.namespaceOf(parentElement) === SVG_NAMESPACE &&
+      renderer.tagOf(parentElement) !== 'foreignObject');
   return svg
     ? renderer.createElementNS(SVG_NAMESPACE, tag)
     : renderer.createElement(tag);
@@ -1443,23 +1542,25 @@ function createElementForRender(
   parent: NativeParent,
   before: NativeNode | null,
   context: RenderContext,
-): { readonly element: Element; readonly context: RenderContext } {
+): { readonly element: NativeElement; readonly context: RenderContext } {
   if (isHydrating(context)) {
     try {
       return {
-        element: context.hydration.claimElement(
-          context.identity.hydrationKey,
-          tag,
+        element: hostNode(
+          context.hydration.claimElement(context.identity.hydrationKey, tag),
         ),
         context,
       };
     } catch (error) {
       if (!(error instanceof HydrationMismatchError)) throw error;
       context.hydration.recordMismatch(error);
-      const actual = error.actualNode;
+      const actual = hostNode(error.actualNode);
+      const actualParent = actual ? context.renderer.parentOf(actual) : null;
       const replacementBefore =
-        actual?.parentNode === parent ? actual.nextSibling : before;
-      if (actual?.parentNode) removeNode(context.renderer, actual);
+        actual && actualParent === parent
+          ? context.renderer.nextOf(actual)
+          : before;
+      if (actual && actualParent) removeNode(context.renderer, actual);
       const createContext = childContext(context, {
         mode: 'create',
         hydration: undefined,
@@ -1494,23 +1595,28 @@ function createTextForRender(
   before: NativeNode | null,
   context: RenderContext,
   compare: boolean,
-): { readonly text: Text; readonly context: RenderContext } {
+): { readonly text: NativeText; readonly context: RenderContext } {
   if (isHydrating(context)) {
     try {
       return {
-        text: context.hydration.claimText(
-          context.identity.hydrationKey,
-          compare ? value : undefined,
+        text: hostNode(
+          context.hydration.claimText(
+            context.identity.hydrationKey,
+            compare ? value : undefined,
+          ),
         ),
         context,
       };
     } catch (error) {
       if (!(error instanceof HydrationMismatchError)) throw error;
       context.hydration.recordMismatch(error);
-      const actual = error.actualNode;
+      const actual = hostNode(error.actualNode);
+      const actualParent = actual ? context.renderer.parentOf(actual) : null;
       const replacementBefore =
-        actual?.parentNode === parent ? actual.nextSibling : before;
-      if (actual?.parentNode) removeNode(context.renderer, actual);
+        actual && actualParent === parent
+          ? context.renderer.nextOf(actual)
+          : before;
+      if (actual && actualParent) removeNode(context.renderer, actual);
       const createContext = childContext(context, {
         mode: 'create',
         hydration: undefined,
@@ -1587,11 +1693,11 @@ function patchRenderedChildren(
 class TextRenderedNode implements RenderedNode {
   readonly kind = 'text';
   private destroyed = false;
-  private node: Text;
+  private node: NativeText;
   private value: string;
-  private renderer: CraftDomAdapter;
+  private renderer: Renderer;
 
-  constructor(node: Text, value: string, renderer: CraftDomAdapter) {
+  constructor(node: NativeText, value: string, renderer: Renderer) {
     this.node = node;
     this.value = value;
     this.renderer = renderer;
@@ -1631,10 +1737,10 @@ class ReactiveTextRenderedNode implements RenderedNode {
   private effectRef: EffectRef;
   private value = '';
 
-  private readonly node: Text;
+  private readonly node: NativeText;
   private readonly context: RenderContext;
 
-  constructor(node: Text, binding: CraftTextBinding, context: RenderContext) {
+  constructor(node: NativeText, binding: CraftTextBinding, context: RenderContext) {
     this.node = node;
     this.context = context;
     this.binding = binding;
@@ -1851,7 +1957,7 @@ function eventNameFor(key: string, value: unknown): string | undefined {
   if (typeof value !== 'function') {
     return undefined;
   }
-  if (HOST_EVENT_NAMES.has(key)) {
+  if (ELEMENT_EVENT_NAMES.has(key)) {
     return key;
   }
   if (/^on[A-Z]/.test(key)) {
@@ -2023,8 +2129,8 @@ function sameStyleValue(left: unknown, right: unknown): boolean {
 }
 
 function setStyleValue(
-  _renderer: CraftDomAdapter,
-  element: Element,
+  renderer: Renderer,
+  element: NativeElement,
   key: string,
   value: unknown,
   context: RenderContext,
@@ -2034,24 +2140,18 @@ function setStyleValue(
     value,
     ɵinjectCraftSecurityPolicy().dom.allowedResourceOrigins,
   );
-  const style = (element as Element & { readonly style: CSSStyleDeclaration })
-    .style;
-  if (value === null || value === undefined || value === false) {
-    if (key.startsWith('--')) {
-      style.removeProperty(key);
-    } else {
-      (style as unknown as Record<string, unknown>)[key] = '';
-    }
-  } else if (key.startsWith('--')) {
-    style.setProperty(key, String(value));
-  } else {
-    (style as unknown as Record<string, unknown>)[key] = String(value);
-  }
+  renderer.setStyle(
+    element,
+    key,
+    value === null || value === undefined || value === false
+      ? null
+      : String(value),
+  );
 }
 
 function applyStyles(
-  renderer: CraftDomAdapter,
-  element: Element,
+  renderer: Renderer,
+  element: NativeElement,
   previous: unknown,
   next: unknown,
   context: RenderContext,
@@ -2083,15 +2183,6 @@ function applyStyles(
   }
 }
 
-/** Is the dialog open modally? `:modal` is missing from some DOM implementations. */
-function isModalDialog(dialog: HTMLDialogElement): boolean {
-  try {
-    return dialog.matches(':modal');
-  } catch {
-    return dialog.open;
-  }
-}
-
 const NO_ATTRIBUTES: ReadonlyMap<string, unknown> = new Map();
 
 function flattenAttributes(
@@ -2120,8 +2211,8 @@ function flattenAttributes(
 }
 
 function applyAttribute(
-  renderer: CraftDomAdapter,
-  element: Element,
+  renderer: Renderer,
+  element: NativeElement,
   key: string,
   value: unknown,
   context: RenderContext,
@@ -2279,14 +2370,14 @@ function attributeNames(key: string): {
 class AttributeBinding {
   readonly source: unknown;
   readonly effectRef: EffectRef;
-  private readonly element: Element;
+  private readonly element: NativeElement;
   private readonly key: string;
   private readonly context: RenderContext;
   private initialized = false;
   private previous: unknown = undefined;
 
   constructor(
-    element: Element,
+    element: NativeElement,
     key: string,
     source: unknown,
     context: RenderContext,
@@ -2329,13 +2420,13 @@ class ElementRenderedNode implements RenderedNode {
   private localName: string | undefined;
   private dialogCleanup: (() => void) | undefined;
 
-  private readonly node: Element;
+  private readonly node: NativeElement;
   private readonly replayTarget: ɵCraftReplayTargetRecord;
   private tag: string;
   private context: RenderContext;
 
   constructor(
-    node: Element,
+    node: NativeElement,
     tag: string,
     context: RenderContext,
     initial: ElementNodeBase<any, any, any, any, any, any, any, any>,
@@ -2344,7 +2435,7 @@ class ElementRenderedNode implements RenderedNode {
     this.tag = tag;
     this.context = context;
     this.replayTarget = ɵlinkCraftReplayTarget(
-      node,
+      domView(node),
       context.identity,
       context.replayTargetStable !== false,
       context.replayTargets,
@@ -2564,7 +2655,7 @@ class ElementRenderedNode implements RenderedNode {
             const interaction: CraftDomEvent = {
               event,
               eventName,
-              element: this.node,
+              element: domView(this.node),
               elementTag: this.tag,
               elementName: this.localName,
               componentName: this.context.componentName,
@@ -2621,15 +2712,10 @@ class ElementRenderedNode implements RenderedNode {
       this.localName = nextNode.localName;
     }
 
-    const contentNames = directCraftContentNames(nextNode.children);
-    const located = this.node as Element & {
-      [CRAFT_LOCATOR_CONTENT_NAMES]?: readonly string[];
-    };
-    if (contentNames.length > 0) {
-      located[CRAFT_LOCATOR_CONTENT_NAMES] = contentNames;
-    } else if (located[CRAFT_LOCATOR_CONTENT_NAMES] !== undefined) {
-      delete located[CRAFT_LOCATOR_CONTENT_NAMES];
-    }
+    setCraftLocatorContentNames(
+      this.node,
+      directCraftContentNames(nextNode.children),
+    );
 
     this.props = next;
   }
@@ -2704,12 +2790,12 @@ class ElementRenderedNode implements RenderedNode {
     nextNode: ElementNodeBase<any, any, any, any, any, any, any, any>,
   ): void {
     if (this.tag !== 'dialog') return;
-    const dialog = this.node as HTMLDialogElement;
+    const dialog = this.node;
     const renderer = this.context.renderer;
-    if (!dialog.getAttribute('role')) {
+    if (!renderer.attributeOf(dialog, 'role')) {
       renderer.setAttribute(dialog, 'role', 'dialog');
     }
-    if (!dialog.getAttribute('aria-modal')) {
+    if (!renderer.attributeOf(dialog, 'aria-modal')) {
       renderer.setAttribute(dialog, 'aria-modal', 'true');
     }
     const labelledBy = nextNode.props['labelledBy'];
@@ -2721,18 +2807,18 @@ class ElementRenderedNode implements RenderedNode {
     }
     const onClose = nextNode.props['onClose'];
     this.dialogCleanup?.();
-    const cancel = renderer.listen(dialog, 'cancel', (event: Event) => {
+    // `onClose` is bound like any `on*` prop, to the `close` event, so it runs
+    // once per closing and through the DOM event hooks. Escape fires `cancel`
+    // first: close the dialog, whose `close` event calls it. A host that
+    // cannot close a dialog calls it from `cancel` instead.
+    this.dialogCleanup = renderer.listen(dialog, 'cancel', (event: Event) => {
       event.preventDefault();
-      if (typeof onClose === 'function') onClose(event);
-      if (typeof dialog.close === 'function') dialog.close();
+      const host = renderer.dialog;
+      if (host?.isOpen(dialog)) host.close(dialog);
+      // Still open: this host could not close it, so no `close` will follow.
+      const closed = host !== undefined && !host.isOpen(dialog);
+      if (!closed && typeof onClose === 'function') onClose(event);
     });
-    const close = renderer.listen(dialog, 'close', (event: Event) => {
-      if (typeof onClose === 'function') onClose(event);
-    });
-    this.dialogCleanup = () => {
-      cancel();
-      close();
-    };
   }
 
   /**
@@ -2746,23 +2832,16 @@ class ElementRenderedNode implements RenderedNode {
     nextNode: ElementNodeBase<any, any, any, any, any, any, any, any>,
   ): void {
     if (this.tag !== 'dialog') return;
-    const dialog = this.node as HTMLDialogElement;
+    const host = this.context.renderer.dialog;
+    if (!host) return;
+    const dialog = this.node;
     const open = nextNode.props['open'];
-    if (open && typeof dialog.showModal === 'function') {
-      // `open` is also written as an attribute by the property pass, which opens
-      // a dialog *non-modally*: it sits in the flow instead of the top layer and
-      // `showModal()` below would never run, because `dialog.open` is already
-      // true. Close that first, then open it for real.
-      if (!isModalDialog(dialog)) {
-        if (dialog.open) dialog.removeAttribute('open');
-        dialog.showModal();
-      }
-    } else if (
-      open === false &&
-      typeof dialog.close === 'function' &&
-      dialog.open
-    ) {
-      dialog.close();
+    if (open) {
+      // `open` is also written by the property pass, which opens a dialog
+      // *non-modally*; the host's `showModal` reopens it in the top layer.
+      if (!host.isModal(dialog)) host.showModal(dialog);
+    } else if (open === false && host.isOpen(dialog)) {
+      host.close(dialog);
     }
   }
 
@@ -2834,17 +2913,16 @@ class FragmentRenderedNode implements RenderedNode {
    * rather than the parent captured at construction time.
    */
   private get liveParent(): NativeParent {
-    return (
-      (this.start ?? this.children[0]?.firstNode())?.parentNode ?? this.parent
-    );
+    const first = this.start ?? this.children[0]?.firstNode();
+    return (first ? this.context.renderer.parentOf(first) : null) ?? this.parent;
   }
 
   private readonly parent: NativeParent;
   // A fragment is bounded by two comments — except a single-root one (see
   // `createSingleRootFragment`), which has none while its content is one
   // element: that element is the whole range.
-  private start: Comment | undefined;
-  private end: Comment | undefined;
+  private start: NativeAnchor | undefined;
+  private end: NativeAnchor | undefined;
   private context: RenderContext;
   // Of a single-root fragment: the label its boundaries will carry and where
   // its first content goes.
@@ -2853,8 +2931,8 @@ class FragmentRenderedNode implements RenderedNode {
 
   constructor(
     parent: NativeParent,
-    start: Comment | undefined,
-    end: Comment | undefined,
+    start: NativeAnchor | undefined,
+    end: NativeAnchor | undefined,
     context: RenderContext,
     initialChildren: CraftNodeChildren,
     singleRoot?: { readonly label: string; readonly before: NativeNode | null },
@@ -2889,13 +2967,14 @@ class FragmentRenderedNode implements RenderedNode {
    * The two boundaries, created around the current content the first time
    * the fragment needs them: its content is no longer one element.
    */
-  private bounded(): { readonly start: Comment; readonly end: Comment } {
+  private bounded(): { readonly start: NativeAnchor; readonly end: NativeAnchor } {
     if (this.start !== undefined && this.end !== undefined) {
       return { start: this.start, end: this.end };
     }
     const content = this.children[0];
     const first = content?.firstNode();
-    const parent = first?.parentNode ?? this.parent;
+    const parent =
+      (first ? this.context.renderer.parentOf(first) : null) ?? this.parent;
     const label = this.label ?? 'craft-fragment';
     const start = mountComment(
       parent,
@@ -2906,7 +2985,9 @@ class FragmentRenderedNode implements RenderedNode {
     const end = mountComment(
       parent,
       `${label}:end`,
-      content ? content.lastNode().nextSibling : this.pendingBefore,
+      content
+        ? this.context.renderer.nextOf(content.lastNode())
+        : this.pendingBefore,
       this.context,
     );
     this.pendingBefore = null;
@@ -2998,7 +3079,7 @@ class FragmentRenderedNode implements RenderedNode {
     while (current) {
       nodes.push(current);
       if (current === last) break;
-      current = current.nextSibling;
+      current = this.context.renderer.nextOf(current);
     }
     for (const node of nodes)
       insertBefore(this.context.renderer, parent, node, null);
@@ -3013,7 +3094,7 @@ class FragmentRenderedNode implements RenderedNode {
       if (current === last) {
         break;
       }
-      current = current.nextSibling;
+      current = this.context.renderer.nextOf(current);
     }
     nodes.forEach((node) =>
       insertBefore(this.context.renderer, this.liveParent, node, before),
@@ -3148,12 +3229,12 @@ class ProjectionRenderedNode implements RenderedNode {
 
 class PortalRenderedNode implements RenderedNode {
   readonly kind = 'portal';
-  private readonly anchor: Comment;
+  private readonly anchor: NativeAnchor;
   private readonly descriptor;
   private readonly effectRef: EffectRef;
   private readonly context: RenderContext;
   private view: FragmentRenderedNode | undefined;
-  private target: Element | undefined;
+  private target: NativeElement | undefined;
 
   constructor(
     node: PortalNode,
@@ -3170,16 +3251,21 @@ class PortalRenderedNode implements RenderedNode {
     try {
       this.effectRef = createRenderEffect(this.context, 'portal', () => {
         const current = this.descriptor();
-        const target =
+        const renderer = this.context.renderer;
+        const candidate =
           current.target === 'body'
-            ? parent.ownerDocument?.body
+            ? renderer.bodyOf?.(parent)
             : typeof current.target === 'function'
               ? executeTemplateCallback(current.target, [], this.context)
               : current.target;
-        if (
-          !isElementNode(target) ||
-          target.ownerDocument !== parent.ownerDocument
-        ) {
+        const target =
+          typeof candidate === 'object' &&
+          candidate !== null &&
+          renderer.isElement(candidate as NativeNode) &&
+          renderer.sameDocument?.(candidate as NativeNode, parent) !== false
+            ? (candidate as NativeElement)
+            : undefined;
+        if (!target) {
           throw new TypeError(
             'portalNode requires a target element in the declaring document.',
           );
@@ -3192,7 +3278,7 @@ class PortalRenderedNode implements RenderedNode {
             [],
             'craft-portal-content',
           );
-          if (this.view.firstNode().parentNode !== target)
+          if (this.context.renderer.parentOf(this.view.firstNode()) !== target)
             this.view.moveToParent(target);
         } else if (target !== this.target) {
           this.view.moveToParent(target);
@@ -3238,7 +3324,7 @@ class PortalRenderedNode implements RenderedNode {
     while (current) {
       nodes.push(current);
       if (current === end) break;
-      current = current.nextSibling;
+      current = this.context.renderer.nextOf(current);
     }
     try {
       view.destroy();
@@ -3411,8 +3497,8 @@ class ForRenderedNode implements RenderedNode {
 
   private node: ForNode<unknown, unknown>;
   private readonly parent: NativeParent;
-  private readonly start: Comment;
-  private readonly end: Comment;
+  private readonly start: NativeAnchor;
+  private readonly end: NativeAnchor;
   private readonly context: RenderContext;
   private scheduler: ForScheduler & { destroy?(): void };
   private ownsScheduler = false;
@@ -3426,8 +3512,8 @@ class ForRenderedNode implements RenderedNode {
   constructor(
     node: ForNode<unknown, unknown>,
     parent: NativeParent,
-    start: Comment,
-    end: Comment,
+    start: NativeAnchor,
+    end: NativeAnchor,
     context: RenderContext,
   ) {
     this.node = node;
@@ -3627,7 +3713,9 @@ class ForRenderedNode implements RenderedNode {
           [],
           `craft-for:${String(entry.key)}`,
         );
-      } else if (entry.view.lastNode().nextSibling !== before) {
+      } else if (
+        this.context.renderer.nextOf(entry.view.lastNode()) !== before
+      ) {
         entry.view.moveBefore(before);
       }
       before = entry.view.firstNode();
@@ -3986,17 +4074,17 @@ class MatchRenderedNode implements RenderedNode {
  * boundary holds them detached — the markers keep a parent to insert into.
  */
 function detachRange(
-  renderer: CraftDomAdapter,
+  renderer: Renderer,
   first: NativeNode,
   last: NativeNode,
-): DocumentFragment {
+): NativeHolder {
   const holder = renderer.createFragment();
   let current: NativeNode | null = first;
   const nodes: NativeNode[] = [];
   while (current) {
     nodes.push(current);
     if (current === last) break;
-    current = current.nextSibling;
+    current = renderer.nextOf(current);
   }
   nodes.forEach((node) => {
     removeNode(renderer, node);
@@ -4007,14 +4095,17 @@ function detachRange(
 
 /** Re-inserts a detached range before `anchor`, in whatever parent it now has. */
 function reattachRange(
-  renderer: CraftDomAdapter,
-  holder: DocumentFragment,
+  renderer: Renderer,
+  holder: NativeHolder,
   anchor: NativeNode,
   fallbackParent: NativeParent,
 ): void {
-  const parent = anchor.parentNode ?? fallbackParent;
-  while (holder.firstChild) {
-    const node = holder.firstChild;
+  const parent = renderer.parentOf(anchor) ?? fallbackParent;
+  for (
+    let node = renderer.firstChildOf(holder);
+    node !== null;
+    node = renderer.firstChildOf(holder)
+  ) {
     removeNode(renderer, node);
     insertBefore(renderer, parent, node, anchor);
   }
@@ -4025,14 +4116,14 @@ const ANONYMOUS_EXCEPTION_REPORTER: object = {};
 
 class CatchRenderedNode implements RenderedNode {
   readonly kind = 'catch';
-  private readonly start: Comment;
-  private readonly end: Comment;
+  private readonly start: NativeAnchor;
+  private readonly end: NativeAnchor;
   private readonly sourceView: FragmentRenderedNode;
   private readonly fallbackView: FragmentRenderedNode;
   private handling = false;
   private fallbackVisible = false;
   private fallbackPosition: CatchPosition;
-  private detached: DocumentFragment | undefined;
+  private detached: NativeHolder | undefined;
   /** Reporters still failing. The fallback stays up until this empties. */
   private readonly failing = new Set<object>();
 
@@ -4243,7 +4334,7 @@ class CatchRenderedNode implements RenderedNode {
 
 type RegisteredFieldExceptionSource = {
   readonly source: CraftFieldExceptionSource;
-  readonly element?: Element;
+  readonly element?: NativeElement;
   readonly messageIds: Map<string, string>;
 };
 
@@ -4255,7 +4346,7 @@ type FieldExceptionAccessibilityState = {
 };
 
 const fieldExceptionAccessibility = new WeakMap<
-  Element,
+  NativeElement,
   FieldExceptionAccessibilityState
 >();
 
@@ -4394,8 +4485,8 @@ function hasLiveRegion(children: CraftNodeChildren): boolean {
 class PendingRenderedNode implements RenderedNode {
   readonly kind = 'pending';
   private readonly boundaryId = nextPendingBoundaryId++;
-  private readonly start: Comment;
-  private readonly end: Comment;
+  private readonly start: NativeAnchor;
+  private readonly end: NativeAnchor;
   private readonly sourceView: FragmentRenderedNode;
   private readonly fallbackView: FragmentRenderedNode;
   private readonly position: PendingPosition;
@@ -4414,7 +4505,7 @@ class PendingRenderedNode implements RenderedNode {
       }>
     | undefined;
   private pendingOperationSequence = 0;
-  private detached: DocumentFragment | undefined;
+  private detached: NativeHolder | undefined;
   /** Depth of an in-flight render into the source range. */
   private rendering = 0;
   /** A fallback render asked for while the source range was mid-render. */
@@ -4812,12 +4903,12 @@ class PendingRenderedNode implements RenderedNode {
     this.renderFallback();
   }
 
-  private focused: Element | undefined;
+  private focused: NativeElement | undefined;
 
   private detachSource(): void {
     if (this.detached) return;
-    const documentRef = this.parent.ownerDocument;
-    const active = documentRef?.activeElement ?? null;
+    const active =
+      this.context.renderer.activeElementOf?.(this.parent) ?? null;
     if (active && this.sourceContains(active)) {
       this.focused = active;
     }
@@ -4828,14 +4919,14 @@ class PendingRenderedNode implements RenderedNode {
     );
   }
 
-  private sourceContains(node: Node): boolean {
-    let current: Node | null = this.sourceView.firstNode();
+  private sourceContains(node: NativeNode): boolean {
+    let current: NativeNode | null = this.sourceView.firstNode();
     const end = this.sourceView.lastNode();
     while (current) {
       if (current === node) return true;
-      if (isElementNode(current) && current.contains(node)) return true;
+      if (containsNode(this.context.renderer, current, node)) return true;
       if (current === end) break;
-      current = current.nextSibling;
+      current = this.context.renderer.nextOf(current);
     }
     return false;
   }
@@ -4849,13 +4940,7 @@ class PendingRenderedNode implements RenderedNode {
       this.position === 'before' ? this.end : this.fallbackView.firstNode();
     reattachRange(this.context.renderer, this.detached, anchor, this.parent);
     this.detached = undefined;
-    if (
-      this.focused &&
-      'focus' in this.focused &&
-      typeof (this.focused as HTMLElement).focus === 'function'
-    ) {
-      (this.focused as HTMLElement).focus();
-    }
+    if (this.focused) this.context.renderer.focus?.(this.focused);
     this.focused = undefined;
   }
 }
@@ -4921,19 +5006,20 @@ class FieldErrorRenderedNode implements RenderedNode {
   private boundaryContext(): RenderContext {
     return childContext(this.context, {
       fieldExceptionBoundary: {
-        register: (source, element) => this.register(source, element),
+        register: (source, element) =>
+          this.register(source, hostNode(element)),
       },
     });
   }
 
   private register(
     source: CraftFieldExceptionSource,
-    element?: Element,
+    element?: NativeElement,
   ): () => void {
     const rawSource = ɵunwrapFieldExceptionSource(source);
     const unregisterParent = this.context.fieldExceptionBoundary?.register(
       rawSource,
-      element,
+      domView(element),
     );
     const registered: RegisteredFieldExceptionSource = {
       source: rawSource,
@@ -4958,8 +5044,11 @@ class FieldErrorRenderedNode implements RenderedNode {
       if (!left.element) return 1;
       if (!right.element) return -1;
       if (left.element === right.element) return 0;
-      const relation = left.element.compareDocumentPosition(right.element);
-      return relation & 4 /* Node.DOCUMENT_POSITION_FOLLOWING */ ? -1 : 1;
+      return compareTreeOrder(
+        this.context.renderer,
+        left.element,
+        right.element,
+      );
     });
     const seen = new Set<CraftFieldExceptionSource>();
     return ordered.filter(({ source }) => {
@@ -5071,13 +5160,19 @@ class FieldErrorRenderedNode implements RenderedNode {
   }
 
   private accessibilityState(
-    element: Element,
+    element: NativeElement,
   ): FieldExceptionAccessibilityState {
     const existing = fieldExceptionAccessibility.get(element);
     if (existing) return existing;
     const created: FieldExceptionAccessibilityState = {
-      originalAriaInvalid: element.getAttribute('aria-invalid'),
-      originalAriaDescribedBy: element.getAttribute('aria-describedby'),
+      originalAriaInvalid: this.context.renderer.attributeOf(
+        element,
+        'aria-invalid',
+      ),
+      originalAriaDescribedBy: this.context.renderer.attributeOf(
+        element,
+        'aria-describedby',
+      ),
       registrations: new Set(),
       messagesByBoundary: new Map(),
     };
@@ -5085,7 +5180,7 @@ class FieldErrorRenderedNode implements RenderedNode {
     return created;
   }
 
-  private reconcileAccessibility(element: Element): void {
+  private reconcileAccessibility(element: NativeElement): void {
     const state = this.accessibilityState(element);
     const renderer = this.context.renderer;
     const messageIds = [...state.messagesByBoundary.values()].flat();
@@ -5206,7 +5301,7 @@ function componentHostProviders(definition: {
 /** What differs between two injectors of the same component definition. */
 type ComponentScope = {
   readonly identity: CraftRenderIdentity;
-  readonly element: Element | null;
+  readonly element: NativeElement | null;
 };
 
 const componentScope = (injector: Injector): ComponentScope =>
@@ -5439,7 +5534,7 @@ class ComponentRenderedNode implements RenderedNode {
     parent: NativeParent,
     before: NativeNode | null,
     context: RenderContext,
-    hostTarget?: Element,
+    hostTarget?: NativeElement,
     templateContext?: { readonly value: unknown },
     additionalProviders: readonly CraftServiceProvider[] = [],
     declarationContext?: RenderContext,
@@ -5464,7 +5559,10 @@ class ComponentRenderedNode implements RenderedNode {
       ? new HostPropertyBindings(hostTarget, context)
       : undefined;
     const componentElement =
-      hostTarget ?? (isElementNode(parent) ? parent : parent.parentElement);
+      hostTarget ??
+      (context.renderer.isElement(parent)
+        ? parent
+        : (context.renderer.parentOf(parent) as NativeElement | null));
     // The runtime accepts any parent injector even
     // though the public helper narrows the type to EnvironmentInjector. Keep
     // the immediate parent here: unwrapping it through
@@ -5707,10 +5805,10 @@ class ComponentRenderedNode implements RenderedNode {
   private refreshComposedComponent(
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     args: readonly unknown[],
-    componentElement: Element | null,
+    componentElement: NativeElement | null,
     parentInjector: EnvironmentInjector,
     additionalProviders: readonly CraftServiceProvider[],
-    hostTarget: Element | undefined,
+    hostTarget: NativeElement | undefined,
     context: RenderContext,
     componentRenderContext: RenderContext,
     onCleanup: (cleanup: () => void) => void,
@@ -5936,7 +6034,7 @@ class ComponentRenderedNode implements RenderedNode {
     renderInjector: EnvironmentInjector,
     renderContext: RenderContext,
     context: RenderContext,
-    hostTarget: Element | undefined,
+    hostTarget: NativeElement | undefined,
   ): void {
     this.componentExceptionEffect = untracked(() =>
       runInInjectionContext(renderInjector, () =>
@@ -6059,7 +6157,7 @@ class ComponentRenderedNode implements RenderedNode {
     renderInjector: EnvironmentInjector,
     renderContext: RenderContext,
     context: RenderContext,
-    hostTarget: Element | undefined,
+    hostTarget: NativeElement | undefined,
   ): void {
     if (this.componentFallbackVisible) return;
     try {
@@ -6150,7 +6248,7 @@ class ComponentRenderedNode implements RenderedNode {
     environmentInjector: EnvironmentInjector,
     renderContext: RenderContext,
     context: RenderContext,
-    hostTarget: Element | undefined,
+    hostTarget: NativeElement | undefined,
     preserveSource = false,
   ): void {
     const blockHandler =
@@ -6300,11 +6398,17 @@ class ComponentRenderedNode implements RenderedNode {
   }
 
   locator(
-    host: Element,
+    host: NativeElement,
     tag: string,
     criteria: RuntimeLocatorCriteria,
-  ): Element | undefined {
-    return findCraftTemplateLocator(host, this.latestTemplate, tag, criteria);
+  ): NativeElement | undefined {
+    return findCraftTemplateLocator(
+      this.context.renderer,
+      host,
+      this.latestTemplate,
+      tag,
+      criteria,
+    );
   }
 
   destroy(detached?: boolean): void {
@@ -6392,7 +6496,7 @@ class DeferRenderedNode implements RenderedNode {
     );
     const triggerElement = this.firstElementInView();
     const replayTarget = triggerElement
-      ? ɵcaptureCraftReplayTarget(triggerElement)
+      ? ɵcaptureCraftReplayTarget(domView(triggerElement))
       : undefined;
     const registration = ɵregisterCraftDeferReplayTarget(
       replayTarget
@@ -6473,18 +6577,11 @@ class DeferRenderedNode implements RenderedNode {
     }
 
     if (this.node.trigger === 'idle') {
-      const windowRef = this.parent.ownerDocument?.defaultView;
-      const idleWindow = windowRef as
-        | (Window & {
-            requestIdleCallback?: (callback: () => void) => number;
-            cancelIdleCallback?: (handle: number) => void;
-          })
-        | undefined;
-      if (idleWindow?.requestIdleCallback) {
-        const handle = idleWindow.requestIdleCallback(() =>
-          this.startLoad('idle'),
-        );
-        this.triggerCleanup = () => idleWindow.cancelIdleCallback?.(handle);
+      const cancelIdle = this.context.renderer.whenIdle?.(this.parent, () =>
+        this.startLoad('idle'),
+      );
+      if (cancelIdle) {
+        this.triggerCleanup = cancelIdle;
       } else {
         this.triggerTimer = ɵinjectCraftTemporalRuntime().schedule(
           () => this.startLoad('idle'),
@@ -6499,25 +6596,21 @@ class DeferRenderedNode implements RenderedNode {
       return;
     }
 
-    if (
-      this.node.trigger === 'viewport' &&
-      typeof IntersectionObserver !== 'undefined'
-    ) {
+    if (this.node.trigger === 'viewport') {
       const target = this.firstElementInView();
-      if (target) {
-        const observer = new IntersectionObserver((entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            observer.disconnect();
-            this.startLoad('viewport');
-          }
-        });
-        observer.observe(target);
-        this.triggerCleanup = () => observer.disconnect();
+      const cancelVisible = target
+        ? this.context.renderer.whenVisible?.(target, () =>
+            this.startLoad('viewport'),
+          )
+        : undefined;
+      if (cancelVisible) {
+        this.triggerCleanup = cancelVisible;
         return;
       }
     }
 
     if (this.node.trigger === 'interaction') {
+      const renderer = this.context.renderer;
       const target = this.firstElementInView() ?? this.parent;
       const start = (event?: Event) => {
         if (event && event.type === 'keydown') {
@@ -6525,14 +6618,15 @@ class DeferRenderedNode implements RenderedNode {
           if (key !== 'Enter' && key !== ' ') return;
           event.preventDefault();
         }
-        if (event && isElementNode(target)) {
-          const tag = target.tagName.toLowerCase();
-          const localName = target.getAttribute('data-craft-name') ?? undefined;
+        if (event && renderer.isElement(target)) {
+          const tag = renderer.tagOf(target);
+          const localName =
+            renderer.attributeOf(target, 'data-craft-name') ?? undefined;
           const hooks = ɵinjectCraftDomEventHooks(this.context.injector);
           const interaction: CraftDomEvent = {
             event,
             eventName: event.type,
-            element: target,
+            element: domView(target),
             elementTag: tag,
             elementName: localName,
             componentName: this.context.componentName,
@@ -6552,8 +6646,8 @@ class DeferRenderedNode implements RenderedNode {
         }
         this.startLoad('interaction');
       };
-      if (isElementNode(target)) {
-        const tag = target.tagName.toLowerCase();
+      if (renderer.isElement(target)) {
+        const tag = renderer.tagOf(target);
         const interactive =
           tag === 'button' ||
           tag === 'a' ||
@@ -6561,10 +6655,10 @@ class DeferRenderedNode implements RenderedNode {
           tag === 'select' ||
           tag === 'textarea';
         if (!interactive) {
-          if (!target.hasAttribute('tabindex')) {
+          if (renderer.attributeOf(target, 'tabindex') === null) {
             this.context.renderer.setAttribute(target, 'tabindex', '0');
           }
-          if (!target.getAttribute('role')) {
+          if (!renderer.attributeOf(target, 'role')) {
             this.context.renderer.setAttribute(target, 'role', 'button');
           }
         }
@@ -6589,13 +6683,14 @@ class DeferRenderedNode implements RenderedNode {
     this.triggerCleanup = () => this.triggerTimer?.cancel();
   }
 
-  private firstElementInView(): Element | undefined {
-    let current = this.view.firstNode().nextSibling;
+  private firstElementInView(): NativeElement | undefined {
+    const renderer = this.context.renderer;
+    let current = renderer.nextOf(this.view.firstNode());
     while (current && current !== this.view.lastNode()) {
-      if (current.nodeType === 1) {
-        return current as Element;
+      if (renderer.isElement(current)) {
+        return current;
       }
-      current = current.nextSibling;
+      current = renderer.nextOf(current);
     }
     return undefined;
   }
@@ -7013,10 +7108,10 @@ class HostPropertyBindings {
     { readonly source: unknown; readonly effectRef: EffectRef }
   >();
 
-  private readonly host: Element;
+  private readonly host: NativeElement;
   private readonly context: RenderContext;
 
-  constructor(host: Element, context: RenderContext) {
+  constructor(host: NativeElement, context: RenderContext) {
     this.host = host;
     this.context = context;
   }
@@ -7180,7 +7275,8 @@ export interface MountedCraftTemplate<Context> {
 }
 
 export type InterpretedRenderOptions = Readonly<{
-  renderer: CraftDomAdapter;
+  /** The host to render on: the DOM adapter, the string DOM, the test host… */
+  renderer: CraftHost<any>;
   mode?: 'create' | 'hydrate';
   identity?: CraftRenderIdentity;
   hydration?: HydrationCursor;
@@ -7195,7 +7291,9 @@ export function mountInterpretedComponent<Props extends object>(
   props: Props,
 ): MountedCraftComponent<Props> {
   const craftInjector = injector;
-  const renderer = createBrowserDomAdapter(host.ownerDocument);
+  const renderer = asRenderer(
+    ɵinjectCraftHost(injector) ?? createBrowserDomAdapter(host.ownerDocument),
+  );
   return mountInterpretedComponentWithOptions(
     component,
     host,
@@ -7221,10 +7319,10 @@ export function mountInterpretedComponentWithOptions<Props extends object>(
     instance = new ComponentRenderedNode(
       component as unknown as CraftComponent<object>,
       props,
-      host,
+      hostNode(host),
       null,
       rootRenderContext({
-        renderer: options.renderer,
+        renderer: asRenderer(options.renderer),
         injector: craftInjector,
         mode: options.mode ?? 'create',
         identity,
@@ -7232,7 +7330,7 @@ export function mountInterpretedComponentWithOptions<Props extends object>(
         emitHydrationKeys: options.emitHydrationKeys,
         ssr: options.ssr,
       }),
-      host,
+      hostNode(host),
     );
   } catch (error) {
     if (isCraftGenShortCircuit(error)) {
@@ -7263,13 +7361,15 @@ export function mountInterpretedComponentTemplate<Context>(
   additionalProviders: readonly CraftServiceProvider[] = [],
 ): MountedCraftTemplate<Context> {
   const craftInjector = injector;
-  const renderer = createBrowserDomAdapter(host.ownerDocument);
+  const renderer = asRenderer(
+    ɵinjectCraftHost(injector) ?? createBrowserDomAdapter(host.ownerDocument),
+  );
   let instance: ComponentRenderedNode;
   try {
     instance = new ComponentRenderedNode(
       component as CraftComponent<object>,
       {},
-      host,
+      hostNode(host),
       null,
       rootRenderContext({
         renderer,
@@ -7280,7 +7380,7 @@ export function mountInterpretedComponentTemplate<Context>(
           0,
         ]),
       }),
-      host,
+      hostNode(host),
       { value: context },
       additionalProviders,
     );
@@ -7296,7 +7396,7 @@ export function mountInterpretedComponentTemplate<Context>(
       instance.updateContext(nextContext);
     },
     locator(tag, criteria) {
-      return instance.locator(host, tag, criteria);
+      return domView(instance.locator(hostNode(host), tag, criteria));
     },
     destroy() {
       ɵdestroyCraftOwner(this, [
