@@ -636,6 +636,8 @@ export function releaseAffectedTestArguments(base) {
     '--head=HEAD',
     '--exclude=docs',
     '--skipSync',
+    // One suite at a time, like the preflight: parallel suites time out on a busy machine.
+    '--parallel=1',
   ];
 }
 

@@ -71,7 +71,6 @@ type _ExposesPaginationAndUsersQuery = Expect<
     ListLogic extends {
       pagination: unknown;
       usersQuery: unknown;
-      updatePageSize: (event: Event) => unknown;
     }
       ? true
       : false,
@@ -176,21 +175,15 @@ function createTemplateContext(users: User[]) {
       'isCurrentPageResolved',
     ),
   };
-  const updatePageSizeFromEvent = vi.fn((event: Event) => {
-    updatePageSize(Number((event.target as HTMLSelectElement).value));
-  });
-
   return {
     context: {
       pagination,
       usersQuery,
-      updatePageSize: updatePageSizeFromEvent,
     },
     pagination,
     previousPage,
     nextPage,
     updatePageSize,
-    updatePageSizeFromEvent,
   };
 }
 
@@ -248,9 +241,8 @@ describe('primitive list with pagination template', () => {
       select!.dispatchEvent(new Event('change', { bubbles: true }));
 
       await vi.waitFor(() =>
-        expect(result.updatePageSizeFromEvent).toHaveBeenCalledTimes(1),
+        expect(result.updatePageSize).toHaveBeenCalledWith(8),
       );
-      expect(result.updatePageSize).toHaveBeenCalledWith(8);
     } finally {
       template.destroy();
     }

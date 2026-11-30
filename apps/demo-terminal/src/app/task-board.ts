@@ -23,27 +23,21 @@ export const TaskBoard = craftComponent(
           height: 5,
           color: 'cyan',
           title: function* () {
-            return `Tasks · ${yield* Tasks.progress()}`;
+            return `Tasks · ${yield* Tasks.board.progress()}`;
           },
-          // The state is read when the key arrives, not when the board was
-          // drawn: two keys in one chunk (↓ then ⏎) come before any redraw.
+          // One gesture, one action: the board works out what the key means.
           keydown: function* (event) {
-            const last = (yield* Tasks.tasks()).length - 1;
-            if (event.key === 'ArrowDown') yield* Tasks.selected.down(last);
-            else if (event.key === 'ArrowUp') yield* Tasks.selected.up();
-            else if (event.key === 'Enter') {
-              yield* Tasks.tasks.toggle(yield* Tasks.selected());
-            }
+            yield* Tasks.board.press(event.key);
           },
         },
         [
-          forNode(Tasks.lines, { track: (line) => line.index }, (line) =>
+          forNode(Tasks.board.lines, { track: (line) => line.index }, (line) =>
             text(
               {
                 // A click on a line selects it. In a generator handler the
                 // action is run with `yield*`, not returned.
                 click: function* () {
-                  yield* Tasks.selected.select((yield* line()).index);
+                  yield* Tasks.board.select((yield* line()).index);
                 },
                 inverse: function* () {
                   return (yield* line()).selected;

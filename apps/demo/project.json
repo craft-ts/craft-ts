@@ -109,7 +109,7 @@
     "architecture": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx vitest run --config vitest.architecture.config.ts",
+        "command": "NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --config vitest.architecture.config.ts",
         "cwd": "apps/demo"
       },
       "inputs": [

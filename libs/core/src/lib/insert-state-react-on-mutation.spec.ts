@@ -106,16 +106,18 @@ describe('insertStateReactOnMutation', () => {
         mutation(
           'save',
           {
-            defaultValue: 'default',
+            defaultValue: { text: 'default' },
             method: (value: string) => value,
             loader: async ({ params }) => {
               if (params === 'fail') return craftException({ _tag: 'REFUSED' });
               if (params === 'slow')
                 await new Promise((resolve) => setTimeout(resolve, 100));
-              return params;
+              return { text: params };
             },
           },
-          ({ set }) => ({ replace: (value: string) => set(value) }),
+          ({ set }) => ({
+            replace: (value: string) => set({ text: value }),
+          }),
         ),
       );
       const saved = craftUse(
@@ -125,7 +127,7 @@ describe('insertStateReactOnMutation', () => {
           insertStateReactOnMutation(save, {
             update: ({ mutationValue, stateValue }) => [
               ...stateValue,
-              mutationValue,
+              mutationValue.text,
             ],
           }),
         ),

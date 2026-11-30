@@ -107,7 +107,9 @@ export const BypassesView = craftComponent(
                   return (yield* entry()).pressed;
                 },
                 *click() {
-                  (yield* BypassRuleFilter()).chooseRule((yield* entry()).rule);
+                  yield* (yield* BypassRuleFilter()).bypassRule.choose(
+                    (yield* entry()).rule,
+                  );
                 },
               },
               function* () {

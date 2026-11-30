@@ -8,6 +8,16 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/examples/primitives/debounced-web-search/debounced-web-search.ts"
     },
     {
+      "id": "async-process:effectCounterView.delayedReset#success",
+      "kind": "async-process",
+      "file": "apps/demo/src/app/examples/effect-ui/counter.ts"
+    },
+    {
+      "id": "async-process:effectFilePreviewView.preview#success",
+      "kind": "async-process",
+      "file": "apps/demo/src/app/examples/effect-ui/file-preview.ts"
+    },
+    {
       "id": "command:exceptionsView.userQuery#success",
       "kind": "command",
       "file": "apps/demo/src/app/examples/primitives/exceptions/exceptions.ts"
@@ -26,6 +36,21 @@ export const behaviorCatalog = {
       "id": "guard:demo:guard-demo.canActivate",
       "kind": "guard",
       "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
+      "id": "guard:effectUi:auth/dashboard.canActivate",
+      "kind": "guard",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "guard:effectUi:auth/login.canActivate",
+      "kind": "guard",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "guard:effectUi:auth/settings.canActivate",
+      "kind": "guard",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
     },
     {
       "id": "guard:slowPage:.canActivate",
@@ -108,6 +133,16 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/examples/primitives/control-room/control-room-text-rating.ts"
     },
     {
+      "id": "method:counterView.resetAfterDelay",
+      "kind": "method",
+      "file": "apps/demo/src/app/examples/primitives/counter/counter.ts"
+    },
+    {
+      "id": "method:counterView.toggleAutoCount",
+      "kind": "method",
+      "file": "apps/demo/src/app/examples/primitives/counter/counter.ts"
+    },
+    {
       "id": "method:exceptionQueryParamsView.navigate",
       "kind": "method",
       "file": "apps/demo/src/app/examples/primitives/exceptions/exception-query-params.ts"
@@ -121,16 +156,6 @@ export const behaviorCatalog = {
       "id": "method:globalQueryView.navigatePrevious",
       "kind": "method",
       "file": "apps/demo/src/app/examples/primitives/query/query.ts"
-    },
-    {
-      "id": "method:granularMutationView.updatePageSize",
-      "kind": "method",
-      "file": "apps/demo/src/app/examples/primitives/granular-mutation/granular-mutation.ts"
-    },
-    {
-      "id": "method:listWithPaginationView.updatePageSize",
-      "kind": "method",
-      "file": "apps/demo/src/app/examples/primitives/list-with-pagination/list-with-pagination.ts"
     },
     {
       "id": "method:mutationDemoView.goTo",
@@ -148,16 +173,6 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/my-route-load-error-screen.ts"
     },
     {
-      "id": "method:pendingNodeDemoView.reload",
-      "kind": "method",
-      "file": "apps/demo/src/app/examples/component/pending-node-demo.ts"
-    },
-    {
-      "id": "method:pixelArtView.paintCell",
-      "kind": "method",
-      "file": "apps/demo/src/app/examples/primitives/pixel-art/pixel-art.ts"
-    },
-    {
       "id": "method:playgroundView.add",
       "kind": "method",
       "file": "apps/demo/src/app/examples/playground/playground.ts"
@@ -169,11 +184,6 @@ export const behaviorCatalog = {
     },
     {
       "id": "method:replayMethodsView.emitReplaySource",
-      "kind": "method",
-      "file": "apps/demo/src/app/examples/primitives/replay-methods/replay-methods.ts"
-    },
-    {
-      "id": "method:replayMethodsView.recordCellAction",
       "kind": "method",
       "file": "apps/demo/src/app/examples/primitives/replay-methods/replay-methods.ts"
     },
@@ -206,6 +216,11 @@ export const behaviorCatalog = {
       "id": "mutation:Playground.toggleTodo#success",
       "kind": "mutation",
       "file": "apps/demo/src/app/examples/playground/playground.ts"
+    },
+    {
+      "id": "mutation:effectAuthSession.signIn#success",
+      "kind": "mutation",
+      "file": "apps/demo/src/app/examples/effect-ui/auth-session.ts"
     },
     {
       "id": "mutation:fullDemoView.addTodo#success",
@@ -264,6 +279,11 @@ export const behaviorCatalog = {
     },
     {
       "id": "route:demo:control-room",
+      "kind": "route",
+      "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
+      "id": "route:demo:counter",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
     },
@@ -446,6 +466,86 @@ export const behaviorCatalog = {
       "id": "route:demo:temporal-stream-replay",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
+      "id": "route:effectUi:",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:auth",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:auth/dashboard",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:auth/login",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:auth/settings",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:canvas-art",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:cart",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:composition",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:counter",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:counters",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:file-preview",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:people",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:people/:personId",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:posts",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:snake",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
+    },
+    {
+      "id": "route:effectUi:uploads",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
     },
     {
       "id": "route:lazyLayout:users/:userId",

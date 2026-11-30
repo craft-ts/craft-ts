@@ -20,7 +20,6 @@ import {
   craftUnique,
   insertPaginationPlaceholderData,
   insertQueryPipe,
-  craftMethod,
   query,
   queryParams,
   craftComputed,
@@ -85,13 +84,6 @@ export const { ListWithPaginationView, provideListWithPaginationView } =
         ),
       );
 
-      yield* craftMethod(
-        'updatePageSize',
-        function* (event: Event) {
-          const value = eventValue(event);
-          yield* pagination.updatePageSize(Number(value));
-        },
-      );
     },
   );
 
@@ -155,7 +147,11 @@ const ListWithPagination = craftComponent(
               value: function* () {
                 return String((yield* ListWithPaginationView.pagination()).pageSize);
               },
-              change: ListWithPaginationView.updatePageSize,
+              change: function* (event: Event) {
+                yield* ListWithPaginationView.pagination.updatePageSize(
+                  Number(eventValue(event)),
+                );
+              },
             },
             [2, 4, 8, 16].map((size) =>
               option(

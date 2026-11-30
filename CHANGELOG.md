@@ -1,3 +1,29 @@
+## 0.12.0 (2026-11-30)
+
+### 🚀 Features
+
+- combine declarative Craft examples and migration guidance ([3760730cb](https://github.com/craft-ts/craft-ts/commit/3760730cb))
+- **component:** swappable render hosts, a text host and a terminal app ([21f0490f0](https://github.com/craft-ts/craft-ts/commit/21f0490f0))
+- **demo:** add an Effect UI section rewritten the Craft way ([b49083536](https://github.com/craft-ts/craft-ts/commit/b49083536))
+- **demo:** add effect-ui-direct, the Effect UI examples written declaratively ([ab3f2e874](https://github.com/craft-ts/craft-ts/commit/ab3f2e874))
+- **dev-tools:** add the declarative ESLint preset ([71aa477ec](https://github.com/craft-ts/craft-ts/commit/71aa477ec))
+
+### 🩹 Fixes
+
+- clear the 0.12.0 release gates ([3dba10963](https://github.com/craft-ts/craft-ts/commit/3dba10963))
+- **component:** address the review of the render hosts ([4f9ee7462](https://github.com/craft-ts/craft-ts/commit/4f9ee7462))
+- **core:** give asyncProcess insertions cancelLoading and reload ([c259d029e](https://github.com/craft-ts/craft-ts/commit/c259d029e))
+- **core:** execute on$ stream callbacks in their declaring injector ([85689777b](https://github.com/craft-ts/craft-ts/commit/85689777b))
+- **deps:** sync package-lock.json with the 0.11.5 manifests ([bb61e43e8](https://github.com/craft-ts/craft-ts/commit/bb61e43e8))
+- **release:** run the affected test suites one at a time ([3aa4fe283](https://github.com/craft-ts/craft-ts/commit/3aa4fe283))
+- **tools:** give the demo contrast analysis an 8 GB heap ([577057872](https://github.com/craft-ts/craft-ts/commit/577057872))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Claude Sonnet 5.5
+- Romain
+
 ## 0.11.5 (2026-11-26)
 
 ### 🚀 Features

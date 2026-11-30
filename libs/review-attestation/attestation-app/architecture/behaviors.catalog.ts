@@ -8,19 +8,9 @@ export const behaviorCatalog = {
       "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
     },
     {
-      "id": "method:BypassRuleFilter.chooseRule",
-      "kind": "method",
-      "file": "libs/review-attestation/attestation-app/src/bypass-rule-filter.service.ts"
-    },
-    {
       "id": "method:CloseReview.closeReviewSession",
       "kind": "method",
       "file": "libs/review-attestation/attestation-app/src/close-review.service.ts"
-    },
-    {
-      "id": "method:RetirementReasonChoice.chooseRetirementReason",
-      "kind": "method",
-      "file": "libs/review-attestation/attestation-app/src/retirement-reason.service.ts"
     },
     {
       "id": "method:ReviewAppModel.acceptTemplateSelection",
@@ -39,11 +29,6 @@ export const behaviorCatalog = {
     },
     {
       "id": "method:ReviewAppModel.chooseDevtoolView",
-      "kind": "method",
-      "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
-    },
-    {
-      "id": "method:ReviewAppModel.clearTemplateSelection",
       "kind": "method",
       "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
     },
@@ -168,11 +153,6 @@ export const behaviorCatalog = {
       "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
     },
     {
-      "id": "method:ReviewAppModel.requestTemplateReject",
-      "kind": "method",
-      "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
-    },
-    {
       "id": "method:ReviewAppModel.retire",
       "kind": "method",
       "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
@@ -218,17 +198,7 @@ export const behaviorCatalog = {
       "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
     },
     {
-      "id": "method:ReviewAppModel.toggleTemplateCard",
-      "kind": "method",
-      "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
-    },
-    {
       "id": "method:ReviewAppModel.trackSelection",
-      "kind": "method",
-      "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
-    },
-    {
-      "id": "method:ReviewAppModel.writeTemplateGroupNote",
       "kind": "method",
       "file": "libs/review-attestation/attestation-app/src/review-app.model.ts"
     },
