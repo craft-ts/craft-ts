@@ -4,10 +4,11 @@ import { dirname, resolve } from 'node:path';
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-function run(command, args) {
+function run(command, args, env = process.env) {
   const result = spawnSync(command, args, {
     cwd: workspaceRoot,
     encoding: 'utf8',
+    env,
     maxBuffer: 32 * 1024 * 1024,
   });
   if (result.error) throw result.error;
@@ -34,7 +35,13 @@ const check = run('npx', [
   'apps/demo/tsconfig.graph.json',
   '--allow-indeterminate',
   '--json',
-]);
+], {
+  ...process.env,
+  // The demo style graph needs about 4 GB of heap, the default limit.
+  NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=8192']
+    .filter(Boolean)
+    .join(' '),
+});
 
 let report;
 try {
