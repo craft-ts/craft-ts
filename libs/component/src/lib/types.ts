@@ -78,7 +78,6 @@ declare const TEMPLATE_METHOD_USE: unique symbol;
 declare const COMPONENT_TEMPLATE_NAME: unique symbol;
 declare const COMPONENT_INITIALIZATION_EXCEPTIONS: unique symbol;
 declare const COMPONENT_FIELD_EXCEPTIONS: unique symbol;
-declare const COMPONENT_PROJECTION_CONTRACT: unique symbol;
 declare const COMPONENT_OPERATOR_PROVIDERS: unique symbol;
 declare const COMPONENT_OPERATOR_CODES: unique symbol;
 export const CONTENT_OUTPUT = Symbol('craft-content-output');
@@ -89,7 +88,6 @@ export const CONTENT_RENDERABLE = Symbol('craft-content-renderable');
 export const CONTENT_DECLARATION_CONTEXT = Symbol.for(
   'craft-content-declaration-context',
 );
-export const PROJECTION_CONTRACT = Symbol('craft-projection-contract');
 export const CRAFT_TEMPLATE = Symbol('craft-template');
 
 /** Type-only carrier for exceptions raised while evaluating a component input. */
@@ -213,7 +211,7 @@ type ProjectTemplateValueWithoutComponentDeps<
   readonly [CONTENT_RENDERABLE]: true;
 }
   ? Value
-  : Value extends ProjectionUnit<any>
+  : Value extends { readonly kind: 'component' }
     ? Value
     : Value extends { readonly __craftDeepYieldable: true }
       ? ProjectTemplateDeepYieldableValue<Value, ContextMethod>
@@ -599,22 +597,20 @@ export function isCraftDirective(value: unknown): value is CraftDirective {
 
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 
-type IsInputContextValue<Value> = Value extends object
-  ? typeof INPUT_BRAND extends keyof Value
-    ? true
-    : false
-  : false;
+type IsInputContextValue<Value> = [NonNullable<Value>] extends [never]
+  ? false
+  : [NonNullable<Value>] extends [object]
+    ? typeof INPUT_BRAND extends keyof NonNullable<Value>
+      ? true
+      : false
+    : false;
 
 type InputValueOfContextValue<Value> =
-  IsInputContextValue<Value> extends true
-    ? Value extends Yieldable<[], infer Result>
-      ? Result
-      : never
-    : never;
+  NonNullable<Value> extends Yieldable<[], infer Result> ? Result : never;
 
 type IsContentContextValue<Value> = [NonNullable<Value>] extends [never]
   ? false
-  : NonNullable<Value> extends RenderableContent
+  : NonNullable<Value> extends RenderableContent | readonly KeyedComponentNode[]
     ? true
     : false;
 
@@ -650,11 +646,6 @@ export interface ComponentMeta<
   Providers extends readonly ComponentProvider[] = readonly ComponentProvider[],
 > {
   readonly providers?: Providers;
-  /**
-   * The contract this component answers once a host projects it into a slot.
-   * Type-only: `projection<Contract>()` carries the contract, nothing else.
-   */
-  readonly projection?: ProjectionMarker<any>;
   /**
    * Closes the tree for context requirements: from here up, nobody will answer.
    *
@@ -1118,13 +1109,13 @@ type IsAnyComponentFactoryInput<Value> = 0 extends 1 & Value ? true : false;
 type IsComponentFactoryInput<Value> =
   IsAnyComponentFactoryInput<Value> extends true
     ? false
-    : [Value] extends [Yieldable<[], any>]
+    : [Value] extends [Yieldable<[], any> | undefined]
       ? true
       : [Value] extends [Output<(...args: any[]) => unknown>]
         ? true
         : [Value] extends [RenderableContent | undefined]
           ? true
-          : [Value] extends [readonly ProjectionUnit<any, any>[]]
+          : [Value] extends [readonly KeyedComponentNode[]]
             ? true
             : false;
 
@@ -1134,18 +1125,9 @@ type InvalidComponentFactoryInputKeys<Value extends object> = {
     : Key;
 }[keyof Value];
 
-type HasProjectedComponentFactoryInput<Value extends object> = {
-  [Key in keyof Value]-?: [Value[Key]] extends [
-    RenderableContent | undefined | readonly ProjectionUnit<any, any>[],
-  ]
-    ? Key
-    : never;
-}[keyof Value];
-
 type InvalidComponentFactoryInput<
   Value,
   Path extends string,
-  IsProjectionFactory extends boolean,
 > = 0 extends 1 & Value
   ? never
   : IsComponentFactoryInput<Value> extends true
@@ -1153,37 +1135,27 @@ type InvalidComponentFactoryInput<
     : Value extends object
       ? [InvalidComponentFactoryInputKeys<Value>] extends [never]
         ? never
-        : IsProjectionFactory extends true
-          ? never
-          : [HasProjectedComponentFactoryInput<Value>] extends [never]
-            ? {
-                readonly ERROR_component_factory_inputs_must_be_Input_or_Output: `${Path}.${Extract<InvalidComponentFactoryInputKeys<Value>, string>}`;
-              }
-            : never
+        : {
+            readonly ERROR_component_factory_inputs_must_be_Input_or_Output: `${Path}.${Extract<InvalidComponentFactoryInputKeys<Value>, string>}`;
+          }
       : {
           readonly ERROR_component_factory_inputs_must_be_Input_or_Output: Path;
         };
 
-type InvalidComponentFactoryInputs<
-  Factory extends ComponentFactory,
-  Meta = unknown,
-> =
+type InvalidComponentFactoryInputs<Factory extends ComponentFactory> =
   Parameters<Factory> extends infer Parameters extends readonly unknown[]
     ? {
         [Index in keyof Parameters]: InvalidComponentFactoryInput<
           Parameters[Index],
-          `component input ${Extract<Index, string>}`,
-          [ProjectionContractOfMeta<Meta>] extends [never] ? false : true
+          `component input ${Extract<Index, string>}`
         >;
       }[Extract<keyof Parameters, `${number}`>]
     : never;
 
-export type ValidComponentFactoryInputs<
-  Factory extends ComponentFactory,
-  Meta = unknown,
-> = [InvalidComponentFactoryInputs<Factory, Meta>] extends [never]
-  ? unknown
-  : InvalidComponentFactoryInputs<Factory, Meta>;
+export type ValidComponentFactoryInputs<Factory extends ComponentFactory> =
+  [InvalidComponentFactoryInputs<Factory>] extends [never]
+    ? unknown
+    : InvalidComponentFactoryInputs<Factory>;
 
 /**
  * A component declares its inputs as one object parameter.
@@ -1213,65 +1185,14 @@ type ContentRequirementsFromContext<Context> = Simplify<{
 type ContentRequirementsOfFactory<Factory extends ComponentFactory> =
   ContentRequirementsFromContext<TemplateInput<Factory>>;
 
-type ProjectionOutputOf<Component> = Component extends {
-  readonly [COMPONENT_PROJECTION_CONTRACT]: infer Output;
-}
-  ? Output
-  : never;
-
-export type ProjectionContractOf<Component> =
-  ProjectionOutputOf<Component> extends {
-    readonly contract: infer Contract;
-  }
-    ? Contract
-    : never;
-
-/** Type-only declaration of the contract a component exposes to its host slot. */
-export type ProjectionMarker<Contract> = {
-  readonly [PROJECTION_CONTRACT]?: Contract;
-};
-
-/** Declares the contract a component answers when it is projected into a slot. */
-export function projection<Contract>(): ProjectionMarker<Contract> {
-  return {};
-}
-
-export type ProjectionContractOfMeta<Meta> = Meta extends {
-  readonly projection: ProjectionMarker<infer Contract>;
-}
-  ? Contract
-  : never;
-
-// A projected component is keyed by its call site (`key` prop), so the key
-// type is only known there — the declaration accepts any of them.
-type ProjectionKeyOf<Component> =
-  ProjectionOutputOf<Component> extends {
-    readonly key: infer Key extends PropertyKey;
-  }
-    ? Key
-    : PropertyKey;
-
-export type ProjectionUnit<
-  Contract = unknown,
-  Key extends PropertyKey = PropertyKey,
-> = ComponentNode<any, any> & {
-  readonly key: Key;
-  readonly [PROJECTION_CONTRACT]?: Contract;
-};
-
-export type ProjectionSlot<Contract> = readonly ProjectionUnit<Contract>[];
-
-export type ProjectionOf<Component> = [
-  ProjectionContractOf<Component>,
-] extends [never]
-  ? never
-  : ProjectionUnit<ProjectionContractOf<Component>, ProjectionKeyOf<Component>>;
+/** A component invocation carrying an explicit identity for keyed collections. */
+export type KeyedComponentNode<Key extends PropertyKey = PropertyKey> =
+  ComponentNode<any, any> & { readonly key: Key };
 
 type ComponentCallNode<
   CallProps extends object,
   ComponentDeps extends object,
   Component extends CraftComponent<any, ComponentDeps>,
-  Meta,
   InputProps extends object = {},
   Channels extends CraftChannels = EmptyChannels,
 > =
@@ -1286,17 +1207,12 @@ type ComponentCallNode<
         InputExceptions,
         never,
         never,
-        Channels
-      > &
-        ([ProjectionContractOfMeta<Meta>] extends [never]
-          ? unknown
-          : ProjectionUnit<
-              ProjectionContractOfMeta<Meta>,
-              CallProps extends { readonly key: infer Key extends PropertyKey }
-                ? Key
-                : PropertyKey
-            >)
-    : never;
+                 Channels
+       > &
+         (CallProps extends { readonly key: infer Key extends PropertyKey }
+           ? { readonly key: Key }
+           : unknown)
+     : never;
 
 type MissingProviderMap<Dependencies> = Dependencies extends {
   missingProvider: infer Missing extends object;
@@ -1470,10 +1386,9 @@ export interface CraftComponent<
       InitializationExceptions,
       ContentRequirements,
       FieldExceptions
-    >,
-    Meta,
-    Props,
-    ComponentTemplateChannels<Template>
+         >,
+     Props,
+     ComponentTemplateChannels<Template>
   >;
   readonly [CRAFT_COMPONENT]: ComponentDefinition & {
     readonly name: Name;
@@ -1481,11 +1396,6 @@ export interface CraftComponent<
   };
   readonly [COMPONENT_INITIALIZATION_EXCEPTIONS]: InitializationExceptions;
   readonly [COMPONENT_FIELD_EXCEPTIONS]: FieldExceptions;
-  readonly [COMPONENT_PROJECTION_CONTRACT]: [
-    ProjectionContractOfMeta<Meta>,
-  ] extends [never]
-    ? never
-    : { readonly contract: ProjectionContractOfMeta<Meta> };
   readonly pipe: {
     <Directive extends CraftDirective>(
       directiveFactory: (

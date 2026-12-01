@@ -165,10 +165,10 @@ export function craftComponent<
   Template extends ComponentFactory,
 >(
   name: Name,
-  meta: Meta & { readonly host?: never },
+  meta: Meta & { readonly host?: never; readonly projection?: never },
   template: Template &
     ValidDirectComponentTemplate<Template> &
-    ValidComponentFactoryInputs<Template, Meta> &
+    ValidComponentFactoryInputs<Template> &
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
     ValidHeadingNeed<NoInfer<Template>> &

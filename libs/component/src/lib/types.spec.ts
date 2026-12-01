@@ -33,7 +33,6 @@ import { loadCraftComponent } from './bridge';
 import { overrideService } from '@craft-ts/core';
 import { craftComponent } from './component';
 import { withComponentProviders } from './composition';
-import { projection } from './types';
 import { craftDirective } from './directive';
 import { deferNode } from './defer-node';
 import { ifNode } from './if-node';
@@ -102,8 +101,7 @@ import type {
   Input,
   InputValue,
   Output,
-  ProjectionContractOf,
-  ProjectionOf,
+  KeyedComponentNode,
   PropsOf,
   RequiredContent,
 } from './types';
@@ -285,11 +283,7 @@ it('does not expose ordinary context callbacks as component outputs', () => {
   }>();
 });
 
-it('extracts projection contracts and propagates projected dependencies', () => {
-  type ActionContract = {
-    readonly kind: 'action';
-    readonly trigger: () => void;
-  };
+it('infers projected keys and propagates projected dependencies', () => {
   const { BadgeService, provideBadgeService } = craftService(
     { name: 'BadgeService', providedIn: 'toProvide' },
     function* () {
@@ -312,43 +306,22 @@ it('extracts projection contracts and propagates projected dependencies', () => 
       return p(service.label);
     },
   );
-  const { TypedActionView, provideTypedActionView } = craftService(
-    { name: 'typedActionView', providedIn: 'toProvide' },
-    function* (input: {
-      readonly $provided: { readonly key: string; readonly trigger: () => void };
-    }) {
-      yield* craftExpose('key', input.$provided.key);
-      yield* craftExpose('contract', {
-        kind: 'action',
-        trigger: input.$provided.trigger,
-      } satisfies ActionContract);
-    },
+  const toolbar = craftComponent('typedToolbar', {}, (inputs: {
+    readonly actions: readonly KeyedComponentNode[];
+  }) => forNode(inputs.actions, { track: (action) => action.key }, (action) => renderContent(action)));
+  const keyedBadge = badge({ key: 'save' as const });
+  expectTypeOf(keyedBadge.key).toEqualTypeOf<'save'>();
+  const keyedParent = craftComponent('keyedParent', {}, () =>
+    toolbar({ actions: [keyedBadge] }),
   );
-
-  const action = craftComponent(
-    'typedAction',
-    {
-      projection: projection<ActionContract>(),
-    },
-    function* (input: { readonly key: string; readonly trigger: () => void }) {
-      const { contract } = yield* TypedActionView();
-      return button({ click: contract.trigger }, 'action');
-    },
-  ).pipe(
-    withComponentProviders(({ key, trigger }) => [
-      provideTypedActionView({ key, trigger }),
-    ]),
-  );
-  type _Contract = Expect<
-    Expect<
-      ProjectionContractOf<typeof action> extends ActionContract ? true : false
-    >
-  >;
-  const projectedAction: ProjectionOf<typeof action> = action({
-    key: 'save',
-    trigger: () => undefined,
-  });
-  expectTypeOf(projectedAction).toMatchTypeOf<ProjectionOf<typeof action>>();
+  type _KeyedDependency = Expect<Equal<
+    keyof ComponentDepsOf<typeof keyedParent>['missingProvider'],
+    'BadgeService'
+  >>;
+  if (false) {
+    // @ts-expect-error a collection must supply an explicit key for every entry.
+    toolbar({ actions: [badge()] });
+  }
 
   const card = craftComponent(
     'typedCard',

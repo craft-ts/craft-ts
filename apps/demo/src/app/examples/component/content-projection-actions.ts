@@ -5,8 +5,7 @@ import {
   span,
   type ContentSlot,
   type Input,
-  type ProjectionContractOf,
-  type ProjectionSlot,
+  type Output,
 } from '@craft-ts/component';
 import { projectionDemo } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -22,10 +21,8 @@ export const toolbarAction = craftComponent(
   'toolbarAction',
   {},
   (input: {
-    readonly key: string;
     readonly content: ContentSlot;
-    readonly trigger: () => void;
-    readonly disabled?: () => boolean;
+    readonly trigger: Output<() => void>;
   }) =>
     button(
       'action',
@@ -33,15 +30,8 @@ export const toolbarAction = craftComponent(
         class: buttonUi.root,
         'data-variant': 'primary',
         type: 'button',
-        disabled: input.disabled?.(),
         click: input.trigger,
       },
       renderContent(input.content),
     ),
 );
-
-type ToolbarActionContractFromComponent = ProjectionContractOf<
-  typeof toolbarAction
->;
-export type ToolbarActionSlot =
-  ProjectionSlot<ToolbarActionContractFromComponent>;

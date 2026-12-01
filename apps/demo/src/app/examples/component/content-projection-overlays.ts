@@ -8,21 +8,17 @@ import {
   renderContent,
   section,
   type ContentSlot,
-  type ProjectionOf,
+  type KeyedComponentNode,
 } from '@craft-ts/component';
-import { toolbarAction } from './content-projection-actions';
-import type { ToolbarActionSlot } from './content-projection-actions';
 import { projectionDemo } from './component-demos.style';
 
 export const toolbar = craftComponent(
   'toolbar',
   {},
-  (input: { readonly actions: ToolbarActionSlot }) =>
+  (input: { readonly actions: readonly KeyedComponentNode[] }) =>
     div(
       { class: projectionDemo.toolbar, role: 'toolbar' },
-      forNode(input.actions, { track: (action) => action.key }, (action) =>
-        renderContent(action),
-      ),
+      forNode(input.actions, { track: (action) => action.key }, renderContent),
     ),
 );
 
@@ -31,7 +27,7 @@ export const dialog = craftComponent(
   {},
   (input: {
     readonly body?: ContentSlot;
-    readonly actions: readonly ProjectionOf<typeof toolbarAction>[];
+    readonly actions: readonly KeyedComponentNode[];
   }) =>
     section({ class: projectionDemo.dialog, role: 'dialog' }, [
       renderContent(
@@ -39,9 +35,7 @@ export const dialog = craftComponent(
       ),
       footer(
         { class: projectionDemo.toolbar },
-        forNode(input.actions, { track: (action) => action.key }, (action) =>
-          renderContent(action),
-        ),
+        forNode(input.actions, { track: (action) => action.key }, renderContent),
       ),
     ]),
 );

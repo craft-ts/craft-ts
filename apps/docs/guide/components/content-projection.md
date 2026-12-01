@@ -1,8 +1,8 @@
 # Content projection
 
 Projection is a **rendering context, not a category of component**. The same
-`craftComponent` can be rendered directly or supplied into a compatible logical
-slot — its definition doesn't change either way.
+`craftComponent` can be rendered directly or passed to a slot — its definition
+doesn't change either way.
 
 **Use it when** a component composes content it doesn't own: a card with a
 caller-supplied body, a toolbar filled with actions, a dialog with its buttons.
@@ -14,8 +14,8 @@ Both forms go through one primitive:
 renderContent(value);
 ```
 
-It accepts either deferred DOM content (`RenderableContent`) or a component unit
-exposing a logical contract. There is **no runtime registry** like
+It accepts deferred DOM content (`RenderableContent`) or an existing component
+invocation. There is **no runtime registry** like
 `contentChildren`, and no special projection component.
 
 ## The common case — free DOM content
@@ -99,36 +99,15 @@ const body = content(() => [
 Card({ body });
 ```
 
-The constraint creates no wrapper and adds no runtime validation. DOM contracts
-and logical contracts are independent:
-
-```text
-RequiredContent<Requirement>  → the shape of the DOM supplied
-ProjectionOf<Component>       → the logical capabilities of a component
-```
-
-## Logical projection by contract
-
-A component becomes projectable when it declares the contract it answers in its
-meta, with `projection<Contract>()`.
-
-<<< @/tests/snippets/guide/components/content-projection/toolbaraction.spec.ts#toolbaraction
-
-
-`ProjectionContractOf<Component>` extracts that contract.
-`ProjectionOf<Component>` adds the stable key the renderer expects. For generic
-consumers, `ProjectionSlot<Contract>` directly describes a collection of
-compatible units.
-
-The marker is **type-only**: `projection<Contract>()` carries a contract and
-nothing else. Projection therefore depends on neither the component's name nor
-a runtime registry — the host reads the contract from the type.
+The constraint creates no wrapper and adds no runtime validation.
 
 ## Explicit collections, order and stable keys
 
-The consuming component receives a typed collection explicitly. Each unit must
-supply a **stable key**, which `forNode` uses to reuse, move or remove the right
-projection.
+Use ordinary component invocations in a keyed collection. Each entry supplies a
+**stable key**, which `forNode` uses to reuse, move or remove that entry. No
+projection declaration is needed on the rendered component.
+
+<<< @/tests/snippets/guide/components/content-projection/toolbaraction.spec.ts#toolbaraction
 
 ```ts
 import {
@@ -136,22 +115,16 @@ import {
   div,
   forNode,
   renderContent,
-  type ProjectionOf,
+  type KeyedComponentNode,
 } from '@craft-ts/component';
 
 const Toolbar = craftComponent(
   'Toolbar',
   {},
-  ({
-    actions,
-  }: {
-    readonly actions: readonly ProjectionOf<typeof ToolbarAction>[];
-  }) =>
+  (input: { readonly actions: readonly KeyedComponentNode[] }) =>
     div(
       { role: 'toolbar' },
-      forNode(actions, { track: (action) => action.key }, (action) =>
-        renderContent(action),
-      ),
+      forNode(input.actions, { track: (action) => action.key }, renderContent),
     ),
 );
 
@@ -205,36 +178,11 @@ its own classes.
 **Forgetting the stable key.** Without it the renderer cannot tell one projected
 unit from another across updates, and reuse breaks.
 
-**Expecting a plain component to satisfy a contract slot.** It stays perfectly
-usable as a direct child, but the slot rejects it:
+A component invocation without a `key` can still render directly, but is not a
+`KeyedComponentNode` and cannot be passed to a keyed collection.
 
-```ts
-const PlainCard = craftComponent(
-  'PlainCard',
-  {},
-  () => 'Card with no contract',
-);
-
-Toolbar({
-  actions: [
-    // @ts-expect-error PlainCard does not expose ToolbarActionContract.
-    PlainCard({}),
-  ],
-});
-```
-
-An incomplete contract is rejected where it is declared:
-
-```ts
-const invalidContract = {
-  kind: 'toolbar-action',
-  // @ts-expect-error trigger and disabled are required.
-} satisfies ToolbarActionContract;
-```
-
-::: details Combining optional content and contractual actions — a dialog
-A component can mix optional DOM content with several logical slots in one
-explicit collection:
+::: details Combining optional content and keyed actions — a dialog
+A component can mix optional DOM content and an explicit keyed collection:
 
 ```ts
 const Dialog = craftComponent(
@@ -245,14 +193,12 @@ const Dialog = craftComponent(
     actions,
   }: {
     readonly body?: ContentSlot;
-    readonly actions: readonly ProjectionOf<typeof ToolbarAction>[];
+    readonly actions: readonly KeyedComponentNode[];
   }) =>
     section({ role: 'dialog' }, [
       body ? renderContent(body) : [],
       footer(
-        forNode(actions, { track: (action) => action.key }, (action) =>
-          renderContent(action),
-        ),
+                 forNode(actions, { track: (action) => action.key }, renderContent),
       ),
     ]),
 );
@@ -281,44 +227,18 @@ Projection preserves the lexical context **and the injector** of wherever the
 unit or the content was declared.
 :::
 
-::: details Conditions, reactivity and cleanup
-Projections are ordinary Craft nodes, so they can sit inside conditions and
-templates while keeping their identity by key within a collection. Here `visible`
-is a callable reactive value supplied by the caller:
-
-```ts
-const OptionalToolbar = craftComponent(
-  'OptionalToolbar',
-  {},
-  ({
-    visible,
-    actions,
-  }: {
-    readonly visible: () => boolean;
-    readonly actions: readonly ProjectionOf<typeof ToolbarAction>[];
-  }) =>
-    visible()
-      ? forNode(actions, { track: (action) => action.key }, (action) =>
-          renderContent(action),
-        )
-      : [],
-);
-```
-
-On update the renderer adds, removes and moves projections by key. On teardown
-the projected content, its effects and its styles are cleaned up with the rest
-of the tree.
-:::
+On update `forNode` adds, removes and moves entries by key. Pass `renderContent`
+by reference to reuse the item renderer rather than creating a new callback on
+each render. On teardown projected content and its effects are cleaned up with
+the rest of the tree.
 
 ## API summary
 
-- `content(renderer, options?)` — create deferred DOM content
+- `content(renderer)` — create deferred DOM content
 - `renderContent(value)` and `renderContent(slotName, value)` — render it
 - `RenderableContent`, `ContentSlot` — free-form slots
 - `RequiredContent<Requirement>` — static DOM contracts
-- `ProjectionContractOf<Component>` — extract a logical contract
-- `ProjectionOf<Component>`, `ProjectionSlot<Contract>` — type projectable
-  collections
+- `KeyedComponentNode` — an ordinary component invocation with an explicit key
 
 The older fragment and slot primitives are no longer part of the public API.
 

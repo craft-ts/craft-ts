@@ -147,17 +147,13 @@ export type {
   ContentSelectorCondition,
   RequiredContent,
   RenderableContent,
-  ProjectionContractOf,
-  ProjectionOf,
-  ProjectionSlot,
-  ProjectionUnit,
+  KeyedComponentNode,
   CraftTemplate,
   ContentDependencies,
   PropsFromFactory,
   CraftInputExceptionsCarrier,
   ComponentInputExceptionsOf,
 } from './lib/types';
-export { projection } from './lib/types';
 export type {
   TemplateRenderAvailableActionWhen,
   TemplateRendersNamedElementWhen,

@@ -72,7 +72,7 @@ import { ifNode } from '../if-node';
 import { content, renderContent } from '../project';
 import { craftTemplate, renderTemplate } from '../template';
 import { renderCraftComponent } from '../testing';
-import type { ContentSlot, Input, InputValue, Output } from '../types';
+import type { ContentSlot, Input, InputValue, KeyedComponentNode, Output } from '../types';
 import { mountInterpretedComponent } from './interpreter';
 
 const renderCraftComponentForSpec = renderCraftComponent as unknown as (
@@ -1039,8 +1039,9 @@ describe('functional component interpreter', () => {
     }
   });
 
-  it('renders contract components through the same renderContent primitive', async () => {
+  it('renders and reorders ordinary keyed components through renderContent', async () => {
     const trigger = vi.fn();
+    const reversed = signal(false);
     type ActionContract = {
       readonly kind: 'toolbar-action';
       readonly trigger: () => void;
@@ -1051,12 +1052,10 @@ describe('functional component interpreter', () => {
         { name: 'runtimeToolbarActionView', providedIn: 'toProvide' },
         function* (input: {
           readonly $provided: {
-            readonly key: string;
             readonly content: ContentSlot;
             readonly trigger: () => void;
           };
         }) {
-          yield* craftExpose('key', input.$provided.key);
           yield* craftExpose('contract', {
             kind: 'toolbar-action',
             trigger: input.$provided.trigger,
@@ -1070,30 +1069,28 @@ describe('functional component interpreter', () => {
       'runtimeToolbarAction',
       {},
       function* (input: {
-        readonly key: string;
         readonly content: ContentSlot;
-        readonly trigger: () => void;
+        readonly trigger: Output<() => void>;
       }) {
         const { contract, content: label } = yield* RuntimeToolbarActionView();
         return button({ click: contract.trigger }, renderContent(label));
       },
     ).pipe(
-      withComponentProviders(({ key, content, trigger }) => [
-        provideRuntimeToolbarActionView({ key, content, trigger }),
+      withComponentProviders(({ content, trigger }) => [
+        provideRuntimeToolbarActionView({ content, trigger }),
       ]),
     );
+    const renderAction = (item: InputValue<KeyedComponentNode>) => renderContent(item);
     const toolbar = craftComponent(
       'runtimeToolbar',
       {},
       function* (input: {
-        readonly actions: readonly ReturnType<typeof action>[];
+        readonly actions: readonly KeyedComponentNode[];
       }) {
         const { actions } = input;
         return div(
           { role: 'toolbar' },
-          forNode(actions, { track: (item) => item.key }, (item) =>
-            renderContent(item),
-          ),
+          forNode(actions, { track: (item) => item.key }, renderAction),
         );
       },
     );
@@ -1105,20 +1102,14 @@ describe('functional component interpreter', () => {
         },
       );
 
+    const save = action({ key: 'save', content: () => span('Save'), trigger });
+    const close = action({ key: 'close', content: () => span('Close'), trigger });
     const root = craftComponent(
       'runtimeToolbarRoot',
       { providers: [provideRuntimeToolbarRootView()] },
       function* () {
         yield* RuntimeToolbarRootView();
-        return toolbar({
-          actions: [
-            action({
-              key: 'save',
-              content: () => span('Save'),
-              trigger,
-            }),
-          ],
-        });
+        return toolbar({ actions: reversed() ? [close, save] : [save, close] });
       },
     );
     const {
@@ -1127,9 +1118,16 @@ describe('functional component interpreter', () => {
       destroy,
     } = await renderCraftComponent(root);
 
-    expect(element.querySelector('[role="toolbar"]')?.textContent).toBe('Save');
-    (element.querySelector('button') as HTMLButtonElement).click();
+    expect(element.querySelector('[role="toolbar"]')?.textContent).toBe('SaveClose');
+    const [saveButton, closeButton] = element.querySelectorAll('button');
+    saveButton.click();
     expect(trigger).toHaveBeenCalledTimes(1);
+    reversed.set(true);
+    await flush();
+    expect(element.querySelector('[role="toolbar"]')?.textContent).toBe('CloseSave');
+    const [first, second] = element.querySelectorAll('button');
+    expect(first).toBe(closeButton);
+    expect(second).toBe(saveButton);
     destroy();
   });
 
