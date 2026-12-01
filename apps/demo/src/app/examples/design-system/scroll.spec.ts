@@ -1,16 +1,9 @@
-/**
- * The level-3 witness, checked where it can be checked cheaply.
- *
- * The half that matters most is not here: it is that removing
- * `provides(scrollPort.block)` from `shell.main` makes `npx tsc -p
- * apps/demo/tsconfig.app.json` fail, before the app ever starts. That was run,
- * and the message it produced is quoted below so a reader can judge it without
- * reproducing the failure.
- */
-import { describe, expect, it } from 'vitest';
+import { assertContextSatisfied, div } from '@craft-ts/component';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { visualMatrix } from '@craft-ts/style-testing';
 import { registeredClasses } from '@craft-ts/style';
 import { backToTop, shell } from './scroll.style.ts';
+import { BackToTop } from './scroll';
 
 const classOf = (key: string) =>
   registeredClasses().find((registered) => registered.key === key);
@@ -59,21 +52,20 @@ describe('the layout answers, and the answer is inseparable from its CSS', () =>
   });
 });
 
-describe('what the compiler says when the answer is missing', () => {
-  it('names the requirement, where to declare it, and why not elsewhere', () => {
-    // Verbatim from `tsc` with `provides(scrollPort.block)` removed:
-    //
-    //   ERROR_unmet_context_requirement: "'scrollPort.block' is required by
-    //   this subtree and nothing above it provides one. declare it on the
-    //   layout component that owns the scrollable area. An overflow on the
-    //   direct parent would create a second scroll port, and the sticky
-    //   element would stick to the wrong container."
-    //
-    // The three parts the plan asks for are there: what is missing, where to
-    // put it, and what the obvious wrong fix would do.
-    const explain = classOf('appShell-main');
-    expect(explain).toBeDefined();
-  });
+it('asserts the scroll port is provided inside the subtree without wrapping it', () => {
+  const region = div({ class: shell.main }, [BackToTop()]);
+  const checked = assertContextSatisfied(region);
+  expect(checked).toBe(region);
+  expectTypeOf(checked).toEqualTypeOf(region);
+
+  if (false) {
+    // @ts-expect-error ERROR_unmet_context_requirement: missing scrollPort.block.
+    assertContextSatisfied(div([BackToTop()]));
+    div({ class: shell.main }, [
+      // @ts-expect-error A provider outside the asserted subtree does not count.
+      assertContextSatisfied(div([BackToTop()])),
+    ]);
+  }
 });
 
 describe('the button varies on the scroll state, and on nothing else', () => {

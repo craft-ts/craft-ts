@@ -43,19 +43,33 @@ laying the CSS is not something anyone can write.
 
 ## Where it becomes an error
 
-Nowhere, until a component seals:
+Put `assertContextSatisfied(...)` around the subtree whose layout owns the
+context — including the element that provides it:
 
 ```ts
-import { craftComponent } from '@craft-ts/component';
+import {
+  assertContextSatisfied,
+  button,
+  craftComponent,
+  div,
+} from '@craft-ts/component';
 
-craftComponent('AppShell', { seals: [true] }, template);
+const BackToTop = craftComponent('BackToTop', {}, () =>
+  button({ type: 'button', class: backToTop.anchor }, 'Back to top'),
+);
+
+export const AppShell = craftComponent('AppShell', {}, () =>
+  assertContextSatisfied(div({ class: shell.main }, [BackToTop()])),
+);
 ```
 
-Until then the requirement **travels** — an ancestor still has the right to
-answer it, and complaining early would be wrong. Sealing says "from here up,
-nobody will".
+The requirement **travels** until the assertion: an ancestor can still answer
+it. Don't assert inside `BackToTop`, or around it alone, because that would
+exclude the providing layout. The assertion returns the same subtree with its
+inferred type: it adds no DOM wrapper and runs no runtime check.
 
-Remove the provider and the typecheck fails:
+Remove `provides(scrollPort.block)` from `shell.main` and TypeScript reports the
+missing context at `assertContextSatisfied(...)`:
 
 > `ERROR_unmet_context_requirement: "'scrollPort.block' is required by this
 subtree and nothing above it provides one. declare it on the layout component

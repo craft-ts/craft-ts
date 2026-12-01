@@ -3,7 +3,6 @@ import {
   type CraftComponentDependencies,
   type CraftServiceTransform,
   type SealDependencyMap,
-  type UnmetRequirements,
 } from '@craft-ts/core';
 import {
   CRAFT_COMPONENT,
@@ -93,24 +92,6 @@ type ValidSettledExceptions<Template> =
  * the need bubbles. The *parent* that calls that child must wrap the call in
  * `headingSection` (same DNA as `pendingNode` on the parent, not the child).
  */
-/**
- * A sealing component must leave no context requirement open.
- *
- * The message is composed from the payload itself — an id and a sentence the
- * vocabulary wrote — so this layer names the thing precisely while knowing
- * nothing about what it is. The requester is named because the id is the
- * requester's own, and the sentence says where to declare the answer.
- */
-type ValidSeals<Meta, Template> = Meta extends { readonly seals: unknown }
-  ? [UnmetRequirements<ComponentTemplateChannels<Template>>] extends [never]
-    ? unknown
-    : {
-        readonly ERROR_unmet_context_requirement: UnmetRequirements<
-          ComponentTemplateChannels<Template>
-        >;
-      }
-  : unknown;
-
 type ValidHeadingNeed<Template> =
   IsAny<TemplateHeadingNeed<Template>> extends true
     ? unknown
@@ -165,14 +146,17 @@ export function craftComponent<
   Template extends ComponentFactory,
 >(
   name: Name,
-  meta: Meta & { readonly host?: never; readonly projection?: never },
+  meta: Meta & {
+    readonly host?: never;
+    readonly projection?: never;
+    readonly seals?: never;
+  },
   template: Template &
     ValidDirectComponentTemplate<Template> &
     ValidComponentFactoryInputs<Template> &
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
-    ValidHeadingNeed<NoInfer<Template>> &
-    ValidSeals<Meta, NoInfer<Template>>,
+    ValidHeadingNeed<NoInfer<Template>>,
 ): ComponentOf<Name, Meta, Template> {
   return createCraftComponent<Name, Meta, Template>({
     name,

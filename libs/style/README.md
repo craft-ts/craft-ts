@@ -108,8 +108,8 @@ le reste.
   place des classes, qui sont des chaînes ; c'est lui que lirait l'émetteur.
 - Pas de drivers Playwright, pas d'assertion d'exhaustivité contre des baselines, pas
   d'intégration au graphe.
-- `seal()` est une fonction au lieu de vivre sur `craftComponent(..., { seals })`, pour
-  que l'exemple tienne en un fichier.
+- Le contrôle d'obligations est `assertContextSatisfied()` de `@craft-ts/component`,
+  une fonction appelée dans le template, pas une option de `craftComponent`.
 
 ## Deux collisions d'API trouvées en écrivant ça
 
