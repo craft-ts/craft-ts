@@ -16,7 +16,6 @@ import { cssVarsDemo, forwarding } from './css-vars.style';
  */
 const ForwardingExample = craftComponent(
   'ForwardingExample',
-  {},
   (input: { readonly label: Input<string> }) =>
     div({ class: forwarding.root }, [
       TokenCard({
@@ -34,7 +33,6 @@ const ForwardingExample = craftComponent(
 
 export const CssVarsForwardingDemo = craftComponent(
   'CssVarsForwardingDemo',
-  {},
   () =>
     div({ class: cssVarsDemo.page }, [
       CssVarsPageNav(),

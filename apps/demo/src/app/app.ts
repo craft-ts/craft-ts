@@ -1,7 +1,7 @@
 import {
   a,
   button,
-  craftComponent,
+  craftComponent, withProviders,
   CraftRouterOutlet,
   div,
   eventAction,
@@ -274,9 +274,6 @@ export const { AppView, provideAppView } = craftService(
 
 export const App = craftComponent(
   'App',
-  {
-    providers: [provideAppView(), provideDocModeView(), provideDocSeasonView()],
-  },
   () =>
     div({ class: demoShell.root }, [
       skipLink('main', 'Skip to content'),
@@ -417,4 +414,4 @@ export const App = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideAppView(), provideDocModeView(), provideDocSeasonView()]));

@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   scheduleFor,
@@ -134,9 +134,6 @@ export const { PixelArtView, providePixelArtView } = craftService(
 
 const PixelArt = craftComponent(
   'PixelArt',
-  {
-    providers: [providePixelArtView()],
-  },
   () =>
     section({ class: example.card }, [
       header({ class: example.stack }, [
@@ -208,6 +205,6 @@ const PixelArt = craftComponent(
         ),
       ),
     ]),
-);
+).pipe(withProviders([providePixelArtView()]));
 
 export default PixelArt;

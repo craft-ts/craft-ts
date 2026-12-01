@@ -22,7 +22,7 @@
  *    depends on state cannot be a class.
  */
 import {
-  craftComponent,
+  craftComponent, withProviders,
   div,
   p,
   section,
@@ -96,9 +96,6 @@ export const { DesignSystemDemoView, provideDesignSystemDemoView } =
 
 export const designSystemDemo = craftComponent(
   'designSystemDemo',
-  {
-    providers: [provideDesignSystemDemoView()],
-  },
   () => // One class on the wrapper, and the whole subtree is themed. Remove it and
   // every colour below falls back to the `@property` initial value — which
   // is a defined behaviour, not an unstyled page.
@@ -200,6 +197,6 @@ export const designSystemDemo = craftComponent(
           ]),
         ],
       ),
-);
+).pipe(withProviders([provideDesignSystemDemoView()]));
 
 export default designSystemDemo;

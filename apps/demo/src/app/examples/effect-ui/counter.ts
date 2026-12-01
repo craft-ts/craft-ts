@@ -17,7 +17,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   ifNode,
@@ -75,7 +75,6 @@ export const { EffectCounterView, provideEffectCounterView } = craftService(
 
 const EffectCounter = craftComponent(
   'EffectCounter',
-  { providers: [provideEffectCounterView()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-counter' }, [
       heading({ class: example.title }, 'Counter'),
@@ -132,6 +131,6 @@ const EffectCounter = craftComponent(
         ]),
       ]),
     ]),
-);
+).pipe(withProviders([provideEffectCounterView()]));
 
 export default EffectCounter;

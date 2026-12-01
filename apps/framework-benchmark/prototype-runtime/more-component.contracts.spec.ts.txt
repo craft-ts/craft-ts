@@ -1,6 +1,6 @@
 import {afterEach,describe,it,expect} from 'vitest';
 import {createCraftInjector,craftSignal,craftUse,ɵcaptureCraftReplayTarget,ɵresolveCraftReplayTarget} from '@craft-ts/core';
-import {craftComponent,div,span,forNode,scheduleFor} from '../../index';
+import {craftComponent, withProviders,div,span,forNode,scheduleFor} from '../../index';
 import {renderCraftComponent} from '../testing';
 import {prototypeReadForInput,prototypeInputReads} from './interpreter';
 const borrowed = PROTOTYPE_HAS_BORROWED_RANGES;
@@ -14,12 +14,12 @@ async function setup(options:{local?:boolean;schedule?:boolean}={}) {
   const rows=craftSignal([101,202,303].map(id=>({id,label:`Row ${id}`}))),mode=craftSignal(0),owners:Element[]=[];
   (globalThis as any).__prototypeInspectOwner=(element:Element)=>owners.push(element);
   const Local={};
-  const Row=craftComponent('FrameworkBenchRow'+instance,{providers:options.local?[{provide:Local,useValue:1}]:[]},(inputs:any)=>{
+  const Row=craftComponent('FrameworkBenchRow'+instance,(inputs:any)=>{
     const row:any=craftUse(inputs.row()),position:any=craftUse(inputs.position());
     return div({'data-row':row.id},[span({'data-position':position},`${position+1}. `),row.label]);
-  });
+  }).pipe(withProviders(options.local?[{provide:Local,useValue:1}]:[]));
   Object.defineProperty(Row,'__prototypePlannedComponent',{value:{indexes:true}});
-  const App=craftComponent('MoreContracts'+instance,{},()=>{
+  const App=craftComponent('MoreContracts'+instance,()=>{
     const branch=mode();
     const template=Object.assign((row:any,position:any)=>branch===2?null:branch===1?[Row({row,position}),span('extra')]:Row({row,position}),{
       __craftPureItemPrototype:true,__prototypeRawInputs:true,

@@ -21,7 +21,6 @@ import {
 
 const userCard = craftComponent(
   'userCard',
-  {},
   ({
     user,
     onPick,
@@ -33,7 +32,6 @@ const userCard = craftComponent(
 
 export const userList = craftComponent(
   'userList',
-  {},
   ({ users }: { readonly users: Input<User[]> }) =>
     div(
       forNode(

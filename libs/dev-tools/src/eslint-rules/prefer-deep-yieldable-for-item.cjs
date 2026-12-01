@@ -20,11 +20,11 @@ module.exports = {
 
     return {
       CallExpression(node) {
-        if (!isNamedCall(node, CRAFT_COMPONENT) || node.arguments.length < 3) {
+        if (!isNamedCall(node, CRAFT_COMPONENT) || node.arguments.length < 2) {
           return;
         }
 
-        inspectTemplate(node.arguments[2]);
+        inspectTemplate(node.arguments[1]);
       },
     };
 

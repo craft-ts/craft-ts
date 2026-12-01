@@ -23,7 +23,6 @@ it without passing inputs each time:
 ```typescript
 export const Tasks = craftComponent(
   'Tasks',
-  { providers: [provideTaskList()] },
   function* () {
     const { tasks } = yield* TaskList();
 
@@ -31,7 +30,7 @@ export const Tasks = craftComponent(
       /* unchanged */
     ];
   },
-);
+).pipe(withProviders([provideTaskList()]));
 ```
 
 `craftService` returns a helper named after the service — here `TaskList`. There
@@ -64,7 +63,6 @@ provider is enough:
 ```typescript
 export const Tasks = craftComponent(
   'Tasks',
-  { providers: [provideTaskList()] },
   function* () {
     const { tasks } = yield* TaskList();
 
@@ -72,7 +70,7 @@ export const Tasks = craftComponent(
       /* … */
     ];
   },
-);
+).pipe(withProviders([provideTaskList()]));
 ```
 
 ::: warning `toProvide` needs an explicit provider

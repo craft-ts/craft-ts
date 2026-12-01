@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from '../component';
+import { withProviders } from '../composition';
 import { mountCraftComponent } from '../bridge';
 import { button, div, input, span } from '../hyperscript';
 import { renderCraftComponent } from '../testing';
@@ -188,7 +189,7 @@ describe('provideSendContextToAi', () => {
   it('records the page scroll position with each replayable click', async () => {
     const scrollX = vi.spyOn(window, 'scrollX', 'get').mockReturnValue(23);
     const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(640);
-    const component = craftComponent('ScrolledClickCapture', {}, function* () {
+    const component = craftComponent('ScrolledClickCapture', function* () {
       return div({ id: 'scroll-pane' }, [
         button({ click: () => undefined }, 'Save'),
       ]);
@@ -230,7 +231,7 @@ describe('provideSendContextToAi', () => {
   });
 
   it('omits form values by default and records only explicitly opted-in fields', async () => {
-    const component = craftComponent('PrivateInputCapture', {}, function* () {
+    const component = craftComponent('PrivateInputCapture', function* () {
       return div([
         input({
           id: 'private-field',
@@ -293,16 +294,12 @@ describe('provideSendContextToAi', () => {
     );
 
     const controller = { open: vi.fn() };
-    const component = craftComponent(
-      'ContextHost',
-      { providers: [provideContextHostView()] },
-      function* () {
-        yield* ContextHostView();
-        return div({ class: 'context-target' }, [
-          span({ class: 'nested-target' }, 'Target'),
-        ]);
-      },
-    );
+    const component = craftComponent('ContextHost', function* () {
+      yield* ContextHostView();
+      return div({ class: 'context-target' }, [
+        span({ class: 'nested-target' }, 'Target'),
+      ]);
+    }).pipe(withProviders([provideContextHostView()]));
     const rendered = await renderCraftComponent(component, {
       providers: [
         ...provideSendContextToAi({ recording: true }),
@@ -347,14 +344,10 @@ describe('provideSendContextToAi', () => {
       },
     );
 
-    const component = craftComponent(
-      'ContextHostWithDefaultAi',
-      { providers: [provideContextHostWithDefaultAiView()] },
-      function* () {
-        yield* ContextHostWithDefaultAiView();
-        return div({}, 'content');
-      },
-    );
+    const component = craftComponent('ContextHostWithDefaultAi', function* () {
+      yield* ContextHostWithDefaultAiView();
+      return div({}, 'content');
+    }).pipe(withProviders([provideContextHostWithDefaultAiView()]));
 
     const parent = createEnvironmentInjector(
       [
@@ -385,14 +378,10 @@ describe('provideSendContextToAi', () => {
         },
       );
 
-    const component = craftComponent(
-      'ContextHostWithLauncher',
-      { providers: [provideContextHostWithLauncherView()] },
-      function* () {
-        yield* ContextHostWithLauncherView();
-        return div({}, 'content');
-      },
-    );
+    const component = craftComponent('ContextHostWithLauncher', function* () {
+      yield* ContextHostWithLauncherView();
+      return div({}, 'content');
+    }).pipe(withProviders([provideContextHostWithLauncherView()]));
 
     const parent = createEnvironmentInjector(
       [
@@ -506,7 +495,6 @@ describe('provideSendContextToAi', () => {
 
       const component = craftComponent(
         `ContextHostWithMultipleTargets${selection === 'picker' ? 'Picker' : 'Menu'}`,
-        { providers: [provideContextHostWithMultipleTargetsView()] },
         function* () {
           yield* ContextHostWithMultipleTargetsView();
           return div({}, [
@@ -514,7 +502,7 @@ describe('provideSendContextToAi', () => {
             span({ class: 'second-target' }, 'Second target'),
           ]);
         },
-      );
+      ).pipe(withProviders([provideContextHostWithMultipleTargetsView()]));
 
       const parent = createEnvironmentInjector(
         [
@@ -672,14 +660,10 @@ describe('provideSendContextToAi', () => {
         },
       );
 
-    const custom = craftComponent(
-      'CustomSendContextUi',
-      { providers: [provideCustomSendContextUiView()] },
-      function* () {
-        yield* CustomSendContextUiView();
-        return div({}, 'custom');
-      },
-    );
+    const custom = craftComponent('CustomSendContextUi', function* () {
+      yield* CustomSendContextUiView();
+      return div({}, 'custom');
+    }).pipe(withProviders([provideCustomSendContextUiView()]));
 
     const rendererProvider: Provider = provideSendContextUiRenderer(
       () => custom,

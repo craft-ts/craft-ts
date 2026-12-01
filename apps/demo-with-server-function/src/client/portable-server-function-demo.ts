@@ -2,6 +2,7 @@ import {
   article,
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   footer,
@@ -114,9 +115,6 @@ export const {
 
 const PortableServerFunctionDemo = craftComponent(
   'PortableServerFunctionDemo',
-  {
-    providers: [providePortableServerFunctionDemoView()],
-  },
   function* () {
     return main({ class: demoPage.shell }, [
       header({ class: demoPage.hero }, [
@@ -307,6 +305,6 @@ const PortableServerFunctionDemo = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([providePortableServerFunctionDemoView()]));
 
 export { PortableServerFunctionDemo };

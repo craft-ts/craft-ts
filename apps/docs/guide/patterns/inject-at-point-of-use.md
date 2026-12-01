@@ -16,7 +16,7 @@ Even with Craft, do not resolve an API in the component only to forward
 it into a query:
 
 ```typescript
-export const Tasks = craftComponent('Tasks', {}, function* () {
+export const Tasks = craftComponent('Tasks', function* () {
   const api = yield* TaskApi();
   const tasks = yield* query('tasks', {
     params: () => true,
@@ -50,7 +50,7 @@ import {
 } from '@craft-ts/component';
 import { query } from '@craft-ts/core';
 
-export const Tasks = craftComponent('Tasks', {}, function* () {
+export const Tasks = craftComponent('Tasks', function* () {
   const tasks = yield* query('tasks', {
     params: () => true,
     loader: function* () {

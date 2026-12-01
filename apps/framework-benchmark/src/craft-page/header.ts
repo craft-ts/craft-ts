@@ -25,13 +25,12 @@ import {
   pluck,
 } from './ui.js';
 
-const Brand = craftComponent('Brand', {}, () =>
+const Brand = craftComponent('Brand', () =>
   a({ class: 'brand', href: '#' }, 'Craft Admin'),
 );
 
 const NavLink = craftComponent(
   'NavLink',
-  {},
   (inputs: {
     readonly link: Input<{ readonly id: string; readonly label: string; readonly active: boolean }>;
   }) =>
@@ -46,7 +45,7 @@ const NavLink = craftComponent(
     ),
 );
 
-const SearchBox = craftComponent('SearchBox', {}, () =>
+const SearchBox = craftComponent('SearchBox', () =>
   div({ class: 'search' }, [
     Icon({ name: fixed('search') }),
     input('searchInput', {
@@ -72,7 +71,7 @@ const SearchBox = craftComponent('SearchBox', {}, () =>
   ]),
 );
 
-const NotificationBell = craftComponent('NotificationBell', {}, () =>
+const NotificationBell = craftComponent('NotificationBell', () =>
   button(
     'bell',
     {
@@ -94,12 +93,11 @@ const NotificationBell = craftComponent('NotificationBell', {}, () =>
 
 const MenuItem = craftComponent(
   'MenuItem',
-  {},
   (inputs: { readonly item: Input<{ readonly id: string; readonly label: string }> }) =>
     li({ class: 'menu-item' }, a({ href: '#' }, pluck(inputs.item, 'label'))),
 );
 
-const UserMenu = craftComponent('UserMenu', {}, () =>
+const UserMenu = craftComponent('UserMenu', () =>
   div({ class: 'user-menu' }, [
     button(
       'userMenuToggle',
@@ -126,7 +124,7 @@ const UserMenu = craftComponent('UserMenu', {}, () =>
   ]),
 );
 
-export const Header = craftComponent('Header', {}, () =>
+export const Header = craftComponent('Header', () =>
   header({ class: 'header' }, [
     Brand({}),
     nav(

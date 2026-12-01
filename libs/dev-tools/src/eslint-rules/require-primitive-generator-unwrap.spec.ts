@@ -118,7 +118,6 @@ describe('require-primitive-generator-unwrap', () => {
 
         export const Counter = craftComponent(
           'Counter',
-          {},
           function* () {
             const counter = state('counter', 0);
             return counter();
@@ -140,7 +139,6 @@ describe('require-primitive-generator-unwrap', () => {
 
         export const Counter = craftComponent(
           'Counter',
-          {},
           () => state('counter', 0),
         );
       `,

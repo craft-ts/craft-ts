@@ -9,7 +9,6 @@ import { CraftRouterOutlet, craftComponent, main } from '@craft-ts/component';
 
 export const App = craftComponent(
   'App',
-  {},
   () => main(CraftRouterOutlet()),
 );
 // #endregion app

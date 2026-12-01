@@ -55,13 +55,13 @@ function chain(depth, { sealed, prefix = 'C' }) {
   const wrap = (expression) => (sealed ? `sealComponent(${expression})` : expression);
   const lines = [
     `const ${prefix}${depth} = ${wrap(
-      `craftComponent('${prefix}${depth}', {}, function* () { const counter = yield* Counter(); return p(counter.label); })`,
+      `craftComponent('${prefix}${depth}', function* () { const counter = yield* Counter(); return p(counter.label); })`,
     )};`,
   ];
   for (let level = depth - 1; level >= 1; level -= 1) {
     lines.push(
       `const ${prefix}${level} = ${wrap(
-        `craftComponent('${prefix}${level}', {}, () => div([p('title'), section([${prefix}${level + 1}()])]))`,
+        `craftComponent('${prefix}${level}', () => div([p('title'), section([${prefix}${level + 1}()])]))`,
       )};`,
     );
   }
@@ -98,7 +98,7 @@ const scenarios = [
     totalBudget: 3_400_000,
     source: (depth) => `${chain(depth, { sealed: true })}
 declare const flag: boolean;
-const Choice = craftComponent('Choice', {}, () => div([flag ? C1() : C2(), flag ? C3() : C${Math.floor(depth / 2)}()]));
+const Choice = craftComponent('Choice', () => div([flag ? C1() : C2(), flag ? C3() : C${Math.floor(depth / 2)}()]));
 ${proof('Choice')}`,
   },
   {
@@ -107,9 +107,9 @@ ${proof('Choice')}`,
     depths: [16],
     totalBudget: 3_250_000,
     source: (depth) => `${chain(depth, { sealed: true })}
-const Row = sealComponent(craftComponent('Row', {}, (inputs: { label: Input<string> }) => div([p(inputs.label), section([C1()])])));
+const Row = sealComponent(craftComponent('Row', (inputs: { label: Input<string> }) => div([p(inputs.label), section([C1()])])));
 const items = () => ['a', 'b'];
-const List = craftComponent('List', {}, () => div([forNode(items, { track: (item) => item }, (item) => Row({ label: item }))]));
+const List = craftComponent('List', () => div([forNode(items, { track: (item) => item }, (item) => Row({ label: item }))]));
 ${proof('List')}`,
   },
   {
@@ -119,7 +119,7 @@ ${proof('List')}`,
     emitDeclarations: true,
     totalBudget: 3_250_000,
     source: (depth) => `${chain(depth, { sealed: true, prefix: 'D' })}
-export const Exported = sealComponent(craftComponent('Exported', {}, () => div([D1()])));
+export const Exported = sealComponent(craftComponent('Exported', () => div([D1()])));
 ${proof('Exported')}`,
   },
 ];

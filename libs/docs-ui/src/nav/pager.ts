@@ -20,7 +20,7 @@ export interface PagerInput {
 }
 
 /** Previous and next, under a page: a quiet card and a filled one. */
-export const DocPager = craftComponent('DocPager', {}, function* (
+export const DocPager = craftComponent('DocPager', function* (
   input: PagerInput,
 ) {
   const previous = yield* input.previous();

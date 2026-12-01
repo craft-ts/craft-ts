@@ -174,7 +174,7 @@ export {};
 const APP = `
 const card = craftStyles('dsCard', { root: [], body: [] });
 
-export const Card = craftComponent('Card', {}, () =>
+export const Card = craftComponent('Card', () =>
   div('card', { class: card.root }, p('body', { class: card.body }, 'Readable?')),
 );
 `;
@@ -376,7 +376,7 @@ export function skipLink(targetId: string, label: string) {
       'app.ts': `
 import { craftComponent, div } from './stubs';
 import { skipLink } from './a11y';
-export const App = craftComponent('App', {}, () =>
+export const App = craftComponent('App', () =>
   div(skipLink('main', 'Skip to content')),
 );
 `,

@@ -17,7 +17,7 @@ export const SETUP_PROMPT = `You are setting up a new framework-independent Craf
 const PREVIEW = 'You are setting up a CraftTS project…';
 
 /** A card with the first words of the setup prompt and a button that copies all of it. */
-export const AgentPrompt = craftComponent('AgentPrompt', {}, () =>
+export const AgentPrompt = craftComponent('AgentPrompt', () =>
   div({ class: agentPromptUi.root }, [
     div({ class: agentPromptUi.header }, [
       p({ class: agentPromptUi.eyebrow }, 'Start with an agent'),

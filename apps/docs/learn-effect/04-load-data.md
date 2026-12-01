@@ -69,7 +69,6 @@ import { loadUserProfile, type ProfileScenario } from './profile-domain';
 
 const Profile = craftComponent(
   'Profile',
-  {},
   function* (inputs: { readonly scenario: Input<ProfileScenario> }) {
     const profile = yield* queryEffect(
       'profile',

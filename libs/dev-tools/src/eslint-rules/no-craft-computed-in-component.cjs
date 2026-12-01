@@ -53,7 +53,7 @@ module.exports = {
 
       CallExpression(node) {
         if (!isCraftComponent(node)) return;
-        const factory = node.arguments[2];
+        const factory = node.arguments[1];
         if (!factory) return;
 
         walk(factory, (candidate) => {

@@ -12,7 +12,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   heading,
@@ -106,7 +106,6 @@ export const { EffectCanvasArtView, provideEffectCanvasArtView } =
 
 const EffectCanvasArt = craftComponent(
   'EffectCanvasArt',
-  { providers: [provideEffectCanvasArtView()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-canvas-art' }, [
       heading({ class: example.title }, 'Canvas art'),
@@ -168,6 +167,6 @@ const EffectCanvasArt = craftComponent(
         ]),
       ]),
     ]),
-);
+).pipe(withProviders([provideEffectCanvasArtView()]));
 
 export default EffectCanvasArt;

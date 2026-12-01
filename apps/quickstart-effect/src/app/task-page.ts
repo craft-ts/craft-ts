@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   ifNode,
@@ -47,7 +47,6 @@ export const { QuickstartTaskPageView, provideQuickstartTaskPageView } = craftSe
 
 const QuickstartTaskPage = craftComponent(
   'QuickstartTaskPage',
-  { providers: [provideQuickstartTaskPageView()] },
   () =>
     div([
       heading([
@@ -89,6 +88,6 @@ const QuickstartTaskPage = craftComponent(
         'Reload task',
       ),
     ]),
-);
+).pipe(withProviders([provideQuickstartTaskPageView()]));
 
 export default QuickstartTaskPage;

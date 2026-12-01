@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { ComponentDepsOf, RouteCheckedDI } from '@craft-ts/core';
-import { craftComponent, deferNode, div, p } from '../index';
+import { craftComponent, withProviders, deferNode, div, p } from '../index';
 import { provideDeferPickCounter } from './defer-node-pick.fixture.test';
 import { renderCraftComponent } from './testing';
 
@@ -11,7 +11,7 @@ import { renderCraftComponent } from './testing';
 // `deferNode` was written in a template, and its services vanished from the
 // parent's DI proof.
 
-const Parent = craftComponent('DeferPickParent', {}, () =>
+const Parent = craftComponent('DeferPickParent', () =>
   div([
     deferNode(({ withRetry }) =>
       withRetry(import('./defer-node-pick.fixture.test')),
@@ -24,7 +24,6 @@ const Parent = craftComponent('DeferPickParent', {}, () =>
 
 const ProvidingParent = craftComponent(
   'DeferPickProvidingParent',
-  { providers: [provideDeferPickCounter()] },
   function* () {
     return div([
       deferNode(({ withRetry }) =>
@@ -32,7 +31,7 @@ const ProvidingParent = craftComponent(
       ).pick('DeferPickPanel', { trigger: 'immediate' }),
     ]);
   },
-);
+).pipe(withProviders([provideDeferPickCounter()]));
 
 describe('deferNode(loader).pick(name, options)', () => {
   it("carries the picked component's contract into an inline template", () => {
@@ -65,7 +64,7 @@ describe('deferNode(loader).pick(name, options)', () => {
       picker.pick('DeferPickTitled', { trigger: 'idle' });
       // @ts-expect-error the input has the wrong type.
       picker.pick('DeferPickTitled', { props: { title: 1 } });
-      craftComponent('DeferPickUnpicked', {}, () =>
+      craftComponent('DeferPickUnpicked', () =>
         // @ts-expect-error a module loader renders nothing until it picks.
         div([picker]),
       );
@@ -84,7 +83,7 @@ describe('deferNode(loader).pick(name, options)', () => {
   });
 
   it('fails the load when the module has no such component export', async () => {
-    const Broken = craftComponent('DeferPickBroken', {}, () =>
+    const Broken = craftComponent('DeferPickBroken', () =>
       div([
         (
           deferNode(({ withRetry }) =>

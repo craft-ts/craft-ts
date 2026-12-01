@@ -52,14 +52,12 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           !componentNames.has(node.callee.name) ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        const template = node.arguments.length >= 4
-          ? node.arguments[3]
-          : node.arguments[2];
+        const template = node.arguments[1];
         for (const region of templateRegions(template)) {
           walk(region, (child) => {
             if (child !== region && isNestedCraftComponent(child, componentNames)) {

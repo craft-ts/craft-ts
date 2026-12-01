@@ -1,5 +1,5 @@
 import { craftService } from '@craft-ts/core';
-import { craftComponent, p } from '@craft-ts/component';
+import { craftComponent, withProviders, p } from '@craft-ts/component';
 
 export const { TasksView, provideTasksView } = craftService(
   { name: 'tasksView', providedIn: 'toProvide' },
@@ -8,11 +8,7 @@ export const { TasksView, provideTasksView } = craftService(
   },
 );
 
-export default craftComponent(
-  'Tasks',
-  { providers: [provideTasksView()] },
-  function* () {
-    yield* TasksView();
-    return p('Tasks');
-  },
-);
+export default craftComponent('Tasks', function* () {
+  yield* TasksView();
+  return p('Tasks');
+}).pipe(withProviders([provideTasksView()]));

@@ -31,7 +31,7 @@ const { Counter } = craftService(
   },
 );
 
-const Leaf = craftComponent('Leaf', {}, function* () {
+const Leaf = craftComponent('Leaf', function* () {
   const counter = yield* Counter();
   return p(counter.label);
 });
@@ -67,12 +67,10 @@ describe('DI proofs fail closed when the contract is lost', () => {
 
   it('refuses every parent of a widened component', () => {
     const Erased: CraftComponent<PropsFromFactory<() => never>> = Leaf;
-    const Parent = craftComponent('Parent', {}, () =>
+    const Parent = craftComponent('Parent', () =>
       div([p('title'), section([Erased()])]),
     );
-    const _GrandParent = craftComponent('GrandParent', {}, () =>
-      div([Parent()]),
-    );
+    const _GrandParent = craftComponent('GrandParent', () => div([Parent()]));
     expectTypeOf<
       RouteCheckedDI<ComponentDepsOf<typeof _GrandParent>, 'Counter'>
     >().toEqualTypeOf<UnknownContract>();

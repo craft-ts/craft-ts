@@ -75,14 +75,10 @@ describe('component composition', () => {
       },
     );
 
-    const base = craftComponent(
-      'restricted',
-      { providers: [provideRestrictedView()] },
-      function* () {
-        yield* RestrictedView();
-        return p('Content');
-      },
-    );
+    const base = craftComponent('restricted', function* () {
+      yield* RestrictedView();
+      return p('Content');
+    }).pipe(withProviders([provideRestrictedView()]));
     const restricted = base.pipe(
       withProviders([
         provideData(() => (state() === 'ready' ? 'Content' : noAccess)),
@@ -125,14 +121,10 @@ describe('component composition', () => {
       );
 
     const renderVersion = signal(0);
-    const base = craftComponent(
-      'stylelessOperatorBase',
-      { providers: [provideStylelessOperatorBaseView()] },
-      function* () {
-        yield* StylelessOperatorBaseView();
-        return p('Content');
-      },
-    );
+    const base = craftComponent('stylelessOperatorBase', function* () {
+      yield* StylelessOperatorBaseView();
+      return p('Content');
+    }).pipe(withProviders([provideStylelessOperatorBaseView()]));
     const { StylelessOperatorPageView, provideStylelessOperatorPageView } =
       craftService(
         { name: 'stylelessOperatorPageView', providedIn: 'toProvide' },
@@ -141,14 +133,10 @@ describe('component composition', () => {
         },
       );
 
-    const page = craftComponent(
-      'stylelessOperatorPage',
-      { providers: [provideStylelessOperatorPageView()] },
-      function* () {
-        yield* StylelessOperatorPageView();
-        return [p(String(renderVersion())), base.pipe(withProviders([]))({})];
-      },
-    );
+    const page = craftComponent('stylelessOperatorPage', function* () {
+      yield* StylelessOperatorPageView();
+      return [p(String(renderVersion())), base.pipe(withProviders([]))({})];
+    }).pipe(withProviders([provideStylelessOperatorPageView()]));
     const {
       nativeElement: element,
       flush,
@@ -177,23 +165,19 @@ describe('component composition', () => {
       );
 
     let factoryRuns = 0;
-    const source = craftComponent(
-      'queryCatchRuntime',
-      { providers: [provideQueryCatchRuntimeView()] },
-      function* () {
-        const { value } = yield* QueryCatchRuntimeView();
-        return section([
-          p('source'),
-          matchNode.exhaustive(
-            () => craftUse(value.exceptions()).loader,
-            '_tag',
-            {
-              FAILED_TO_LOAD: () => p('match fallback'),
-            },
-          ),
-        ]);
-      },
-    );
+    const source = craftComponent('queryCatchRuntime', function* () {
+      const { value } = yield* QueryCatchRuntimeView();
+      return section([
+        p('source'),
+        matchNode.exhaustive(
+          () => craftUse(value.exceptions()).loader,
+          '_tag',
+          {
+            FAILED_TO_LOAD: () => p('match fallback'),
+          },
+        ),
+      ]);
+    }).pipe(withProviders([provideQueryCatchRuntimeView()]));
     expectTypeOf<
       CraftNodeChildrenHandledExceptionCodes<
         TemplateChildren<ComponentTemplateOf<typeof source>>
@@ -241,23 +225,19 @@ describe('component composition', () => {
       );
 
     const shouldFail = signal(false);
-    const source = craftComponent(
-      'queryMatchEmptyBucket',
-      { providers: [provideQueryMatchEmptyBucketView()] },
-      function* () {
-        const { value } = yield* QueryMatchEmptyBucketView();
-        return section([
-          p(() => craftUse(value.value())?.id ?? ''),
-          matchNode.exhaustive(
-            () => craftUse(value.exceptions()).loader,
-            '_tag',
-            {
-              FAILED_TO_LOAD: () => p('fallback'),
-            },
-          ),
-        ]);
-      },
-    );
+    const source = craftComponent('queryMatchEmptyBucket', function* () {
+      const { value } = yield* QueryMatchEmptyBucketView();
+      return section([
+        p(() => craftUse(value.value())?.id ?? ''),
+        matchNode.exhaustive(
+          () => craftUse(value.exceptions()).loader,
+          '_tag',
+          {
+            FAILED_TO_LOAD: () => p('fallback'),
+          },
+        ),
+      ]);
+    }).pipe(withProviders([provideQueryMatchEmptyBucketView()]));
     const {
       nativeElement: element,
       flush,
@@ -292,14 +272,12 @@ describe('component composition', () => {
         },
       );
 
-    const restricted = craftComponent(
-      'uncaughtRestricted',
-      { providers: [provideUncaughtRestrictedView()] },
-      function* () {
-        yield* UncaughtRestrictedView();
-        return p('Content');
-      },
-    ).pipe(withProviders([provideData(() => noAccess)]));
+    const restricted = craftComponent('uncaughtRestricted', function* () {
+      yield* UncaughtRestrictedView();
+      return p('Content');
+    })
+      .pipe(withProviders([provideUncaughtRestrictedView()]))
+      .pipe(withProviders([provideData(() => noAccess)]));
 
     const provider = provideData(() => noAccess);
     expectTypeOf<ProviderExceptions<typeof provider>>().toEqualTypeOf<
@@ -336,18 +314,14 @@ describe('component composition', () => {
       },
     );
 
-    const component = craftComponent(
-      'queryExceptionComponent',
-      {
-        providers: [
-          provideQueryExceptionView(),
-          provideTodoStoreWithQueryException(),
-        ],
-      },
-      function* () {
-        yield* QueryExceptionView();
-        return p('Todos');
-      },
+    const component = craftComponent('queryExceptionComponent', function* () {
+      yield* QueryExceptionView();
+      return p('Todos');
+    }).pipe(
+      withProviders([
+        provideQueryExceptionView(),
+        provideTodoStoreWithQueryException(),
+      ]),
     );
 
     expectTypeOf<
@@ -397,12 +371,11 @@ describe('component composition', () => {
     const refresh = signal(0);
     const component = craftComponent(
       'directQueryExceptionComponent',
-      { providers: [provideDirectQueryExceptionView()] },
       function* () {
         yield* DirectQueryExceptionView();
         return p('Todos');
       },
-    );
+    ).pipe(withProviders([provideDirectQueryExceptionView()]));
 
     expectTypeOf<
       ComponentInitializationExceptionsOf<typeof component>

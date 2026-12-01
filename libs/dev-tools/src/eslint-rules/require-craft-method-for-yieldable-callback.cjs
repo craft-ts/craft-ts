@@ -55,12 +55,12 @@ module.exports = {
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        inspectFactory(node.arguments[2]);
+        inspectFactory(node.arguments[1]);
       },
     };
 

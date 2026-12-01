@@ -1,4 +1,4 @@
-import { content, craftComponent, div, type CraftNodeChild } from '@craft-ts/component';
+import { content, craftComponent, withProviders, div, type CraftNodeChild } from '@craft-ts/component';
 import { craftExpose, craftService, fromEventToSource$, state, craftMethod } from '@craft-ts/core';
 import {
   DocHome,
@@ -145,7 +145,6 @@ const lockedModeOf = (route: string): '' | 'dark' =>
 
 export const DocsRoot = craftComponent(
   'DocsRoot',
-  { providers: [provideDocsSearchIndex(), provideDocsNavigation()] },
   function* (input: { readonly [K in keyof DocsProps]: Input<DocsProps[K]> }) {
     const index = yield* DocsSearchIndex();
     const navigation = yield* DocsNavigation();
@@ -204,4 +203,4 @@ export const DocsRoot = craftComponent(
     children.push(layout);
     return div(children);
   },
-);
+).pipe(withProviders([provideDocsSearchIndex(), provideDocsNavigation()]));

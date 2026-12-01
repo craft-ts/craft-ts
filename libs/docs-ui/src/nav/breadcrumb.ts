@@ -17,7 +17,7 @@ export interface BreadcrumbInput {
 }
 
 /** The trail above a page: where it sits in the site, the last item current. */
-export const DocBreadcrumb = craftComponent('DocBreadcrumb', {}, function* (
+export const DocBreadcrumb = craftComponent('DocBreadcrumb', function* (
   input: BreadcrumbInput,
 ) {
   const trail = yield* input.trail();

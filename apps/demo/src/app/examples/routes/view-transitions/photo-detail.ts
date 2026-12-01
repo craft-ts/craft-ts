@@ -62,7 +62,6 @@ const { PhotoDetailView, providePhotoDetailView } = craftService(
 
 const ViewTransitionsDetailComponent = craftComponent(
   'ViewTransitionsDetailComponent',
-  {},
   (_inputs: { readonly photoId: Input<string> }) => [
     a(
       'back',

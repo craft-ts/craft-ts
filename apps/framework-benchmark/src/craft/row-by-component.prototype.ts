@@ -9,7 +9,6 @@ import { settings } from '../common.js';
 export const RowByComponentPrototype = craftComponent(
   // Same name as the reference so render paths are comparable.
   'FrameworkBenchRow',
-  {},
   (inputs: {
     row: Input<{ id: number; label: string }>;
     position: Input<number>;

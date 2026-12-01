@@ -37,7 +37,6 @@ import { eventValue, lit } from '../../shared/util/view-helpers';
  */
 export const ReplayHead = craftComponent(
   'ReplayHead',
-  {},
   function* (input: { readonly pageTitle: ContentSlot }) {
     const back = button(
       'backToSessions',

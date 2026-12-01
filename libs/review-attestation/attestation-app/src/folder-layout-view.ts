@@ -204,7 +204,6 @@ export const { FolderLayoutViewState, provideFolderLayoutViewState } =
 
 export const FolderLayoutView = craftComponent(
   'FolderLayoutView',
-  {},
   (inputs: {
     readonly entries: Input<readonly FolderLayoutEntry[]>;
     readonly sourceGraphHash: Input<string>;

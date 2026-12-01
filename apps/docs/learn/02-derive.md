@@ -38,7 +38,7 @@ import {
   ul,
 } from '@craft-ts/component';
 
-export const Tasks = craftComponent('Tasks', {}, function* () {
+export const Tasks = craftComponent('Tasks', function* () {
   const tasks = yield* state('tasks', [] as Task[], /* … as above … */);
 
   return [
@@ -150,7 +150,7 @@ An insertion factors logic out of a **primitive**. Its counterpart for
 component takes and the template it returns, and you attach it with `.pipe(...)`:
 
 ```typescript
-export const Card = craftComponent('Card', {}, function* (inputs: {
+export const Card = craftComponent('Card', function* (inputs: {
   readonly user: Input<User>;
 }) {
   const { user } = yield* CardView(inputs);

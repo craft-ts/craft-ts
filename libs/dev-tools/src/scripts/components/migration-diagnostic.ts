@@ -1,6 +1,7 @@
 export type ComponentMigrationDiagnosticCode =
   | 'NAME_NOT_DEDUCIBLE'
-  | 'TEMPLATE_MERGE_MANUAL';
+  | 'TEMPLATE_MERGE_MANUAL'
+  | 'COMPONENT_CONFIG_MANUAL';
 
 export type ComponentMigrationDiagnostic = {
   code: ComponentMigrationDiagnosticCode;

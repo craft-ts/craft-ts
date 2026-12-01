@@ -72,7 +72,7 @@ describe('page actor', () => {
 
   it('fills a controlled input with a single input event', () => {
     const typed: string[] = [];
-    const Search = craftComponent('Search', {}, () =>
+    const Search = craftComponent('Search', () =>
       input('search', {
         type: 'search',
         'aria-label': 'Search',
@@ -97,7 +97,7 @@ describe('page actor', () => {
 
   it('clicks a named button', () => {
     const clicks: number[] = [];
-    const Counter = craftComponent('Counter', {}, () =>
+    const Counter = craftComponent('Counter', () =>
       button(
         'increment',
         {
@@ -121,7 +121,7 @@ describe('page actor', () => {
 
   it('stops a batch on the first error and still returns controls', () => {
     const clicks: string[] = [];
-    const Form = craftComponent('Form', {}, () => [
+    const Form = craftComponent('Form', () => [
       input('email', { type: 'email', 'aria-label': 'Email' }),
       button(
         'save',
@@ -153,7 +153,7 @@ describe('page actor', () => {
 
   it('rejects an ambiguous each control unless match.index is passed', () => {
     const removed: string[] = [];
-    const List = craftComponent('List', {}, () => {
+    const List = craftComponent('List', () => {
       const items = [
         { id: 'a', label: 'Ada' },
         { id: 'b', label: 'Ben' },
@@ -194,7 +194,7 @@ describe('page actor', () => {
   });
 
   it('rejects fill on a button and a disabled control', () => {
-    const DisabledForm = craftComponent('DisabledForm', {}, () => [
+    const DisabledForm = craftComponent('DisabledForm', () => [
       button('save', { type: 'button' }, 'Save'),
       input('email', {
         type: 'email',

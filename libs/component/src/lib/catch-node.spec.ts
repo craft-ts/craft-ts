@@ -72,18 +72,16 @@ describe('template exception blocks', () => {
       },
     );
 
-    const source = craftComponent(
-      'blockSource',
-      { providers: [provideBlockSourceView()] },
-      function* () {
-        yield* BlockSourceView();
-        return p('source');
-      },
-    ).pipe(
-      withProviders([
-        provideBlockData(() => (state() === 'ready' ? 'value' : denied)),
-      ]),
-    );
+    const source = craftComponent('blockSource', function* () {
+      yield* BlockSourceView();
+      return p('source');
+    })
+      .pipe(withProviders([provideBlockSourceView()]))
+      .pipe(
+        withProviders([
+          provideBlockData(() => (state() === 'ready' ? 'value' : denied)),
+        ]),
+      );
     const caughtBefore = source({}).pipe(
       catchNode.exhaustive(
         { DENIED: () => p('before fallback') },
@@ -109,33 +107,29 @@ describe('template exception blocks', () => {
       },
     );
 
-    const root = craftComponent(
-      'blockRoot',
-      { providers: [provideBlockRootView()] },
-      function* () {
-        yield* BlockRootView();
-        return section([
-          source({}).pipe(
-            catchNode.exhaustive(
-              {
-                DENIED: () => p('before fallback'),
-              },
-              { position: 'before' },
-            ),
+    const root = craftComponent('blockRoot', function* () {
+      yield* BlockRootView();
+      return section([
+        source({}).pipe(
+          catchNode.exhaustive(
+            {
+              DENIED: () => p('before fallback'),
+            },
+            { position: 'before' },
           ),
-          source({}).pipe(
-            catchNode.exhaustive(
-              {
-                DENIED: (exception) => {
-                  return p('fallback');
-                },
+        ),
+        source({}).pipe(
+          catchNode.exhaustive(
+            {
+              DENIED: (exception) => {
+                return p('fallback');
               },
-              { position: 'after' },
-            ),
+            },
+            { position: 'after' },
           ),
-        ]);
-      },
-    );
+        ),
+      ]);
+    }).pipe(withProviders([provideBlockRootView()]));
 
     const {
       nativeElement: element,
@@ -162,7 +156,7 @@ describe('template exception blocks', () => {
     async (position) => {
       const denied = craftException({ _tag: 'DENIED' }, { reason: 'private' });
       const exception = signal<typeof denied | undefined>(undefined);
-      const root = craftComponent(`matchRoot${position}`, {}, () =>
+      const root = craftComponent(`matchRoot${position}`, () =>
         section([
           p('source'),
           matchNode.exhaustive(exception, '_tag', {
@@ -213,19 +207,15 @@ describe('template exception blocks', () => {
         },
       );
 
-    const root = craftComponent(
-      'deepExceptionMatchRoot',
-      { providers: [provideDeepExceptionMatchRootView()] },
-      function* () {
-        const { exceptions } = yield* DeepExceptionMatchRootView();
-        return matchNode.exhaustive(exceptions.loader, '_tag', {
-          DENIED: (value) => {
-            expectTypeOf(value.payload).toEqualTypeOf<{ reason: string }>();
-            return p('deep fallback');
-          },
-        });
-      },
-    );
+    const root = craftComponent('deepExceptionMatchRoot', function* () {
+      const { exceptions } = yield* DeepExceptionMatchRootView();
+      return matchNode.exhaustive(exceptions.loader, '_tag', {
+        DENIED: (value) => {
+          expectTypeOf(value.payload).toEqualTypeOf<{ reason: string }>();
+          return p('deep fallback');
+        },
+      });
+    }).pipe(withProviders([provideDeepExceptionMatchRootView()]));
 
     const { nativeElement: element, destroy } =
       await renderCraftComponent(root);
@@ -252,14 +242,12 @@ describe('template exception blocks', () => {
       },
     );
 
-    const source = craftComponent(
-      'unhandledSource',
-      { providers: [provideUnhandledSourceView()] },
-      function* () {
-        yield* UnhandledSourceView();
-        return p('never');
-      },
-    ).pipe(unhandledProvider);
+    const source = craftComponent('unhandledSource', function* () {
+      yield* UnhandledSourceView();
+      return p('never');
+    })
+      .pipe(withProviders([provideUnhandledSourceView()]))
+      .pipe(unhandledProvider);
 
     await expect(renderCraftComponent(source)).rejects.toThrow(
       CraftUnhandledExceptionError,
@@ -275,17 +263,13 @@ describe('template exception blocks', () => {
     );
 
     const step = signal<'reading' | 'editing'>('reading');
-    const root = craftComponent(
-      'scalarMatchRoot',
-      { providers: [provideScalarMatchRootView()] },
-      function* () {
-        const { step } = yield* ScalarMatchRootView();
-        return matchNode.exhaustive(step, {
-          reading: () => p('reading'),
-          editing: () => p('editing'),
-        });
-      },
-    );
+    const root = craftComponent('scalarMatchRoot', function* () {
+      const { step } = yield* ScalarMatchRootView();
+      return matchNode.exhaustive(step, {
+        reading: () => p('reading'),
+        editing: () => p('editing'),
+      });
+    }).pipe(withProviders([provideScalarMatchRootView()]));
 
     const {
       nativeElement: element,

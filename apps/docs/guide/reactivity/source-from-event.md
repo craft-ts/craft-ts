@@ -54,7 +54,7 @@ elements are better handled with a plain event prop:
 import { craftComponent, p } from '@craft-ts/component';
 import { sourceFromEvent, state } from '@craft-ts/core';
 
-export const KeyCounter = craftComponent('KeyCounter', {}, function* () {
+export const KeyCounter = craftComponent('KeyCounter', function* () {
   const keySource = sourceFromEvent(
     document,
     'keydown',

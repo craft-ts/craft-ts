@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   headingSection,
@@ -41,7 +41,6 @@ const { ComponentProfileContext, provideComponentProfileContext } =
 // C'est type-safe sinon c'est 💩
 const profileWithComponentProviders = craftComponent(
   'profileWithComponentProviders',
-  {},
   (inputs: { instanceName: Input<string>; profileId: Input<string> }) =>
     section({ class: projectionDemo.card }, [
       heading(inputs.instanceName),
@@ -92,7 +91,6 @@ const { ComponentProvidersDemoView, provideComponentProvidersDemoView } =
 
 export const componentProvidersDemo = craftComponent(
   'componentProvidersDemo',
-  { providers: [provideComponentProvidersDemoView()] },
   () =>
     section({ class: componentUi.list }, [
       heading('withComponentProviders: inputs and a stable service scope'),
@@ -139,4 +137,4 @@ export const componentProvidersDemo = craftComponent(
         }),
       ]),
     ]),
-);
+).pipe(withProviders([provideComponentProvidersDemoView()]));

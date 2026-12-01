@@ -9,7 +9,7 @@ const roleLabel = { admin: 'Gérant · accès admin', 'product-manager': 'Produc
  * Connexion avec les comptes de démonstration affichés en clair : un clic sur
  * une carte suffit, le formulaire reste là pour qui veut taper les identifiants.
  */
-export const LoginPanel = craftComponent('EcommerceLoginPanel', {}, function* () {
+export const LoginPanel = craftComponent('EcommerceLoginPanel', function* () {
   const session = yield* Session();
   return div({ class: 'login' }, [
     ifNode('session-notice', function* () { return (yield* session.sessionNotice()) !== undefined; }, () => p({ class: 'notice warn' }, function* () { return (yield* session.sessionNotice()) ?? ''; })),
@@ -42,7 +42,7 @@ export const LoginPanel = craftComponent('EcommerceLoginPanel', {}, function* ()
   ]);
 });
 
-export const LoginPage = craftComponent('EcommerceLoginPage', {}, function* () {
+export const LoginPage = craftComponent('EcommerceLoginPage', function* () {
   const session = yield* Session();
   return main([
     ifNode('signed-in', function* () { return (yield* session.currentSession()) !== undefined; },

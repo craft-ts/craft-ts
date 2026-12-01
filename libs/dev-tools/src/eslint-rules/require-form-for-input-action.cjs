@@ -52,12 +52,12 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           !componentNames.has(node.callee.name) ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        const template = resolveTemplate(node.arguments[2]);
+        const template = resolveTemplate(node.arguments[1]);
         if (!template) return;
 
         for (const input of findInputControls(template, inputControlNames)) {

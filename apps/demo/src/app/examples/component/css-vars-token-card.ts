@@ -6,7 +6,6 @@ export type CssVarsTokenCardTone = 'blue' | 'pink' | 'green';
 /** A reusable card shared by the CSS variable examples. */
 export const TokenCard = craftComponent(
   'TokenCard',
-  {},
   (input: {
     readonly label: Input<string>;
     readonly tone: Input<CssVarsTokenCardTone | null>;

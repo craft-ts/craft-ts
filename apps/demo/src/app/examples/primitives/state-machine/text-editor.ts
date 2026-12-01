@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   input,
@@ -110,9 +110,6 @@ export const { TextEditorStateMachineView, provideTextEditorStateMachineView } =
 
 const TextEditorStateMachine = craftComponent(
   'TextEditorStateMachine',
-  {
-    providers: [provideTextEditorStateMachineView()],
-  },
   () => section({ class: example.card }, [
         heading(
           { class: example.title },
@@ -180,7 +177,7 @@ const TextEditorStateMachine = craftComponent(
             ]),
         }),
       ]),
-);
+).pipe(withProviders([provideTextEditorStateMachineView()]));
 
 function labelText(text: string) {
   return span({ class: editor.label }, text);

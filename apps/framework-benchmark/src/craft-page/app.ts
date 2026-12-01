@@ -1,5 +1,5 @@
 import {
-  craftComponent,
+  craftComponent, withProviders,
   div,
   main,
 } from '@craft-ts/component';
@@ -18,7 +18,7 @@ import { TabsPanel } from './board.js';
 /** Where the benchmark's hidden controls reach the page's own injector. */
 export const page: { injector?: CraftInjector } = {};
 
-const MainArea = craftComponent('MainArea', {}, () =>
+const MainArea = craftComponent('MainArea', () =>
   main({ class: 'main' }, [
     PageTitle({}),
     StatsRow({}),
@@ -36,7 +36,6 @@ const MainArea = craftComponent('MainArea', {}, () =>
 
 export const App = craftComponent(
   'App',
-  { providers: [providePage(), provideCurrentUser()] },
   () => {
     page.injector = ɵinject(ɵInjector);
     return div(
@@ -50,6 +49,6 @@ export const App = craftComponent(
       [Header({}), div({ class: 'layout' }, [Sidebar({}), MainArea({})]), Footer({})],
     );
   },
-);
+).pipe(withProviders([providePage(), provideCurrentUser()]));
 
 void CurrentUser;

@@ -7,14 +7,19 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region card
-import { article, craftComponent, div, type Input } from '@craft-ts/component';
+import {
+  article,
+  craftComponent,
+  withProviders,
+  div,
+  type Input,
+} from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { card, meter, meterVars, panel } from './card.style';
 
 const Card = craftComponent(
   'Card',
-  {},
   (props: { readonly progress: Input<number> }) =>
     article({ class: card.root }, [
       'Card',
@@ -35,7 +40,7 @@ const { PageView, providePageView } = craftService(
   },
 );
 
-const Page = craftComponent('Page', { providers: [providePageView()] }, () => [
+const Page = craftComponent('Page', () => [
   // Per instance: a variant sets the variables it changes.
   Card({
     progress: function* () {
@@ -56,7 +61,7 @@ const Page = craftComponent('Page', { providers: [providePageView()] }, () => [
       }),
     ],
   ),
-]);
+]).pipe(withProviders([providePageView()]));
 // #endregion card
 
 describe('guide/components/css-variables.md #card', () => {

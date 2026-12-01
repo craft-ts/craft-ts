@@ -3,7 +3,6 @@ import {
   type CraftComponentDependencies,
   type CraftServiceTransform,
   type SealDependencyMap,
-  type UnmetRequirements,
 } from '@craft-ts/core';
 import {
   CRAFT_COMPONENT,
@@ -28,7 +27,6 @@ import {
 } from './types';
 import type {
   ComponentNode,
-  ComponentTemplateChannels,
   CraftNodeChildren,
 } from './render/vnode';
 import type { HostProps } from './hyperscript';
@@ -93,24 +91,6 @@ type ValidSettledExceptions<Template> =
  * the need bubbles. The *parent* that calls that child must wrap the call in
  * `headingSection` (same DNA as `pendingNode` on the parent, not the child).
  */
-/**
- * A sealing component must leave no context requirement open.
- *
- * The message is composed from the payload itself — an id and a sentence the
- * vocabulary wrote — so this layer names the thing precisely while knowing
- * nothing about what it is. The requester is named because the id is the
- * requester's own, and the sentence says where to declare the answer.
- */
-type ValidSeals<Meta, Template> = Meta extends { readonly seals: unknown }
-  ? [UnmetRequirements<ComponentTemplateChannels<Template>>] extends [never]
-    ? unknown
-    : {
-        readonly ERROR_unmet_context_requirement: UnmetRequirements<
-          ComponentTemplateChannels<Template>
-        >;
-      }
-  : unknown;
-
 type ValidHeadingNeed<Template> =
   IsAny<TemplateHeadingNeed<Template>> extends true
     ? unknown
@@ -123,6 +103,8 @@ type ValidHeadingNeed<Template> =
         : {
             readonly ERROR_child_heading_rendered_outside_a_headingSection: 'heading-from-child';
           };
+
+type EmptyComponentMeta = {};
 
 type ComponentOf<
   Name extends string,
@@ -161,22 +143,19 @@ type ComponentOf<
  */
 export function craftComponent<
   const Name extends string,
-  const Meta extends ComponentMeta,
   Template extends ComponentFactory,
 >(
   name: Name,
-  meta: Meta & { readonly host?: never },
   template: Template &
     ValidDirectComponentTemplate<Template> &
-    ValidComponentFactoryInputs<Template, Meta> &
+    ValidComponentFactoryInputs<Template> &
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
-    ValidHeadingNeed<NoInfer<Template>> &
-    ValidSeals<Meta, NoInfer<Template>>,
-): ComponentOf<Name, Meta, Template> {
-  return createCraftComponent<Name, Meta, Template>({
+    ValidHeadingNeed<NoInfer<Template>>,
+): ComponentOf<Name, EmptyComponentMeta, Template> {
+  return createCraftComponent<Name, EmptyComponentMeta, Template>({
     name,
-    meta,
+    meta: {},
     template,
     service: [],
     scopeOwners: [{ name }],
@@ -259,35 +238,84 @@ function createCraftComponent<
         ) as { readonly [CRAFT_DIRECTIVE]: DirectiveDefinition };
         const applied = resolvedDirective[CRAFT_DIRECTIVE];
         const currentDefinition = currentComponent[CRAFT_COMPONENT];
+        const staticProviders =
+          currentDefinition.scopeOwners.length === 1 &&
+          !currentDefinition.meta.providers
+            ? staticProvidersOf(applied)
+            : undefined;
         return createCraftComponent<any, any, any>({
           name: currentDefinition.name,
-          meta: currentDefinition.meta,
+          meta: staticProviders
+            ? {
+                ...currentDefinition.meta,
+                providers: [
+                  ...(currentDefinition.meta.providers ?? []),
+                  ...staticProviders,
+                ],
+              }
+            : currentDefinition.meta,
           template: applied.template
-            ? applied.template(ɵasGeneratorTemplate(currentDefinition.template))
+            ? (
+                applied.template as (
+                  base: ComponentTemplate,
+                  context: { name: string },
+                ) => ComponentTemplate
+              )(ɵasGeneratorTemplate(currentDefinition.template), {
+                name: currentDefinition.name,
+              })
             : currentDefinition.template,
           service: [
             ...(currentDefinition.service ?? []),
             ...(applied.service ?? []),
           ],
-          scopeOwners: [
-            ...currentDefinition.scopeOwners,
-            {
-              name: applied.name,
-              definition: applied,
-              registrationTarget: resolvedDirective,
-            },
-          ],
+          scopeOwners: staticProviders
+            ? currentDefinition.scopeOwners
+            : [
+                ...currentDefinition.scopeOwners,
+                {
+                  name: applied.name,
+                  definition: applied,
+                  registrationTarget: resolvedDirective,
+                },
+              ],
           scopeDefinition: currentDefinition.scopeDefinition,
-          composition: mergeComponentComposition(
-            currentDefinition.composition,
-            applied.componentOperator,
-          ),
+          composition: staticProviders
+            ? currentDefinition.composition
+            : mergeComponentComposition(
+                currentDefinition.composition,
+                applied.componentOperator,
+              ),
         });
       }, craftComponent),
     enumerable: false,
   });
 
   return craftComponent;
+}
+
+/**
+ * The providers of an operator that only declares a fixed provider list.
+ *
+ * Applied first on a component, they join the component's own scope — the one
+ * `craftComponent` read them into before it lost its configuration argument. A
+ * parallel composition scope would build a second injector and redraw the
+ * component for nothing. Later operators keep their own reactive scope.
+ */
+function staticProvidersOf(
+  applied: DirectiveDefinition,
+): readonly unknown[] | undefined {
+  const operator = applied.componentOperator;
+  if (
+    applied.name !== 'withProviders' ||
+    !operator?.providers ||
+    applied.template ||
+    (applied.service?.length ?? 0) > 0
+  ) {
+    return undefined;
+  }
+  return Object.keys(operator).every((key) => key === 'providers')
+    ? operator.providers
+    : undefined;
 }
 
 type DirectiveDefinition = {
@@ -323,6 +351,8 @@ function mergeComponentComposition(
   const catchTagHandlers = next?.catchTagHandlers ?? existing?.catchTagHandlers;
   const catchNodePosition =
     next?.catchNodePosition ?? existing?.catchNodePosition;
+  const forwardChildExceptions =
+    next?.forwardChildExceptions ?? existing?.forwardChildExceptions;
   const fieldExceptionHandlers =
     next?.fieldExceptionHandlers ?? existing?.fieldExceptionHandlers;
   const fieldExceptionOptions =
@@ -334,6 +364,7 @@ function mergeComponentComposition(
     ...(catchHandlers ? { catchHandlers } : {}),
     ...(catchTagHandlers ? { catchTagHandlers } : {}),
     ...(catchNodePosition ? { catchNodePosition } : {}),
+    ...(forwardChildExceptions ? { forwardChildExceptions } : {}),
     ...(fieldExceptionHandlers ? { fieldExceptionHandlers } : {}),
     ...(fieldExceptionOptions ? { fieldExceptionOptions } : {}),
   };

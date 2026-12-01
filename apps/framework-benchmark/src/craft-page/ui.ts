@@ -31,7 +31,6 @@ export const derive = <T, R>(input: Reader<T>, map: (value: T) => R) =>
 
 export const Icon = craftComponent(
   'Icon',
-  {},
   (inputs: { readonly name: Input<string> }) =>
     span(
       {
@@ -48,7 +47,6 @@ export const Icon = craftComponent(
 
 export const Badge = craftComponent(
   'Badge',
-  {},
   (inputs: { readonly tone: Input<string>; readonly text: Input<string> }) =>
     span(
       {
@@ -66,7 +64,6 @@ export const Badge = craftComponent(
 
 export const Avatar = craftComponent(
   'Avatar',
-  {},
   (inputs: { readonly name: Input<string>; readonly size: Input<string> }) =>
     span(
       {
@@ -88,7 +85,6 @@ export const Avatar = craftComponent(
 
 export const Button = craftComponent(
   'Button',
-  {},
   (inputs: {
     readonly label: Input<string>;
     readonly variant: Input<string>;
@@ -115,7 +111,6 @@ export const Button = craftComponent(
 
 export const IconButton = craftComponent(
   'IconButton',
-  {},
   (inputs: {
     readonly icon: Input<string>;
     readonly label: Input<string>;
@@ -141,21 +136,18 @@ export const IconButton = craftComponent(
 
 export const Tag = craftComponent(
   'Tag',
-  {},
   (inputs: { readonly text: Input<string> }) =>
     span({ class: 'tag' }, inputs.text),
 );
 
 export const Timestamp = craftComponent(
   'Timestamp',
-  {},
   (inputs: { readonly text: Input<string> }) =>
     span({ class: 'timestamp' }, inputs.text),
 );
 
 export const Counter = craftComponent(
   'Counter',
-  {},
   (inputs: { readonly icon: Input<string>; readonly value: Input<number> }) =>
     span({ class: 'counter' }, [
       Icon({ name: inputs.icon }),

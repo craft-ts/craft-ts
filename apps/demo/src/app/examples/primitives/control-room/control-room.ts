@@ -1,4 +1,4 @@
-import { button, craftComponent, div, header, heading, headingSection, p, sealComponent } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, header, heading, headingSection, p, sealComponent } from '@craft-ts/component';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -14,7 +14,6 @@ const ROOMS = Array.from({ length: COPIES }, (_, index) => `Bay ${index + 1}`);
 
 const ControlRoom = craftComponent(
   'ControlRoom',
-  { providers: [provideControlRoomView()] },
   () =>
     div('controlRoomPage', { class: example.page }, [
       header({ class: example.stack }, [
@@ -72,7 +71,7 @@ const ControlRoom = craftComponent(
         ),
       ),
     ]),
-);
+).pipe(withProviders([provideControlRoomView()]));
 
 // The route registry verifies many lazy demo components together: the route
 // gets the sealed component, which keeps its DI contract (the route proof

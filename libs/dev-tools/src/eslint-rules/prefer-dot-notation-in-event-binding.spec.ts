@@ -13,7 +13,7 @@ describe('prefer-dot-notation-in-event-binding', () => {
       declare function button(props: unknown): unknown;
       declare const CounterView: { addOne: () => void };
 
-      craftComponent('Counter', {}, () =>
+      craftComponent('Counter', () =>
         button({ click: CounterView['addOne'] }),
       );
     `;
@@ -34,7 +34,7 @@ describe('prefer-dot-notation-in-event-binding', () => {
       declare function button(props: unknown): unknown;
       declare const CounterView: { addOne: () => void };
 
-      craftComponent('Counter', {}, () =>
+      craftComponent('Counter', () =>
         button({ click: CounterView.addOne() }),
       );
     `;
@@ -55,8 +55,8 @@ describe('prefer-dot-notation-in-event-binding', () => {
       declare function button(props: unknown): unknown;
       declare const CounterView: { addOne: () => void };
 
-      craftComponent('Counter', {}, () => button({ click: CounterView.addOne }));
-      craftComponent('Counter', {}, () => button({ value: CounterView['addOne'] }));
+      craftComponent('Counter', () => button({ click: CounterView.addOne }));
+      craftComponent('Counter', () => button({ value: CounterView['addOne'] }));
     `);
 
     expect(result.messages).toEqual([]);

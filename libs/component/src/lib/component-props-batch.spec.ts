@@ -2,6 +2,7 @@
 import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import { button, div, p } from './hyperscript';
 import type { Input } from './types';
 import { craftTestGet, craftTestText } from './render/test-host';
@@ -26,7 +27,7 @@ describe('a parent that gives a child new inputs', () => {
     );
 
     const seen: string[] = [];
-    const Child = craftComponent('BatchChild', {}, function* (props: ChildInput) {
+    const Child = craftComponent('BatchChild', function* (props: ChildInput) {
       const a = yield* props.a();
       const b = yield* props.b();
       const c = yield* props.c();
@@ -34,30 +35,26 @@ describe('a parent that gives a child new inputs', () => {
       return p(`${a}-${b}-${c}`);
     });
 
-    const Parent = craftComponent(
-      'BatchParent',
-      { providers: [provideBatchCounter()] },
-      function* () {
-        const counter = yield* BatchCounter();
-        // Read here, not inside the inputs: the parent is drawn again on a change, and
-        // hands the child three new readers.
-        const n = yield* counter.n();
-        return div([
-          button({ type: 'button', click: () => counter.bump() }, 'bump'),
-          Child({
-            a: function* () {
-              return n;
-            },
-            b: function* () {
-              return n;
-            },
-            c: function* () {
-              return n;
-            },
-          }),
-        ]);
-      },
-    );
+    const Parent = craftComponent('BatchParent', function* () {
+      const counter = yield* BatchCounter();
+      // Read here, not inside the inputs: the parent is drawn again on a change, and
+      // hands the child three new readers.
+      const n = yield* counter.n();
+      return div([
+        button({ type: 'button', click: () => counter.bump() }, 'bump'),
+        Child({
+          a: function* () {
+            return n;
+          },
+          b: function* () {
+            return n;
+          },
+          c: function* () {
+            return n;
+          },
+        }),
+      ]);
+    }).pipe(withProviders([provideBatchCounter()]));
 
     const rendered = await renderCraftComponentOnTestHost(Parent as never);
     expect(seen).toEqual(['1-1-1']);

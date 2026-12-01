@@ -14,19 +14,14 @@ const { DeferPickCounter, provideDeferPickCounter } = craftService(
 export { provideDeferPickCounter };
 
 /** Needs a service its parent must provide. */
-export const DeferPickPanel = craftComponent(
-  'DeferPickPanel',
-  {},
-  function* () {
-    const counter = yield* DeferPickCounter();
-    return p({ class: 'picked-panel' }, counter.label);
-  },
-);
+export const DeferPickPanel = craftComponent('DeferPickPanel', function* () {
+  const counter = yield* DeferPickCounter();
+  return p({ class: 'picked-panel' }, counter.label);
+});
 
 /** Has a required input. */
 export const DeferPickTitled = craftComponent(
   'DeferPickTitled',
-  {},
   (inputs: { readonly title: Input<string> }) =>
     p({ class: 'picked-titled' }, inputs.title),
 );

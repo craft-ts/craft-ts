@@ -15,7 +15,7 @@ export interface NavLinkInput {
  * A row of the sidebar. The current page is `aria-current="page"` and the sheet
  * reads that attribute: the highlight is the announcement.
  */
-export const DocNavLink = craftComponent('DocNavLink', {}, function* (
+export const DocNavLink = craftComponent('DocNavLink', function* (
   input: NavLinkInput,
 ) {
   const label = yield* input.label();

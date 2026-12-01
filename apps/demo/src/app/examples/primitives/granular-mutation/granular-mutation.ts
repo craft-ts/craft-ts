@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   main,
@@ -105,9 +105,6 @@ export const { GranularMutationView, provideGranularMutationView } =
 
 const GranularMutation = craftComponent(
   'GranularMutation',
-  {
-    providers: [provideGranularMutationView()],
-  },
   () => div({ class: example.page }, [
         main([
           div([
@@ -231,6 +228,6 @@ const GranularMutation = craftComponent(
           ]),
         ]),
       ]),
-);
+).pipe(withProviders([provideGranularMutationView()]));
 
 export default GranularMutation;

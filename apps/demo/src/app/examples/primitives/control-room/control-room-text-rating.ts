@@ -1,4 +1,4 @@
-import { button, craftComponent, div, forNode, ifNode, input, label, small, span, type Input } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, forNode, ifNode, input, label, small, span, type Input } from '@craft-ts/component';
 import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../../event-value';
@@ -32,7 +32,6 @@ export const { ControlRoomTextFieldView, provideControlRoomTextFieldView } =
 
 export const TextField = craftComponent(
   'TextField',
-  { providers: [provideControlRoomTextFieldView()] },
   (inputs: { readonly name: Input<string>; readonly hint: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       label({ class: example.label }, [
@@ -52,7 +51,7 @@ export const TextField = craftComponent(
         small({ class: example.text, 'data-exampleText': 'error' }, 'Too long'),
       ),
     ]),
-);
+).pipe(withProviders([provideControlRoomTextFieldView()]));
 
 // -- Rating -----------------------------------------------------------------
 
@@ -81,7 +80,6 @@ export const { ControlRoomRatingView, provideControlRoomRatingView } =
 
 export const Rating = craftComponent(
   'Rating',
-  { providers: [provideControlRoomRatingView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       span({ class: example.hint }, inputs.name),
@@ -114,4 +112,4 @@ export const Rating = craftComponent(
       ),
       small({ class: example.hint }, ControlRoomRatingView.stars.summary),
     ]),
-);
+).pipe(withProviders([provideControlRoomRatingView()]));

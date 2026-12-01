@@ -1,4 +1,5 @@
 import type {
+  ComponentNode,
   CraftNodeChildren,
   CraftNodeChildrenDependencies,
   ProjectionNode,
@@ -10,7 +11,6 @@ import {
   CONTENT_OUTPUT,
   CONTENT_RENDERABLE,
   type InputValue,
-  type ProjectionUnit,
   type RenderableContent,
 } from './types';
 
@@ -44,7 +44,9 @@ export function content<Output extends CraftNodeChildren>(
   };
 }
 
-function isComponentUnit(value: unknown): value is ProjectionUnit {
+type ProjectedComponentNode = ComponentNode<any, any>;
+
+function isComponentUnit(value: unknown): value is ProjectedComponentNode {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -52,14 +54,14 @@ function isComponentUnit(value: unknown): value is ProjectionUnit {
   );
 }
 
-/** Renders either deferred DOM content or a component with a projection contract. */
+/** Renders deferred DOM content or an existing component invocation. */
 export function renderContent<Value extends RenderableContent>(
   value: Value | InputValue<Value>,
 ): ProjectionNode<
   CraftNodeChildrenDependencies<RenderableContentOutput<Value>>,
   RenderableContentOutput<Value>
 >;
-export function renderContent<Value extends ProjectionUnit<any>>(
+export function renderContent<Value extends ProjectedComponentNode>(
   value: Value | InputValue<Value>,
 ): ProjectionNode<CraftNodeChildrenDependencies<Value>, Value>;
 export function renderContent<
@@ -76,19 +78,19 @@ export function renderContent(
   slotNameOrValue:
     | string
     | RenderableContent
-    | ProjectionUnit
-    | InputValue<RenderableContent | ProjectionUnit>,
+    | ProjectedComponentNode
+    | InputValue<RenderableContent | ProjectedComponentNode>,
   maybeValue?:
     | RenderableContent
-    | ProjectionUnit
-    | InputValue<RenderableContent | ProjectionUnit>,
+    | ProjectedComponentNode
+    | InputValue<RenderableContent | ProjectedComponentNode>,
 ): ProjectionNode {
   const named = typeof slotNameOrValue === 'string';
   const slotName = named ? slotNameOrValue : undefined;
   const value = (named ? maybeValue : slotNameOrValue) as
     | RenderableContent
-    | ProjectionUnit
-    | InputValue<RenderableContent | ProjectionUnit>;
+    | ProjectedComponentNode
+    | InputValue<RenderableContent | ProjectedComponentNode>;
   const isYieldableReader =
     isGeneratorFunction(value) || isYieldableValue(value);
   const declarationContext = isComponentUnit(value)
@@ -103,7 +105,7 @@ export function renderContent(
     kind: 'projection',
     render: () =>
       (isComponentUnit(value) || isYieldableReader ? value : value()) as
-        | ProjectionUnit
+        | ProjectedComponentNode
         | CraftNodeChildren,
     ...(slotName ? { slotName } : {}),
     declarationContext,

@@ -29,6 +29,7 @@ import {
   button,
   catchNode,
   craftComponent,
+  withProviders,
   div,
   p,
   pendingNode,
@@ -86,21 +87,17 @@ describe('pendingNode', () => {
       },
     );
 
-    const root = craftComponent(
-      'pendingRoot',
-      {
-        providers: [providePendingRootView(), ...provideSendContextSession()],
-      },
-      function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('pending transition');
-        const { firstName } = yield* PendingRootView();
-        return section([
-          div([span(firstName)]).pipe(
-            pendingNode({ fallback: () => p('chargement') }),
-          ),
-        ]);
-      },
+    const root = craftComponent('pendingRoot', function* () {
+      session = yield* SendContextSessionService();
+      session.startRecord('pending transition');
+      const { firstName } = yield* PendingRootView();
+      return section([
+        div([span(firstName)]).pipe(
+          pendingNode({ fallback: () => p('chargement') }),
+        ),
+      ]);
+    }).pipe(
+      withProviders([providePendingRootView(), ...provideSendContextSession()]),
     );
 
     const {
@@ -169,16 +166,12 @@ describe('pendingNode', () => {
       },
     );
 
-    const root = craftComponent(
-      'pendingDirect',
-      { providers: [providePendingDirectView()] },
-      function* () {
-        const { text } = yield* PendingDirectView();
-        return div([span(text)]).pipe(
-          pendingNode({ fallback: () => p('attente') }),
-        );
-      },
-    );
+    const root = craftComponent('pendingDirect', function* () {
+      const { text } = yield* PendingDirectView();
+      return div([span(text)]).pipe(
+        pendingNode({ fallback: () => p('attente') }),
+      );
+    }).pipe(withProviders([providePendingDirectView()]));
 
     const {
       nativeElement: element,
@@ -221,30 +214,26 @@ describe('pendingNode', () => {
       },
     );
 
-    const root = craftComponent(
-      'pendingReloading',
-      {
-        providers: [
-          providePendingReloadingView(),
-          ...provideSendContextSession(),
-        ],
-      },
-      function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('pending reload transitions');
-        const { firstName, reload } = yield* PendingReloadingView();
-        return section([
-          button({ click: reload.again }, 'recharger'),
-          div([span(firstName)]).pipe(
-            pendingNode.exhaustive({
-              users: {
-                pending: () => p('vide'),
-                reloading: () => p('rafraichissement'),
-              },
-            }),
-          ),
-        ]);
-      },
+    const root = craftComponent('pendingReloading', function* () {
+      session = yield* SendContextSessionService();
+      session.startRecord('pending reload transitions');
+      const { firstName, reload } = yield* PendingReloadingView();
+      return section([
+        button({ click: reload.again }, 'recharger'),
+        div([span(firstName)]).pipe(
+          pendingNode.exhaustive({
+            users: {
+              pending: () => p('vide'),
+              reloading: () => p('rafraichissement'),
+            },
+          }),
+        ),
+      ]);
+    }).pipe(
+      withProviders([
+        providePendingReloadingView(),
+        ...provideSendContextSession(),
+      ]),
     );
 
     const {
@@ -321,28 +310,24 @@ describe('pendingNode', () => {
       );
 
     const shouldFail = signal(true);
-    const root = craftComponent(
-      'pendingWithException',
-      {
-        providers: [
-          providePendingWithExceptionView(),
-          ...provideSendContextSession(),
-        ],
-      },
-      function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('pending source exception');
-        const { firstName } = yield* PendingWithExceptionView();
-        return section([
-          div([span(firstName)])
-            .pipe(pendingNode({ fallback: () => p('chargement') }))
-            .pipe(
-              catchNode.exhaustive({
-                MISSING_USER_ID: () => p('identifiant manquant'),
-              }),
-            ),
-        ]);
-      },
+    const root = craftComponent('pendingWithException', function* () {
+      session = yield* SendContextSessionService();
+      session.startRecord('pending source exception');
+      const { firstName } = yield* PendingWithExceptionView();
+      return section([
+        div([span(firstName)])
+          .pipe(pendingNode({ fallback: () => p('chargement') }))
+          .pipe(
+            catchNode.exhaustive({
+              MISSING_USER_ID: () => p('identifiant manquant'),
+            }),
+          ),
+      ]);
+    }).pipe(
+      withProviders([
+        providePendingWithExceptionView(),
+        ...provideSendContextSession(),
+      ]),
     );
 
     const {
@@ -391,16 +376,12 @@ describe('pendingNode', () => {
         },
       );
 
-    const root = craftComponent(
-      'pendingExhaustive',
-      { providers: [providePendingExhaustiveView()] },
-      function* () {
-        const { firstName } = yield* PendingExhaustiveView();
-        return div([span(firstName)]).pipe(
-          pendingNode.exhaustive({ users: () => p('squelette utilisateurs') }),
-        );
-      },
-    );
+    const root = craftComponent('pendingExhaustive', function* () {
+      const { firstName } = yield* PendingExhaustiveView();
+      return div([span(firstName)]).pipe(
+        pendingNode.exhaustive({ users: () => p('squelette utilisateurs') }),
+      );
+    }).pipe(withProviders([providePendingExhaustiveView()]));
 
     const {
       nativeElement: element,
@@ -499,16 +480,12 @@ describe('pendingNode type-level contract', () => {
       },
     );
 
-    const root = craftComponent(
-      'pendingInsertionResource',
-      { providers: [providePendingInsertionResourceView()] },
-      function* () {
-        const { users } = yield* PendingInsertionResourceView();
-        return div([span(users.count)]).pipe(
-          pendingNode.exhaustive({ users: () => p('…') }),
-        );
-      },
-    );
+    const root = craftComponent('pendingInsertionResource', function* () {
+      const { users } = yield* PendingInsertionResourceView();
+      return div([span(users.count)]).pipe(
+        pendingNode.exhaustive({ users: () => p('…') }),
+      );
+    }).pipe(withProviders([providePendingInsertionResourceView()]));
 
     expect(root).toBeDefined();
   });
@@ -548,7 +525,6 @@ describe('pendingNode type-level contract', () => {
   it('rejects a template whose settled read exception has no catchNode', () => {
     craftComponent(
       'uncaughtSettledException',
-      {},
       // @ts-expect-error MISSING_USER_ID can be raised by the settled read and
       // is not handled by any catchNode
       () => {
@@ -563,7 +539,6 @@ describe('pendingNode type-level contract', () => {
   it('rejects a template that renders an async craftComputed with no boundary', () => {
     craftComponent(
       'uncoveredComputed',
-      {},
       // @ts-expect-error the 'users' source reached through the computed has no
       // pendingNode to show its loading state
       function* () {
@@ -583,7 +558,6 @@ describe('pendingNode type-level contract', () => {
   it('rejects a template that renders an async source with no boundary', () => {
     craftComponent(
       'uncovered',
-      {},
       // @ts-expect-error the 'users' source has no pendingNode to show it
       () => {
         const { users } = _asyncTemplate();

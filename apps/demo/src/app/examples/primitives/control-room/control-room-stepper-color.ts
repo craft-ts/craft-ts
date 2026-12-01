@@ -1,4 +1,4 @@
-import { button, craftComponent, div, small, span, strong, type Input } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, small, span, strong, type Input } from '@craft-ts/component';
 import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -41,7 +41,6 @@ export const { ControlRoomStepperView, provideControlRoomStepperView } =
 
 export const Stepper = craftComponent(
   'Stepper',
-  { providers: [provideControlRoomStepperView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       span({ class: example.hint }, inputs.name),
@@ -71,7 +70,7 @@ export const Stepper = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideControlRoomStepperView()]));
 
 // -- Colour chooser ---------------------------------------------------------
 
@@ -103,7 +102,6 @@ export const {
 
 export const ColorChooser = craftComponent(
   'ColorChooser',
-  { providers: [provideControlRoomColorChooserView()] },
   () =>
     div({ class: controlRoom.widget }, [
       div(
@@ -122,4 +120,4 @@ export const ColorChooser = craftComponent(
       ),
       small({ class: example.hint }, ControlRoomColorChooserView.chosen.label),
     ]),
-);
+).pipe(withProviders([provideControlRoomColorChooserView()]));

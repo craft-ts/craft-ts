@@ -1,6 +1,6 @@
 import { craftService, craftExpose } from '@craft-ts/core';
 import {
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   heading,
@@ -18,7 +18,6 @@ export const { DemoSendContextView, provideDemoSendContextView } = craftService(
 
 const DemoSendContextComponent = craftComponent(
   'DemoSendContextComponent',
-  { providers: [provideDemoSendContextView()] },
   () => div({ class: sendContext.page }, [
       heading('Demo send context'),
       headingSection(
@@ -34,6 +33,6 @@ const DemoSendContextComponent = craftComponent(
         ),
       ),
     ]),
-);
+).pipe(withProviders([provideDemoSendContextView()]));
 
 export default DemoSendContextComponent;

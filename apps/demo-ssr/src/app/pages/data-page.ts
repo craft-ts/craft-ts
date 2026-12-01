@@ -1,6 +1,6 @@
 import {
   article,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   h2,
   p,
@@ -54,7 +54,6 @@ export const { SsrDataPageView, provideSsrDataPageView } = craftService(
 
 export const DataPage = craftComponent(
   'SsrDataPage',
-  { providers: [provideSsrDataPageView()] },
   () =>
     page(
       'Route SSR : `block`',
@@ -101,4 +100,4 @@ export const DataPage = craftComponent(
         }),
       ),
     ),
-);
+).pipe(withProviders([provideSsrDataPageView()]));

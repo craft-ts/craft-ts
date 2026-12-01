@@ -33,7 +33,7 @@ const whenDirective = craftDirective(
   },
 );
 
-const Panel = craftComponent('Panel', {}, () =>
+const Panel = craftComponent('Panel', () =>
   div(p('Conditional content')),
 ).pipe(whenDirective);
 

@@ -1,7 +1,7 @@
 import { i18n } from '../shared/util/catalog';
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   CraftRouterOutlet,
   div,
   nav,
@@ -29,13 +29,6 @@ import { lit } from '../shared/util/view-helpers';
  */
 export const DebugSessionDashboard = craftComponent(
   'DebugSessionDashboard',
-  {
-    providers: [
-      provideDocModeView(),
-      provideDocSeasonView(),
-      provideReplayRoute(),
-    ],
-  },
   function* () {
     yield* ReplayRoute();
 
@@ -154,4 +147,8 @@ export const DebugSessionDashboard = craftComponent(
       div({ class: ui.page }, CraftRouterOutlet()),
     ]).pipe(replayHost);
   },
-);
+).pipe(withProviders([
+      provideDocModeView(),
+      provideDocSeasonView(),
+      provideReplayRoute(),
+    ]));

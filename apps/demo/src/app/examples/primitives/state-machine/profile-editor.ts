@@ -1,7 +1,7 @@
 import { eventValue } from '../../../event-value';
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   ifNode,
@@ -312,9 +312,6 @@ export const {
 
 const ProfileEditorStateMachine = craftComponent(
   'ProfileEditorStateMachine',
-  {
-    providers: [provideProfileEditorStateMachineView()],
-  },
   () => section({ class: example.card }, [
         heading({ class: example.title }, 'State machine — profile editor'),
         p(
@@ -478,6 +475,6 @@ const ProfileEditorStateMachine = craftComponent(
           ),
         ]),
       ]),
-);
+).pipe(withProviders([provideProfileEditorStateMachineView()]));
 
 export default ProfileEditorStateMachine;

@@ -1,7 +1,7 @@
 import {
   button,
   content,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   h,
   p,
@@ -134,7 +134,6 @@ const panel = (title: string, children: unknown[]) =>
 
 const Gallery = craftComponent(
   'Gallery',
-  { providers: [provideDocToastQueue(), provideDocModeView()] },
   function* () {
     const queue = yield* DocToastQueue();
     const buttons = variants.map((variant) =>
@@ -240,9 +239,9 @@ const Gallery = craftComponent(
       DocToastRegion({}),
     ]);
   },
-);
+).pipe(withProviders([provideDocToastQueue(), provideDocModeView()]));
 
-export const Preview = craftComponent('Preview', {}, function* () {
+export const Preview = craftComponent('Preview', function* () {
   const page = new URLSearchParams(globalThis.location?.search ?? '').get('page') ?? 'guide';
   switch (page) {
     case 'home':

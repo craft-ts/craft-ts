@@ -157,15 +157,14 @@ styling API — per-instance variants, inheritance, forwarding, runtime values.
 See [Typed CSS variables](../components/css-variables.md).
 :::
 
-## `seal` — closing a tree
+## `assertContextSatisfied` — checking a subtree
 
-`seal(node)` is the only place a [context obligation](./obligations.md) becomes
-an error. Up to that point an unanswered requirement keeps travelling, because an
-ancestor still has the right to answer it. `seal` is you saying: from here up,
-nobody else will.
+`assertContextSatisfied(node)` from `@craft-ts/component` checks
+[context obligations](./obligations.md). Until that point an unanswered
+requirement keeps travelling, because an ancestor can still answer it.
 
-Put it at the root of a route, not around the component that raised the
-requirement — that is the whole point of letting obligations travel.
+Put the assertion around the layout subtree that owns the context, not around
+the child that raised the requirement. It preserves the node unchanged.
 
 ## Next
 

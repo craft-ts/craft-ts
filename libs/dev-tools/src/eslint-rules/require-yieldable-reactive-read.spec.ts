@@ -53,7 +53,7 @@ describe('require-yieldable-reactive-read', () => {
       declare function p(value: string): unknown;
       declare function craftComponent(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         ifNode(
           'showDebouncing',
           () => showDebouncing(),

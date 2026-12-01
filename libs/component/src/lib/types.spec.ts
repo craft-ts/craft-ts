@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { ɵcomputed as computed, craftExpose, type CraftServiceInput } from '@craft-ts/core';
+import {
+  ɵcomputed as computed,
+  craftExpose,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import { Context, Effect, Layer } from 'effect';
 import { expectTypeOf, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
@@ -32,8 +36,7 @@ import {
 import { loadCraftComponent } from './bridge';
 import { overrideService } from '@craft-ts/core';
 import { craftComponent } from './component';
-import { withComponentProviders } from './composition';
-import { projection } from './types';
+import { withComponentProviders, withProviders } from './composition';
 import { craftDirective } from './directive';
 import { deferNode } from './defer-node';
 import { ifNode } from './if-node';
@@ -59,7 +62,7 @@ import type {
   TemplateRenderAvailableActionWhen,
 } from './template-contract';
 
-it('rejects removed host metadata', () => {
+it('rejects a configuration argument before the template', () => {
   if (false) {
     // @ts-expect-error Root properties belong on the template element.
     craftComponent('NoHostMeta', { host: { class: 'example' } }, () => div());
@@ -102,8 +105,7 @@ import type {
   Input,
   InputValue,
   Output,
-  ProjectionContractOf,
-  ProjectionOf,
+  KeyedComponentNode,
   PropsOf,
   RequiredContent,
 } from './types';
@@ -134,12 +136,11 @@ it('derives named element identities for editor completion', () => {
 
   const component = craftComponent(
     'namedIdentityCompletionComponent',
-    { providers: [provideNamedIdentityCompletionView()] },
     function* () {
       yield* NamedIdentityCompletionView();
       return input('queryInput', {});
     },
-  );
+  ).pipe(withProviders([provideNamedIdentityCompletionView()]));
 
   type _NamedElementIdentity = Expect<
     Equal<
@@ -166,7 +167,6 @@ it('infers component input and output props from the branded context', () => {
 
   const userCard = craftComponent(
     'userCard',
-    {},
     function* (inputs: {
       readonly user: Input<User>;
       readonly onPick: Output<(user: User) => void>;
@@ -217,7 +217,6 @@ it('infers component input and output props from the branded context', () => {
 it('requires component inputs to use reactive Input readers', () => {
   const objectInput = craftComponent(
     'objectInput',
-    {},
     function* ({ value }: { readonly value: Input<string> }) {
       return p(function* () {
         return yield* value();
@@ -240,7 +239,6 @@ it('requires component inputs to use reactive Input readers', () => {
 
   craftComponent(
     'invalidObjectInput',
-    {},
     // @ts-expect-error A plain scalar is not a reactive component input.
     function* ({ value }: { readonly value: string }) {
       return p(value);
@@ -262,7 +260,6 @@ it('does not expose ordinary context callbacks as component outputs', () => {
 
   const internalAction = craftComponent(
     'internalAction',
-    {},
     function* (inputs: { readonly name: Input<string> }) {
       const { name } = yield* InternalActionView();
       return p(function* () {
@@ -285,11 +282,7 @@ it('does not expose ordinary context callbacks as component outputs', () => {
   }>();
 });
 
-it('extracts projection contracts and propagates projected dependencies', () => {
-  type ActionContract = {
-    readonly kind: 'action';
-    readonly trigger: () => void;
-  };
+it('infers projected keys and propagates projected dependencies', () => {
   const { BadgeService, provideBadgeService } = craftService(
     { name: 'BadgeService', providedIn: 'toProvide' },
     function* () {
@@ -304,55 +297,35 @@ it('extracts projection contracts and propagates projected dependencies', () => 
     },
   );
 
-  const badge = craftComponent(
-    'projectedBadge',
-    { providers: [provideProjectedBadgeView()] },
-    function* () {
-      const { service } = yield* ProjectedBadgeView();
-      return p(service.label);
-    },
+  const badge = craftComponent('projectedBadge', function* () {
+    const { service } = yield* ProjectedBadgeView();
+    return p(service.label);
+  }).pipe(withProviders([provideProjectedBadgeView()]));
+  const toolbar = craftComponent(
+    'typedToolbar',
+    (inputs: { readonly actions: readonly KeyedComponentNode[] }) =>
+      forNode(inputs.actions, { track: (action) => action.key }, (action) =>
+        renderContent(action),
+      ),
   );
-  const { TypedActionView, provideTypedActionView } = craftService(
-    { name: 'typedActionView', providedIn: 'toProvide' },
-    function* (input: {
-      readonly $provided: { readonly key: string; readonly trigger: () => void };
-    }) {
-      yield* craftExpose('key', input.$provided.key);
-      yield* craftExpose('contract', {
-        kind: 'action',
-        trigger: input.$provided.trigger,
-      } satisfies ActionContract);
-    },
+  const keyedBadge = badge({ key: 'save' as const });
+  expectTypeOf(keyedBadge.key).toEqualTypeOf<'save'>();
+  const keyedParent = craftComponent('keyedParent', () =>
+    toolbar({ actions: [keyedBadge] }),
   );
-
-  const action = craftComponent(
-    'typedAction',
-    {
-      projection: projection<ActionContract>(),
-    },
-    function* (input: { readonly key: string; readonly trigger: () => void }) {
-      const { contract } = yield* TypedActionView();
-      return button({ click: contract.trigger }, 'action');
-    },
-  ).pipe(
-    withComponentProviders(({ key, trigger }) => [
-      provideTypedActionView({ key, trigger }),
-    ]),
-  );
-  type _Contract = Expect<
-    Expect<
-      ProjectionContractOf<typeof action> extends ActionContract ? true : false
+  type _KeyedDependency = Expect<
+    Equal<
+      keyof ComponentDepsOf<typeof keyedParent>['missingProvider'],
+      'BadgeService'
     >
   >;
-  const projectedAction: ProjectionOf<typeof action> = action({
-    key: 'save',
-    trigger: () => undefined,
-  });
-  expectTypeOf(projectedAction).toMatchTypeOf<ProjectionOf<typeof action>>();
+  if (false) {
+    // @ts-expect-error a collection must supply an explicit key for every entry.
+    toolbar({ actions: [badge()] });
+  }
 
   const card = craftComponent(
     'typedCard',
-    {},
     function* (input: {
       readonly body: RequiredContent<{
         readonly selector: {
@@ -372,16 +345,12 @@ it('extracts projection contracts and propagates projected dependencies', () => 
     },
   );
 
-  const parent = craftComponent(
-    'projectingParent',
-    { providers: [provideProjectingParentView()] },
-    function* () {
-      yield* ProjectingParentView();
-      return card({
-        body: content(() => [div({ class: 'card-body' }), badge({})]),
-      });
-    },
-  );
+  const parent = craftComponent('projectingParent', function* () {
+    yield* ProjectingParentView();
+    return card({
+      body: content(() => [div({ class: 'card-body' }), badge({})]),
+    });
+  }).pipe(withProviders([provideProjectingParentView()]));
 
   type ParentDependencies = ComponentDepsOf<typeof parent>;
   type _ProjectedDependencyWasPropagated = Expect<
@@ -401,15 +370,17 @@ it('extracts projection contracts and propagates projected dependencies', () => 
 
   const providedParent = craftComponent(
     'providedProjectingParent',
-    {
-      providers: [provideProvidedProjectingParentView(), provideBadgeService()],
-    },
     function* () {
       yield* ProvidedProjectingParentView();
       return card({
         body: () => [div({ class: 'card-body' }), badge({})],
       });
     },
+  ).pipe(
+    withProviders([
+      provideProvidedProjectingParentView(),
+      provideBadgeService(),
+    ]),
   );
   type ProvidedDependencies = ComponentDepsOf<typeof providedParent>;
   type _ProvidedProjectedDependencyWasResolved = Expect<
@@ -418,12 +389,11 @@ it('extracts projection contracts and propagates projected dependencies', () => 
 
   const consumerProvidedCard = craftComponent(
     'consumerProvidedTypedCard',
-    { providers: [provideBadgeService()] },
     function* (input: { readonly body: ContentSlot }) {
       const { body } = input;
       return section(renderContent('body', body));
     },
-  );
+  ).pipe(withProviders([provideBadgeService()]));
   const {
     ParentWithoutProjectedProviderView,
     provideParentWithoutProjectedProviderView,
@@ -436,14 +406,13 @@ it('extracts projection contracts and propagates projected dependencies', () => 
 
   const parentWithoutProvider = craftComponent(
     'parentWithoutProjectedProvider',
-    { providers: [provideParentWithoutProjectedProviderView()] },
     function* () {
       yield* ParentWithoutProjectedProviderView();
       return consumerProvidedCard({
         body: () => badge({}),
       });
     },
-  );
+  ).pipe(withProviders([provideParentWithoutProjectedProviderView()]));
   type ConsumerOnlyDependencies = ComponentDepsOf<typeof parentWithoutProvider>;
   type _ConsumerProviderDoesNotSatisfyProjection = Expect<
     Equal<keyof ConsumerOnlyDependencies['missingProvider'], 'BadgeService'>
@@ -453,7 +422,6 @@ it('extracts projection contracts and propagates projected dependencies', () => 
 it('checks the declared selector contract for projected content', () => {
   const card = craftComponent(
     'selectorContractCard',
-    {},
     function* (input: {
       readonly body: RequiredContent<{
         readonly selector: {
@@ -480,14 +448,13 @@ it('checks the declared selector contract for projected content', () => {
 
   const validParent = craftComponent(
     'selectorContractValidParent',
-    { providers: [provideSelectorContractValidParentView()] },
     function* () {
       yield* SelectorContractValidParentView();
       return card({
         body: content(() => div({ class: 'card-body', 'data-slot': 'body' })),
       });
     },
-  );
+  ).pipe(withProviders([provideSelectorContractValidParentView()]));
 
   expectTypeOf(validParent).toBeFunction();
 
@@ -503,7 +470,6 @@ it('checks the declared selector contract for projected content', () => {
 
   const invalidParent = craftComponent(
     'selectorContractInvalidParent',
-    { providers: [provideSelectorContractInvalidParentView()] },
     function* () {
       yield* SelectorContractInvalidParentView();
       return card({
@@ -511,9 +477,81 @@ it('checks the declared selector contract for projected content', () => {
         body: content(() => div({ class: 'wrong-class' })),
       });
     },
-  );
+  ).pipe(withProviders([provideSelectorContractInvalidParentView()]));
 
   expectTypeOf(invalidParent).toBeFunction();
+
+  card({
+    body: content(() =>
+      div({ class: 'card-body padded', 'data-slot': 'body' }),
+    ),
+  });
+  card({
+    body: content(() =>
+      div({ class: 'card-body', attrs: { 'data-slot': 'body' } }),
+    ),
+  });
+  const bodyTemplate = craftTemplate((label: string) =>
+    div({ class: 'card-body', 'data-slot': 'body' }, label),
+  );
+  card({ body: content(() => renderTemplate(bodyTemplate, 'Body')) });
+
+  if (false) {
+    const withoutDataSlot = craftTemplate((label: string) =>
+      div({ class: 'card-body' }, label),
+    );
+    card({
+      // @ts-expect-error a fragment must still show the required attribute.
+      body: content(() => renderTemplate(withoutDataSlot, 'Body')),
+    });
+    // @ts-expect-error a matching tag alone does not satisfy the selector.
+    card({ body: content(() => div()) });
+    // @ts-expect-error the required data attribute must be present.
+    card({ body: content(() => div({ class: 'card-body' })) });
+    // @ts-expect-error the required class token must be present.
+    card({ body: content(() => div({ 'data-slot': 'body' })) });
+    card({
+      // @ts-expect-error attributes on different elements cannot satisfy one selector.
+      body: content(() => [
+        div({ class: 'card-body' }),
+        div({ 'data-slot': 'body' }),
+      ]),
+    });
+    card({
+      // @ts-expect-error a wrong literal is not a match.
+      body: content(() => div({ class: 'card-body', 'data-slot': 'footer' })),
+    });
+    card({
+      // @ts-expect-error matching attributes on the wrong tag do not count.
+      body: content(() => p({ class: 'card-body', 'data-slot': 'body' })),
+    });
+    // @ts-expect-error the slot itself is required.
+    card({});
+
+    const dataSlot = Math.random() > 0.5 ? 'body' : 'footer';
+    card({
+      // @ts-expect-error the data attribute is not known to be 'body'.
+      body: content(() => div({ class: 'card-body', 'data-slot': dataSlot })),
+    });
+  }
+});
+
+it('keeps an optional free-form slot in the public props', () => {
+  const card = craftComponent(
+    'OptionalSlotCard',
+    (input: { readonly header?: ContentSlot }) =>
+      input.header ? renderContent('header', input.header) : p('Fallback'),
+  );
+
+  expectTypeOf<PropsOf<typeof card>>().toEqualTypeOf<{
+    header?: ContentSlot;
+  }>();
+  card({});
+  card({ header: content(() => p('Title')) });
+  if (false) {
+    // @ts-expect-error an optional slot still requires a renderer when supplied.
+    card({ header: false });
+  }
 });
 
 it('checks reusable template contexts at every render site', () => {
@@ -567,7 +605,6 @@ it('carries inferred dependencies from the component through the lazy route frag
 
   const trackedComponent = craftComponent(
     'trackedComponent',
-    {},
     function* (inputs: { readonly label: Input<string> }) {
       const { label, service } = yield* TrackedView();
       return p(`${label()}: ${service.value}`);
@@ -597,7 +634,10 @@ it('carries inferred dependencies from the component through the lazy route frag
   // withComponentProviders registers TrackedView and carries the dependency
   // needed by its provider factory into the component's DI requirements.
   type _ProviderAndFactoryDependenciesWereInferred = Expect<
-    Equal<keyof ComponentDependencies['deps'], 'trackedView' | 'TypeSpecService'>
+    Equal<
+      keyof ComponentDependencies['deps'],
+      'trackedView' | 'TypeSpecService'
+    >
   >;
   type _PublicInputWasInferred = Expect<
     Equal<keyof ComponentDependencies['publicProperties'], 'label'>
@@ -670,14 +710,10 @@ it('keeps ComponentDepsOf stable for conditional-type edge cases', () => {
       },
     );
 
-  const first = craftComponent(
-    'componentDepsUnionFirst',
-    { providers: [provideComponentDepsUnionFirstView()] },
-    function* () {
-      yield* ComponentDepsUnionFirstView();
-      return p('first');
-    },
-  );
+  const first = craftComponent('componentDepsUnionFirst', function* () {
+    yield* ComponentDepsUnionFirstView();
+    return p('first');
+  }).pipe(withProviders([provideComponentDepsUnionFirstView()]));
   const { ComponentDepsUnionSecondView, provideComponentDepsUnionSecondView } =
     craftService(
       { name: 'componentDepsUnionSecondView', providedIn: 'toProvide' },
@@ -686,14 +722,10 @@ it('keeps ComponentDepsOf stable for conditional-type edge cases', () => {
       },
     );
 
-  const second = craftComponent(
-    'componentDepsUnionSecond',
-    { providers: [provideComponentDepsUnionSecondView()] },
-    function* () {
-      yield* ComponentDepsUnionSecondView();
-      return p('second');
-    },
-  );
+  const second = craftComponent('componentDepsUnionSecond', function* () {
+    yield* ComponentDepsUnionSecondView();
+    return p('second');
+  }).pipe(withProviders([provideComponentDepsUnionSecondView()]));
 
   type FirstDeps = ComponentDepsOf<typeof first>;
   type SecondDeps = ComponentDepsOf<typeof second>;
@@ -721,7 +753,8 @@ it('propagates a service used by state-machine transitions into the component DI
     { name: 'stateMachineTransitionDependencyView', providedIn: 'toProvide' },
     function* () {
       yield* craftStateMachine(
-        'machine', function* () {
+        'machine',
+        function* () {
           return {};
         },
         function* (_, transit) {
@@ -739,18 +772,16 @@ it('propagates a service used by state-machine transitions into the component DI
           return { idle: {} };
         },
       );
-
     },
   );
 
   const component = craftComponent(
     'stateMachineTransitionDependency',
-    { providers: [provideStateMachineTransitionDependencyView()] },
     function* () {
       yield* StateMachineTransitionDependencyView();
       return p('machine');
     },
-  );
+  ).pipe(withProviders([provideStateMachineTransitionDependencyView()]));
 
   type ComponentDependencies = ComponentDepsOf<typeof component>;
 
@@ -843,7 +874,8 @@ it('propagates an Effect service used by transitionGuardEffect into the route DI
     },
     function* () {
       yield* craftStateMachine(
-        'machine', function* () {
+        'machine',
+        function* () {
           return {};
         },
         function* (_, transit) {
@@ -867,18 +899,16 @@ it('propagates an Effect service used by transitionGuardEffect into the route DI
           return { idle: {} };
         },
       );
-
     },
   );
 
   const component = craftComponent(
     'effectStateMachineTransitionDependency',
-    { providers: [provideEffectStateMachineTransitionDependencyView()] },
     function* () {
       yield* EffectStateMachineTransitionDependencyView();
       return p('machine');
     },
-  );
+  ).pipe(withProviders([provideEffectStateMachineTransitionDependencyView()]));
 
   type ComponentDependencies = ComponentDepsOf<typeof component>;
   type _EffectDependencyWasInferred = Expect<
@@ -958,18 +988,14 @@ it('does not treat unbranded objects as Craft service providers', () => {
     },
   );
 
-  const component = craftComponent(
-    'unbrandedProviderComponent',
-    {
-      providers: [
-        provideUnbrandedProviderView(),
-        provideHostName('component:unbrandedProviderComponent'),
-      ],
-    },
-    function* () {
-      const { service } = yield* UnbrandedProviderView();
-      return p(service.value);
-    },
+  const component = craftComponent('unbrandedProviderComponent', function* () {
+    const { service } = yield* UnbrandedProviderView();
+    return p(service.value);
+  }).pipe(
+    withProviders([
+      provideUnbrandedProviderView(),
+      provideHostName('component:unbrandedProviderComponent'),
+    ]),
   );
 
   type ComponentDependencies = ComponentDepsOf<typeof component>;
@@ -1001,14 +1027,10 @@ it('includes dependencies of Craft components rendered in nested templates', () 
       },
     );
 
-  const child = craftComponent(
-    'templateDependencyChild',
-    { providers: [provideTemplateDependencyChildView()] },
-    function* () {
-      const { service } = yield* TemplateDependencyChildView();
-      return p(service.value);
-    },
-  );
+  const child = craftComponent('templateDependencyChild', function* () {
+    const { service } = yield* TemplateDependencyChildView();
+    return p(service.value);
+  }).pipe(withProviders([provideTemplateDependencyChildView()]));
 
   const nestedNode = div([p('before'), child({}), p('after')]);
   type NestedNodeDependencies = CraftNodeChildrenDependencies<
@@ -1026,14 +1048,10 @@ it('includes dependencies of Craft components rendered in nested templates', () 
       },
     );
 
-  const parent = craftComponent(
-    'templateDependencyParent',
-    { providers: [provideTemplateDependencyParentView()] },
-    function* () {
-      yield* TemplateDependencyParentView();
-      return nestedNode;
-    },
-  );
+  const parent = craftComponent('templateDependencyParent', function* () {
+    yield* TemplateDependencyParentView();
+    return nestedNode;
+  }).pipe(withProviders([provideTemplateDependencyParentView()]));
 
   type ParentDependencies = ComponentDepsOf<typeof parent>;
   type _ChildDependencyWasPropagated = Expect<
@@ -1055,7 +1073,6 @@ it('keeps the component props untouched when a directive is piped', () => {
 
   const card = craftComponent(
     'card',
-    {},
     function* (inputs: { readonly user: Input<User> }) {
       const { user } = yield* CardView();
       return p(function* () {
@@ -1066,14 +1083,14 @@ it('keeps the component props untouched when a directive is piped', () => {
     .pipe(withComponentProviders(({ user }) => [provideCardView({ user })]))
     .pipe(
       craftDirective(
-      'withPermission',
-      {},
-      {
-        service: overrideService(CardView, (base) => ({
-          ...base,
-          label: `${base.label} (restricted)`,
-        })),
-      },
+        'withPermission',
+        {},
+        {
+          service: overrideService(CardView, (base) => ({
+            ...base,
+            label: `${base.label} (restricted)`,
+          })),
+        },
       ),
     );
 
@@ -1118,12 +1135,11 @@ it('preserves template dependencies when Craft directives are applied', () => {
 
   const child = craftComponent(
     'directiveTemplateDependencyChild',
-    { providers: [provideDirectiveTemplateDependencyChildView()] },
     function* () {
       const { service } = yield* DirectiveTemplateDependencyChildView();
       return p(service.value);
     },
-  );
+  ).pipe(withProviders([provideDirectiveTemplateDependencyChildView()]));
 
   const withTemplate = craftDirective(
     'withTemplate',
@@ -1148,12 +1164,13 @@ it('preserves template dependencies when Craft directives are applied', () => {
 
   const piped = craftComponent(
     'directiveTemplateDependencyParent',
-    { providers: [provideDirectiveTemplateDependencyParentView()] },
     function* () {
       yield* DirectiveTemplateDependencyParentView();
       return div([child({})]);
     },
-  ).pipe(withTemplate);
+  )
+    .pipe(withProviders([provideDirectiveTemplateDependencyParentView()]))
+    .pipe(withTemplate);
 
   const {
     NodeDirectiveTemplateDependencyParentView,
@@ -1170,12 +1187,11 @@ it('preserves template dependencies when Craft directives are applied', () => {
 
   const nodePiped = craftComponent(
     'nodeDirectiveTemplateDependencyParent',
-    { providers: [provideNodeDirectiveTemplateDependencyParentView()] },
     function* () {
       yield* NodeDirectiveTemplateDependencyParentView();
       return div([child({})]).pipe(withTemplate);
     },
-  );
+  ).pipe(withProviders([provideNodeDirectiveTemplateDependencyParentView()]));
 
   type PipedDependencies = ComponentDepsOf<typeof piped>;
   type NodePipedDependencies = ComponentDepsOf<typeof nodePiped>;
@@ -1215,14 +1231,10 @@ it('propagates component-carried dependencies from a reader used as text', () =>
     },
   );
 
-  const component = craftComponent(
-    'translationReaderDependency',
-    { providers: [provideTranslationReaderDependencyView()] },
-    function* () {
-      yield* TranslationReaderDependencyView();
-      return p(reader);
-    },
-  );
+  const component = craftComponent('translationReaderDependency', function* () {
+    yield* TranslationReaderDependencyView();
+    return p(reader);
+  }).pipe(withProviders([provideTranslationReaderDependencyView()]));
 
   const paragraph = p(reader);
   type ParagraphDependencies = CraftNodeChildrenDependencies<
@@ -1265,14 +1277,10 @@ it('resolves registered child templates without a runtime test harness', () => {
     },
   );
 
-  const icon = craftComponent(
-    'contractIcon',
-    { providers: [provideContractIconView()] },
-    function* () {
-      yield* ContractIconView();
-      return p('icon');
-    },
-  );
+  const icon = craftComponent('contractIcon', function* () {
+    yield* ContractIconView();
+    return p('icon');
+  }).pipe(withProviders([provideContractIconView()]));
   const { ContractParentView, provideContractParentView } = craftService(
     { name: 'contractParentView', providedIn: 'toProvide' },
     function* () {
@@ -1280,14 +1288,10 @@ it('resolves registered child templates without a runtime test harness', () => {
     },
   );
 
-  const parent = craftComponent(
-    'contractParent',
-    { providers: [provideContractParentView()] },
-    function* () {
-      yield* ContractParentView();
-      return div([icon()]);
-    },
-  );
+  const parent = craftComponent('contractParent', function* () {
+    yield* ContractParentView();
+    return div([icon()]);
+  }).pipe(withProviders([provideContractParentView()]));
 
   type Contract = SetupTestComponentTemplate<typeof parent, [typeof icon]>;
   type _ContractIsValid = Expect<Equal<Contract['valid'], true>>;
@@ -1310,14 +1314,10 @@ it('reports a missing child component in the type-only template contract', () =>
     },
   );
 
-  const missing = craftComponent(
-    'contractMissing',
-    { providers: [provideContractMissingView()] },
-    function* () {
-      yield* ContractMissingView();
-      return p('missing');
-    },
-  );
+  const missing = craftComponent('contractMissing', function* () {
+    yield* ContractMissingView();
+    return p('missing');
+  }).pipe(withProviders([provideContractMissingView()]));
   const { ContractMissingParentView, provideContractMissingParentView } =
     craftService(
       { name: 'contractMissingParentView', providedIn: 'toProvide' },
@@ -1326,14 +1326,10 @@ it('reports a missing child component in the type-only template contract', () =>
       },
     );
 
-  const parent = craftComponent(
-    'contractMissingParent',
-    { providers: [provideContractMissingParentView()] },
-    function* () {
-      yield* ContractMissingParentView();
-      return div([missing()]);
-    },
-  );
+  const parent = craftComponent('contractMissingParent', function* () {
+    yield* ContractMissingParentView();
+    return div([missing()]);
+  }).pipe(withProviders([provideContractMissingParentView()]));
 
   type Contract = SetupTestComponentTemplate<typeof parent, []>;
   type _MissingComponentIsDiagnosed = Expect<
@@ -1355,7 +1351,6 @@ it('keeps exact child component references and validates their props', () => {
 
   const child = craftComponent(
     'contractPropsChild',
-    {},
     function* (inputs: { readonly value: Input<number> }) {
       const { value } = yield* ContractPropsChildView();
       return p(function* () {
@@ -1380,14 +1375,10 @@ it('keeps exact child component references and validates their props', () => {
       },
     );
 
-  const parent = craftComponent(
-    'contractPropsParent',
-    { providers: [provideContractPropsParentView()] },
-    function* () {
-      yield* ContractPropsParentView();
-      return node;
-    },
-  );
+  const parent = craftComponent('contractPropsParent', function* () {
+    yield* ContractPropsParentView();
+    return node;
+  }).pipe(withProviders([provideContractPropsParentView()]));
 
   type _ReferenceIsExact = Expect<
     Equal<(typeof node)['component'], typeof child>
@@ -1433,12 +1424,11 @@ it('keeps exact child component references and validates their props', () => {
 
   const invalidParent = craftComponent(
     'contractInvalidPropsParent',
-    { providers: [provideContractInvalidPropsParentView()] },
     function* () {
       yield* ContractInvalidPropsParentView();
       return invalidNode;
     },
-  );
+  ).pipe(withProviders([provideContractInvalidPropsParentView()]));
   type InvalidContract = SetupTestComponentTemplate<
     typeof invalidParent,
     [typeof child]
@@ -1479,14 +1469,10 @@ it('keeps yieldable primitive properties in template VNodes', () => {
       },
     );
 
-  const component = craftComponent(
-    'contextPropertyBinding',
-    { providers: [provideContextPropertyBindingView()] },
-    function* () {
-      const { disabled } = yield* ContextPropertyBindingView();
-      return button({ disabled }, '+');
-    },
-  );
+  const component = craftComponent('contextPropertyBinding', function* () {
+    const { disabled } = yield* ContextPropertyBindingView();
+    return button({ disabled }, '+');
+  }).pipe(withProviders([provideContextPropertyBindingView()]));
 
   type Template = TemplateChildren<ComponentTemplateOf<typeof component>>;
   type _PropertyDelegatesToContext = Expect<
@@ -1518,12 +1504,11 @@ it('keeps yieldable primitive properties in template VNodes', () => {
 
   const nestedComponent = craftComponent(
     'nestedContextPropertyBinding',
-    { providers: [provideNestedContextPropertyBindingView()] },
     function* () {
       const { counter } = yield* NestedContextPropertyBindingView();
       return button({ disabled: counter.disabled }, '+');
     },
-  );
+  ).pipe(withProviders([provideNestedContextPropertyBindingView()]));
   type NestedTemplate = TemplateChildren<
     ComponentTemplateOf<typeof nestedComponent>
   >;
@@ -1555,12 +1540,11 @@ it('keeps yieldable primitive properties in template VNodes', () => {
 
   const derivedStateComponent = craftComponent(
     'derivedStatePropertyBinding',
-    { providers: [provideDerivedStatePropertyBindingView()] },
     function* () {
       const { counter } = yield* DerivedStatePropertyBindingView();
       return button({ disabled: counter.disabled }, '+');
     },
-  );
+  ).pipe(withProviders([provideDerivedStatePropertyBindingView()]));
   type DerivedTemplate = TemplateChildren<
     ComponentTemplateOf<typeof derivedStateComponent>
   >;
@@ -1580,14 +1564,13 @@ it('keeps yieldable primitive properties in template VNodes', () => {
 
   const directStateComponent = craftComponent(
     'directStateContext',
-    { providers: [provideDirectStateContextView()] },
     function* () {
       const { counter } = yield* DirectStateContextView();
 
       const current: number = craftUse(counter());
       return button({ click: counter.increment }, `${current}`);
     },
-  );
+  ).pipe(withProviders([provideDirectStateContextView()]));
 });
 
 it('diagnoses imperative callbacks when the template contract is requested', () => {
@@ -1604,12 +1587,11 @@ it('diagnoses imperative callbacks when the template contract is requested', () 
   const imperative = div({ click: () => undefined }, 'click');
   const parent = craftComponent(
     'contractImperativeCallbackParent',
-    { providers: [provideContractImperativeCallbackParentView()] },
     function* () {
       yield* ContractImperativeCallbackParentView();
       return imperative;
     },
-  );
+  ).pipe(withProviders([provideContractImperativeCallbackParentView()]));
 
   type Contract = SetupTestComponentTemplate<typeof parent>;
   type _ImperativeCallbackIsDiagnosed = Expect<
@@ -1622,7 +1604,9 @@ it('checks output callback arguments on a child component', () => {
     craftService(
       { name: 'contractOutputChildView', providedIn: 'toProvide' },
       function* (inputs: {
-        readonly $provided: { readonly onSelected: Output<(id: number) => void> };
+        readonly $provided: {
+          readonly onSelected: Output<(id: number) => void>;
+        };
       }) {
         const { onSelected } = inputs.$provided;
         yield* craftExpose('onSelected', onSelected);
@@ -1631,7 +1615,6 @@ it('checks output callback arguments on a child component', () => {
 
   const child = craftComponent(
     'contractOutputChild',
-    {},
     function* (inputs: { readonly onSelected: Output<(id: number) => void> }) {
       const { onSelected } = yield* ContractOutputChildView();
       return p('child');
@@ -1652,14 +1635,10 @@ it('checks output callback arguments on a child component', () => {
       },
     );
 
-  const parent = craftComponent(
-    'contractOutputParent',
-    { providers: [provideContractOutputParentView()] },
-    function* () {
-      yield* ContractOutputParentView();
-      return child({ onSelected });
-    },
-  );
+  const parent = craftComponent('contractOutputParent', function* () {
+    yield* ContractOutputParentView();
+    return child({ onSelected });
+  }).pipe(withProviders([provideContractOutputParentView()]));
 
   type _OutputSignature = Expect<
     Equal<
@@ -1690,7 +1669,6 @@ it('diagnoses imperative output callbacks in the template contract', () => {
 
   const child = craftComponent(
     'contractImperativeOutputChild',
-    {},
     function* (inputs: { readonly onSelected: Output<(id: number) => void> }) {
       yield* ContractImperativeOutputChildView();
       return p('child');
@@ -1710,14 +1688,10 @@ it('diagnoses imperative output callbacks in the template contract', () => {
     },
   );
 
-  const parent = craftComponent(
-    'contractImperativeOutputParent',
-    { providers: [provideContractImperativeOutputParentView()] },
-    function* () {
-      yield* ContractImperativeOutputParentView();
-      return child({ onSelected: (id: number) => id });
-    },
-  );
+  const parent = craftComponent('contractImperativeOutputParent', function* () {
+    yield* ContractImperativeOutputParentView();
+    return child({ onSelected: (id: number) => id });
+  }).pipe(withProviders([provideContractImperativeOutputParentView()]));
 
   type Contract = SetupTestComponentTemplate<typeof parent, [typeof child]>;
   // An output is a plain callback now: the parent's own template is the
@@ -1736,14 +1710,10 @@ it('resolves the component loaded by defer in the type-only contract', () => {
       },
     );
 
-  const child = craftComponent(
-    'contractDeferredChild',
-    { providers: [provideContractDeferredChildView()] },
-    function* () {
-      yield* ContractDeferredChildView();
-      return p('deferred');
-    },
-  );
+  const child = craftComponent('contractDeferredChild', function* () {
+    yield* ContractDeferredChildView();
+    return p('deferred');
+  }).pipe(withProviders([provideContractDeferredChildView()]));
   const { ContractDeferredParentView, provideContractDeferredParentView } =
     craftService(
       { name: 'contractDeferredParentView', providedIn: 'toProvide' },
@@ -1753,14 +1723,10 @@ it('resolves the component loaded by defer in the type-only contract', () => {
     );
 
   const deferred = deferNode(async () => child);
-  const parent = craftComponent(
-    'contractDeferredParent',
-    { providers: [provideContractDeferredParentView()] },
-    function* () {
-      yield* ContractDeferredParentView();
-      return deferred;
-    },
-  );
+  const parent = craftComponent('contractDeferredParent', function* () {
+    yield* ContractDeferredParentView();
+    return deferred;
+  }).pipe(withProviders([provideContractDeferredParentView()]));
 
   type Missing = SetupTestComponentTemplate<typeof parent>;
   type _DeferredChildIsDiagnosed = Expect<
@@ -1781,14 +1747,10 @@ it('reports dynamic component unions and conditional branch failures', () => {
       },
     );
 
-  const first = craftComponent(
-    'contractDynamicFirst',
-    { providers: [provideContractDynamicFirstView()] },
-    function* () {
-      yield* ContractDynamicFirstView();
-      return p('first');
-    },
-  );
+  const first = craftComponent('contractDynamicFirst', function* () {
+    yield* ContractDynamicFirstView();
+    return p('first');
+  }).pipe(withProviders([provideContractDynamicFirstView()]));
   const { ContractDynamicSecondView, provideContractDynamicSecondView } =
     craftService(
       { name: 'contractDynamicSecondView', providedIn: 'toProvide' },
@@ -1797,14 +1759,10 @@ it('reports dynamic component unions and conditional branch failures', () => {
       },
     );
 
-  const second = craftComponent(
-    'contractDynamicSecond',
-    { providers: [provideContractDynamicSecondView()] },
-    function* () {
-      yield* ContractDynamicSecondView();
-      return p('second');
-    },
-  );
+  const second = craftComponent('contractDynamicSecond', function* () {
+    yield* ContractDynamicSecondView();
+    return p('second');
+  }).pipe(withProviders([provideContractDynamicSecondView()]));
   const dynamic = {
     kind: 'component',
 
@@ -1819,14 +1777,10 @@ it('reports dynamic component unions and conditional branch failures', () => {
       },
     );
 
-  const dynamicParent = craftComponent(
-    'contractDynamicParent',
-    { providers: [provideContractDynamicParentView()] },
-    function* () {
-      yield* ContractDynamicParentView();
-      return dynamic;
-    },
-  );
+  const dynamicParent = craftComponent('contractDynamicParent', function* () {
+    yield* ContractDynamicParentView();
+    return dynamic;
+  }).pipe(withProviders([provideContractDynamicParentView()]));
 
   type DynamicContract = SetupTestComponentTemplate<
     typeof dynamicParent,
@@ -1844,17 +1798,12 @@ it('reports dynamic component unions and conditional branch failures', () => {
       },
     );
 
-  const missingBranch = craftComponent(
-    'contractBranchMissing',
-    { providers: [provideContractBranchMissingView()] },
-    function* () {
-      yield* ContractBranchMissingView();
-      return p('missing branch');
-    },
-  );
+  const missingBranch = craftComponent('contractBranchMissing', function* () {
+    yield* ContractBranchMissingView();
+    return p('missing branch');
+  }).pipe(withProviders([provideContractBranchMissingView()]));
   const branchParent = craftComponent(
     'contractBranchParent',
-    {},
 
     () => (true ? p('ok') : missingBranch()),
   );
@@ -1875,27 +1824,23 @@ it('tracks named elements through conditional template branches', () => {
     },
   );
 
-  const component = craftComponent(
-    'namedContractComponent',
-    { providers: [provideNamedContractView()] },
-    function* () {
-      const { isAuth } = yield* NamedContractView();
-      return ifNode(
-        isAuth,
-        () =>
-          button(
-            'increment',
-            {
-              click: function* () {
-                return;
-              },
+  const component = craftComponent('namedContractComponent', function* () {
+    const { isAuth } = yield* NamedContractView();
+    return ifNode(
+      isAuth,
+      () =>
+        button(
+          'increment',
+          {
+            click: function* () {
+              return;
             },
-            '+',
-          ),
-        () => p('signed out'),
-      );
-    },
-  );
+          },
+          '+',
+        ),
+      () => p('signed out'),
+    );
+  }).pipe(withProviders([provideNamedContractView()]));
 
   type Template = TemplateChildren<ComponentTemplateOf<typeof component>>;
   type _VisibleElement = Expect<
@@ -1932,7 +1877,6 @@ it('tracks rendered state reads through conditional template branches', () => {
 
   const component = craftComponent(
     'renderedStateContractComponent',
-    { providers: [provideRenderedStateContractView()] },
     function* () {
       const { isAdult, isAuth } = yield* RenderedStateContractView();
       return ifNode(
@@ -1941,7 +1885,7 @@ it('tracks rendered state reads through conditional template branches', () => {
         () => p('signed out'),
       );
     },
-  );
+  ).pipe(withProviders([provideRenderedStateContractView()]));
 
   type Template = TemplateChildren<ComponentTemplateOf<typeof component>>;
   type _RenderedState = Expect<
@@ -1970,18 +1914,14 @@ it('tracks list visibility paths for named elements', () => {
     },
   );
 
-  const component = craftComponent(
-    'namedListContractComponent',
-    { providers: [provideNamedListContractView()] },
-    function* () {
-      const { counterList } = yield* NamedListContractView();
-      return forNode(
-        counterList,
-        { track: (item) => item, empty: () => p('empty') },
-        () => button('item', {}, 'item'),
-      );
-    },
-  );
+  const component = craftComponent('namedListContractComponent', function* () {
+    const { counterList } = yield* NamedListContractView();
+    return forNode(
+      counterList,
+      { track: (item) => item, empty: () => p('empty') },
+      () => button('item', {}, 'item'),
+    );
+  }).pipe(withProviders([provideNamedListContractView()]));
 
   type Template = TemplateChildren<ComponentTemplateOf<typeof component>>;
   type _ItemVisibility = Expect<
@@ -2038,7 +1978,6 @@ it('tracks translated labels exposed from nested insertSelect state', () => {
 
   const component = craftComponent(
     'nestedTranslatedLabelsContractComponent',
-    { providers: [provideNestedTranslatedLabelsContractView()] },
     function* () {
       const { items } = yield* NestedTranslatedLabelsContractView();
       return forNode(items, { track: (item) => item.key }, (_item, index) =>
@@ -2057,7 +1996,7 @@ it('tracks translated labels exposed from nested insertSelect state', () => {
         ),
       );
     },
-  );
+  ).pipe(withProviders([provideNestedTranslatedLabelsContractView()]));
 
   type Template = TemplateChildren<ComponentTemplateOf<typeof component>>;
   type _TranslatedLabelIsRenderedForNonEmptyItems = Expect<
@@ -2099,7 +2038,6 @@ it('tracks available actions through conditional template branches', () => {
 
   const component = craftComponent(
     'availableActionContractComponent',
-    { providers: [provideAvailableActionContractView()] },
     function* () {
       const { isAuth, increment } = yield* AvailableActionContractView();
       return ifNode(
@@ -2108,7 +2046,7 @@ it('tracks available actions through conditional template branches', () => {
         () => p('signed out'),
       );
     },
-  );
+  ).pipe(withProviders([provideAvailableActionContractView()]));
 
   type Template = TemplateChildren<ComponentTemplateOf<typeof component>>;
   type _AvailableAction = Expect<
@@ -2149,7 +2087,6 @@ it('keeps reactive signal reads synchronous and infers each items', () => {
 
   const component = craftComponent(
     'synchronousReactiveTemplateReads',
-    { providers: [provideSynchronousReactiveTemplateReadsView()] },
     function* () {
       const { users } = yield* SynchronousReactiveTemplateReadsView();
       return [
@@ -2161,7 +2098,7 @@ it('keeps reactive signal reads synchronous and infers each items', () => {
         ),
       ];
     },
-  );
+  ).pipe(withProviders([provideSynchronousReactiveTemplateReadsView()]));
 
   void component;
 });
@@ -2177,16 +2114,28 @@ it('accepts nullable each sources', () => {
 });
 
 it('rejects numeric render callbacks and accepts reactive component inputs', () => {
-  const Row = craftComponent('indexTypeContractRow', {}, (inputs: { position: Input<number> }) =>
-    p(function* () { return String(yield* inputs.position()); }),
+  const Row = craftComponent(
+    'indexTypeContractRow',
+    (inputs: { position: Input<number> }) =>
+      p(function* () {
+        return String(yield* inputs.position());
+      }),
   );
-  forNode([1], { track: (value, index) => {
-    expectTypeOf(index).toEqualTypeOf<number>();
-    return value;
-  } }, (_item, index) => Row({ position: index }));
-  forNode([1], { track: value => value }, () => p('ignored'));
+  forNode(
+    [1],
+    {
+      track: (value, index) => {
+        expectTypeOf(index).toEqualTypeOf<number>();
+        return value;
+      },
+    },
+    (_item, index) => Row({ position: index }),
+  );
+  forNode([1], { track: (value) => value }, () => p('ignored'));
   if (false) {
     // @ts-expect-error The render callback receives a reader, never a number.
-    forNode([1], { track: value => value }, (_item, index: number) => p(String(index)));
+    forNode([1], { track: (value) => value }, (_item, index: number) =>
+      p(String(index)),
+    );
   }
 });

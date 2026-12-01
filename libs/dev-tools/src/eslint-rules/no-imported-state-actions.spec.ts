@@ -58,7 +58,7 @@ describe(ruleName, () => {
     const result = await lint(`
       import { craftComponent, button } from '@craft-ts/component';
       import { CartView } from './cart-view';
-      export const Product = craftComponent('Product', {}, (inputs: any) =>
+      export const Product = craftComponent('Product', (inputs: any) =>
         button('add', {
           *click() {
             yield* CartView.items.add(yield* inputs.name());
@@ -74,7 +74,7 @@ describe(ruleName, () => {
     const result = await lint(`
       import { craftComponent, button } from '@craft-ts/component';
       import { cart } from './cart-store';
-      export const Product = craftComponent('Product', {}, () =>
+      export const Product = craftComponent('Product', () =>
         button('add', { click: () => cart.add('pen') }),
       );
     `);

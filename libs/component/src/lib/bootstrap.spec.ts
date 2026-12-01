@@ -35,7 +35,7 @@ describe('bootstrapCraft', () => {
 
   it('mounts the root component with the development tools (issue #41)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const App = craftComponent('BootstrapDevToolsApp', {}, () => p('ready'));
+    const App = craftComponent('BootstrapDevToolsApp', () => p('ready'));
 
     app = bootstrapCraft({
       config: craftAppConfig({
@@ -58,7 +58,7 @@ describe('bootstrapCraft', () => {
       getRandomValues: secureCrypto.getRandomValues.bind(secureCrypto),
     });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const App = craftComponent('BootstrapInsecureContextApp', {}, () =>
+    const App = craftComponent('BootstrapInsecureContextApp', () =>
       p('ready'),
     );
 
@@ -79,7 +79,7 @@ describe('bootstrapCraft', () => {
     vi.useFakeTimers();
     try {
       vi.spyOn(console, 'log').mockImplementation(() => undefined);
-      const App = craftComponent('BootstrapLogForwardingApp', {}, () =>
+      const App = craftComponent('BootstrapLogForwardingApp', () =>
         p('ready'),
       );
       app = bootstrapCraft({

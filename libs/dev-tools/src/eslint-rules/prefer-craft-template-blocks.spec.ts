@@ -11,7 +11,6 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         () => div([
           ifNode(ready, () => p('ready'), () => p('not ready')),
           matchNode.exhaustive(kind, 'code', {
@@ -28,7 +27,7 @@ describe('prefer-craft-template-blocks', () => {
 
   it('spares the derivations a component declares before it renders', async () => {
     const messages = await lintText(`
-      const Demo = craftComponent('Demo', {}, function* () {
+      const Demo = craftComponent('Demo', function* () {
         const count = yield* state('count', 0);
         const label = craftComputed('label', function* () {
           return (yield* count()) || 'none';
@@ -43,7 +42,7 @@ describe('prefer-craft-template-blocks', () => {
 
   it('accepts nullish fallback expressions in a Craft template', async () => {
     const messages = await lintText(`
-      const Demo = craftComponent('Demo', {}, function* () {
+      const Demo = craftComponent('Demo', function* () {
         const { label } = yield* DemoView();
         return p(label ?? 'Untitled');
       });
@@ -56,7 +55,6 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         () => button(
           {
             disabled: store.add.isLoading(),
@@ -78,7 +76,6 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         () => restrictedContent.pipe(
           withProviders([
             provideRestrictedData(() =>
@@ -101,7 +98,6 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         ({ ready, label }) => {
           if (ready()) {
             return p(label);
@@ -123,7 +119,6 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         () => button({
           disabled: function* () {
             return !(yield* canGoBack());
@@ -141,7 +136,6 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         () => button({
           click: function* () {
             if (!store.isReady()) {
@@ -159,12 +153,10 @@ describe('prefer-craft-template-blocks', () => {
     const messages = await lintText(`
       const Child = craftComponent(
         'Child',
-        {},
         () => p(ready ? 'yes' : 'no'),
       );
       const Parent = craftComponent(
         'Parent',
-        {},
         () => Child(),
       );
     `);
@@ -176,7 +168,6 @@ describe('prefer-craft-template-blocks', () => {
     const fixed = await fixText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         ({ ready }) => div([
           button({}, () => ready() ? 'Ready' : 'Waiting'),
           ready() ? p('Ready') : p('Waiting'),
@@ -197,7 +188,6 @@ describe('prefer-craft-template-blocks', () => {
     const fixed = await fixText(`
       const Demo = craftComponent(
         'Demo',
-        {},
         ({ result }) => {
           switch (result().code) {
             case 'OK': return p('ok');
@@ -217,7 +207,6 @@ describe('prefer-craft-template-blocks', () => {
     const source = `
       const Demo = craftComponent(
         'Demo',
-        {},
         ({ value }) => div([value ? p('yes') : p('no')]),
       );
     `;

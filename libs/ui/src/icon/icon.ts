@@ -16,7 +16,7 @@ export interface IconInput {
  * default: the control or the line that holds it carries the name, so the icon
  * is hidden from assistive technology rather than announced as "image".
  */
-export const DocIcon = craftComponent('DocIcon', {}, (input: IconInput) =>
+export const DocIcon = craftComponent('DocIcon', (input: IconInput) =>
   span({
     class: iconUi.root,
     'aria-hidden': 'true',

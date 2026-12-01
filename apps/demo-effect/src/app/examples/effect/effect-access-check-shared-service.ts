@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -50,9 +51,6 @@ export const { EffectSharedServiceView, provideEffectSharedServiceView } =
 
 const EffectSharedServiceComponent = craftComponent(
   'EffectSharedServiceComponent',
-  {
-    providers: [provideEffectSharedServiceView()],
-  },
   function* () {
     return div({ class: example.card, 'data-exampleTint': 'blue' }, [
       heading({ class: example.title }, 'Check access rights'),
@@ -153,6 +151,6 @@ const EffectSharedServiceComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectSharedServiceView()]));
 
 export default EffectSharedServiceComponent;

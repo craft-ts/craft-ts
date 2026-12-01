@@ -135,7 +135,6 @@ function recipeOrigin(
 /** One recipe: what it is for, what it does, how its runs went, and where it comes from. */
 export const RecipeDetailPage = craftComponent(
   'RecipeDetailPage',
-  {},
   function* () {
     const launch = button(
       'launchRecipe',

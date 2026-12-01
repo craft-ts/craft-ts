@@ -15,7 +15,7 @@ describe('no-craft-component-return-type', () => {
       import { craftComponent } from '@craft-ts/component';
 
       const ProductPage: ReturnType<typeof craftComponent> = craftComponent(
-        'ProductPage', {}, () => null,
+        'ProductPage', () => null,
       );
     `;
     const result = await lintText(source);
@@ -43,8 +43,8 @@ describe('no-craft-component-return-type', () => {
     const source = `
       import { craftComponent, sealComponent, withProviders } from '@craft-ts/component';
 
-      const Piped: unknown = craftComponent('Piped', {}, () => null).pipe(withProviders([]));
-      const Sealed: unknown = sealComponent(craftComponent('Sealed', {}, () => null));
+      const Piped: unknown = craftComponent('Piped', () => null).pipe(withProviders([]));
+      const Sealed: unknown = sealComponent(craftComponent('Sealed', () => null));
     `;
     const result = await lintText(source);
     const fixed = await lintText(source, true);
@@ -77,7 +77,7 @@ describe('no-craft-component-return-type', () => {
     const result = await lintText(`
       import { craftComponent, type CraftComponent } from '@craft-ts/component';
 
-      export const Menu = craftComponent('Menu', {}, () => null) as unknown as CraftComponent<{ x: number }, any>;
+      export const Menu = craftComponent('Menu', () => null) as unknown as CraftComponent<{ x: number }, any>;
     `);
 
     expect(result.messages).toEqual([ERASED_ASSERTION]);

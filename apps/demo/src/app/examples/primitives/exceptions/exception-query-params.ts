@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   ifNode,
   p,
@@ -86,9 +86,6 @@ export const { ExceptionQueryParamsView, provideExceptionQueryParamsView } =
 
 const ExceptionQueryParamsComponent = craftComponent(
   'ExceptionQueryParamsComponent',
-  {
-    providers: [provideExceptionQueryParamsView()],
-  },
   () => section({ class: example.card }, [
         heading({ class: example.subtitle }, 'QueryParams decode exception'),
         div({ class: example.row }, [
@@ -127,6 +124,6 @@ const ExceptionQueryParamsComponent = craftComponent(
           () => p([strong('Exception: '), 'none']),
         ),
       ]),
-);
+).pipe(withProviders([provideExceptionQueryParamsView()]));
 
 export default ExceptionQueryParamsComponent;

@@ -82,7 +82,6 @@ a computed derived from them.
 ```typescript
 craftComponent(
   'teamList',
-  {},
   // ERROR_async_source_rendered_outside_a_pendingNode: "users"
   function* () {
     const users = yield* query('users', { ... });

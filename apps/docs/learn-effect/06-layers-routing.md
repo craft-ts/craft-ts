@@ -61,9 +61,8 @@ without changing the application Layer:
 ```typescript
 const Profile = craftComponent(
   'Profile',
-  { providers: [provideLayer(AccessPolicyLive)] },
   /* … */
-);
+).pipe(withProviders([provideLayer(AccessPolicyLive)]));
 
 const profile = yield* queryEffect('profile', {
   providers: [provideLayer(AccessPolicyLive)],

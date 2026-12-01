@@ -21,7 +21,7 @@ export interface FooterInput {
 }
 
 /** Links and a note, with the forest along the bottom edge. */
-export const DocFooter = craftComponent('DocFooter', {}, function* (
+export const DocFooter = craftComponent('DocFooter', function* (
   props: FooterInput,
 ) {
   const note = yield* props.note();

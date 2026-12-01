@@ -38,7 +38,6 @@ const { FilterBarActionsView } = craftService(
  */
 export const FilterBarActions = craftComponent(
   'FilterBarActions',
-  {},
   function* () {
     return div({ class: filters.actions }, [
       small({ class: filters.status, 'aria-live': 'polite' }, function* () {
@@ -65,7 +64,6 @@ export const FilterBarActions = craftComponent(
 /** The five independent fields of the queue's filter bar. */
 export const FilterBarFields = craftComponent(
   'FilterBarFields',
-  {},
   function* () {
     return [
       div({ class: filters.field }, [

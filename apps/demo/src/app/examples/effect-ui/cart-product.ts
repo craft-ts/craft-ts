@@ -16,7 +16,6 @@ import { EffectCartView } from './cart-view';
 
 export const EffectCartProduct = craftComponent(
   'EffectCartProduct',
-  {},
   (inputs: { readonly name: Input<string> }) =>
     li({ class: example.item }, [
       span({ class: example.itemTitle }, inputs.name),

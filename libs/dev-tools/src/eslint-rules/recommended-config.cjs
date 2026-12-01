@@ -3,6 +3,9 @@ module.exports = {
   'craft-ts/no-craft-computed-in-component': 'error',
   'craft-ts/no-component-service-binding': 'error',
   'craft-ts/require-fixed-component-provider-list': 'error',
+  // A warning on purpose: it only fires when independence is proven, and the
+  // choice of moving the provider stays with the developer (no autofix).
+  'craft-ts/prefer-stable-dynamic-providers': 'warn',
   'craft-ts/craft-method-name-match': 'warn',
   'craft-ts/craft-computed-name-match': 'warn',
   'craft-ts/craft-state-name-match': 'warn',

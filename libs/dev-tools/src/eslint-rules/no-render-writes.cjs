@@ -38,12 +38,12 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3 ||
-          !isFunctionNode(node.arguments[2])
+          node.arguments.length < 2 ||
+          !isFunctionNode(node.arguments[1])
         ) {
           return;
         }
-        inspect(node.arguments[2].body);
+        inspect(node.arguments[1].body);
       },
     };
 

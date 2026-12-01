@@ -27,7 +27,7 @@ export function* copyReplayNote(text: string) {
 }
 
 /** What the replay has to say when it leaves the recording or cannot go on. */
-export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
+export const ReplayNotices = craftComponent('ReplayNotices', function* () {
   const diff = div(
     {
       class: ui.snackbar,

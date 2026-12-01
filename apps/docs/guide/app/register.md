@@ -104,12 +104,11 @@ const { Counter, provideCounter } = craftService(
 
 const CounterChild = craftComponent(
   'CounterChild',
-  { providers: [provideCounter()] },
   function* () {
     // The shortcut is bound as is: the renderer reads it and stays reactive.
     return div(Counter.counter);
   },
-);
+).pipe(withProviders([provideCounter()]));
 
 const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
@@ -118,7 +117,6 @@ const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
 
 const CounterBoard = craftComponent(
   'CounterBoard',
-  { providers: [provideRegisterForCounter()] },
   function* () {
     const counters = yield* RegisterForCounter();
     const children = yield* RegisterForCounter.CounterChild();
@@ -140,7 +138,7 @@ const CounterBoard = craftComponent(
       forNode([1, 2, 3], () => CounterChild({})),
     ]);
   },
-);
+).pipe(withProviders([provideRegisterForCounter()]));
 ```
 
 When a child is added, its `Counter` appears in the group. When it leaves the

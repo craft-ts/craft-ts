@@ -37,7 +37,7 @@ export interface FieldInput {
  * is bound by reader, not read once: typing does not replace the control, so
  * focus and the caret stay where they are.
  */
-export const DocField = craftComponent('DocField', {}, function* (
+export const DocField = craftComponent('DocField', function* (
   props: FieldInput,
 ) {
   const text = yield* props.label();

@@ -17,8 +17,7 @@ type Task = {
 };
 
 export const Tasks = craftComponent(
-  'Tasks', // name: stable component name used by tooling and the graph
-  {}, // meta: component configuration
+  'Tasks', // meta: component configuration
   function* () {
     const tasks = yield* state('tasks', [
       // name: state identifier

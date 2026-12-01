@@ -104,7 +104,7 @@ describe('actions-only-from-gestures', () => {
           yield* on$(ticks$, () => update((n) => n + 1));
         });
       });
-      const Counter = craftComponent('Counter', {}, () =>
+      const Counter = craftComponent('Counter', () =>
         button('more', {
           *click() {
             yield* View.count.increment();
@@ -188,7 +188,7 @@ describe('actions-only-from-gestures', () => {
           },
         });
       });
-      const Page = craftComponent('Page', {}, () => p(I18n.translate('page.title')));
+      const Page = craftComponent('Page', () => p(I18n.translate('page.title')));
     `);
     expect(messages).toEqual([]);
   });
@@ -228,7 +228,7 @@ describe('actions-only-from-gestures', () => {
           yield* tone.set(next);
         }));
       });
-      const Page = craftComponent('Page', {}, () =>
+      const Page = craftComponent('Page', () =>
         DsButton({ press: function* () { yield* View.pickTone('loud'); } }),
       );
     `);

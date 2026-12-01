@@ -24,7 +24,7 @@ import { eventValue } from '../../../shared/util/view-helpers';
 import { ReplayDetailsViewModel } from './replay-details-view-model.service';
 
 /** The details of the open session, and where its replay starts from. */
-export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
+export const ReplayDetails = craftComponent('ReplayDetails', function* () {
   const fact = (name: string, value: CraftNodeChild, hook?: string) =>
     div({ class: ui.fact }, [
       p({ class: ui.factLabel }, name),

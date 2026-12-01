@@ -99,7 +99,6 @@ function* sessionOverview(): Generator<unknown, SessionsOverview, unknown> {
  */
 export const SessionsPage = craftComponent(
   'SessionsPage',
-  {},
   function* () {
   const head = div({ class: ui.listHead }, [
     div([

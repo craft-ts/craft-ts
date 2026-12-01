@@ -28,7 +28,6 @@ const EXAMPLE_LINKS = [
 
 export const App = craftComponent(
   'App',
-  {},
   () =>
     div({ class: shell.root }, [
       div({ class: shell.header }, [

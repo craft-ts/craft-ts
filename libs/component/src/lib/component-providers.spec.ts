@@ -39,7 +39,6 @@ describe('withComponentProviders', () => {
     );
     const Profile = craftComponent(
       'Profile',
-      {},
       function* (inputs: { profileId: Input<string> }) {
         const service = yield* ProfileContext();
         instances.push(service);
@@ -125,7 +124,6 @@ describe('withComponentProviders', () => {
     );
     const SharedProfile = craftComponent(
       'SharedProfile',
-      {},
       function* (_inputs: { profileId: Input<string> }) {
         const shared = yield* Shared();
         const consumer = yield* Consumer();
@@ -156,7 +154,7 @@ describe('withComponentProviders', () => {
       { name: 'Label', providedIn: 'abstract' },
       abstract<string>(),
     );
-    const Base = craftComponent('ProviderOrder', {}, () => p(Label));
+    const Base = craftComponent('ProviderOrder', () => p(Label));
     const First = Base.pipe(
       withComponentProviders(() => [provideLabel(() => 'first')]),
     ).pipe(withProviders([provideLabel(() => 'last')]));
@@ -176,9 +174,9 @@ describe('withComponentProviders', () => {
       { name: 'Access', providedIn: 'abstract' },
       abstract<string | typeof denied>(),
     );
-    const Profile = craftComponent('DeniedProfile', {}, () =>
-      p('profile'),
-    ).pipe(withComponentProviders(() => [provideAccess(() => denied)]));
+    const Profile = craftComponent('DeniedProfile', () => p('profile')).pipe(
+      withComponentProviders(() => [provideAccess(() => denied)]),
+    );
     expectTypeOf<
       ComponentInitializationExceptionsOf<typeof Profile>
     >().toEqualTypeOf<'PROFILE_DENIED'>();
@@ -206,7 +204,6 @@ describe('withComponentProviders', () => {
     );
     const Base = craftComponent(
       'TypedProfile',
-      {},
       (inputs: { profileId: Input<string> }) => p(inputs.profileId),
     );
     const _Profile = Base.pipe(
@@ -222,7 +219,6 @@ describe('withComponentProviders', () => {
 
     const Consumed = craftComponent(
       'ConsumedProfile',
-      {},
       function* (_inputs: { profileId: Input<string> }) {
         const service = yield* Bound();
         return p(service.id);
@@ -258,7 +254,6 @@ describe('withComponentProviders', () => {
     );
     const Numeric = craftComponent(
       'NumericProfile',
-      {},
       (inputs: { profileId: Input<number> }) => p(inputs.profileId),
     );
     Numeric.pipe(

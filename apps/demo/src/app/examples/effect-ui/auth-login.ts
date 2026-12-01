@@ -10,7 +10,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   fieldControl,
   fieldErrorNode,
@@ -70,7 +70,6 @@ export const { EffectAuthLoginView, provideEffectAuthLoginView } =
 
 const EffectAuthLogin = craftComponent(
   'EffectAuthLogin',
-  { providers: [provideEffectAuthLoginView()] },
   () =>
     form('auth-login',
       {
@@ -159,6 +158,6 @@ const EffectAuthLogin = craftComponent(
         },
       }),
     ),
-);
+).pipe(withProviders([provideEffectAuthLoginView()]));
 
 export default EffectAuthLogin;

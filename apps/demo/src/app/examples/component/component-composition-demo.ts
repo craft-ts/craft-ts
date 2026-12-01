@@ -37,12 +37,11 @@ export const { RestrictedContentView, provideRestrictedContentView } =
 
 const restrictedContent = craftComponent(
   'restrictedContent',
-  { providers: [provideRestrictedContentView()] },
   () =>
     p({ class: componentUi.restricted }, function* () {
       return `Private data: ${yield* RestrictedContentView.value()}`;
     }),
-);
+).pipe(withProviders([provideRestrictedContentView()]));
 
 export const {
   ComponentCompositionDemoView,
@@ -72,9 +71,6 @@ export const {
 
 export const componentCompositionDemo = craftComponent(
   'componentCompositionDemo',
-  {
-    providers: [provideComponentCompositionDemoView()],
-  },
   () =>
     section({ class: componentUi.page }, [
       heading('Reactive composition with providers'),
@@ -104,4 +100,4 @@ export const componentCompositionDemo = craftComponent(
       )({}),
       headingSection([componentProvidersDemo()]),
     ]),
-);
+).pipe(withProviders([provideComponentCompositionDemoView()]));

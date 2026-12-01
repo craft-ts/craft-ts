@@ -466,7 +466,7 @@ type InputNode<
 > = ElementNode<
   CraftNodeChildrenDependencies<Children>,
   'input',
-  Props,
+  NoInfer<Props>,
   Children,
   Name,
   string,

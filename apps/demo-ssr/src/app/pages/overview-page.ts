@@ -1,7 +1,7 @@
 import {
   a,
   article,
-  craftComponent,
+  craftComponent, withProviders,
   h2,
   li,
   p,
@@ -37,7 +37,6 @@ export const { SsrOverviewPageView, provideSsrOverviewPageView } = craftService(
 
 export const OverviewPage = craftComponent(
   'SsrOverviewPage',
-  { providers: [provideSsrOverviewPageView()] },
   () =>
     page(
       'Rendu côté serveur · démonstration',
@@ -99,4 +98,4 @@ export const OverviewPage = craftComponent(
         ]),
       ]),
     ),
-);
+).pipe(withProviders([provideSsrOverviewPageView()]));

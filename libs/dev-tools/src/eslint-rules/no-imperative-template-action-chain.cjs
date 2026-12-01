@@ -57,22 +57,12 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           !componentNames.has(node.callee.name) ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        if (node.arguments.length >= 4) {
-          const factoryHandlers = collectFactoryHandlers(node.arguments[2]);
-          inspectTemplate(
-            node.arguments[3],
-            factoryHandlers,
-            inputsName(node.arguments[2]) ?? inputsName(node.arguments[3]),
-          );
-          return;
-        }
-
-        inspectTemplate(node.arguments[2], new Map(), inputsName(node.arguments[2]));
+        inspectTemplate(node.arguments[1], new Map(), inputsName(node.arguments[1]));
       },
     };
 

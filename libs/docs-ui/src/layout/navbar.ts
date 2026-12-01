@@ -61,7 +61,7 @@ const glyph = (name: 'search' | 'menu') =>
  * because that is what it stands for, and it is a button because pressing it
  * opens something else.
  */
-export const DocNavbar = craftComponent('DocNavbar', {}, function* (
+export const DocNavbar = craftComponent('DocNavbar', function* (
   props: NavbarInput,
 ) {
   const brand = yield* props.brand();

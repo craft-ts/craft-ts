@@ -56,7 +56,7 @@ async function mountSessionsPage(
   const provideService = serviceApi[
     `provide${capitalizedServiceName}`
   ] as () => unknown;
-  const Page = craftComponent(`SessionsPage${id}`, {}, function* () {
+  const Page = craftComponent(`SessionsPage${id}`, function* () {
     yield* service();
     return div([p('sessions')]);
   }).pipe(withComponentProviders(() => [provideService()] as never));

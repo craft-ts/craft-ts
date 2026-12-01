@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   ifNode,
@@ -85,9 +85,6 @@ export const { ListWithPaginationView, provideListWithPaginationView } =
 
 const ListWithPagination = craftComponent(
   'ListWithPagination',
-  {
-    providers: [provideListWithPaginationView()],
-  },
   () => // `currentPageStatus` is a settled read: it suspends whenever the page on
   // screen has no value of its own — on the first load, and again on every
   // page change. The badge and the table each get their OWN boundary, so a
@@ -180,6 +177,6 @@ const ListWithPagination = craftComponent(
           ),
         ]),
       ]),
-);
+).pipe(withProviders([provideListWithPaginationView()]));
 
 export default ListWithPagination;

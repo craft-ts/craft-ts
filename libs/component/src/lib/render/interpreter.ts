@@ -1740,7 +1740,11 @@ class ReactiveTextRenderedNode implements RenderedNode {
   private readonly node: NativeText;
   private readonly context: RenderContext;
 
-  constructor(node: NativeText, binding: CraftTextBinding, context: RenderContext) {
+  constructor(
+    node: NativeText,
+    binding: CraftTextBinding,
+    context: RenderContext,
+  ) {
     this.node = node;
     this.context = context;
     this.binding = binding;
@@ -2914,7 +2918,9 @@ class FragmentRenderedNode implements RenderedNode {
    */
   private get liveParent(): NativeParent {
     const first = this.start ?? this.children[0]?.firstNode();
-    return (first ? this.context.renderer.parentOf(first) : null) ?? this.parent;
+    return (
+      (first ? this.context.renderer.parentOf(first) : null) ?? this.parent
+    );
   }
 
   private readonly parent: NativeParent;
@@ -2967,7 +2973,10 @@ class FragmentRenderedNode implements RenderedNode {
    * The two boundaries, created around the current content the first time
    * the fragment needs them: its content is no longer one element.
    */
-  private bounded(): { readonly start: NativeAnchor; readonly end: NativeAnchor } {
+  private bounded(): {
+    readonly start: NativeAnchor;
+    readonly end: NativeAnchor;
+  } {
     if (this.start !== undefined && this.end !== undefined) {
       return { start: this.start, end: this.end };
     }
@@ -4907,8 +4916,7 @@ class PendingRenderedNode implements RenderedNode {
 
   private detachSource(): void {
     if (this.detached) return;
-    const active =
-      this.context.renderer.activeElementOf?.(this.parent) ?? null;
+    const active = this.context.renderer.activeElementOf?.(this.parent) ?? null;
     if (active && this.sourceContains(active)) {
       this.focused = active;
     }
@@ -5006,8 +5014,7 @@ class FieldErrorRenderedNode implements RenderedNode {
   private boundaryContext(): RenderContext {
     return childContext(this.context, {
       fieldExceptionBoundary: {
-        register: (source, element) =>
-          this.register(source, hostNode(element)),
+        register: (source, element) => this.register(source, hostNode(element)),
       },
     });
   }
@@ -5903,22 +5910,33 @@ class ComponentRenderedNode implements RenderedNode {
 
     let renderContext: RenderContext;
     const handledResourceExceptionCodes = new Set<string>();
-    const componentBoundary = composition.catchNodePosition
-      ? (exception: AnyCraftException): boolean => {
-          if (!composition.catchHandlers?.[exception._tag]) {
-            return context.exceptionBoundary?.(exception) ?? false;
+    const forwardsChildExceptions =
+      composition.forwardChildExceptions === true &&
+      (composition.catchNodePosition !== undefined ||
+        composition.catchTagHandlers !== undefined);
+    const componentBoundary =
+      composition.catchNodePosition || forwardsChildExceptions
+        ? (exception: AnyCraftException): boolean => {
+            if (
+              !composition.catchHandlers?.[exception._tag] &&
+              !(
+                forwardsChildExceptions &&
+                composition.catchTagHandlers?.[exception._tag]
+              )
+            ) {
+              return context.exceptionBoundary?.(exception) ?? false;
+            }
+            this.renderComposedException(
+              definition,
+              exception,
+              renderInjector,
+              renderContext,
+              context,
+              hostTarget,
+            );
+            return true;
           }
-          this.renderComposedException(
-            definition,
-            exception,
-            renderInjector,
-            renderContext,
-            context,
-            hostTarget,
-          );
-          return true;
-        }
-      : undefined;
+        : undefined;
     renderContext = childContext(componentRenderContext, {
       injector: environmentInjector,
       handledResourceExceptionCodes,
@@ -5968,6 +5986,9 @@ class ComponentRenderedNode implements RenderedNode {
         injector: renderInjector,
         handledResourceExceptionCodes,
         componentContext: this.resolvedServices,
+        ...(forwardsChildExceptions && componentBoundary
+          ? { exceptionBoundary: componentBoundary }
+          : {}),
       });
       this.view.updateContext(renderContext);
       this.registerRuntimeTargets(definition, undefined, renderInjector);

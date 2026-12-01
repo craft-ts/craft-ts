@@ -5,7 +5,7 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region counter-derived
-import { button, craftComponent } from '@craft-ts/component';
+import { button, craftComponent, withProviders } from '@craft-ts/component';
 import { craftComputed, craftService, state } from '@craft-ts/core';
 
 const { CounterView, provideCounterView } = craftService(
@@ -19,21 +19,18 @@ const { CounterView, provideCounterView } = craftService(
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    button(
-      'increment',
-      {
-        type: 'button',
-        disabled: function* () {
-          return yield* (yield* CounterView()).counter.disabled();
-        },
+const Counter = craftComponent('Counter', () =>
+  button(
+    'increment',
+    {
+      type: 'button',
+      disabled: function* () {
+        return yield* (yield* CounterView()).counter.disabled();
       },
-      '+',
-    ),
-);
+    },
+    '+',
+  ),
+).pipe(withProviders([provideCounterView()]));
 // #endregion counter-derived
 
 describe('guide/testing/type-level.md #counter-derived', () => {

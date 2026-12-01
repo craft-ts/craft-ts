@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   deferNode,
   div,
   forNode,
@@ -35,7 +35,6 @@ interface DemoUser {
 
 const userCard = craftComponent(
   'userCard',
-  {},
   (inputs: {
     readonly user: Input<DemoUser>;
     readonly onRemove: Output<(user: DemoUser) => void>;
@@ -93,9 +92,6 @@ export const { ComponentDemoView, provideComponentDemoView } = craftService(
 
 export const componentDemo = craftComponent(
   'componentDemo',
-  {
-    providers: [provideComponentDemoView()],
-  },
   () =>
     section({ class: componentUi.page }, [
       heading('Functional SFC components'),
@@ -148,4 +144,4 @@ export const componentDemo = craftComponent(
         },
       ),
     ]),
-);
+).pipe(withProviders([provideComponentDemoView()]));

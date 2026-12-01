@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   heading,
@@ -82,7 +82,6 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
 
 const ReplayMethods = craftComponent(
   'ReplayMethods',
-  { providers: [provideReplayMethodsView()] },
   () =>
     section({ class: example.page, 'data-testid': 'replay-methods-page' }, [
       heading({ class: example.title }, 'Replay des méthodes exposées'),
@@ -195,6 +194,6 @@ const ReplayMethods = craftComponent(
         ]),
       ]),
     ]),
-);
+).pipe(withProviders([provideReplayMethodsView()]));
 
 export default ReplayMethods;

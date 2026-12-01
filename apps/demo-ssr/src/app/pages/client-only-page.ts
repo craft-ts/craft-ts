@@ -1,6 +1,6 @@
 import {
   article,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   h2,
   p,
@@ -43,7 +43,6 @@ export const { SsrClientOnlyPageView, provideSsrClientOnlyPageView } = craftServ
 
 export const ClientOnlyPage = craftComponent(
   'SsrClientOnlyPage',
-  { providers: [provideSsrClientOnlyPageView()] },
   () =>
     page(
       'Route SSR : `client`',
@@ -82,4 +81,4 @@ export const ClientOnlyPage = craftComponent(
         }),
       ),
     ),
-);
+).pipe(withProviders([provideSsrClientOnlyPageView()]));

@@ -36,7 +36,7 @@ import { ReviewLiveEvidence } from './review-live-evidence';
 import { notice, reviewBits, reviewCard } from './review-card.style';
 import { shell } from './review-shell.style';
 
-export const ReviewApp = craftComponent('ReviewApp', {}, function* () {
+export const ReviewApp = craftComponent('ReviewApp', function* () {
   // This root fans the model's reactive sources out to several independently
   // rendered panels. Keep the shared bindings here so those panels receive the
   // same service values and actions.

@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "018c1fc50e79a8b7",
+  "graphHash": "9851f84742816f81",
   "routes": [],
   "services": [
     "CraftFieldCheckboxControl",
@@ -25,6 +25,7 @@ export const architectureCatalog = {
     "AiSendContextLauncher",
     "AiSendDialog",
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
+    "AnonymousComponent@withDynamicProviders/operator/craftDirective(withDynamicProviders)/template",
     "CraftRouterOutlet",
     "QuickstartTaskPage",
     "craftPending"
@@ -51,7 +52,11 @@ export const architectureCatalog = {
     "setCaptureInProgress",
     "setCopied",
     "setError",
+    "setExpanded",
+    "setInstruction",
+    "setOptions",
     "setPanelOffset",
+    "setPromptOptions",
     "setStatus",
     "setTimelineExpanded",
     "status",
@@ -68,7 +73,7 @@ export const architectureCatalog = {
   "httpEndpoints": [
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:255>"
+      "url": "<unresolved:ai-send-context-chat.ts:259>"
     }
   ],
   "uniques": [],

@@ -12,10 +12,10 @@ describe('node directive target', () => {
   const mark = craftNodeDirective('mark', [], ({ element }) => {
     element.setAttribute('data-marked', '');
   });
-  const Inner = craftComponent('Inner', {}, () => span('inner'));
+  const Inner = craftComponent('Inner', () => span('inner'));
 
   it('mounts a node directive piped onto an element', async () => {
-    const View = craftComponent('OnElement', {}, () =>
+    const View = craftComponent('OnElement', () =>
       div([span('inner').pipe(mark)]),
     );
     const view = await renderCraftComponent(View);
@@ -24,7 +24,7 @@ describe('node directive target', () => {
   });
 
   it('mounts a node directive piped onto an element that wraps a component call', async () => {
-    const View = craftComponent('OnWrapper', {}, () =>
+    const View = craftComponent('OnWrapper', () =>
       div([div([Inner({})]).pipe(mark)]),
     );
     const view = await renderCraftComponent(View);
@@ -42,7 +42,7 @@ describe('node directive target', () => {
   });
 
   it('fails the render instead of rendering the component without the directive', async () => {
-    const View = craftComponent('OnComponent', {}, () =>
+    const View = craftComponent('OnComponent', () =>
       div([Inner({}).pipe(mark)]),
     );
 

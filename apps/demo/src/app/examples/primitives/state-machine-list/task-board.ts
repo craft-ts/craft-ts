@@ -167,7 +167,6 @@ export const { TaskRowView, provideTaskRowView } = craftService(
 
 const TaskRow = craftComponent(
   'TaskRow',
-  {},
   (_inputs: { readonly task: Input<Task> }) =>
     li({ class: taskBoard.row }, [
       div({ class: taskBoard.head }, [
@@ -279,7 +278,6 @@ const TaskRow = craftComponent(
 
 const TaskBoardStateMachineList = craftComponent(
   'TaskBoardStateMachineList',
-  {},
   () =>
     section({ class: example.card }, [
       heading({ class: example.title }, 'State machine — one per row'),

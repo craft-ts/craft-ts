@@ -21,7 +21,7 @@ import { CoveragePageView } from './coverage-page-view.service';
  * and never tested (open the session, resume there, get an e2e), one never
  * seen at all, then what is excused and what is proven.
  */
-export const CoveragePage = craftComponent('CoveragePage', {}, function* () {
+export const CoveragePage = craftComponent('CoveragePage', function* () {
   const summaryList = ul(
     { class: ui.rowChips, 'data-lab': 'coverage-summaries' },
     forNode(

@@ -2,6 +2,7 @@
 import {
   bootstrapCraft,
   craftComponent,
+  withProviders,
   div,
   span,
   forNode,
@@ -43,9 +44,6 @@ function expect(condition: unknown, message: string): asserts condition {
 }
 const Row = craftComponent(
   'FrameworkBenchRow',
-  {
-    providers: providers ? [{ provide: LocalToken, useValue: 'child' }] : [],
-  },
   (inputs: {
     row: Input<{ id: number; label: string; extra: string }>;
     position: Input<number>;
@@ -112,6 +110,8 @@ const Row = craftComponent(
       text,
     ]);
   },
+).pipe(
+  withProviders(providers ? [{ provide: LocalToken, useValue: 'child' }] : []),
 );
 const item = (
   row: Input<{ id: number; label: string; extra: string }>,
@@ -125,25 +125,22 @@ const item = (
     },
   });
 if (pure) Object.assign(item, { __craftPureItemPrototype: true });
-const Root = craftComponent(
-  'FloorContractRoot',
-  {
-    providers: [
-      { provide: RootToken, useValue: 'root' },
-      { provide: LocalToken, useValue: 'parent' },
-    ],
-  },
-  () =>
-    div({}, [
-      div(
-        { id: 'contract-rows' },
-        forNode(rows, { track: (row) => row.id }, item),
-      ),
-      div(
-        { id: 'external' },
-        forNode([1], { track: (value) => value }, () => span({}, outside())),
-      ),
-    ]),
+const Root = craftComponent('FloorContractRoot', () =>
+  div({}, [
+    div(
+      { id: 'contract-rows' },
+      forNode(rows, { track: (row) => row.id }, item),
+    ),
+    div(
+      { id: 'external' },
+      forNode([1], { track: (value) => value }, () => span({}, outside())),
+    ),
+  ]),
+).pipe(
+  withProviders([
+    { provide: RootToken, useValue: 'root' },
+    { provide: LocalToken, useValue: 'parent' },
+  ]),
 );
 const app = bootstrapCraft({
   host: document.getElementById('mount')!,

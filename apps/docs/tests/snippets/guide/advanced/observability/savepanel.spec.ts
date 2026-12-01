@@ -5,22 +5,20 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region savepanel
-import { craftComponent, button } from '@craft-ts/component';
+import { craftComponent, withProviders, button } from '@craft-ts/component';
 import { provideCraftDomEventHook } from '@craft-ts/core';
 
 const save = () => console.debug('saved');
 
-export const SavePanel = craftComponent(
-  'SavePanel',
-  {
-    providers: [
-      provideCraftDomEventHook((interaction, next) => {
-        console.debug(interaction.interactionName, interaction.event);
-        return next();
-      }),
-    ],
-  },
-  () => button('save', { type: 'button', click: save }, 'Save'),
+export const SavePanel = craftComponent('SavePanel', () =>
+  button('save', { type: 'button', click: save }, 'Save'),
+).pipe(
+  withProviders([
+    provideCraftDomEventHook((interaction, next) => {
+      console.debug(interaction.interactionName, interaction.event);
+      return next();
+    }),
+  ]),
 );
 // #endregion savepanel
 

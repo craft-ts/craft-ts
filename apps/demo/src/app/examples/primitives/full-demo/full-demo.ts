@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   fieldErrorNode,
   forNode,
@@ -93,9 +93,6 @@ export const { FullDemoView, provideFullDemoView } = craftService(
 
 const FullDemo = craftComponent(
   'FullDemo',
-  {
-    providers: [provideFullDemoView()],
-  },
   () => div({ class: example.card }, [
         heading({ class: example.title }, [
           'Full primitives demo ',
@@ -167,6 +164,6 @@ const FullDemo = craftComponent(
           ),
         ),
     ]),
-);
+).pipe(withProviders([provideFullDemoView()]));
 
 export default FullDemo;

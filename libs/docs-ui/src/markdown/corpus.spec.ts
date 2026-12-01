@@ -84,7 +84,7 @@ describe('apps/docs corpus', () => {
     // What `git grep '^:::'` finds in the tracked pages, before parsing anything.
     expect(counts.callout.get('tip')).toBe(43);
     expect(counts.callout.get('warning')).toBe(38);
-    expect(counts.details).toBe(26);
+    expect(counts.details).toBe(25);
     expect(counts.callout.get('info')).toBe(4);
     expect(counts.callout.get('danger')).toBe(2);
     expect(counts.code).toBeGreaterThan(1000);

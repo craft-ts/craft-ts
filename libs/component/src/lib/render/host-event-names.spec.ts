@@ -8,7 +8,7 @@ import type { Input } from '../types';
 describe('events bound by name', () => {
   it('binds `wheel` as an event, not as a reactive value', async () => {
     const deltas: number[] = [];
-    const Scroller = craftComponent('WheelScroller', {}, () =>
+    const Scroller = craftComponent('WheelScroller', () =>
       div(
         {
           wheel: (event) => {
@@ -27,7 +27,7 @@ describe('events bound by name', () => {
 
   it('binds the rest of the DOM events on an element: focusin, transitionend…', async () => {
     const seen: string[] = [];
-    const Panel = craftComponent('EventPanel', {}, () =>
+    const Panel = craftComponent('EventPanel', () =>
       div(
         {
           focusin: (event) => {
@@ -59,12 +59,11 @@ describe('events bound by name', () => {
   it('keeps those names free for component inputs', async () => {
     const Meter = craftComponent(
       'ProgressMeter',
-      {},
       function* (props: { readonly progress: Input<number> }) {
         return div(`${yield* props.progress()}%`);
       },
     );
-    const Page = craftComponent('MeterPage', {}, () =>
+    const Page = craftComponent('MeterPage', () =>
       // `progress` is a DOM event the call does not forward to its root
       // element: it is the component's input, at run time and in the type.
       Meter({

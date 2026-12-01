@@ -111,7 +111,7 @@ this also works for non-text values and remains independent of formatting:
 import { span, craftComponent } from '@craft-ts/component';
 import { state } from '@craft-ts/core';
 
-const Status = craftComponent('Status', {}, function* () {
+const Status = craftComponent('Status', function* () {
   const brandedStatus = yield* state('brandedStatus', 'ready');
   return span(brandedStatus);
 });

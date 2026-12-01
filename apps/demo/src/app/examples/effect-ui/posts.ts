@@ -78,7 +78,7 @@ export const { EffectPostsView } = craftService(
   },
 );
 
-const EffectPosts = craftComponent('EffectPosts', {}, () =>
+const EffectPosts = craftComponent('EffectPosts', () =>
   section({ class: example.card, 'data-testid': 'effect-posts' }, [
     heading({ class: example.title }, 'Posts'),
     p(

@@ -59,7 +59,7 @@ function recipeFacts(
 }
 
 /** Every recipe the local archive knows, newest first. */
-export const RecipesPage = craftComponent('RecipesPage', {}, function* () {
+export const RecipesPage = craftComponent('RecipesPage', function* () {
   const rows = ul(
     { class: ui.sessions, 'data-lab': 'recipe-catalog' },
     forNode(

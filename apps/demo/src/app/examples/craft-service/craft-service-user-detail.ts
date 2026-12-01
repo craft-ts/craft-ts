@@ -1,5 +1,5 @@
 import {
-  craftComponent,
+  craftComponent, withProviders,
   div,
   h,
   ifNode,
@@ -99,9 +99,6 @@ export const { CraftServiceUserDetailView, provideCraftServiceUserDetailView } =
 
 const CraftServiceUserDetailComponent = craftComponent(
   'CraftServiceUserDetailComponent',
-  {
-    providers: [provideCraftServiceUserDetailView()],
-  },
   () =>
     div({ class: example.centered }, [
       heading({ class: example.title }, 'craftService User Detail (query)'),
@@ -155,6 +152,6 @@ const CraftServiceUserDetailComponent = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideCraftServiceUserDetailView()]));
 
 export default CraftServiceUserDetailComponent;

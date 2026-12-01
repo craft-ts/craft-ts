@@ -17,7 +17,6 @@
  * contracts.
  */
 import type {
-  ChannelsOf,
   CraftChannels,
   CraftChannelsCarrier,
   MergeChannelUnion,
@@ -174,9 +173,9 @@ type EntriesIn<Item, Kind extends string> =
         : never;
 
 /**
- * The channel a class lays on the node carrying it. The core does not know what
- * it transports: to it, `Obligation<'scrollPort.block'>` is an opaque payload
- * that an `Exclude` cancels.
+ * The channels a class declares on its own element. Keep demands and providers
+ * separate here: a provider on this element can answer descendants, not a
+ * demand the same element makes on its ancestors.
  */
 export type ChannelsOfSheet<Item> = MergeChannelUnion<{
   readonly accumulate: never;
@@ -513,7 +512,7 @@ function walk(
  * doubled capture bill three levels up. Declaring the axes makes the cost a
  * choice rather than a consequence.
  *
- * The plan puts the budget on `craftComponent(..., { axes })`. It lives on the
+ * The plan puts the budget on the component declaration. It lives on the
  * sheet here for the same reason the matrix takes sheets rather than
  * components: a component's classes are only knowable by rendering it, and a
  * budget that silently missed a child's sheet would read as a guarantee while
@@ -705,7 +704,7 @@ export function scenarios(...keys: readonly string[]): VisualScenario[] {
   }));
 }
 
-// ─── sealing ────────────────────────────────────────────────────────────────
+// ─── context errors ────────────────────────────────────────────────────────────────
 
 /**
  * The error message **is** the API here.
@@ -722,30 +721,3 @@ export function scenarios(...keys: readonly string[]): VisualScenario[] {
 export type ContextError<Message extends string> = {
   readonly [Key in Message]: never;
 };
-
-/**
- * The bare parameter `Payload` is not a flourish: a conditional distributes
- * only over a bare parameter. Written straight onto
- * `ChannelsOf<Node>['obligations']`, the test does not distribute, and
- * `never extends Obligation<infer Id>` is **true** — `Id` then falls back to its
- * constraint and is `string`. A tree with no open obligation would fail to
- * seal, complaining about an obligation named `string`.
- */
-type IdOf<Payload> =
-  Payload extends Obligation<infer Id extends string> ? Id : never;
-
-type UndischargedIds<Node> = IdOf<ChannelsOf<Node>['obligations']>;
-
-export type SealCheck<Node> = [UndischargedIds<Node>] extends [never]
-  ? unknown
-  : ContextError<`'${UndischargedIds<Node>}' is required by a class in this subtree and nobody provides it. Add provides(${UndischargedIds<Node>}) on the layout component that owns the area — not on the direct parent, where the CSS effect would create a second context and move the bug instead of fixing it.`>;
-
-/**
- * Closes a tree: from here up, nobody else will answer.
- *
- * This is the only place an obligation becomes an error — until then it
- * travels, because an ancestor still has the right to answer it.
- */
-export function seal<const Node>(node: Node & SealCheck<Node>): Node {
-  return node as Node;
-}

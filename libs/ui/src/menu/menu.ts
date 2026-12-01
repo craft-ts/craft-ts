@@ -2,6 +2,7 @@ import {
   a,
   button,
   craftComponent,
+  withProviders,
   div,
   span,
   type CraftNodeChild,
@@ -89,82 +90,76 @@ export const { DocMenuView, provideDocMenuView } = craftService(
  * (`aria-expanded`) and what it opens (`aria-controls`); the list is a
  * `role="menu"` of `menuitem` links. Escape and a press elsewhere close it.
  */
-export const DocMenu = craftComponent(
-  'DocMenu',
-  { providers: [provideDocMenuView()] },
-  function* (props: MenuInput) {
-    const view = yield* DocMenuView();
-    const id = yield* props.menuId();
-    const label = yield* props.label();
-    const items = yield* props.items();
-    const isOpen = function* () {
-      return (yield* view.open()) ? 'true' : 'false';
-    };
+export const DocMenu = craftComponent('DocMenu', function* (props: MenuInput) {
+  const view = yield* DocMenuView();
+  const id = yield* props.menuId();
+  const label = yield* props.label();
+  const items = yield* props.items();
+  const isOpen = function* () {
+    return (yield* view.open()) ? 'true' : 'false';
+  };
 
-    const rows = items.map(
-      (item): CraftNodeChild =>
-        a(
-          'docMenuItem',
-          {
-            class: menuUi.item,
-            role: 'menuitem',
-            href: item.href,
-            click: () => view.close(),
-            keydown: (event) =>
-              handleMenuItemKeydown(event, () => view.close()),
-          },
-          [
-            span(item.label),
-            ...(item.hint ? [span({ class: menuUi.hint }, item.hint)] : []),
-          ],
-        ),
-    );
-
-    return div({ class: menuUi.root, 'data-doc-menu': id }, [
-      button(
-        'docMenuTrigger',
+  const rows = items.map(
+    (item): CraftNodeChild =>
+      a(
+        'docMenuItem',
         {
-          type: 'button',
-          class: menuUi.trigger,
-          'aria-haspopup': 'menu',
-          'aria-controls': `${id}-panel`,
-          'aria-expanded': isOpen,
-          click: (event) =>
-            toggleMenuFromTrigger(
-              event.currentTarget as HTMLButtonElement,
-              () => view.toggle(id),
-            ),
-          keydown: (event) =>
-            handleMenuTriggerKeydown(
-              event,
-              event.currentTarget as HTMLButtonElement,
-              () => view.toggle(id),
-            ),
+          class: menuUi.item,
+          role: 'menuitem',
+          href: item.href,
+          click: () => view.close(),
+          keydown: (event) => handleMenuItemKeydown(event, () => view.close()),
         },
         [
-          span(label),
-          DocIcon({
-            name: function* () {
-              return 'chevron' as const;
-            },
-            size: function* () {
-              return 'sm' as const;
-            },
-          }),
+          span(item.label),
+          ...(item.hint ? [span({ class: menuUi.hint }, item.hint)] : []),
         ],
       ),
-      div(
-        {
-          class: menuUi.panel,
-          id: `${id}-panel`,
-          role: 'menu',
-          'aria-label': label,
-          'data-menu-state': function* () {
-            return (yield* view.open()) ? 'open' : 'closed';
+  );
+
+  return div({ class: menuUi.root, 'data-doc-menu': id }, [
+    button(
+      'docMenuTrigger',
+      {
+        type: 'button',
+        class: menuUi.trigger,
+        'aria-haspopup': 'menu',
+        'aria-controls': `${id}-panel`,
+        'aria-expanded': isOpen,
+        click: (event) =>
+          toggleMenuFromTrigger(event.currentTarget as HTMLButtonElement, () =>
+            view.toggle(id),
+          ),
+        keydown: (event) =>
+          handleMenuTriggerKeydown(
+            event,
+            event.currentTarget as HTMLButtonElement,
+            () => view.toggle(id),
+          ),
+      },
+      [
+        span(label),
+        DocIcon({
+          name: function* () {
+            return 'chevron' as const;
           },
+          size: function* () {
+            return 'sm' as const;
+          },
+        }),
+      ],
+    ),
+    div(
+      {
+        class: menuUi.panel,
+        id: `${id}-panel`,
+        role: 'menu',
+        'aria-label': label,
+        'data-menu-state': function* () {
+          return (yield* view.open()) ? 'open' : 'closed';
         },
-        rows,
-      ),
-    ]);
-  },
-);
+      },
+      rows,
+    ),
+  ]);
+}).pipe(withProviders([provideDocMenuView()]));

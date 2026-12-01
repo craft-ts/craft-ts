@@ -97,7 +97,6 @@ export const { TierLegendView, provideTierLegendView } = craftService(
 
 export const TierLegend = craftComponent(
   'TierLegend',
-  {},
   (_inputs: {
     readonly showing: Input<boolean>;
     readonly changedCount: Input<number>;

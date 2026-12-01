@@ -1,4 +1,4 @@
-import { a, craftComponent, div, p, span, strong, type Input } from '@craft-ts/component';
+import { a, craftComponent, withProviders, div, p, span, strong, type Input } from '@craft-ts/component';
 import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { DocIconButton } from '@craft-ts/ui';
 import { CLOUD_BANNER_STORAGE_KEY } from '../cloud.ts';
@@ -46,7 +46,6 @@ export interface CloudBannerInput {
 /** A line above every page that announces CraftTS Cloud and leads to its waitlist. */
 export const CloudBanner = craftComponent(
   'CloudBanner',
-  { providers: [provideCloudBannerView()] },
   function* (input: CloudBannerInput) {
     const view = yield* CloudBannerView();
     return div(
@@ -79,4 +78,4 @@ export const CloudBanner = craftComponent(
       ],
     );
   },
-);
+).pipe(withProviders([provideCloudBannerView()]));

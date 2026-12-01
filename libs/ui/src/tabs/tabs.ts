@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   type CraftNodeChild,
   type Input,
@@ -49,7 +49,6 @@ const KEYS: Readonly<Record<string, number>> = {
  */
 export const DocTabs = craftComponent(
   'DocTabs',
-  { providers: [provideDocTabsView()] },
   function* (input: TabsInput) {
     const view = yield* DocTabsView();
     const items = yield* input.items();
@@ -117,4 +116,4 @@ export const DocTabs = craftComponent(
       ...panels,
     ]);
   },
-);
+).pipe(withProviders([provideDocTabsView()]));

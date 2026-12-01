@@ -4,7 +4,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   heading,
   p,
   section,
@@ -28,7 +28,6 @@ export const { EffectAuthSettingsView, provideEffectAuthSettingsView } =
 
 const EffectAuthSettings = craftComponent(
   'EffectAuthSettings',
-  { providers: [provideEffectAuthSettingsView()] },
   () =>
     section({ class: example.card, 'data-testid': 'effect-auth-settings' }, [
       heading({ class: example.title }, 'Settings'),
@@ -43,6 +42,6 @@ const EffectAuthSettings = craftComponent(
         'Sign out',
       ),
     ]),
-);
+).pipe(withProviders([provideEffectAuthSettingsView()]));
 
 export default EffectAuthSettings;

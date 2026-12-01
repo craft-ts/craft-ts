@@ -1,6 +1,6 @@
 import { craftComponent, craftRoutes, div } from '../craft-runtime';
 
-export const SameFilePage = craftComponent('SameFilePage', {}, function* () {
+export const SameFilePage = craftComponent('SameFilePage', function* () {
   return div([]);
 });
 

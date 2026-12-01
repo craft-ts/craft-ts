@@ -1,7 +1,7 @@
 /** Effect UI "Auth", the dashboard: reachable only with a session. */
 import {
   a,
-  craftComponent,
+  craftComponent, withProviders,
   heading,
   p,
   section,
@@ -24,7 +24,6 @@ export const { EffectAuthDashboardView, provideEffectAuthDashboardView } =
 
 const EffectAuthDashboard = craftComponent(
   'EffectAuthDashboard',
-  { providers: [provideEffectAuthDashboardView()] },
   () =>
     section({ class: example.card, 'data-testid': 'effect-auth-dashboard' }, [
       heading({ class: example.title }, 'Dashboard'),
@@ -35,6 +34,6 @@ const EffectAuthDashboard = craftComponent(
         }),
       ),
     ]),
-);
+).pipe(withProviders([provideEffectAuthDashboardView()]));
 
 export default EffectAuthDashboard;

@@ -499,7 +499,7 @@ function isEntityFactory(name, call, fn) {
     return false;
   }
   if (name === 'craftComponent') {
-    return call.arguments[2] === fn;
+    return call.arguments[1] === fn;
   }
   if (name === 'craftGen') {
     return call.arguments[0] === fn;

@@ -14,7 +14,7 @@ import {
   heading,
   headingSection,
 } from '@craft-ts/component';
-import { craftComponent } from '@craft-ts/component';
+import { craftComponent, withProviders } from '@craft-ts/component';
 import { craftService, state, craftExpose, on$, source$, craftMethod } from '@craft-ts/core';
 
 import { card } from './content-projection-card';
@@ -81,9 +81,6 @@ export const { ContentProjectionDemoView, provideContentProjectionDemoView } =
 
 export const contentProjectionDemo = craftComponent(
   'contentProjectionDemo',
-  {
-    providers: [provideContentProjectionDemoView()],
-  },
   () =>
     section({ class: componentUi.page, 'data-componentPage': 'wide' }, [
       heading('Content projection and logical contracts'),
@@ -122,9 +119,9 @@ export const contentProjectionDemo = craftComponent(
         section(
           { class: projectionDemo.case, 'data-testid': 'projection-case' },
           [
-            heading('Logical projection and a keyed collection'),
+            heading('Projection of a keyed collection'),
             p(
-              'ToolbarAction exposes a contract. Toolbar receives an explicit collection, renders it with renderContent(), and reconciles it by key.',
+              'Toolbar receives ordinary component nodes, renders them with renderContent(), and reconciles them by key.',
             ),
             p(
               { class: projectionDemo.status },
@@ -192,7 +189,7 @@ export const contentProjectionDemo = craftComponent(
                 div([
                   heading('Dialog with optional content'),
                   p(
-                    'The body is a free ContentSlot, the actions are contractual.',
+                    'The body is a free ContentSlot, and the actions are keyed component nodes.',
                   ),
                 ]),
               ),
@@ -213,4 +210,4 @@ export const contentProjectionDemo = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideContentProjectionDemoView()]));

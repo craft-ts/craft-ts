@@ -10,6 +10,7 @@ import {
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftComponent } from '../component';
+import { withProviders } from '../composition';
 import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
 import {
@@ -42,7 +43,7 @@ describe('test host', () => {
 
   it('renders elements, attributes and reactive text as plain objects', async () => {
     const name = signal('Ada');
-    const greeting = craftComponent('Greeting', {}, () =>
+    const greeting = craftComponent('Greeting', () =>
       div({ class: 'greeting', title: 'hello' }, [p(() => `Hello ${name()}`)]),
     );
     const { root, flush, destroy } =
@@ -64,7 +65,7 @@ describe('test host', () => {
 
   it('dispatches events through the host and patches only the text', async () => {
     const count = signal(0);
-    const counter = craftComponent('Counter', {}, () =>
+    const counter = craftComponent('Counter', () =>
       div([
         span(() => String(count())),
         button({ click: () => count.update((value) => value + 1) }, '+'),
@@ -86,7 +87,7 @@ describe('test host', () => {
 
   it('bubbles events to the parents and honours stopPropagation', async () => {
     const seen: string[] = [];
-    const nested = craftComponent('Nested', {}, () =>
+    const nested = craftComponent('Nested', () =>
       div({ click: () => seen.push('outer') }, [
         button({ click: () => seen.push('inner') }, 'bubble'),
         button(
@@ -114,7 +115,7 @@ describe('test host', () => {
   it('shows and hides an ifNode branch between anchors', async () => {
     const open = signal(false);
     const isOpen = markYieldableValue(() => open(), 'isOpen');
-    const panel = craftComponent('Panel', {}, () =>
+    const panel = craftComponent('Panel', () =>
       div([ifNode(isOpen, () => p('content'))]),
     );
     const { root, flush, destroy } =
@@ -144,7 +145,7 @@ describe('test host', () => {
       { id: 'b', label: 'B' },
       { id: 'c', label: 'C' },
     ]);
-    const list = craftComponent('List', {}, () =>
+    const list = craftComponent('List', () =>
       ul(
         forNode(items, { track: (item) => item.id }, (item) =>
           li(function* () {
@@ -175,7 +176,6 @@ describe('test host', () => {
   it('mounts a child component with its props', async () => {
     const badge = craftComponent(
       'Badge',
-      {},
       function* (inputs: { readonly label: Input<string> }) {
         return span({ class: 'badge' }, function* () {
           return yield* inputs.label();
@@ -183,7 +183,7 @@ describe('test host', () => {
       },
     );
     const label = signal('new');
-    const card = craftComponent('Card', {}, () =>
+    const card = craftComponent('Card', () =>
       div([
         badge({
           label: function* () {
@@ -217,28 +217,25 @@ describe('test host', () => {
         });
       },
     );
-    const counter = craftComponent(
-      'ServiceCounter',
-      { providers: [provideCounterView()] },
-      () =>
-        div([
-          span(function* () {
-            return String(yield* CounterView.count());
-          }),
-          button(
-            'add',
-            { disabled: CounterView.isLocked, click: CounterView.count.addOne },
-            '+1',
+    const counter = craftComponent('ServiceCounter', () =>
+      div([
+        span(function* () {
+          return String(yield* CounterView.count());
+        }),
+        button(
+          'add',
+          { disabled: CounterView.isLocked, click: CounterView.count.addOne },
+          '+1',
+        ),
+        button('lock', { click: CounterView.isLocked.lock }, [
+          ifNode(
+            CounterView.isLocked,
+            () => 'Locked',
+            () => 'Lock',
           ),
-          button('lock', { click: CounterView.isLocked.lock }, [
-            ifNode(
-              CounterView.isLocked,
-              () => 'Locked',
-              () => 'Lock',
-            ),
-          ]),
         ]),
-    );
+      ]),
+    ).pipe(withProviders([provideCounterView()]));
     const { root, host, flush, destroy } =
       await renderCraftComponentOnTestHost(counter);
     const [add, lock] = craftTestFindAll(root, 'button');
@@ -263,7 +260,7 @@ describe('test host', () => {
       'loads a deferNode on %s when the test says so, not before',
       async (trigger) => {
         const loader = vi.fn(async () => 'Loaded');
-        const lazy = craftComponent(`Lazy_${trigger}`, {}, () =>
+        const lazy = craftComponent(`Lazy_${trigger}`, () =>
           div([
             deferNode(loader, {
               trigger,
@@ -291,7 +288,7 @@ describe('test host', () => {
 
     it('loads a deferNode on interaction through the host events', async () => {
       const loader = vi.fn(async () => 'Opened');
-      const lazy = craftComponent('LazyInteraction', {}, () =>
+      const lazy = craftComponent('LazyInteraction', () =>
         div([
           deferNode(loader, {
             trigger: 'interaction',
@@ -320,7 +317,7 @@ describe('test host', () => {
     it('renders a portal into the host body and takes it back on destroy', async () => {
       const open = signal(true);
       const isOpen = markYieldableValue(() => open(), 'isOpen');
-      const menu = craftComponent('PortalMenu', {}, () =>
+      const menu = craftComponent('PortalMenu', () =>
         div({ class: 'anchor' }, [
           ifNode(isOpen, () => portalNode('body', ul([li('First')]))),
         ]),
@@ -341,7 +338,7 @@ describe('test host', () => {
 
     it('writes inline styles through the host and removes a cleared one', async () => {
       const color = signal<string | null>('red');
-      const swatch = craftComponent('Swatch', {}, () =>
+      const swatch = craftComponent('Swatch', () =>
         div({ style: () => ({ color: color(), '--gap': '4px' }) }, 'swatch'),
       );
       const { root, flush, destroy } =
@@ -361,7 +358,7 @@ describe('test host', () => {
     it('opens a dialog modally and closes it on cancel, calling onClose once', async () => {
       const closes: string[] = [];
       const open = signal(true);
-      const modal = craftComponent('TestModal', {}, () =>
+      const modal = craftComponent('TestModal', () =>
         dialog(
           {
             open: () => open(),
@@ -403,7 +400,7 @@ describe('test host', () => {
       Injector.NULL as EnvironmentInjector,
       'TestHostLocator',
     );
-    const toolbar = craftComponent('LocatorToolbar', {}, () =>
+    const toolbar = craftComponent('LocatorToolbar', () =>
       div([
         button({ class: 'action primary', 'data-id': 'save' }, 'Save'),
         button({ class: 'action', 'data-id': 'cancel' }, 'Cancel'),

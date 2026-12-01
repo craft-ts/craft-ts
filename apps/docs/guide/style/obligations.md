@@ -43,19 +43,33 @@ laying the CSS is not something anyone can write.
 
 ## Where it becomes an error
 
-Nowhere, until a component seals:
+Put `assertContextSatisfied(...)` around the subtree whose layout owns the
+context — including the element that provides it:
 
 ```ts
-import { craftComponent } from '@craft-ts/component';
+import {
+  assertContextSatisfied,
+  button,
+  craftComponent,
+  div,
+} from '@craft-ts/component';
 
-craftComponent('AppShell', { seals: [true] }, template);
+const BackToTop = craftComponent('BackToTop', () =>
+  button({ type: 'button', class: backToTop.anchor }, 'Back to top'),
+);
+
+export const AppShell = craftComponent('AppShell', () =>
+  assertContextSatisfied(div({ class: shell.main }, [BackToTop()])),
+);
 ```
 
-Until then the requirement **travels** — an ancestor still has the right to
-answer it, and complaining early would be wrong. Sealing says "from here up,
-nobody will".
+The requirement **travels** until the assertion: an ancestor can still answer
+it. Don't assert inside `BackToTop`, or around it alone, because that would
+exclude the providing layout. The assertion returns the same subtree with its
+inferred type: it adds no DOM wrapper and runs no runtime check.
 
-Remove the provider and the typecheck fails:
+Remove `provides(scrollPort.block)` from `shell.main` and TypeScript reports the
+missing context at `assertContextSatisfied(...)`:
 
 > `ERROR_unmet_context_requirement: "'scrollPort.block' is required by this
 subtree and nothing above it provides one. declare it on the layout component
@@ -64,16 +78,16 @@ second scroll port, and the sticky element would stick to the wrong container."`
 
 What is missing, where to put it, and what the obvious wrong fix would do.
 
-## Why the granularity is the route
+## What the check can see
 
-The requirement is carried by the type of the render tree. It crosses a
-component boundary only where the tree is typed all the way through. One
-component in the path that hands back a loosely typed subtree, and the demand
-stops travelling — silently, because nothing is wrong with _that_ component.
+Only an ancestor element can satisfy a requirement. A provider on a sibling,
+inside another branch, or on the element that requests it does not count.
 
-So level 3 is not something you get for the components you migrated. You get it
-for a route once the route is migrated, and not before. The dependency graph
-reports which components are not covered rather than reporting a clean bill:
+The requirement is carried by the inferred type of the render tree. If a
+component on that path returns a broad `CraftNodeChildren` type, the checker
+may no longer see the obligation; an accepted assertion is not a proof about
+content whose types were erased. The dependency graph separately reports
+coverage gaps; its summary is not a proof of ancestry:
 
 ```ts
 import { extractionGaps, undischargedObligations } from '@craft-ts/dev-tools';

@@ -23,7 +23,7 @@ module.exports = {
       CallExpression(node) {
         if (!isCraftComponentCall(node, sourceCode)) return;
 
-        const template = node.arguments[2];
+        const template = node.arguments[1];
         // A named template is useful to wrappers such as directive-test
         // components, which decorate and then forward an existing template.
         // Synchronous generators are also a supported CraftComponent form:

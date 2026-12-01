@@ -1,5 +1,6 @@
 import {
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -54,9 +55,6 @@ export const { EffectFunctionView, provideEffectFunctionView } = craftService(
 
 const EffectFunctionComponent = craftComponent(
   'EffectFunctionComponent',
-  {
-    providers: [provideEffectFunctionView()],
-  },
   function* () {
     return div({ class: example.card, 'data-exampleTint': 'violet' }, [
       heading(
@@ -131,6 +129,6 @@ const EffectFunctionComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectFunctionView()]));
 
 export default EffectFunctionComponent;

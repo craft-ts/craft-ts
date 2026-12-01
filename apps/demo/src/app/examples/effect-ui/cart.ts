@@ -9,7 +9,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   heading,
@@ -25,7 +25,7 @@ import { EffectCartView, provideEffectCartView } from './cart-view';
 
 const PRODUCTS: readonly string[] = ['Notebook', 'Fountain pen', 'Desk lamp'];
 
-const EffectCartBadge = craftComponent('EffectCartBadge', {}, () =>
+const EffectCartBadge = craftComponent('EffectCartBadge', () =>
   span(
     { class: badgeUi.root, 'data-tone': 'info', 'data-testid': 'cart-count' },
     EffectCartView.items.count,
@@ -34,7 +34,6 @@ const EffectCartBadge = craftComponent('EffectCartBadge', {}, () =>
 
 const EffectCart = craftComponent(
   'EffectCart',
-  { providers: [provideEffectCartView()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-cart' }, [
       heading({ class: example.title }, 'Shop'),
@@ -62,6 +61,6 @@ const EffectCart = craftComponent(
         ),
       ),
     ]),
-);
+).pipe(withProviders([provideEffectCartView()]));
 
 export default EffectCart;

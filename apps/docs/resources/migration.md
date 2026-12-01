@@ -5,7 +5,7 @@
 1. primitive migration points
 2. service composition
 3. typed route collections and dependency checks
-4. legacy `component(...)` factories to `craftComponent(name, meta, template)`,
+4. legacy `component(...)` factories to `craftComponent(name, template)`,
    folding a logic factory into the template generator
 5. baseline architecture tests
 

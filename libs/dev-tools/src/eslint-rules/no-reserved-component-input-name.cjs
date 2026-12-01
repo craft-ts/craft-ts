@@ -42,7 +42,7 @@ module.exports = {
       CallExpression(node) {
         if (!isCraftComponent(node.callee, sourceCode)) return;
 
-        const factory = unwrap(node.arguments[2]);
+        const factory = unwrap(node.arguments[1]);
         if (!isFunction(factory)) return;
         const parameter = factory.params[0];
         if (!parameter) return;

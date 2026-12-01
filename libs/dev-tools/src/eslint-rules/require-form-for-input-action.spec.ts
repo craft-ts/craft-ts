@@ -15,7 +15,7 @@ describe('require-form-for-input-action', () => {
       import { button, craftComponent, div, input } from '@craft-ts/component';
       import { mutation, state } from '@craft-ts/core';
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const { titleInput, addTodo } = yield* DemoView();
         return div([
           input({ value: titleInput }),
@@ -31,7 +31,7 @@ describe('require-form-for-input-action', () => {
     const messages = await lint(`
       import { button, craftComponent, div, input } from '@craft-ts/component';
 
-      craftComponent('Demo', {}, ({ titleInput }) => div([
+      craftComponent('Demo', ({ titleInput }) => div([
         input({ value: titleInput }),
         button({ click: function* () {
           const params = { payload: { title: (yield* titleInput()).trim() } };
@@ -47,7 +47,7 @@ describe('require-form-for-input-action', () => {
     const messages = await lint(`
       import { button, craftComponent, div, input } from '@craft-ts/component';
 
-      craftComponent('Demo', {}, ({ query }) => div([
+      craftComponent('Demo', ({ query }) => div([
         input({ value: query }),
         button({ click: () => searchProcess.method({ query: query() }) }),
       ]));
@@ -61,7 +61,7 @@ describe('require-form-for-input-action', () => {
       import { button, craftComponent, form, input } from '@craft-ts/component';
       import { insertForm, insertFormSubmit, state } from '@craft-ts/core';
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const { titleForm } = yield* DemoView();
         return form({
           submit: function* () { yield* titleForm.form.submit(); },
@@ -80,7 +80,7 @@ describe('require-form-for-input-action', () => {
       import { button, craftComponent, form, input } from '@craft-ts/component';
       import { insertForm, insertFormSubmit, state } from '@craft-ts/core';
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const { titleForm } = yield* DemoView();
         return form('DemoForm', {
           *submit(event) { event.preventDefault(); yield* titleForm.form.submit(); },
@@ -98,7 +98,7 @@ describe('require-form-for-input-action', () => {
     const messages = await lint(`
       import { button, craftComponent, div, input } from '@craft-ts/component';
 
-      craftComponent('Demo', {}, () => div([
+      craftComponent('Demo', () => div([
         input({ value: 'search' }),
         button({ click: () => navigate('/next') }),
       ]));
@@ -111,7 +111,7 @@ describe('require-form-for-input-action', () => {
     const messages = await lint(`
       import { craftComponent, div, input } from '@craft-ts/component';
 
-      craftComponent('Demo', {}, ({ value }) => div([
+      craftComponent('Demo', ({ value }) => div([
         input({ value, input: () => save(value()) }),
       ]));
     `);
@@ -129,7 +129,7 @@ describe('require-form-for-input-action', () => {
         button({ click: () => save.mutate(value()) }),
       ]);
 
-      component('Demo', {}, render);
+      component('Demo', render);
     `);
 
     expect(messages).toEqual([MESSAGE]);

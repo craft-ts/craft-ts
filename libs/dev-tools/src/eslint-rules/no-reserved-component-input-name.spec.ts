@@ -42,7 +42,6 @@ describe(name, () => {
 
       export const Field = craftComponent(
         'Field',
-        {},
         (inputs: { label: Input<string>; titleText: Input<string>; errorMessage: Input<string>; onSave: () => void; dataset: Input<string> }) =>
           span(inputs.label),
       );
@@ -55,8 +54,8 @@ describe(name, () => {
     const result = await lint(`
       import { craftComponent, div, span, type Input } from '@craft-ts/component';
 
-      const Field = craftComponent('Field', {}, (inputs: { label: Input<string> }) => span(inputs.label));
-      export const View = craftComponent('View', {}, () =>
+      const Field = craftComponent('Field', (inputs: { label: Input<string> }) => span(inputs.label));
+      export const View = craftComponent('View', () =>
         div([Field({ label: 'Name', title: 'Tooltip', id: 'name', 'data-testid': 'field' })]),
       );
     `);
@@ -69,7 +68,7 @@ describe(name, () => {
       import { craftComponent } from 'some-other-library';
       const craftLocal = (name: string, meta: object, factory: (inputs: { title: string }) => unknown) => factory;
 
-      craftComponent('Other', {}, (inputs: { title: string }) => inputs.title);
+      craftComponent('Other', (inputs: { title: string }) => inputs.title);
       craftLocal('Local', {}, (inputs: { title: string }) => inputs.title);
     `);
 
@@ -82,7 +81,6 @@ describe(name, () => {
 
       export const Field = craftComponent(
         'Field',
-        {},
         (inputs: {
           title: Input<string>;
           id: Input<string>;
@@ -100,7 +98,7 @@ describe(name, () => {
     expect(
       result.messages.map(({ messageId, line }) => ({ messageId, line })),
     ).toEqual(
-      [8, 9, 10, 11, 12, 13, 14, 15].map((line) => ({
+      [7, 8, 9, 10, 11, 12, 13, 14].map((line) => ({
         messageId: 'reserved',
         line,
       })),
@@ -126,13 +124,13 @@ describe(name, () => {
       interface BaseInputs { readonly hidden: boolean }
       export interface PanelInputs extends BaseInputs { readonly slot: string }
 
-      export const Card = defineComponent('Card', {}, (inputs: CardInputs) => inputs.heading);
-      export const Panel = component.craftComponent('Panel', {}, function* (inputs: PanelInputs) {
+      export const Card = defineComponent('Card', (inputs: CardInputs) => inputs.heading);
+      export const Panel = component.craftComponent('Panel', function* (inputs: PanelInputs) {
         return inputs.slot;
       });
-      export const Badge = defineComponent('Badge', {}, ({ dir }) => dir);
+      export const Badge = defineComponent('Badge', ({ dir }) => dir);
       // A shared declaration is reported once, where it is declared.
-      export const OtherCard = defineComponent('OtherCard', {}, (inputs: CardInputs) => inputs.heading);
+      export const OtherCard = defineComponent('OtherCard', (inputs: CardInputs) => inputs.heading);
     `);
 
     expect(
@@ -154,7 +152,7 @@ describe(name, () => {
         import { craftComponent } from '@craft-ts/component';
         import type { ProductInputs } from './inputs';
 
-        export const Product = craftComponent('Product', {}, (inputs: ProductInputs) => inputs.name);
+        export const Product = craftComponent('Product', (inputs: ProductInputs) => inputs.name);
       `,
     });
 

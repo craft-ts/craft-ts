@@ -36,7 +36,7 @@ const RESOLUTION_LABEL: Readonly<Record<string, string>> = {
  * the notes it left on the way (a wait it shortened, an action it could not
  * reproduce). Both used to be popovers of the head; they are one view now.
  */
-export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
+export const ReplayReview = craftComponent('ReplayReview', function* () {
   const differences = div(
     {
       class: ui.sideSection,

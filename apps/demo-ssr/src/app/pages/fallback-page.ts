@@ -1,6 +1,6 @@
 import {
   article,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   h2,
   p,
@@ -43,7 +43,6 @@ export const { SsrFallbackPageView, provideSsrFallbackPageView } = craftService(
 
 export const FallbackPage = craftComponent(
   'SsrFallbackPage',
-  { providers: [provideSsrFallbackPageView()] },
   () =>
     page(
       'Route SSR : `fallback`',
@@ -80,7 +79,7 @@ export const FallbackPage = craftComponent(
         }),
       ),
     ),
-);
+).pipe(withProviders([provideSsrFallbackPageView()]));
 
 function hasMessage(value: unknown): value is { message: string } {
   return (
