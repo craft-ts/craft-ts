@@ -32,6 +32,7 @@ import {
   withBackNavigation,
   withStateMachineHistory,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { editor } from './editor.style';
@@ -54,9 +55,9 @@ const INITIAL_PROFILE: Profile = {
 const { ProfilePermissions } = craftService(
   { name: 'ProfilePermissions', providedIn: 'global' },
   function* () {
-    yield* state('readOnly', false, ({ update }) => ({
-      toggle: () => update((current) => !current),
-    }));
+    yield* state('readOnly', false, function* ({ update }) {
+      yield* craftMethod('toggle', () => update((current) => !current));
+    });
 
   },
 );
@@ -106,15 +107,13 @@ export const {
               reload: { onMutationException: true },
             }),
             function* ({ resource }) {
-              return {
-                // eslint-disable-next-line craft-ts/prefer-resource-default-value -- `draft` is seeded from this value and needs it never undefined; `defaultValue` does not narrow `value` yet.
-                profileSource: yield* craftComputed(
-                  'profileSource',
-                  function* () {
-                    return (yield* resource.value()) ?? INITIAL_PROFILE;
-                  },
-                ),
-              };
+              // eslint-disable-next-line craft-ts/prefer-resource-default-value -- `draft` is seeded from this value and needs it never undefined; `defaultValue` does not narrow `value` yet.
+              yield* craftComputed(
+                'profileSource',
+                function* () {
+                  return (yield* resource.value()) ?? INITIAL_PROFILE;
+                },
+              );
             },
           ),
         );
@@ -123,23 +122,21 @@ export const {
           'draft',
           profileQuery.profileSource,
           insertStatePipe(
-            ({ set }) => ({
-              restoreFromCancel: on$(restore$, (profile) => set(profile)),
-            }),
+            function* ({ set }) {
+              yield* on$(restore$, (profile) => set(profile));
+            },
             function* ({ update, state: current }) {
-              return {
-                setName: (name: string) =>
-                  update((profile) => ({ ...profile, name })),
-                setEmail: (email: string) =>
-                  update((profile) => ({ ...profile, email })),
-                isValid: yield* craftComputed('isValid', function* () {
-                  const profile = yield* current();
-                  return (
-                    profile.name.trim().length > 0 &&
-                    profile.email.includes('@')
-                  );
-                }),
-              };
+              yield* craftMethod('setName', (name: string) =>
+                update((profile) => ({ ...profile, name })));
+              yield* craftMethod('setEmail', (email: string) =>
+                update((profile) => ({ ...profile, email })));
+              yield* craftComputed('isValid', function* () {
+                const profile = yield* current();
+                return (
+                  profile.name.trim().length > 0 &&
+                  profile.email.includes('@')
+                );
+              });
             },
           ),
         );
@@ -226,88 +223,85 @@ export const {
           withBackNavigation(),
         ),
         function* ({ context, currentStep, currentStepWithContext, insertions }) {
-          function* stepState(step: string) {
-            return yield* craftComputed('computed', `${step}Step`, function* () {
+          const stepState = (step: string) =>
+            function* () {
               return (yield* currentStep()) === step ? 'active' : null;
-            });
-          }
+            };
 
-          return {
-            profileLabel: yield* craftComputed('profileLabel', function* () {
-              const profile =
-                (yield* context.saveProfile.value()) ??
-                (yield* context.profileQuery.value()) ??
-                INITIAL_PROFILE;
-              return `${profile.name} <${profile.email}>`;
-            }),
-            profileIsLoading: context.profileQuery.isLoading,
-            draftName: yield* craftComputed('draftName', function* () {
-              return (yield* context.draft()).name;
-            }),
-            draftEmail: yield* craftComputed('draftEmail', function* () {
-              return (yield* context.draft()).email;
-            }),
-            readingStep: yield* stepState('reading'),
-            editingStep: yield* stepState('editing'),
-            savingStep: yield* stepState('saving'),
-            isReading: yield* craftComputed('isReading', function* () {
-              return (yield* currentStepWithContext()).step === 'reading';
-            }),
-            isEditing: yield* craftComputed('isEditing', function* () {
-              return (yield* currentStepWithContext()).step === 'editing';
-            }),
-            stepHint: yield* craftComputed('stepHint', function* () {
-              const current = yield* currentStepWithContext();
-              return current.step === 'saving'
-                ? ''
-                : 'hint' in current && typeof current.hint === 'string'
-                  ? current.hint
-                  : '';
-            }),
-            submitBlocked: yield* craftComputed('submitBlocked', function* () {
-              return (
-                !(yield* context.draft.isValid()) ||
-                (yield* permissions.readOnly())
-              );
-            }),
-            historyLabel: yield* craftComputed('historyLabel', function* () {
-              const entries = yield* insertions.history();
-              const cursor = yield* insertions.historyCursor();
-              return `step ${cursor + 1} of ${entries.length}`;
-            }),
-            backDisabled: yield* craftComputed('backDisabled', function* () {
-              return !(yield* insertions.canGoBack());
-            }),
-            forwardDisabled: yield* craftComputed('forwardDisabled', function* () {
-              return !(yield* insertions.canGoForward());
-            }),
-            requestEdit: () => context.edit$.emit(),
-            requestCancel: function* () {
-              const persisted =
-                (yield* context.saveProfile.value()) ??
-                (yield* context.profileQuery.value()) ??
-                INITIAL_PROFILE;
-              context.restore$.emit(persisted);
-              context.cancel$.emit();
-            },
-            requestSubmit: function* () {
-              const profile = yield* context.draft();
-              if (
-                !profile.name.trim() ||
-                !profile.email.includes('@') ||
-                (yield* permissions.readOnly())
-              ) {
-                return;
-              }
-              context.saveRequest$.emit(profile);
-            },
-            setName: function* (name: string) {
-              yield* context.draft.setName(name);
-            },
-            setEmail: function* (email: string) {
-              yield* context.draft.setEmail(email);
-            },
-          };
+          yield* craftComputed('profileLabel', function* () {
+            const profile =
+              (yield* context.saveProfile.value()) ??
+              (yield* context.profileQuery.value()) ??
+              INITIAL_PROFILE;
+            return `${profile.name} <${profile.email}>`;
+          });
+          yield* craftExpose('profileIsLoading', context.profileQuery.isLoading);
+          yield* craftComputed('draftName', function* () {
+            return (yield* context.draft()).name;
+          });
+          yield* craftComputed('draftEmail', function* () {
+            return (yield* context.draft()).email;
+          });
+          yield* craftComputed('readingStep', stepState('reading'));
+          yield* craftComputed('editingStep', stepState('editing'));
+          yield* craftComputed('savingStep', stepState('saving'));
+          yield* craftComputed('isReading', function* () {
+            return (yield* currentStepWithContext()).step === 'reading';
+          });
+          yield* craftComputed('isEditing', function* () {
+            return (yield* currentStepWithContext()).step === 'editing';
+          });
+          yield* craftComputed('stepHint', function* () {
+            const current = yield* currentStepWithContext();
+            return current.step === 'saving'
+              ? ''
+              : 'hint' in current && typeof current.hint === 'string'
+                ? current.hint
+                : '';
+          });
+          yield* craftComputed('submitBlocked', function* () {
+            return (
+              !(yield* context.draft.isValid()) ||
+              (yield* permissions.readOnly())
+            );
+          });
+          yield* craftComputed('historyLabel', function* () {
+            const entries = yield* insertions.history();
+            const cursor = yield* insertions.historyCursor();
+            return `step ${cursor + 1} of ${entries.length}`;
+          });
+          yield* craftComputed('backDisabled', function* () {
+            return !(yield* insertions.canGoBack());
+          });
+          yield* craftComputed('forwardDisabled', function* () {
+            return !(yield* insertions.canGoForward());
+          });
+          yield* craftMethod('requestEdit', () => context.edit$.emit());
+          yield* craftExpose('requestCancel', function* () {
+            const persisted =
+              (yield* context.saveProfile.value()) ??
+              (yield* context.profileQuery.value()) ??
+              INITIAL_PROFILE;
+            context.restore$.emit(persisted);
+            context.cancel$.emit();
+          });
+          yield* craftMethod('requestSubmit', function* () {
+            const profile = yield* context.draft();
+            if (
+              !profile.name.trim() ||
+              !profile.email.includes('@') ||
+              (yield* permissions.readOnly())
+            ) {
+              return;
+            }
+            context.saveRequest$.emit(profile);
+          });
+          yield* craftMethod('setName', function* (name: string) {
+            yield* context.draft.setName(name);
+          });
+          yield* craftMethod('setEmail', function* (email: string) {
+            yield* context.draft.setEmail(email);
+          });
         },
       ),
     );

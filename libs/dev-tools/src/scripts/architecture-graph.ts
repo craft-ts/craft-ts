@@ -2312,8 +2312,22 @@ export function primitiveMethodUsageViolations(
 
   return [...methodProperties.entries()].flatMap(
     ([propertyId, { primitive, method }]) => {
+      // A method an insertion yields (`yield* craftMethod('increment', …)`) is
+      // a craftMethod primitive contained by its owner: calls resolve to it.
+      const targets = new Set([
+        propertyId,
+        ...graph.edges
+          .filter(
+            (edge) =>
+              edge.kind === 'contains' &&
+              edge.from === primitive.id &&
+              nodesById.get(edge.to)?.details?.['primitive'] === 'craftMethod' &&
+              nodesById.get(edge.to)?.details?.['name'] === method,
+          )
+          .map((edge) => edge.to),
+      ]);
       const callSites = graph.edges
-        .filter((edge) => edge.kind === 'calls' && edge.to === propertyId)
+        .filter((edge) => edge.kind === 'calls' && targets.has(edge.to))
         .flatMap((edge) => {
           const detailedSites = readPrimitiveMethodCallSites(
             edge.details?.['callSites'],

@@ -13,6 +13,7 @@ import {
   craftUse,
   setupCraftServiceTestingByRegister,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { craftComponent, button } from '@craft-ts/component';
 import type {
@@ -25,14 +26,12 @@ import type { Equal, Expect } from 'test-type';
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ state, update }) => ({
-      disabled: craftUse(
-        craftComputed('disabled', function* () {
-          return (yield* state()) % 2 === 0;
-        }),
-      ),
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ state, update }) {
+      yield* craftComputed('disabled', function* () {
+        return (yield* state()) % 2 === 0;
+      });
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 

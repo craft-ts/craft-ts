@@ -6,6 +6,7 @@ import {
   craftService,
   craftUse,
   query,
+  craftExpose,
 } from '@craft-ts/core';
 import { behaviorCoverageDecoder } from '../util/behavior-coverage';
 
@@ -31,11 +32,20 @@ export const { BehaviorCoverageArchive } = craftService(
           }));
         },
       },
-      ({ state, resource, hasException }) => ({
-        coverageApps: computed(() => craftUse(state()) ?? []),
-        coverageLoading: computed(() => craftUse(resource.isLoading())),
-        coverageUnreachable: computed(() => craftUse(hasException())),
-      }),
+      function* ({ state, resource, hasException }) {
+        yield* craftExpose(
+          'coverageApps',
+          computed(() => craftUse(state()) ?? []),
+        );
+        yield* craftExpose(
+          'coverageLoading',
+          computed(() => craftUse(resource.isLoading())),
+        );
+        yield* craftExpose(
+          'coverageUnreachable',
+          computed(() => craftUse(hasException())),
+        );
+      },
     );
   },
 );

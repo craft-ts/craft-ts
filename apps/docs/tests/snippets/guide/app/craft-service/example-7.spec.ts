@@ -5,14 +5,14 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region example-7
-import { craftComputed, craftService, state, craftExpose } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftExpose, craftMethod } from '@craft-ts/core';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 

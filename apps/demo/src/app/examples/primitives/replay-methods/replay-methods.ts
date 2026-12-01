@@ -33,49 +33,46 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
       ],
       insertStatePipe(
         insertSelect('cell', function* ({ update }) {
-          return {
-            recordAction: function* () {
-              yield* update((cell) => ({ ...cell, actions: cell.actions + 1 }));
-            },
-          };
+          yield* craftMethod('recordAction', function* () {
+            yield* update((cell) => ({ ...cell, actions: cell.actions + 1 }));
+          });
         }),
         function* ({ state, insertions }) {
-          return {
-            recordCellAction: function* (index: number) {
-              const cell = insertions.selectCell(index);
-              if (cell) yield* cell.recordAction();
+          yield* craftMethod('recordCellAction', function* (index: number) {
+            const cell = insertions.selectCell(index);
+            if (cell) yield* cell.recordAction();
+          });
+          yield* craftComputed(
+            'cellSummaries',
+            function* () {
+              return (yield* state()).map((cell, index) => ({
+                index,
+                label: `${cell.name}: ${cell.actions} action(s)`,
+              }));
             },
-            cellSummaries: yield* craftComputed(
-              'cellSummaries',
-              function* () {
-                return (yield* state()).map((cell, index) => ({
-                  index,
-                  label: `${cell.name}: ${cell.actions} action(s)`,
-                }));
-              },
-            ),
-          };
+          );
         },
       ),
     );
 
-    yield* state('pipedCount', 0, (context) =>
-      craftPipe(
-        context,
-        ({ update }) => ({
-          addOne: () => update((count) => count + 1),
-        }),
-        ({ insertions }) => ({
-          addThroughPreviousInsertion: function* () {
-            yield* insertions.addOne();
+    yield* state('pipedCount', 0, function* (context) {
+      yield* craftPipe(
+          context,
+          function* ({ update }) {
+            yield* craftMethod('addOne', () => update((count) => count + 1));
           },
-        }),
-      ),
+          function* ({ insertions }) {
+            yield* craftMethod('addThroughPreviousInsertion', function* () {
+              yield* insertions.addOne();
+            });
+          },
+        );
+    },
     );
     const replaySource = yield* source$<void>('replaySource');
-    yield* state('sourceCount', 0, ({ update }) => ({
-      incrementOnReplay: on$(replaySource, () => update((count) => count + 1)),
-    }));
+    yield* state('sourceCount', 0, function* ({ update }) {
+      yield* on$(replaySource, () => update((count) => count + 1));
+    });
     yield* craftMethod('emitReplaySource', function* () {
       replaySource.emit();
     });

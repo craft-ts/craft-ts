@@ -3440,7 +3440,7 @@ export default HomePage;
   span,
 } from '@craft-ts/component';
 import { queryEffect } from '@craft-ts/effect';
-import { craftComputed, craftService, craftUse } from '@craft-ts/core';
+import { craftComputed, craftService } from '@craft-ts/core';
 ${effectImport}
 ${i18nImports}${surfaceImport}
 import { loadWelcome } from './api';
@@ -3466,20 +3466,20 @@ const { HomePageViewModel, provideHomePageViewModel } = craftService(
       method: (request: boolean) => request,
       loader: () => ${effectLoader},
     },
-    ({ resource, exceptions }) => ({
-      hasWelcome: craftUse(craftComputed('hasWelcome', () => resource.hasValue())),
-      welcomeTitle: craftUse(craftComputed('welcomeTitle', function* () {
+    function* ({ resource, exceptions }) {
+      yield* craftComputed('hasWelcome', () => resource.hasValue());
+      yield* craftComputed('welcomeTitle', function* () {
         return readWelcomeField(yield* resource.value(), 'title');
-      })),
-      welcomeBody: craftUse(craftComputed('welcomeBody', function* () {
+      });
+      yield* craftComputed('welcomeBody', function* () {
         return readWelcomeField(yield* resource.value(), 'body');
-      })),
-      errorText: craftUse(craftComputed('errorText', function* () {
+      });
+      yield* craftComputed('errorText', function* () {
         const loaderError = (yield* exceptions()).loader;
         const errorMessage = loaderError?.${effectErrorTag}?.message ?? 'Unknown API error';
         return ${translatedError};
-      })),
-      }),
+      });
+    },
     );
     yield* welcomeQuery.call(true);
   },

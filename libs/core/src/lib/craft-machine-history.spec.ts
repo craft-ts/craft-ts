@@ -13,6 +13,7 @@ import { state } from './state';
 import { query } from './query';
 import { source$ } from './source$';
 import { on$ } from './on$';
+import { craftMethod } from './craft-method';
 import {
   craftStateMachine,
   initStateMachine,
@@ -48,9 +49,9 @@ function resetHistoryTestBed() {
 }
 
 const contextFactory = function* () {
-  const draft = yield* state('draft', 'initial', ({ set }) => ({
-    to: (value: string) => set(value),
-  }));
+  const draft = yield* state('draft', 'initial', function* ({ set }) {
+    yield* craftMethod('to', (value: string) => set(value));
+  });
   const edit$ = yield* source$<void>('edit$');
   const submit$ = yield* source$<void>('submit$');
   const cancel$ = yield* source$<void>('cancel$');
@@ -209,9 +210,9 @@ describe('machine history with an external primitive', () => {
       // Declared outside the machine: the machine's host chain does not cover
       // it, so it has to be named explicitly.
       const shared = craftUse(
-        state('shared', 'before', ({ set }) => ({
-          to: (value: string) => set(value),
-        })),
+        state('shared', 'before', function* ({ set }) {
+          yield* craftMethod('to', (value: string) => set(value));
+        }),
       );
 
       const machine = craftUse(
@@ -446,9 +447,9 @@ describe('machine history with an async resource', () => {
   const loads: string[] = [];
 
   const asyncContext = function* () {
-    const selectedId = yield* state('selectedId', 'a', ({ set }) => ({
-      to: (value: string) => set(value),
-    }));
+    const selectedId = yield* state('selectedId', 'a', function* ({ set }) {
+      yield* craftMethod('to', (value: string) => set(value));
+    });
     const details = yield* query('details', {
       params: function* () {
         return yield* selectedId();

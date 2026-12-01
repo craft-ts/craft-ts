@@ -325,7 +325,7 @@ export function insertReactOnMutation<
     >;
   }>,
 ) {
-  return (
+  return function* (
     context:
       | InsertionParams<
           QueryResourceState,
@@ -354,8 +354,10 @@ export function insertReactOnMutation<
             ? QueryInsertions
             : never;
         },
-  ) => {
-    return reactOnMutationEffect(
+  ): Generator<never, void, unknown> {
+    // The reaction is an effect bound to the query's injector: nothing to
+    // expose.
+    reactOnMutationEffect(
       {
         queryTargeted: rawReactiveFacade(
           'resource' in context ? context.resource : context.resourceById,

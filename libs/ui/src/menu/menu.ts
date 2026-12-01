@@ -12,6 +12,7 @@ import {
   craftService,
   fromEventToSource$,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { DocIcon } from '../icon/icon.ts';
 import { NAVIGATED_EVENT } from './navigated.ts';
@@ -47,10 +48,10 @@ export const { DocMenuView, provideDocMenuView } = craftService(
   { name: 'docMenuView', providedIn: 'toProvide' },
   function* () {
     let activeMenuId = '';
-    const open = yield* state('open', false, ({ update }) => ({
-      toggle: () => update((value) => !value),
-      close: () => update(() => false),
-    }));
+    const open = yield* state('open', false, function* ({ update }) {
+      yield* craftMethod('toggle', () => update((value) => !value));
+      yield* craftMethod('close', () => update(() => false));
+    });
     if (typeof document !== 'undefined') {
       fromEventToSource$<PointerEvent>(document, 'pointerdown').subscribe(
         (event) => {

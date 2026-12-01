@@ -1574,13 +1574,11 @@ describe('functional component interpreter', () => {
     } = craftService(
       { name: 'yieldableComputedPropertyView', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ state }) => ({
-          disabled: craftUse(
-            craftComputed('disabled', function* () {
-              return (yield* state()) % 2 === 0;
-            }),
-          ),
-        }));
+        yield* state('counter', 0, function* ({ state }) {
+          yield* craftComputed('disabled', function* () {
+            return (yield* state()) % 2 === 0;
+          });
+        });
       },
     );
 
@@ -1618,24 +1616,17 @@ describe('functional component interpreter', () => {
     } = craftService(
       { name: 'yieldableReactiveTemplateView', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 1, ({ state, set }) => ({
-          doubled: craftUse(
-            craftComputed('doubled', function* () {
-              return (yield* state()) * 2;
-            }),
-          ),
-          items: craftUse(
-            craftComputed('items', function* () {
-              return Array.from(
-                { length: yield* state() },
-                (_, index) => index,
-              );
-            }),
-          ),
-          increment: function* () {
+        yield* state('counter', 1, function* ({ state, set }) {
+          yield* craftComputed('doubled', function* () {
+            return (yield* state()) * 2;
+          });
+          yield* craftComputed('items', function* () {
+            return Array.from({ length: yield* state() }, (_, index) => index);
+          });
+          yield* craftMethod('increment', function* () {
             set((yield* state()) + 1);
-          },
-        }));
+          });
+        });
       },
     );
 
@@ -1688,10 +1679,13 @@ describe('functional component interpreter', () => {
         const searchInput = yield* state(
           'searchInput',
           '',
-          ({ state, set }) => ({
-            setSearchInput: (value: string) => set(value),
-            tooShort: computed(() => craftUse(state()).trim().length < 2),
-          }),
+          function* ({ state, set }) {
+            yield* craftMethod('setSearchInput', (value: string) => set(value));
+            yield* craftExpose(
+              'tooShort',
+              computed(() => craftUse(state()).trim().length < 2),
+            );
+          },
         );
         const debouncedSearch = yield* asyncProcess('debouncedSearch', {
           params: function* () {
@@ -1765,9 +1759,9 @@ describe('functional component interpreter', () => {
     } = craftService(
       { name: 'yieldableStateSelectMethodView', providedIn: 'toProvide' },
       function* () {
-        yield* state('scenario', 'initial', ({ set }) => ({
-          select: (value: string) => set(value),
-        }));
+        yield* state('scenario', 'initial', function* ({ set }) {
+          yield* craftMethod('select', (value: string) => set(value));
+        });
       },
     );
 
@@ -2382,10 +2376,14 @@ describe('functional component interpreter', () => {
     } = craftService(
       { name: 'ifNodeRecoversAfterThrowView', providedIn: 'toProvide' },
       function* () {
-        const navOpen = yield* state('navOpen', false, ({ set, update }) => ({
-          toggle: () => update((open) => !open),
-          close: () => set(false),
-        }));
+        const navOpen = yield* state(
+          'navOpen',
+          false,
+          function* ({ set, update }) {
+            yield* craftMethod('toggle', () => update((open) => !open));
+            yield* craftMethod('close', () => set(false));
+          },
+        );
         yield* craftExpose('toggleNav', navOpen.toggle);
       },
     );

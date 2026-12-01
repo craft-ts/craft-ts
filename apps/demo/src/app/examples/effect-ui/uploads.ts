@@ -33,6 +33,7 @@ import {
   query,
   state,
   type CraftServiceInput,
+  craftMethod,
 } from '@craft-ts/core';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
@@ -67,9 +68,11 @@ const nextUpload = (uploads: readonly Upload[]): Upload => ({
 export const { EffectUploadsView, provideEffectUploadsView } = craftService(
   { name: 'effectUploadsView', providedIn: 'toProvide' },
   function* () {
-    yield* state('uploads', NO_UPLOADS, ({ update }) => ({
-      start: () => update((uploads) => [...uploads, nextUpload(uploads)]),
-    }));
+    yield* state('uploads', NO_UPLOADS, function* ({ update }) {
+      yield* craftMethod('start', () =>
+        update((uploads) => [...uploads, nextUpload(uploads)]),
+      );
+    });
   },
 );
 
@@ -92,19 +95,17 @@ export const { EffectUploadRowView, provideEffectUploadRowView } = craftService(
         },
       },
       function* ({ cancelLoading, reload, resource }) {
-        return {
-          cancel: () => cancelLoading(),
-          restart: () => reload(),
-          cancelOnCancelAll: on$(EffectUploadsEvents, () => cancelLoading()),
-          phase: yield* craftComputed('phase', function* () {
-            const status = yield* resource.status();
-            if (status === 'resolved') return 'Done';
-            return status === 'idle' ? 'Cancelled' : 'Uploading';
-          }),
-          isCancelled: yield* craftComputed('isCancelled', function* () {
-            return (yield* resource.status()) === 'idle';
-          }),
-        };
+        yield* craftMethod('cancel', () => cancelLoading());
+        yield* craftMethod('restart', () => reload());
+        yield* on$(EffectUploadsEvents, () => cancelLoading());
+        yield* craftComputed('phase', function* () {
+          const status = yield* resource.status();
+          if (status === 'resolved') return 'Done';
+          return status === 'idle' ? 'Cancelled' : 'Uploading';
+        });
+        yield* craftComputed('isCancelled', function* () {
+          return (yield* resource.status()) === 'idle';
+        });
       },
     );
   },

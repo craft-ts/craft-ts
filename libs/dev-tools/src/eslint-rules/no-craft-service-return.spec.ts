@@ -95,6 +95,88 @@ export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, fun
 `);
   });
 
+  it('keeps private the named primitives yielded inside control flow', async () => {
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/todo.ts': `
+import { craftMethod, craftService, state } from '@craft-ts/core';
+
+export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
+  const clear = yield* craftMethod('clear', () => undefined);
+  if (debug) {
+    yield* state('debugState', 0);
+  }
+  return { clear };
+});
+`,
+      },
+      { fix: true },
+    );
+
+    expect(messages).toEqual([]);
+    expect(output).toBe(`import { craftMethod, craftService, state, craftPrivate } from '@craft-ts/core';
+
+export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
+  const clear = yield* craftMethod('clear', () => undefined);
+  if (debug) {
+    yield* craftPrivate(state('debugState', 0));
+  }
+});
+`);
+  });
+
+  it('keeps private what a helper, a service or a conditional yields when removing the return', async () => {
+    // The returned object was the whole API: what the other delegations
+    // yielded was never exposed.
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/todo.ts': `
+import { craftMethod as method, craftPrivate as hide, craftService } from '@craft-ts/core';
+
+export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
+  const clear = yield* method('clear', () => undefined);
+  const user = yield* User();
+  yield* helper();
+  yield* (flag ? method('secret', () => 1) : method('alt', () => 2));
+  return { clear };
+});
+`,
+      },
+      { fix: true },
+    );
+
+    expect(messages).toEqual([]);
+    expect(output).toBe(`import { craftMethod as method, craftPrivate as hide, craftService } from '@craft-ts/core';
+
+export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
+  const clear = yield* method('clear', () => undefined);
+  const user = yield* hide(User());
+  yield* hide(helper());
+  yield* (hide(flag ? method('secret', () => 1) : method('alt', () => 2)));
+});
+`);
+  });
+
+  it('does not fix a returned `let` binding', async () => {
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/todo.ts': `
+import { craftExpose, craftService } from '@craft-ts/core';
+
+export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
+  let answer = yield* craftExpose('answer', 1);
+  answer = 2;
+  return { answer };
+});
+`,
+      },
+      { fix: true },
+    );
+
+    expect(messages).toEqual([NO_RETURN]);
+    expect(output).toBe('');
+  });
+
   it('reports a renamed key without a fix', async () => {
     const { messages, output } = await lintFixture(
       {
@@ -117,10 +199,12 @@ export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, fun
   it('reports a flattened member without a fix', async () => {
     const { messages } = await lintFixture({
       'src/app/todo.ts': `
-        import { craftService, state } from '@craft-ts/core';
+        import { craftMethod, craftService, state } from '@craft-ts/core';
 
         export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
-          const list = yield* state('list', [], ({ set }) => ({ clear: () => set([]) }));
+          const list = yield* state('list', [], function* ({ set }) {
+            yield* craftMethod('clear', () => set([]));
+          });
           return { clear: list.clear };
         });
       `,

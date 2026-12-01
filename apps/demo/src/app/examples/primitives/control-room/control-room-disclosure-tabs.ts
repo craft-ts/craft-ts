@@ -1,5 +1,5 @@
 import { button, craftComponent, div, forNode, ifNode, p, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, craftUse, state } from '@craft-ts/core';
+import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
@@ -14,15 +14,15 @@ export const { ControlRoomDisclosureView, provideControlRoomDisclosureView } =
   craftService(
     { name: 'controlRoomDisclosureView', providedIn: 'toProvide' },
     function* () {
-      const open = yield* state('open', false, ({ state: read, update }) => ({
-        toggle: () => update((value) => !value),
-        expanded: craftUse(craftComputed('expanded', function* () {
+      const open = yield* state('open', false, function* ({ state: read, update }) {
+        yield* craftMethod('toggle', () => update((value) => !value));
+        yield* craftComputed('expanded', function* () {
           return String(yield* read());
-        })),
-        isOpen: craftUse(craftComputed('isOpen', function* () {
+        });
+        yield* craftComputed('isOpen', function* () {
           return yield* read();
-        })),
-      }));
+        });
+      });
       yield* craftMethod('toggle', function* () {
         yield* open.toggle();
         yield* ControlRoomView.activity.disclosureToggled();
@@ -62,21 +62,21 @@ const initialTab = (): Tab => 'Overview';
 export const { ControlRoomTabsView, provideControlRoomTabsView } = craftService(
   { name: 'controlRoomTabsView', providedIn: 'toProvide' },
   function* () {
-    const active = yield* state('active', initialTab(), ({ state: read, set }) => ({
-      select: (tab: Tab) => set(tab),
-      onOverview: craftUse(craftComputed('onOverview', function* () {
+    const active = yield* state('active', initialTab(), function* ({ state: read, set }) {
+      yield* craftMethod('select', (tab: Tab) => set(tab));
+      yield* craftComputed('onOverview', function* () {
         return (yield* read()) === 'Overview';
-      })),
-      onBoiler: craftUse(craftComputed('onBoiler', function* () {
+      });
+      yield* craftComputed('onBoiler', function* () {
         return (yield* read()) === 'Boiler';
-      })),
-      onPumps: craftUse(craftComputed('onPumps', function* () {
+      });
+      yield* craftComputed('onPumps', function* () {
         return (yield* read()) === 'Pumps';
-      })),
-      current: craftUse(craftComputed('current', function* () {
+      });
+      yield* craftComputed('current', function* () {
         return yield* read();
-      })),
-    }));
+      });
+    });
     yield* craftMethod('selectTab', function* (tab: Tab) {
       yield* active.select(tab);
       yield* ControlRoomView.activity.tabSelected();

@@ -416,6 +416,10 @@ const resourcesSidebar: readonly SidebarEntry[] = [
         link: '/guide/migration/wave-1-tag-and-provided-in',
       },
       {
+        text: 'Insertions expose what they yield',
+        link: '/guide/migration/insertions-yield',
+      },
+      {
         text: 'Effect compatibility & maturity',
         link: '/resources/effect-compatibility',
       },

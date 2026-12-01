@@ -30,21 +30,21 @@ describe('no-invalid-insertion-pipe', () => {
         insertStatePipe,
       } from '@craft-ts/core';
 
-      insertAsyncProcessPipe(() => ({ value: 1 }), () => ({}));
-      insertMutationPipe(() => ({ value: 1 }), function () { return {}; });
-      insertQueryParamsPipe(() => ({ value: 1 }), () => ({}) as Record<string, never>);
-      insertQueryPipe(() => ({ value: 1 }), () => { return {}; });
-      insertStateMachinePipe(() => ({ value: 1 }), () => { return {}; });
-      insertStatePipe(() => ({ value: 1 }), () => ({}));
+      insertAsyncProcessPipe(withValue, function* () {});
+      insertMutationPipe(withValue, function* () {});
+      insertQueryParamsPipe(withValue, (function* () {}) as never);
+      insertQueryPipe(withValue, function* () {});
+      insertStateMachinePipe(withValue, function* () {});
+      insertStatePipe(withValue, function* () {});
     `);
 
     expect(messages).toEqual([
-      "'insertAsyncProcessPipe' cannot contain an insertion callback that returns an empty object.",
-      "'insertMutationPipe' cannot contain an insertion callback that returns an empty object.",
-      "'insertQueryParamsPipe' cannot contain an insertion callback that returns an empty object.",
-      "'insertQueryPipe' cannot contain an insertion callback that returns an empty object.",
-      "'insertStateMachinePipe' cannot contain an insertion callback that returns an empty object.",
-      "'insertStatePipe' cannot contain an insertion callback that returns an empty object.",
+      "'insertAsyncProcessPipe' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
+      "'insertMutationPipe' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
+      "'insertQueryParamsPipe' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
+      "'insertQueryPipe' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
+      "'insertStateMachinePipe' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
+      "'insertStatePipe' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
     ]);
   });
 
@@ -53,13 +53,17 @@ describe('no-invalid-insertion-pipe', () => {
       `
         import * as core from '@craft-ts/core';
 
-        const insertion = core.insertQueryPipe(() => ({ value: 1 }));
+        const insertion = core.insertQueryPipe(function* () {
+          yield* craftExpose('value', 1);
+        });
       `,
       { fix: true },
     );
 
     expect(messages).toEqual([]);
-    expect(output).toContain('const insertion = () => ({ value: 1 });');
+    expect(output).toContain(`const insertion = function* () {
+          yield* craftExpose('value', 1);
+        };`);
   });
 
   it('allows meaningful multiple insertions and non-callback insertions', async () => {
@@ -67,10 +71,14 @@ describe('no-invalid-insertion-pipe', () => {
       import { insertQueryPipe } from '@craft-ts/core';
 
       insertQueryPipe(
-        () => ({ value: 1 }),
-        ({ insertions }) => ({ next: insertions.value }),
+        function* () {
+          yield* craftExpose('value', 1);
+        },
+        function* ({ insertions }) {
+          yield* craftExpose('next', insertions.value);
+        },
       );
-      insertQueryPipe(insertDeepYieldable(), () => ({ value: 1 }));
+      insertQueryPipe(insertDeepYieldable(), withValue);
     `);
 
     expect(messages).toEqual([]);

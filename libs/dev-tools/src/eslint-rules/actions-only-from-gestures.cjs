@@ -26,14 +26,13 @@
  * API), effects (they write to the outside world) and templates (their calls
  * produce bindings).
  */
-const { HOST_EVENT_NAMES } = require('./component-host-properties.cjs');
+const { insertionYields } = require('./craft-insertion-utils.cjs');
 const {
   calleeName,
   createCoreImportTracker,
   isFunction,
   propertyName,
   unwrap,
-  walk,
 } = require('./declarative-pattern-utils.cjs');
 
 const PRIMITIVES = new Set([
@@ -224,25 +223,20 @@ module.exports = {
       }
     }
 
-    /** Function-valued members an insertion publishes are actions. */
+    /**
+     * The functions an insertion publishes are actions: the methods it yields
+     * (`craftMethod`, already collected), the functions it exposes with
+     * `craftExpose('name', fn)`, and the emit methods of its `source$`.
+     */
     function collectInsertionActions(fn) {
-      walk(fn.body, (child) => {
-        if (child !== fn.body && isFunction(child)) return false;
-        const object =
-          child.type === 'ReturnStatement'
-            ? unwrap(child.argument)
-            : child === fn.body && fn.body.type !== 'BlockStatement'
-              ? unwrap(fn.body)
-              : undefined;
-        if (object?.type === 'ObjectExpression') {
-          for (const property of object.properties) {
-            if (property.type === 'Property' && isFunction(unwrap(property.value))) {
-              declaredActions.add(propertyName(property.key));
-            }
-          }
+      for (const entry of insertionYields(fn)) {
+        if (entry.isPrivate || entry.name === undefined) continue;
+        const name = imports.resolve(entry.callee ?? '');
+        if (name === 'source$') declaredActions.add(entry.name);
+        if (name === 'craftExpose' && isFunction(unwrap(entry.call.arguments[1]))) {
+          declaredActions.add(entry.name);
         }
-        return undefined;
-      });
+      }
     }
 
     /**
@@ -300,8 +294,12 @@ module.exports = {
       const name = resolve(parent);
       // `craftGen(function* …)` takes the role of where the wrapped generator goes.
       if (name === 'craftGen') return roleOf(parent);
-      // A function a service publishes is an action of its own, like a craftMethod.
-      if (name === 'craftMethod' || name === 'craftExpose') return 'craftMethod';
+      // A function a service publishes is an action of its own, like a
+      // craftMethod. A method an insertion yields belongs to that insertion: it
+      // takes the insertion's role.
+      if (name === 'craftMethod' || name === 'craftExpose') {
+        return yieldedByInsertion(parent) ? undefined : 'craftMethod';
+      }
       if (name === 'craftEffect' || name === 'craftWatch') return 'effect';
       if (name === 'craftComputed') return 'computed';
       if (name === 'on$' || name === 'afterRecomputation') return 'reaction';
@@ -310,6 +308,13 @@ module.exports = {
       if (PRIMITIVES.has(name) && parent.arguments.indexOf(fn) >= 2) return 'insertion';
       if (name.startsWith('insert')) return 'insertion';
       return undefined;
+    }
+
+    /** `yield* craftMethod(…)` written directly in an insertion body. */
+    function yieldedByInsertion(call) {
+      let node = call.parent;
+      while (node && !isFunction(node)) node = node.parent;
+      return node !== undefined && roleOf(node) === 'insertion';
     }
 
     function configOfPrimitive(object) {

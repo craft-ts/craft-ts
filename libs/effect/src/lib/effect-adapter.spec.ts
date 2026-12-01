@@ -6,6 +6,7 @@ import {
   isCraftGenShortCircuit,
   state,
   CraftTestBed as TestBed,
+  craftExpose,
 } from '@craft-ts/core';
 import { Context, Data, Effect, Layer } from 'effect';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -226,9 +227,9 @@ describe('Effect-aware Craft adapters', () => {
   it('keeps params and methods synchronous', async () => {
     await TestBed.runInInjectionContext(async () => {
       const request = craftUse(
-        state('effect-params-input', 'u-1', ({ set }) => ({
-          setValue: set,
-        })),
+        state('effect-params-input', 'u-1', function* ({ set }) {
+          yield* craftExpose('setValue', set);
+        }),
       );
       const paramsQuery = craftUse(
         queryEffect('effect-params-query', {
@@ -263,9 +264,9 @@ describe('Effect-aware Craft adapters', () => {
   it('derives a reactive value on the tick, like craftComputed', () => {
     TestBed.runInInjectionContext(() => {
       const input = craftUse(
-        state('computed-effect-input', 'Ada', ({ set }) => ({
-          setValue: set,
-        })),
+        state('computed-effect-input', 'Ada', function* ({ set }) {
+          yield* craftExpose('setValue', set);
+        }),
       );
       const value = computedEffect('computed-effect-value', function* () {
         const name = yield* input();
@@ -301,9 +302,9 @@ describe('Effect-aware Craft adapters', () => {
   it('supports Craft dependencies in a methodEffect factory generator', () => {
     TestBed.runInInjectionContext(() => {
       const input = craftUse(
-        state('method-effect-input', 'Ada', ({ set }) => ({
-          setValue: set,
-        })),
+        state('method-effect-input', 'Ada', function* ({ set }) {
+          yield* craftExpose('setValue', set);
+        }),
       );
       const method = methodEffect('method-effect-generator', function* () {
         const name = yield* input();
@@ -356,15 +357,18 @@ describe('Effect-aware Craft adapters', () => {
   it('supports an unnamed computedEffect in an insertion result', () => {
     TestBed.runInInjectionContext(() => {
       const input = craftUse(
-        state('computed-effect-insertion-input', 'Ada', ({ state }) => ({
-          greeting: computedEffect(function* () {
-            const name = yield* state();
-            return Effect.gen(function* () {
-              yield* SyncOp;
-              return `Hello ${name}`;
-            });
-          }),
-        })),
+        state('computed-effect-insertion-input', 'Ada', function* ({ state }) {
+          yield* craftExpose(
+            'greeting',
+            computedEffect(function* () {
+              const name = yield* state();
+              return Effect.gen(function* () {
+                yield* SyncOp;
+                return `Hello ${name}`;
+              });
+            }),
+          );
+        }),
       );
 
       expect(craftUse(input.greeting())).toBe('Hello Ada');

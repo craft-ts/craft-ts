@@ -24,6 +24,7 @@ import { query } from './query';
 import { CraftHttpClient } from './craft-http-client';
 import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 import { craftGen } from './craft-gen';
 
 // todo later ne pas passer d'input et passer une dérivation inject...
@@ -33,9 +34,9 @@ describe('craftService', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -84,9 +85,9 @@ describe('craftService', () => {
           params: () => 'user-1',
           loader: async ({ params }) => ({ id: params }),
         });
-        yield* state('refresh', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('refresh', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -315,9 +316,9 @@ describe('craftService', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -352,9 +353,9 @@ describe('scope', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -371,9 +372,9 @@ describe('scope', () => {
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -386,9 +387,9 @@ describe('scope', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -404,9 +405,9 @@ describe('scope', () => {
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -431,12 +432,15 @@ describe('scope', () => {
         yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () =>
+          function* ({ update }) {
+            yield* craftMethod('increment', () =>
               update((value) => value + inputs.$provided.step),
-            readStep: () => inputs.$provided.step,
-            readProvidedInitialValue: () => inputs.$provided.initialValue,
-          }),
+            );
+            yield* craftMethod('readStep', () => inputs.$provided.step);
+            yield* craftMethod('readProvidedInitialValue', () =>
+              inputs.$provided.initialValue,
+            );
+          },
         );
       },
     );
@@ -463,9 +467,9 @@ describe('scope', () => {
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -488,10 +492,12 @@ describe('scope', () => {
         yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () => update((value) => value + 1),
-            readProvidedInitialValue: () => inputs.$provided.initialValue,
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+            yield* craftMethod('readProvidedInitialValue', () =>
+              inputs.$provided.initialValue,
+            );
+          },
         );
       },
     );
@@ -514,9 +520,9 @@ describe('scope', () => {
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -536,9 +542,9 @@ describe('scope', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'function' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -792,9 +798,9 @@ describe('scope', () => {
         requirement: CounterRequirement,
       },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -831,9 +837,9 @@ describe('scope', () => {
         requirement: CounterRequirement,
       },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -897,9 +903,9 @@ describe('scope', () => {
         requirement: CounterRequirement,
       },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -933,9 +939,9 @@ describe('scope', () => {
         requirement: CounterRequirement,
       },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
   });
@@ -1001,9 +1007,9 @@ describe('scope', () => {
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -1018,9 +1024,9 @@ describe('scope', () => {
     const { provideCounter, Counter } = craftService(
       { name: 'Counter', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+        });
       },
     );
 
@@ -1055,10 +1061,11 @@ describe('injectService should enable to binding inputs', () => {
         yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () =>
+          function* ({ update }) {
+            yield* craftMethod('increment', () =>
               update((value) => value + inputs.$provided.step),
-          }),
+            );
+          },
         );
       },
     );
@@ -1092,9 +1099,9 @@ describe('injectService should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1121,9 +1128,9 @@ describe('injectService should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1148,9 +1155,9 @@ describe('injectService should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1174,9 +1181,9 @@ describe('injectService should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1196,9 +1203,9 @@ describe('injectService should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1236,10 +1243,11 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           inputs.$provided.initialValue,
-          ({ update }) => ({
-            increment: () =>
+          function* ({ update }) {
+            yield* craftMethod('increment', () =>
               update((value) => value + inputs.$provided.step),
-          }),
+            );
+          },
         );
       },
     );
@@ -1285,9 +1293,9 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1323,9 +1331,9 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1365,9 +1373,9 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1406,9 +1414,9 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1433,9 +1441,9 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1473,9 +1481,9 @@ describe('service should enable to binding inputs', () => {
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+          },
         );
       },
     );
@@ -1512,10 +1520,10 @@ describe('injectService/Service should expose an optional parameter that can be 
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'global' },
       function* () {
-        const counter = yield* state('counter', 10, ({ update }) => ({
-          increment: () => update((v) => v + 1),
-          decrement: () => update((v) => v - 1),
-        }));
+        const counter = yield* state('counter', 10, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+          yield* craftMethod('decrement', () => update((v) => v - 1));
+        });
         yield* craftExpose('increment', counter.increment);
         yield* craftExpose('decrement', counter.decrement);
       },
@@ -1544,10 +1552,10 @@ describe('injectService/Service should expose an optional parameter that can be 
       { name: 'Counter', providedIn: 'global' },
       function* () {
         const counter = craftUse(
-          state('counter', 10, ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          })),
+          state('counter', 10, function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          }),
         );
 
         yield* craftExpose('state', counter);
@@ -1589,10 +1597,10 @@ describe('injectService/Service should expose an optional parameter that can be 
       { name: 'Counter', providedIn: 'function' },
       function* (inputs: { initialValue: MaybeSignal<number> }) {
         const counter = craftUse(
-          state('counter', toValue(inputs.initialValue), ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          })),
+          state('counter', toValue(inputs.initialValue), function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          }),
         );
 
         yield* craftExpose('state', counter);
@@ -2137,10 +2145,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2164,10 +2172,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2231,10 +2239,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2272,10 +2280,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'manuallyProvidedAtRoot1',
           0,
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2299,10 +2307,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'manuallyProvidedAtRoot1',
           0,
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2313,10 +2321,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'manuallyProvidedAtRoot2',
           100,
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2329,10 +2337,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
         yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2391,10 +2399,10 @@ describe('typing can track all derived dependencies (only the properties that ar
         yield* state(
           'counter',
           toValue(inputs.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
       },
     );
@@ -2418,10 +2426,10 @@ describe('typing can track all derived dependencies (only the properties that ar
         const counter = yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
         yield* craftExpose('increment', counter.increment);
         yield* craftExpose('decrement', counter.decrement);
@@ -2478,10 +2486,10 @@ describe('typing can track all derived dependencies (only the properties that ar
         const counter = yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
-          ({ update }) => ({
-            increment: () => update((v) => v + 1),
-            decrement: () => update((v) => v - 1),
-          }),
+          function* ({ update }) {
+            yield* craftMethod('increment', () => update((v) => v + 1));
+            yield* craftMethod('decrement', () => update((v) => v - 1));
+          },
         );
         yield* craftExpose('increment', counter.increment);
         yield* craftExpose('decrement', counter.decrement);

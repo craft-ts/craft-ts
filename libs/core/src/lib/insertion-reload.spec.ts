@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mutation } from './mutation';
 import { query } from './query';
 import { craftUse } from './craft-use';
+import { craftMethod } from './craft-method';
 
 /**
  * `reload` is a private write of the insertion context, next to `set` /
@@ -40,7 +41,9 @@ describe('insertion reload', () => {
         query(
           'users',
           { params: () => 'x', loader },
-          ({ reload }) => ({ reload: () => reload() }),
+          function* ({ reload }) {
+            yield* craftMethod('reload', () => reload());
+          },
         ),
       );
 
@@ -65,7 +68,9 @@ describe('insertion reload', () => {
               return { id: 'x' };
             },
           },
-          ({ reload }) => ({ reload: () => reload() }),
+          function* ({ reload }) {
+            yield* craftMethod('reload', () => reload());
+          },
         ),
       );
 
@@ -84,7 +89,9 @@ describe('insertion reload', () => {
         query(
           'users',
           { method: (_: undefined) => undefined, loader },
-          ({ reload }) => ({ reload: () => reload() }),
+          function* ({ reload }) {
+            yield* craftMethod('reload', () => reload());
+          },
         ),
       );
 
@@ -101,7 +108,9 @@ describe('insertion reload', () => {
         query(
           'users',
           { method: (_: undefined) => undefined, loader },
-          ({ reload }) => ({ reload: () => reload() }),
+          function* ({ reload }) {
+            yield* craftMethod('reload', () => reload());
+          },
         ),
       );
 
@@ -122,7 +131,9 @@ describe('insertion reload', () => {
         mutation(
           'save',
           { method: (_: undefined) => undefined, loader },
-          ({ reload }) => ({ reload: () => reload() }),
+          function* ({ reload }) {
+            yield* craftMethod('reload', () => reload());
+          },
         ),
       );
 

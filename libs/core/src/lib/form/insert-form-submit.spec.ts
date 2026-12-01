@@ -18,6 +18,7 @@ import { insertSelectFormTree } from './insert-select-form-tree';
 import { insertNoopTypingAnchor } from '../insert-noop-typing-anchor';
 import { craftPipe } from '../craft-pipe';
 import { craftUse } from '../craft-use';
+import { craftMethod } from '../craft-method';
 import {
   craftService,
   type CraftServiceInput,
@@ -224,14 +225,15 @@ describe('insertFormSubmit', () => {
           { name: '', age: 0 },
           insertForm(
             insertFormSubmit(submitRef),
-            insertSelectFormTree('name', (context) =>
-              craftPipe(
-                context,
-                insertNoopTypingAnchor,
-                insertFormAttributes(() => ({
-                  validators: [cRequired()],
-                })),
-              ),
+            insertSelectFormTree('name', function* (context) {
+              yield* craftPipe(
+                  context,
+                  insertNoopTypingAnchor,
+                  insertFormAttributes(() => ({
+                    validators: [cRequired()],
+                  })),
+                );
+            },
             ),
           ),
         ),
@@ -486,9 +488,11 @@ describe('insertFormSubmit — parallel forms', () => {
           insertForm(
             { identifier: ({ item: { id } }) => id },
             insertFormSubmit(submitRef),
-            ({ update }) => ({
-              setName: (name: string) => update((v) => ({ ...v, name })),
-            }),
+            function* ({ update }) {
+              yield* craftMethod('setName', (name: string) =>
+                update((v) => ({ ...v, name })),
+              );
+            },
           ),
         ),
       );

@@ -8,6 +8,8 @@ import {
   mutation,
   query,
   state,
+  craftMethod,
+  craftPrivate,
 } from '@craft-ts/core';
 import {
   goldenSuiteDecoder,
@@ -50,14 +52,12 @@ export const { GoldenSuiteArchive } = craftService(
       'suiteOpenings',
       0,
       function* ({ state: read, update }) {
-        return {
-          openings: yield* craftComputed('openings', function* () {
-            return yield* read();
-          }),
-          open: function* () {
-            yield* update((count) => count + 1);
-          },
-        };
+        yield* craftComputed('openings', function* () {
+          return yield* read();
+        });
+        yield* craftMethod('open', function* () {
+          yield* update((count) => count + 1);
+        });
       },
     );
     // The app chosen on the page, or by default the one recorded last.
@@ -65,18 +65,16 @@ export const { GoldenSuiteArchive } = craftService(
       'chosenOrigin',
       '',
       function* ({ state: read, set }) {
-        return {
-          effective: yield* craftComputed('effective', function* () {
-            const chosen = yield* read();
-            const origins = yield* suiteOriginList();
-            return chosen && origins.includes(chosen)
-              ? chosen
-              : (origins[0] ?? '');
-          }),
-          choose: function* (origin: string) {
-            yield* set(origin);
-          },
-        };
+        yield* craftComputed('effective', function* () {
+          const chosen = yield* read();
+          const origins = yield* suiteOriginList();
+          return chosen && origins.includes(chosen)
+            ? chosen
+            : (origins[0] ?? '');
+        });
+        yield* craftMethod('choose', function* (origin: string) {
+          yield* set(origin);
+        });
       },
     );
 
@@ -97,13 +95,13 @@ export const { GoldenSuiteArchive } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        const presentation = yield* craftComputed(
+        const presentation = yield* craftPrivate(craftComputed(
           'presentation',
           function* () {
             return suiteView(yield* resource.value());
           },
-        );
-        const facts = yield* craftComputed('facts', function* () {
+        ));
+        yield* craftComputed('facts', function* () {
           return (yield* presentation()).facts;
         });
         const kept = yield* craftComputed('kept', function* () {
@@ -118,58 +116,49 @@ export const { GoldenSuiteArchive } = craftService(
         const uncovered = yield* craftComputed('uncovered', function* () {
           return (yield* presentation()).uncovered;
         });
-        return {
-          goldenSuite: yield* craftComputed('goldenSuite', function* () {
-            return yield* resource.value();
-          }),
-          facts,
-          kept,
-          keptCount: yield* craftComputed('keptCount', function* () {
-            return (yield* kept()).length;
-          }),
-          rejected,
-          rejectedCount: yield* craftComputed('rejectedCount', function* () {
-            return (yield* rejected()).length;
-          }),
-          toRecapture,
-          toRecaptureCount: yield* craftComputed(
-            'toRecaptureCount',
-            function* () {
-              return (yield* toRecapture()).length;
-            },
-          ),
-          uncovered,
-          uncoveredCount: yield* craftComputed('uncoveredCount', function* () {
-            return (yield* uncovered()).length;
-          }),
-          suiteLoading: yield* craftComputed('suiteLoading', function* () {
-            return yield* resource.isLoading();
-          }),
-          suiteUnreachable: yield* craftComputed(
-            'suiteUnreachable',
-            function* () {
-              return yield* hasException();
-            },
-          ),
-          origins: suiteOriginList,
-          originsCount: yield* craftComputed('originsCount', function* () {
-            return (yield* suiteOriginList()).length;
-          }),
-        };
+        yield* craftComputed('goldenSuite', function* () {
+          return yield* resource.value();
+        });
+        yield* craftComputed('keptCount', function* () {
+          return (yield* kept()).length;
+        });
+        yield* craftComputed('rejectedCount', function* () {
+          return (yield* rejected()).length;
+        });
+        yield* craftComputed(
+          'toRecaptureCount',
+          function* () {
+            return (yield* toRecapture()).length;
+          },
+        );
+        yield* craftComputed('uncoveredCount', function* () {
+          return (yield* uncovered()).length;
+        });
+        yield* craftComputed('suiteLoading', function* () {
+          return yield* resource.isLoading();
+        });
+        yield* craftComputed(
+          'suiteUnreachable',
+          function* () {
+            return yield* hasException();
+          },
+        );
+        yield* craftExpose('origins', suiteOriginList);
+        yield* craftComputed('originsCount', function* () {
+          return (yield* suiteOriginList()).length;
+        });
       },
     );
 
     // The session of the last check whose moments are shown, base and head
     // side by side; one at a time, '' for none.
     yield* state('openedCheckSession', '', function* ({ state: read, set }) {
-      return {
-        current: yield* craftComputed('current', function* () {
-          return yield* read();
-        }),
-        toggle: function* (sessionId: string) {
-          yield* set((yield* read()) === sessionId ? '' : sessionId);
-        },
-      };
+      yield* craftComputed('current', function* () {
+        return yield* read();
+      });
+      yield* craftMethod('toggle', function* (sessionId: string) {
+        yield* set((yield* read()) === sessionId ? '' : sessionId);
+      });
     });
 
     // A person approves the change the last check found in a session: the
@@ -188,16 +177,14 @@ export const { GoldenSuiteArchive } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        return {
-          approving: yield* craftComputed('approving', function* () {
-            return yield* resource.isLoading();
-          }),
-          // Refused by the command (a regression, a check run again since),
-          // or the archive did not answer.
-          approveFailed: yield* craftComputed('approveFailed', function* () {
-            return yield* hasException();
-          }),
-        };
+        yield* craftComputed('approving', function* () {
+          return yield* resource.isLoading();
+        });
+        // Refused by the command (a regression, a check run again since),
+        // or the archive did not answer.
+        yield* craftComputed('approveFailed', function* () {
+          return yield* hasException();
+        });
       },
     );
     yield* craftExpose(
@@ -229,15 +216,12 @@ export const { GoldenSuiteArchive } = craftService(
           const view = yield* craftComputed('view', function* () {
             return sessionsCheckView(yield* resource.value());
           });
-          return {
-            check: yield* craftComputed('check', function* () {
-              return yield* resource.value();
-            }),
-            view,
-            rows: yield* craftComputed('rows', function* () {
-              return (yield* view()).rows;
-            }),
-          };
+          yield* craftComputed('check', function* () {
+            return yield* resource.value();
+          });
+          yield* craftComputed('rows', function* () {
+            return (yield* view()).rows;
+          });
         },
         insertReactOnMutation(approveChange, {
           reload: { onMutationResolved: true },
@@ -261,20 +245,18 @@ export const { GoldenSuiteArchive } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        return {
-          lastRun: yield* craftComputed('lastRun', function* () {
-            return yield* resource.value();
-          }),
-          replaying: yield* craftComputed('replaying', function* () {
-            return yield* resource.isLoading();
-          }),
-          replayUnreachable: yield* craftComputed(
-            'replayUnreachable',
-            function* () {
-              return yield* hasException();
-            },
-          ),
-        };
+        yield* craftComputed('lastRun', function* () {
+          return yield* resource.value();
+        });
+        yield* craftComputed('replaying', function* () {
+          return yield* resource.isLoading();
+        });
+        yield* craftComputed(
+          'replayUnreachable',
+          function* () {
+            return yield* hasException();
+          },
+        );
       },
     );
   },

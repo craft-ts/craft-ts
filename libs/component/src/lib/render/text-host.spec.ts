@@ -4,6 +4,7 @@ import {
   craftService,
   CraftHostElementError,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ɵcreateCraftApplicationInjector } from '../bootstrap';
@@ -25,12 +26,18 @@ describe('text host', () => {
         const tasks = yield* state(
           'tasks',
           ['Wire the host', 'Ship it'],
-          () => ({}),
+          function* () {
+            // An insertion exposing nothing.
+          },
         );
-        const selected = yield* state('selected', 0, ({ update }) => ({
-          down: () => update((index) => Math.min(index + 1, 1)),
-          up: () => update((index) => Math.max(index - 1, 0)),
-        }));
+        const selected = yield* state('selected', 0, function* ({ update }) {
+          yield* craftMethod('down', () =>
+            update((index) => Math.min(index + 1, 1)),
+          );
+          yield* craftMethod('up', () =>
+            update((index) => Math.max(index - 1, 0)),
+          );
+        });
         // One line per task, with whether it is the selected one.
         yield* craftComputed('taskLines', function* () {
           const current = yield* selected();
@@ -203,9 +210,11 @@ describe('text host', () => {
     const { ScrollList, provideScrollList } = craftService(
       { name: 'scrollList', providedIn: 'toProvide' },
       function* () {
-        yield* state('selected', 4, ({ update }) => ({
-          up: () => update((index) => Math.max(index - 1, 0)),
-        }));
+        yield* state('selected', 4, function* ({ update }) {
+          yield* craftMethod('up', () =>
+            update((index) => Math.max(index - 1, 0)),
+          );
+        });
         yield* craftComputed('items', function* () {
           return ['one', 'two', 'three', 'four', 'five', 'six'];
         });

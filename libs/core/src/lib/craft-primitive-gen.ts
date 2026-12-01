@@ -12,6 +12,13 @@ import {
   YIELDABLE_VALUE,
 } from './yieldable';
 import { DEEP_YIELDABLE, type YieldableReactiveValue } from './reactive-read';
+import type { CraftInsertionMarkerRequest } from './insertion-marker';
+
+export {
+  CRAFT_INSERTION_MARKER,
+  ɵinsertionMarker,
+  type CraftInsertionMarkerRequest,
+} from './insertion-marker';
 
 /**
  * Dependency map carried by a primitive (`mutation`, `query`, `asyncProcess`,
@@ -187,7 +194,7 @@ export function craftPrivate<Yielded, Result>(
   })();
 }
 
-function stripExposeRequest(value: unknown): unknown {
+export function stripExposeRequest(value: unknown): unknown {
   if (!isCraftExposeRequest(value)) {
     if (
       typeof value === 'object' &&
@@ -411,6 +418,43 @@ export type ExposedFromYielded<Yielded> = 0 extends 1 & Yielded
           { readonly name: Name }
         >['ref'];
       };
+
+type UnionToIntersection<Union> = (
+  Union extends unknown ? (value: Union) => void : never
+) extends (value: infer Intersection) => void
+  ? Intersection
+  : never;
+
+type InsertionMarkersOf<Yielded> = [
+  Extract<Yielded, CraftInsertionMarkerRequest<object>>,
+] extends [never]
+  ? {}
+  : UnionToIntersection<
+      Extract<Yielded, CraftInsertionMarkerRequest<object>> extends infer Request
+        ? Request extends CraftInsertionMarkerRequest<infer Marker>
+          ? Marker
+          : never
+        : never
+    >;
+
+/**
+ * What an insertion exposes: every named primitive its generator yields
+ * (`craftMethod`, `craftComputed`, `state`, `source$`, `craftExpose`, …), keyed
+ * by name, like a `craftService` API — plus the markers a library insertion
+ * yields (see {@link CraftInsertionMarkerRequest}). Primitives wrapped in
+ * {@link craftPrivate}, listeners (`on$`) and injected services are not part of
+ * it.
+ *
+ * A name yielded several times (e.g. by several members of a pipe, the
+ * rightmost winning at runtime) is typed as the union of its refs: a yield type
+ * does not prove the yield runs (`if (override) yield* craftExpose(...)`), so
+ * the type cannot narrow to the last one.
+ */
+export type InsertionOutputs<Yielded> = [Yielded] extends [never]
+  ? {}
+  : 0 extends 1 & Yielded
+    ? any
+    : ExposedFromYielded<Yielded> & InsertionMarkersOf<Yielded>;
 
 /**
  * What a service API becomes when one of its `yield*` is typed

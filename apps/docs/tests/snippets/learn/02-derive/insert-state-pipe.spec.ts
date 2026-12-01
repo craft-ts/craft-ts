@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { setupCraftServiceTestingByRegister } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister, craftMethod } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
 
@@ -24,17 +24,17 @@ export const { TaskList } = craftService(
       'tasks',
       [] as Task[],
       insertStatePipe(
-        ({ update }) => ({
-          add: (title: string) => update((c) => [...c, newTask(c, title)]),
-        }),
-        ({ state }) => ({
-          remaining: craftUse(craftComputed('remaining', function* () {
+        function* ({ update }) {
+          yield* craftMethod('add', (title: string) => update((c) => [...c, newTask(c, title)]));
+        },
+        function* ({ state }) {
+          yield* craftComputed('remaining', function* () {
             return (yield* state()).filter((t) => !t.done).length;
-          })),
-          isEmpty: craftUse(craftComputed('isEmpty', function* () {
+          });
+          yield* craftComputed('isEmpty', function* () {
             return (yield* state()).length === 0;
-          })),
-        }),
+          });
+        },
       ),
     );
   },

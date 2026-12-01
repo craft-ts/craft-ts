@@ -23,6 +23,7 @@ import {
   query,
   queryParams,
   craftComputed,
+  craftMethod,
 } from '@craft-ts/core';
 import { paginationQueryParams } from '../../../query-params.utils';
 import { StatusComponent } from '../../../ui/status.component';
@@ -38,19 +39,19 @@ export const { ListWithPaginationView, provideListWithPaginationView } =
       const pagination = yield* queryParams(
         'pagination',
         paginationQueryParams(),
-        ({ patch, state }) => ({
-          nextPage: function* () {
+        function* ({ patch, state }) {
+          yield* craftMethod('nextPage', function* () {
             const _state = yield* state();
             return yield* patch({ page: _state.page + 1 });
-          },
-          previousPage: function* () {
+          });
+          yield* craftMethod('previousPage', function* () {
             const _state = yield* state();
             return yield* patch({ page: Math.max(1, _state.page - 1) });
-          },
-          updatePageSize: function* (pageSize: number) {
+          });
+          yield* craftMethod('updatePageSize', function* (pageSize: number) {
             return yield* patch({ pageSize, page: 1 });
-          },
-        }),
+          });
+        },
       );
       yield* query(
         'usersQuery',
@@ -71,14 +72,9 @@ export const { ListWithPaginationView, provideListWithPaginationView } =
           insertPaginationPlaceholderData(
             { initialValue: Array<User>() },
             function* ({ currentPageStatus }) {
-              return {
-                isCurrentPageResolved: yield* craftComputed(
-                  'isCurrentPageResolved',
-                  function* () {
-                    return (yield* currentPageStatus()) === 'resolved';
-                  },
-                ),
-              };
+              yield* craftComputed('isCurrentPageResolved', function* () {
+                return (yield* currentPageStatus()) === 'resolved';
+              });
             },
           ),
         ),

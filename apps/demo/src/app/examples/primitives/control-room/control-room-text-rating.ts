@@ -1,5 +1,5 @@
 import { button, craftComponent, div, forNode, ifNode, input, label, small, span, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, craftUse, state } from '@craft-ts/core';
+import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../../event-value';
 import { example } from '../../shared/example.style';
@@ -14,15 +14,15 @@ export const { ControlRoomTextFieldView, provideControlRoomTextFieldView } =
   craftService(
     { name: 'controlRoomTextFieldView', providedIn: 'toProvide' },
     function* () {
-      const text = yield* state('text', '', ({ state: read, set }) => ({
-        setText: (next: string) => set(next),
-        remaining: craftUse(craftComputed('remaining', function* () {
+      const text = yield* state('text', '', function* ({ state: read, set }) {
+        yield* craftMethod('setText', (next: string) => set(next));
+        yield* craftComputed('remaining', function* () {
           return `${TEXT_LIMIT - (yield* read()).length} characters left`;
-        })),
-        tooLong: craftUse(craftComputed('tooLong', function* () {
+        });
+        yield* craftComputed('tooLong', function* () {
           return (yield* read()).length > TEXT_LIMIT;
-        })),
-      }));
+        });
+      });
       yield* craftMethod('writeText', function* (next: string) {
         yield* text.setText(next);
         yield* ControlRoomView.activity.textEdited();
@@ -62,16 +62,16 @@ export const { ControlRoomRatingView, provideControlRoomRatingView } =
   craftService(
     { name: 'controlRoomRatingView', providedIn: 'toProvide' },
     function* () {
-      const stars = yield* state('stars', 0, ({ state: read, set }) => ({
-        rate: (next: number) => set(next),
-        summary: craftUse(craftComputed('summary', function* () {
+      const stars = yield* state('stars', 0, function* ({ state: read, set }) {
+        yield* craftMethod('rate', (next: number) => set(next));
+        yield* craftComputed('summary', function* () {
           const count = yield* read();
           return count === 0 ? 'Not rated' : `${count} / 5`;
-        })),
-        current: craftUse(craftComputed('current', function* () {
+        });
+        yield* craftComputed('current', function* () {
           return yield* read();
-        })),
-      }));
+        });
+      });
       yield* craftMethod('rate', function* (next: number) {
         yield* stars.rate(next);
         yield* ControlRoomView.activity.ratingChanged();

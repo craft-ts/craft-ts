@@ -10,6 +10,12 @@ import {
 } from './insert-form-internals';
 import type { NonYieldableInsertionMethod } from '../yieldable';
 import { rawReactiveValue } from '../reactive-read';
+import type { InsertionOutputs } from '../craft-primitive-gen';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+  type ɵNestedInsertionYields,
+} from '../insertion-expose-record';
 
 type ExtractItemType<T> = T extends readonly (infer Item)[] ? Item : never;
 
@@ -94,12 +100,24 @@ type InsertSelectFormTreeReturn<
   FormIdentifier extends string | number | unknown,
   Insertions extends readonly unknown[],
   PreviousInsertionsOutputs,
+  Yielded = never,
 > = InsertionsFormFactory<
   StateType,
   FormIdentifier,
-  SelectFormTreeOutput<StateType, Name, Insertions>,
-  PreviousInsertionsOutputs
+  {},
+  PreviousInsertionsOutputs,
+  SelectFormTreeYielded<StateType, Name, Insertions, Yielded>
 >;
+
+/** What a form-tree selection yields: its select method(s), plus the nested insertions' dependencies. */
+type SelectFormTreeYielded<
+  StateType,
+  Name extends string,
+  Insertions extends readonly unknown[],
+  Yielded,
+> =
+  | ExposeRequestsOf<SelectFormTreeOutput<StateType, Name, Insertions>>
+  | ɵNestedInsertionYields<Yielded>;
 
 type SelectFormTreeOutput<
   StateType,
@@ -112,7 +130,7 @@ type SelectFormTreeOutput<
 function createObjectRuntime(
   propertyKey: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertions: InsertionsFormFactory<any, any, any, any>[],
+  insertions: InsertionsFormFactory<any, any, any, any, any>[],
 ) {
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -157,6 +175,7 @@ function createObjectRuntime(
         setSub,
         insertions,
         injector,
+        owner: `insertSelectFormTree("${propertyKey}")`,
       });
       cachedSubFieldKey = subField as unknown as object;
       return cachedForm;
@@ -171,7 +190,7 @@ function createObjectRuntime(
 function createArrayItemRuntime(
   entityName: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertions: InsertionsFormFactory<any, any, any, any>[],
+  insertions: InsertionsFormFactory<any, any, any, any, any>[],
 ) {
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -223,6 +242,7 @@ function createArrayItemRuntime(
         setSub,
         insertions,
         injector: itemInjector,
+        owner: `insertSelectFormTree("${entityName}")`,
       });
       cache.set(id, form);
       return form;
@@ -256,7 +276,6 @@ export function insertSelectFormTree<
   StateType,
   const Name extends AutoCompleteName & string,
   FormIdentifier extends string | number | unknown = unknown,
-  Insertion1 = {},
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   AutoCompleteName = NoInfer<StateType> extends readonly object[]
@@ -267,7 +286,7 @@ export function insertSelectFormTree<
   insertion1: InsertionsFormFactory<
     SelectedFormTreeTarget<StateType, Name>,
     FormIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
@@ -275,16 +294,15 @@ export function insertSelectFormTree<
   StateType,
   Name,
   FormIdentifier,
-  [Insertion1],
-  PreviousInsertionsOutputs
+  [InsertionOutputs<Insertion1Yielded>],
+  PreviousInsertionsOutputs,
+  Insertion1Yielded
 >;
 
 export function insertSelectFormTree<
   StateType,
   const Name extends AutoCompleteName & string,
   FormIdentifier extends string | number | unknown = unknown,
-  Insertion1 = {},
-  Insertion2 = {},
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
   Insertion2Yielded = never,
@@ -296,23 +314,24 @@ export function insertSelectFormTree<
   insertion1: InsertionsFormFactory<
     SelectedFormTreeTarget<StateType, Name>,
     FormIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
   insertion2: InsertionsFormFactory<
     SelectedFormTreeTarget<StateType, Name>,
     FormIdentifier,
-    Insertion2,
-    PreviousInsertionsOutputs & Insertion1,
+    InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded>,
     Insertion2Yielded
   >,
 ): InsertSelectFormTreeReturn<
   StateType,
   Name,
   FormIdentifier,
-  [Insertion1, Insertion2],
-  PreviousInsertionsOutputs
+  [InsertionOutputs<Insertion1Yielded>, InsertionOutputs<Insertion2Yielded>],
+  PreviousInsertionsOutputs,
+  Insertion1Yielded | Insertion2Yielded
 >;
 
 // =====================================================================
@@ -322,36 +341,48 @@ export function insertSelectFormTree<
 export function insertSelectFormTree(
   name: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion1: InsertionsFormFactory<any, any, any, any>,
+  insertion1: InsertionsFormFactory<any, any, any, any, any>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion2?: InsertionsFormFactory<any, any, any, any>,
-): InsertionsFormFactory<any, any, any, any> {
+  insertion2?: InsertionsFormFactory<any, any, any, any, any>,
+): InsertionsFormFactory<any, any, any, any, any> {
   const insertions = insertion2 ? [insertion1, insertion2] : [insertion1];
-  return (
+  return function* insertSelectFormTreeInsertion(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     context: InsertionFormFactoryContext<any, any, any>,
-  ) => {
-    const currentState = rawReactiveValue(context.state)();
-    if (Array.isArray(currentState)) {
-      return createArrayItemRuntime(name, insertions)(context);
-    }
-    return createObjectRuntime(name, insertions)(context);
+  ) {
+    yield* ɵexposeInsertionRecord(createRuntime(name, insertions, context));
   };
+}
+
+function createRuntime(
+  name: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  insertions: InsertionsFormFactory<any, any, any, any, any>[],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  context: InsertionFormFactoryContext<any, any, any>,
+): Record<string, unknown> {
+  const currentState = rawReactiveValue(context.state)();
+  return Array.isArray(currentState)
+    ? createArrayItemRuntime(name, insertions)(context)
+    : createObjectRuntime(name, insertions)(context);
 }
 
 // =====================================================================
 //  Public API — `selectFormTree` (context-first variant)
 // =====================================================================
 //
+// Yielded from inside an insertion — `yield* selectFormTree(context, 'name', fn)`
+// exposes the selection's select method(s), like `insertSelectFormTree`.
 // Single insertion slot only — to compose several insertions, use `craftPipe`
-// inside that slot: `selectFormTree(context, 'name', (c) => craftPipe(c, m1, m2))`.
+// inside that slot:
+// `yield* selectFormTree(context, 'name', function* (c) { yield* craftPipe(c, m1, m2); })`.
 
 export function selectFormTree<
   StateType,
   const Name extends AutoCompleteName & string,
   FormIdentifier extends string | number | unknown = unknown,
-  Insertion1 = {},
   PreviousInsertionsOutputs = {},
+  Insertion1Yielded = never,
   AutoCompleteName = NoInfer<StateType> extends readonly object[]
     ? string
     : keyof NoInfer<StateType>,
@@ -365,10 +396,20 @@ export function selectFormTree<
   insertion1: InsertionsFormFactory<
     SelectedFormTreeTarget<StateType, Name>,
     FormIdentifier,
-    Insertion1,
-    PreviousInsertionsOutputs
+    {},
+    PreviousInsertionsOutputs,
+    Insertion1Yielded
   >,
-): SelectFormTreeOutput<StateType, Name, [Insertion1]>;
+): Generator<
+  SelectFormTreeYielded<
+    StateType,
+    Name,
+    [InsertionOutputs<Insertion1Yielded>],
+    Insertion1Yielded
+  >,
+  void,
+  unknown
+>;
 
 // =====================================================================
 //  Implementation
@@ -379,12 +420,10 @@ export function selectFormTree(
   context: InsertionFormFactoryContext<any, any, any>,
   name: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion1: InsertionsFormFactory<any, any, any, any>,
+  insertion1: InsertionsFormFactory<any, any, any, any, any>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-  const currentState = rawReactiveValue(context.state)();
-  if (Array.isArray(currentState)) {
-    return createArrayItemRuntime(name, [insertion1])(context);
-  }
-  return createObjectRuntime(name, [insertion1])(context);
+  return (function* () {
+    yield* ɵexposeInsertionRecord(createRuntime(name, [insertion1], context));
+  })();
 }

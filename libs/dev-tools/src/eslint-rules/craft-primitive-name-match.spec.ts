@@ -112,12 +112,12 @@ export const { Users } = craftService({ name: 'Users', providedIn: 'global' }, f
       import { state } from '@craft-ts/core';
 
       function* setup() {
-        const counter = yield* state('counter', 0, ({ state }) => ({
-          double: () => {
+        const counter = yield* state('counter', 0, function* ({ state }) {
+          yield* craftMethod('double', () => {
             const current = state();
             return current;
-          },
-        }));
+          });
+        });
       }
     `);
 

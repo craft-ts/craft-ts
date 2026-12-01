@@ -1,18 +1,20 @@
 const { createNameMatchRule } = require('./craft-name-match-utils.cjs');
+const { isInsertionExposure } = require('./craft-insertion-utils.cjs');
 
-// craftComputed always takes its name (it is the key a craftService exposes
-// it under); computedEffect may still take it from an insertion result key.
+// craftComputed always takes its name (it is the key a craftService or an
+// insertion exposes it under); computedEffect may still take it from the key an
+// insertion exposes it under with craftExpose('key', computedEffect(...)).
 const namedRule = createNameMatchRule({
   calleeName: 'craftComputed',
   description:
-    'Require a matching craftComputed name, and a matching computedEffect name outside insertion result objects (insertion keys provide its runtime name automatically).',
+    "Require a matching craftComputed name, and a matching computedEffect name outside an insertion exposure (craftExpose('key', computedEffect(...)) in an insertion provides its runtime name automatically).",
   supportsObjectConfigForm: false,
 });
 
 const computedEffectNamedRule = createNameMatchRule({
   calleeName: 'computedEffect',
   description:
-    'Require a matching computedEffect name outside insertion result objects; insertion keys provide the runtime name automatically.',
+    "Require a matching computedEffect name outside an insertion exposure; craftExpose('key', computedEffect(...)) in an insertion provides the runtime name automatically.",
   supportsObjectConfigForm: false,
 });
 
@@ -30,7 +32,7 @@ module.exports = {
         }
         if (
           node.callee.name === 'computedEffect' &&
-          !isInsertionResultProperty(node)
+          !isInsertionExposedValue(node)
         ) {
           computedEffectListeners.CallExpression?.(node);
         }
@@ -39,50 +41,14 @@ module.exports = {
   },
 };
 
-function isInsertionResultProperty(node) {
-  const property = node.parent;
-  if (
-    property?.type !== 'Property' ||
-    property.value !== node ||
-    property.parent?.type !== 'ObjectExpression'
-  ) {
-    return false;
-  }
-
-  let current = property.parent;
-  while (current) {
-    if (
-      (current.type === 'ArrowFunctionExpression' ||
-        current.type === 'FunctionExpression') &&
-      current.parent?.type === 'CallExpression'
-    ) {
-      const callee = current.parent.callee;
-      const name =
-        callee.type === 'Identifier'
-          ? callee.name
-          : callee.type === 'MemberExpression' &&
-              !callee.computed &&
-              callee.property.type === 'Identifier'
-            ? callee.property.name
-            : undefined;
-      return Boolean(
-        name &&
-          (name.startsWith('insert') ||
-            name === 'craftPipe' ||
-            [
-              'state',
-              'query',
-              'mutation',
-              'asyncProcess',
-              'queryParams',
-              'queryEffect',
-              'mutationEffect',
-              'asyncProcessEffect',
-            ].includes(name)),
-      );
-    }
-    if (current.type === 'Program') break;
-    current = current.parent;
-  }
-  return false;
+/** `yield* craftExpose('total', computedEffect(...))` in an insertion. */
+function isInsertionExposedValue(node) {
+  const expose = node.parent;
+  return (
+    expose?.type === 'CallExpression' &&
+    expose.callee.type === 'Identifier' &&
+    expose.callee.name === 'craftExpose' &&
+    expose.arguments[1] === node &&
+    isInsertionExposure(expose)
+  );
 }

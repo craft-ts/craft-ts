@@ -55,7 +55,7 @@ When MCP tools are available, call `get_best_practices` once, then `search_docum
 
 - Declare with a name, `yield*` what you do not own, derive the rest.
 - One API shape for every kind of state: `state`, `query`, `mutation`, `queryParams`, `asyncProcess`.
-- Insertions compose behaviour (`insertForm`, `insertReactOnMutation`, `insertEntities`, persistence). A primitive takes **one** insertion. Compose with `craftPipe(context, a, b)`.
+- Insertions compose behaviour (`insertForm`, `insertReactOnMutation`, `insertEntities`, persistence). An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`, `yield* craftExpose('name', value)`); it never returns an object, and `yield* on$(…)` listeners are never exposed. A primitive takes **one** insertion. Compose with the primitive's typed pipe (`insertStatePipe(a, b)`, `insertQueryPipe(a, b)`, …), or `yield* craftPipe(context, a, b)` inside an insertion for nested compositions.
 - Services are factories (`craftService`), not classes.
 - Components are selectorless functions (`craftComponent`) with typed hyperscript, not `@Component` + HTML templates.
 

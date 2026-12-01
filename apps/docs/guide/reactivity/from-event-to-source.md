@@ -116,9 +116,9 @@ const { Click } = craftService(
   },
 );
 
-const counter = yield* state('counter', 0, ({ set }) => ({
-  click: on$(Click.click, () => set(1)),
-}));
+const counter = yield* state('counter', 0, function* ({ set }) {
+  yield* on$(Click.click, () => set(1));
+});
 ```
 
 The service exposes the event source as `Click.click`. `on$(Click.click, ...)`
@@ -172,9 +172,9 @@ import { state, on$, fromEventToSource$ } from '@craft-ts/core';
 const button = document.querySelector('button')!;
 const click$ = fromEventToSource$<MouseEvent>(button, 'click');
 
-const { counter } = state('counter', 0, ({ update }) => ({
-  increment: on$(click$, () => update((count) => count + 1)),
-}));
+const { counter } = state('counter', 0, function* ({ update }) {
+  yield* on$(click$, () => update((count) => count + 1));
+});
 ```
 
 ## Examples
@@ -188,10 +188,10 @@ import { fromEventToSource$, on$, state } from '@craft-ts/core';
 export const Clicker = craftComponent('Clicker', {}, function* () {
   const click$ = fromEventToSource$<MouseEvent>(document, 'click');
 
-  const clicks = yield* state('clicks', 0, ({ update }) => ({
+  const clicks = yield* state('clicks', 0, function* ({ update }) {
     // bound to the source, so NOT exposed on the ref
-    increment: on$(click$, () => update((count) => count + 1)),
-  }));
+    yield* on$(click$, () => update((count) => count + 1));
+  });
 
   return p(function* () {
     return `Clicks: ${yield* clicks()}`;
@@ -417,12 +417,12 @@ const input$ = fromEventToSource$(inputElement, 'input', {
   computedValue: (e: Event) => (e.target as HTMLInputElement).value,
 });
 
-const { searchResults } = state('searchResults', [], ({ set }) => ({
-  search: on$(input$, async (term) => {
+const { searchResults } = state('searchResults', [], function* ({ set }) {
+  yield* on$(input$, async (term) => {
     const results = await api.search(term);
     set(results);
-  }),
-}));
+  });
+});
 ```
 
 ## Common Patterns

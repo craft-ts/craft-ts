@@ -12,6 +12,7 @@ import { ResourceByIdRef } from './resource-by-id';
 import type { QueriesPersister } from './util/persister.type';
 import { rawReactiveFacade } from './reactive-read';
 import { PersistedStorageSnapshotRegistry } from './persisted-storage-snapshot';
+import { craftExpose, type CraftExposeRequest } from './craft-primitive-gen';
 
 type StoragePersisterServiceYield = ReturnType<
   typeof StoragePersister
@@ -42,6 +43,8 @@ export type StoragePersisterOptions<
  *
  * The identity (`key` + `storeName`) must be wrapped with `craftUnique` so the
  * static graph can guarantee it appears only once in the project.
+ *
+ * The insertion exposes the selected `persister` on its primitive.
  */
 export function insertStoragePersister<
   GroupIdentifier extends string,
@@ -57,8 +60,9 @@ export function insertStoragePersister<
 ): (
   context: unknown,
 ) => Generator<
-  StoragePersisterServiceYield,
-  { persister: QueriesPersister },
+  | StoragePersisterServiceYield
+  | CraftExposeRequest<'persister', QueriesPersister>,
+  void,
   unknown
 > {
   return function* (_context: unknown) {
@@ -87,7 +91,8 @@ export function insertStoragePersister<
     const rawContext = rawReactiveFacade(context) as typeof context;
     const persister = yield* StoragePersister();
     (yield* PersistedStorageSnapshotRegistry()).register(persister);
-    if (options?.enabled === false) return { persister };
+    yield* craftExpose('persister', persister as QueriesPersister);
+    if (options?.enabled === false) return;
     const hasResourceById = 'resourceById' in context;
     const hasState = 'state' in context && !('resource' in context);
     const isUsingIdentifier =
@@ -143,7 +148,5 @@ export function insertStoragePersister<
         validate: options?.validate,
       });
     }
-
-    return { persister };
   };
 }

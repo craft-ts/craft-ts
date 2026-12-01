@@ -38,7 +38,9 @@ invalid:
 const tasks = yield* state(
   'tasks',
   initialTasks,
-  ({ set }) => ({ set }),
+  function* ({ set }) {
+    yield* craftExpose('set', set);
+  },
 );
 
 const remaining = craftUse(craftComputed('remaining', function* () {

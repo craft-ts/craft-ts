@@ -15,6 +15,7 @@ import {
   craftService,
   isGenerator,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { componentUi } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -77,15 +78,15 @@ export const { ComponentDemoView, provideComponentDemoView } = craftService(
         { id: 1, name: 'Ada Lovelace' },
         { id: 2, name: 'Grace Hopper' },
       ] satisfies DemoUser[],
-      ({ update }) => ({
-        addUser: () =>
+      function* ({ update }) {
+        yield* craftMethod('addUser', () =>
           update((current) => {
             const id = Math.max(0, ...current.map((user) => user.id)) + 1;
             return [...current, { id, name: `User ${id}` }];
-          }),
-        remove: (removed: DemoUser) =>
-          update((current) => current.filter((user) => user.id !== removed.id)),
-      }),
+          }));
+        yield* craftMethod('remove', (removed: DemoUser) =>
+          update((current) => current.filter((user) => user.id !== removed.id)));
+      },
     );
   },
 );

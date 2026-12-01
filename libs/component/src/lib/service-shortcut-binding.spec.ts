@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import { button, div, p, span } from './hyperscript';
 import { craftComponent } from './component';
 import type { Input } from './types';
@@ -9,9 +9,9 @@ import { renderCraftComponent } from './testing';
 const { ShortcutView, provideShortcutView } = craftService(
   { name: 'shortcutView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 
@@ -58,10 +58,10 @@ describe('un raccourci de service lié au point d usage', () => {
 const { ChildStore, provideChildStore } = craftService(
   { name: 'ChildStore', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-      reset: () => update(() => 0),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('reset', () => update(() => 0));
+    });
   },
 );
 

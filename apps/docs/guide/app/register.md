@@ -95,10 +95,10 @@ observes them:
 const { Counter, provideCounter } = craftService(
   { name: 'Counter', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-      decrement: () => update((value) => value - 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('decrement', () => update((value) => value - 1));
+    });
   },
 );
 

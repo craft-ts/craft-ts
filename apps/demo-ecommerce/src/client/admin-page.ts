@@ -26,7 +26,6 @@ import {
   craftComputed,
   craftEffect,
   craftService,
-  craftUse,
   executeGeneratorCompatibleFactoryAsync,
   getCurrentCraftInjector,
   isCraftException,
@@ -137,25 +136,19 @@ export const { AdminView, provideAdminView } = craftService(
           return result;
         },
       },
-      ({ resource }) => ({
-        categories: craftUse(
-          craftComputed('adminCategories', function* () {
-            return storeOf(yield* resource.value())?.categories ?? [];
-          }),
-        ),
-        products: craftUse(
-          craftComputed('adminProducts', function* () {
-            return storeOf(yield* resource.value())?.products ?? [];
-          }),
-        ),
-        orders: craftUse(
-          craftComputed('adminOrders', function* () {
-            return [
-              ...(storeOf(yield* resource.value())?.orders ?? []),
-            ].reverse();
-          }),
-        ),
-      }),
+      function* ({ resource }) {
+        yield* craftComputed('categories', function* () {
+          return storeOf(yield* resource.value())?.categories ?? [];
+        });
+        yield* craftComputed('products', function* () {
+          return storeOf(yield* resource.value())?.products ?? [];
+        });
+        yield* craftComputed('orders', function* () {
+          return [
+            ...(storeOf(yield* resource.value())?.orders ?? []),
+          ].reverse();
+        });
+      },
     );
     yield* adminStore.call(0);
     const injector = getCurrentCraftInjector();

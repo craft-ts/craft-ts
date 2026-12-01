@@ -173,29 +173,29 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
     // the emitter cannot name (TS4023),
     // so the signals stay local and the context exposes plain accessors only.
     const instruction = (yield* craftPrivate(
-      state('sendDialogInstruction', '', ({ set }) => ({
-        setInstruction: (value: string) => set(value),
-      })),
+      state('sendDialogInstruction', '', function* ({ set }) {
+        yield* craftMethod('setInstruction', (value: string) => set(value));
+      }),
     )) as unknown as InstructionState;
     const copied = (yield* craftPrivate(
-      state('sendDialogCopied', false, ({ set }) => ({
-        setCopied: (value: boolean) => set(value),
-      })),
+      state('sendDialogCopied', false, function* ({ set }) {
+        yield* craftMethod('setCopied', (value: boolean) => set(value));
+      }),
     )) as unknown as CopiedState;
     const promptOptions = (yield* craftPrivate(
-      state('sendDialogPromptOptions', DEFAULT_PROMPT_OPTIONS, ({ set }) => ({
-        setPromptOptions: (value: PromptOptions) => set(value),
-      })),
+      state('sendDialogPromptOptions', DEFAULT_PROMPT_OPTIONS, function* ({ set }) {
+        yield* craftMethod('setPromptOptions', (value: PromptOptions) => set(value));
+      }),
     )) as unknown as PromptOptionsState;
     const captureInProgress = (yield* craftPrivate(
-      state('captureInProgress', false, ({ set }) => ({
-        setCaptureInProgress: (value: boolean) => set(value),
-      })),
+      state('captureInProgress', false, function* ({ set }) {
+        yield* craftMethod('setCaptureInProgress', (value: boolean) => set(value));
+      }),
     )) as unknown as CaptureState;
     const captureError = (yield* craftPrivate(
-      state('captureError', '', ({ set }) => ({
-        setCaptureError: (value: string) => set(value),
-      })),
+      state('captureError', '', function* ({ set }) {
+        yield* craftMethod('setCaptureError', (value: string) => set(value));
+      }),
     )) as unknown as ErrorState;
 
     const setCopied: (value: boolean) => void = yield* craftPrivate(

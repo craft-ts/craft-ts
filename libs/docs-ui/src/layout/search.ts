@@ -11,7 +11,7 @@ import {
   type Input,
   type Output,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { DocDialog } from '@craft-ts/ui';
 import { DocField } from '@craft-ts/ui';
 import { searchEntries, type SearchEntry } from '../site/search.ts';
@@ -59,9 +59,9 @@ export const DocSearchResults = craftComponent('DocSearchResults', {}, function*
 export const { DocSearchView, provideDocSearchView } = craftService(
   { name: 'docSearchView', providedIn: 'toProvide' },
   function* () {
-    const query = yield* state('query', '', ({ update }) => ({
-      type: (value: string) => update(() => value),
-    }));
+    const query = yield* state('query', '', function* ({ update }) {
+      yield* craftMethod('type', (value: string) => update(() => value));
+    });
     yield* craftExpose('type', query.type);
   },
 );

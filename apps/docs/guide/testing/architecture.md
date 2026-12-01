@@ -162,11 +162,11 @@ yield* craftMethod('navigate', function* (offset: number) {
 pathParams: { userId: userIdPathParam },
 
 // userIdPathParam is declared with the update operation:
-const userIdPathParam = pathParams('userId', {}, ({ value, set }) => ({
-  shiftUser: function* (offset: number) {
+const userIdPathParam = pathParams('userId', {}, function* ({ value, set }) {
+  yield* craftMethod('shiftUser', function* (offset: number) {
     return yield* set(String(Number(value() || '0') + offset));
-  },
-}));
+  });
+});
 
 // The route provides its generated `UserIdPathParams` helper to the service.
 const userIdPathParams = yield* UserIdPathParams();

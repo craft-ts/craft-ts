@@ -58,9 +58,9 @@ import { craftService, state } from '@craft-ts/core';
 
 export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
   const draft = yield* state('draft', '');
-  const items = yield* state('items', [] as string[], ({ set }) => ({
-    reset: () => set([draft()]),
-  }));
+  const items = yield* state('items', [] as string[], function* ({ set }) {
+    yield* craftMethod('reset', () => set([draft()]));
+  });
   return { items };
 });
 `);
@@ -94,9 +94,9 @@ import { Api } from './api';
 
 export const { Todo } = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
   const api = yield* Api();
-  const items = yield* state('items', [] as string[], ({ set }) => ({
-    clear: () => set([]),
-  }));
+  const items = yield* state('items', [] as string[], function* ({ set }) {
+    yield* craftMethod('clear', () => set([]));
+  });
   return {
     add: craftGen(function* (title: string) {
       yield* items.update((list) => [...list, title]);

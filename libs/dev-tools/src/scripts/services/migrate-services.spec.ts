@@ -189,7 +189,7 @@ describe('services migration', () => {
         @Service({ autoProvided: false })
         export class CheckoutWizard {
           // CRAFT_IMPERATIVE_CODE_DETECTED: imperative code detected, prefer a declarative approach.
-          readonly activeStep = state('delivery', ({ set, update }) => ({ set, update }));
+          readonly activeStep = state('delivery', function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); });
         }
       `,
     });

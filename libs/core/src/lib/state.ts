@@ -34,10 +34,10 @@ import { injectFnWrapper } from './fn-wrapper';
 import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
 import type {
   BrandedServiceProvider,
+  CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
   SERVICE_HELPER_DEPENDENCIES,
   ServiceDependencyMapFromValues,
-  ServiceDependencyMapFromYielded,
 } from './craft-service';
 import {
   InsertionSnapshotRegistry,
@@ -49,12 +49,18 @@ import {
 import { Source$ as SourceDollarType } from './source$';
 import { MergeObject } from './util/types/util.type';
 import { FilterSource, IsEmptyObject } from './util/util.type';
-import { isSource } from './util/util';
+import { isHiddenSourceExposure } from './util/util';
 import { ɵprovideStateMethodRuntimeContext } from './state-method-runtime-context';
 import { ɵregisterCraftPrimitive } from './craft-primitive-registry';
 import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
+import type { InsertionOutputs } from './craft-primitive-gen';
+import {
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './insertion-runtime';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
   type BrandReactiveProperties,
@@ -109,15 +115,21 @@ const createLinkedSignalWithOptions = craftLinkedSignal as unknown as <
   equal?: (a: T, b: T) => boolean;
 }) => CraftWritableSignal<T>;
 
+/** A `source$` an insertion exposes: emitted through a yieldable method. */
+type ExposedSource$<SourceType> = {
+  emit: (value: SourceType) => unknown;
+  subscribe: (callback: (value: SourceType) => void) => unknown;
+};
+
 export type ExposedStateInsertions<Insertions> = YieldableInsertionMethods<
   MergeObject<
     IsEmptyObject<Insertions> extends true ? {} : FilterSource<Insertions>,
     {
       [
-        K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends SourceDollarType<any>
+        K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends ExposedSource$<any>
           ? K
           : never
-      ]: FilterSource<Insertions>[K] extends SourceDollarType<infer SourceType>
+      ]: FilterSource<Insertions>[K] extends ExposedSource$<infer SourceType>
         ? Source$Method<SourceType>
         : never;
     }
@@ -262,14 +274,14 @@ type StateTrackedDependencies<
   Insertions = never,
 > = [StateInputProviderNames<StateInput>] extends [never]
   ? MergeServiceDependencyMaps<
-      ServiceDependencyMapFromYielded<
+      CompleteServiceDependencyMapFromYielded<
         StateConfigYielded<StateInput> | InsertionsYielded
       >,
       ServiceDependencyMapFromValues<Insertions>
     >
   : SatisfyDependencies<
       MergeServiceDependencyMaps<
-        ServiceDependencyMapFromYielded<
+        CompleteServiceDependencyMapFromYielded<
           StateConfigYielded<StateInput> | InsertionsYielded
         >,
         ServiceDependencyMapFromValues<Insertions>
@@ -333,9 +345,10 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  * Creates a signal state with an optional insertion for adding methods and computed properties.
  *
  * The `state` function allows you to create a Signal-based state that can be extended with custom
- * methods and properties through an insertion. The insertion receives a context object with
- * `state`, `set` and `update` methods. Compose several insertions with
- * `insertStatePipe(insertion1, insertion2)`.
+ * methods and properties through an insertion. The insertion is a generator function receiving a
+ * context object with `state`, `set` and `update` methods; its API is the named primitives it
+ * yields (`craftMethod`, `craftComputed`, `source$`, `craftExpose`, …), like a craftService.
+ * Compose several insertions with `insertStatePipe(insertion1, insertion2)`.
  *
  * @remarks
  * Pass a Craft signal value (e.g. `craftSignal` or `craftLinkedSignal`) when
@@ -362,8 +375,7 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  * const { Counter } = craftService(
  *   { name: 'Counter', providedIn: 'global' },
  *   function* () {
- *     const counter = yield* state('counter', 0);
- *     return { counter };
+ *     yield* state('counter', 0);
  *   },
  * );
  *
@@ -379,10 +391,10 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  * const counter = craftUse(state(
  *   'counter',
  *   computed(() => origin() * 2),
- *   ({ update, set }) => ({
- *     increment: () => update((current) => current + 1),
- *     reset: () => set(0),
- *   })
+ *   function* ({ update, set }) {
+ *     yield* craftMethod('increment', () => update((current) => current + 1));
+ *     yield* craftMethod('reset', () => set(0));
+ *   },
  * ));
  * console.log(counter()); // 10
  * craftUse(counter.increment());
@@ -397,33 +409,35 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  *   'counterDouble',
  *   computed(() => origin() * 2),
  *   insertStatePipe(
- *       ({ update, set }) => ({
- *         increment: () => update((current) => current + 1),
- *         reset: () => set(0),
- *       }),
- *       ({ state }) => ({
- *         isOdd: computed(() => state() % 2 === 1),
- *       }),
- *     ),
+ *     function* ({ update, set }) {
+ *       yield* craftMethod('increment', () => update((current) => current + 1));
+ *       yield* craftMethod('reset', () => set(0));
+ *     },
+ *     function* ({ state }) {
+ *       yield* craftComputed('isOdd', function* () {
+ *         return (yield* state()) % 2 === 1;
+ *       });
+ *     },
+ *   ),
  * ));
  * console.log(counterDouble()); // 10
- * console.log(counterDouble.isOdd()); // false
+ * console.log(craftUse(counterDouble.isOdd())); // false
  * craftUse(counterDouble.increment());
  * console.log(counterDouble()); // 11
- * console.log(counterDouble.isOdd()); // true
+ * console.log(craftUse(counterDouble.isOdd())); // true
  *
  * @example
  * // State with source binding (Event-based)
  * const increment = source$<void>('increment');
  * const reset = source$<void>('reset');
- * const myState = craftUse(state('myState', 0, ({ update, set }) => ({
- *   setValue: on$(increment, () => update(value => value + 1)),
- *   reset: () => on$(reset, () => set(0)),
- * })));
+ * const myState = craftUse(state('myState', 0, function* ({ update, set }) {
+ *   yield* on$(increment, () => update((value) => value + 1));
+ *   yield* on$(reset, () => set(0));
+ * }));
  * console.log(myState()); // 0
- * // Note: setValue is not exposed on myState, only used internally
+ * // Note: on$ listeners are never exposed on myState, only used internally
  * increment.emit();
- * console.log(myState()); // 34
+ * console.log(myState()); // 1
  * reset.emit();
  * console.log(myState()); // 0
  */
@@ -460,14 +474,13 @@ export function state<Name extends string, StateInput>(
 export function state<
   Name extends string,
   StateInput,
-  Insertion1,
   Insertion1Yielded = never,
 >(
   name: Name,
   stateConfig: StateInput,
   insertion1: InsertionsStateFactory<
     NoInfer<ResolvedStateType<StateInput>>,
-    Insertion1,
+    {},
     {},
     Insertion1Yielded
   >,
@@ -475,8 +488,12 @@ export function state<
   Name,
   StateOutput<
     ResolvedStateType<StateInput>,
-    Insertion1,
-    StateTrackedDependencies<StateInput, Insertion1Yielded, Insertion1>,
+    InsertionOutputs<Insertion1Yielded>,
+    StateTrackedDependencies<
+      StateInput,
+      Insertion1Yielded,
+      InsertionOutputs<Insertion1Yielded>
+    >,
     false,
     false,
     Name
@@ -681,12 +698,25 @@ function createStateRef<StateType>(
           { ...acc.exposedInsertionsOutput } as Record<string, unknown>,
         ) as {},
       } as InsertionStateFactoryContext<StateType, {}>;
-      const nextRawInsertions = executeStateFactory(
-        insert,
-        undefined,
-        getBaseInjector,
-        insertionContext,
-      ) as Record<string, unknown>;
+      const insertionInjector = ɵcreateInsertionInjector(
+        getInjector(),
+        (method) =>
+          ɵprovideStateMethodRuntimeContext(insertionContext as never, method),
+      );
+      const nextRawInsertions = ɵexecuteInsertion(
+        insert as (context: unknown) => unknown,
+        [insertionContext],
+        insertionInjector,
+        {
+          owner: `state("${name}")`,
+          invalidYieldErrorMessage: STATE_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+        },
+        // Wrapped like before: by the wrappers of the injector the state is
+        // created in, not by those provided on the state itself.
+        getBaseInjector(),
+      );
 
       const nextExposedInsertions = Object.entries(nextRawInsertions).reduce(
         (exposedAcc, [key, value]) => {
@@ -714,7 +744,10 @@ function createStateRef<StateType>(
             return exposedAcc;
           }
 
-          if (isSource(value)) {
+          // A listener or a derived source reader is hidden (its type is
+          // source-branded too); a readonly source$ or fromEventToSource$
+          // is exposed as is, like its type says.
+          if (isHiddenSourceExposure(value)) {
             return exposedAcc;
           }
 
@@ -724,6 +757,23 @@ function createStateRef<StateType>(
               key,
               'state',
               `${name}.${key}`,
+            );
+            return exposedAcc;
+          }
+
+          if (isCraftMethod(value)) {
+            // A craftMethod yielded by the insertion already owns its
+            // `method:<name>` injector and replay registration; only its
+            // result becomes a yieldable invocation.
+            exposedAcc[key] = createYieldableInsertionMethod(
+              value as (...args: unknown[]) => unknown,
+              {
+                injector: insertionInjector,
+                invalidYieldErrorMessage: STATE_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  STATE_APP_START_ERROR_MESSAGE,
+              },
             );
             return exposedAcc;
           }

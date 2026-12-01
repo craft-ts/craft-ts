@@ -1,4 +1,9 @@
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import {
   CURRENT_USER,
   groupTasks,
@@ -24,10 +29,11 @@ export const { Page, providePage } = craftService(
     const model = yield* state(
       'model',
       makeModel(startRevision()) as Model,
-      ({ update }) => ({
-        dispatch: (action: Action) =>
+      function* ({ update }) {
+        yield* craftMethod('dispatch', (action: Action) =>
           update((previous) => reduce(previous, action)),
-      }),
+        );
+      },
     );
     yield* craftComputed('revision', function* () {
       return (yield* model()).revision;

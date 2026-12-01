@@ -10,16 +10,16 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 import { page } from './page-layout';
 import { page as pageStyle } from '../ssr-lab.style';
 
 export const { SsrStaticPageView, provideSsrStaticPageView } = craftService(
   { name: 'ssrStaticPageView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 

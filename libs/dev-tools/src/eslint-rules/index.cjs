@@ -4,6 +4,7 @@ const craftMethodNameMatch = require('./craft-method-name-match.cjs');
 const craftComputedNameMatch = require('./craft-computed-name-match.cjs');
 const craftPrimitiveNameMatch = require('./craft-primitive-name-match.cjs');
 const noCraftServiceReturn = require('./no-craft-service-return.cjs');
+const noInsertionReturn = require('./no-insertion-return.cjs');
 const noDuplicateCraftServiceExposure = require('./no-duplicate-craft-service-exposure.cjs');
 const noMutableCraftServiceClosureState = require('./no-mutable-craft-service-closure-state.cjs');
 const noImplicitCraftState = require('./no-implicit-craft-state.cjs');
@@ -181,6 +182,7 @@ const plugin = {
     'craft-computed-name-match': craftComputedNameMatch,
     ...craftPrimitiveNameMatch,
     'no-craft-service-return': noCraftServiceReturn,
+    'no-insertion-return': noInsertionReturn,
     'no-duplicate-craft-service-exposure': noDuplicateCraftServiceExposure,
     'no-mutable-craft-service-closure-state': noMutableCraftServiceClosureState,
     'no-implicit-craft-state': noImplicitCraftState,

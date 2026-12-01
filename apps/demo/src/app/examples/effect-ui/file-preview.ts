@@ -33,6 +33,7 @@ import {
   craftComputed,
   craftService,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
@@ -78,9 +79,9 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
   craftService(
     { name: 'effectFilePreviewView', providedIn: 'toProvide' },
     function* () {
-      const file = yield* state('file', noFile(), ({ set }) => ({
-        choose: (event: Event) => set(eventFile(event)),
-      }));
+      const file = yield* state('file', noFile(), function* ({ set }) {
+        yield* craftMethod('choose', (event: Event) => set(eventFile(event)));
+      });
 
       const preview = yield* asyncProcess(
         'preview',
@@ -98,7 +99,9 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
             return toReadResult(params, text);
           },
         },
-        ({ cancelLoading }) => ({ cancel: () => cancelLoading() }),
+        function* ({ cancelLoading }) {
+          yield* craftMethod('cancel', () => cancelLoading());
+        },
       );
 
       yield* craftComputed('phase', function* (): Generator<

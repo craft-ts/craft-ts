@@ -1,4 +1,4 @@
-import { craftService, craftUse, state } from '@craft-ts/core';
+import { craftService, craftUse, state, craftMethod } from '@craft-ts/core';
 import {
   provideStreamTrace,
   type StreamTraceContext,
@@ -12,11 +12,12 @@ const EMPTY_LINES: readonly string[] = [];
 export const { TraceLog } = craftService(
   { name: 'TraceLog', providedIn: 'global' },
   function* () {
-    yield* state('lines', EMPTY_LINES, ({ update, set }) => ({
-      append: (line: string) =>
+    yield* state('lines', EMPTY_LINES, function* ({ update, set }) {
+      yield* craftMethod('append', (line: string) =>
         update((current) => [...current, line].slice(-MAX_LINES)),
-      clear: () => set([]),
-    }));
+      );
+      yield* craftMethod('clear', () => set([]));
+    });
   },
 );
 

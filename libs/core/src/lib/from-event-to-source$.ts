@@ -82,22 +82,14 @@ export type FromEventToSource$<
  * @example
  * Basic click event source
  * ```ts
- * @Component({
- *   selector: 'app-clicker',
- *   template: '<button #btn>Click me</button>',
- * })
- * export class ClickerComponent {
- *   @ViewChild('btn', { read: ElementRef }) button!: ElementRef<HTMLButtonElement>;
+ * const button = document.querySelector<HTMLButtonElement>('#clicker')!;
+ * const click$ = fromEventToSource$<MouseEvent>(button, 'click');
  *
- *   click$ = fromEventToSource$<MouseEvent>(
- *     this.button.nativeElement,
- *     'click'
- *   );
- *
- *   counter = craftUse(state(0, ({ update }) => ({
- *     increment: on$(this.click$, () => update((v) => v + 1)),
- *   })));
- * }
+ * // An insertion is a `function*`: reference the source from the enclosing
+ * // scope (`this` is not the component inside it).
+ * const counter = craftUse(state('counter', 0, function* ({ update }) {
+ *   yield* on$(click$, () => update((v) => v + 1));
+ * }));
  * ```
  *
  * @example
@@ -135,35 +127,28 @@ export type FromEventToSource$<
  * @example
  * Form input event for real-time search
  * ```ts
- * @Component({
- *   selector: 'app-search',
- *   template: '<input #searchInput type="text" placeholder="Search..." />',
- * })
- * export class SearchComponent {
- *   @ViewChild('searchInput', { read: ElementRef }) input!: ElementRef<HTMLInputElement>;
+ * const input = document.querySelector<HTMLInputElement>('#search')!;
+ * const input$ = fromEventToSource$(input, 'input', {
+ *   computedValue: (event: Event) => {
+ *     const target = event.target as HTMLInputElement;
+ *     return target.value;
+ *   },
+ * });
  *
- *   input$ = fromEventToSource$(this.input.nativeElement, 'input', {
- *     computedValue: (event: Event) => {
- *       const target = event.target as HTMLInputElement;
- *       return target.value;
- *     },
+ * // Current input value as signal
+ * const searchTerm = input$.value;
+ *
+ * // React to input changes
+ * const searchResults = craftUse(state('searchResults', [], function* ({ set }) {
+ *   yield* on$(input$, async (term) => {
+ *     if (term.length < 3) {
+ *       set([]);
+ *       return;
+ *     }
+ *     const results = await fetchResults(term);
+ *     set(results);
  *   });
- *
- *   // Current input value as signal
- *   searchTerm = this.input$.value;
- *
- *   // React to input changes
- *   searchResults = craftUse(state([], ({ set }) => ({
- *     search: on$(this.input$, async (term) => {
- *       if (term.length < 3) {
- *         set([]);
- *         return;
- *       }
- *       const results = await fetchResults(term);
- *       set(results);
- *     }),
- *   })));
- * }
+ * }));
  * ```
  *
  * @example

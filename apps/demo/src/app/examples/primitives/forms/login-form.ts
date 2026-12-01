@@ -69,12 +69,10 @@ export const { LoginFormView, provideLoginFormView } = craftService(
           })),
         ),
         function* ({ field }) {
-          return {
-            showSuccess: yield* craftComputed(
-              'showSuccess',
-              () => submitted.hasValue() && field.valid(),
-            ),
-          };
+          yield* craftComputed(
+            'showSuccess',
+            () => submitted.hasValue() && field.valid(),
+          );
         },
       ),
     );

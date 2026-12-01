@@ -46,20 +46,44 @@ describe('craft-computed-name-match', () => {
     expect(messages).toEqual([]);
   });
 
-  it('requires a computed name in an insertion result: it is the exposed key', async () => {
+  it('requires a computed name in an insertion: it is the exposed key', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
-        import { craftComputed, craftUse } from '@craft-ts/core';
+        import { craftComputed } from '@craft-ts/core';
 
-        const insertion = state('counter', 0, ({ state }) => ({
-          total: craftUse(craftComputed(function* () { return (yield* state()) * 2; })),
-        }));
+        const insertion = state('counter', 0, function* ({ state }) {
+          const total = yield* craftComputed(function* () { return (yield* state()) * 2; });
+        });
       `,
     });
 
     expect(messages).toEqual([
       "craftComputed must be called with a string literal name matching 'total' as the first argument.",
     ]);
+  });
+
+  it('does not autofix the name of a computed an insertion exposes', async () => {
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/demo.ts': `
+import { craftComputed, craftPrivate, state } from '@craft-ts/core';
+
+export const counter = state('counter', 0, function* ({ state }) {
+  const total = yield* craftComputed('sum', () => 42);
+  const hidden = yield* craftPrivate(craftComputed('other', () => 1));
+});
+`,
+      },
+      { fix: true },
+    );
+
+    expect(messages).toEqual([
+      "craftComputed first argument 'sum' must match the declared name 'total'.",
+    ]);
+    // Left as is: renaming it would rename the state's public member.
+    expect(output).toContain("craftComputed('sum', () => 42)");
+    // A private computed is not exposed: its name is fixed.
+    expect(output).toContain("craftComputed('hidden', () => 1)");
   });
 
   it('sees through yield* and craftPrivate', async () => {
@@ -101,29 +125,30 @@ export const { Totals } = craftService({ name: 'Totals', providedIn: 'global' },
     expect(output).toContain("craftComputed('sum', () => 42)");
   });
 
-  it('accepts an unnamed computedEffect in an Effect insertion result', async () => {
+  it('accepts an unnamed computedEffect exposed by an Effect insertion', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
-        import { state } from '@craft-ts/core';
+        import { craftExpose, state } from '@craft-ts/core';
         import { computedEffect } from '@craft-ts/effect';
 
-        const insertion = state('counter', 0, ({ state }) => ({
-          total: computedEffect(function* () { return state(); }),
-        }));
+        const insertion = state('counter', 0, function* ({ state }) {
+          yield* craftExpose('total', computedEffect(function* () { return state(); }));
+        });
       `,
     });
 
     expect(messages).toEqual([]);
   });
 
-  it('accepts an unnamed computedEffect in a queryEffect insertion result', async () => {
+  it('accepts an unnamed computedEffect exposed by a queryEffect insertion', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
+        import { craftExpose } from '@craft-ts/core';
         import { computedEffect, queryEffect } from '@craft-ts/effect';
 
-        const insertion = queryEffect('data', { loader: () => value }, ({ resource }) => ({
-          total: computedEffect(function* () { return resource.value(); }),
-        }));
+        const insertion = queryEffect('data', { loader: () => value }, function* ({ resource }) {
+          yield* craftExpose('total', computedEffect(function* () { return resource.value(); }));
+        });
       `,
     });
 
@@ -141,20 +166,6 @@ export const { Totals } = craftService({ name: 'Totals', providedIn: 'global' },
 
     expect(messages).toEqual([
       "computedEffect must be called with a string literal name matching 'total' as the first argument.",
-    ]);
-  });
-
-  it('still requires a name in a plain object outside an insertion', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { craftComputed } from '@craft-ts/core';
-
-        const values = { total: craftComputed(() => 42) };
-      `,
-    });
-
-    expect(messages).toEqual([
-      "craftComputed must be called with a string literal name matching 'total' as the first argument.",
     ]);
   });
 

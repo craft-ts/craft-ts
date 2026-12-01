@@ -21,11 +21,11 @@ reader. Application code uses the generator form so every reactive dependency
 is recorded on **that** computed:
 
 ```typescript
-const counter = yield* state('counter', 1, ({ state }) => ({
-  doubled: craftUse(craftComputed('doubled', function* () {
+const counter = yield* state('counter', 1, function* ({ state }) {
+  yield* craftComputed('doubled', function* () {
     return (yield* state()) * 2;
-  })),
-}));
+  });
+});
 
 const doubled = yield* counter.doubled();
 ```
@@ -38,7 +38,8 @@ Two modes exist:
 - plain computation: `craftComputed(name, () => value)` — for a computation that
   only reads values already held by the surrounding scope.
 
-Inside an insertion the name may be omitted: Craft uses the insertion key.
+Inside an insertion, the name is also the member the primitive exposes:
+`yield* craftComputed('doubled', …)` becomes `counter.doubled`.
 
 ## Signatures
 
@@ -56,9 +57,9 @@ function craftComputed<Name extends string, Yielded, T>(
 ): YieldableReactiveValue<T, Name>;
 ```
 
-The first argument is the **name** outside an insertion and must match the
-property (or variable) the computed is assigned to. Inside an insertion it may
-be omitted: Craft uses the insertion key automatically. The name tags the
+The first argument is the **name**. Outside an insertion it must match the
+variable the computed is assigned to; inside an insertion it is the name under
+which the primitive exposes the computed. The name tags the
 injector context, reactive graph and dev-tools snapshots. The
 [`craft-ts/craft-computed-name-match`](/guide/routing/setup) ESLint rule
 enforces the match and offers a quick fix.
@@ -69,11 +70,11 @@ Use this form whenever the computed reads a Craft reader, a service, or another
 computed.
 
 ```typescript
-const counter = yield* state('counter', 1, ({ state }) => ({
-  doubled: craftUse(craftComputed('doubled', function* () {
+const counter = yield* state('counter', 1, function* ({ state }) {
+  yield* craftComputed('doubled', function* () {
     return (yield* state()) * 2;
-  })),
-}));
+  });
+});
 
 const doubled = yield* counter.doubled();
 ```

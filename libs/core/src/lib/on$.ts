@@ -65,12 +65,22 @@ type StreamValue<Stream> = Stream extends {
   ? Value
   : never;
 
+/**
+ * A listener registered with `on$(source, callback)`. It subscribes as soon as
+ * it is created; `yield*` it inside an insertion (or any generator host) to
+ * fold the source's dependencies into the host. A listener is never exposed.
+ */
+type OnListener<Dependencies extends object> = keyof Dependencies extends never
+  ? Generator<never, void, unknown>
+  : Generator<ServiceTrackedDepsRequest<Dependencies>, void, unknown>;
+
 type TrackedOnSource<Dependencies extends object> =
   keyof Dependencies extends never
-    ? SourceBranded
-    : SourceBranded & {
-        readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-      };
+    ? SourceBranded & OnListener<Dependencies>
+    : SourceBranded &
+        OnListener<Dependencies> & {
+          readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
+        };
 
 type IsUnion<Value, Whole = Value> = Value extends unknown
   ? [Whole] extends [Value]
@@ -137,7 +147,7 @@ export function on$<State, SourceType>(
     readonly __craftResourceMethodStream?: never;
   },
   callback: (source: SourceType) => State,
-): SourceBranded;
+): SourceBranded & OnListener<{}>;
 export function on$<Stream extends AnyCraftStreamSource, CallbackYielded>(
   source: Stream &
     ([ExtractCraftGenExceptions<StreamYielded<Stream>>] extends [never]
@@ -232,7 +242,9 @@ export function on$<State, SourceType>(
   });
   destroyRef.onDestroy(() => sub.unsubscribe());
 
-  return SourceBranded;
+  // Already subscribed: `yield*` only hands the listener to its host, which
+  // never exposes it.
+  return Object.assign(yieldableInvocation(undefined), SourceBranded);
 }
 
 function subscribeToStream<SourceType>(

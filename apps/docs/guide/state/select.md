@@ -17,6 +17,8 @@ This insertion works with the `state` primitive.
 
 ```typescript
 import {
+  craftMethod,
+  craftPipe,
   insertSelect,
   insertStatePipe,
   insertStoragePersister,
@@ -35,17 +37,18 @@ const board = yield* state(
       paintCount: 0,
     },
   },
-  insertSelect('cell', ({ update, state }) => ({
-    paint: () =>
+  insertSelect('cell', function* ({ update, state }) {
+    yield* craftMethod('paint', () =>
       update((cell) => ({
         ...cell,
         color: 'black',
         paintCount: cell.paintCount + 1,
       })),
-    paintCountStr: function* () {
+    );
+    yield* craftMethod('paintCountStr', function* () {
       return `Painted ${(yield* state()).paintCount} times`;
-    },
-  })),
+    });
+  }),
 );
 
 yield* board.selectCell().paint();
@@ -58,14 +61,15 @@ yield* board.selectCell().paintCountStr(); // "Painted 1 times"
 const cells = yield* state(
   'cells',
   [{ color: 'white', paintCount: 0 }],
-  insertSelect('cell', ({ update }) => ({
-    paint: () =>
+  insertSelect('cell', function* ({ update }) {
+    yield* craftMethod('paint', () =>
       update((cell) => ({
         ...cell,
         color: 'black',
         paintCount: cell.paintCount + 1,
       })),
-  })),
+    );
+  }),
 );
 
 const cell = cells.selectCell(0);
@@ -78,12 +82,7 @@ console.log(cells.selectCell(0)?.paintCount); // 1
 ```typescript
 insertSelect('cell', function* ({ patch }) {
   const color = yield* ColorService();
-  return {
-    paint: () =>
-      patch(() => ({
-        color,
-      })),
-  };
+  yield* craftMethod('paint', () => patch(() => ({ color })));
 });
 ```
 
@@ -115,17 +114,19 @@ attach several, re-pass the selected context through
 state(
   'board',
   { grid: createInitialGrid() },
-  insertSelect('grid', (gridContext) =>
-    craftPipe(
+  insertSelect('grid', function* (gridContext) {
+    yield* craftPipe(
       gridContext,
-      ({ state, update }) => ({
-        addRow: () => update((grid) => [...grid, createNextRow(grid)]),
-      }),
-      insertSelect('row', ({ update }) => ({
+      function* ({ update }) {
+        yield* craftMethod('addRow', () =>
+          update((grid) => [...grid, createNextRow(grid)]),
+        );
+      },
+      insertSelect('row', function* ({ update }) {
         // ...
-      })),
-    ),
-  ),
+      }),
+    );
+  }),
 );
 ```
 
@@ -137,9 +138,11 @@ state('cells', initialCells, insertStatePipe(
       storeName: 'app',
       key: 'cells',
     })),
-    insertSelect('cell', ({ update }) => ({
-      paint: () => update((cell) => ({ ...cell, painted: true })),
-    })),
+    insertSelect('cell', function* ({ update }) {
+      yield* craftMethod('paint', () =>
+        update((cell) => ({ ...cell, painted: true })),
+      );
+    }),
   ));
 ```
 

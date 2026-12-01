@@ -16,9 +16,9 @@ State is declared where it is used, close to the component or service that owns
 it, with a name that the tooling can see:
 
 ```typescript
-const counter = yield* state('counter', 0, ({ update }) => ({
-  increment: () => update((value) => value + 1),
-}));
+const counter = yield* state('counter', 0, function* ({ update }) {
+  yield* craftMethod('increment', () => update((value) => value + 1));
+});
 ```
 
 The name isn't a label — it tags the injector (`state:counter`) and is how the
@@ -121,25 +121,25 @@ Both coexist in the same declaration:
 ```typescript
 const resetSource$ = source$<void>('resetSource$');
 
-const counter = yield* state('counter', 0, ({ set, update }) => ({
-  increment: () => update((v) => v + 1), // called
-  reset: on$(resetSource$, () => set(0)), // driven by an event, not exposed
-}));
+const counter = yield* state('counter', 0, function* ({ set, update }) {
+  yield* craftMethod('increment', () => update((v) => v + 1)); // called
+  yield* on$(resetSource$, () => set(0)); // driven by an event, not exposed
+});
 ```
 
 This is what makes one `resetSource$.emit()` reset several independent states at
 once, without any of them knowing about the others:
 
 ```typescript
-const search = yield* state('search', '', ({ set }) => ({
-  set,
-  reset: on$(resetSource$, () => set('')),
-}));
+const search = yield* state('search', '', function* ({ set }) {
+  yield* craftExpose('set', set);
+  yield* on$(resetSource$, () => set(''));
+});
 
-const page = yield* state('page', 1, ({ set, update }) => ({
-  increment: () => update((v) => v + 1),
-  reset: on$(resetSource$, () => set(1)),
-}));
+const page = yield* state('page', 1, function* ({ set, update }) {
+  yield* craftMethod('increment', () => update((v) => v + 1));
+  yield* on$(resetSource$, () => set(1));
+});
 ```
 
 See [`on$`](/guide/reactivity/on).
@@ -161,7 +161,9 @@ const { UserProfile } = craftService(
   { name: 'UserProfile', providedIn: 'global' },
   function* () {
     const api = yield* UserApi();
-    const userId = yield* state('userId', '5', ({ set }) => ({ set }));
+    const userId = yield* state('userId', '5', function* ({ set }) {
+      yield* craftExpose('set', set);
+    });
 
     const updateEmail = yield* mutation('updateEmail', {
       method: (payload: { id: string; email: string }) => payload,

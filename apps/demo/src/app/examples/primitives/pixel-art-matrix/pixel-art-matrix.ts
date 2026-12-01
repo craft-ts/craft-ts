@@ -14,6 +14,7 @@ import {
   LONG_PRESS_DURATION_MS,
   longPress,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { example } from '../../shared/example.style';
@@ -55,12 +56,11 @@ const makeGrid = (): Cell[][] =>
 export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
   { name: 'pixelArtMatrixView', providedIn: 'toProvide' },
   function* () {
-    const activeColor = yield* state('activeColor', COLORS[0], ({ set }) => ({
-      setColor: (color: string) => set(color),
-    }));
+    const activeColor = yield* state('activeColor', COLORS[0], function* ({ set }) {
+      yield* craftMethod('setColor', (color: string) => set(color));
+    });
     yield* state('grid', makeGrid(), function* ({ state, set, update }) {
-      return {
-      paint: function* (rowIndex: number, columnIndex: number) {
+      yield* craftMethod('paint', function* (rowIndex: number, columnIndex: number) {
         const activeColorValue = yield* activeColor();
         return yield* update((rows) =>
           rows.map((row, r) =>
@@ -80,8 +80,8 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
               : row,
           ),
         );
-      },
-      paintRow: (rowIndex: number, color: string) =>
+      });
+      yield* craftMethod('paintRow', (rowIndex: number, color: string) =>
         update((rows) =>
           rows.map((row, r) =>
             r === rowIndex
@@ -92,8 +92,8 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
                 }))
               : row,
           ),
-        ),
-      paintColumn: (columnIndex: number, color: string) =>
+        ));
+      yield* craftMethod('paintColumn', (columnIndex: number, color: string) =>
         update((rows) =>
           rows.map((row) =>
             row.map((cell, c) =>
@@ -106,8 +106,8 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
                 : cell,
             ),
           ),
-        ),
-      addRow: () =>
+        ));
+      yield* craftMethod('addRow', () =>
         update((rows) => [
           ...rows,
           Array.from({ length: rows[0]?.length ?? SIZE }, (_, index) => ({
@@ -115,25 +115,24 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
             color: EMPTY,
             count: 0,
           })),
-        ]),
-      addCell: (rowIndex: number) =>
+        ]));
+      yield* craftMethod('addCell', (rowIndex: number) =>
         update((rows) =>
           rows.map((row, r) =>
             r === rowIndex
               ? [...row, { id: nextCellId(rows), color: EMPTY, count: 0 }]
               : row,
           ),
-        ),
-      reset: () => set(makeGrid()),
-        displayGrid: yield* craftComputed('displayGrid', function* () {
-          return (yield* state()).map((row) =>
-            row.map((cell) => ({
-              ...cell,
-              fill: pixelColor(cell.color),
-            })),
-          );
-        }),
-      };
+        ));
+      yield* craftMethod('reset', () => set(makeGrid()));
+      yield* craftComputed('displayGrid', function* () {
+        return (yield* state()).map((row) =>
+          row.map((cell) => ({
+            ...cell,
+            fill: pixelColor(cell.color),
+          })),
+        );
+      });
     });
   },
 );

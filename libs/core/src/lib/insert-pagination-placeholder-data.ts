@@ -19,6 +19,8 @@ import {
   type YieldableReactiveValue,
 } from './reactive-read';
 import { craftUse } from './craft-use';
+import { craftExpose } from './craft-primitive-gen';
+import type { ExposeRequestsOfRecord } from './insertion-exposure';
 
 function* readPaginationReactive<T>(
   reader: () => T | Generator<ReactiveReadRequest<T>, T, unknown>,
@@ -146,8 +148,10 @@ export type PaginationBuildContext<
  * - `config.initialValue` is both the default value **and** the type of a page: thanks to
  *   it, `currentPageData` is a yieldable reader for `PageState` and is never `undefined`.
  * - The optional `build` callback lets you attach custom outputs (computed/methods)
- *   alongside the pagination outputs. Its helpers (`state`, `set`, `update`, `patch`)
- *   are scoped to the **current page** (the displayed data), never the global record.
+ *   alongside the pagination outputs. Like any insertion it is a generator: what
+ *   it yields (`craftComputed`, `craftMethod`, `craftExpose`, …) is exposed.
+ *   Its helpers (`state`, `set`, `update`, `patch`) are scoped to the **current
+ *   page** (the displayed data), never the global record.
  *
  * @example
  * ```typescript
@@ -167,8 +171,7 @@ export type PaginationBuildContext<
  * ```
  *
  * @example
- * With custom outputs via `build` (a plain function, or a generator that
- * yields primitives):
+ * With custom outputs via `build`, a generator exposing what it yields:
  * ```typescript
  * const usersQuery = yield* query(
  *   {
@@ -180,29 +183,29 @@ export type PaginationBuildContext<
  *   },
  *   insertPaginationPlaceholderData(
  *     { initialValue: [] as Data[] },
- *     ({ state, set }) => ({
- *       totalOfUnCompletedData: craftComputed(function* () {
+ *     function* ({ state, set }) {
+ *       yield* craftComputed('totalOfUnCompletedData', function* () {
  *         return (yield* state()).filter((d) => !d.completed).length;
- *       }),
- *       markAsCompleted: function* (id: string) {
+ *       });
+ *       yield* craftMethod('markAsCompleted', function* (id: string) {
  *         const current = yield* state();
  *         return yield* set(
  *           current.map((d) => (d.id === id ? { ...d, completed: true } : d)),
  *         );
- *       },
- *     }),
+ *       });
+ *     },
  *   ),
  * ));
  * ```
  */
 export function insertPaginationPlaceholderData<
   PageState,
-  ExtraOutputs extends Record<string, unknown> = {},
+  BuildYielded = never,
 >(
   config: { initialValue: PageState },
   build?: (
     context: PaginationBuildContext<PageState>,
-  ) => ExtraOutputs | Generator<any, ExtraOutputs, any>,
+  ) => Generator<BuildYielded, void, unknown>,
 ) {
   // The returned factory is generic over the query's shape (GroupIdentifier,
   // ResourceParams, Exceptions, PreviousInsertionsOutputs) so it adapts to any
@@ -211,7 +214,7 @@ export function insertPaginationPlaceholderData<
   // `Exceptions`), a factory can no longer degrade the primitive's inference —
   // the generic shape here is about the factory's own context typing. Only
   // `ResourceState` is fixed, to `PageState` (inferred from `config.initialValue`).
-  return <
+  return function* <
     GroupIdentifier extends string,
     ResourceParams,
     Exceptions extends ResourceExceptionConstraints,
@@ -226,12 +229,18 @@ export function insertPaginationPlaceholderData<
       NoInfer<PreviousInsertionsOutputs>,
       PrimitiveName
     >,
-  ): PaginationBaseOutputs<
-    PageState,
-    PrimitiveName,
-    Exceptions['params'] | Exceptions['loader']
-  > &
-    ExtraOutputs => {
+  ): Generator<
+    | ExposeRequestsOfRecord<
+        PaginationBaseOutputs<
+          PageState,
+          PrimitiveName,
+          Exceptions['params'] | Exceptions['loader']
+        >
+      >
+    | BuildYielded,
+    void,
+    unknown
+  > {
     const {
       resourceById,
       resourceParamsSrc,
@@ -376,14 +385,12 @@ export function insertPaginationPlaceholderData<
       isPlaceHolderData: showPlaceHolderData,
       currentIdentifier,
     };
+    for (const [name, output] of Object.entries(baseOutputs)) {
+      yield* craftExpose(name, output) as Generator<never, unknown, unknown>;
+    }
 
     if (!build) {
-      return baseOutputs as PaginationBaseOutputs<
-        PageState,
-        PrimitiveName,
-        Exceptions['params'] | Exceptions['loader']
-      > &
-        ExtraOutputs;
+      return;
     }
 
     // Helpers scoped to the current page (the displayed data), not the global record.
@@ -461,7 +468,9 @@ export function insertPaginationPlaceholderData<
       PrimitiveName,
       Exceptions['params'] | Exceptions['loader']
     >;
-    const built = build({
+    // `build` is an insertion of its own: what it yields is exposed beside
+    // the pagination outputs.
+    yield* build({
       ...publicBaseOutputs,
       state,
       settledState,
@@ -474,18 +483,5 @@ export function insertPaginationPlaceholderData<
       hasException,
       exceptions,
     });
-    // `build` may be a generator, so that it can yield primitives
-    // (`yield* craftComputed(...)`) like any other Craft factory.
-    const extra = isGenerator(built) ? craftUse(built) : built;
-
-    return {
-      ...baseOutputs,
-      ...extra,
-    } as PaginationBaseOutputs<
-      PageState,
-      PrimitiveName,
-      Exceptions['params'] | Exceptions['loader']
-    > &
-      ExtraOutputs;
   };
 }

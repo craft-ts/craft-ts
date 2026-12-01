@@ -1,5 +1,5 @@
 import { a, craftComponent, div, p, span, strong, type Input } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { DocIconButton } from '@craft-ts/ui';
 import { CLOUD_BANNER_STORAGE_KEY } from '../cloud.ts';
 import { cloudBannerUi } from './cloud.style.ts';
@@ -23,16 +23,16 @@ const { CloudBannerView, provideCloudBannerView } = craftService(
     const banner = yield* state(
       'banner',
       { dismissed: storedDismissal() },
-      ({ update }) => ({
-        dismiss: () => {
+      function* ({ update }) {
+        yield* craftMethod('dismiss', () => {
           try {
             globalThis.localStorage?.setItem(CLOUD_BANNER_STORAGE_KEY, 'dismissed');
           } catch {
             // Refused storage: hidden for this page only.
           }
           update(() => ({ dismissed: true }));
-        },
-      }),
+        });
+      },
     );
     yield* craftExpose('dismiss', banner.dismiss);
   },

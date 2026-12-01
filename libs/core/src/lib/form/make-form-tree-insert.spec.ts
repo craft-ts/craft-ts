@@ -9,6 +9,7 @@ import { insertForm } from './insert-form';
 import { insertSelectFormTree } from './insert-select-form-tree';
 import { formTreeNeed, makeFormTreeInsert } from './make-form-tree-insert';
 import { craftUse } from '../craft-use';
+import { craftExpose } from '../craft-primitive-gen';
 import {
   flushCraftTest,
   setupCraftServiceTest,
@@ -33,9 +34,12 @@ describe('makeFormTreeInsert', () => {
       const { insertUserFormTree } = makeFormTreeInsert(
         'UserForm',
         formTreeNeed<UserShape>(),
-        insertSelectFormTree('user', ({ field }) => ({
-          upperName: computed(() => field.name.value().toUpperCase()),
-        })),
+        insertSelectFormTree('user', function* ({ field }) {
+          yield* craftExpose(
+            'upperName',
+            computed(() => field.name.value().toUpperCase()),
+          );
+        }),
       );
 
       const parent = craftUse(
@@ -70,9 +74,9 @@ describe('makeFormTreeInsert', () => {
       const { insertUserFormTree } = makeFormTreeInsert(
         'UserForm',
         formTreeNeed<UserShape>(),
-        () => ({
-          hostTags: inject(HOST_TAG_LIST),
-        }),
+        function* () {
+          yield* craftExpose('hostTags', inject(HOST_TAG_LIST));
+        },
       );
 
       const parent = craftUse(
@@ -96,18 +100,23 @@ describe('makeFormTreeInsert', () => {
       const { insertUserFormTree } = makeFormTreeInsert(
         'UserForm',
         formTreeNeed<UserShape>(),
-        (context) =>
-          craftPipe(
+        function* (context) {
+          yield* craftPipe(
             context,
-            () => ({
-              greeting: 'hello',
-            }),
-            ({ insertions }) => ({
-              greetedName: computed(
-                () => `${(insertions as { greeting: string }).greeting} world`,
-              ),
-            }),
-          ),
+            function* () {
+              yield* craftExpose('greeting', 'hello');
+            },
+            function* ({ insertions }) {
+              yield* craftExpose(
+                'greetedName',
+                computed(
+                  () =>
+                    `${(insertions as { greeting: string }).greeting} world`,
+                ),
+              );
+            },
+          );
+        },
       );
 
       const parent = craftUse(
@@ -135,7 +144,7 @@ describe('makeFormTreeInsert', () => {
       const { insertUserFormTree } = makeFormTreeInsert(
         'UserForm',
         formTreeNeed<UserShape>(),
-        insertSelectFormTree('user', () => ({})),
+        insertSelectFormTree('user', function* () {}),
       );
 
       craftUse(
@@ -154,7 +163,9 @@ describe('makeFormTreeInsert', () => {
     const { UserFormTree } = makeFormTreeInsert(
       'UserForm',
       formTreeNeed<UserShape>(),
-      insertSelectFormTree('user', () => ({ marker: 1 as const })),
+      insertSelectFormTree('user', function* () {
+        yield* craftExpose('marker', 1 as const);
+      }),
     );
 
     // Runtime value is undefined (sentinel only used for `typeof UserFormTree`).

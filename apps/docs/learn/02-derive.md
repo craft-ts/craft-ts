@@ -5,12 +5,13 @@ them across the component.
 
 ## The insertion argument
 
-The last argument of a primitive is an **insertion**: a function that receives
-the primitive's internals and returns whatever you want exposed on it.
+The last argument of a primitive is an **insertion**: a generator function that
+receives the primitive's internals and **yields** whatever you want exposed on
+it — named methods with `craftMethod`, derived values with `craftComputed`.
 
 <<< @/tests/snippets/learn/02-derive/tasks-insertion.spec.ts#tasks-insertion
 
-Everything you return is now on the ref:
+Everything the insertion yields is now on the ref:
 
 ```typescript
 yield* tasks(); // the array

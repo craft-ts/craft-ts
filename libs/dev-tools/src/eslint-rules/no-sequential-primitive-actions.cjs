@@ -50,7 +50,7 @@ module.exports = {
         const origin = init && delegatedCall(init);
         return Boolean(origin && isOwnPrimitiveCreation(origin));
       }
-      // A destructured parameter of an insertion callback: `({ set, update }) => …`.
+      // A destructured parameter of an insertion: `function* ({ set, update }) { … }`.
       const definition = variable.defs[0];
       return (
         definition?.type === 'Parameter' && isInsertionCallback(definition.node)

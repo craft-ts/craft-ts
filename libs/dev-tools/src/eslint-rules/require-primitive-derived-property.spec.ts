@@ -24,10 +24,10 @@ describe('require-primitive-derived-property', () => {
       'src/app/demo.ts': `
         import { craftService, craftMethod as method, state } from '@craft-ts/core';
         const { Counter } = craftService({ name: 'counter' }, function* () {
-          const count = yield* state('count', 0, ({ update }) => ({
-            addOne: () => update(value => value + 1),
-            subtractOne: () => update(value => value - 1),
-          }));
+          const count = yield* state('count', 0, function* ({ update }) {
+            yield* method('addOne', () => update(value => value + 1));
+            yield* method('subtractOne', () => update(value => value - 1));
+          });
           yield* method('addOne', function* () { yield* count.addOne(); });
           yield* method('subtractOne', function* () { yield* count.subtractOne(); });
         });
@@ -65,7 +65,9 @@ describe('require-primitive-derived-property', () => {
         import { Activity } from './activity';
         import { storeChoice } from './storage';
         const { Picker } = craftService({ name: 'picker' }, function* () {
-          const choice = yield* state('choice', '', ({ set }) => ({ choose: (value: string) => set(value) }));
+          const choice = yield* state('choice', '', function* ({ set }) {
+            yield* craftMethod('choose', (value: string) => set(value));
+          });
           const helper = function* (value: string) { yield* choice.choose(value); };
           yield* craftMethod('withService', function* (value: string) {
             yield* choice.choose(value);
@@ -237,7 +239,9 @@ describe('require-primitive-derived-property', () => {
           const userQuery = yield* query(
             'userQuery',
             {},
-            ({ state }) => ({ total: computed(() => state()?.length ?? 0) }),
+            function* ({ state }) {
+              yield* craftExpose('total', computed(() => state()?.length ?? 0));
+            },
           );
           return null;
         });
@@ -266,9 +270,12 @@ describe('require-primitive-derived-property', () => {
 
     expect(messages).toEqual([]);
     expect(output).toContain(
-      "const userQuery = yield* query('userQuery', {}, ({ state }) => ({ total: computed(() => state()?.length ?? 0) }));",
+      "const userQuery = yield* query('userQuery', {}, function* ({ state }) { yield* craftExpose('total', computed(() => state()?.length ?? 0)); });",
     );
     expect(output).toContain('const total = userQuery.total;');
+    expect(output).toContain(
+      "import { craftComponent, query, craftExpose } from '@craft-ts/core';",
+    );
   });
 
   it('composes with an existing insertion and adds missing imports', async () => {
@@ -291,10 +298,10 @@ describe('require-primitive-derived-property', () => {
 
     expect(messages).toEqual([]);
     expect(output).toContain(
-      "import { craftComponent, craftComputed, insertStoragePersister, query, insertQueryPipe } from '@craft-ts/core';",
+      "import { craftComponent, craftComputed, insertStoragePersister, query, insertQueryPipe, craftExpose } from '@craft-ts/core';",
     );
     expect(output).toContain(
-      "insertQueryPipe(insertStoragePersister(craftUnique({\n              key: 'user',\n            })), ({ state }) => ({ total: computed(() => state()?.length ?? 0) }))",
+      "insertQueryPipe(insertStoragePersister(craftUnique({\n              key: 'user',\n            })), function* ({ state }) { yield* craftExpose('total', computed(() => state()?.length ?? 0)); })",
     );
     expect(output).toContain("import { computed } from '@angular/core';");
   });

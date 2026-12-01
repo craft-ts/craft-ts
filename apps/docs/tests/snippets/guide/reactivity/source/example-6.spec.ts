@@ -19,9 +19,9 @@ const { Reset } = craftService(
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 0, ({ set }) => ({
-      reset: on$(Reset, () => set(0)),
-    }));
+    yield* state('counter', 0, function* ({ set }) {
+      yield* on$(Reset, () => set(0));
+    });
 
     yield* Reset.reset$();
   },

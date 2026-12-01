@@ -58,6 +58,10 @@ declare function source$(...args: unknown[]): unknown;
 declare function craftEffect(...args: unknown[]): unknown;
 declare function craftComputed(...args: unknown[]): unknown;
 declare function craftMethod(...args: unknown[]): unknown;
+declare function craftExpose(...args: unknown[]): unknown;
+declare function craftPipe(...args: unknown[]): unknown;
+declare function insertStatePipe(...args: unknown[]): unknown;
+declare function on$(...args: unknown[]): unknown;
 declare function craftPrivate<T>(generator: T): T;
 declare function settled(...args: unknown[]): unknown;
 declare function div(...args: unknown[]): unknown;
@@ -155,10 +159,10 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         const rawAddLine = createServerFunctionClient(craftUnique('ecommerce.cart.addLine'));
         const rawRemoveLine = createServerFunctionClient(craftUnique('ecommerce.cart.removeLine'));
         const { Cart } = craftService({ name: 'Cart', providedIn: 'global' }, function* () {
-          const cartLines = yield* state('cartLines', [] as number[], ({ set }) => ({
-            add: function* (line: number) { yield* rawAddLine({ line }); yield* set([line]); },
-            remove: function* (line: number) { yield* rawRemoveLine({ line }); },
-          }));
+          const cartLines = yield* state('cartLines', [] as number[], function* ({ set }) {
+            yield* craftMethod('add', function* (line: number) { yield* rawAddLine({ line }); yield* set([line]); });
+            yield* craftMethod('remove', function* (line: number) { yield* rawRemoveLine({ line }); });
+          });
           yield* craftComputed('cartCount', function* () {
             return (yield* cartLines()).length;
           });
@@ -192,9 +196,9 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         const rawLogin = createServerFunctionClient(craftUnique('ecommerce.auth.login'));
         function* signIn(input: unknown) { return yield* rawLogin(input); }
         const { Session } = craftService({ name: 'Session', providedIn: 'global' }, function* () {
-          const currentSession = yield* state('currentSession', undefined as unknown, ({ set }) => ({
-            open: (value: unknown) => set(value),
-          }));
+          const currentSession = yield* state('currentSession', undefined as unknown, function* ({ set }) {
+            yield* craftMethod('open', (value: unknown) => set(value));
+          });
           yield* query('signInProcess', {
             method: (input: unknown) => input,
             loader: function* ({ params }) {
@@ -220,6 +224,49 @@ describe('analyzeDependencyGraph reactive granularity', () => {
     );
     expect(edgeLabels(graph, 'query:signInProcess', 'calls')).toContain(
       'calls->ecommerce.auth.login',
+    );
+  });
+
+  it('reads the methods an insertion exposes from what it yields', async () => {
+    const root = await fixture({
+      'counter.ts': `
+        ${CRAFT_STUBS}
+
+        const { Counter } = craftService(
+          { name: 'Counter', providedIn: 'global' },
+          function* () {
+            const count = yield* state('count', 0, function* (context) {
+              yield* craftMethod('increment', () => context.update((value: number) => value + 1));
+              yield* craftExpose('reset', () => context.set(0));
+              yield* craftExpose('label', 'count');
+              yield* craftPrivate(craftMethod('hidden', () => context.set(42)));
+              yield* on$(source$('tick$'), () => context.set(1));
+              yield* craftPipe(context, function* ({ set }: any) {
+                yield* craftMethod('clear', () => set(0));
+              });
+            });
+            yield* craftMethod('bump', function* () {
+              yield* count.increment();
+            });
+          },
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    const [count] = nodeByLabel(graph, 'state:count');
+    expect(
+      [...((count?.details?.['exposedMethods'] as string[]) ?? [])].sort(),
+    ).toEqual(['clear', 'increment', 'reset']);
+    // A craftExpose in an insertion is a member of the state, not of the service.
+    expect(nodeByLabel(graph, 'Counter.reset')).toEqual([]);
+    expect(nodeByLabel(graph, 'Counter.label')).toEqual([]);
+    expect(edgeLabels(graph, 'craftMethod:bump', 'writes')).toContain(
+      'writes->state:count',
     );
   });
 
@@ -291,11 +338,11 @@ describe('analyzeDependencyGraph reactive granularity', () => {
 
         const PixelArt = craftComponent('PixelArt', {}, function* () {
           const ui = yield* state('ui', { color: '#000' });
-          const cells = yield* state('cells', [], ({ state }) => ({
-            paintedCount: craftComputed('paintedCount', function* () {
+          const cells = yield* state('cells', [], function* ({ state }) {
+            yield* craftComputed('paintedCount', function* () {
               return (yield* state()).length;
-            }),
-          }));
+            });
+          });
           return div([
             span(function* () { return yield* cells.paintedCount(); }),
             span(function* () { return yield* ui(); }),
@@ -326,12 +373,12 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         const { Counter } = craftService(
           { name: 'Counter', providedIn: 'function' },
           function* () {
-            const count = yield* state('count', 0, ({ state, update }) => ({
-              doubled: craftComputed('doubled', function* () {
+            const count = yield* state('count', 0, function* ({ state, update }) {
+              yield* craftComputed('doubled', function* () {
                 return (yield* state()) * 2;
-              }),
-              increment: () => update((value) => value + 1),
-            }));
+              });
+              yield* craftMethod('increment', () => update((value) => value + 1));
+            });
             return { count };
           },
         );
@@ -362,14 +409,14 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         const { Search } = craftService(
           { name: 'Search', providedIn: 'function' },
           function* () {
-            const results = yield* query('results', () => Promise.resolve([]), ({ resource }) => ({
-              isLoading: craftComputed('isLoading', function* () {
+            const results = yield* query('results', () => Promise.resolve([]), function* ({ resource }) {
+              yield* craftComputed('isLoading', function* () {
                 return yield* resource.isLoading();
-              }),
-              hasResults: craftComputed('hasResults', function* () {
+              });
+              yield* craftComputed('hasResults', function* () {
                 return ((yield* resource.value())?.length ?? 0) > 0;
-              }),
-            }));
+              });
+            });
             const showEmpty = craftComputed('showEmpty', function* () {
               return !(yield* results.isLoading()) && !(yield* results.hasResults());
             });
@@ -568,11 +615,9 @@ describe('analyzeDependencyGraph reactive granularity', () => {
               });
               // The insertion context's reader, renamed after the state.
               yield* state('draft', { text: '' }, function* ({ state: draft }) {
-                return {
-                  size: yield* craftComputed('size', function* () {
-                    return (yield* draft()).text.length;
-                  }),
-                };
+                yield* craftComputed('size', function* () {
+                  return (yield* draft()).text.length;
+                });
               });
             },
           );
@@ -598,12 +643,12 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         const { Counter } = craftService(
           { name: 'Counter', providedIn: 'function' },
           function* () {
-            const count = yield* state('count', 0, ({ state, update }) => ({
-              doubled: craftComputed('doubled', function* () {
+            const count = yield* state('count', 0, function* ({ state, update }) {
+              yield* craftComputed('doubled', function* () {
                 return (yield* state()) * 2;
-              }),
-              increment: () => update((value) => value + 1),
-            }));
+              });
+              yield* craftMethod('increment', () => update((value) => value + 1));
+            });
             return { count };
           },
         );
@@ -974,9 +1019,9 @@ describe('analyzeDependencyGraph insertions', () => {
         const { Session } = craftService(
           { name: 'Session', providedIn: 'global' },
           function* () {
-            const currentSession = yield* state('currentSession', undefined, ({ set }) => ({
-              open: (value: unknown) => set(value),
-            }));
+            const currentSession = yield* state('currentSession', undefined, function* ({ set }) {
+              yield* craftMethod('open', (value: unknown) => set(value));
+            });
             yield* query('signInProcess', {
               loader: function* () {
                 yield* currentSession.open({ user: 'roma' });
@@ -1218,8 +1263,8 @@ describe('analyzeDependencyGraph insertions', () => {
             const cells = yield* state(
               'cells',
               [],
-              insertSelect('cell', () => ({})),
-              insertSelect('cell', () => ({})),
+              insertSelect('cell', function* () {}),
+              insertSelect('cell', function* () {}),
             );
             return { cells };
           },
@@ -1262,9 +1307,7 @@ describe('analyzeDependencyGraph insertions', () => {
                 return { reading: {} };
               },
               function* ({ currentStep }) {
-                return {
-                  isReading: craftComputed('isReading', () => currentStep()),
-                };
+                yield* craftComputed('isReading', () => currentStep());
               },
             );
             return div([String(machine)]);

@@ -10,6 +10,8 @@ import {
 } from './util/update-state.util';
 import { ObjectDeepPath } from './util/types/object-deep-path-mapper.type';
 import { MergeObject, Prettify } from './util/util.type';
+import { craftMethod } from './craft-method';
+import type { ExposeRequestsOfRecord } from './insertion-exposure';
 
 type ArrayObjectDeepPath<State extends object> =
   ObjectDeepPath<State> extends infer Path
@@ -227,12 +229,27 @@ export function insertEntities<
         }
   >,
 ) {
-  return (
+  return function* (
     context: InsertionStateFactoryContext<State, PreviousInsertionsOutputs> & {
       identifier?: StateIdentifier;
     },
-  ) => {
-    const methods: Record<string, (payload: unknown) => void> = {};
+  ): Generator<
+    ExposeRequestsOfRecord<
+      Prettify<
+        EntitiesUtilsToMap<
+          EntityHelperFns,
+          StateType,
+          K,
+          HasStateIdentifier,
+          StateIdentifier,
+          'path' extends keyof typeof config ? true : false,
+          Path
+        >
+      >
+    >,
+    void,
+    unknown
+  > {
     const hasPath = 'path' in config;
     const path = hasPath ? (config as { path: string }).path : undefined;
     const pathKeys = path ? path.split('.') : undefined;
@@ -255,7 +272,9 @@ export function insertEntities<
         ? `${pathMethodPrefix}${helperName[0].toUpperCase()}${helperName.slice(1)}`
         : helperName;
 
-      methods[methodName] = (payload: any) => {
+      // One craftMethod per helper, exposed under its (possibly path-prefixed)
+      // name.
+      yield* craftMethod(methodName, (payload: any) => {
         context.update((state) => {
           const hasSelect = 'select' in payload && payload.select;
           const targetState = hasSelect
@@ -297,22 +316,7 @@ export function insertEntities<
 
           return updatedEntities;
         });
-      };
+      }) as Generator<never, unknown, unknown>;
     }
-    return methods as Prettify<
-      EntitiesUtilsToMap<
-        EntityHelperFns,
-        StateType,
-        K,
-        HasStateIdentifier,
-        StateIdentifier,
-        'path' extends keyof typeof config ? true : false,
-        Path
-      >
-    > & {
-      testState: State;
-      testPath: Path;
-      testHasPath: 'path' extends keyof typeof config ? true : false;
-    };
   };
 }

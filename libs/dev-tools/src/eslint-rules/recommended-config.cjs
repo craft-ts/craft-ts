@@ -12,6 +12,8 @@ module.exports = {
   'craft-ts/craft-query-params-name-match': 'warn',
   // A craftService exposes the named primitives it yields; it never returns.
   'craft-ts/no-craft-service-return': 'error',
+  // An insertion is a generator exposing what it yields; it never returns.
+  'craft-ts/no-insertion-return': 'error',
   'craft-ts/no-duplicate-craft-service-exposure': 'error',
   'craft-ts/no-mutable-craft-service-closure-state': 'error',
   'craft-ts/no-implicit-craft-state': 'error',

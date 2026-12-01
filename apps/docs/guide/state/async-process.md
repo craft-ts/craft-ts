@@ -53,11 +53,11 @@ const { shareContent } =
         return (yield* BrowserNavigator.share(params)) as Promise<undefined>;
       },
     },
-    ({ resource }) => ({
-      isMenuOpen: craftUse(craftComputed('isMenuOpen', function* () {
+    function* ({ resource }) {
+      yield* craftComputed('isMenuOpen', function* () {
         return (yield* resource.status()) === 'loading';
-      })),
-    }),
+      });
+    },
   );
 
 yield * shareContent.method({ title: 'Hello AI!', url: 'https://example.com' });

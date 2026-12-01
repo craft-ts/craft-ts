@@ -14,6 +14,7 @@ import { ɵcreateHostTaggedInjector } from './craft-service';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
 import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
+import { ɵinsertionMethodRuntimeContextToken } from './insertion-runtime';
 import {
   CRAFT_METHOD,
   markCraftMethod,
@@ -138,6 +139,23 @@ export function craftMethod<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, Yielded, Config>
 >;
+/**
+ * A synchronous method — typically one an insertion exposes:
+ * `yield* craftMethod('select', (id: string) => …)`. It runs in its own
+ * `method:<name>` injector, exactly like the generator form.
+ */
+export function craftMethod<
+  Name extends string,
+  Args extends unknown[],
+  Result,
+  Config extends CraftMethodNameConfig<Name> = Name,
+>(
+  name: Config,
+  method: (...args: Args) => Result,
+): NamedCraftPrimitiveGen<
+  CraftMethodConfigName<Config>,
+  TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, never, Config>
+>;
 export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   nameOrConfig: CraftMethodNameConfig<string>,
   selfOrFactory: This | CraftMethodGenerator<This, Args, Yielded, Result>,
@@ -150,13 +168,33 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   assertInInjectionContext(craftMethod);
   const injector = inject(Injector);
   const resolvedName = resolveCraftMethodName(nameOrConfig);
-  const extraProviders = resolveCraftMethodProviders(nameOrConfig);
+  // Created in an insertion: the method carries its primitive's runtime
+  // context (`injectStateMethodRuntimeContext()`, …) on its own injector.
+  const insertionRuntimeContext = injector.get(
+    ɵinsertionMethodRuntimeContextToken(),
+    null,
+  );
+  const extraProviders = [
+    ...(insertionRuntimeContext
+      ? [
+          insertionRuntimeContext(
+            (maybeFactory ?? selfOrFactory) as (...args: never[]) => unknown,
+          ),
+        ]
+      : []),
+    ...resolveCraftMethodProviders(nameOrConfig),
+  ];
   const methodInjector = ɵcreateHostTaggedInjector(
     injector,
     `method:${resolvedName}`,
     extraProviders,
   );
-  const wrapFn = runInInjectionContext(methodInjector, () => injectFnWrapper());
+  // Wrapped INSIDE the method injector: wrap observers resolve the method's
+  // providers (its runtime context included) when they see the factory.
+  const wrapFn = <Factory extends (...args: never[]) => unknown>(
+    factory: Factory,
+  ): Factory =>
+    runInInjectionContext(methodInjector, () => injectFnWrapper()(factory));
 
   if (maybeFactory) {
     const self = selfOrFactory as This;

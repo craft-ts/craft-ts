@@ -22,6 +22,10 @@ import type {
   CraftMachineControls,
   CraftMachineInsertionContext,
 } from './craft-state-machine';
+import {
+  ɵexposeInsertionRecord,
+  type ExposeRequestsOf,
+} from './insertion-expose-record';
 
 /**
  * One recorded moment of a machine: the transition that produced it, and the
@@ -148,8 +152,9 @@ const DEFAULT_LIMIT = 50;
 type HistoryInsertion<Steps extends string, Features> = (
   context: CraftMachineInsertionContext<any, Steps, any>,
 ) => Generator<
-  GetServiceYields<typeof StorageService>,
-  HistoryOutput<Steps> & Features,
+  | GetServiceYields<typeof StorageService>
+  | ExposeRequestsOf<HistoryOutput<Steps> & Features>,
+  void,
   unknown
 >;
 
@@ -231,7 +236,7 @@ export function withStateMachineHistory(
   ...rest: CraftHistoryFeature<object>[]
 ): (
   context: CraftMachineInsertionContext<any, string, any>,
-) => Generator<unknown, unknown, unknown> {
+) => Generator<unknown, void, unknown> {
   const options =
     typeof optionsOrFeature === 'function' || optionsOrFeature === undefined
       ? {}
@@ -428,7 +433,7 @@ export function withStateMachineHistory(
       controls: machine,
     };
 
-    return Object.assign(
+    const exposed = Object.assign(
       {
         history: createYieldableReactiveValue(entries.asReadonly(), 'history'),
         historyCursor: createYieldableReactiveValue(
@@ -437,7 +442,10 @@ export function withStateMachineHistory(
         ),
       },
       ...features.map((feature) => feature(featureContext)),
-    ) as object;
+    ) as Record<string, unknown>;
+    // An insertion's API is what it yields: the history and every feature's
+    // members are exposed under their names (a later feature wins).
+    yield* ɵexposeInsertionRecord(exposed);
   };
 }
 

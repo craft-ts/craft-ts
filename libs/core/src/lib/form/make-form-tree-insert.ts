@@ -1,6 +1,8 @@
-import { inject, Injector, runInInjectionContext } from '../host/craft-compat';
+import { inject, Injector } from '../host/craft-compat';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
-import { isGenerator, runCraftGenerator } from '../craft-generator-runtime';
+import type { InsertionOutputs } from '../craft-primitive-gen';
+import { ɵexecuteInsertion } from '../insertion-runtime';
+import { ɵexposeInsertionRecord } from '../insertion-expose-record';
 import type {
   FormWithInsertions,
   InsertionFormFactoryContext,
@@ -27,8 +29,9 @@ type TreeKey<HostName extends string> = `${HostName}Tree`;
 type MakeFormTreeInsertReturn<
   HostName extends string,
   NeedShape,
-  MergedInsertions,
+  Yielded,
 > = {
+  // The tree's insertion re-exposes what the wrapped insertion yields.
   [K in InsertTreeKey<HostName>]: <
     ParentState extends NeedShape,
     FormIdentifier extends string | number | unknown = unknown,
@@ -36,11 +39,15 @@ type MakeFormTreeInsertReturn<
   >() => InsertionsFormFactory<
     ParentState,
     FormIdentifier,
-    MergedInsertions,
-    PreviousInsertionsOutputs
+    {},
+    PreviousInsertionsOutputs,
+    Yielded
   >;
 } & {
-  [K in TreeKey<HostName>]: FormWithInsertions<NeedShape, MergedInsertions>;
+  [K in TreeKey<HostName>]: FormWithInsertions<
+    NeedShape,
+    InsertionOutputs<Yielded>
+  >;
 };
 
 const FORM_TREE_INSERTION_INVALID_YIELD_ERROR_MESSAGE =
@@ -58,7 +65,6 @@ const FORM_TREE_INSERTION_APP_START_ERROR_MESSAGE =
 export function makeFormTreeInsert<
   const HostName extends string,
   NeedShape,
-  Insertion1,
   Insertion1Yielded = never,
 >(
   hostName: HostName,
@@ -66,11 +72,11 @@ export function makeFormTreeInsert<
   insertion1: InsertionsFormFactory<
     NeedShape,
     unknown,
-    Insertion1,
+    {},
     {},
     Insertion1Yielded
   >,
-): MakeFormTreeInsertReturn<HostName, NeedShape, Insertion1>;
+): MakeFormTreeInsertReturn<HostName, NeedShape, Insertion1Yielded>;
 
 // =====================================================================
 //  Implementation
@@ -80,45 +86,43 @@ export function makeFormTreeInsert(
   hostName: string,
   _needShape: FormTreeNeed<unknown>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion1: InsertionsFormFactory<any, any, any, any>,
+  insertion1: InsertionsFormFactory<any, any, any, any, any>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   const factory = () => {
-    return (
+    return function* formTreeInsertion(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       parentContext: InsertionFormFactoryContext<any, any, any>,
-    ) => {
+    ) {
       const taggedInjector = ɵcreateHostTaggedInjector(
         inject(Injector),
         `formTree:${hostName}`,
       );
 
-      const result = runInInjectionContext(taggedInjector, () =>
-        insertion1({
-          ...parentContext,
-          insertions: {
-            ...(parentContext.insertions as Record<string, unknown>),
-          } as never,
-        }),
+      // The wrapped insertion runs under `formTree:<host>`; what it exposes
+      // is re-exposed as the tree insertion's own API.
+      const exposed = ɵexecuteInsertion(
+        insertion1 as (context: unknown) => unknown,
+        [
+          {
+            ...parentContext,
+            insertions: {
+              ...(parentContext.insertions as Record<string, unknown>),
+            } as never,
+          },
+        ],
+        taggedInjector,
+        {
+          owner: `makeFormTreeInsert("${hostName}")`,
+          invalidYieldErrorMessage:
+            FORM_TREE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage:
+            FORM_TREE_INSERTION_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage:
+            FORM_TREE_INSERTION_APP_START_ERROR_MESSAGE,
+        },
       );
-
-      return (
-        isGenerator(result)
-          ? runInInjectionContext(taggedInjector, () =>
-              runCraftGenerator({
-                iterator: result,
-                injector: taggedInjector,
-                hostScope: 'function',
-                invalidYieldErrorMessage:
-                  FORM_TREE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
-                multipleAppStartErrorMessage:
-                  FORM_TREE_INSERTION_APP_START_ERROR_MESSAGE,
-                onAppStartNotSupportedErrorMessage:
-                  FORM_TREE_INSERTION_APP_START_ERROR_MESSAGE,
-              }).value,
-            )
-          : result
-      ) as Record<string, unknown>;
+      yield* ɵexposeInsertionRecord(exposed);
     };
   };
 

@@ -15,6 +15,8 @@ import {
 } from './insert-select-form-tree';
 import { cEmail, cMinLength, cRequired, cValidator } from './validator';
 import { craftUse } from '../craft-use';
+import { craftExpose } from '../craft-primitive-gen';
+import { craftMethod } from '../craft-method';
 import { craftService, type CraftServiceProvider } from '../craft-service';
 import {
   flushCraftTest,
@@ -93,14 +95,15 @@ describe('insertFormAttributes', () => {
             },
           },
           insertForm(
-            insertSelectFormTree('profile', (context) =>
-              craftPipe(
-                context,
-                insertNoopTypingAnchor,
-                insertFormAttributes(() => ({
-                  hidden: hidden.asReadonly(),
-                })),
-              ),
+            insertSelectFormTree('profile', function* (context) {
+              yield* craftPipe(
+                  context,
+                  insertNoopTypingAnchor,
+                  insertFormAttributes(() => ({
+                    hidden: hidden.asReadonly(),
+                  })),
+                );
+            },
             ),
           ),
         ),
@@ -430,11 +433,12 @@ describe('insertFormAttributes', () => {
             'profileForm',
             { email: 'romain@example.com' },
             insertForm(
-              ({ state }) => ({
-                upperEmail: computed(() =>
-                  craftUse(state()).email.toUpperCase(),
-                ),
-              }),
+              function* ({ state }) {
+                yield* craftExpose(
+                  'upperEmail',
+                  computed(() => craftUse(state()).email.toUpperCase()),
+                );
+              },
               insertFormAttributes((context) => {
                 seen.insertionsHasUpperEmail =
                   typeof (context.insertions as { upperEmail?: unknown })
@@ -483,9 +487,11 @@ describe('insertFormAttributes', () => {
             'f',
             { name: 'romain' },
             insertForm(
-              ({ field }) => ({
-                getNameUpper: () => field.value().name.toUpperCase(),
-              }),
+              function* ({ field }) {
+                yield* craftMethod('getNameUpper', () =>
+                  field.value().name.toUpperCase(),
+                );
+              },
               insertFormAttributes(({ insertions }) => {
                 // chained insertion output is reachable in subsequent insertions
                 expect(
@@ -520,14 +526,15 @@ describe('insertFormAttributes', () => {
             ],
             insertForm(
               { identifier: ({ item }) => item.id },
-              insertSelectFormTree('email', (context) =>
-                craftPipe(
-                  context,
-                  insertNoopTypingAnchor,
-                  insertFormAttributes(() => ({
-                    validators: [cRequired(), cEmail()],
-                  })),
-                ),
+              insertSelectFormTree('email', function* (context) {
+                yield* craftPipe(
+                    context,
+                    insertNoopTypingAnchor,
+                    insertFormAttributes(() => ({
+                      validators: [cRequired(), cEmail()],
+                    })),
+                  );
+              },
               ),
             ),
           ),
@@ -564,15 +571,16 @@ describe('insertFormAttributes', () => {
             ],
             insertForm(
               { identifier: ({ item }) => item.id },
-              insertSelectFormTree('email', (context) =>
-                craftPipe(
-                  context,
-                  insertNoopTypingAnchor,
-                  insertFormAttributes(({ formIdentifier }) => {
-                    seenIdentifiers.push(formIdentifier);
-                    return { validators: [cRequired()] };
-                  }),
-                ),
+              insertSelectFormTree('email', function* (context) {
+                yield* craftPipe(
+                    context,
+                    insertNoopTypingAnchor,
+                    insertFormAttributes(({ formIdentifier }) => {
+                      seenIdentifiers.push(formIdentifier);
+                      return { validators: [cRequired()] };
+                    }),
+                  );
+              },
               ),
             ),
           ),
@@ -599,13 +607,13 @@ describe('formAttributes', () => {
         state(
           'fieldForm',
           '' as string,
-          insertForm((context) =>
-            formAttributes(context, {
+          insertForm(function* (context) {
+            yield* formAttributes(context, {
               disable: disabled.asReadonly(),
               hidden: hidden.asReadonly(),
               readonly: readonly.asReadonly(),
-            }),
-          ),
+            });
+          }),
         ),
       );
 
@@ -631,8 +639,8 @@ describe('formAttributes', () => {
         state(
           'fieldForm',
           fieldState,
-          insertForm((context) =>
-            formAttributes(context, {
+          insertForm(function* (context) {
+            yield* formAttributes(context, {
               validators: [
                 cRequired(),
                 cValidator({
@@ -646,8 +654,8 @@ describe('formAttributes', () => {
                     ),
                 }),
               ],
-            }),
-          ),
+            });
+          }),
         ),
       );
 
@@ -677,20 +685,22 @@ describe('formAttributes', () => {
           'loginForm',
           { email: '', password: '' } satisfies LoginData,
           insertForm(
-            (context) =>
-              selectFormTree(context, 'email', (sub) =>
-                formAttributes(sub, {
+            function* (context) {
+              yield* selectFormTree(context, 'email', function* (sub) {
+                yield* formAttributes(sub, {
                   validators: [
                     cRequired(),
                     cEmail(),
                     cMinLength({ minLength: 5 }),
                   ],
-                }),
-              ),
-            (context) =>
-              selectFormTree(context, 'password', (sub) =>
-                formAttributes(sub, { validators: [cRequired()] }),
-              ),
+                });
+              });
+            },
+            function* (context) {
+              yield* selectFormTree(context, 'password', function* (sub) {
+                yield* formAttributes(sub, { validators: [cRequired()] });
+              });
+            },
           ),
         ),
       );
@@ -735,9 +745,9 @@ describe('formAttributes', () => {
         state(
           'fieldForm',
           '' as string,
-          insertForm((context) =>
-            formAttributes(context, { validators: [cRequired()] }),
-          ),
+          insertForm(function* (context) {
+            yield* formAttributes(context, { validators: [cRequired()] });
+          }),
         ),
       );
 
@@ -765,12 +775,12 @@ describe('formAttributes', () => {
             { id: 'a', email: 'a@a.com' },
             { id: 'b', email: 'b@b.com' },
           ],
-          insertForm({ identifier: ({ item }) => item.id }, (context) =>
-            selectFormTree(context, 'email', (sub) => {
+          insertForm({ identifier: ({ item }) => item.id }, function* (context) {
+            yield* selectFormTree(context, 'email', function* (sub) {
               seenIdentifiers.push(sub.formIdentifier);
-              return formAttributes(sub, { validators: [cRequired()] });
-            }),
-          ),
+              yield* formAttributes(sub, { validators: [cRequired()] });
+            });
+          }),
         ),
       );
 
@@ -788,8 +798,8 @@ describe('formAttributes', () => {
         state(
           'fieldForm',
           fieldState,
-          insertForm((context) =>
-            formAttributes(context, {
+          insertForm(function* (context) {
+            yield* formAttributes(context, {
               validators: [
                 cValidator({
                   name: 'hasAtSign',
@@ -802,8 +812,8 @@ describe('formAttributes', () => {
                   exception: () => craftException({ _tag: 'MISSING_DOT' }),
                 }),
               ],
-            }),
-          ),
+            });
+          }),
         ),
       );
 

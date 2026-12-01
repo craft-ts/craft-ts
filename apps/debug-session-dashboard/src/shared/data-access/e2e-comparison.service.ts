@@ -75,6 +75,8 @@ export const { E2eComparison } = craftService(
       },
       // The overload with insertions types `value` as the decoded report, not
       // as the HTTP request (same form as `archived` in session-archive.service).
-    }, () => ({}));
+    }, function* () {
+      // Exposes nothing: only selects the overload that types `value`.
+    });
   },
 );

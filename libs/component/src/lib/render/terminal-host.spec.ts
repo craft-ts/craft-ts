@@ -8,6 +8,7 @@ import {
   markYieldableValue,
   state,
   ɵinject as inject,
+  craftMethod,
 } from '@craft-ts/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -90,12 +91,18 @@ describe('terminal host', () => {
         const tasks = yield* state(
           'tasks',
           ['Wire the host', 'Ship it'],
-          () => ({}),
+          function* () {
+            // An insertion exposing nothing.
+          },
         );
-        const selected = yield* state('selected', 0, ({ update }) => ({
-          down: () => update((index) => Math.min(index + 1, 1)),
-          up: () => update((index) => Math.max(index - 1, 0)),
-        }));
+        const selected = yield* state('selected', 0, function* ({ update }) {
+          yield* craftMethod('down', () =>
+            update((index) => Math.min(index + 1, 1)),
+          );
+          yield* craftMethod('up', () =>
+            update((index) => Math.max(index - 1, 0)),
+          );
+        });
         yield* craftComputed('taskLines', function* () {
           const current = yield* selected();
           return (yield* tasks()).map((label, index) => ({

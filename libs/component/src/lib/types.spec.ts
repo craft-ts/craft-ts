@@ -1545,11 +1545,11 @@ it('keeps yieldable primitive properties in template VNodes', () => {
   } = craftService(
     { name: 'derivedStatePropertyBindingView', providedIn: 'toProvide' },
     function* () {
-      yield* state('counter', 0, ({ state }) => ({
-        disabled: craftUse(craftComputed('disabled', function* () {
+      yield* state('counter', 0, function* ({ state }) {
+        yield* craftComputed('disabled', function* () {
           return (yield* state()) % 2 === 0;
-        })),
-      }));
+        });
+      });
     },
   );
 
@@ -1572,9 +1572,9 @@ it('keeps yieldable primitive properties in template VNodes', () => {
     craftService(
       { name: 'directStateContextView', providedIn: 'toProvide' },
       function* () {
-        yield* state('counter', 0, ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -2025,13 +2025,13 @@ it('tracks translated labels exposed from nested insertSelect state', () => {
       yield* state(
         'items',
         [{ key: 'first' }, { key: 'second' }],
-        insertSelect('item', ({ state: selectedItem }) => ({
+        insertSelect('item', function* ({ state: selectedItem }) {
           // Named, because a template contract identifies a member by the name
           // its primitive carries.
-          translatedLabel: craftUse(craftComputed('translatedLabel', function* () {
+          yield* craftComputed('translatedLabel', function* () {
             return `translated:${(yield* selectedItem()).key}`;
-          })),
-        })),
+          });
+        }),
       );
     },
   );

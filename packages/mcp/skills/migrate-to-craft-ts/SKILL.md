@@ -77,12 +77,13 @@ cannot be inferred safely. Preserve unrelated user changes.
   const { myForm } = state(
     'myForm',
     initialValue,
-    (context) =>
-      craftPipe(
-        context,
-        ({ set, update }) => ({ set, update }),
-        insertForm(/* field trees and submit */),
-      ),
+    insertStatePipe(
+      function* ({ set, update }) {
+        yield* craftExpose('set', set);
+        yield* craftExpose('update', update);
+      },
+      insertForm(/* field trees and submit */),
+    ),
   )
   ```
 

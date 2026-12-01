@@ -15,6 +15,7 @@ import {
   state,
   craftUse,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -25,10 +26,10 @@ const {
 } = craftService(
   { name: 'CounterCraftServiceRegisterFor', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((v) => v + 1),
-      decrement: () => update((v) => v - 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((v) => v + 1));
+      yield* craftMethod('decrement', () => update((v) => v - 1));
+    });
   },
 );
 
@@ -82,14 +83,14 @@ export const { RegisterForDemoView, provideRegisterForDemoView } = craftService(
     yield* state(
       'counterChildIds',
       [1, 2, 3],
-      ({ update }) => ({
-        addChild: () =>
+      function* ({ update }) {
+        yield* craftMethod('addChild', () =>
           update((ids) => [
             ...ids,
             (ids.length === 0 ? 0 : (ids[ids.length - 1] ?? 0)) + 1,
-          ]),
-        removeChild: () => update((ids) => ids.slice(0, -1)),
-      }),
+          ]));
+        yield* craftMethod('removeChild', () => update((ids) => ids.slice(0, -1)));
+      },
     );
 
     const childComponents = yield* RegisterForCounterChild();

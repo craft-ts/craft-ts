@@ -2,6 +2,7 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { asyncProcess } from './async-process';
 import { craftUse } from './craft-use';
+import { craftMethod } from './craft-method';
 import { craftPipe } from './craft-pipe';
 import { isGenerator } from './craft-generator-runtime';
 import { mutation } from './mutation';
@@ -13,11 +14,11 @@ describe('yieldable insertion methods', () => {
   it('returns a yieldable invocation for state methods and source adapters', () => {
     CraftTestBed.runInInjectionContext(() => {
       const counter = craftUse(
-        state('counter', 0, ({ set }) => ({
-          increment: () => set(1),
-          read: () => 1,
-          reset$: source$<void>('reset$'),
-        })),
+        state('counter', 0, function* ({ set }) {
+          yield* craftMethod('increment', () => set(1));
+          yield* craftMethod('read', () => 1);
+          yield* source$<void, 'reset$'>('reset$');
+        }),
       );
 
       const increment = counter.increment();
@@ -35,22 +36,22 @@ describe('yieldable insertion methods', () => {
   it('allows a later pipe member to delegate to an earlier method', () => {
     CraftTestBed.runInInjectionContext(() => {
       const counter = craftUse(
-        state('counter', 0, (context) =>
-          craftPipe(
+        state('counter', 0, function* (context) {
+          yield* craftPipe(
             context,
-            ({ update }) => ({
-              increment: () => update((value) => value + 1),
-            }),
-            function* ({ insertions }) {
-              return {
-                incrementTwice: function* () {
-                  yield* insertions.increment();
-                  return yield* insertions.increment();
-                },
-              };
+            function* ({ update }) {
+              yield* craftMethod('increment', () =>
+                update((value) => value + 1),
+              );
             },
-          ),
-        ),
+            function* ({ insertions }) {
+              yield* craftMethod('incrementTwice', function* () {
+                yield* insertions.increment();
+                return yield* insertions.increment();
+              });
+            },
+          );
+        }),
       );
 
       expect(craftUse(counter.incrementTwice())).toBe(2);
@@ -67,7 +68,9 @@ describe('yieldable insertion methods', () => {
             params: () => 'initial',
             loader: async () => ({ value: 0 }),
           },
-          ({ set }) => ({ mark: () => set({ value: 1 }) }),
+          function* ({ set }) {
+            yield* craftMethod('mark', () => set({ value: 1 }));
+          },
         ),
       );
       const mutationRef = craftUse(
@@ -77,7 +80,9 @@ describe('yieldable insertion methods', () => {
             method: (value: number) => value,
             loader: async ({ params }) => ({ value: params }),
           },
-          ({ set }) => ({ mark: () => set({ value: 2 }) }),
+          function* ({ set }) {
+            yield* craftMethod('mark', () => set({ value: 2 }));
+          },
         ),
       );
       const processRef = craftUse(
@@ -87,7 +92,9 @@ describe('yieldable insertion methods', () => {
             method: (value: number) => value,
             loader: async ({ params }) => ({ value: params }),
           },
-          ({ set }) => ({ mark: () => set({ value: 3 }) }),
+          function* ({ set }) {
+            yield* craftMethod('mark', () => set({ value: 3 }));
+          },
         ),
       );
 

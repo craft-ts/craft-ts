@@ -333,7 +333,9 @@ function createFix({
 
   const primitiveCall = dependency.call.node;
   const primitiveName = dependency.primitive;
-  const insertion = `({ state }) => ({ ${computedName}: computed(${rewrittenComputation}) })`;
+  // An insertion exposes what it yields: the derived value is exposed under
+  // its declared name.
+  const insertion = `function* ({ state }) { yield* craftExpose('${computedName}', computed(${rewrittenComputation})); }`;
   return (fixer) => {
     const primitiveFix = createPrimitiveInsertionFix(
       fixer,
@@ -358,6 +360,15 @@ function createFix({
     );
     if (computedImportFix) {
       fixes.push(computedImportFix);
+    }
+    const exposeImportFix = createNamedImportFix(
+      fixer,
+      sourceCode,
+      '@craft-ts/core',
+      'craftExpose',
+    );
+    if (exposeImportFix) {
+      fixes.push(exposeImportFix);
     }
     return fixes;
   };

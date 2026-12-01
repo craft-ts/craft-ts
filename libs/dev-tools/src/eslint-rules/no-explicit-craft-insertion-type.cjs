@@ -5,6 +5,7 @@ const INSERTION_PIPE_NAMES = new Set([
   'insertAsyncProcessPipe',
   'insertQueryParamsPipe',
   'insertStateMachinePipe',
+  'craftPipe',
 ]);
 
 module.exports = {
@@ -19,12 +20,12 @@ module.exports = {
       parameter:
         'Do not annotate an insertion callback parameter explicitly: the Craft insertion pipe provides its context and must be allowed to infer it.',
       return:
-        'Do not annotate an insertion callback return type explicitly: Craft must infer the derived output so the primitive keeps its complete type.',
+        'Do not annotate an insertion callback return type explicitly: Craft must infer what the insertion yields so the primitive keeps its complete type.',
     },
   },
 
   create(context) {
-    const insertionPipeNames = new Set();
+    const insertionPipeNames = new Map();
 
     return {
       ImportDeclaration(node) {
@@ -39,7 +40,7 @@ module.exports = {
           if (specifier.type !== 'ImportSpecifier') continue;
           const imported = getIdentifierName(specifier.imported);
           if (imported && INSERTION_PIPE_NAMES.has(imported)) {
-            insertionPipeNames.add(specifier.local.name);
+            insertionPipeNames.set(specifier.local.name, imported);
           }
         }
       },
@@ -52,7 +53,13 @@ module.exports = {
           return;
         }
 
-        for (const argument of node.arguments) {
+        // `craftPipe(context, ...members)`: the context is not a member.
+        const members =
+          node.callee.name === 'craftPipe' ||
+          insertionPipeNames.get(node.callee.name) === 'craftPipe'
+            ? node.arguments.slice(1)
+            : node.arguments;
+        for (const argument of members) {
           const callback = unwrap(argument);
           if (!isFunction(callback)) continue;
 

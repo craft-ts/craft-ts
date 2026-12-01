@@ -14,6 +14,7 @@ import { craftException } from './craft-exception';
 import { isCraftGenShortCircuit } from './craft-gen';
 import { craftComputed } from './craft-computed';
 import { craftUse } from './craft-use';
+import { craftExpose } from './craft-primitive-gen';
 import { asyncProcess } from './async-process';
 import { mutation } from './mutation';
 import { query, type ResourceLikeQueryRef } from './query';
@@ -420,7 +421,6 @@ describe('settledState in resource insertions', () => {
           expectTypeOf<
             CraftSettledSourcesOf<typeof derived>
           >().toEqualTypeOf<'typedSettledState'>();
-          return {};
         },
       );
     });
@@ -438,13 +438,16 @@ describe('settledState in resource insertions', () => {
               return [{ id: 'ada', name: 'Ada' }];
             },
           },
-          ({ settledState }) => ({
-            firstSettledUser: computed(() => {
-              const value = craftUse(settledState());
-              expectTypeOf(value).toEqualTypeOf<User[]>();
-              return value[0]?.name ?? '';
-            }),
-          }),
+          function* ({ settledState }) {
+            yield* craftExpose(
+              'firstSettledUser',
+              computed(() => {
+                const value = craftUse(settledState());
+                expectTypeOf(value).toEqualTypeOf<User[]>();
+                return value[0]?.name ?? '';
+              }),
+            );
+          },
         ),
       );
 
@@ -467,9 +470,12 @@ describe('settledState in resource insertions', () => {
               name: 'Ada',
             }),
           },
-          ({ settledState }) => ({
-            settledUserName: computed(() => craftUse(settledState()).name),
-          }),
+          function* ({ settledState }) {
+            yield* craftExpose(
+              'settledUserName',
+              computed(() => craftUse(settledState()).name),
+            );
+          },
         ),
       );
 

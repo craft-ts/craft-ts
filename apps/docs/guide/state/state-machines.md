@@ -128,15 +128,15 @@ const machine =
       const text = yield* state(
         'text',
         { committedValue: '', value: '' },
-        insertStatePipe(insertDeepYieldable(), ({ patch }) => ({
-          change: (value: string) => patch(() => ({ value })),
-          commit: on$(commit$, () =>
+        insertStatePipe(insertDeepYieldable(), function* ({ patch }) {
+          yield* craftMethod('change', (value: string) => patch(() => ({ value })));
+          yield* on$(commit$, () =>
             patch((current) => ({ committedValue: current.value })),
-          ),
-          cancel: on$(cancel$, () =>
+          );
+          yield* on$(cancel$, () =>
             patch((current) => ({ value: current.committedValue })),
-          ),
-        })),
+          );
+        }),
       );
 
       return { edit$, commit$, cancel$, text };
@@ -324,11 +324,11 @@ const machine =
         persist: { storeName: 'demo', key: 'editor' },
       }),
       withBackNavigation(),
-      ({ currentStep }) => ({
-        isReading: craftUse(craftComputed('isReading', function* () {
+      function* ({ currentStep }) {
+        yield* craftComputed('isReading', function* () {
           return (yield* currentStep()) === 'reading';
-        })),
-      }),
+        });
+      },
     ),
   );
 ```

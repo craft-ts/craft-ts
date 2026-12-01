@@ -22,6 +22,7 @@ import {
   GlobalQueryInsertionOutput,
   PerIdentifierQueryInsertionOutput,
   ɵIDENTIFIER_QUERY_INSERTION,
+  ɵidentifierQueryFactoriesOf,
   ResourceExceptionConstraints,
 } from './query.core';
 import {
@@ -72,8 +73,13 @@ import {
 import {
   createNamedPrimitiveGen,
   type CraftPrimitiveGen,
+  type InsertionOutputs,
   type NamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
+import {
+  ɵcreateInsertionInjector,
+  ɵexecuteInsertion,
+} from './insertion-runtime';
 import {
   InsertionSnapshotRegistry,
   provideInsertionSnapshotRegistry,
@@ -85,7 +91,9 @@ import {
 import type {
   BrandedServiceProvider,
   SERVICE_HELPER_DEPENDENCIES,
-  ServiceDependencyMapFromYieldedAndValues,
+  CompleteServiceDependencyMapFromYielded,
+  MergeServiceDependencyMaps,
+  ServiceDependencyMapFromValues,
 } from './craft-service';
 import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
 import { injectFnWrapper } from './fn-wrapper';
@@ -98,6 +106,7 @@ import {
 } from './primitive-resource-runtime-context';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
   type YieldableInvocation,
@@ -156,22 +165,26 @@ type QueryTrackedDependencies<
   Providers = never,
   Insertions = never,
 > = [QueryConfigProviderNames<Providers>] extends [never]
-  ? ServiceDependencyMapFromYieldedAndValues<
-      | ParamsYielded
-      | MethodYielded
-      | LoaderYielded
-      | StreamYielded
-      | InsertionsYielded,
-      Insertions
-    >
-  : SatisfyDependencies<
-      ServiceDependencyMapFromYieldedAndValues<
+  ? MergeServiceDependencyMaps<
+      CompleteServiceDependencyMapFromYielded<
         | ParamsYielded
         | MethodYielded
         | LoaderYielded
         | StreamYielded
-        | InsertionsYielded,
-        Insertions
+        | InsertionsYielded
+      >,
+      ServiceDependencyMapFromValues<Insertions>
+    >
+  : SatisfyDependencies<
+      MergeServiceDependencyMaps<
+        CompleteServiceDependencyMapFromYielded<
+          | ParamsYielded
+          | MethodYielded
+          | LoaderYielded
+          | StreamYielded
+          | InsertionsYielded
+        >,
+        ServiceDependencyMapFromValues<Insertions>
       >,
       QueryConfigProviderNames<Providers>
     >;
@@ -794,6 +807,18 @@ type SchemaQueryConfig<
   [key: string]: unknown;
 };
 
+/**
+ * Rejects, at the type level, an insertion whose yields carry no
+ * per-identifier marker (see `insertByIdentifierQuery`), so the overload below
+ * only matches identifier insertions and the pipes that contain one.
+ */
+type RequireIdentifierQueryInsertion<InsertionYielded> =
+  InsertionOutputs<InsertionYielded> extends {
+    readonly [ɵIDENTIFIER_QUERY_INSERTION]: unknown;
+  }
+    ? unknown
+    : { readonly ɵrequiresIdentifierQueryInsertion: never };
+
 export function query<
   Name extends string,
   MethodSchema extends CraftSchema,
@@ -1159,7 +1184,6 @@ export function query<
   FromObjectGroupIdentifier extends string,
   FromObjectState,
   FromObjectResourceParams,
-  Insertion1,
   ParamsYielded = never,
   MethodYielded = never,
   LoaderYielded = never,
@@ -1199,7 +1223,7 @@ export function query<
     NoInfer<StripCraftException<QueryState>>,
     NoInfer<StripCraftException<QueryParams>>,
     NoInfer<Exceptions>,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded,
     Name
@@ -1212,7 +1236,7 @@ export function query<
     QueryArgsParams,
     StripCraftException<QueryParams>,
     GroupIdentifier,
-    Insertion1,
+    InsertionOutputs<Insertion1Yielded>,
     Exceptions,
     QueryTrackedDependencies<
       ParamsYielded,
@@ -1221,7 +1245,7 @@ export function query<
       StreamYielded,
       Insertion1Yielded,
       Providers,
-      Insertion1
+      InsertionOutputs<Insertion1Yielded>
     >,
     false,
     MethodYielded,
@@ -1420,10 +1444,10 @@ export function query<
  *       }));
  *     },
  *   },
- *   ({ value, isLoading }) => ({
- *     count: computed(() => value()?.length ?? 0),
- *     isEmpty: computed(() => !isLoading() && value()?.length === 0),
- *   })
+ *   function* ({ value, isLoading }) {
+ *     yield* craftComputed('count', () => value()?.length ?? 0);
+ *     yield* craftComputed('isEmpty', () => !isLoading() && value()?.length === 0);
+ *   },
  * ));
  *
  * console.log(todosQuery.count()); // Custom computed from insertion
@@ -1560,7 +1584,6 @@ export function query<
   MethodStreamYielded = never,
   LoaderYielded = never,
   GroupIdentifier = unknown,
-  Insertions = {},
   InsertionYielded = never,
   Providers extends readonly Provider[] = never[],
 >(
@@ -1603,7 +1626,7 @@ export function query<
         >;
       }
     >,
-    Insertions,
+    InsertionOutputs<InsertionYielded>,
     {},
     InsertionYielded,
     Name
@@ -1616,7 +1639,7 @@ export function query<
     Params,
     Params,
     GroupIdentifier,
-    Insertions,
+    InsertionOutputs<InsertionYielded>,
     ResourceExceptionConstraints & {
       params:
         | ExtractCraftException<Params>
@@ -1636,7 +1659,7 @@ export function query<
       never,
       InsertionYielded,
       Providers,
-      Insertions
+      InsertionOutputs<InsertionYielded>
     >,
     false,
     MethodStreamYielded,
@@ -1644,50 +1667,17 @@ export function query<
   >
 >;
 
-/** Params based query overload for per-identifier insertion outputs. */
+/**
+ * Params based query overload for an insertion that carries per-identifier
+ * outputs: an `insertByIdentifierQuery(...)` insertion, or a pipe that
+ * contains one.
+ */
 export function query<
   Name extends string,
   Params,
   State extends object | undefined,
   GroupIdentifier extends string,
-  Insertions extends { readonly [ɵIDENTIFIER_QUERY_INSERTION]: unknown },
->(
-  name: Name,
-  queryConfig: Omit<
-    ResourceOptions<NoInfer<State>, Params>,
-    'params' | 'loader' | 'method'
-  > & {
-    params: () => Params;
-    identifier: (params: NonNullable<Params>) => GroupIdentifier;
-    loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
-    [key: string]: unknown;
-  },
-  insertion: (
-    context: InsertionByIdParams<any, any, any, any, any, any>,
-  ) => Insertions,
-): NamedCraftPrimitiveGen<
-  Name,
-  QueryOutput<
-    StripCraftException<State>,
-    StripCraftException<Params>,
-    unknown,
-    StripCraftException<Params>,
-    GroupIdentifier,
-    Insertions,
-    ResourceExceptionConstraints,
-    {},
-    false,
-    never,
-    Name
-  >
->;
-/** Accepts a composed pipe that carries per-identifier insertion outputs. */
-export function query<
-  Name extends string,
-  Params,
-  State extends object | undefined,
-  GroupIdentifier extends string,
-  Insertions extends { readonly [ɵIDENTIFIER_QUERY_INSERTION]: unknown },
+  InsertionYielded = never,
 >(
   name: Name,
   queryConfig: Omit<
@@ -1700,12 +1690,10 @@ export function query<
     [key: string]: unknown;
   },
   insertion: ((
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
-  ) => Insertions | Generator<unknown, Insertions, unknown>) & {
-    readonly [ɵIDENTIFIER_QUERY_INSERTION]: {
-      readonly factories: readonly ((context: any) => unknown)[];
-    };
-  },
+  ) => Generator<InsertionYielded, void, unknown>) &
+    NoInfer<RequireIdentifierQueryInsertion<InsertionYielded>>,
 ): NamedCraftPrimitiveGen<
   Name,
   QueryOutput<
@@ -1714,7 +1702,7 @@ export function query<
     unknown,
     StripCraftException<Params>,
     GroupIdentifier,
-    Insertions,
+    InsertionOutputs<InsertionYielded>,
     ResourceExceptionConstraints,
     {},
     false,
@@ -1854,11 +1842,20 @@ function createQueryRef<
 
   const isConnectedToSource = isSignal(queryConfig.method);
   const isUsingIdentifier = 'identifier' in queryConfig;
-  const identifierInsertionFactories = insertions.flatMap((insertion) =>
-    typeof insertion === 'function'
-      ? (Reflect.get(insertion, ɵIDENTIFIER_QUERY_INSERTION)?.factories ?? [])
-      : [],
-  );
+  // Filled while the root insertions run: an `insertByIdentifierQuery(...)`
+  // insertion yields its per-identifier factories as a request, relayed by
+  // whatever composes it (`yield*`, `craftPipe`, typed pipes). Selected
+  // resources are only decorated once the query is created, so they see
+  // every factory.
+  const identifierInsertionFactories: ((context: unknown) => unknown)[] = [];
+  const collectIdentifierInsertionFactories = (yielded: unknown) => {
+    const factories = ɵidentifierQueryFactoriesOf(yielded);
+    if (factories) {
+      identifierInsertionFactories.push(
+        ...(factories as readonly ((context: unknown) => unknown)[]),
+      );
+    }
+  };
 
   const methodParamsException = signal<AnyCraftException | undefined>(
     undefined,
@@ -2324,13 +2321,24 @@ function createQueryRef<
     }
 
     const insertionOutputs: Record<string, unknown> = {};
+    const selectedMethodRuntimeContext = {
+      state: selectedResource.state,
+      set: selectedResource.set,
+      update: selectedResource.update,
+      patch: (patchFn: (current: any) => object) =>
+        selectedResource.update((current: any) => ({
+          ...current,
+          ...patchFn(current),
+        })),
+    } as Parameters<typeof ɵprovidePrimitiveMethodRuntimeContext>[1];
     for (const factory of identifierInsertionFactories) {
+      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
+        ɵprovidePrimitiveMethodRuntimeContext('query', selectedMethodRuntimeContext, method),
+      );
       const rawResult = ɵoutsideBehaviorProof(() =>
-        executeGeneratorCompatibleFactory({
-          factory: factory as (context: unknown) => Record<string, unknown>,
-          thisArg: undefined,
-          getInjector,
-          args: [
+        ɵexecuteInsertion(
+          factory as (context: unknown) => unknown,
+          [
             {
               id,
               params: selectedResource.paramSrc,
@@ -2342,13 +2350,31 @@ function createQueryRef<
               insertions: insertionOutputs,
             },
           ],
-          invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
-          multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
-          onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
-        }),
+          insertionInjector,
+          {
+            owner: `query("${name}").select("${String(id)}")`,
+            invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+          },
+          getInjector(),
+        ),
       );
-      const wrappedResult = Object.entries(rawResult ?? {}).reduce(
+      const wrappedResult = Object.entries(rawResult).reduce(
         (wrappedAcc, [key, value]) => {
+          if (isCraftMethod(value)) {
+            wrappedAcc[key] = createYieldableInsertionMethod(
+              value as (...args: unknown[]) => unknown,
+              {
+                injector: insertionInjector,
+                invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  QUERY_APP_START_ERROR_MESSAGE,
+              },
+            );
+            return wrappedAcc;
+          }
           if (
             typeof value === 'function' &&
             !isSignal(value) &&
@@ -2361,16 +2387,7 @@ function createQueryRef<
               [
                 ɵprovidePrimitiveMethodRuntimeContext(
                   'query',
-                  {
-                    state: selectedResource.state,
-                    set: selectedResource.set,
-                    update: selectedResource.update,
-                    patch: (patchFn) =>
-                      selectedResource.update((current: any) => ({
-                        ...current,
-                        ...patchFn(current),
-                      })),
-                  },
+                  selectedMethodRuntimeContext,
                   value as (...args: never[]) => unknown,
                 ),
               ],
@@ -2730,15 +2747,18 @@ function createQueryRef<
         },
       );
 
-  const rootInsertions = insertions.map((insertion) =>
-    typeof insertion === 'function' &&
-    Reflect.has(insertion, ɵIDENTIFIER_QUERY_INSERTION) &&
-    Reflect.get(insertion, ɵIDENTIFIER_QUERY_INSERTION)?.pipe !== true
-      ? () => ({})
-      : insertion,
-  );
+  const rootMethodRuntimeContext = {
+    state: resourceTarget.state,
+    set: resourceTarget.set,
+    update: resourceTarget.update,
+    patch: (patchFn: (current: any) => object) =>
+      resourceTarget.update((current: any) => ({
+        ...current,
+        ...patchFn(current),
+      })),
+  } as Parameters<typeof ɵprovidePrimitiveMethodRuntimeContext>[1];
   const insertionsResult = (
-    rootInsertions as InsertionsResourcesFactory<
+    insertions as InsertionsResourcesFactory<
       NoInfer<GroupIdentifier>,
       NoInfer<StripCraftException<QueryState>>,
       NoInfer<StripCraftException<QueryParams>>,
@@ -2748,12 +2768,13 @@ function createQueryRef<
     >[]
   )?.reduce(
     (acc, insert) => {
+      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
+        ɵprovidePrimitiveMethodRuntimeContext('query', rootMethodRuntimeContext, method),
+      );
       const rawResult = ɵoutsideBehaviorProof(() =>
-        executeGeneratorCompatibleFactory({
-          factory: insert as (context: unknown) => Record<string, unknown>,
-          thisArg: undefined,
-          getInjector,
-          args: [
+        ɵexecuteInsertion(
+          insert as (context: unknown) => unknown,
+          [
             {
               ...(isUsingIdentifier
                 ? {
@@ -2793,13 +2814,35 @@ function createQueryRef<
               __primitiveKind: 'query',
             } as any,
           ],
-          invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
-          multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
-          onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
-        }),
+          insertionInjector,
+          {
+            owner: `query("${name}")`,
+            invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+          },
+          getInjector(),
+          collectIdentifierInsertionFactories,
+        ),
       );
       const wrappedResult = Object.entries(rawResult).reduce(
         (wrappedAcc, [key, value]) => {
+          if (isCraftMethod(value)) {
+            // A craftMethod yielded by the insertion already owns its
+            // `method:<name>` injector and replay registration; only its
+            // result becomes a yieldable invocation.
+            wrappedAcc[key] = createYieldableInsertionMethod(
+              value as (...args: unknown[]) => unknown,
+              {
+                injector: insertionInjector,
+                invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  QUERY_APP_START_ERROR_MESSAGE,
+              },
+            );
+            return wrappedAcc;
+          }
           if (
             typeof value === 'function' &&
             !isSignal(value) &&
@@ -2813,16 +2856,7 @@ function createQueryRef<
               [
                 ɵprovidePrimitiveMethodRuntimeContext(
                   'query',
-                  {
-                    state: resourceTarget.state,
-                    set: resourceTarget.set,
-                    update: resourceTarget.update,
-                    patch: (patchFn) =>
-                      resourceTarget.update((current: any) => ({
-                        ...current,
-                        ...patchFn(current),
-                      })),
-                  },
+                  rootMethodRuntimeContext,
                   value as (...args: never[]) => unknown,
                 ),
               ],

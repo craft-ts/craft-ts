@@ -1,5 +1,5 @@
 import { button, craftComponent, div, small, span, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, craftUse, state } from '@craft-ts/core';
+import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
@@ -17,29 +17,29 @@ export const { ControlRoomChecklistView, provideControlRoomChecklistView } =
       const done = yield* state(
         'done',
         initialDone,
-        ({ state: read, update }) => ({
-          toggle: (task: string) =>
+        function* ({ state: read, update }) {
+          yield* craftMethod('toggle', (task: string) =>
             update((current) =>
               current.includes(task)
                 ? current.filter((entry) => entry !== task)
                 : [...current, task],
-            ),
-          summary: craftUse(craftComputed('summary', function* () {
+            ));
+          yield* craftComputed('summary', function* () {
             return `${(yield* read()).length} / ${TASKS.length} checked`;
-          })),
-          valvesChecked: craftUse(craftComputed('valvesChecked', function* () {
+          });
+          yield* craftComputed('valvesChecked', function* () {
             return (yield* read()).includes('Valves');
-          })),
-          filtersChecked: craftUse(craftComputed('filtersChecked', function* () {
+          });
+          yield* craftComputed('filtersChecked', function* () {
             return (yield* read()).includes('Filters');
-          })),
-          sensorsChecked: craftUse(craftComputed('sensorsChecked', function* () {
+          });
+          yield* craftComputed('sensorsChecked', function* () {
             return (yield* read()).includes('Sensors');
-          })),
-          logbookChecked: craftUse(craftComputed('logbookChecked', function* () {
+          });
+          yield* craftComputed('logbookChecked', function* () {
             return (yield* read()).includes('Logbook');
-          })),
-        }),
+          });
+        },
       );
       yield* craftMethod('toggleTask', function* (task: string) {
         yield* done.toggle(task);

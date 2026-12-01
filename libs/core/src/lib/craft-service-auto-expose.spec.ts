@@ -14,9 +14,9 @@ describe('craftService auto-exposure', () => {
     const { Todos } = craftService(
       { name: 'Todos', providedIn: 'global' },
       function* () {
-        const items = yield* state('items', ['a'], ({ set }) => ({
-          reset: () => set([]),
-        }));
+        const items = yield* state('items', ['a'], function* ({ set }) {
+          yield* craftMethod('reset', () => set([]));
+        });
         yield* craftComputed('count', function* () {
           return (yield* items()).length;
         });
@@ -105,9 +105,9 @@ describe('craftService auto-exposure', () => {
       { name: 'Formatter', providedIn: 'global' },
       function* () {
         const counter = yield* craftPrivate(
-          state('counter', 1, ({ update }) => ({
-            increment: () => update((value) => value + 1),
-          })),
+          state('counter', 1, function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          }),
         );
         yield* craftExpose('format', format);
         yield* craftExpose('increment', counter.increment);

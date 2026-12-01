@@ -46,34 +46,25 @@ describe('craft-source-name-match', () => {
     expect(messages).toEqual([]);
   });
 
-  it('accepts an object property whose first arg matches its key', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { source$ } from '@craft-ts/core';
+  it('reports, without fixing, a mismatched source$ an insertion exposes', async () => {
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/demo.ts': `
+import { source$, state } from '@craft-ts/core';
 
-        const insertions = {
-          resetAll$: source$<void>('resetAll$'),
-        };
-      `,
-    });
-
-    expect(messages).toEqual([]);
-  });
-
-  it('reports a mismatch between object property key and first arg', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { source$ } from '@craft-ts/core';
-
-        const insertions = {
-          resetAll$: source$<void>('wrong'),
-        };
-      `,
-    });
+state('counter', 0, function* () {
+  const resetAll$ = yield* source$<void, 'wrong'>('wrong');
+});
+`,
+      },
+      { fix: true },
+    );
 
     expect(messages).toEqual([
       "source$ first argument 'wrong' must match the declared name 'resetAll$'.",
     ]);
+    // Renaming it would rename the state's public emit method `wrong`.
+    expect(output).toContain("source$<void, 'wrong'>('wrong')");
   });
 
   it('reports a missing first arg on a const', async () => {

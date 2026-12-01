@@ -14,146 +14,155 @@ insertions, use the pipe named after that primitive:
 
 The typed pipe keeps the primitive call readable and gives every member the
 correct contextual type. Members run from left to right, and each member can
-read the outputs of the members before it through `insertions`.
+read what the members before it exposed through `insertions`. Like any
+insertion, each member is a `function* (context) { … }` that yields what it
+exposes (see [Insertions](/guide/concepts/insertions)).
 
 ## State
 
 ```typescript
-import { craftComputed, insertStatePipe, state, craftUse } from '@craft-ts/core';
+import { craftComputed, craftMethod, insertStatePipe, state } from '@craft-ts/core';
 
-const { counter } =
-  yield *
-  state(
-    'counter',
-    0,
-    insertStatePipe(
-      ({ update }) => ({
-        increment: () => update((value) => value + 1),
-      }),
-      ({ state, insertions }) => ({
-        isOdd: craftUse(craftComputed('isOdd', function* () {
-          return (yield* state()) % 2 === 1;
-        })),
-        incrementAndReport: function* () {
-          yield* insertions.increment();
-          return yield* state();
-        },
-      }),
-    ),
-  );
+const counter = yield* state(
+  'counter',
+  0,
+  insertStatePipe(
+    function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    },
+    function* ({ state, insertions }) {
+      yield* craftComputed('isOdd', function* () {
+        return (yield* state()) % 2 === 1;
+      });
+      yield* craftMethod('incrementAndReport', function* () {
+        yield* insertions.increment();
+        return yield* state();
+      });
+    },
+  ),
+);
 ```
 
 ## Query
 
 ```typescript
 import {
+  craftMethod,
+  craftUnique,
   insertStoragePersister,
   insertQueryPipe,
   query,
 } from '@craft-ts/core';
 
-const { users } =
-  yield *
-  query(
-    'users',
-    {
-      params: () => ({ page: 1 }),
-      loader: ({ params }) => api.getUsers(params),
+const users = yield* query(
+  'users',
+  {
+    params: () => ({ page: 1 }),
+    loader: ({ params }) => api.getUsers(params),
+  },
+  insertQueryPipe(
+    insertStoragePersister(craftUnique({
+      storeName: 'app',
+      key: 'users',
+    })),
+    function* ({ resource }) {
+      yield* craftMethod('reloadUsers', function* () {
+        return yield* resource.reload();
+      });
     },
-    insertQueryPipe(
-      insertStoragePersister(craftUnique({
-        storeName: 'app',
-        key: 'users',
-      })),
-      ({ resource }) => ({
-        reloadUsers: function* () {
-          return yield* resource.reload();
-        },
-      }),
-    ),
-  );
+  ),
+);
 ```
 
 ## Mutation
 
 ```typescript
-import { insertMutationPipe, mutation } from '@craft-ts/core';
+import { craftMethod, insertMutationPipe, mutation } from '@craft-ts/core';
 
-const { saveUser } =
-  yield *
-  mutation(
-    'saveUser',
-    {
-      method: (user: User) => user,
-      loader: ({ params }) => api.saveUser(params),
-    },
+const saveUser = yield* mutation(
+  'saveUser',
+  {
+    method: (user: User) => user,
+    loader: ({ params }) => api.saveUser(params),
+  },
   insertMutationPipe(
-    ({ resource }) => ({
-      reload: function* () {
+    function* ({ resource }) {
+      yield* craftMethod('reload', function* () {
         return yield* resource.reload();
-      },
-    }),
-    ({ insertions }) => ({
-      reloadTwice: function* () {
+      });
+    },
+    function* ({ insertions }) {
+      yield* craftMethod('reloadTwice', function* () {
         yield* insertions.reload();
         yield* insertions.reload();
-      },
-      }),
-    ),
-  );
+      });
+    },
+  ),
+);
 ```
 
 ## URL state
 
 ```typescript
-import { craftComputed, insertQueryParamsPipe, queryParams, craftUse } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftMethod,
+  insertQueryParamsPipe,
+  queryParams,
+} from '@craft-ts/core';
 
-const { filters } =
-  yield *
-  queryParams(
-    'filters',
-    {
-      state: {
-        page: { fallbackValue: 1 },
-        search: { fallbackValue: '' },
-      },
+const filters = yield* queryParams(
+  'filters',
+  {
+    state: {
+      page: { fallbackValue: 1 },
+      search: { fallbackValue: '' },
     },
-    insertQueryParamsPipe(
-      ({ state }) => ({
-        hasSearch: craftUse(craftComputed('hasSearch', function* () {
-          return (yield* state()).search.length > 0;
-        })),
-      }),
-      ({ state, patch }) => ({
-        nextPage: function* () {
-          const current = yield* state();
-          return yield* patch({ page: current.page + 1 });
-        },
-      }),
-    ),
-  );
+  },
+  insertQueryParamsPipe(
+    function* ({ state }) {
+      yield* craftComputed('hasSearch', function* () {
+        return (yield* state()).search.length > 0;
+      });
+    },
+    function* ({ state, patch }) {
+      yield* craftMethod('nextPage', function* () {
+        const current = yield* state();
+        return yield* patch({ page: current.page + 1 });
+      });
+    },
+  ),
+);
 ```
 
 ## Async process
 
 ```typescript
-import { insertAsyncProcessPipe, asyncProcess } from '@craft-ts/core';
+import {
+  asyncProcess,
+  craftExpose,
+  craftMethod,
+  insertAsyncProcessPipe,
+} from '@craft-ts/core';
 
-const { search } =
-  yield *
-  asyncProcess(
-    'search',
-    {
-      method: (term: string) => term,
-      loader: ({ params }) => api.search(params),
-    },
+const search = yield* asyncProcess(
+  'search',
+  {
+    method: (term: string) => term,
+    loader: ({ params }) => api.search(params),
+  },
   insertAsyncProcessPipe(
-    () => ({ source: 'search-box' as const }),
-    ({ insertions }) => ({
-      prefixTerm: (term: string) => `${insertions.source}:${term}`,
-    }),
-    ),
-  );
+    function* () {
+      yield* craftExpose('origin', 'search-box' as const);
+    },
+    function* ({ insertions }) {
+      yield* craftMethod(
+        'prefixTerm',
+        (term: string) => `${insertions.origin}:${term}`,
+      );
+    },
+  ),
+);
 ```
 
 ## When to use `craftPipe`
@@ -161,32 +170,33 @@ const { search } =
 Use a single insertion directly when there is no composition:
 
 ```typescript
-state('counter', 0, ({ update }) => ({
-  increment: () => update((value) => value + 1),
-}));
+state('counter', 0, function* ({ update }) {
+  yield* craftMethod('increment', () => update((value) => value + 1));
+});
 ```
 
 Keep [`craftPipe`](/guide/concepts/insertions) for universal compositions that
 need an explicit context, especially nested insertions such as `insertSelect`:
 
 ```typescript
-state('board', initialBoard, (context) =>
-  craftPipe(
+state('board', initialBoard, function* (context) {
+  yield* craftPipe(
     context,
-    insertSelect('grid', (gridContext) =>
-      craftPipe(gridContext, ({ update }) => ({
-        reset: () => update(() => []),
-      })),
-    ),
-    ({ state }) => ({
-      rowCount: craftUse(craftComputed('rowCount', function* () {
-        return (yield* state()).grid.length;
-      })),
+    insertSelect('grid', function* (gridContext) {
+      yield* craftPipe(gridContext, function* ({ update }) {
+        yield* craftMethod('reset', () => update(() => []));
+      });
     }),
-  ),
-);
+    function* ({ state }) {
+      yield* craftComputed('rowCount', function* () {
+        return (yield* state()).grid.length;
+      });
+    },
+  );
+});
 ```
 
 The typed pipes delegate to `craftPipe`, so their runtime semantics remain the
-same: insertion outputs are merged left to right, generator insertions are
-driven, and each member keeps its own observability wrapper.
+same: members run left to right, their exposures are merged (on a name conflict
+the rightmost wins at runtime, and the type is the union of the members'
+values), and each member keeps its own observability wrapper.

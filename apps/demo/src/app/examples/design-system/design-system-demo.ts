@@ -29,7 +29,7 @@ import {
   span,
   heading,
 } from '@craft-ts/component';
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
 import { card, stack } from './components.style';
 import { dsTheme } from './foundation.style';
 import {
@@ -73,24 +73,22 @@ export const { DesignSystemDemoView, provideDesignSystemDemoView } =
       'showcase',
       initialShowcase(),
       function* ({ state: showcase, update }) {
-        return {
-          tone: yield* craftComputed('tone', function* () {
-            return (yield* showcase()).tone;
-          }),
-          size: yield* craftComputed('size', function* () {
-            return (yield* showcase()).size;
-          }),
-          progress: yield* craftComputed('progress', function* () {
-            return (yield* showcase()).progress;
-          }),
-          pickTone: (tone: Tone) => update((current) => ({ ...current, tone })),
-          pickSize: (size: Size) => update((current) => ({ ...current, size })),
-          nudge: () =>
-            update((current) => ({
-              ...current,
-              progress: current.progress >= 100 ? 0 : current.progress + 10,
-            })),
-        };
+        yield* craftComputed('tone', function* () {
+          return (yield* showcase()).tone;
+        });
+        yield* craftComputed('size', function* () {
+          return (yield* showcase()).size;
+        });
+        yield* craftComputed('progress', function* () {
+          return (yield* showcase()).progress;
+        });
+        yield* craftMethod('pickTone', (tone: Tone) => update((current) => ({ ...current, tone })));
+        yield* craftMethod('pickSize', (size: Size) => update((current) => ({ ...current, size })));
+        yield* craftMethod('nudge', () =>
+          update((current) => ({
+            ...current,
+            progress: current.progress >= 100 ? 0 : current.progress + 10,
+          })));
       },
     );
   },

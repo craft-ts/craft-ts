@@ -1,4 +1,4 @@
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
 import {
   compactNumber,
   dateLong,
@@ -48,13 +48,11 @@ export const { ClientCurrency, provideClientCurrency } = craftService(
       'client',
       initialClient(),
       function* ({ set, state: currentClient }) {
-        return {
-          changeClient: (next: DemoClientId) => set(next),
-          currency: yield* craftComputed('currency', function* () {
-            const clientDetails = DEMO_CLIENTS[yield* currentClient()];
-            return { code: clientDetails.currency, name: clientDetails.name };
-          }),
-        };
+        yield* craftMethod('changeClient', (next: DemoClientId) => set(next));
+        yield* craftComputed('currency', function* () {
+          const clientDetails = DEMO_CLIENTS[yield* currentClient()];
+          return { code: clientDetails.currency, name: clientDetails.name };
+        });
       },
     );
 

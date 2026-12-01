@@ -17,16 +17,20 @@ import {
 } from './craft-exception';
 import {
   createNamedPrimitiveGen,
+  type InsertionOutputs,
   type NamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
+import { ɵexecuteInsertion } from './insertion-runtime';
 import { ɵinjectCraftHistory, ɵinjectCraftMatch } from './craft-router-tokens';
 import { craftWatch } from './host/craft-signal';
 import { injectFnWrapper } from './fn-wrapper';
 import { ɵcreateHostTaggedInjector } from './craft-service';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
+  type YieldableInsertionMethods,
 } from './yieldable';
 import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
 import {
@@ -64,7 +68,9 @@ export interface PathParamsDefinition<
 > {
   readonly name: Name;
   readonly config: PathParamsConfig<T, Encoded>;
-  readonly insertion?: (context: PathParamsInsertionContext<T>) => Insertions;
+  readonly insertion?: PathParamsInsertion<T>;
+  /** Type-only: what the insertion exposes (derived from its yields). */
+  readonly __insertions?: Insertions;
   readonly [PATH_PARAMS_DEFINITION]: true;
 }
 
@@ -81,6 +87,14 @@ export type PathParamEncodeError<Name extends string = string> =
     { _tag: 'PathParamEncodeError'; scope: 'serialize'; identifier: Name },
     { name: Name; value: unknown; error: unknown }
   >;
+
+/**
+ * A pathParams insertion: a generator function of the context whose API is
+ * the named primitives it yields (`craftMethod`, `craftComputed`, …).
+ */
+export type PathParamsInsertion<T, Yielded = unknown> = (
+  context: PathParamsInsertionContext<T>,
+) => Generator<Yielded, void, unknown>;
 
 export interface PathParamsInsertionContext<T> {
   value: Signal<T>;
@@ -100,7 +114,7 @@ export type PathParamsRef<
   Insertions extends object = Record<never, never>,
 > = YieldableReactiveValue<T> &
   YieldableReactiveProperties<
-    Insertions & {
+    YieldableInsertionMethods<Insertions> & {
       value: Signal<T>;
       set(
         value: T,
@@ -157,16 +171,23 @@ export function pathParams<
   Name extends string,
   T,
   Encoded extends string = string,
-  Insertions extends object = Record<never, never>,
+  InsertionYielded = never,
 >(
   name: Name,
   config: PathParamsConfig<T, Encoded>,
-  insertion: (context: PathParamsInsertionContext<T>) => Insertions,
-): PathParamsDefinition<Name, T, Encoded, Insertions>;
+  insertion: (
+    context: PathParamsInsertionContext<NoInfer<T>>,
+  ) => Generator<InsertionYielded, void, unknown>,
+): PathParamsDefinition<
+  Name,
+  T,
+  Encoded,
+  InsertionOutputs<InsertionYielded>
+>;
 export function pathParams(
   name: string,
   config: PathParamsConfig<any> = {},
-  insertion?: (context: PathParamsInsertionContext<any>) => object,
+  insertion?: PathParamsInsertion<any>,
 ): PathParamsDefinition<any, any, any, any> {
   return {
     name,
@@ -186,10 +207,15 @@ export function ɵisPathParamsDefinition(
   );
 }
 
+const PATH_PARAMS_INVALID_YIELD_ERROR_MESSAGE =
+  'pathParams generators can only yield craftService dependencies or exposed dependency helpers.';
+const PATH_PARAMS_APP_START_ERROR_MESSAGE =
+  'pathParams generators do not support onAppStart(...).';
+
 export function ɵcreatePathParamsPrimitive(
   name: string,
   config: PathParamsConfig<any> = {},
-  insertion?: (context: PathParamsInsertionContext<any>) => object,
+  insertion?: PathParamsInsertion<any>,
 ): NamedCraftPrimitiveGen<string, any> {
   assertInInjectionContext(ɵcreatePathParamsPrimitive);
   const injector = inject(Injector);
@@ -306,12 +332,39 @@ export function ɵcreatePathParamsPrimitive(
   );
 
   const insertionValues = insertion
-    ? runInInjectionContext(hostInjector, () =>
-        insertion({ value, set: exposed.set, update: exposed.update }),
+    ? ɵexecuteInsertion(
+        insertion as (context: unknown) => unknown,
+        [{ value, set: exposed.set, update: exposed.update }],
+        hostInjector,
+        {
+          owner: `pathParams("${name}")`,
+          invalidYieldErrorMessage: PATH_PARAMS_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage: PATH_PARAMS_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage:
+            PATH_PARAMS_APP_START_ERROR_MESSAGE,
+        },
       )
     : {};
   const wrapped = Object.fromEntries(
     Object.entries(insertionValues).map(([key, member]) => {
+      if (isCraftMethod(member)) {
+        // A craftMethod yielded by the insertion already owns its
+        // `method:<name>` injector and replay registration; only its result
+        // becomes a yieldable invocation.
+        return [
+          key,
+          createYieldableInsertionMethod(
+            member as (...args: unknown[]) => unknown,
+            {
+              injector: hostInjector,
+              invalidYieldErrorMessage: PATH_PARAMS_INVALID_YIELD_ERROR_MESSAGE,
+              multipleAppStartErrorMessage: PATH_PARAMS_APP_START_ERROR_MESSAGE,
+              onAppStartNotSupportedErrorMessage:
+                PATH_PARAMS_APP_START_ERROR_MESSAGE,
+            },
+          ),
+        ];
+      }
       if (
         typeof member !== 'function' ||
         isSignal(member) ||
@@ -336,12 +389,9 @@ export function ɵcreatePathParamsPrimitive(
       );
       const method = createYieldableInsertionMethod(fn, {
         injector: methodInjector,
-        invalidYieldErrorMessage:
-          'pathParams generators can only yield craftService dependencies or exposed dependency helpers.',
-        multipleAppStartErrorMessage:
-          'pathParams generators do not support onAppStart(...).',
-        onAppStartNotSupportedErrorMessage:
-          'pathParams generators do not support onAppStart(...).',
+        invalidYieldErrorMessage: PATH_PARAMS_INVALID_YIELD_ERROR_MESSAGE,
+        multipleAppStartErrorMessage: PATH_PARAMS_APP_START_ERROR_MESSAGE,
+        onAppStartNotSupportedErrorMessage: PATH_PARAMS_APP_START_ERROR_MESSAGE,
       });
       ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) =>
         method(...args),

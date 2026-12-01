@@ -36,7 +36,7 @@ export const runtime = createI18nRuntime({
 // #endregion loader
 
 // #region reactive
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 
 type Locale = 'en-US' | 'fr-FR';
 
@@ -47,12 +47,12 @@ export const { I18n } = craftService(
   { name: 'I18n', providedIn: 'global' },
   function* () {
     const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
-    const language = yield* state('language', 'en-US' as Locale, ({ set }) => ({
-      setLocale: function* (next: Locale) {
+    const language = yield* state('language', 'en-US' as Locale, function* ({ set }) {
+      yield* craftMethod('setLocale', function* (next: Locale) {
         runtime.setLocale(next);
         yield* set(next);
-      },
-    }));
+      });
+    });
 
     // Consumers use the scoped method at `I18n.language.setLocale`.
     yield* craftExpose('translate', runtime.bind(language));

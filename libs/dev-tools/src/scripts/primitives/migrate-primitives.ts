@@ -208,9 +208,11 @@ function migrateSignalsToState(sourceFile: SourceFile): boolean {
     const declaration = findImperativeStateDeclaration(call);
     if (declaration) declarationsToAnnotate.add(declaration);
     const bindingName = readStateBindingName(call);
+    // The insertion exposes what it yields: `set` and `update` as methods.
+    const insertion = `function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); }`;
     const stateCall = bindingName
-      ? `state('${bindingName}', ${value}, ({ set, update }) => ({ set, update }))`
-      : `state(${value}, ({ set, update }) => ({ set, update }))`;
+      ? `state('${bindingName}', ${value}, ${insertion})`
+      : `state(${value}, ${insertion})`;
     call.replaceWithText(
       stateCall,
     );
@@ -234,7 +236,7 @@ function migrateSignalsToState(sourceFile: SourceFile): boolean {
     angularCore.getNamedImports().length === 0
   )
     angularCore.remove();
-  ensureCoreImports(sourceFile, ['state']);
+  ensureCoreImports(sourceFile, ['craftMethod', 'state']);
   return true;
 }
 

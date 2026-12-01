@@ -21,9 +21,9 @@ import {
   craftComputed,
   craftMethod,
   state,
-  craftUse,
   craftService,
   craftPrivate,
+  craftExpose,
 } from '@craft-ts/core';
 import type { ApplicationCaptureInventoryItem } from '@craft-ts/dev-tools/attestation-review';
 import { eventValue } from './annotation-text';
@@ -47,30 +47,30 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
     }) {
       const inputs = serviceInputs.$provided;
       const { captures, decide, inspect } = inputs;
-      const category = yield* state('category', 'happy-path', ({ set }) => ({
-        choose: set,
-      }));
-      const pageFilter = yield* state('pageFilter', '', ({ set }) => ({
-        choose: set,
-      }));
-      const scenarioFilter = yield* state('scenarioFilter', '', ({ set }) => ({
-        choose: set,
-      }));
-      const viewportFilter = yield* state('viewportFilter', '', ({ set }) => ({
-        choose: set,
-      }));
-      const statusFilter = yield* state('statusFilter', '', ({ set }) => ({
-        choose: set,
-      }));
-      const zoom = yield* state('applicationOverviewZoom', 'fit', ({ set }) => ({
-        choose: set,
-      }));
-      const imageKind = yield* state('imageKind', 'image', ({ set }) => ({
-        choose: set,
-      }));
-      const note = yield* state('applicationOverviewNote', '', ({ set }) => ({
-        write: set,
-      }));
+      const category = yield* state('category', 'happy-path', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const pageFilter = yield* state('pageFilter', '', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const scenarioFilter = yield* state('scenarioFilter', '', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const viewportFilter = yield* state('viewportFilter', '', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const statusFilter = yield* state('statusFilter', '', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const zoom = yield* state('applicationOverviewZoom', 'fit', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const imageKind = yield* state('imageKind', 'image', function* ({ set }) {
+        yield* craftExpose('choose', set);
+      });
+      const note = yield* state('applicationOverviewNote', '', function* ({ set }) {
+        yield* craftExpose('write', set);
+      });
       const pages = yield* craftComputed('pages', function* () {
         return [...new Set((yield* captures()).map((c) => c.page))];
       });
@@ -104,18 +104,17 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
       const selected = yield* state(
         'selected',
         initialSelection(),
-        ({ set, state }) => ({
-          toggle: function* (subject: string) {
+        function* ({ set, state }) {
+          yield* craftMethod('toggle', function* (subject: string) {
             const values = yield* state();
             return yield* set(
               values.includes(subject)
                 ? values.filter((s) => s !== subject)
                 : [...values, subject],
             );
-          },
-          clear: () => set([]),
-          visibleSelection: craftUse(
-            craftComputed('visibleSelection', function* () {
+          });
+          yield* craftMethod('clear', () => set([]));
+          yield* craftComputed('visibleSelection', function* () {
               const selection = yield* state();
               return (yield* visible())
                 .filter(
@@ -126,9 +125,8 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
                     ['missing', 'review'].includes(c.state),
                 )
                 .map((c) => c.subject);
-            }),
-          ),
-        }),
+            });
+        },
       );
       yield* craftComputed('actions', function* () {
         const empty = !(yield* selected.visibleSelection()).length;

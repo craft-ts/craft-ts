@@ -21,7 +21,13 @@ import {
   section,
   ul,
 } from '@craft-ts/component';
-import { craftService, craftSleep, query, state } from '@craft-ts/core';
+import {
+  craftService,
+  craftSleep,
+  query,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
 
@@ -52,9 +58,9 @@ export const { EffectPostsView } = craftService(
   // at once, like a query with a `staleTime`.
   { name: 'effectPostsView', providedIn: 'global' },
   function* () {
-    const search = yield* state('search', '', ({ set }) => ({
-      change: (value: string) => set(value),
-    }));
+    const search = yield* state('search', '', function* ({ set }) {
+      yield* craftMethod('change', (value: string) => set(value));
+    });
 
     yield* query('posts', {
       params: search,

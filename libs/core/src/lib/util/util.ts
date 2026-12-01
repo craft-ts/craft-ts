@@ -21,6 +21,26 @@ export function isSource(value: any): boolean {
     : false;
 }
 
+/**
+ * What an insertion never exposes, even when it is in its exposure record: a
+ * value whose static type is `SourceBranded` too, so that `FilterSource` drops
+ * it from the exposed type — an `on$` listener, or the reader of
+ * `afterRecomputation`, `signalSource`, `computedSource`, `linkedSource`,
+ * `toSource`.
+ *
+ * The `source$` family (`source$`, `asReadonly()`, `preserveLastValue()`,
+ * `fromEventToSource$`) carries the runtime brand but not the type brand: an
+ * insertion that exposes one exposes it, with the shape its type gives.
+ */
+export function isHiddenSourceExposure(value: unknown): boolean {
+  if (!isSource(value)) return false;
+  const isSourceObject =
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { subscribe?: unknown }).subscribe === 'function';
+  return !isSourceObject;
+}
+
 export type SourceBrand = typeof SourceBrand;
 
 export function capitalize<S extends string>(str: S): Capitalize<S> {

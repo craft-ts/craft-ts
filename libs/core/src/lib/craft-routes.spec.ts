@@ -642,13 +642,13 @@ describe('craftRoutes', () => {
                   encode: (value: number) => String(value),
                 },
               },
-              ({ value, set }) => ({
-                nextPage: function* () {
+              function* ({ value, set }) {
+                yield* craftMethod('nextPage', function* () {
                   const current = value();
                   if (isCraftException(current)) return current;
                   return yield* set(current + 1);
-                },
-              }),
+                });
+              },
             ),
           },
         }).withProviders(({ PagePathParams }) => {
@@ -819,12 +819,12 @@ describe('craftRoutes', () => {
               },
             },
           },
-          ({ set, update, patch, reset }) => ({
-            set,
-            update,
-            patch,
-            reset,
-          }),
+          function* ({ set, update, patch, reset }) {
+            yield* craftExpose('set', set);
+            yield* craftExpose('update', update);
+            yield* craftExpose('patch', patch);
+            yield* craftExpose('reset', reset);
+          },
         ),
       );
 
@@ -879,12 +879,12 @@ describe('craftRoutes', () => {
                     },
                   },
                 },
-                ({ set, update, patch, reset }) => ({
-                  set,
-                  update,
-                  patch,
-                  reset,
-                }),
+                function* ({ set, update, patch, reset }) {
+                  yield* craftExpose('set', set);
+                  yield* craftExpose('update', update);
+                  yield* craftExpose('patch', patch);
+                  yield* craftExpose('reset', reset);
+                },
               );
               return pagination;
             },
@@ -987,9 +987,9 @@ describe('craftRoutes', () => {
                   },
                 },
               },
-              ({ patch }) => ({
-                patch,
-              }),
+              function* ({ patch }) {
+                yield* craftExpose('patch', patch);
+              },
             );
             return pagination;
           },
@@ -3100,17 +3100,15 @@ describe('AppRoutes.META_DATA', () => {
                 }),
               );
 
-              return {
-                nextPage: () => {
-                  if (craftUse(state()).page >= rules.maxPage()) {
-                    return;
-                  }
+              yield* craftMethod('nextPage', () => {
+                if (craftUse(state()).page >= rules.maxPage()) {
+                  return;
+                }
 
-                  patch(({ page }) => ({
-                    page: page + 1,
-                  }));
-                },
-              };
+                patch(({ page }) => ({
+                  page: page + 1,
+                }));
+              });
             },
           );
         },

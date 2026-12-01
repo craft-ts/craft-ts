@@ -36,7 +36,7 @@ export function insertReactOnQuery<QueryValue, StateValue, Insertions>(
     ) => unknown;
   },
 ): InsertionsStateFactory<StateValue, {}, Insertions> {
-  return (context) => {
+  return function* (context) {
     const querySignal = rawReactiveValue(query.value);
     const stateSignal = rawReactiveValue(context.state);
     const insertions = rawReactiveFacade(context.insertions);
@@ -54,7 +54,5 @@ export function insertReactOnQuery<QueryValue, StateValue, Insertions>(
       if (options.filter && !options.filter(reactionContext)) return;
       options.update(reactionContext);
     });
-
-    return {};
   };
 }

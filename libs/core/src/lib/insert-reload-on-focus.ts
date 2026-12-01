@@ -5,7 +5,8 @@ import {
   runInInjectionContext,
 } from './host/craft-compat';
 import { craftUse } from './craft-use';
-import { BrowserWindow } from './browser-boundaries';
+import { BrowserWindow, BrowserWindowService } from './browser-boundaries';
+import type { GetServiceYields } from './craft-service';
 import type {
   InsertionParams,
   ResourceExceptionConstraints,
@@ -45,11 +46,10 @@ export function* insertReloadOnFocus<
     Exceptions,
     PreviousInsertionsOutputs
   >,
-): Generator<unknown, Record<never, never>, unknown> {
+): Generator<GetServiceYields<typeof BrowserWindowService>, void, unknown> {
   const injector = inject(Injector);
   const removeFocusListener = yield* BrowserWindow.onFocus(() => {
     runInInjectionContext(injector, () => craftUse(reload()));
   });
   inject(DestroyRef).onDestroy(removeFocusListener);
-  return {};
 }

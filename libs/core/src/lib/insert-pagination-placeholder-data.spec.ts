@@ -6,6 +6,8 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { query } from './query';
 import { insertPaginationPlaceholderData } from './insert-pagination-placeholder-data';
 import { craftUse } from './craft-use';
+import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 import {
   CraftNotSettled,
   type CraftSettledSourcesOf,
@@ -131,18 +133,23 @@ describe('insertPaginationPlaceholderData', () => {
           },
           insertPaginationPlaceholderData(
             { initialValue: [] as Item[] },
-            ({ state, settledState, update }) => ({
-              uncompletedCount: computed(
-                () => craftUse(state()).filter((d) => !d.completed).length,
-              ),
-              settledCount: computed(
-                () => craftUse(settledState()).length,
-              ),
-              markFirstCompleted: () =>
+            function* ({ state, settledState, update }) {
+              yield* craftExpose(
+                'uncompletedCount',
+                computed(
+                  () => craftUse(state()).filter((d) => !d.completed).length,
+                ),
+              );
+              yield* craftExpose(
+                'settledCount',
+                computed(() => craftUse(settledState()).length),
+              );
+              yield* craftMethod('markFirstCompleted', () =>
                 update((list) =>
                   list.map((d, i) => (i === 0 ? { ...d, completed: true } : d)),
                 ),
-            }),
+              );
+            },
           ),
         ),
       );

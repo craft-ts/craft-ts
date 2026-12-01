@@ -18,6 +18,7 @@ import {
   insertStatePipe,
   craftComputed,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { example } from '../../shared/example.style';
@@ -50,10 +51,10 @@ export const { PixelArtView, providePixelArtView } = craftService(
       'ui',
       { activeColor: COLORS[0] },
       insertStatePipe(
-        ({ update }) => ({
-          setActiveColor: (activeColor: string) =>
-            update(() => ({ activeColor })),
-        }),
+        function* ({ update }) {
+          yield* craftMethod('setActiveColor', (activeColor: string) =>
+            update(() => ({ activeColor })));
+        },
         insertStoragePersister(
           craftUnique({
             key: 'pixel-art-ui-state',
@@ -77,58 +78,54 @@ export const { PixelArtView, providePixelArtView } = craftService(
           }),
         ),
         insertSelect('cell', function* ({ update }) {
-          return {
-            paint: function* () {
-              const currentUi = yield* ui();
-              return yield* update((cell) => ({
-                ...cell,
-                color:
-                  cell.color === currentUi.activeColor
-                    ? EMPTY_COLOR
-                    : currentUi.activeColor,
-                paintCount: cell.paintCount + 1,
-              }));
-            },
-          };
+          yield* craftMethod('paint', function* () {
+            const currentUi = yield* ui();
+            return yield* update((cell) => ({
+              ...cell,
+              color:
+                cell.color === currentUi.activeColor
+                  ? EMPTY_COLOR
+                  : currentUi.activeColor,
+              paintCount: cell.paintCount + 1,
+            }));
+          });
         }),
         function* ({ state, update, insertions }) {
-          return {
-            paintCell: function* (index: number) {
-              const cell = insertions.selectCell(index);
-              if (!cell) return;
-              yield* cell.paint();
+          yield* craftMethod('paintCell', function* (index: number) {
+            const cell = insertions.selectCell(index);
+            if (!cell) return;
+            yield* cell.paint();
+          });
+          yield* craftMethod('clearAll', () =>
+            update((current) =>
+              current.map((cell) => ({ ...cell, color: EMPTY_COLOR })),
+            ));
+          yield* craftComputed(
+            'paintedCount',
+            function* () {
+              return (yield* state()).filter(
+                ({ color }) => color !== EMPTY_COLOR,
+              ).length;
             },
-            clearAll: () =>
-              update((current) =>
-                current.map((cell) => ({ ...cell, color: EMPTY_COLOR })),
-              ),
-            paintedCount: yield* craftComputed(
-              'paintedCount',
-              function* () {
-                return (yield* state()).filter(
-                  ({ color }) => color !== EMPTY_COLOR,
-                ).length;
-              },
-            ),
-            totalPaintActions: yield* craftComputed(
-              'totalPaintActions',
-              function* () {
-                return (yield* state()).reduce(
-                  (total, { paintCount }) => total + paintCount,
-                  0,
-                );
-              },
-            ),
-            displayCells: yield* craftComputed(
-              'displayCells',
-              function* () {
-                return (yield* state()).map((cell) => ({
-                  ...cell,
-                  fill: pixelColor(cell.color),
-                }));
-              },
-            ),
-          };
+          );
+          yield* craftComputed(
+            'totalPaintActions',
+            function* () {
+              return (yield* state()).reduce(
+                (total, { paintCount }) => total + paintCount,
+                0,
+              );
+            },
+          );
+          yield* craftComputed(
+            'displayCells',
+            function* () {
+              return (yield* state()).map((cell) => ({
+                ...cell,
+                fill: pixelColor(cell.color),
+              }));
+            },
+          );
         },
       ),
     );

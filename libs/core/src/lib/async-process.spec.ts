@@ -31,6 +31,7 @@ import type {
   YieldableReactiveSignal,
 } from './reactive-read';
 import { craftExpose } from './craft-primitive-gen';
+import { craftMethod } from './craft-method';
 
 type EmptyAsyncProcessExceptions = {
   hasException: Signal<boolean>;
@@ -229,9 +230,7 @@ describe('AsyncProcess', () => {
           },
           function* () {
             const tools = yield* AsyncTools();
-            return {
-              processKey: tools.key(),
-            };
+            yield* craftExpose('processKey', tools.key());
           },
         ),
       );
@@ -281,9 +280,7 @@ describe('AsyncProcess', () => {
           function* () {
             const logger = yield* AsyncLoggerRuntime();
             logger.log('insert:init');
-            return {
-              initialized: true,
-            };
+            yield* craftExpose('initialized', true);
           },
         ),
       );
@@ -336,9 +333,12 @@ describe('AsyncProcess types without identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -458,9 +458,12 @@ describe('AsyncProcess types without identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -677,9 +680,12 @@ describe('AsyncProcess types with identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -802,9 +808,12 @@ describe('AsyncProcess types with identifier', () => {
                   return { filter };
                 },
               },
-              () => ({
-                additionalInsertion: 'injectedValue' as const,
-              }),
+              function* () {
+                yield* craftExpose(
+                  'additionalInsertion',
+                  'injectedValue' as const,
+                );
+              },
             ),
           );
 
@@ -1037,7 +1046,6 @@ describe('asyncProcess exceptions', () => {
                       expectTypeOf(_exceptions2).toHaveProperty('params');
               const _exceptions = yield* exceptions();
                       expectTypeOf(_exceptions).toHaveProperty('loader');
-                      return {};
                     },
         ),
       );
@@ -1457,10 +1465,10 @@ describe('AsyncProcess with params config', () => {
               return { text: `${params}#${reads}` };
             },
           },
-          ({ cancelLoading, reload }) => ({
-            cancel: () => cancelLoading(),
-            again: () => reload(),
-          }),
+          function* ({ cancelLoading, reload }) {
+            yield* craftMethod('cancel', () => cancelLoading());
+            yield* craftMethod('again', () => reload());
+          },
         ),
       );
 
@@ -1605,9 +1613,9 @@ describe('asyncProcess — providers', () => {
             method: (id: string) => id,
             loader: async () => ({ count: 0 }),
           },
-          ({ set }) => ({
-            initialize: () => set({ count: 1 }),
-          }),
+          function* ({ set }) {
+            yield* craftMethod('initialize', () => set({ count: 1 }));
+          },
         ),
       );
 

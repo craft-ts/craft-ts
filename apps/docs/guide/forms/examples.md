@@ -99,8 +99,8 @@ const { userFormState } = state(
     ),
     insertSelectFormTree(
       'addresses',
-      (context) =>
-        craftPipe(
+      function* (context) {
+        yield* craftPipe(
           context,
           insertNoopTypingAnchor,
           insertSelectFormTree(
@@ -124,7 +124,8 @@ const { userFormState } = state(
               validators: [cRequired(), cPattern({ pattern: /^\d{5}$/ })],
             })),
           ),
-        ),
+        );
+      },
     ),
     insertSelectFormTree(
       'address',

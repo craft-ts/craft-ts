@@ -144,20 +144,21 @@ const { todosQuery } =
       loader: async ({ params }) =>
         (await fetch(`/api/todos?completed=${params.completed}`)).json(),
     },
-    ({ value, isLoading }) => ({
-      count: craftUse(craftComputed('count', function* () {
+    function* ({ value, isLoading }) {
+      yield* craftComputed('count', function* () {
         return (yield* value())?.length ?? 0;
-      })),
-      isEmpty: craftUse(craftComputed('isEmpty', function* () {
+      });
+      yield* craftComputed('isEmpty', function* () {
         return !(yield* isLoading()) && (yield* value())?.length === 0;
-      })),
-    }),
+      });
+    },
   );
 
 yield* todosQuery.count();
 ```
 
-An insertion can also be a `function*` when it needs to yield services.
+The insertion is a `function*`: it yields what the query exposes, and can also
+`yield*` the services it needs.
 
 ## Enriching every item in a list
 
@@ -166,8 +167,12 @@ selected item. The selector keeps the item type, so derived values can use its
 properties without casting:
 
 ```typescript
-import { craftComputed as computed } from '@craft-ts/core';
-import { CraftHttpClient, insertQuerySelect, query } from '@craft-ts/core';
+import {
+  CraftHttpClient,
+  craftComputed,
+  insertQuerySelect,
+  query,
+} from '@craft-ts/core';
 
 type User = {
   id: string;
@@ -189,15 +194,15 @@ const { usersQuery } =
         }));
       },
     },
-    insertQuerySelect('user', ({ state }) => ({
-      displayName: craftComputed(function* () {
+    insertQuerySelect('user', function* ({ state }) {
+      yield* craftComputed('displayName', function* () {
         const user = yield* state();
         return `${user.firstName} ${user.lastName}`;
-      }),
-      roleLabel: craftComputed(function* () {
+      });
+      yield* craftComputed('roleLabel', function* () {
         return (yield* state()).role === 'admin' ? 'Administrator' : 'Member';
-      }),
-    })),
+      });
+    }),
   );
 
 // `selectUser` targets one item in the returned array.
@@ -237,6 +242,7 @@ Rather than reloading by hand after a write, declare the link:
 
 ```typescript
 import {
+  craftUnique,
   insertQueryPipe,
   insertReactOnMutation,
   insertStoragePersister,
@@ -249,20 +255,20 @@ const userQuery = yield* query(
     loader: /* … */,
   },
   insertQueryPipe(
-      insertReactOnMutation(updateUserMutation, {
-        // apply the change immediately, before the server answers
-        optimisticPatch: {
-          name: ({ mutationParams }) => mutationParams.name,
-          email: ({ mutationParams }) => mutationParams.email,
-        },
-        // and go get the truth back if the mutation failed
-        reload: { onMutationException: true },
-      }),
-      insertStoragePersister(craftUnique({
-        storeName: 'demo-app',
-        key: 'user-query',
-      })),
-    ),
+    insertReactOnMutation(updateUserMutation, {
+      // apply the change immediately, before the server answers
+      optimisticPatch: {
+        name: ({ mutationParams }) => mutationParams.name,
+        email: ({ mutationParams }) => mutationParams.email,
+      },
+      // and go get the truth back if the mutation failed
+      reload: { onMutationException: true },
+    }),
+    insertStoragePersister(craftUnique({
+      storeName: 'demo-app',
+      key: 'user-query',
+    })),
+  ),
 );
 ```
 
@@ -410,7 +416,7 @@ const { userQuery } =
     },
     function* () {
       const queryTools = yield* QueryTools();
-      return { queryKey: `${queryTools.prefix()}:details` };
+      yield* craftExpose('queryKey', `${queryTools.prefix()}:details`);
     },
   );
 ```

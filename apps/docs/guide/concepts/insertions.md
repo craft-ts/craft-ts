@@ -1,8 +1,8 @@
 # Insertions
 
-An insertion is a function that receives a primitive's internals and returns
-what to expose on it. It is how behaviour gets attached to state — and how it
-gets reused.
+An insertion is a generator function that receives a primitive's internals and
+**yields** what to expose on it — exactly like a `craftService` factory. It is
+how behaviour gets attached to state — and how it gets reused.
 
 **Use one** whenever a primitive needs methods, computed values, or a ready-made
 behaviour like storage persistence.
@@ -11,7 +11,67 @@ the typed helper for that primitive; see
 [Typed insertion pipes](/guide/concepts/insertion-pipes). Use `craftPipe` when
 you need a universal pipe or an explicit nested context.
 
-## The common case
+## One syntax
+
+An insertion is always `function* (context) { … }`. It never returns: its API
+is the named primitives it yields.
+
+```typescript
+import { craftComputed, craftMethod, on$, state } from '@craft-ts/core';
+
+const counter = yield* state('counter', 0, function* ({ state, update, set }) {
+  yield* craftMethod('increment', () => update((count) => count + 1));
+  yield* craftMethod('reset', () => set(0));
+  yield* craftComputed('isOdd', function* () {
+    return (yield* state()) % 2 === 1;
+  });
+  yield* on$(resetAll$, () => set(0));
+});
+
+counter.increment();
+counter.isOdd();
+// counter has no member for the on$ listener
+```
+
+What the insertion yields decides what the primitive exposes:
+
+| Yielded                                     | Exposed as                                   |
+| ------------------------------------------- | -------------------------------------------- |
+| `craftMethod('name', fn)`                   | `primitive.name(...)`, consumed with `yield*` |
+| `craftComputed('name', …)`                  | `primitive.name`, a reactive reader           |
+| `source$<T, 'name$'>('name$')`              | `primitive.name$(value)`, an emit method      |
+| `craftExpose('name', value)`                | `primitive.name`, any other value             |
+| `state('name', …)`, `craftEffect('name', …)` | `primitive.name`                              |
+| `on$(source, callback)`                     | nothing: a listener is never exposed          |
+| `craftPrivate(…)`                           | nothing: created, kept internal               |
+
+A name can be exposed only once per insertion. A value yielded later in the
+same insertion can use an earlier one directly, without going through
+`insertions`:
+
+```typescript
+state('counter', 0, function* ({ update }) {
+  const increment = yield* craftMethod('increment', () =>
+    update((count) => count + 1),
+  );
+  yield* craftMethod('incrementTwice', function* () {
+    increment();
+    return increment();
+  });
+});
+```
+
+The insertion can also `yield*` services; their dependencies fold into the
+enclosing graph, like any generator host. A `craftComputed` or generator method
+must yield every reader it does not own — including this primitive's
+`state()` / `update()`.
+
+::: tip Name your sources
+`source$<T>('name$')` cannot infer its name once `T` is given explicitly, so its
+exposure would be untyped. Write `source$<T, 'name$'>('name$')`.
+:::
+
+## Library insertions
 
 The library's insertions and the ones you write are the same shape, so they
 compose in the same pipe:
@@ -23,7 +83,6 @@ import {
   insertPaginationPlaceholderData,
   insertReactOnMutation,
   insertQueryPipe,
-  insertStatePipe,
   query,
 } from '@craft-ts/core';
 
@@ -41,7 +100,6 @@ const users = yield* query(
       storeName: 'app',
       key: 'users',
     })),
-    insertPaginationPlaceholderData({ initialValue: [] as User[] }),
     insertReactOnMutation(deleteUser, {
       filter: ({ mutationIdentifier, queryResource }) =>
         !!queryResource.value()?.some((u) => u.id === mutationIdentifier),
@@ -51,12 +109,29 @@ const users = yield* query(
           id: mutationIdentifier,
         }),
     }),
+    insertPaginationPlaceholderData({ initialValue: [] as User[] }),
   ),
 );
 ```
 
 The typed helper supplies the query context to each member and keeps the
 primitive call free of context plumbing.
+
+::: warning Generic library insertions go last on an identified query
+On a query with an `identifier`, keep `insertPaginationPlaceholderData(...)`
+as the last member of `insertQueryPipe`: when a member placed after it reads
+the previous members, TypeScript cannot infer its exposures and the pipe
+matches no overload.
+:::
+
+::: tip A single insertion needs no pipe
+Pass it directly:
+
+```typescript
+const user = yield* query('user', config, insertStoragePersister({ … }));
+```
+
+:::
 
 ## Deep-yieldable collection items
 
@@ -143,15 +218,6 @@ if (product) {
 This is deliberately different from `insertDeepYieldable()`, which adapts the
 primitive's root value and is still useful for object-valued `state`.
 
-::: tip A single insertion needs no pipe
-Pass it directly:
-
-```typescript
-const user = yield* query('user', config, insertStoragePersister({ … }));
-```
-
-:::
-
 ## Writing your own
 
 There is nothing special about a library insertion. Yours is a function of the
@@ -162,15 +228,15 @@ const counter = yield* state(
   'counter',
   0,
   insertStatePipe(
-    ({ update, set }) => ({
-      increment: () => update((c) => c + 1),
-      reset: () => set(0),
-    }),
-    ({ state }) => ({
-      isOdd: craftUse(craftComputed('isOdd', function* () {
+    function* ({ update, set }) {
+      yield* craftMethod('increment', () => update((c) => c + 1));
+      yield* craftMethod('reset', () => set(0));
+    },
+    function* ({ state }) {
+      yield* craftComputed('isOdd', function* () {
         return (yield* state()) % 2 === 1;
-      })),
-    }),
+      });
+    },
   ),
 );
 ```
@@ -178,19 +244,16 @@ const counter = yield* state(
 Extract it to a named function the moment two primitives want the same
 behaviour — that is the whole extension mechanism.
 
-A member can also be a `function*`, in which case it can `yield*` services and
-those dependencies fold into the enclosing graph. A `craftComputed` or generator
-method must yield every reader it does not own — including this primitive's
-`state()` / `update()` / sibling methods on `insertions`.
-
 ## What piping guarantees
 
 Piping is strictly equivalent to attaching members one by one:
 
 - members run **left to right**;
-- each member sees the previous members' outputs on `context.insertions`;
-- the outputs are the **intersection** of all members' — on a key conflict, the
-  rightmost wins at runtime;
+- each member sees the previous members' exposures on `context.insertions`;
+- the exposures are the **union** of all members' — on a name conflict between
+  members, the rightmost wins at runtime and the type is the **union** of the
+  members' values (a member may expose the name conditionally, so the type
+  cannot assume the rightmost one ran);
 - tracked dependencies are the **union** of all members', so `ExtractDeps` sees
   every one;
 - each member is **wrapped individually**, so correlation-id tracking and app
@@ -210,41 +273,53 @@ const board = yield* state(
       storeName: 'app',
       key: 'board',
     })),
-    () => ({ resetAll$: source$<void>('resetAll$') }),
-    insertSelect('grid', (gridContext) =>
-      craftPipe(
+    function* () {
+      yield* source$<void, 'resetAll$'>('resetAll$');
+    },
+    insertSelect('grid', function* (gridContext) {
+      yield* craftPipe(
         gridContext,
-        ({ state, update }) => ({
-          addRow: () => update((grid) => [...grid, createNextRow(grid)]),
-          rowIndexes: craftUse(craftComputed('rowIndexes', function* () {
+        function* ({ state, update }) {
+          yield* craftMethod('addRow', () =>
+            update((grid) => [...grid, createNextRow(grid)]),
+          );
+          yield* craftComputed('rowIndexes', function* () {
             return (yield* state()).map((_row, index) => index);
-          })),
-        }),
-        insertSelect('row', ({ update }) => ({
+          });
+        },
+        insertSelect('row', function* ({ update }) {
           /* … */
-        })),
-      ),
-    ),
+        }),
+      );
+    }),
   ),
 );
 ```
 
 ## Pitfalls
 
+**Returning an object.** An insertion cannot return: `return { … }` throws,
+and so does an arrow function returning an object. Yield what you expose. The
+`craft-ts/no-insertion-return` ESLint rule reports both, and
+`craft-migrate-insertions` rewrites the old syntax (see
+[Migrating insertions to yields](/guide/migration/insertions-yield)).
+
 **Choosing the wrong pipe.** Use the primitive-specific helper for a direct
 composition. `craftPipe` still requires an explicit context and is the right
 choice for universal or nested compositions.
 
-**Two members exporting the same key.** The rightmost wins silently at runtime.
-Name your outputs so they don't collide.
+**Exposing the same name twice.** Inside one insertion it throws. Between two
+members of a pipe, the rightmost wins silently at runtime, and the name is
+typed as the union of both values (`'fallback' | 2`). Name your exposures so
+they don't collide.
 
 ::: details Why the context is explicit
 It is what makes one universal pipe possible for all five primitives. The outer
-`(context) => …` lambda is contextually typed *by the primitive*, so TypeScript
-knows the exact context shape before it resolves the `craftPipe` call. Inline
-lambdas keep full contextual typing, higher-order factories like
-`insertReactOnMutation(...)` match as before, and the primitive's `Exceptions`
-inference is never degraded.
+`function* (context) { … }` insertion is contextually typed *by the primitive*,
+so TypeScript knows the exact context shape before it resolves the `craftPipe`
+call. Inline generators keep full contextual typing, higher-order factories
+like `insertReactOnMutation(...)` match as before, and the primitive's
+`Exceptions` inference is never degraded.
 :::
 
 ## See Also

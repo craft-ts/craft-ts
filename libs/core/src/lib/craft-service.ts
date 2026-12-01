@@ -2869,14 +2869,15 @@ export function abstract<Contract>(): AbstractMarker<Contract> {
  * @example
  * Create a global callable counter service
  * ```ts
- * import { craftService, state } from '@craft-ts/core';
+ * import { craftMethod, craftService, state } from '@craft-ts/core';
  *
  * const { Counter } = craftService(
  *   { name: 'Counter', providedIn: 'global' },
- *   () =>
- *     state(0, ({ update }) => ({
- *       increment: () => update((value) => value + 1),
- *     })),
+ *   function* () {
+ *     yield* state('counter', 0, function* ({ update }) {
+ *       yield* craftMethod('increment', () => update((value) => value + 1));
+ *     });
+ *   },
  * );
  * ```
  *
@@ -2885,21 +2886,22 @@ export function abstract<Contract>(): AbstractMarker<Contract> {
  * ```ts
  * const { Counter } = craftService(
  *   { name: 'Counter', providedIn: 'global' },
- *   () =>
- *     state(0, ({ update }) => ({
- *       increment: () => update((value) => value + 1),
- *     })),
+ *   function* () {
+ *     yield* state('counter', 0, function* ({ update }) {
+ *       yield* craftMethod('increment', () => update((value) => value + 1));
+ *     });
+ *   },
  * );
  *
  * const { CounterFacade } = craftService(
  *   { name: 'CounterFacade', providedIn: 'global' },
  *   function* () {
- *     const counter = yield* Counter();
+ *     const { counter } = yield* Counter();
  *
- *     return {
- *       read: () => counter(),
- *       increment: () => counter.increment(),
- *     };
+ *     yield* craftComputed('read', function* () {
+ *       return yield* counter();
+ *     });
+ *     yield* craftExpose('increment', counter.increment);
  *   },
  * );
  * ```
@@ -2909,11 +2911,12 @@ export function abstract<Contract>(): AbstractMarker<Contract> {
  * ```ts
  * const { Counter } = craftService(
  *   { name: 'Counter', providedIn: 'toProvide' },
- *   () =>
- *     state(0, ({ update }) => ({
- *       increment: () => update((value) => value + 1),
- *       decrement: () => update((value) => value - 1),
- *     })),
+ *   function* () {
+ *     yield* state('counter', 0, function* ({ update }) {
+ *       yield* craftMethod('increment', () => update((value) => value + 1));
+ *       yield* craftMethod('decrement', () => update((value) => value - 1));
+ *     });
+ *   },
  * );
  *
  * const { CounterExtended } = craftService(

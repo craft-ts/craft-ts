@@ -15,6 +15,7 @@ import {
   on$,
   source$,
   state,
+  craftExpose,
 } from '@craft-ts/core';
 import {
   fromSource,
@@ -37,11 +38,9 @@ const { CounterView, provideCounterView } = craftService(
     const isAutoCounting = yield* state(
       'isAutoCounting',
       false,
-      ({ update }) => ({
-        toggleOnRequest: on$(autoCountToggled$, () =>
-          update((enabled) => !enabled),
-        ),
-      }),
+      function* ({ update }) {
+        yield* on$(autoCountToggled$, () => update((enabled) => !enabled));
+      },
     );
 
     const resetCompletion = yield* streamSignal(
@@ -61,22 +60,25 @@ const { CounterView, provideCounterView } = craftService(
       ),
     );
 
-    yield* state('count', 0, ({ set, update }) => ({
-      addOne: () => update((value) => value + 1),
-      subtractOne: () => update((value) => value - 1),
-      incrementOnTick: afterRecomputation(autoTicks.value, () =>
-        update((value) => value + 1),
-      ),
-      resetOnCompletion: afterRecomputation(resetCompletion.value, () =>
-        set(0),
-      ),
-    }));
-    yield* state('isResetting', false, ({ set }) => ({
-      startOnRequest: on$(resetRequested$, () => set(true)),
-      finishOnCompletion: afterRecomputation(resetCompletion.value, () =>
-        set(false),
-      ),
-    }));
+    yield* state('count', 0, function* ({ set, update }) {
+      yield* craftMethod('addOne', () => update((value) => value + 1));
+      yield* craftMethod('subtractOne', () => update((value) => value - 1));
+      yield* craftExpose(
+        'incrementOnTick',
+        afterRecomputation(autoTicks.value, () => update((value) => value + 1)),
+      );
+      yield* craftExpose(
+        'resetOnCompletion',
+        afterRecomputation(resetCompletion.value, () => set(0)),
+      );
+    });
+    yield* state('isResetting', false, function* ({ set }) {
+      yield* on$(resetRequested$, () => set(true));
+      yield* craftExpose(
+        'finishOnCompletion',
+        afterRecomputation(resetCompletion.value, () => set(false)),
+      );
+    });
 
     yield* craftMethod('resetAfterDelay', function* () {
       resetRequested$.emit();

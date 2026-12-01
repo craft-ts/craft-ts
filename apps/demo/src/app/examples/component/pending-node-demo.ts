@@ -56,18 +56,16 @@ export const { PendingNodeDemoView, providePendingNodeDemoView } = craftService(
         },
       },
       function* ({ settledState }) {
-        return {
-          teams: yield* craftComputed('teams', function* () {
-            const list = yield* settledState();
-            return [...new Set(list.items.map((user) => user.team))]
-              .sort()
-              .join(' · ');
-          }),
-          total: yield* craftComputed('total', function* () {
-            const list = yield* settledState();
-            return `${list.items.length} people`;
-          }),
-        };
+        yield* craftComputed('teams', function* () {
+          const list = yield* settledState();
+          return [...new Set(list.items.map((user) => user.team))]
+            .sort()
+            .join(' · ');
+        });
+        yield* craftComputed('total', function* () {
+          const list = yield* settledState();
+          return `${list.items.length} people`;
+        });
       },
     );
 

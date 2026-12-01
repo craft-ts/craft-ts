@@ -85,22 +85,31 @@ internal event wiring rather than store-specific source helpers.
 
 ## Insertions
 
+An insertion is a generator function of the primitive's context that exposes
+what it yields (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`,
+`yield* craftExpose('name', value)`, `yield* source$<T, 'name$'>('name$')`);
+`yield* on$(source, callback)` listeners are never exposed. It never returns an
+object.
+
 Every primitive accepts **one** insertion. To attach several insertions,
-compose them with the universal `craftPipe`, passing the context explicitly:
-`primitive(config, (context) => craftPipe(context, insertion1, insertion2))`.
-Members run left to right, previous outputs are visible on
-`context.insertions`. Generated code MUST use this form — the variadic
+compose them with the typed pipe of the primitive (`insertStatePipe`,
+`insertQueryPipe`, `insertMutationPipe`, `insertQueryParamsPipe`,
+`insertAsyncProcessPipe`, `insertStateMachinePipe`):
+`query(name, config, insertQueryPipe(insertion1, insertion2))`.
+Members run left to right, previous members' exposures are visible on
+`context.insertions`. Generated code MUST use a pipe — the variadic
 `primitive(config, insertion1, insertion2, ...)` signature no longer exists.
-The same applies to the nested insertions of `insertSelect`
-(`insertSelect('grid', (gridContext) => craftPipe(gridContext, ...))`).
+The nested insertions of `insertSelect` use the universal `craftPipe` with an
+explicit context
+(`insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`).
 Exception: the form-tree helpers
 (`insertForm`/`insertSelectFormTree`/`makeFormTreeInsert`) stay variadic.
 
-### `craftPipe`
+### Typed pipes and `craftPipe`
 
 Match: `plusieurs insertions`, `combine insertions`, `persister + optimistic update`, `several reactions on one query`.
 Pair with: every insertion below.
-Default: Wrap 2+ insertions of one primitive in `(context) => craftPipe(context, ...)`; a single insertion is passed directly without a pipe.
+Default: Wrap 2+ insertions of one primitive in its typed pipe (`insertQueryPipe(...)`, `insertStatePipe(...)`, …); a single insertion is passed directly without a pipe. Use `function* (context) { yield* craftPipe(context, ...); }` only for nested or universal compositions such as `insertSelect`.
 
 ### `insertReactOnMutation`
 
@@ -130,7 +139,7 @@ Default: Use this when the spec repeatedly talks about item-level collection ope
 
 Match: `nested state`, `row-level behavior`, `cell`, `grid`, `sub-tree`, `select nested object`, `per-item nested methods`.
 Pair with: `state`, `craftPipe`.
-Default: Use this for object or array sub-state behavior. It accepts ONE nested insertion; for several, use `insertSelect('name', (selectedContext) => craftPipe(selectedContext, ...))`.
+Default: Use this for object or array sub-state behavior. It accepts ONE nested insertion; for several, use `insertSelect('name', function* (selectedContext) { yield* craftPipe(selectedContext, ...); })`.
 
 ### `insertNoopTypingAnchor`
 

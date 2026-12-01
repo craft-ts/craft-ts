@@ -7,6 +7,7 @@ const {
   stringValue,
   unwrap,
 } = require('./craft-service-exposure-utils.cjs');
+const { enclosingInsertion } = require('./craft-insertion-utils.cjs');
 
 function isCraftExpose(call) {
   return (
@@ -74,6 +75,9 @@ module.exports = {
     return {
       CallExpression(node) {
         if (!isCraftExpose(node) || node.arguments.length < 2) return;
+        // Inside an insertion, craftExpose adds a member to the primitive, not
+        // to the service: reusing a service utility there is not a re-exposure.
+        if (enclosingInsertion(node)) return;
         const factory = enclosingServiceFactory(node);
         if (!factory) return;
 

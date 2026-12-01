@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { setupCraftServiceTestingByRegister } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister, craftMethod } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
 
@@ -17,29 +17,26 @@ const nextTaskId = (tasks: readonly Task[]) =>
 export const { TaskList } = craftService(
   { name: 'TaskList', providedIn: 'function' },
   function* () {
-    yield* state('tasks', [] as Task[], ({ state, set, update }) => ({
-      add: (title: string) =>
+    yield* state('tasks', [] as Task[], function* ({ state, set, update }) {
+      yield* craftMethod('add', (title: string) =>
         update((current) => [
           ...current,
           { id: nextTaskId(current), title, done: false },
-        ]),
-
-      toggle: (id: number) =>
+        ]));
+      yield* craftMethod('toggle', (id: number) =>
         update((current) =>
           current.map((task) =>
             task.id === id ? { ...task, done: !task.done } : task,
           ),
-        ),
-
-      remove: function* (id: number) {
+        ));
+      yield* craftMethod('remove', function* (id: number) {
         const current = yield* state();
         return yield* set(current.filter((task) => task.id !== id));
-      },
-
-      remaining: craftUse(craftComputed('remaining', function* () {
+      });
+      yield* craftComputed('remaining', function* () {
         return (yield* state()).filter((task) => !task.done).length;
-      })),
-    }));
+      });
+    });
   },
 );
 // #endregion tasks-insertion

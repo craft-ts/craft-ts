@@ -1,4 +1,4 @@
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 
 /**
  * The point of the timeline whose picture is open: hovered, or focused from the
@@ -12,9 +12,11 @@ export const { ThumbnailPreview } = craftService(
     const openEntryIndex = yield* state(
       'openEntryIndex',
       undefined as number | undefined,
-      ({ set }) => ({
-        setOpen: (index: number | undefined) => set(index),
-      }),
+      function* ({ set }) {
+        yield* craftMethod('setOpen', (index: number | undefined) =>
+          set(index),
+        );
+      },
     );
 
     yield* craftExpose('show', function* (index: number | undefined) {

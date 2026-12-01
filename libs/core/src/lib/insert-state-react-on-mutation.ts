@@ -84,7 +84,7 @@ export function insertStateReactOnMutation<
     ) => StateValue;
   },
 ): InsertionsStateFactory<StateValue, {}, Insertions> {
-  return (context) => {
+  return function* (context) {
     const stateValue = rawReactiveValue(context.state);
     const set = rawReactiveFacade(context.set);
     const insertions = rawReactiveFacade(
@@ -104,7 +104,5 @@ export function insertStateReactOnMutation<
       });
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
-
-    return {};
   };
 }

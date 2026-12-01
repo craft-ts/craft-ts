@@ -15,10 +15,12 @@ import type { InsertionStateFactoryContext } from '../query.core';
 import { Source$ as SourceDollarType } from '../source$';
 import { MergeObject } from '../util/types/util.type';
 import { FilterSource, IsEmptyObject } from '../util/util.type';
-import { isSource } from '../util/util';
+import { isHiddenSourceExposure } from '../util/util';
 import { CraftField, CraftFieldTree } from './craft-field';
+import { ɵexecuteInsertion } from '../insertion-runtime';
 import {
   createYieldableInsertionMethod,
+  isCraftMethod,
   isNonYieldableInsertionMethod,
   yieldableInvocation,
   type NonYieldableInsertionMethod,
@@ -39,13 +41,19 @@ type Source$Method<SourceType> = [SourceType] extends [void]
   ? () => Generator<never, void, unknown>
   : (value: SourceType) => Generator<never, void, unknown>;
 
+/** A `source$` an insertion exposes: emitted through a yieldable method. */
+type ExposedSource$<SourceType> = {
+  emit: (value: SourceType) => unknown;
+  subscribe: (callback: (value: SourceType) => void) => unknown;
+};
+
 type RawExposedFormInsertions<Insertions> = YieldableInsertionMethods<
   MergeObject<
     IsEmptyObject<Insertions> extends true ? {} : FilterSource<Insertions>,
     {
-      [K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends SourceDollarType<any>
+      [K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends ExposedSource$<any>
         ? K
-        : never]: FilterSource<Insertions>[K] extends SourceDollarType<
+        : never]: FilterSource<Insertions>[K] extends ExposedSource$<
         infer SourceType
       >
         ? Source$Method<SourceType>
@@ -175,7 +183,9 @@ export type InsertionsFormFactory<
     PreviousInsertionsOutputs,
     FormIdentifier
   >,
-) => InsertionsOutputs | Generator<Yielded, InsertionsOutputs, unknown>;
+  // An insertion is a generator function: its API is the named primitives it
+  // yields (`InsertionsOutputs` is kept for compatibility and ignored).
+) => Generator<Yielded, void, unknown>;
 
 export const validatedFormValueSymbol = Symbol('validatedFormValue');
 export type ValidatedFormValue<FormValue> =
@@ -226,7 +236,27 @@ function createExposedInsertions(
         );
         return acc;
       }
-      if (isSource(value)) return acc;
+      // A listener or a derived source reader is hidden; a readonly source$
+      // or fromEventToSource$ is exposed as is.
+      if (isHiddenSourceExposure(value)) return acc;
+      if (isCraftMethod(value)) {
+        // A craftMethod yielded by the insertion already owns its
+        // `method:<name>` injector and replay registration; only its result
+        // becomes a yieldable invocation.
+        acc[key] = createYieldableInsertionMethod(
+          value as (...args: unknown[]) => unknown,
+          {
+            injector,
+            invalidYieldErrorMessage:
+              FORM_INSERTION_METHOD_INVALID_YIELD_ERROR_MESSAGE,
+            multipleAppStartErrorMessage:
+              FORM_INSERTION_METHOD_APP_START_ERROR_MESSAGE,
+            onAppStartNotSupportedErrorMessage:
+              FORM_INSERTION_METHOD_APP_START_ERROR_MESSAGE,
+          },
+        );
+        return acc;
+      }
       if (
         typeof value === 'function' &&
         !isSignal(value) &&
@@ -433,9 +463,12 @@ export function buildSubForm<Sub>(options: {
     Sub,
     unknown,
     Record<string, unknown>,
-    Record<string, unknown>
+    Record<string, unknown>,
+    unknown
   >[];
   injector: Injector;
+  /** Names the sub-form in insertion errors, e.g. `insertSelectFormTree("address")`. */
+  owner?: string;
 }): FormWithInsertions<Sub, Record<string, unknown>> {
   const stateSignal = computed(() => options.subState() as Sub);
 
@@ -482,6 +515,7 @@ export function buildSubForm<Sub>(options: {
       inheritedInsertions: subContext.insertions as Record<string, unknown>,
       injector: options.injector,
       formIdentifier: options.parentContext.formIdentifier,
+      owner: options.owner,
     });
 
   const formExceptions = createFormExceptions(
@@ -502,7 +536,8 @@ export function executeFormInsertions<Model>(
     Model,
     unknown,
     Record<string, unknown>,
-    Record<string, unknown>
+    Record<string, unknown>,
+    unknown
   >[],
   options: {
     field: CraftFieldTree<Model>;
@@ -518,6 +553,8 @@ export function executeFormInsertions<Model>(
     inheritedInsertions: Record<string, unknown>;
     injector: Injector;
     formIdentifier: string | number | unknown;
+    /** Names the form in insertion errors, e.g. `insertForm("profile")`. */
+    owner?: string;
   },
 ) {
   const validatedFormValue = computed<ValidatedFormValue<Model>>(() => {
@@ -539,11 +576,10 @@ export function executeFormInsertions<Model>(
 
   return formInsertions.reduce(
     (acc, insertion) => {
-      const wrappedInsertion = runInInjectionContext(options.injector, () =>
-        injectFnWrapper()(insertion),
-      );
-      const insertionCallResult = runInInjectionContext(options.injector, () =>
-        wrappedInsertion({
+      const nextRawInsertions = ɵexecuteInsertion(
+        insertion as (context: unknown) => unknown,
+        [
+          {
           state: createYieldableReactiveValue(options.state, 'state', {
             primitive: 'form',
             path: 'form.state',
@@ -562,27 +598,17 @@ export function executeFormInsertions<Model>(
             ...options.inheritedInsertions,
             ...acc.exposedInsertionsOutput,
           },
-        }),
+          },
+        ],
+        options.injector,
+        {
+          owner: options.owner ?? 'insertForm',
+          invalidYieldErrorMessage: FORM_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage: FORM_INSERTION_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage:
+            FORM_INSERTION_APP_START_ERROR_MESSAGE,
+        },
       );
-      const nextRawInsertions = (
-        isGenerator(insertionCallResult)
-          ? runInInjectionContext(
-              options.injector,
-              () =>
-                runCraftGenerator({
-                  iterator: insertionCallResult,
-                  injector: options.injector,
-                  hostScope: 'function',
-                  invalidYieldErrorMessage:
-                    FORM_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
-                  multipleAppStartErrorMessage:
-                    FORM_INSERTION_APP_START_ERROR_MESSAGE,
-                  onAppStartNotSupportedErrorMessage:
-                    FORM_INSERTION_APP_START_ERROR_MESSAGE,
-                }).value,
-            )
-          : insertionCallResult
-      ) as Record<string, unknown>;
       const nextExposedInsertions = createExposedInsertions(
         nextRawInsertions,
         options.injector,

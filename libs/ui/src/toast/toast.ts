@@ -8,7 +8,7 @@ import {
   type Input,
   type Output,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { toneIcon, type CalloutTone } from '../callout/callout.ts';
 import { DocIcon } from '../icon/icon.ts';
 import { TOAST_MS, toastUi } from './toast.style.ts';
@@ -33,17 +33,15 @@ export const { DocToastQueue, provideDocToastQueue } = craftService(
     const toasts = yield* state(
       'toasts',
       [] as readonly ToastMessage[],
-      ({ update }) => {
+      function* ({ update }) {
         const dismiss = (id: number) =>
           update((list) => list.filter((toast) => toast.id !== id));
-        return {
-          dismiss,
-          push: (tone: ToastTone, text: string) => {
-            const id = nextId++;
-            update((list) => [...list, { id, tone, text }]);
-            setTimeout(() => dismiss(id), TOAST_MS);
-          },
-        };
+        yield* craftExpose('dismiss', dismiss);
+        yield* craftMethod('push', (tone: ToastTone, text: string) => {
+          const id = nextId++;
+          update((list) => [...list, { id, tone, text }]);
+          setTimeout(() => dismiss(id), TOAST_MS);
+        });
       },
     );
     yield* craftExpose('push', toasts.push);

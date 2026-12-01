@@ -42,11 +42,11 @@ async function lint(
 describe('actions-only-from-gestures', () => {
   it("reports a loader that calls another primitive's transition", async () => {
     const messages = await lint(`
-      import { asyncProcess, craftService, state } from '@craft-ts/core';
+      import { asyncProcess, craftMethod, craftService, state } from '@craft-ts/core';
       export const { View } = craftService({ name: 'view' }, function* () {
-        const count = yield* state('count', 0, ({ update }) => ({
-          addOne: () => update((n) => n + 1),
-        }));
+        const count = yield* state('count', 0, function* ({ update }) {
+          yield* craftMethod('addOne', () => update((n) => n + 1));
+        });
         yield* asyncProcess('later', {
           method: (_press: MouseEvent) => ({}),
           loader: function* () {
@@ -65,9 +65,9 @@ describe('actions-only-from-gestures', () => {
       import { craftService, on$, state } from '@craft-ts/core';
       export const { View } = craftService({ name: 'view' }, function* () {
         const total = yield* state('total', 0);
-        yield* state('count', 0, () => ({
-          mirror: on$(ticks$, () => total.set(1)),
-        }));
+        yield* state('count', 0, function* () {
+          yield* on$(ticks$, () => total.set(1));
+        });
       });
     `);
     expect(messages).toHaveLength(1);
@@ -95,14 +95,14 @@ describe('actions-only-from-gestures', () => {
   it('allows a template event handler and a primitive writing its own value', async () => {
     const messages = await lint(`
       import { button, craftComponent } from '@craft-ts/component';
-      import { afterRecomputation, craftService, on$, state } from '@craft-ts/core';
+      import { afterRecomputation, craftMethod, craftService, on$, state } from '@craft-ts/core';
       export const { View } = craftService({ name: 'view' }, function* () {
         const reset = yield* state('reset', 0);
-        yield* state('count', 0, ({ set, update }) => ({
-          increment: () => update((n) => n + 1),
-          resetWhenAsked: afterRecomputation(reset, () => set(0)),
-          countTicks: on$(ticks$, () => update((n) => n + 1)),
-        }));
+        yield* state('count', 0, function* ({ set, update }) {
+          yield* craftMethod('increment', () => update((n) => n + 1));
+          yield* afterRecomputation(reset, () => set(0));
+          yield* on$(ticks$, () => update((n) => n + 1));
+        });
       });
       const Counter = craftComponent('Counter', {}, () =>
         button('more', {
@@ -191,6 +191,29 @@ describe('actions-only-from-gestures', () => {
       const Page = craftComponent('Page', {}, () => p(I18n.translate('page.title')));
     `);
     expect(messages).toEqual([]);
+  });
+
+  it("reports an insertion method that writes another primitive", async () => {
+    const messages = await lint(`
+      import { craftExpose, craftMethod, craftService, source$, state } from '@craft-ts/core';
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const total = yield* state('total', 0);
+        const count = yield* state('count', 0, function* ({ set }) {
+          yield* craftMethod('clear', () => {
+            set(0);
+            total.set(0);
+          });
+          yield* craftExpose('bumpLater', () => total.update((n) => n + 1));
+          yield* source$<number, 'bumped$'>('bumped$');
+        });
+        yield* craftMethod('later', function* () {
+          yield* count.bumped$(1);
+        });
+      });
+    `);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain("'total.set' is called from another primitive's insertion");
+    expect(messages[1]).toContain("'total.update' is called from another primitive's insertion");
   });
 
   it('lets craftExpose and component outputs act', async () => {

@@ -743,8 +743,15 @@ function migrateHttpResources(
       success: response<${stateType}>(),
     }));
   },
-}, ({ set, update }) => ({ set, update }))`);
-    ensureCoreImports(descriptor.sourceFile, ['CraftHttpClient', 'query']);
+}, function* ({ set, update }) {
+  yield* craftMethod('set', set);
+  yield* craftMethod('update', update);
+})`);
+    ensureCoreImports(descriptor.sourceFile, [
+      'CraftHttpClient',
+      'craftMethod',
+      'query',
+    ]);
   }
 }
 

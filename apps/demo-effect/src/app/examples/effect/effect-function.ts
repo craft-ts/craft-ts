@@ -13,7 +13,6 @@ import {
   craftService,
   craftComputed,
   settled,
-  craftUse,
   craftExpose,
 } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
@@ -39,15 +38,13 @@ export const { EffectFunctionView, provideEffectFunctionView } = craftService(
         params: () => true, // initial load
         loader: () => getData,
       },
-      ({ resource }) => ({
-        hasData: craftUse(craftComputed('hasData', () => resource.hasValue())),
-        summary: craftUse(
-          craftComputed('summary', function* () {
-            const rows = yield* settled(resource);
-            return rows.map(({ id, value }) => `${id}: ${value}`).join(', ');
-          }),
-        ),
-      }),
+      function* ({ resource }) {
+        yield* craftComputed('hasData', () => resource.hasValue());
+        yield* craftComputed('summary', function* () {
+          const rows = yield* settled(resource);
+          return rows.map(({ id, value }) => `${id}: ${value}`).join(', ');
+        });
+      },
     );
 
     yield* craftExpose('hasData', dataQuery.hasData);

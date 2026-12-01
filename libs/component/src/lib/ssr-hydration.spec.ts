@@ -14,7 +14,8 @@ import {
   query,
   settled,
   state,
-  craftPrivate, type CraftServiceInput } from '@craft-ts/core';
+  craftPrivate, type CraftServiceInput,
+  craftMethod } from '@craft-ts/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   button,
@@ -59,9 +60,9 @@ describe('Craft SSR and hydration', () => {
       }) {
         const { initial } = inputs.$provided;
 
-        yield* state('count', yield* initial(), ({ update }) => ({
-          increment: () => update((value) => value + 1),
-        }));
+        yield* state('count', yield* initial(), function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
@@ -686,9 +687,9 @@ describe('Craft SSR and hydration', () => {
     const { RerenderView, provideRerenderView } = craftService(
       { name: 'rerenderView', providedIn: 'toProvide' },
       function* () {
-        const ticks = yield* state('ticks', 0, ({ update }) => ({
-          tick: () => update((value) => value + 1),
-        }));
+        const ticks = yield* state('ticks', 0, function* ({ update }) {
+          yield* craftMethod('tick', () => update((value) => value + 1));
+        });
         yield* craftExpose('tick', ticks.tick);
       },
     );

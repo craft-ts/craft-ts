@@ -18,25 +18,22 @@ import {
   type ReactiveReadIdentity,
 } from './reactive-read';
 
-export const SERVICE_YIELD_REQUEST_MARKER = Symbol(
-  'service-yield-request-marker',
-);
-export const SERVICE_DEPENDENCY_ACCESS_MARKER = Symbol(
-  'service-dependency-access-marker',
-);
-export const SERVICE_APP_START_REQUEST_MARKER = Symbol(
-  'service-app-start-request-marker',
-);
-export const SERVICE_TRACKED_DEPS_REQUEST_MARKER = Symbol(
-  'service-tracked-deps-request-marker',
-);
-/**
- * Carried, beside the tracked-deps marker, by the request a NAMED primitive
- * yields: `{ name, ref }` is exposed on the enclosing `craftService` (see
- * `collectExposed`). Every other driver ignores it.
- */
-export const CRAFT_EXPOSE_MARKER = Symbol('craft-expose-marker');
-export const GUARD_AWAIT_REQUEST_MARKER = Symbol('guard-await-request-marker');
+export {
+  SERVICE_YIELD_REQUEST_MARKER,
+  SERVICE_DEPENDENCY_ACCESS_MARKER,
+  SERVICE_APP_START_REQUEST_MARKER,
+  SERVICE_TRACKED_DEPS_REQUEST_MARKER,
+  CRAFT_EXPOSE_MARKER,
+  GUARD_AWAIT_REQUEST_MARKER,
+} from './craft-generator-markers';
+import {
+  SERVICE_YIELD_REQUEST_MARKER,
+  SERVICE_DEPENDENCY_ACCESS_MARKER,
+  SERVICE_APP_START_REQUEST_MARKER,
+  SERVICE_TRACKED_DEPS_REQUEST_MARKER,
+  CRAFT_EXPOSE_MARKER,
+  GUARD_AWAIT_REQUEST_MARKER,
+} from './craft-generator-markers';
 
 /** Marker for an asynchronous promise yielded by a Craft resource loader. */
 export const CRAFT_PROMISE_AWAIT_REQUEST_MARKER = Symbol(

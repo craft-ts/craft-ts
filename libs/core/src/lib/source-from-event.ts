@@ -196,28 +196,23 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * @example
  * Window resize event updating a state
  * ```ts
- * @Component({
- *   selector: 'app-responsive',
- *   template: '...',
- * })
- * export class ResponsiveComponent {
- *   resizeSource = sourceFromEvent(window, 'resize', {
- *     computedValue: () => ({
- *       width: window.innerWidth,
- *       height: window.innerHeight,
- *     }),
- *   });
+ * const resizeSource = sourceFromEvent(window, 'resize', {
+ *   computedValue: () => ({
+ *     width: window.innerWidth,
+ *     height: window.innerHeight,
+ *   }),
+ * });
  *
- *   dimensions = craftUse(state(
- *     { width: window.innerWidth, height: window.innerHeight },
- *     ({ set }) => ({
- *       // State updates automatically whenever resizeSource emits
- *       trackResize: afterRecomputation(this.resizeSource, (data) => {
- *         set(data);
- *       }),
- *     }),
- *   ));
- * }
+ * const dimensions = craftUse(state(
+ *   'dimensions',
+ *   { width: window.innerWidth, height: window.innerHeight },
+ *   function* ({ set }) {
+ *     // State updates automatically whenever resizeSource emits
+ *     afterRecomputation(resizeSource, (data) => {
+ *       set(data);
+ *     });
+ *   },
+ * ));
  * ```
  *
  * @example

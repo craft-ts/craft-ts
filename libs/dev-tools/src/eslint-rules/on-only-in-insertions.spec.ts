@@ -32,7 +32,9 @@ describe('on-only-in-insertions', () => {
       await lint(`
         import { on$, state } from '@craft-ts/core';
         declare const reset$: { subscribe(callback: (value: void) => void): unknown };
-        state('count', 0, ({ set }) => ({ reset: on$(reset$, () => set(0)) }));
+        state('count', 0, function* ({ set }) {
+          yield* on$(reset$, () => set(0));
+        });
       `),
     ).toEqual([]);
   });
@@ -42,10 +44,26 @@ describe('on-only-in-insertions', () => {
       await lint(`
         import { insertStatePipe, on$, transitionStep } from '@craft-ts/core';
         declare const source$: { subscribe(callback: (value: void) => void): unknown };
-        const insertions = insertStatePipe(({ set }) => ({ reset: on$(source$, () => set(0)) }));
+        const insertions = insertStatePipe(function* ({ set }) {
+          yield* on$(source$, () => set(0));
+        });
         const step = transitionStep(function* () { yield* on$(source$, () => undefined); });
         void insertions;
         void step;
+      `),
+    ).toEqual([]);
+  });
+
+  it('allows on$ inside a craftPipe member of an insertion', async () => {
+    expect(
+      await lint(`
+        import { craftPipe, on$, state } from '@craft-ts/core';
+        declare const reset$: { subscribe(callback: (value: void) => void): unknown };
+        state('count', 0, function* (context) {
+          yield* craftPipe(context, function* ({ set }) {
+            yield* on$(reset$, () => set(0));
+          });
+        });
       `),
     ).toEqual([]);
   });
@@ -56,7 +74,7 @@ describe('on-only-in-insertions', () => {
         import { craftService, on$, source$ } from '@craft-ts/core';
         const Service = craftService({ name: 'Service' }, function* () {
           const reset$ = yield* source$<void>('reset$');
-          on$(reset$, () => undefined);
+          yield* on$(reset$, () => undefined);
         });
         void Service;
       `),

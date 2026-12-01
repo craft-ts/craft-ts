@@ -8,6 +8,7 @@ import {
   mutation,
   query,
   state,
+  craftMethod,
 } from '@craft-ts/core';
 import { isRecord } from '../util/replay-model';
 
@@ -163,12 +164,14 @@ export const { ThumbnailArchive } = craftService(
     const watcher = yield* state(
       'thumbnailWatcher',
       { id: undefined as string | undefined, run: 0 },
-      ({ update }) => ({
-        start: (id: string) =>
+      function* ({ update }) {
+        yield* craftMethod('start', (id: string) =>
           update((current) => ({ id, run: current.run + 1 })),
-        stop: () =>
+        );
+        yield* craftMethod('stop', () =>
           update((current) => ({ id: undefined, run: current.run + 1 })),
-      }),
+        );
+      },
     );
     const watcherValue = watcher;
 

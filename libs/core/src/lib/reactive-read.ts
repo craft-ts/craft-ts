@@ -1,6 +1,10 @@
 import { isCraftSignal, type CraftSignal as Signal } from './host/craft-signal';
 import { inject, type InjectionToken, type Provider } from './host/craft-compat';
 import type { SourceBranded } from './util/util';
+import {
+  ɵinsertionMarker,
+  type CraftInsertionMarkerRequest,
+} from './insertion-marker';
 
 function isCallableSignal(value: unknown): boolean {
   if (typeof value !== 'function') {
@@ -182,19 +186,24 @@ export type ReactiveDependencyMapFromYielded<Yielded> = Yielded extends {
   ? Dependency
   : never;
 
-export type DeepYieldableInsertion = {
-  readonly [DEEP_YIELDABLE_INSERTION]: true;
-} & ((context: unknown) => {
-  readonly [DEEP_YIELDABLE_INSERTION]: true;
-});
+/**
+ * A marker-only insertion: it exposes nothing, and only brands the outputs
+ * type of its primitive with `Marker` (see `ɵinsertionMarker`). The same
+ * marker is carried, at runtime, by the insertion function itself, which is
+ * what the primitives read.
+ */
+type MarkerInsertion<Marker extends object> = Marker &
+  ((context: unknown) => Generator<CraftInsertionMarkerRequest<Marker>, void, unknown>);
 
-export type DeepYieldablePropertyInsertion<Property extends string = string> = {
+export type DeepYieldableInsertion = MarkerInsertion<{
   readonly [DEEP_YIELDABLE_INSERTION]: true;
-  readonly [DEEP_YIELDABLE_PROPERTY_INSERTION]: Property;
-} & ((context: unknown) => {
-  readonly [DEEP_YIELDABLE_INSERTION]: true;
-  readonly [DEEP_YIELDABLE_PROPERTY_INSERTION]: Property;
-});
+}>;
+
+export type DeepYieldablePropertyInsertion<Property extends string = string> =
+  MarkerInsertion<{
+    readonly [DEEP_YIELDABLE_INSERTION]: true;
+    readonly [DEEP_YIELDABLE_PROPERTY_INSERTION]: Property;
+  }>;
 
 /**
  * Insertion marker for resources whose resolved `value` should expose lazy
@@ -216,22 +225,11 @@ export function insertDeepYieldable<const Property extends string>(
 export function insertDeepYieldable(
   property?: string,
 ): DeepYieldableInsertion | DeepYieldablePropertyInsertion<string> {
-  const output = {} as {
-    readonly [DEEP_YIELDABLE_INSERTION]: true;
-    readonly [DEEP_YIELDABLE_PROPERTY_INSERTION]?: string;
-  };
-  Object.defineProperty(output, DEEP_YIELDABLE_INSERTION, {
-    value: true,
-    enumerable: false,
-  });
-  if (property !== undefined) {
-    Object.defineProperty(output, DEEP_YIELDABLE_PROPERTY_INSERTION, {
-      value: property,
-      enumerable: false,
-    });
-  }
-
-  const insertion = (() => output) as unknown as
+  // The outputs brand is type-level only: the primitives read the marker the
+  // insertion function carries.
+  const insertion = function* () {
+    yield* ɵinsertionMarker<{ readonly [DEEP_YIELDABLE_INSERTION]: true }>();
+  } as unknown as
     | DeepYieldableInsertion
     | DeepYieldablePropertyInsertion<string>;
   Object.defineProperty(insertion, DEEP_YIELDABLE_INSERTION, {
@@ -247,17 +245,10 @@ export function insertDeepYieldable(
   return insertion;
 }
 
-export function insertDeepYieldableValue():
-  & ((context: unknown) => DeepYieldableValueInsertion)
-  & DeepYieldableValueInsertion {
-  const output = {} as DeepYieldableValueInsertion;
-  Object.defineProperty(output, DEEP_YIELDABLE_VALUE_INSERTION, {
-    value: true,
-    enumerable: false,
-  });
-  const insertion = (() => output) as unknown as ((
-    context: unknown,
-  ) => DeepYieldableValueInsertion) & DeepYieldableValueInsertion;
+export function insertDeepYieldableValue(): MarkerInsertion<DeepYieldableValueInsertion> {
+  const insertion = function* () {
+    yield* ɵinsertionMarker<DeepYieldableValueInsertion>();
+  } as unknown as MarkerInsertion<DeepYieldableValueInsertion>;
   Object.defineProperty(insertion, DEEP_YIELDABLE_VALUE_INSERTION, {
     value: true,
     enumerable: false,

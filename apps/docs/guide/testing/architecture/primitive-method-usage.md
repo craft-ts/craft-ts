@@ -6,7 +6,7 @@ insertion to have one source-level call site. It complements
 
 <<< @/tests/snippets/guide/testing/architecture/primitive-method-usage.spec.ts#example
 
-The rule applies to methods returned by insertions on `state`, `query`,
+The rule applies to methods exposed by insertions on `state`, `query`,
 `mutation`, `asyncProcess` and `queryParams`. A callback reference counts as a
 usage just like an explicit generator call:
 
@@ -19,10 +19,10 @@ Two distinct source locations must have distinct names so the method itself
 explains its context:
 
 ```typescript
-const counter = yield* state('counter', 0, ({ update }) => ({
-  incrementFromToolbar: () => update((value) => value + 1),
-  incrementFromKeyboard: () => update((value) => value + 1),
-}));
+const counter = yield* state('counter', 0, function* ({ update }) {
+  yield* craftMethod('incrementFromToolbar', () => update((value) => value + 1));
+  yield* craftMethod('incrementFromKeyboard', () => update((value) => value + 1));
+});
 ```
 
 Methods bound internally with `on$` are not exposed and are not checked. A

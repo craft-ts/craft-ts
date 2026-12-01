@@ -11,7 +11,7 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import { craftComputed, craftService, craftUse } from '@craft-ts/core';
+import { craftComputed, craftService } from '@craft-ts/core';
 import { effectService, queryEffect } from '@craft-ts/effect';
 import { interval, map, streamSignal, take } from '@craft-ts/stream';
 import { fromStream, toStream } from '@craft-ts/stream-effect';
@@ -55,14 +55,12 @@ export const { EffectStreamInteropView, provideEffectStreamInteropView } =
               return { ticks: Array.from(chunk).join(', '), collectedAt };
             }),
         },
-        ({ resource }) => ({
-          ticksText: craftUse(
-            craftComputed('ticksText', function* () {
-              const collected = yield* resource.value();
-              return collected?.ticks ?? '-';
-            }),
-          ),
-        }),
+        function* ({ resource }) {
+          yield* craftComputed('ticksText', function* () {
+            const collected = yield* resource.value();
+            return collected?.ticks ?? '-';
+          });
+        },
       );
     },
   );

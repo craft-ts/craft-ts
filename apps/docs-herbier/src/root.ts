@@ -1,5 +1,5 @@
 import { content, craftComponent, div, type CraftNodeChild } from '@craft-ts/component';
-import { craftExpose, craftService, fromEventToSource$, state } from '@craft-ts/core';
+import { craftExpose, craftService, fromEventToSource$, state, craftMethod } from '@craft-ts/core';
 import {
   DocHome,
   DocLayout,
@@ -41,14 +41,14 @@ export const { DocsSearchIndex, provideDocsSearchIndex } = craftService(
     const entries = yield* state(
       'entries',
       [] as readonly SearchEntry[],
-      ({ update }) => ({
-        load: (url: string) => {
+      function* ({ update }) {
+        yield* craftMethod('load', (url: string) => {
           fetch(url)
             .then((response) => response.json())
             .then((loaded: readonly SearchEntry[]) => update(() => loaded))
             .catch(() => undefined);
-        },
-      }),
+        });
+      },
     );
     // Only in a browser: the server has no one to search.
     if (typeof window !== 'undefined') {

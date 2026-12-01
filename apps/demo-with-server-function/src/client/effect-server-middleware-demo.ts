@@ -21,8 +21,8 @@ import {
   craftComputed,
   query,
   state,
-  craftUse,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import { getEffectMiddlewareUsers } from '../users/effect-middleware-list.fn-client';
 import { demoPage } from './demo.style';
@@ -33,9 +33,11 @@ export const {
 } = craftService(
   { name: 'effectServerMiddlewareDemoView', providedIn: 'toProvide' },
   function* () {
-    const filter = yield* state('filter', '', ({ set }) => ({
-      setEffectMiddlewareFilter: (value: string) => set(value),
-    }));
+    const filter = yield* state('filter', '', function* ({ set }) {
+      yield* craftMethod('setEffectMiddlewareFilter', (value: string) =>
+        set(value),
+      );
+    });
     const usersQuery = yield* query(
       'usersQueryClientEffectServerMiddlewareDemo',
       {
@@ -47,13 +49,11 @@ export const {
           return yield* getEffectMiddlewareUsers(params);
         },
       },
-      ({ exceptions }) => ({
-        serverError: craftUse(
-          craftComputed('effectMiddlewareServerError', function* () {
-            return (yield* exceptions()).loader;
-          }),
-        ),
-      }),
+      function* ({ exceptions }) {
+        yield* craftComputed('serverError', function* () {
+          return (yield* exceptions()).loader;
+        });
+      },
     );
     yield* usersQuery.call({ filter: '', simulateError: 'none' });
     yield* craftComputed('hasUsersClientEffectServerMiddlewareDemo', () =>

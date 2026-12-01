@@ -23,6 +23,7 @@ import {
   type SendContextReplayExport,
   type SendContextSessionParticipant,
   type YieldableReactiveValue,
+  craftMethod,
 } from '@craft-ts/core';
 import type { ThumbnailManifest } from '../data-access/thumbnail-archive.service';
 import {
@@ -339,24 +340,24 @@ function createStateWriter<Key extends keyof ReplayStateValues>(
   batch$: ReplayStateBatch$,
 ) {
   return {
-    insertion: ({
+    insertion: function* ({
       set,
       update,
     }: InsertionStateFactoryContext<
       ReplayStateValues[Key],
       Record<never, never>
-    >) => ({
-      set,
-      update,
-      // This object is the state's insertion, built here once for every key.
+    >) {
+      yield* craftMethod('set', set);
+      yield* craftMethod('update', update);
+      // This generator is the state's insertion, built here once for every key.
       // eslint-disable-next-line craft-ts/on-only-in-insertions
-      setFromBatch: on$(batch$, (updates) => {
+      yield* on$(batch$, (updates) => {
         if (hasStateUpdate(updates, name)) {
           const written: Record<Key, ReplayStateValues[Key]> = updates;
           set(written[name]);
         }
-      }),
-    }),
+      });
+    },
     bind<StateValue extends YieldableReactiveValue<ReplayStateValues[Key]>>(
       stateValue: StateValue,
     ) {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { craftComponent } from './component';
 import { button, div, p } from './hyperscript';
@@ -18,9 +18,9 @@ describe('a parent that gives a child new inputs', () => {
     const { BatchCounter, provideBatchCounter } = craftService(
       { name: 'batchCounter', providedIn: 'toProvide' },
       function* () {
-        const n = yield* state('n', 1, ({ update }) => ({
-          bump: () => update((value) => value + 1),
-        }));
+        const n = yield* state('n', 1, function* ({ update }) {
+          yield* craftMethod('bump', () => update((value) => value + 1));
+        });
         yield* craftExpose('bump', n.bump);
       },
     );

@@ -33,11 +33,51 @@ import type {
   YieldableReactiveValue,
 } from './reactive-read';
 import type { CraftSettledYieldableValue } from './craft-settled';
+import type { CraftInsertionMarkerRequest } from './craft-primitive-gen';
+import { SERVICE_TRACKED_DEPS_REQUEST_MARKER } from './craft-generator-markers';
 
 /** @internal Marks outputs and factories that belong to one query identifier. */
 export const ɵIDENTIFIER_QUERY_INSERTION = Symbol.for(
   'craft.identifier-query-insertion',
 );
+
+type IdentifierQueryInsertionFactories = readonly ((
+  context: IdentifierQueryInsertionContext<any, any, any>,
+) => Generator<unknown, void, unknown>)[];
+
+/**
+ * @internal The request an `insertByIdentifierQuery(...)` insertion yields at
+ * the query root: it carries the per-identifier factories. Every driver
+ * treats it as a dependency-free tracked request (a no-op) and relays it —
+ * `craftPipe`, `craftPrivate`, a plain `yield*` delegation — so the query
+ * receives it whichever way the insertion is composed, and collects its
+ * factories while running its root insertion.
+ */
+export function ɵidentifierQueryInsertionRequest(
+  factories: IdentifierQueryInsertionFactories,
+): object {
+  return {
+    [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
+    providedIn: 'global',
+    resolve: () => undefined,
+    [ɵIDENTIFIER_QUERY_INSERTION]: { factories },
+  };
+}
+
+/** @internal The factories carried by {@link ɵidentifierQueryInsertionRequest}. */
+export function ɵidentifierQueryFactoriesOf(
+  yielded: unknown,
+): IdentifierQueryInsertionFactories | undefined {
+  if (typeof yielded !== 'object' || yielded === null) return undefined;
+  if (!(ɵIDENTIFIER_QUERY_INSERTION in yielded)) return undefined;
+  return (
+    yielded as {
+      [ɵIDENTIFIER_QUERY_INSERTION]: {
+        factories: IdentifierQueryInsertionFactories;
+      };
+    }
+  )[ɵIDENTIFIER_QUERY_INSERTION].factories;
+}
 
 export type IdentifierQueryInsertionOutput<Outputs> = {
   readonly [ɵIDENTIFIER_QUERY_INSERTION]: Outputs;
@@ -71,6 +111,16 @@ export type IdentifierQueryInsertionContext<
   resource: CraftResourceRef<ResourceState, ResourceParams>;
 };
 
+/**
+ * A query insertion whose outputs belong to each selected resource. At the
+ * query root it only yields its per-identifier factories (see
+ * {@link ɵidentifierQueryInsertionRequest}), typed as the identifier marker
+ * (see {@link IdentifierQueryInsertionOutput}); the query runs them once per
+ * selected resource. Because that request is relayed like any dependency, the
+ * insertion composes freely: passed directly, delegated with `yield*`, or
+ * inside `craftPipe` / `insertQueryPipe`. The `ɵIDENTIFIER_QUERY_INSERTION`
+ * property only feeds type inference.
+ */
 export type IdentifierQueryInsertionFactory<
   GroupIdentifier extends string,
   ResourceState extends object | undefined,
@@ -78,7 +128,11 @@ export type IdentifierQueryInsertionFactory<
   Outputs,
 > = ((
   context: InsertionByIdParams<any, any, any, any, any, any>,
-) => IdentifierQueryInsertionOutput<Outputs>) & {
+) => Generator<
+  CraftInsertionMarkerRequest<IdentifierQueryInsertionOutput<Outputs>>,
+  void,
+  unknown
+>) & {
   readonly [ɵIDENTIFIER_QUERY_INSERTION]: {
     readonly factories: readonly ((
       context: IdentifierQueryInsertionContext<
@@ -86,7 +140,7 @@ export type IdentifierQueryInsertionFactory<
         ResourceState,
         ResourceParams
       >,
-    ) => Outputs | Generator<unknown, Outputs, unknown>)[];
+    ) => Generator<unknown, void, unknown>)[];
   };
 };
 
@@ -744,7 +798,7 @@ export type InsertionsFactory<
     PreviousInsertionsOutputs,
     PrimitiveName
   >,
-) => InsertsOutputs | Generator<Yielded, InsertsOutputs, unknown>;
+) => Generator<Yielded, void, unknown>;
 
 export type InsertionByIdParams<
   GroupIdentifier extends string,
@@ -900,7 +954,7 @@ export type InsertionsByIdFactory<
     PreviousInsertionsOutputs,
     PrimitiveName
   >,
-) => InsertionsOutputs | Generator<Yielded, InsertionsOutputs, unknown>;
+) => Generator<Yielded, void, unknown>;
 
 export type InsertionResourceFactoryContext<
   GroupIdentifier,
@@ -943,7 +997,7 @@ export type InsertionsResourcesFactory<
     PreviousInsertionsOutputs,
     PrimitiveName
   >,
-) => InsertionsOutputs | Generator<Yielded, InsertionsOutputs, unknown>;
+) => Generator<Yielded, void, unknown>;
 
 export type InsertionsStateFactory<
   State,
@@ -952,7 +1006,7 @@ export type InsertionsStateFactory<
   Yielded = never,
 > = (
   context: InsertionStateFactoryContext<State, PreviousInsertionsOutputs>,
-) => InsertionsOutputs | Generator<Yielded, InsertionsOutputs, unknown>;
+) => Generator<Yielded, void, unknown>;
 
 export type InsertionsQueryParamsFactory<
   QueryParamsType,
@@ -964,7 +1018,7 @@ export type InsertionsQueryParamsFactory<
     QueryParamsType,
     PreviousInsertionsOutputs
   >,
-) => InsertionsOutputs | Generator<Yielded, InsertionsOutputs, unknown>;
+) => Generator<Yielded, void, unknown>;
 
 export type DefaultInsertionByIdParams = InsertionByIdParams<
   string,

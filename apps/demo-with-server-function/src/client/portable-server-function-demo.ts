@@ -41,11 +41,10 @@ export const {
     const searchInput = yield* state(
       'searchInputClientPortableServerFunctionDemo',
       '',
-      ({ set }) => {
+      function* ({ set }) {
         writeSearchInput = function* (value: string) {
           return yield* set(value);
         };
-        return {};
       },
     );
     yield* craftMethod(

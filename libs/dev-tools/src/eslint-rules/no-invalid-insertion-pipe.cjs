@@ -22,7 +22,7 @@ module.exports = {
       multipleInsertions:
         "'{{name}}' requires at least two insertions. Remove the pipe wrapper when there is only one insertion.",
       noEmptyInsertion:
-        "'{{name}}' cannot contain an insertion callback that returns an empty object.",
+        "'{{name}}' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
     },
   },
 
@@ -113,30 +113,16 @@ function getPipeName(callee, pipeBindings, namespaceBindings) {
   return callee.property.name;
 }
 
+/**
+ * `function* () {}`: an insertion that neither yields nor does anything. (A
+ * non-generator member is reported by `no-insertion-return`.)
+ */
 function isEmptyInsertionCallback(node) {
   const callback = unwrap(node);
-  if (
-    callback.type !== 'ArrowFunctionExpression' &&
-    callback.type !== 'FunctionExpression'
-  ) {
-    return false;
-  }
-
-  const body = unwrap(callback.body);
-  if (body.type === 'ObjectExpression') {
-    return body.properties.length === 0;
-  }
-
-  if (body.type !== 'BlockStatement' || body.body.length !== 1) {
-    return false;
-  }
-
-  const statement = body.body[0];
   return (
-    statement.type === 'ReturnStatement' &&
-    statement.argument != null &&
-    unwrap(statement.argument).type === 'ObjectExpression' &&
-    unwrap(statement.argument).properties.length === 0
+    callback.type === 'FunctionExpression' &&
+    callback.generator &&
+    callback.body.body.length === 0
   );
 }
 

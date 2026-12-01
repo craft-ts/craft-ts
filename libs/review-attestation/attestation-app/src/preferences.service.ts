@@ -32,20 +32,18 @@ export const { ReviewPreferences } = craftService(
       'locale',
       initialLocale(),
       function* ({ state: read, set }) {
-        return {
-          choose: (value: Locale) => set(value),
-          messages: yield* craftComputed('messages', function* () {
-            return MESSAGES[yield* read()];
-          }),
-        };
+        yield* craftMethod('choose', (value: Locale) => set(value));
+        yield* craftComputed('messages', function* () {
+          return MESSAGES[yield* read()];
+        });
       },
     );
-    const theme = yield* state('theme', initialTheme(), ({ set }) => ({
-      choose: (value: ThemeChoice) => set(value),
-    }));
-    const ide = yield* state('ide', initialIde(), ({ set }) => ({
-      choose: (value: Ide) => set(value),
-    }));
+    const theme = yield* state('theme', initialTheme(), function* ({ set }) {
+      yield* craftMethod('choose', (value: ThemeChoice) => set(value));
+    });
+    const ide = yield* state('ide', initialIde(), function* ({ set }) {
+      yield* craftMethod('choose', (value: Ide) => set(value));
+    });
 
 
     // Take the raw select value and no-op on anything unexpected, so the

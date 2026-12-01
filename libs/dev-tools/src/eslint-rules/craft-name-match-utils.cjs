@@ -1,4 +1,5 @@
 const { isServiceExposure } = require('./craft-service-exposure-utils.cjs');
+const { isInsertionExposure } = require('./craft-insertion-utils.cjs');
 
 function createNameMatchRule({
   calleeName,
@@ -26,8 +27,9 @@ function createNameMatchRule({
       const sourceCode =
         originalContext.sourceCode ?? originalContext.getSourceCode();
       let exposure = false;
-      // Renaming an exposed primitive renames the service's public key and
-      // breaks its consumers: report it, but never fix it automatically.
+      // Renaming an exposed primitive renames the service's (or the insertion
+      // owner's) public key and breaks its consumers: report it, but never fix
+      // it automatically.
       const context = {
         report(descriptor) {
           originalContext.report(
@@ -47,7 +49,7 @@ function createNameMatchRule({
           if (requireImport && !isImported(node.callee, sourceCode)) {
             return;
           }
-          exposure = isServiceExposure(node);
+          exposure = isServiceExposure(node) || isInsertionExposure(node);
 
           const declaredName = getDeclaredName(node);
           if (!declaredName) {
@@ -207,17 +209,6 @@ function getBindingName(callNode, parent) {
     parent.value === callNode &&
     !parent.computed &&
     parent.key.type === 'Identifier'
-  ) {
-    return parent.key.name;
-  }
-
-  if (
-    parent.type === 'Property' &&
-    parent.value === callNode &&
-    !parent.computed &&
-    parent.key.type === 'Identifier' &&
-    parent.parent &&
-    parent.parent.type === 'ObjectExpression'
   ) {
     return parent.key.name;
   }

@@ -28,6 +28,7 @@ import {
   queryParams,
   state,
   craftUse,
+  craftExpose,
 } from '@craft-ts/core';
 import { getUsers } from '../users/list.fn-client';
 import { demoPage } from './demo.style';
@@ -54,7 +55,9 @@ export const { SimpleListDemoView, provideSimpleListDemoView } = craftService(
           },
         },
       },
-      ({ patch }) => ({ patch }),
+      function* ({ patch }) {
+        yield* craftExpose('patch', patch);
+      },
     );
     const usersQuery = yield* query(
       'usersQueryClientSimpleListDemo',
@@ -64,7 +67,7 @@ export const { SimpleListDemoView, provideSimpleListDemoView } = craftService(
           return yield* getUsers({ filter: params });
         },
       },
-      ({ resource, exceptions }) => {
+      function* ({ resource, exceptions }) {
         const notFound = craftUse(
           craftComputed('notFoundClientSimpleListDemo', function* () {
             const error = (yield* exceptions()).loader;
@@ -72,38 +75,28 @@ export const { SimpleListDemoView, provideSimpleListDemoView } = craftService(
           }),
         );
 
-        return {
-          notFound,
-          requestTitle: craftUse(
-            craftComputed('requestTitleClientSimpleListDemo', function* () {
-              const currentStatus = yield* resource.status();
-              if (yield* notFound()) return 'Server returned 404';
-              return currentStatus === 'loading' ||
-                currentStatus === 'reloading'
-                ? 'Calling demo.users.list from the URL filter…'
-                : 'Server function ready';
-            }),
-          ),
-          requestDetail: craftUse(
-            craftComputed('requestDetailClientSimpleListDemo', function* () {
-              const currentStatus = yield* resource.status();
-              if (yield* notFound()) {
-                const error = (yield* exceptions()).loader;
-                return `404 · ${exceptionMessage(error, 'No matching users.')}`;
-              }
-              return currentStatus === 'loading' ||
-                currentStatus === 'reloading'
-                ? 'POST /__server-functions · Effect is running'
-                : `Status: ${currentStatus}`;
-            }),
-          ),
-          resultCount: craftUse(
-            craftComputed('resultCountClientSimpleListDemo', function* () {
-              const value = yield* resource.value();
-              return Array.isArray(value) ? value.length.toString() : '—';
-            }),
-          ),
-        };
+        yield* craftExpose('notFound', notFound);
+        yield* craftComputed('requestTitle', function* () {
+          const currentStatus = yield* resource.status();
+          if (yield* notFound()) return 'Server returned 404';
+          return currentStatus === 'loading' || currentStatus === 'reloading'
+            ? 'Calling demo.users.list from the URL filter…'
+            : 'Server function ready';
+        });
+        yield* craftComputed('requestDetail', function* () {
+          const currentStatus = yield* resource.status();
+          if (yield* notFound()) {
+            const error = (yield* exceptions()).loader;
+            return `404 · ${exceptionMessage(error, 'No matching users.')}`;
+          }
+          return currentStatus === 'loading' || currentStatus === 'reloading'
+            ? 'POST /__server-functions · Effect is running'
+            : `Status: ${currentStatus}`;
+        });
+        yield* craftComputed('resultCount', function* () {
+          const value = yield* resource.value();
+          return Array.isArray(value) ? value.length.toString() : '—';
+        });
       },
     );
     yield* craftComputed('users', function* () {
@@ -116,11 +109,10 @@ export const { SimpleListDemoView, provideSimpleListDemoView } = craftService(
     const searchInput = yield* state(
       'searchInputClientSimpleListDemo',
       yield* usersFilter.filter(),
-      ({ set }) => {
+      function* ({ set }) {
         writeSearchInput = function* (value: string) {
           return yield* set(value);
         };
-        return {};
       },
     );
     yield* craftMethod(

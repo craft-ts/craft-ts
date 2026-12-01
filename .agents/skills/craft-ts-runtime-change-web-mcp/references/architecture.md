@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The development-only override path changes the runtime behavior of an insertion method returned by `state`, `insertSelect`, `query`, `asyncProcess`, `mutation`, or `queryParams`. It does not edit TypeScript, replace the callback reference, or reload the browser. The existing wrapper checks the override table on every invocation.
+The development-only override path changes the runtime behavior of an insertion method exposed by `state`, `insertSelect`, `query`, `asyncProcess`, `mutation`, or `queryParams`. It does not edit TypeScript, replace the callback reference, or reload the browser. The existing wrapper checks the override table on every invocation.
 
 ## Call path
 

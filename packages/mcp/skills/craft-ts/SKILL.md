@@ -40,7 +40,8 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
 
 - `yield*` every Craft reader. Use `craftUse` only at synchronous boundaries.
 - `state` / `query` / `mutation` / `queryParams` / `asyncProcess` — not `signal()`.
-- One insertion per primitive; compose with `craftPipe`.
+- An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`); it never returns an object.
+- One insertion per primitive; compose with the primitive's typed pipe (`insertStatePipe`, `insertQueryPipe`, …) or `craftPipe`.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
 - `craftRoutes` + `componentDeps` + a per-file DI check. Split on `TS2589`.
 - Lazy components: `deferNode(({ withRetry }) => withRetry(import('./x'))).pick('X', options)`.

@@ -10,6 +10,7 @@ import { mutation } from './mutation';
 import { query } from './query';
 import { state } from './state';
 import { craftPipe } from './craft-pipe';
+import { craftMethod } from './craft-method';
 import { craftUse } from './craft-use';
 import type { GetServiceOutput } from './craft-service';
 import {
@@ -590,18 +591,18 @@ describe('insertStoragePersister', () => {
   it('persists and restores state at runtime', async () => {
     await CraftTestBed.runInInjectionContext(async () => {
       const myState = craftUse(
-        state('myState', 0, (context) =>
-          craftPipe(
+        state('myState', 0, function* (context) {
+          yield* craftPipe(
             context,
-            ({ set }) => ({
-              setValue: (value: number) => set(value),
-            }),
+            function* ({ set }) {
+              yield* craftMethod('setValue', (value: number) => set(value));
+            },
             insertStoragePersister(craftUnique({
               storeName: 'myTestStore',
               key: 'myState',
             })),
-          ),
-        ),
+          );
+        }),
       );
 
       expect(myState.persister).toBeDefined();

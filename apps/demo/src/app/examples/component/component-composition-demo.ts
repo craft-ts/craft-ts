@@ -5,6 +5,7 @@ import {
   craftComputed,
   state,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
 import {
   button,
@@ -53,21 +54,19 @@ export const {
       'canReadRestrictedData',
       false,
       function* ({ update, state: canRead }) {
-        return {
-          toggle: () => update((v) => !v),
-          restriction: yield* craftComputed('restriction', function* () {
-            return (yield* canRead()) ? 'accessible' : noAccess;
-          }),
-        };
+        yield* craftMethod('toggle', () => update((v) => !v));
+        yield* craftComputed('restriction', function* () {
+          return (yield* canRead()) ? 'accessible' : noAccess;
+        });
       },
     );
 
-    yield* state('lastHandledException', '', ({ set }) => ({
-      showNoAccessText: () =>
+    yield* state('lastHandledException', '', function* ({ set }) {
+      yield* craftMethod('showNoAccessText', () =>
         set(
           'NO_ACCESS handled by catchTag (the boundary renders no template).',
-        ),
-    }));
+        ));
+    });
   },
 );
 

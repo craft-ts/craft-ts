@@ -13,11 +13,11 @@ describe('prefer-inline-effect-insertion', () => {
         import { craftComputed, settled, type InsertionParams } from '@craft-ts/core';
         import { queryEffect } from '@craft-ts/effect';
         type DataInsertionContext = InsertionParams<string, true, unknown, unknown, 'data'>;
-        const createDataInsertion = ({ resource }: DataInsertionContext) => ({
-          value: craftComputed('value', function* () {
+        const createDataInsertion = function* ({ resource }: DataInsertionContext) {
+          yield* craftComputed('value', function* () {
             return yield* settled(resource);
-          }),
-        });
+          });
+        };
         queryEffect('data', { loader: () => value }, createDataInsertion);
       `,
       true,
@@ -28,14 +28,16 @@ describe('prefer-inline-effect-insertion', () => {
     expect(result.output).not.toContain('createDataInsertion');
     expect(result.output).not.toContain('InsertionParams');
     expect(result.output).toContain(
-      `queryEffect('data', { loader: () => value }, ({ resource }) => ({`,
+      `queryEffect('data', { loader: () => value }, function* ({ resource }) {`,
     );
   });
 
   it('allows an inline insertion callback', async () => {
     const result = await lint(`
       import { queryEffect } from '@craft-ts/effect';
-      queryEffect('data', { loader: () => value }, ({ resource }) => ({ resource }));
+      queryEffect('data', { loader: () => value }, function* ({ resource }) {
+        yield* craftExpose('resource', resource);
+      });
     `);
 
     expect(result.messages).toEqual([]);

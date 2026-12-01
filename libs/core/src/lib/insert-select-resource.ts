@@ -5,9 +5,10 @@ import type {
 } from './query.core';
 import {
   insertSelect,
-  type InsertSelectOutput,
+  type InsertSelectYielded,
   type SelectedTarget,
 } from './insert-select';
+import type { InsertionOutputs } from './craft-primitive-gen';
 
 type ResourceSelectAutoCompleteName<StateType> =
   NoInfer<StateType> extends readonly object[]
@@ -23,45 +24,43 @@ type ResolveResourceState<StateType> = StateType extends readonly unknown[]
 type ResourceSelectInsertionReturn<
   ResourceState extends object | undefined,
   Name extends string,
-  Insertion,
+  InsertionOutput,
   PreviousInsertionsOutputs = {},
-  Yielded = never,
 > = ResourceSelectInsertionFactorySignature<
   ResourceState,
   ResourceState,
   Name,
-  Insertion,
-  PreviousInsertionsOutputs,
-  Yielded
+  InsertionOutput,
+  PreviousInsertionsOutputs
 > &
   ResourceSelectInsertionFactorySignature<
     object | undefined,
     ResourceState,
     Name,
-    Insertion,
-    PreviousInsertionsOutputs,
-    Yielded
+    InsertionOutput,
+    PreviousInsertionsOutputs
   >;
 
 type ResourceSelectInsertionFactorySignature<
   ContextState extends object | undefined,
   OutputState extends object | undefined,
   Name extends string,
-  Insertion,
+  InsertionOutput,
   PreviousInsertionsOutputs,
-  Yielded,
 > = (
   context: Pick<
     InsertionStateFactoryContext<ContextState, PreviousInsertionsOutputs>,
     'state' | 'insertions'
   >,
-) =>
-  | InsertSelectOutput<ResolveResourceState<OutputState>, Name, [Insertion]>
-  | Generator<
-      Yielded,
-      InsertSelectOutput<ResolveResourceState<OutputState>, Name, [Insertion]>,
-      unknown
-    >;
+) => Generator<
+  InsertSelectYielded<
+    ResolveResourceState<OutputState>,
+    Name,
+    [InsertionOutput]
+  >,
+  void,
+  unknown
+>;
 
 /**
  * Selects a nested property or an item in an array returned by a resource
@@ -74,40 +73,41 @@ type ResourceSelectInsertionFactorySignature<
  *
  * The selected insertion deliberately receives the same context as
  * `insertSelect`: `state`, `set`, `update`, `patch`, and previous insertions.
- * The outer resource still keeps its query/mutation/asyncProcess runtime kind
- * for method wrappers.
+ * Like any insertion, it is a generator exposing what it yields. The outer
+ * resource still keeps its query/mutation/asyncProcess runtime kind for method
+ * wrappers.
  */
 export function insertSelectResource<
   ResourceState extends object | undefined,
   const Name extends ResourceSelectAutoCompleteName<ResourceState> & string,
-  Insertion,
   PreviousInsertionsOutputs = {},
   Yielded = never,
 >(
   name: Name,
   insertion: InsertionsStateFactory<
     SelectedTarget<ResourceState, Name>,
-    Insertion,
+    {},
     PreviousInsertionsOutputs,
     Yielded
   >,
 ): ResourceSelectInsertionReturn<
   ResourceState,
   Name,
-  Insertion,
-  PreviousInsertionsOutputs,
-  Yielded
+  InsertionOutputs<Yielded>,
+  PreviousInsertionsOutputs
 >;
 
 export function insertSelectResource(name: string, insertion: any): any {
-  return (context: any) => {
+  return function* insertSelectResourceInsertion(
+    context: any,
+  ): Generator<unknown, void, unknown> {
     if (context.resourceById) {
       throw new Error(
         'insertSelectResource does not support grouped resources; select the resource instance first.',
       );
     }
 
-    return (insertSelect as any)(
+    yield* (insertSelect as any)(
       name,
       insertion,
     )({

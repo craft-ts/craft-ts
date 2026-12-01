@@ -17,6 +17,10 @@ import {
   type MigrateServiceAutoExposeResult,
 } from './services/migrate-service-auto-expose.js';
 import {
+  runInsertionsMigration,
+  type MigrateInsertionsResult,
+} from './insertions/migrate-insertions.js';
+import {
   runComponentsMigration,
   type MigrateComponentsResult,
 } from './components/migrate-components.js';
@@ -46,6 +50,7 @@ export type MigrateResult = {
   primitives: MigratePrimitivesResult;
   services: MigrateServicesResult;
   serviceExposure: MigrateServiceAutoExposeResult;
+  insertions: MigrateInsertionsResult;
   routes: MigrateRoutesResult;
   components: MigrateComponentsResult;
   architecture: MigrateArchitectureResult;
@@ -54,6 +59,7 @@ export type MigrateResult = {
     primitives: MigratePrimitivesResult['diagnostics'];
     services: MigrateServicesResult['diagnostics'];
     serviceExposure: MigrateServiceAutoExposeResult['diagnostics'];
+    insertions: MigrateInsertionsResult['diagnostics'];
     routes: MigrateRoutesResult['diagnostics'];
     components: MigrateComponentsResult['diagnostics'];
   };
@@ -75,13 +81,13 @@ export async function runMigration(
     log: stepLog,
   };
 
-  if (!options.json) log('1/6 Migrating primitives and Signal Forms...');
+  if (!options.json) log('1/7 Migrating primitives and Signal Forms...');
   const primitives = await runPrimitivesMigration({
     ...shared,
     eslint: options.eslint,
   });
 
-  if (!options.json) log('2/6 Migrating Angular services...');
+  if (!options.json) log('2/7 Migrating Angular services...');
   const services = await runServicesMigration({
     ...shared,
     configFilePath: options.configFilePath,
@@ -89,7 +95,7 @@ export async function runMigration(
   });
 
   // craftService exposes the named primitives it yields: its `return` goes.
-  if (!options.json) log('3/6 Migrating craftService exposure...');
+  if (!options.json) log('3/7 Migrating craftService exposure...');
   const rootDir = resolve(options.rootDir ?? process.cwd());
   const serviceExposure = await migrateServiceAutoExpose({
     paths: options.files?.length
@@ -105,7 +111,15 @@ export async function runMigration(
     log: stepLog,
   });
 
-  if (!options.json) log('4/6 Migrating Angular routes...');
+  // Insertions expose what they yield: object-returning insertions become
+  // generators.
+  if (!options.json) log('4/7 Migrating primitive insertions...');
+  const insertions = await runInsertionsMigration({
+    ...shared,
+    eslint: options.eslint,
+  });
+
+  if (!options.json) log('5/7 Migrating Angular routes...');
   const routes = await runRoutesMigration({
     ...shared,
     collectionName: options.collectionName,
@@ -113,13 +127,13 @@ export async function runMigration(
     parentNames: options.parentNames,
   });
 
-  if (!options.json) log('5/6 Migrating Craft components and directives...');
+  if (!options.json) log('6/7 Migrating Craft components and directives...');
   const components = await runComponentsMigration({
     ...shared,
     eslint: options.eslint,
   });
 
-  if (!options.json) log('6/6 Scaffolding architecture tests...');
+  if (!options.json) log('7/7 Scaffolding architecture tests...');
   const architecture = await runArchitectureMigration({
     rootDir: options.rootDir,
     tsConfigFilePath: options.tsConfigFilePath,
@@ -132,6 +146,7 @@ export async function runMigration(
     primitives,
     services,
     serviceExposure,
+    insertions,
     routes,
     components,
     architecture,
@@ -140,6 +155,7 @@ export async function runMigration(
         ...primitives.changedFiles,
         ...services.changedFiles,
         ...serviceExposure.changedFiles,
+        ...insertions.changedFiles,
         ...routes.changedFiles,
         ...components.changedFiles,
         ...architecture.changedFiles,
@@ -149,6 +165,7 @@ export async function runMigration(
       primitives: primitives.diagnostics,
       services: services.diagnostics,
       serviceExposure: serviceExposure.diagnostics,
+      insertions: insertions.diagnostics,
       routes: routes.diagnostics,
       components: components.diagnostics,
     },
@@ -156,6 +173,7 @@ export async function runMigration(
       primitives.exitCode,
       services.exitCode,
       options.failOnManual && serviceExposure.diagnostics.length > 0 ? 1 : 0,
+      insertions.exitCode,
       routes.exitCode,
       components.exitCode,
       architecture.exitCode,
@@ -174,6 +192,7 @@ export async function runMigration(
       primitives.diagnostics.length +
       services.diagnostics.length +
       serviceExposure.diagnostics.length +
+      insertions.diagnostics.filter((item) => item.manual).length +
       routes.diagnostics.length +
       components.diagnostics.length;
     log(

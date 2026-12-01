@@ -12,12 +12,7 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import {
-  craftService,
-  craftComputed,
-  craftUse,
-  craftExpose,
-} from '@craft-ts/core';
+import { craftService, craftComputed, craftExpose } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 import {
   loadUserProfile,
@@ -34,21 +29,15 @@ export const { EffectYieldView, provideEffectYieldView } = craftService(
         method: (scenario: ProfileScenario) => scenario,
         loader: ({ params }) => loadUserProfile(params),
       },
-      ({ resource }) => ({
-        hasProfile: craftUse(
-          craftComputed('hasProfile', () => resource.hasValue()),
-        ),
-        profileName: craftUse(
-          craftComputed('profileName', function* () {
-            return (yield* resource.value())?.name ?? '…';
-          }),
-        ),
-        headingText: craftUse(
-          craftComputed('headingText', function* () {
-            return `View a profile (${yield* resource.status()})`;
-          }),
-        ),
-      }),
+      function* ({ resource }) {
+        yield* craftComputed('hasProfile', () => resource.hasValue());
+        yield* craftComputed('profileName', function* () {
+          return (yield* resource.value())?.name ?? '…';
+        });
+        yield* craftComputed('headingText', function* () {
+          return `View a profile (${yield* resource.status()})`;
+        });
+      },
     );
 
     yield* profileQuery.call('success'); // trigger first call
