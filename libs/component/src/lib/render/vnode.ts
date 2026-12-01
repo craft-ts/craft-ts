@@ -4,6 +4,7 @@ import type {
   CraftChannelsCarrier,
   CRAFT_CHANNELS,
   EmptyChannels,
+  MergeChannels,
   MergeChannelUnion,
   SealChannels,
   CraftNodeDirective,
@@ -306,8 +307,9 @@ export type CraftNodeChildrenChannels<Value> = MergeChannelUnion<
 type ElementNodeChannels<
   Props extends object,
   Children extends CraftNodeChildren,
-> = MergeChannelUnion<
-  CraftNodeRawChannelsOf<Children> | CraftNodeRawChannelsOf<Props[keyof Props]>
+> = MergeChannels<
+  CraftNodeRawChannelsOf<Props[keyof Props]>,
+  CraftNodeRawChannelsOf<Children>
 >;
 
 declare const CHANNEL_PROP: unique symbol;

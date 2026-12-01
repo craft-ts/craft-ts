@@ -64,16 +64,16 @@ second scroll port, and the sticky element would stick to the wrong container."`
 
 What is missing, where to put it, and what the obvious wrong fix would do.
 
-## Why the granularity is the route
+## What the check can see
 
-The requirement is carried by the type of the render tree. It crosses a
-component boundary only where the tree is typed all the way through. One
-component in the path that hands back a loosely typed subtree, and the demand
-stops travelling — silently, because nothing is wrong with _that_ component.
+Only an ancestor element can satisfy a requirement. A provider on a sibling,
+inside another branch, or on the element that requests it does not count.
 
-So level 3 is not something you get for the components you migrated. You get it
-for a route once the route is migrated, and not before. The dependency graph
-reports which components are not covered rather than reporting a clean bill:
+The requirement is carried by the inferred type of the render tree. If a
+component on that path returns a broad `CraftNodeChildren` type, the checker
+may no longer see the obligation; an accepted assertion is not a proof about
+content whose types were erased. The dependency graph separately reports
+coverage gaps; its summary is not a proof of ancestry:
 
 ```ts
 import { extractionGaps, undischargedObligations } from '@craft-ts/dev-tools';

@@ -16,7 +16,7 @@ export interface CraftChannels {
   readonly accumulate: unknown;
   /** Demands a node makes on some ancestor, still unmet at this point. */
   readonly obligations: unknown;
-  /** Demands this subtree already answered — they cancel matching obligations. */
+  /** Providers declared in this subtree; only an ancestor's own can cancel a demand. */
   readonly discharges: unknown;
   /** Demands this subtree actively breaks, should one cross it. */
   readonly violates: unknown;
@@ -35,40 +35,29 @@ export type EmptyChannels = {
 };
 
 /**
- * Merges two sibling (or parent/child) channel sets.
- *
- * `obligations` is the only asymmetric field: a discharge coming from *either*
- * side cancels an obligation coming from *either* side. That is deliberate —
- * the parent that provides a scroll port and the child that requires one meet
- * exactly once, at the node that contains them both, and the demand must not
- * survive past it.
+ * Attaches an element's own channels to those of its descendants. Only a
+ * discharge on the element can answer a descendant's demand. The element's
+ * own requirements still travel to its ancestors.
  */
-export type MergeChannels<L extends CraftChannels, R extends CraftChannels> = {
-  readonly accumulate: L['accumulate'] | R['accumulate'];
-  readonly obligations: Exclude<
-    L['obligations'] | R['obligations'],
-    L['discharges'] | R['discharges']
-  >;
-  readonly discharges: L['discharges'] | R['discharges'];
-  readonly violates: L['violates'] | R['violates'];
+export type MergeChannels<
+  Element extends CraftChannels,
+  Descendants extends CraftChannels,
+> = {
+  readonly accumulate: Element['accumulate'] | Descendants['accumulate'];
+  readonly obligations:
+    | Element['obligations']
+    | Exclude<Descendants['obligations'], Element['discharges']>;
+  readonly discharges: Element['discharges'] | Descendants['discharges'];
+  readonly violates: Element['violates'] | Descendants['violates'];
 };
 
 /**
- * Merges a *union* of channel sets — the shape siblings arrive in, since the
- * render tree collects children as a union rather than a tuple.
- *
- * Equivalent to folding {@link MergeChannels} over the same sets in any order:
- * `Exclude` distributes, so a discharge in the third child still cancels an
- * obligation raised by the first. Written as a union merge because that is
- * cheaper than a recursive fold and because the node types have no tuple to
- * fold over.
+ * Collects a union of channels without asserting any ancestry between them.
+ * Siblings and alternative branches cannot discharge one another's demands.
  */
 export type MergeChannelUnion<Channels extends CraftChannels> = {
   readonly accumulate: Channels['accumulate'];
-  readonly obligations: Exclude<
-    Channels['obligations'],
-    Channels['discharges']
-  >;
+  readonly obligations: Channels['obligations'];
   readonly discharges: Channels['discharges'];
   readonly violates: Channels['violates'];
 };

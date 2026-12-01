@@ -174,9 +174,9 @@ type EntriesIn<Item, Kind extends string> =
         : never;
 
 /**
- * The channel a class lays on the node carrying it. The core does not know what
- * it transports: to it, `Obligation<'scrollPort.block'>` is an opaque payload
- * that an `Exclude` cancels.
+ * The channels a class declares on its own element. Keep demands and providers
+ * separate here: a provider on this element can answer descendants, not a
+ * demand the same element makes on its ancestors.
  */
 export type ChannelsOfSheet<Item> = MergeChannelUnion<{
   readonly accumulate: never;

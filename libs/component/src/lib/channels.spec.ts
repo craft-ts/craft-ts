@@ -76,6 +76,31 @@ describe('channels through the render tree', () => {
     expect(tree.kind).toBe('element');
   });
 
+  it('does not discharge a requirement from a sibling element', () => {
+    const provide = div({ class: providesPort });
+    const requirePort = span({ class: needsPort });
+    const siblings = div([provide, requirePort]);
+    const wrapped = div({ class: providesPort }, [siblings]);
+
+    type _Sibling = Expect<Equal<ChannelsOf<typeof siblings>['obligations'], 'scroll-port'>>;
+    type _Ancestor = Expect<Equal<ChannelsOf<typeof wrapped>['obligations'], never>>;
+    expect(siblings.kind).toBe('element');
+  });
+
+  it('does not discharge a requirement from an alternative branch', () => {
+    const block = ifNode(
+      'visible',
+      function* () { return Math.random() > 0.5; },
+      () => div({ class: providesPort }),
+      () => span({ class: needsPort }),
+    );
+    const wrapped = div({ class: providesPort }, [block]);
+
+    type _Branch = Expect<Equal<ChannelsOf<typeof block>['obligations'], 'scroll-port'>>;
+    type _Ancestor = Expect<Equal<ChannelsOf<typeof wrapped>['obligations'], never>>;
+    expect(block.kind).toBe('if');
+  });
+
   it('bubbles from both branches of an ifNode', () => {
     const condition = Object.assign(() => true, {
       [YIELDABLE_VALUE]: 'open' as const,

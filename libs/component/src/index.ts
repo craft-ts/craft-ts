@@ -69,6 +69,7 @@ export {
 // Side-effect only: the router resolves them through the generated services.
 import './lib/craft-defaults';
 export * from './lib/component';
+export { assertContextSatisfied } from './lib/context-obligations';
 export * from './lib/sealed-component';
 export * from './lib/security';
 export * from './lib/composition';
