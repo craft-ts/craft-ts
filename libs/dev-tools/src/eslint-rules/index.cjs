@@ -59,6 +59,7 @@ const noExplicitCraftTemplateReturnType = require('./no-explicit-craft-template-
 const noExtractedCraftComponentParts = require('./no-extracted-craft-component-parts.cjs');
 const requireDirectCraftComponentTemplate = require('./require-direct-craft-component-template.cjs');
 const requireFixedComponentProviderList = require('./require-fixed-component-provider-list.cjs');
+const preferStableDynamicProviders = require('./prefer-stable-dynamic-providers.cjs');
 const noTypeAssertionsInCraftCode = require('./no-type-assertions-in-craft-code.cjs');
 const noEphemeralTemplateFormState = require('./no-ephemeral-template-form-state.cjs');
 const requireFormForInputAction = require('./require-form-for-input-action.cjs');
@@ -242,6 +243,7 @@ const plugin = {
     'require-direct-craft-component-template':
       requireDirectCraftComponentTemplate,
     'require-fixed-component-provider-list': requireFixedComponentProviderList,
+    'prefer-stable-dynamic-providers': preferStableDynamicProviders,
     'no-type-assertions-in-craft-code': noTypeAssertionsInCraftCode,
     'no-ephemeral-template-form-state': noEphemeralTemplateFormState,
     'require-form-for-input-action': requireFormForInputAction,
