@@ -2,12 +2,15 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { craftStyles, provides, requires, scrollPort } from '@craft-ts/style';
 import {
   assertContextSatisfied,
+  content,
   craftComponent,
   div,
   forNode,
   ifNode,
+  renderContent,
   sealComponent,
   span,
+  type ContentSlot,
 } from '../index';
 
 const layout = craftStyles('contextObligationsTest', {
@@ -61,6 +64,31 @@ describe('assertContextSatisfied', () => {
       assertContextSatisfied(loop);
       // @ts-expect-error sealComponent preserves unanswered context requirements.
       assertContextSatisfied(SealedIntermediate());
+    }
+  });
+
+  it('lets a layout that provides the context answer the content put in its slot', () => {
+    const Layout = craftComponent(
+      'ContextObligationsLayout',
+      (input: { readonly body: ContentSlot }) =>
+        div({ class: layout.provider }, renderContent('body', input.body)),
+    );
+    const PlainLayout = craftComponent(
+      'ContextObligationsPlainLayout',
+      (input: { readonly body: ContentSlot }) =>
+        div(renderContent('body', input.body)),
+    );
+    const SealedLayout = sealComponent(Layout);
+
+    const region = div([Layout({ body: content(() => Child()) })]);
+    expect(assertContextSatisfied(region)).toBe(region);
+    const sealed = div([SealedLayout({ body: content(() => Child()) })]);
+    expect(assertContextSatisfied(sealed)).toBe(sealed);
+
+    const plain = div([PlainLayout({ body: content(() => Child()) })]);
+    if (false) {
+      // @ts-expect-error A layout that provides nothing leaves the content's demand open.
+      assertContextSatisfied(plain);
     }
   });
 });
