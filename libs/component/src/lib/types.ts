@@ -612,6 +612,12 @@ type InputValueOfContextValue<Value> =
       : never
     : never;
 
+type IsContentContextValue<Value> = [NonNullable<Value>] extends [never]
+  ? false
+  : NonNullable<Value> extends RenderableContent
+    ? true
+    : false;
+
 // A call site writes its props as a fresh object, so the readonly modifiers the
 // input declaration carries have nothing to say there.
 export type PropsFromContext<Context> = Simplify<{
@@ -619,7 +625,7 @@ export type PropsFromContext<Context> = Simplify<{
     Context[Key]
   > extends true
     ? Key
-    : Context[Key] extends RenderableContent
+    : IsContentContextValue<Context[Key]> extends true
       ? Key
       : ContentRequirementOf<Context[Key]> extends never
         ? Context[Key] extends Output<(...args: any[]) => unknown>
@@ -627,7 +633,7 @@ export type PropsFromContext<Context> = Simplify<{
           : never
         : Key]: IsInputContextValue<Context[Key]> extends true
     ? InputValue<InputValueOfContextValue<Context[Key]>>
-    : Context[Key] extends RenderableContent
+    : IsContentContextValue<Context[Key]> extends true
       ? Context[Key]
       : ContentRequirementOf<Context[Key]> extends never
         ? Context[Key] extends Output<infer Handler>
@@ -1033,12 +1039,31 @@ type VisitProjectedContent<
                     Resolved,
                     NextContentSelectorDepth<Depth>
                   >
-                : never;
+                : Node extends {
+                      readonly kind: 'template';
+                      readonly template: (...args: any[]) => infer Output;
+                    }
+                  ? VisitProjectedContent<Output, NextContentSelectorDepth<Depth>>
+                  : never;
 
-type ContentSelectorCriteria<Selector extends ContentSelector> = Omit<
-  Selector,
-  'tag'
->;
+type ContentSelectorClassMatches<Selector, Available> = Selector extends {
+  readonly class: infer Token extends string;
+}
+  ? Available extends { readonly class: infer Tokens extends string }
+    ? [Token] extends [Tokens]
+      ? true
+      : false
+    : false
+  : true;
+
+type ContentSelectorCriteriaMatch<Selector, Available> =
+  [Available] extends [never]
+    ? false
+    : // Attributes must be present and their static values must satisfy the
+      // selector. A class criterion instead names a token among many.
+      [Available] extends [Omit<Selector, 'tag' | 'class'>]
+      ? ContentSelectorClassMatches<Selector, Available>
+      : false;
 
 type ContentSelectorMatches<Candidate, Selector extends ContentSelector> =
   Candidate extends ContentSelectorCandidate<infer Tag, infer Available>
@@ -1046,13 +1071,9 @@ type ContentSelectorMatches<Candidate, Selector extends ContentSelector> =
         readonly tag: infer WantedTag extends keyof HTMLElementTagNameMap;
       }
       ? Tag extends WantedTag
-        ? ContentSelectorCriteria<Selector> extends Partial<Available>
-          ? true
-          : false
+        ? ContentSelectorCriteriaMatch<Selector, Available>
         : false
-      : ContentSelectorCriteria<Selector> extends Partial<Available>
-        ? true
-        : false
+      : ContentSelectorCriteriaMatch<Selector, Available>
     : false;
 
 type MatchingProjectedContent<

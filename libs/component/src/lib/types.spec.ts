@@ -514,6 +514,72 @@ it('checks the declared selector contract for projected content', () => {
   );
 
   expectTypeOf(invalidParent).toBeFunction();
+
+  card({
+    body: content(() => div({ class: 'card-body padded', 'data-slot': 'body' })),
+  });
+  card({
+    body: content(() =>
+      div({ class: 'card-body', attrs: { 'data-slot': 'body' } }),
+    ),
+  });
+  const bodyTemplate = craftTemplate((label: string) =>
+    div({ class: 'card-body', 'data-slot': 'body' }, label),
+  );
+  card({ body: content(() => renderTemplate(bodyTemplate, 'Body')) });
+
+  if (false) {
+    const withoutDataSlot = craftTemplate((label: string) =>
+      div({ class: 'card-body' }, label),
+    );
+    card({
+      // @ts-expect-error a fragment must still show the required attribute.
+      body: content(() => renderTemplate(withoutDataSlot, 'Body')),
+    });
+    // @ts-expect-error a matching tag alone does not satisfy the selector.
+    card({ body: content(() => div()) });
+    // @ts-expect-error the required data attribute must be present.
+    card({ body: content(() => div({ class: 'card-body' })) });
+    // @ts-expect-error the required class token must be present.
+    card({ body: content(() => div({ 'data-slot': 'body' })) });
+    card({
+      // @ts-expect-error attributes on different elements cannot satisfy one selector.
+      body: content(() => [div({ class: 'card-body' }), div({ 'data-slot': 'body' })]),
+    });
+    card({
+      // @ts-expect-error a wrong literal is not a match.
+      body: content(() => div({ class: 'card-body', 'data-slot': 'footer' })),
+    });
+    card({
+      // @ts-expect-error matching attributes on the wrong tag do not count.
+      body: content(() => p({ class: 'card-body', 'data-slot': 'body' })),
+    });
+    // @ts-expect-error the slot itself is required.
+    card({});
+
+    const dataSlot = Math.random() > 0.5 ? 'body' : 'footer';
+    card({
+      // @ts-expect-error the data attribute is not known to be 'body'.
+      body: content(() => div({ class: 'card-body', 'data-slot': dataSlot })),
+    });
+  }
+});
+
+it('keeps an optional free-form slot in the public props', () => {
+  const card = craftComponent(
+    'OptionalSlotCard',
+    {},
+    (input: { readonly header?: ContentSlot }) =>
+      input.header ? renderContent('header', input.header) : p('Fallback'),
+  );
+
+  expectTypeOf<PropsOf<typeof card>>().toEqualTypeOf<{ header?: ContentSlot }>();
+  card({});
+  card({ header: content(() => p('Title')) });
+  if (false) {
+    // @ts-expect-error an optional slot still requires a renderer when supplied.
+    card({ header: false });
+  }
 });
 
 it('checks reusable template contexts at every render site', () => {

@@ -4,19 +4,19 @@ import {
   heading,
   renderContent,
   section,
+  type ContentRequirement,
   type ContentSlot,
   type RequiredContent,
 } from '@craft-ts/component';
 import { projectionDemo } from './component-demos.style';
 
-type CardInput = {
+export const cardBody = {
+  selector: { tag: 'p', 'data-projection': 'content' },
+} as const satisfies ContentRequirement;
+
+export type CardInput = {
   readonly header?: ContentSlot;
-  readonly body: RequiredContent<{
-    readonly selector: {
-      readonly tag: 'p';
-      readonly 'data-projection': 'content';
-    };
-  }>;
+  readonly body: RequiredContent<typeof cardBody>;
 };
 
 export const card = craftComponent(

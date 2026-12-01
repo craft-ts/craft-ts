@@ -30,24 +30,24 @@ import {
   div,
   renderContent,
   section,
+  type ContentRequirement,
   type ContentSlot,
   type RequiredContent,
 } from '@craft-ts/component';
 
-type CardInput = {
+export const cardBody = {
+  selector: { tag: 'div', 'data-slot': 'body' },
+} as const satisfies ContentRequirement;
+
+export type CardInput = {
   readonly header?: ContentSlot;
-  readonly body: RequiredContent<{
-    readonly selector: {
-      readonly tag: 'div';
-      readonly 'data-slot': 'body';
-    };
-  }>;
+  readonly body: RequiredContent<typeof cardBody>;
 };
 
-const Card = craftComponent('Card', {}, ({ header, body }: CardInput) =>
+export const Card = craftComponent('Card', {}, (input: CardInput) =>
   section([
-    header ? renderContent('header', header) : 'Default title',
-    renderContent('body', body),
+    input.header ? renderContent('header', input.header) : 'Default title',
+    renderContent('body', input.body),
   ]),
 );
 
@@ -57,32 +57,43 @@ Card({
 });
 ```
 
-
-
-The selector is analysed **statically**. This is rejected, because it does not
-contain `div[data-slot="body"]`:
+Consumers can inspect `cardBody.selector` directly. They do not need to annotate
+or cast their `content(...)` callback. TypeScript rejects the call if the slot is
+missing or its content does not show a matching `div[data-slot="body"]`:
 
 ```ts
 Card({
   // @ts-expect-error the content does not satisfy the slot's DOM contract.
   body: content(() => div({ 'data-slot': 'footer' })),
 });
+
+Card({
+  // @ts-expect-error a matching tag is not enough: data-slot is required.
+  body: content(() => div('No data-slot attribute')),
+});
 ```
 
-The contract names an attribute, not a class. A class comes from a sheet and is
-a list of atoms — not a name a selector can require — while a `data-*`
-attribute is a stable, declared part of the markup.
+Prefer a `data-*` attribute as a public hook in the markup. Literal class tokens
+can also be checked, but generated style classes are not stable public names.
 
-Content can be built from arrays, conditions, loops and templates — the analysis
-looks for the selector in every rendered branch:
+The selector check looks for a statically visible match in nested arrays,
+conditions, loop templates and `renderTemplate` fragments whose output type is
+preserved. It does not prove that a matching branch will run or that a loop will
+be nonempty:
 
 ```ts
+import { craftTemplate, forNode, renderTemplate } from '@craft-ts/component';
+
+const cardRow = craftTemplate((label: string) =>
+  div({ 'data-slot': 'body' }, label),
+);
+
 const body = content(() => [
   showIntro() ? div({ 'data-slot': 'body' }, 'Introduction') : undefined,
   forNode(rows(), { track: (row) => row.id }, (row) =>
     div({ 'data-slot': 'body' }, row.label),
   ),
-  renderTemplate(cardRowTemplate, { $implicit: selectedRow() }),
+  renderTemplate(cardRow, 'Summary'),
 ]);
 
 Card({ body });
