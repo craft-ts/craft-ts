@@ -21,14 +21,13 @@ import { renderCraftComponent } from './testing';
 
 function providedLabel(name: string, label: string) {
   let created = 0;
-  let destroyed = 0;
   const service = craftService({ name, providedIn: 'toProvide' }, function* () {
     created += 1;
     yield* craftExpose('label', label);
   });
   return {
     service,
-    counts: () => ({ created, destroyed }),
+    counts: () => ({ created }),
   };
 }
 

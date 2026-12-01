@@ -17,7 +17,6 @@
  * contracts.
  */
 import type {
-  ChannelsOf,
   CraftChannels,
   CraftChannelsCarrier,
   MergeChannelUnion,

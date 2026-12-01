@@ -75,20 +75,45 @@ function serviceName(node) {
   return property?.value.value;
 }
 
-/** Service names a craftComponent(...) provides through its own meta. */
-function collectProvidedServices(node, names) {
-  const meta = node.arguments?.[1];
-  if (meta?.type !== 'ObjectExpression') return;
-  const providers = meta.properties.find(
-    (candidate) =>
-      candidate.type === 'Property' &&
-      !candidate.computed &&
-      candidate.key.type === 'Identifier' &&
-      candidate.key.name === 'providers',
-  );
-  if (providers?.value?.type !== 'ArrayExpression') return;
+const PROVIDER_OPERATORS = new Set(['withProviders', 'withComponentProviders']);
 
-  for (const element of providers.value.elements) {
+/**
+ * Service names a craftComponent(...) provides itself, through the
+ * `.pipe(withProviders([...]))` chained on the call.
+ */
+function collectProvidedServices(node, names) {
+  let current = node;
+  for (;;) {
+    const access = current.parent;
+    if (
+      access?.type !== 'MemberExpression' ||
+      access.object !== current ||
+      access.computed ||
+      access.property.type !== 'Identifier' ||
+      access.property.name !== 'pipe'
+    ) {
+      return;
+    }
+    const pipeCall = access.parent;
+    if (pipeCall?.type !== 'CallExpression' || pipeCall.callee !== access) {
+      return;
+    }
+    for (const operator of pipeCall.arguments) {
+      if (
+        operator.type === 'CallExpression' &&
+        operator.callee.type === 'Identifier' &&
+        PROVIDER_OPERATORS.has(operator.callee.name)
+      ) {
+        collectProviderList(operator.arguments[0], names);
+      }
+    }
+    current = pipeCall;
+  }
+}
+
+function collectProviderList(list, names) {
+  if (list?.type !== 'ArrayExpression') return;
+  for (const element of list.elements) {
     if (
       element?.type === 'CallExpression' &&
       element.callee.type === 'Identifier' &&

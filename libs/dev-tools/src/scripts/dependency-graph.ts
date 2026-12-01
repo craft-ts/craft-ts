@@ -4541,6 +4541,12 @@ function collectProviderCalls(
   }
 }
 
+const COMPONENT_PROVIDER_OPERATORS = new Set([
+  'withProviders',
+  'withComponentProviders',
+  'withDynamicProviders',
+]);
+
 /**
  * A component declares its own providers with `.pipe(withProviders([...]))`
  * chained on the `craftComponent(...)` call, so they are read from that chain.
@@ -4560,7 +4566,7 @@ function collectComponentProviders(
     for (const operator of pipeCall.getArguments()) {
       if (
         Node.isCallExpression(operator) &&
-        operator.getExpression().getText() === 'withProviders'
+        COMPONENT_PROVIDER_OPERATORS.has(operator.getExpression().getText())
       ) {
         collectProviderCalls(builder, ownerId, operator);
       }

@@ -10,6 +10,8 @@ import {
 } from '@craft-ts/component';
 import { projectionDemo } from './component-demos.style';
 
+// The selector's literal types are what the slot checks, so the object stays const.
+// eslint-disable-next-line craft-ts/no-type-assertions-in-craft-code
 export const cardBody = {
   selector: { tag: 'p', 'data-projection': 'content' },
 } as const satisfies ContentRequirement;

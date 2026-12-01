@@ -58,14 +58,15 @@ it('asserts the scroll port is provided inside the subtree without wrapping it',
   expect(checked).toBe(region);
   expectTypeOf(checked).toEqualTypeOf(region);
 
-  if (false) {
+  const typeChecks = () => {
     // @ts-expect-error ERROR_unmet_context_requirement: missing scrollPort.block.
     assertContextSatisfied(div([BackToTop()]));
     div({ class: shell.main }, [
       // @ts-expect-error A provider outside the asserted subtree does not count.
       assertContextSatisfied(div([BackToTop()])),
     ]);
-  }
+  };
+  expect(typeChecks).toBeTypeOf('function');
 });
 
 describe('the button varies on the scroll state, and on nothing else', () => {

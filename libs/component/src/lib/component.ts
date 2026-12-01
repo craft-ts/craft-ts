@@ -27,7 +27,6 @@ import {
 } from './types';
 import type {
   ComponentNode,
-  ComponentTemplateChannels,
   CraftNodeChildren,
 } from './render/vnode';
 import type { HostProps } from './hyperscript';

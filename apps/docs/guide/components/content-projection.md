@@ -196,7 +196,7 @@ const Dialog = craftComponent(
     section({ role: 'dialog' }, [
       body ? renderContent(body) : [],
       footer(
-                 forNode(actions, { track: (action) => action.key }, renderContent),
+        forNode(actions, { track: (action) => action.key }, renderContent),
       ),
     ]),
 );
