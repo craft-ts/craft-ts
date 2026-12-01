@@ -14,7 +14,6 @@ import { projectionDemo } from './component-demos.style';
 
 export const toolbar = craftComponent(
   'toolbar',
-  {},
   (input: { readonly actions: readonly KeyedComponentNode[] }) =>
     div(
       { class: projectionDemo.toolbar, role: 'toolbar' },
@@ -24,7 +23,6 @@ export const toolbar = craftComponent(
 
 export const dialog = craftComponent(
   'dialog',
-  {},
   (input: {
     readonly body?: ContentSlot;
     readonly actions: readonly KeyedComponentNode[];

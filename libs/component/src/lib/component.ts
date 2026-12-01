@@ -105,6 +105,8 @@ type ValidHeadingNeed<Template> =
             readonly ERROR_child_heading_rendered_outside_a_headingSection: 'heading-from-child';
           };
 
+type EmptyComponentMeta = {};
+
 type ComponentOf<
   Name extends string,
   Meta extends ComponentMeta,
@@ -142,25 +144,19 @@ type ComponentOf<
  */
 export function craftComponent<
   const Name extends string,
-  const Meta extends ComponentMeta,
   Template extends ComponentFactory,
 >(
   name: Name,
-  meta: Meta & {
-    readonly host?: never;
-    readonly projection?: never;
-    readonly seals?: never;
-  },
   template: Template &
     ValidDirectComponentTemplate<Template> &
     ValidComponentFactoryInputs<Template> &
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
     ValidHeadingNeed<NoInfer<Template>>,
-): ComponentOf<Name, Meta, Template> {
-  return createCraftComponent<Name, Meta, Template>({
+): ComponentOf<Name, EmptyComponentMeta, Template> {
+  return createCraftComponent<Name, EmptyComponentMeta, Template>({
     name,
-    meta,
+    meta: {},
     template,
     service: [],
     scopeOwners: [{ name }],
@@ -243,35 +239,84 @@ function createCraftComponent<
         ) as { readonly [CRAFT_DIRECTIVE]: DirectiveDefinition };
         const applied = resolvedDirective[CRAFT_DIRECTIVE];
         const currentDefinition = currentComponent[CRAFT_COMPONENT];
+        const staticProviders =
+          currentDefinition.scopeOwners.length === 1 &&
+          !currentDefinition.meta.providers
+            ? staticProvidersOf(applied)
+            : undefined;
         return createCraftComponent<any, any, any>({
           name: currentDefinition.name,
-          meta: currentDefinition.meta,
+          meta: staticProviders
+            ? {
+                ...currentDefinition.meta,
+                providers: [
+                  ...(currentDefinition.meta.providers ?? []),
+                  ...staticProviders,
+                ],
+              }
+            : currentDefinition.meta,
           template: applied.template
-            ? applied.template(ɵasGeneratorTemplate(currentDefinition.template))
+            ? (
+                applied.template as (
+                  base: ComponentTemplate,
+                  context: { name: string },
+                ) => ComponentTemplate
+              )(ɵasGeneratorTemplate(currentDefinition.template), {
+                name: currentDefinition.name,
+              })
             : currentDefinition.template,
           service: [
             ...(currentDefinition.service ?? []),
             ...(applied.service ?? []),
           ],
-          scopeOwners: [
-            ...currentDefinition.scopeOwners,
-            {
-              name: applied.name,
-              definition: applied,
-              registrationTarget: resolvedDirective,
-            },
-          ],
+          scopeOwners: staticProviders
+            ? currentDefinition.scopeOwners
+            : [
+                ...currentDefinition.scopeOwners,
+                {
+                  name: applied.name,
+                  definition: applied,
+                  registrationTarget: resolvedDirective,
+                },
+              ],
           scopeDefinition: currentDefinition.scopeDefinition,
-          composition: mergeComponentComposition(
-            currentDefinition.composition,
-            applied.componentOperator,
-          ),
+          composition: staticProviders
+            ? currentDefinition.composition
+            : mergeComponentComposition(
+                currentDefinition.composition,
+                applied.componentOperator,
+              ),
         });
       }, craftComponent),
     enumerable: false,
   });
 
   return craftComponent;
+}
+
+/**
+ * The providers of an operator that only declares a fixed provider list.
+ *
+ * Applied first on a component, they join the component's own scope — the one
+ * `craftComponent` read them into before it lost its configuration argument. A
+ * parallel composition scope would build a second injector and redraw the
+ * component for nothing. Later operators keep their own reactive scope.
+ */
+function staticProvidersOf(
+  applied: DirectiveDefinition,
+): readonly unknown[] | undefined {
+  const operator = applied.componentOperator;
+  if (
+    applied.name !== 'withProviders' ||
+    !operator?.providers ||
+    applied.template ||
+    (applied.service?.length ?? 0) > 0
+  ) {
+    return undefined;
+  }
+  return Object.keys(operator).every((key) => key === 'providers')
+    ? operator.providers
+    : undefined;
 }
 
 type DirectiveDefinition = {
@@ -307,6 +352,8 @@ function mergeComponentComposition(
   const catchTagHandlers = next?.catchTagHandlers ?? existing?.catchTagHandlers;
   const catchNodePosition =
     next?.catchNodePosition ?? existing?.catchNodePosition;
+  const forwardChildExceptions =
+    next?.forwardChildExceptions ?? existing?.forwardChildExceptions;
   const fieldExceptionHandlers =
     next?.fieldExceptionHandlers ?? existing?.fieldExceptionHandlers;
   const fieldExceptionOptions =
@@ -318,6 +365,7 @@ function mergeComponentComposition(
     ...(catchHandlers ? { catchHandlers } : {}),
     ...(catchTagHandlers ? { catchTagHandlers } : {}),
     ...(catchNodePosition ? { catchNodePosition } : {}),
+    ...(forwardChildExceptions ? { forwardChildExceptions } : {}),
     ...(fieldExceptionHandlers ? { fieldExceptionHandlers } : {}),
     ...(fieldExceptionOptions ? { fieldExceptionOptions } : {}),
   };

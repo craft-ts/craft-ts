@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   button,
   content,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   p,
   renderCraftComponent,
@@ -41,7 +41,6 @@ const css = () =>
 describe('toasts', () => {
   const Host = craftComponent(
     'ToastHost',
-    { providers: [provideDocToastQueue()] },
     function* () {
       const queue = yield* DocToastQueue();
       return div([
@@ -53,7 +52,7 @@ describe('toasts', () => {
         DocToastRegion({}),
       ]);
     },
-  );
+  ).pipe(withProviders([provideDocToastQueue()]));
 
   it('shows a pushed message in a polite region, and dismisses it on request', async () => {
     const rendered = await renderCraftComponent(Host as never);

@@ -37,7 +37,7 @@ import {
  * The last base-against-head check (`npm run sessions:check`) is shown too,
  * and a change it found, when it is wanted, is approved from here.
  */
-export const SuitePage = craftComponent('SuitePage', {}, function* () {
+export const SuitePage = craftComponent('SuitePage', function* () {
   const originPicker = div(
     {
       class: ui.segments,

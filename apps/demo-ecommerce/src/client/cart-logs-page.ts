@@ -16,7 +16,6 @@ import { CartLogsPageState } from './cart-logs-state';
 
 export const CartLogsPage = craftComponent(
   'CartLogsPage',
-  {},
   function* () {
     const cart = yield* CartLogsPageState();
 

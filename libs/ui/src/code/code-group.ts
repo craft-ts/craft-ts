@@ -22,7 +22,7 @@ const slug = (label: string, index: number): string =>
  * holds a whole `DocCode`, with its own Copy button, so what is copied is what
  * is showing.
  */
-export const DocCodeGroup = craftComponent('DocCodeGroup', {}, function* (
+export const DocCodeGroup = craftComponent('DocCodeGroup', function* (
   input: CodeGroupInput,
 ) {
   const tabs = yield* input.tabs();

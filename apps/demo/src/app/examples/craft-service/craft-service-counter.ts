@@ -1,4 +1,11 @@
-import { button, craftComponent, div, p, heading } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  p,
+  heading,
+} from '@craft-ts/component';
 import {
   Console,
   craftExpose,
@@ -58,7 +65,6 @@ export const { CraftServiceCounterView, provideCraftServiceCounterView } =
 
 const CraftServiceCounterComponent = craftComponent(
   'CraftServiceCounterComponent',
-  { providers: [provideCraftServiceCounterView()] },
   () =>
     div({ class: example.centered, 'data-testid': 'state-method-wrapper' }, [
       heading(
@@ -107,6 +113,6 @@ const CraftServiceCounterComponent = craftComponent(
         'Clique sur +, − ou Réinitialiser, puis cherche [Counter/count] et les valeurs before / after dans la console.',
       ),
     ]),
-);
+).pipe(withProviders([provideCraftServiceCounterView()]));
 
 export default CraftServiceCounterComponent;

@@ -12,14 +12,12 @@ import { buttonUi } from '@craft-ts/ui/style';
 
 export const userBadge = craftComponent(
   'userBadge',
-  {},
   (inputs: { readonly role: Input<string> }) =>
     span({ class: projectionDemo.badge }, inputs.role),
 );
 
 export const toolbarAction = craftComponent(
   'toolbarAction',
-  {},
   (input: {
     readonly content: ContentSlot;
     readonly trigger: Output<() => void>;

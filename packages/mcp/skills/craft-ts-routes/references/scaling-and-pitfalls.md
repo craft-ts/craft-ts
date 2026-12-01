@@ -65,7 +65,7 @@ Seal the component where it crosses that boundary:
 import { craftComponent, sealComponent } from '@craft-ts/component';
 
 // workspace-browser.ts — the definition stays plain, so its own tests keep typed locators.
-export const WorkspaceBrowser = craftComponent('WorkspaceBrowser', { providers: [/* … */] }, function* () {
+export const WorkspaceBrowser = craftComponent('WorkspaceBrowser', function* () {
   /* … */
 });
 

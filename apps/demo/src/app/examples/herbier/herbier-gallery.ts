@@ -5,7 +5,7 @@
 import {
   button,
   content,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   p,
@@ -93,7 +93,6 @@ const stackedGroup = (title: string, children: unknown[]) =>
  */
 export const HerbierGallery = craftComponent(
   'HerbierGallery',
-  { providers: [provideDocToastQueue()] },
   function* () {
     return div({ class: example.page }, [
       heading({ class: example.title }, 'Herbier design system'),
@@ -244,4 +243,4 @@ export const HerbierGallery = craftComponent(
       DocToastRegion({}),
     ]);
   },
-);
+).pipe(withProviders([provideDocToastQueue()]));

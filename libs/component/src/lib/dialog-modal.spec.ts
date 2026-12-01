@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('a dialog node given `open: true`', () => {
-  const Modal = craftComponent('Modal', {}, () =>
+  const Modal = craftComponent('Modal', () =>
     dialog({ open: true, label: 'Search' }, [p('Inside')]),
   );
 
@@ -63,7 +63,7 @@ describe('a dialog node given `onClose`', () => {
       this.dispatchEvent(new Event('close'));
     };
     const calls: string[] = [];
-    const Closable = craftComponent('ClosableModal', {}, () =>
+    const Closable = craftComponent('ClosableModal', () =>
       dialog(
         {
           open: true,

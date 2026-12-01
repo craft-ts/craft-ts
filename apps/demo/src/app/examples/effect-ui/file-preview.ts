@@ -15,7 +15,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   input,
@@ -123,7 +123,6 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
 
 const EffectFilePreview = craftComponent(
   'EffectFilePreview',
-  { providers: [provideEffectFilePreviewView()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-file-preview' }, [
       heading({ class: example.title }, 'File preview'),
@@ -174,6 +173,6 @@ const EffectFilePreview = craftComponent(
           ]),
       }),
     ]),
-);
+).pipe(withProviders([provideEffectFilePreviewView()]));
 
 export default EffectFilePreview;

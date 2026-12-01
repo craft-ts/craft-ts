@@ -24,7 +24,7 @@ export interface SwitchInput {
  * back through `on`, so a switch that drives the theme and one that drives a
  * preference are the same component.
  */
-export const DocSwitch = craftComponent('DocSwitch', {}, function* (
+export const DocSwitch = craftComponent('DocSwitch', function* (
   props: SwitchInput,
 ) {
   const id = yield* props.controlId();

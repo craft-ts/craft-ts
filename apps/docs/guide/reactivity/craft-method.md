@@ -67,7 +67,7 @@ In a Craft component there is no `this`: declare the method with
 import { button, craftComponent, div, p } from '@craft-ts/component';
 import { Console, craftMethod, state, craftExpose } from '@craft-ts/core';
 
-export const Counter = craftComponent('Counter', {}, function* () {
+export const Counter = craftComponent('Counter', function* () {
   const counter = yield* state('counter', 0, function* ({ update }) {
     yield* craftExpose('update', update);
   });

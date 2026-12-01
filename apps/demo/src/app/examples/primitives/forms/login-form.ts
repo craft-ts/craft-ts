@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   fieldControl,
   fieldErrorNode,
@@ -83,9 +83,6 @@ export const { LoginFormView, provideLoginFormView } = craftService(
 
 const LoginFormComponent = craftComponent(
   'LoginFormComponent',
-  {
-    providers: [provideLoginFormView()],
-  },
   () => (
         // exceptions are volontary handled at different place for demo reasons
         form(
@@ -134,6 +131,6 @@ const LoginFormComponent = craftComponent(
           }),
         )
       ),
-);
+).pipe(withProviders([provideLoginFormView()]));
 
 export default LoginFormComponent;

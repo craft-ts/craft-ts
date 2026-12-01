@@ -18,7 +18,7 @@ export interface AuthorNoteInput {
 }
 
 /** A note from the author: what the project is for, in their own words. */
-export const AuthorNote = craftComponent('AuthorNote', {}, function* (
+export const AuthorNote = craftComponent('AuthorNote', function* (
   input: AuthorNoteInput,
 ) {
   const base = yield* input.base();

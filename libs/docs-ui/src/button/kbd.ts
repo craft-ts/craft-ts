@@ -11,6 +11,6 @@ export interface KbdInput {
  * element with the key-cap class of the prose sheet — the same one the Markdown
  * pipeline uses for `<kbd>` in a paragraph.
  */
-export const DocKbd = craftComponent('DocKbd', {}, (input: KbdInput) =>
+export const DocKbd = craftComponent('DocKbd', (input: KbdInput) =>
   h('kbd', { class: proseUi.kbd }, input.keys),
 );

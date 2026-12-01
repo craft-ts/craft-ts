@@ -15,7 +15,6 @@ import {
 
 const ToolbarAction = craftComponent(
   'ToolbarAction',
-  {},
   (input: { readonly content: ContentSlot; readonly trigger: Output<() => void> }) =>
     button(
       'action',

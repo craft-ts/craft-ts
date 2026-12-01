@@ -83,7 +83,7 @@ const items = (
  * a link at the top level (the section's overview) stands on its own. The
  * current row is `aria-current="page"` on its link, from `DocNavLink`.
  */
-export const DocSidebar = craftComponent('DocSidebar', {}, function* (
+export const DocSidebar = craftComponent('DocSidebar', function* (
   props: SidebarInput,
 ) {
   const entries = yield* props.entries();

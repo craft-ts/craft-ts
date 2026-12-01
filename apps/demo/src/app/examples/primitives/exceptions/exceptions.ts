@@ -1,7 +1,7 @@
 import {
   button,
   catchTag,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   ifNode,
   matchNode,
@@ -100,9 +100,6 @@ export const { ExceptionsView, provideExceptionsView } = craftService(
 
 const ExceptionsComponent = craftComponent(
   'ExceptionsComponent',
-  {
-    providers: [provideExceptionsView()],
-  },
   () => div({ class: example.card }, [
         heading({ class: example.title }, [
           'Query user with business exceptions (',
@@ -199,7 +196,7 @@ const ExceptionsComponent = craftComponent(
           ),
         ),
       ]),
-).pipe(
+).pipe(withProviders([provideExceptionsView()])).pipe(
   catchTag.exhaustive({
     // matchNode renders the details; record that each exception reached the
     // component's local UI boundary rather than disappearing silently.

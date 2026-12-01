@@ -14,7 +14,6 @@ import { ReplayState } from '../shared/state/replay-state';
 /** Provided in place of the default launcher (`provideSendContextLauncherComponent`). */
 export const AiChatLauncherBridge = craftComponent(
   'AiChatLauncherBridge',
-  {},
   // The launcher is mounted once per opening of the chat, and that mount is the
   // only moment it hands its `onOpen` over: it is a registration, not a render.
   function* (inputs: { readonly onOpen: Output<() => void> }) {

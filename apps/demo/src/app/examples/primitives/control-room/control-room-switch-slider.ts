@@ -1,4 +1,4 @@
-import { button, craftComponent, div, ifNode, input, label, small, withComponentProviders, type Input } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, ifNode, input, label, small, withComponentProviders, type Input } from '@craft-ts/component';
 import { craftComputed, craftMethod, craftService, state, type CraftServiceInput } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../../event-value';
@@ -30,7 +30,6 @@ export const { ControlRoomSwitchView, provideControlRoomSwitchView } =
 
 export const Switch = craftComponent(
   'Switch',
-  { providers: [provideControlRoomSwitchView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       button(
@@ -46,7 +45,7 @@ export const Switch = craftComponent(
         [inputs.name, ': ', ControlRoomSwitchView.on.stateLabel],
       ),
     ]),
-);
+).pipe(withProviders([provideControlRoomSwitchView()]));
 
 // -- Slider -----------------------------------------------------------------
 
@@ -79,7 +78,6 @@ export const { ControlRoomSliderView, provideControlRoomSliderView } =
 
 export const Slider = craftComponent(
   'Slider',
-  {},
   (inputs: { readonly name: Input<string>; readonly start: Input<number> }) =>
     div({ class: controlRoom.widget }, [
       label({ class: example.label }, [

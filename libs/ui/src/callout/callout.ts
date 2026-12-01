@@ -46,33 +46,30 @@ export interface CalloutInput {
   readonly body: ContentSlot;
 }
 
-export const DocCallout = craftComponent(
-  'DocCallout',
-  {},
-  (input: CalloutInput) =>
-    div(
-      {
-        class: calloutUi.root,
-        role: 'note',
-        'data-tone': function* () {
-          return yield* input.tone();
-        },
+export const DocCallout = craftComponent('DocCallout', (input: CalloutInput) =>
+  div(
+    {
+      class: calloutUi.root,
+      role: 'note',
+      'data-tone': function* () {
+        return yield* input.tone();
       },
-      [
-        div({ class: calloutUi.icon }, [
-          DocIcon({
-            name: function* () {
-              return toneIcon[yield* input.tone()];
-            },
-            size: function* () {
-              return 'lg' as const;
-            },
-          }),
-        ]),
-        p({ class: calloutUi.title }, function* () {
-          return yield* input.caption();
+    },
+    [
+      div({ class: calloutUi.icon }, [
+        DocIcon({
+          name: function* () {
+            return toneIcon[yield* input.tone()];
+          },
+          size: function* () {
+            return 'lg' as const;
+          },
         }),
-        div({ class: calloutUi.body }, renderContent('body', input.body)),
-      ],
-    ),
+      ]),
+      p({ class: calloutUi.title }, function* () {
+        return yield* input.caption();
+      }),
+      div({ class: calloutUi.body }, renderContent('body', input.body)),
+    ],
+  ),
 );

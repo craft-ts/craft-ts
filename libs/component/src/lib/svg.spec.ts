@@ -10,10 +10,10 @@ const namespace = 'http://www.w3.org/2000/svg';
 
 it('renders typed SVG shapes and updates their attributes (#27)', async () => {
   const radius = craftSignal(2);
-  const Shape = craftComponent('Shape', {}, () =>
+  const Shape = craftComponent('Shape', () =>
     circle({ cx: 12, cy: 12, r: () => radius() }),
   );
-  const Icon = craftComponent('SvgShapesIcon', {}, () =>
+  const Icon = craftComponent('SvgShapesIcon', () =>
     svg({ viewBox: '0 0 24 24', 'aria-hidden': true }, [
       g([path({ d: 'M5 12h14' }), Shape({})]),
       h('ellipse', { cx: 12, cy: 12, rx: 3, ry: 2 }),
@@ -36,7 +36,7 @@ it('renders typed SVG shapes and updates their attributes (#27)', async () => {
 });
 
 it('switches to HTML inside foreignObject and back for nested SVG', async () => {
-  const Icon = craftComponent('SvgForeignObjectIcon', {}, () =>
+  const Icon = craftComponent('SvgForeignObjectIcon', () =>
     svg([
       foreignObject({ width: 24, height: 24 }, div([svg([circle({ r: 1 })])])),
     ]),
@@ -56,7 +56,7 @@ it('switches to HTML inside foreignObject and back for nested SVG', async () => 
 });
 
 it('preserves SVG case and namespaces through SSR and hydration', async () => {
-  const Icon = craftComponent('SvgHydrationIcon', {}, () =>
+  const Icon = craftComponent('SvgHydrationIcon', () =>
     svg({ viewBox: '0 0 24 24' }, [
       h('linearGradient', { id: 'gradient' }),
       foreignObject({ width: 24, height: 24 }, div('label')),
@@ -86,7 +86,7 @@ it('preserves SVG case and namespaces through SSR and hydration', async () => {
 });
 
 it('retains URL security checks for SVG links', async () => {
-  const Icon = craftComponent('SvgUrlSecurityIcon', {}, () =>
+  const Icon = craftComponent('SvgUrlSecurityIcon', () =>
     svg([h('use', { href: 'javascript:alert(1)' })]),
   );
   await expect(renderCraftComponent(Icon)).rejects.toThrow(/scheme|URL/);

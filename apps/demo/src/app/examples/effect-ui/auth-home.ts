@@ -3,7 +3,7 @@ import { a, craftComponent, heading, p, section } from '@craft-ts/component';
 import { CraftRouterLink } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 
-const EffectAuthHome = craftComponent('EffectAuthHome', {}, () =>
+const EffectAuthHome = craftComponent('EffectAuthHome', () =>
   section({ class: example.card, 'data-testid': 'effect-auth-home' }, [
     heading({ class: example.title }, 'Auth'),
     p(

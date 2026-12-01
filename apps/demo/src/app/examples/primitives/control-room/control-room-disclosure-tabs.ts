@@ -1,4 +1,4 @@
-import { button, craftComponent, div, forNode, ifNode, p, type Input } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, forNode, ifNode, p, type Input } from '@craft-ts/component';
 import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -32,7 +32,6 @@ export const { ControlRoomDisclosureView, provideControlRoomDisclosureView } =
 
 export const Disclosure = craftComponent(
   'Disclosure',
-  { providers: [provideControlRoomDisclosureView()] },
   (inputs: { readonly topic: Input<string>; readonly body: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       button(
@@ -51,7 +50,7 @@ export const Disclosure = craftComponent(
         p({ class: example.text, 'data-exampleText': 'muted' }, inputs.body),
       ),
     ]),
-);
+).pipe(withProviders([provideControlRoomDisclosureView()]));
 
 // -- Tabs: the active panel mounts its own instruments ----------------------
 
@@ -86,7 +85,6 @@ export const { ControlRoomTabsView, provideControlRoomTabsView } = craftService(
 
 export const Tabs = craftComponent(
   'Tabs',
-  { providers: [provideControlRoomTabsView()] },
   () =>
     div({ class: controlRoom.widget }, [
       div(
@@ -130,4 +128,4 @@ export const Tabs = craftComponent(
         ]),
       ),
     ]),
-);
+).pipe(withProviders([provideControlRoomTabsView()]));

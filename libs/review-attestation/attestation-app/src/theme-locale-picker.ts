@@ -16,7 +16,6 @@ import { preferences } from './review-controls.style';
  */
 export const ThemeLocalePicker = craftComponent(
   'ThemeLocalePicker',
-  {},
   () =>
     div({ class: preferences.root }, [
       label({ htmlFor: 'review-locale' }, function* () {

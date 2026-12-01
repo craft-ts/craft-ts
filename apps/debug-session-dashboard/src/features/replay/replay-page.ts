@@ -54,7 +54,6 @@ function replayPageChildren(
 // eslint-disable-next-line craft-ts/no-craft-component-return-type
 export const ReplayPage: CraftComponent = craftComponent(
   'ReplayPage',
-  {},
   function* () {
     // This page fans the active replay state into child panels and the title slot.
     // eslint-disable-next-line craft-ts/no-component-service-binding

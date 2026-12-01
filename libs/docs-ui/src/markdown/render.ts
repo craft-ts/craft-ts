@@ -242,7 +242,7 @@ export interface DocPageInput {
 }
 
 /** A whole parsed page: the tree, rendered inside the prose column. */
-export const DocPage = craftComponent('DocPage', {}, function* (input: DocPageInput) {
+export const DocPage = craftComponent('DocPage', function* (input: DocPageInput) {
   const blocks = yield* input.blocks();
   const components = yield* input.components();
   return div({ class: proseUi.page }, renderBlocks(blocks, components));

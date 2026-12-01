@@ -1,6 +1,7 @@
 import {
   article,
   craftComponent,
+  withProviders,
   div,
   forNode,
   footer,
@@ -67,124 +68,116 @@ export const { PublicProductsDemoView, providePublicProductsDemoView } =
     },
   );
 
-const PublicProductsDemo = craftComponent(
-  'PublicProductsDemo',
-  {
-    providers: [providePublicProductsDemoView()],
-  },
-  function* () {
-    return main({ class: demoPage.shell }, [
-      header({ class: demoPage.hero }, [
-        div({ class: demoPage.eyebrow }, [
-          span({ class: demoPage.pulse }),
-          ' first runnable example',
-        ]),
-        heading({ class: demoPage.title }, 'A public server function'),
-        p(
-          { class: demoPage.heroCopy },
-          'The smallest path from a browser call to a server response: no middleware, no client context, and no authorization step.',
-        ),
+const PublicProductsDemo = craftComponent('PublicProductsDemo', function* () {
+  return main({ class: demoPage.shell }, [
+    header({ class: demoPage.hero }, [
+      div({ class: demoPage.eyebrow }, [
+        span({ class: demoPage.pulse }),
+        ' first runnable example',
       ]),
-      section({ class: demoPage.panel }, [
-        div({ class: demoPage.panelHeading }, [
-          div([
-            span({ class: demoPage.kicker }, 'Public server function'),
-            heading({ class: demoPage.panelTitle }, 'Available products'),
-          ]),
-          span({ class: demoPage.mono }, 'demo.products.list'),
+      heading({ class: demoPage.title }, 'A public server function'),
+      p(
+        { class: demoPage.heroCopy },
+        'The smallest path from a browser call to a server response: no middleware, no client context, and no authorization step.',
+      ),
+    ]),
+    section({ class: demoPage.panel }, [
+      div({ class: demoPage.panelHeading }, [
+        div([
+          span({ class: demoPage.kicker }, 'Public server function'),
+          heading({ class: demoPage.panelTitle }, 'Available products'),
         ]),
-        p(
-          { class: demoPage.copy },
-          'This request is safe to expose publicly: it carries no user identity and reads no client-provided context.',
-        ),
-        div({ class: demoPage.requestCard }, [
-          span({ class: demoPage.requestDot }),
-          div([
-            strong({ class: demoPage.requestTitle }, function* () {
-              return yield* (yield* PublicProductsDemoView()).productsQuery.requestTitle();
-            }),
-            small({ class: demoPage.requestDetail }, function* () {
-              return yield* (yield* PublicProductsDemoView()).productsQuery.requestDetail();
-            }),
-          ]),
+        span({ class: demoPage.mono }, 'demo.products.list'),
+      ]),
+      p(
+        { class: demoPage.copy },
+        'This request is safe to expose publicly: it carries no user identity and reads no client-provided context.',
+      ),
+      div({ class: demoPage.requestCard }, [
+        span({ class: demoPage.requestDot }),
+        div([
+          strong({ class: demoPage.requestTitle }, function* () {
+            return yield* (yield* PublicProductsDemoView()).productsQuery.requestTitle();
+          }),
+          small({ class: demoPage.requestDetail }, function* () {
+            return yield* (yield* PublicProductsDemoView()).productsQuery.requestDetail();
+          }),
         ]),
-        ifNode(
-          'public-products-loading',
-          function* () {
-            return yield* (yield* PublicProductsDemoView()).productsQuery.isLoading();
-          },
-          () => p({ class: demoPage.loading }, '⏳ Loading public products…'),
-        ),
-        ifNode(
-          'public-products-has-products',
-          function* () {
-            return yield* (yield* PublicProductsDemoView()).productsQuery.hasProducts();
-          },
-          () =>
-            ul(
-              { class: demoPage.results },
-              forNode(
-                function* () {
-                  return yield* (yield* PublicProductsDemoView()).productsQuery.value();
-                },
-                { track: (product) => product.id },
-                (product) =>
-                  article({ class: demoPage.row }, [
-                    div({ class: demoPage.avatar }, function* () {
-                      return (yield* product()).name.slice(0, 1);
+      ]),
+      ifNode(
+        'public-products-loading',
+        function* () {
+          return yield* (yield* PublicProductsDemoView()).productsQuery.isLoading();
+        },
+        () => p({ class: demoPage.loading }, '⏳ Loading public products…'),
+      ),
+      ifNode(
+        'public-products-has-products',
+        function* () {
+          return yield* (yield* PublicProductsDemoView()).productsQuery.hasProducts();
+        },
+        () =>
+          ul(
+            { class: demoPage.results },
+            forNode(
+              function* () {
+                return yield* (yield* PublicProductsDemoView()).productsQuery.value();
+              },
+              { track: (product) => product.id },
+              (product) =>
+                article({ class: demoPage.row }, [
+                  div({ class: demoPage.avatar }, function* () {
+                    return (yield* product()).name.slice(0, 1);
+                  }),
+                  div({ class: demoPage.rowInfo }, [
+                    strong({ class: demoPage.rowName }, function* () {
+                      return (yield* product()).name;
                     }),
-                    div({ class: demoPage.rowInfo }, [
-                      strong({ class: demoPage.rowName }, function* () {
-                        return (yield* product()).name;
-                      }),
-                      span({ class: demoPage.rowMeta }, function* () {
-                        const value = yield* product();
-                        return `${value.category} · ${value.description}`;
-                      }),
-                    ]),
-                    span({ class: demoPage.price }, function* () {
+                    span({ class: demoPage.rowMeta }, function* () {
                       const value = yield* product();
-                      return value.available
-                        ? `€${value.price}`
-                        : 'Unavailable';
+                      return `${value.category} · ${value.description}`;
                     }),
                   ]),
-              ),
+                  span({ class: demoPage.price }, function* () {
+                    const value = yield* product();
+                    return value.available ? `€${value.price}` : 'Unavailable';
+                  }),
+                ]),
             ),
-        ),
-        ifNode(
-          'public-products-empty',
-          function* () {
-            return yield* (yield* PublicProductsDemoView()).productsQuery.isEmpty();
-          },
-          () =>
-            div({ class: demoPage.empty }, [
-              strong({ class: demoPage.emptyTitle }, 'No products loaded'),
-              span(
-                { class: demoPage.emptyText },
-                'The public server function returned no products.',
-              ),
-            ]),
-        ),
-        div({ class: demoPage.requestCard }, [
-          span({ class: demoPage.countBadge }, function* () {
-            return yield* (yield* PublicProductsDemoView()).productsQuery.resultCount();
-          }),
-          small(
-            { class: demoPage.requestDetail },
-            'products returned by the server',
           ),
-        ]),
-      ]),
-      footer({ class: demoPage.footer }, [
-        span('The first case has no middleware at all.'),
-        span(
-          { class: demoPage.footerFile },
-          'products/public-products.fn-serveur.ts',
+      ),
+      ifNode(
+        'public-products-empty',
+        function* () {
+          return yield* (yield* PublicProductsDemoView()).productsQuery.isEmpty();
+        },
+        () =>
+          div({ class: demoPage.empty }, [
+            strong({ class: demoPage.emptyTitle }, 'No products loaded'),
+            span(
+              { class: demoPage.emptyText },
+              'The public server function returned no products.',
+            ),
+          ]),
+      ),
+      div({ class: demoPage.requestCard }, [
+        span({ class: demoPage.countBadge }, function* () {
+          return yield* (yield* PublicProductsDemoView()).productsQuery.resultCount();
+        }),
+        small(
+          { class: demoPage.requestDetail },
+          'products returned by the server',
         ),
       ]),
-    ]);
-  },
-);
+    ]),
+    footer({ class: demoPage.footer }, [
+      span('The first case has no middleware at all.'),
+      span(
+        { class: demoPage.footerFile },
+        'products/public-products.fn-serveur.ts',
+      ),
+    ]),
+  ]);
+}).pipe(withProviders([providePublicProductsDemoView()]));
 
 export { PublicProductsDemo };

@@ -18,7 +18,6 @@ export interface VisualAssetEntry {
 /** The flat list of visual-evidence assets, one row per screenshot family. */
 export const AssetsInventoryList = craftComponent(
   'AssetsInventoryList',
-  {},
   function* ({
     assets,
     t,

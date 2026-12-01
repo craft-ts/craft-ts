@@ -25,7 +25,7 @@ export interface OutlineInput {
  * The heading in view is `aria-current="true"`; who decides which one is in
  * view is the layout, so this component stays a pure function of its inputs.
  */
-export const DocOutline = craftComponent('DocOutline', {}, function* (
+export const DocOutline = craftComponent('DocOutline', function* (
   input: OutlineInput,
 ) {
   const entries = yield* input.entries();

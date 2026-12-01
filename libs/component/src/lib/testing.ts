@@ -37,6 +37,7 @@ import {
   type CraftTestHost,
 } from './render/test-host';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import { executeCraftComponentFactory } from './factory-runtime';
 import {
   CRAFT_COMPONENT,
@@ -695,7 +696,8 @@ export async function renderCraftComponentOnTestHost<
 >(
   // A host with its own vocabulary (`CraftTextHost`) refuses, at compile
   // time, a component whose template renders a tag it does not show.
-  component: Component & HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
+  component: Component &
+    HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
   options: {
     props?: PropsOf<Component>;
     providers?: CraftServiceProvider[];
@@ -770,11 +772,8 @@ async function setupCraftDirectiveTemplateTestImpl<
     : options.baseTemplate;
   const synthetic = craftComponent(
     `CraftDirectiveTemplate:${definition.name}`,
-    {
-      providers: definition.service,
-    },
     decoratedTemplate as ComponentTemplate,
-  );
+  ).pipe(withProviders(definition.service));
   const { host, mounted, mocks, parent } = componentTemplateMount(
     synthetic,
     options.inputs,

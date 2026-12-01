@@ -56,7 +56,7 @@ export interface HomeInput {
  * the right, the forest along its foot, then the features in cards. Only the
  * first call to action is filled; the rest are quiet, so one thing is asked.
  */
-export const DocHome = craftComponent('DocHome', {}, function* (props: HomeInput) {
+export const DocHome = craftComponent('DocHome', function* (props: HomeInput) {
   const hero = yield* props.hero();
   const features = yield* props.features();
   const base = yield* props.base();
@@ -127,7 +127,7 @@ export interface NotFoundInput {
  * The page for a path that leads nowhere. It says so plainly, gives one way
  * back, and keeps the forest: a dead end should still feel like the same site.
  */
-export const DocNotFound = craftComponent('DocNotFound', {}, function* (
+export const DocNotFound = craftComponent('DocNotFound', function* (
   props: NotFoundInput,
 ) {
   const eyebrow = yield* props.eyebrow();

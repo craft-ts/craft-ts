@@ -104,7 +104,6 @@ export const { MutationDemoView, provideMutationDemoView } = craftService(
 
 const MutationDemoComponent = craftComponent(
   'MutationDemoComponent',
-  {},
   (_inputs: { readonly userId: Input<string> }) =>
     div({ class: example.card, 'data-exampleCard': 'dark' }, [
       heading({ class: example.title }, 'Update user'),

@@ -14,7 +14,7 @@ import {
   heading,
   headingSection,
 } from '@craft-ts/component';
-import { craftComponent } from '@craft-ts/component';
+import { craftComponent, withProviders } from '@craft-ts/component';
 import { craftService, state, craftExpose, on$, source$, craftMethod } from '@craft-ts/core';
 
 import { card } from './content-projection-card';
@@ -81,9 +81,6 @@ export const { ContentProjectionDemoView, provideContentProjectionDemoView } =
 
 export const contentProjectionDemo = craftComponent(
   'contentProjectionDemo',
-  {
-    providers: [provideContentProjectionDemoView()],
-  },
   () =>
     section({ class: componentUi.page, 'data-componentPage': 'wide' }, [
       heading('Content projection and logical contracts'),
@@ -213,4 +210,4 @@ export const contentProjectionDemo = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideContentProjectionDemoView()]));

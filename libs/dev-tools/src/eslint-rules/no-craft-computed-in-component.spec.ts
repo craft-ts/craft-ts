@@ -15,7 +15,7 @@ describe('no-craft-computed-in-component', () => {
       import { craftComponent } from '@craft-ts/component';
       import { craftComputed as derive } from '@craft-ts/core';
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const visibleItems = yield* derive('visibleItems', () => items());
         return div(visibleItems);
       });
@@ -32,8 +32,8 @@ describe('no-craft-computed-in-component', () => {
       craftService({ name: 'View', providedIn: 'global' }, function* () {
         yield* craftComputed('items', () => []);
       });
-      craftComponent('Outer', {}, () =>
-        craftComponent('Inner', {}, function* () {
+      craftComponent('Outer', () =>
+        craftComponent('Inner', function* () {
           const items = yield* craftComputed('items', () => []);
           return div(items);
         }),
@@ -48,7 +48,7 @@ describe('no-craft-computed-in-component', () => {
       import * as component from '@craft-ts/component';
       import * as core from '@craft-ts/core';
 
-      component.craftComponent('Demo', {}, () =>
+      component.craftComponent('Demo', () =>
         core.craftComputed('label', () => 'items'),
       );
     `);

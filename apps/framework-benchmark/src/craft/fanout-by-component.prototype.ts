@@ -28,7 +28,7 @@ function readField(index: number): string {
   if (countReads) reads[index]++;
   return String(fields[index]());
 }
-const Fields = craftComponent('FanoutFieldsPrototype', {}, () => {
+const Fields = craftComponent('FanoutFieldsPrototype', () => {
   if (countReads) renders++;
   return div(
     { id: 'fanout' },

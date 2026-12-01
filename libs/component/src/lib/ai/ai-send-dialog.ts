@@ -7,7 +7,9 @@ import {
   type TemporalTaskHandle,
   type SendContextPayload,
   craftPrivate,
-  craftExpose, type CraftServiceInput } from '@craft-ts/core';
+  craftExpose,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import { craftService } from '@craft-ts/core';
 import { liveRegion } from '../a11y';
 import { craftComponent } from '../component';
@@ -183,13 +185,21 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
       }),
     )) as unknown as CopiedState;
     const promptOptions = (yield* craftPrivate(
-      state('sendDialogPromptOptions', DEFAULT_PROMPT_OPTIONS, function* ({ set }) {
-        yield* craftMethod('setPromptOptions', (value: PromptOptions) => set(value));
-      }),
+      state(
+        'sendDialogPromptOptions',
+        DEFAULT_PROMPT_OPTIONS,
+        function* ({ set }) {
+          yield* craftMethod('setPromptOptions', (value: PromptOptions) =>
+            set(value),
+          );
+        },
+      ),
     )) as unknown as PromptOptionsState;
     const captureInProgress = (yield* craftPrivate(
       state('captureInProgress', false, function* ({ set }) {
-        yield* craftMethod('setCaptureInProgress', (value: boolean) => set(value));
+        yield* craftMethod('setCaptureInProgress', (value: boolean) =>
+          set(value),
+        );
       }),
     )) as unknown as CaptureState;
     const captureError = (yield* craftPrivate(
@@ -306,7 +316,6 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
  */
 export const AiSendDialog = craftComponent(
   'AiSendDialog',
-  {},
   function* (_inputs: {
     readonly payload: Input<AiDialogPayload>;
     readonly onClose: Output<() => void>;

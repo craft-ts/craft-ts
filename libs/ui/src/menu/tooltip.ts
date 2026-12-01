@@ -27,7 +27,7 @@ export interface TooltipInput {
  * is never the only carrier of information: it names a control that has an
  * accessible name of its own.
  */
-export const DocTooltip = craftComponent('DocTooltip', {}, (props: TooltipInput) =>
+export const DocTooltip = craftComponent('DocTooltip', (props: TooltipInput) =>
   span({ class: tooltipUi.root }, [
     renderContent('body', props.body),
     span(

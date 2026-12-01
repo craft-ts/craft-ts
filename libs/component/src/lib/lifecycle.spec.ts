@@ -26,7 +26,7 @@ describe('component destruction failures', () => {
       inject(DestroyRef).onDestroy(released);
       return released;
     });
-    const view = craftComponent('CleanupView', {}, () =>
+    const view = craftComponent('CleanupView', () =>
       div([span('first').pipe(failing), span('second').pipe(sibling)]),
     );
     const fixture = await renderCraftComponent(view);

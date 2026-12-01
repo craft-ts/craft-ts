@@ -1,4 +1,4 @@
-import { button, craftComponent, div, small, span, type Input } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, small, span, type Input } from '@craft-ts/component';
 import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -50,7 +50,6 @@ export const { ControlRoomChecklistView, provideControlRoomChecklistView } =
 
 export const Checklist = craftComponent(
   'Checklist',
-  { providers: [provideControlRoomChecklistView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       span({ class: example.hint }, inputs.name),
@@ -62,4 +61,4 @@ export const Checklist = craftComponent(
       ]),
       small({ class: example.hint }, ControlRoomChecklistView.done.summary),
     ]),
-);
+).pipe(withProviders([provideControlRoomChecklistView()]));

@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   p,
@@ -42,9 +42,6 @@ export const { CounterChildView, provideCounterChildView } = craftService(
 
 const CounterChild = craftComponent(
   'CounterChild',
-  {
-    providers: [provideCounterChildView(), provideCounter()],
-  },
   () => div({ class: example.box }, [
       span({ class: example.subtitle }, CounterChildView.counter),
       div({ class: example.row }, [
@@ -52,7 +49,7 @@ const CounterChild = craftComponent(
         button('increment', { class: buttonUi.root, 'data-variant': 'secondary', type: 'button', 'aria-label': 'Increment', click: CounterChildView.counter.increment }, '+'),
       ]),
     ]),
-);
+).pipe(withProviders([provideCounterChildView(), provideCounter()]));
 
 // The component itself exposes no instance any more: what the parent wants to
 // reach is the counter each child provides, so the registration is on the
@@ -112,13 +109,6 @@ export const { RegisterForDemoView, provideRegisterForDemoView } = craftService(
 
 const RegisterForDemo = craftComponent(
   'RegisterForDemo',
-  {
-    providers: [
-      provideRegisterForDemoView(),
-      provideRegisterForCounterChild(),
-      provideRegisterForCounter(),
-    ],
-  },
   () => section({ class: example.card }, [
         heading({ class: example.title }, 'craftRegisterFor: control child counters'),
         p(
@@ -154,6 +144,10 @@ const RegisterForDemo = craftComponent(
           ),
         ),
       ]),
-);
+).pipe(withProviders([
+      provideRegisterForDemoView(),
+      provideRegisterForCounterChild(),
+      provideRegisterForCounter(),
+    ]));
 
 export default RegisterForDemo;

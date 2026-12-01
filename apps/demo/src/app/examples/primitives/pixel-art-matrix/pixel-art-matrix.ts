@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   header,
@@ -139,9 +139,6 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
 
 const PixelArtMatrix = craftComponent(
   'PixelArtMatrix',
-  {
-    providers: [providePixelArtMatrixView()],
-  },
   () => section({ class: example.card }, [
         header({ class: example.stack }, [
           heading({ class: example.title }, 'Pixel Art Workshop (Matrix)'),
@@ -209,6 +206,6 @@ const PixelArtMatrix = craftComponent(
         ),
         button('addRow', { type: 'button', class: buttonUi.root, 'data-variant': 'secondary', click: PixelArtMatrixView.grid.addRow }, 'Add row'),
       ]),
-);
+).pipe(withProviders([providePixelArtMatrixView()]));
 
 export default PixelArtMatrix;

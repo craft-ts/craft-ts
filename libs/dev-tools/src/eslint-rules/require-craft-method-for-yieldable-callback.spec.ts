@@ -31,7 +31,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function craftComponent(...args: unknown[]): unknown;
       declare function select(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const updatePageSize = (event: Event) =>
           pagination.updatePageSize(Number((event.target as HTMLSelectElement).value));
         return select({ change: updatePageSize });
@@ -53,7 +53,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function craftComponent(...args: unknown[]): unknown;
       declare function button(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         return button({ click: () => action() });
       });
     `);
@@ -74,7 +74,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function input(...args: unknown[]): unknown;
       declare function form(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         form(
           { onSubmit: () => action(), 'keydown': () => action() },
           input({ input: () => action(), change: () => action(), onDragStart: () => action() }),
@@ -111,14 +111,14 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function craftComponent(...args: unknown[]): unknown;
       declare function p(...args: unknown[]): unknown;
 
-      export const JobStatus = craftComponent('JobStatus', {}, () =>
+      export const JobStatus = craftComponent('JobStatus', () =>
         matchNode.exhaustive(Job.phase, {
           running: () => p(Job.t('loading')),
           finished: () => p(Job.t('done')),
         }),
       );
 
-      export const JobStatusLoose = craftComponent('JobStatusLoose', {}, () =>
+      export const JobStatusLoose = craftComponent('JobStatusLoose', () =>
         matchNode(Job.phase, { running: () => p(Job.t('loading')) }),
       );
     `);
@@ -146,7 +146,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function p(...args: unknown[]): unknown;
       declare function Card(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () => [
+      craftComponent('Demo', () => [
         ifNode(View.visible, { then: () => p(View.label('a')), else: () => p(View.label('b')) }),
         forNode(View.items, { key: (item: string) => item, render: (item: string) => p(View.label(item)) }),
         catchNode({ try: () => p(View.label('c')), catch: () => p(View.label('d')) }),
@@ -189,7 +189,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare const action: YieldableMethod;
       declare function craftComponent(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         DsButton({
           label: 'Save',
           press: () => action(),
@@ -215,7 +215,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function craftComponent(...args: unknown[]): unknown;
       declare function button(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         return button({ run: () => action(), online: () => action() });
       });
     `);
@@ -236,7 +236,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function craftMethod(name: string, factory: Function): Function;
       declare function select(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const updatePageSize = craftMethod('updatePageSize', function* (value: number) {
           yield* pagination.updatePageSize(value);
         });
@@ -257,7 +257,7 @@ describe('require-craft-method-for-yieldable-callback', () => {
       declare function craftComponent(...args: unknown[]): unknown;
       declare function button(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const nested = () => action();
         return button({ log: () => console.log('ok') });
       });

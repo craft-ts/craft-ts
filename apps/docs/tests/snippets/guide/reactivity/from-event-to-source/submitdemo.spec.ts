@@ -5,7 +5,14 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region submitdemo
-import { button, craftComponent, form, input, p } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  form,
+  input,
+  p,
+} from '@craft-ts/component';
 import {
   craftComputed,
   craftService,
@@ -39,18 +46,15 @@ const { SubmitDemoView, provideSubmitDemoView } = craftService(
   },
 );
 
-export const SubmitDemo = craftComponent(
-  'SubmitDemo',
-  { providers: [provideSubmitDemoView()] },
-  () =>
-    form([
-      input('username', { type: 'text', name: 'username' }),
-      button('submit', { type: 'submit' }, 'Submit'),
-      p(function* () {
-        return yield* (yield* SubmitDemoView()).formData.formDataJson();
-      }),
-    ]),
-);
+export const SubmitDemo = craftComponent('SubmitDemo', () =>
+  form([
+    input('username', { type: 'text', name: 'username' }),
+    button('submit', { type: 'submit' }, 'Submit'),
+    p(function* () {
+      return yield* (yield* SubmitDemoView()).formData.formDataJson();
+    }),
+  ]),
+).pipe(withProviders([provideSubmitDemoView()]));
 // #endregion submitdemo
 
 describe('guide/reactivity/from-event-to-source.md #submitdemo', () => {

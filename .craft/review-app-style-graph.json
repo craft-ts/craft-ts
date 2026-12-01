@@ -198,7 +198,7 @@
     },
     {
       "key": "craftAiChat-button",
-      "className": "i-font-inherit-mbt6aa i-font-size-12px-d6f10k i-border-width-1px-asx3ms i-border-style-solid-h2ach7 i-border-color-var-craft-ai-border-53hwiw i-background-color-var-craft-ai-control-bg-2ilpgn i-color-var-craft-ai-text-ptay4w i-border-radius-0-375rem-ufrlzo i-padding-block-7px-bjzmo2 i-padding-inline-11px-w1pj2l i-cursor-pointer-jnxwfd i-interaction-hover-active-background-color-var-craft-ai-s-y4wnwv i-craftAiButton-primary-background-color-var-craft-ai-acce-jia38w i-craftAiButton-primary-border-color-var-craft-ai-accent-bq3ggm i-craftAiButton-primary-color-var-craft-ai-on-accent-tv3gld i-craftAiButton-primary-interaction-hover-active-backgroun-fr7gg5 i-craftAiButton-recording-background-color-var-craft-ai-da-grqx2t i-craftAiButton-recording-border-color-var-craft-ai-danger-38lhj7 i-craftAiButton-recording-color-var-craft-ai-on-accent-ute5ft i-interaction-disabled-active-opacity-0-55-5raror i-interaction-disabled-active-cursor-not-allowed-rhujic",
+      "className": "i-font-inherit-mbt6aa i-font-size-12px-d6f10k i-border-width-1px-asx3ms i-border-style-solid-h2ach7 i-border-color-var-craft-ai-border-53hwiw i-background-color-var-craft-ai-control-bg-2ilpgn i-color-var-craft-ai-text-ptay4w i-border-radius-0-375rem-ufrlzo i-padding-block-7px-bjzmo2 i-padding-inline-11px-w1pj2l i-cursor-pointer-jnxwfd i-interaction-hover-active-background-color-var-craft-ai-s-y4wnwv i-craftAiButton-primary-background-color-var-craft-ai-acce-jia38w i-craftAiButton-primary-border-color-var-craft-ai-accent-bq3ggm i-craftAiButton-primary-color-var-craft-ai-on-accent-tv3gld i-craftAiButton-primary-interaction-hover-active-backgroun-fr7gg5 i-craftAiButton-recording-background-color-var-craft-ai-da-grqx2t i-craftAiButton-recording-border-color-var-craft-ai-danger-38lhj7 i-craftAiButton-recording-color-var-craft-ai-danger-on-fil-pjmwhe i-craftAiButton-recording-interaction-hover-active-backgro-1ds1ud i-interaction-disabled-active-opacity-0-55-5raror i-interaction-disabled-active-cursor-not-allowed-rhujic",
       "axes": {
         "interaction.hover": [
           "active"
@@ -230,7 +230,8 @@
         "i-craftAiButton-primary-interaction-hover-active-backgroun-fr7gg5",
         "i-craftAiButton-recording-background-color-var-craft-ai-da-grqx2t",
         "i-craftAiButton-recording-border-color-var-craft-ai-danger-38lhj7",
-        "i-craftAiButton-recording-color-var-craft-ai-on-accent-ute5ft",
+        "i-craftAiButton-recording-color-var-craft-ai-danger-on-fil-pjmwhe",
+        "i-craftAiButton-recording-interaction-hover-active-backgro-1ds1ud",
         "i-interaction-disabled-active-opacity-0-55-5raror",
         "i-interaction-disabled-active-cursor-not-allowed-rhujic"
       ],
@@ -812,7 +813,7 @@
     },
     {
       "key": "craftAiDialog-copy",
-      "className": "i-display-flex-elag2b i-align-items-center-bz6k07 i-gap-6px-9ybaz8 i-background-color-var-craft-ai-accent-2avsym i-color-var-craft-ai-on-accent-3b7kqr i-border-style-none-50uuz6 i-padding-block-6px-2ck193 i-padding-inline-14px-do15us i-border-radius-0-375rem-ufrlzo i-cursor-pointer-jnxwfd i-font-weight-500-2ms5gb i-transition-property-background-color-phe7ed i-transition-duration-150ms-oqwpk6 i-transition-timing-function-ease-rtn4sz i-craftAiCopy-done-background-color-var-craft-ai-success-f-mj6tr7 i-interaction-disabled-active-opacity-0-6-3te6af i-interaction-disabled-active-cursor-not-allowed-rhujic",
+      "className": "i-display-flex-elag2b i-align-items-center-bz6k07 i-gap-6px-9ybaz8 i-background-color-var-craft-ai-accent-2avsym i-color-var-craft-ai-on-accent-3b7kqr i-border-style-none-50uuz6 i-padding-block-6px-2ck193 i-padding-inline-14px-do15us i-border-radius-0-375rem-ufrlzo i-cursor-pointer-jnxwfd i-font-weight-500-2ms5gb i-transition-property-background-color-phe7ed i-transition-duration-150ms-oqwpk6 i-transition-timing-function-ease-rtn4sz i-craftAiCopy-done-background-color-var-craft-ai-success-f-mj6tr7 i-craftAiCopy-done-color-var-craft-ai-success-on-fill-f1tlry i-interaction-disabled-active-opacity-0-6-3te6af i-interaction-disabled-active-cursor-not-allowed-rhujic",
       "axes": {
         "craftAiCopy": [
           "done"
@@ -837,6 +838,7 @@
         "i-transition-duration-150ms-oqwpk6",
         "i-transition-timing-function-ease-rtn4sz",
         "i-craftAiCopy-done-background-color-var-craft-ai-success-f-mj6tr7",
+        "i-craftAiCopy-done-color-var-craft-ai-success-on-fill-f1tlry",
         "i-interaction-disabled-active-opacity-0-6-3te6af",
         "i-interaction-disabled-active-cursor-not-allowed-rhujic"
       ],
@@ -1032,13 +1034,70 @@
       "violates": []
     },
     {
+      "key": "craftAiLauncher-handle",
+      "className": "i-display-inline-flex-qshf85 i-align-items-center-bz6k07 i-justify-content-center-elo7wb i-border-style-none-50uuz6 i-background-color-transparent-3hbz2g i-color-var-craft-ai-on-accent-3b7kqr i-font-size-20px-xvg9xr i-line-height-1-asp1mt i-padding-block-8px-mme0r9 i-padding-inline-0-5rem-jgkyq2 i-border-radius-9999px-fbi6uv i-cursor-grab-fpvt3u i-touch-action-none-qkucms i-user-select-none-aqenh8 i-interaction-active-active-cursor-grabbing-773rw6",
+      "axes": {
+        "interaction.active": [
+          "active"
+        ]
+      },
+      "atoms": [
+        "i-display-inline-flex-qshf85",
+        "i-align-items-center-bz6k07",
+        "i-justify-content-center-elo7wb",
+        "i-border-style-none-50uuz6",
+        "i-background-color-transparent-3hbz2g",
+        "i-color-var-craft-ai-on-accent-3b7kqr",
+        "i-font-size-20px-xvg9xr",
+        "i-line-height-1-asp1mt",
+        "i-padding-block-8px-mme0r9",
+        "i-padding-inline-0-5rem-jgkyq2",
+        "i-border-radius-9999px-fbi6uv",
+        "i-cursor-grab-fpvt3u",
+        "i-touch-action-none-qkucms",
+        "i-user-select-none-aqenh8",
+        "i-interaction-active-active-cursor-grabbing-773rw6"
+      ],
+      "unproven": [],
+      "requires": [],
+      "provides": [],
+      "violates": []
+    },
+    {
+      "key": "craftAiLauncher-open",
+      "className": "i-display-inline-flex-qshf85 i-align-items-center-bz6k07 i-gap-0-5rem-tbigc9 i-border-style-none-50uuz6 i-background-color-transparent-3hbz2g i-color-var-craft-ai-on-accent-3b7kqr i-font-family-system-ui-apple-system-sans-serif-m87by0 i-font-size-13px-d6yai9 i-font-weight-600-n87f7s i-line-height-1-asp1mt i-padding-block-11px-hbqx03 i-padding-inline-1rem-0gdjp0 i-border-radius-9999px-fbi6uv i-cursor-pointer-jnxwfd i-interaction-active-active-scale-0-97-d8soru",
+      "axes": {
+        "interaction.active": [
+          "active"
+        ]
+      },
+      "atoms": [
+        "i-display-inline-flex-qshf85",
+        "i-align-items-center-bz6k07",
+        "i-gap-0-5rem-tbigc9",
+        "i-border-style-none-50uuz6",
+        "i-background-color-transparent-3hbz2g",
+        "i-color-var-craft-ai-on-accent-3b7kqr",
+        "i-font-family-system-ui-apple-system-sans-serif-m87by0",
+        "i-font-size-13px-d6yai9",
+        "i-font-weight-600-n87f7s",
+        "i-line-height-1-asp1mt",
+        "i-padding-block-11px-hbqx03",
+        "i-padding-inline-1rem-0gdjp0",
+        "i-border-radius-9999px-fbi6uv",
+        "i-cursor-pointer-jnxwfd",
+        "i-interaction-active-active-scale-0-97-d8soru"
+      ],
+      "unproven": [],
+      "requires": [],
+      "provides": [],
+      "violates": []
+    },
+    {
       "key": "craftAiLauncher-root",
-      "className": "i-font-family-system-ui-apple-system-sans-serif-m87by0 i-font-size-13px-d6yai9 i-position-fixed-b1jdu7 i-right-var-craft-ai-launcher-right-rvpazl i-bottom-var-craft-ai-launcher-bottom-oe00r7 i-z-index-1-ecaoly i-pointer-events-auto-ldnp4u i-display-inline-flex-qshf85 i-align-items-center-bz6k07 i-justify-content-center-elo7wb i-gap-0-5rem-tbigc9 i-margin-0rem-dg8vks i-border-style-none-50uuz6 i-border-radius-9999px-fbi6uv i-padding-block-11px-hbqx03 i-padding-inline-1rem-0gdjp0 i-font-weight-600-n87f7s i-line-height-1-asp1mt i-background-color-var-craft-ai-accent-2avsym i-color-var-craft-ai-on-accent-3b7kqr i-box-shadow-0-8px-24px-var-craft-ai-launcher-shadow-hgjclx i-cursor-pointer-jnxwfd i-transition-property-background-color-scale-ppii17 i-transition-duration-120ms-nxkijn i-transition-timing-function-ease-rtn4sz i-interaction-hover-active-background-color-var-craft-ai-a-sg7s29 i-interaction-active-active-scale-0-97-d8soru",
+      "className": "i-font-family-system-ui-apple-system-sans-serif-m87by0 i-font-size-13px-d6yai9 i-position-fixed-b1jdu7 i-right-var-craft-ai-launcher-right-rvpazl i-bottom-var-craft-ai-launcher-bottom-oe00r7 i-z-index-1-ecaoly i-pointer-events-auto-ldnp4u i-display-inline-flex-qshf85 i-align-items-center-bz6k07 i-justify-content-center-elo7wb i-gap-0rem-saq27w i-margin-0rem-dg8vks i-border-style-none-50uuz6 i-border-radius-9999px-fbi6uv i-padding-block-0rem-sritbt i-padding-inline-0rem-hqcamf i-font-weight-600-n87f7s i-line-height-1-asp1mt i-background-color-var-craft-ai-accent-2avsym i-color-var-craft-ai-on-accent-3b7kqr i-box-shadow-0-8px-24px-var-craft-ai-launcher-shadow-hgjclx i-transition-property-background-color-scale-ppii17 i-transition-duration-120ms-nxkijn i-transition-timing-function-ease-rtn4sz i-interaction-hover-active-background-color-var-craft-ai-a-sg7s29",
       "axes": {
         "interaction.hover": [
-          "active"
-        ],
-        "interaction.active": [
           "active"
         ]
       },
@@ -1053,23 +1112,21 @@
         "i-display-inline-flex-qshf85",
         "i-align-items-center-bz6k07",
         "i-justify-content-center-elo7wb",
-        "i-gap-0-5rem-tbigc9",
+        "i-gap-0rem-saq27w",
         "i-margin-0rem-dg8vks",
         "i-border-style-none-50uuz6",
         "i-border-radius-9999px-fbi6uv",
-        "i-padding-block-11px-hbqx03",
-        "i-padding-inline-1rem-0gdjp0",
+        "i-padding-block-0rem-sritbt",
+        "i-padding-inline-0rem-hqcamf",
         "i-font-weight-600-n87f7s",
         "i-line-height-1-asp1mt",
         "i-background-color-var-craft-ai-accent-2avsym",
         "i-color-var-craft-ai-on-accent-3b7kqr",
         "i-box-shadow-0-8px-24px-var-craft-ai-launcher-shadow-hgjclx",
-        "i-cursor-pointer-jnxwfd",
         "i-transition-property-background-color-scale-ppii17",
         "i-transition-duration-120ms-nxkijn",
         "i-transition-timing-function-ease-rtn4sz",
-        "i-interaction-hover-active-background-color-var-craft-ai-a-sg7s29",
-        "i-interaction-active-active-scale-0-97-d8soru"
+        "i-interaction-hover-active-background-color-var-craft-ai-a-sg7s29"
       ],
       "unproven": [],
       "requires": [],
@@ -1132,10 +1189,14 @@
     },
     {
       "key": "craftAiTheme-root",
-      "className": "i-craft-ai-bg-ffffff-y4fwxk i-craft-ai-surface-f9fafb-11gg76 i-craft-ai-surface-muted-f3f4f6-4zs7ej i-craft-ai-surface-accent-eff6ff-gy4vnk i-craft-ai-control-bg-ffffff-oqsisk i-craft-ai-success-bg-ecfdf5-70203n i-craft-ai-warning-bg-fffbeb-i1rx2w i-craft-ai-text-111827-hq02lo i-craft-ai-text-muted-6b7280-2kguk9 i-craft-ai-accent-text-1d4ed8-o4mndj i-craft-ai-on-accent-ffffff-p7wyy9 i-craft-ai-success-text-065f46-5bxtof i-craft-ai-success-047857-93qgcz i-craft-ai-warning-b45309-dhhvvc i-craft-ai-danger-b91c1c-n47gvf i-craft-ai-phase-emitted-4338ca-6uioz7 i-craft-ai-border-d1d5db-le7gnp i-craft-ai-border-subtle-e5e7eb-iir9xc i-craft-ai-success-border-a7f3d0-yynxps i-craft-ai-warning-border-fde68a-7mzy3g i-craft-ai-accent-2563eb-y62rss i-craft-ai-accent-hover-1d4ed8-y2a4u4 i-craft-ai-focus-3b82f6-yque8q i-craft-ai-accent-soft-rgba-29-78-216-0-15-jztgcr i-craft-ai-danger-fill-b91c1c-fsfvg1 i-craft-ai-success-fill-047857-dvmhot i-craft-ai-shadow-rgba-15-23-42-0-25-cl7ahj i-craft-ai-overlay-backdrop-rgba-15-23-42-0-5-x6rahu i-craft-ai-launcher-shadow-rgba-37-99-235-0-35-kva73a i-scheme-dark-craft-ai-bg-1f2937-6tjeud i-scheme-dark-craft-ai-surface-111827-x9t3f1 i-scheme-dark-craft-ai-surface-muted-374151-xibnv6 i-scheme-dark-craft-ai-surface-accent-1e3a8a-jes97r i-scheme-dark-craft-ai-control-bg-111827-kpv731 i-scheme-dark-craft-ai-success-bg-064e3b-a2nsh7 i-scheme-dark-craft-ai-warning-bg-78350f-h8sm1z i-scheme-dark-craft-ai-text-f9fafb-2gina1 i-scheme-dark-craft-ai-text-muted-d1d5db-hx5c2l i-scheme-dark-craft-ai-accent-text-bfdbfe-oc5q9n i-scheme-dark-craft-ai-on-accent-ffffff-v966oe i-scheme-dark-craft-ai-success-text-a7f3d0-r2cx2q i-scheme-dark-craft-ai-success-6ee7b7-pzmp6r i-scheme-dark-craft-ai-warning-fbbf24-xucd92 i-scheme-dark-craft-ai-danger-fca5a5-lsdhos i-scheme-dark-craft-ai-phase-emitted-a5b4fc-tvfgdr i-scheme-dark-craft-ai-border-6b7280-ugdvvt i-scheme-dark-craft-ai-border-subtle-4b5563-btumep i-scheme-dark-craft-ai-success-border-047857-5qvco9 i-scheme-dark-craft-ai-warning-border-b45309-pi3pcg i-scheme-dark-craft-ai-accent-2563eb-6fysj1 i-scheme-dark-craft-ai-accent-hover-1d4ed8-ln5anx i-scheme-dark-craft-ai-focus-93c5fd-l59kuq i-scheme-dark-craft-ai-accent-soft-rgba-191-219-254-0-2-7ys2vv i-scheme-dark-craft-ai-danger-fill-fca5a5-7djonc i-scheme-dark-craft-ai-success-fill-6ee7b7-5mokmf i-scheme-dark-craft-ai-shadow-rgba-0-0-0-0-45-94rkw5 i-scheme-dark-craft-ai-overlay-backdrop-rgba-2-6-23-0-7-8m5oql i-scheme-dark-craft-ai-launcher-shadow-rgba-37-99-235-0-35-5dvxfd i-craft-focusRing-var-craft-ai-focus-nb5vjp",
+      "className": "i-craft-ai-bg-ffffff-y4fwxk i-craft-ai-surface-f9fafb-11gg76 i-craft-ai-surface-muted-f3f4f6-4zs7ej i-craft-ai-surface-accent-eff6ff-gy4vnk i-craft-ai-control-bg-ffffff-oqsisk i-craft-ai-success-bg-ecfdf5-70203n i-craft-ai-warning-bg-fffbeb-i1rx2w i-craft-ai-text-111827-hq02lo i-craft-ai-text-muted-6b7280-2kguk9 i-craft-ai-accent-text-1d4ed8-o4mndj i-craft-ai-on-accent-ffffff-p7wyy9 i-craft-ai-danger-on-fill-ffffff-96wzho i-craft-ai-success-on-fill-ffffff-iejr66 i-craft-ai-success-text-065f46-5bxtof i-craft-ai-success-047857-93qgcz i-craft-ai-warning-b45309-dhhvvc i-craft-ai-danger-b91c1c-n47gvf i-craft-ai-phase-emitted-4338ca-6uioz7 i-craft-ai-border-d1d5db-le7gnp i-craft-ai-border-subtle-e5e7eb-iir9xc i-craft-ai-success-border-a7f3d0-yynxps i-craft-ai-warning-border-fde68a-7mzy3g i-craft-ai-accent-2563eb-y62rss i-craft-ai-accent-hover-1d4ed8-y2a4u4 i-craft-ai-focus-3b82f6-yque8q i-craft-ai-accent-soft-rgba-29-78-216-0-15-jztgcr i-craft-ai-danger-fill-b91c1c-fsfvg1 i-craft-ai-success-fill-047857-dvmhot i-craft-ai-shadow-rgba-15-23-42-0-25-cl7ahj i-craft-ai-overlay-backdrop-rgba-15-23-42-0-5-x6rahu i-craft-ai-launcher-shadow-rgba-37-99-235-0-35-kva73a i-scheme-dark-craft-ai-bg-1f2937-6tjeud i-scheme-dark-craft-ai-surface-111827-x9t3f1 i-scheme-dark-craft-ai-surface-muted-374151-xibnv6 i-scheme-dark-craft-ai-surface-accent-1e3a8a-jes97r i-scheme-dark-craft-ai-control-bg-111827-kpv731 i-scheme-dark-craft-ai-success-bg-064e3b-a2nsh7 i-scheme-dark-craft-ai-warning-bg-78350f-h8sm1z i-scheme-dark-craft-ai-text-f9fafb-2gina1 i-scheme-dark-craft-ai-text-muted-d1d5db-hx5c2l i-scheme-dark-craft-ai-accent-text-bfdbfe-oc5q9n i-scheme-dark-craft-ai-on-accent-ffffff-v966oe i-scheme-dark-craft-ai-danger-on-fill-111827-lz7erp i-scheme-dark-craft-ai-success-on-fill-064e3b-4jwb4d i-scheme-dark-craft-ai-success-text-a7f3d0-r2cx2q i-scheme-dark-craft-ai-success-6ee7b7-pzmp6r i-scheme-dark-craft-ai-warning-fbbf24-xucd92 i-scheme-dark-craft-ai-danger-fca5a5-lsdhos i-scheme-dark-craft-ai-phase-emitted-a5b4fc-tvfgdr i-scheme-dark-craft-ai-border-6b7280-ugdvvt i-scheme-dark-craft-ai-border-subtle-4b5563-btumep i-scheme-dark-craft-ai-success-border-047857-5qvco9 i-scheme-dark-craft-ai-warning-border-b45309-pi3pcg i-scheme-dark-craft-ai-accent-2563eb-6fysj1 i-scheme-dark-craft-ai-accent-hover-1d4ed8-ln5anx i-scheme-dark-craft-ai-focus-93c5fd-l59kuq i-scheme-dark-craft-ai-accent-soft-rgba-191-219-254-0-2-7ys2vv i-scheme-dark-craft-ai-danger-fill-fca5a5-7djonc i-scheme-dark-craft-ai-success-fill-6ee7b7-5mokmf i-scheme-dark-craft-ai-shadow-rgba-0-0-0-0-45-94rkw5 i-scheme-dark-craft-ai-overlay-backdrop-rgba-2-6-23-0-7-8m5oql i-scheme-dark-craft-ai-launcher-shadow-rgba-37-99-235-0-35-5dvxfd i-craftAiScheme-light-craft-ai-bg-ffffff-alglwo i-craftAiScheme-light-craft-ai-surface-f9fafb-cfjvde i-craftAiScheme-light-craft-ai-surface-muted-f3f4f6-6si823 i-craftAiScheme-light-craft-ai-surface-accent-eff6ff-xeoyog i-craftAiScheme-light-craft-ai-control-bg-ffffff-h2pclw i-craftAiScheme-light-craft-ai-success-bg-ecfdf5-wr9bgz i-craftAiScheme-light-craft-ai-warning-bg-fffbeb-54a8mg i-craftAiScheme-light-craft-ai-text-111827-xvctdo i-craftAiScheme-light-craft-ai-text-muted-6b7280-4jmsx5 i-craftAiScheme-light-craft-ai-accent-text-1d4ed8-fm1u4n i-craftAiScheme-light-craft-ai-on-accent-ffffff-8c0wf5 i-craftAiScheme-light-craft-ai-danger-on-fill-ffffff-pu0ews i-craftAiScheme-light-craft-ai-success-on-fill-ffffff-dtr90e i-craftAiScheme-light-craft-ai-success-text-065f46-5luzqn i-craftAiScheme-light-craft-ai-success-047857-mza6cj i-craftAiScheme-light-craft-ai-warning-b45309-6y05qg i-craftAiScheme-light-craft-ai-danger-b91c1c-fn78gr i-craftAiScheme-light-craft-ai-phase-emitted-4338ca-b7jnyb i-craftAiScheme-light-craft-ai-border-d1d5db-s7snk5 i-craftAiScheme-light-craft-ai-border-subtle-e5e7eb-il04j4 i-craftAiScheme-light-craft-ai-success-border-a7f3d0-xdi7nk i-craftAiScheme-light-craft-ai-warning-border-fde68a-ctahho i-craftAiScheme-light-craft-ai-accent-2563eb-1j8f0s i-craftAiScheme-light-craft-ai-accent-hover-1d4ed8-5r8up8 i-craftAiScheme-light-craft-ai-focus-3b82f6-41croq i-craftAiScheme-light-craft-ai-accent-soft-rgba-29-78-216--5flp5n i-craftAiScheme-light-craft-ai-danger-fill-b91c1c-1d04w1 i-craftAiScheme-light-craft-ai-success-fill-047857-lz660t i-craftAiScheme-light-craft-ai-shadow-rgba-15-23-42-0-25-cbhgo7 i-craftAiScheme-light-craft-ai-overlay-backdrop-rgba-15-23-a86xle i-craftAiScheme-light-craft-ai-launcher-shadow-rgba-37-99--hq5st2 i-craftAiScheme-dark-craft-ai-bg-1f2937-3c4vjs i-craftAiScheme-dark-craft-ai-surface-111827-4kwcgy i-craftAiScheme-dark-craft-ai-surface-muted-374151-dvsfd1 i-craftAiScheme-dark-craft-ai-surface-accent-1e3a8a-4ej1y6 i-craftAiScheme-dark-craft-ai-control-bg-111827-x8nte4 i-craftAiScheme-dark-craft-ai-success-bg-064e3b-m4ipju i-craftAiScheme-dark-craft-ai-warning-bg-78350f-m02nbm i-craftAiScheme-dark-craft-ai-text-f9fafb-997ev8 i-craftAiScheme-dark-craft-ai-text-muted-d1d5db-855cgg i-craftAiScheme-dark-craft-ai-accent-text-bfdbfe-l3xrt0 i-craftAiScheme-dark-craft-ai-on-accent-ffffff-q8ilfh i-craftAiScheme-dark-craft-ai-danger-on-fill-111827-xxbeic i-craftAiScheme-dark-craft-ai-success-on-fill-064e3b-hchloy i-craftAiScheme-dark-craft-ai-success-text-a7f3d0-au0ghj i-craftAiScheme-dark-craft-ai-success-6ee7b7-ti8n9s i-craftAiScheme-dark-craft-ai-warning-fbbf24-orloy1 i-craftAiScheme-dark-craft-ai-danger-fca5a5-eztuwx i-craftAiScheme-dark-craft-ai-phase-emitted-a5b4fc-nypas0 i-craftAiScheme-dark-craft-ai-border-6b7280-islri0 i-craftAiScheme-dark-craft-ai-border-subtle-4b5563-ig9kk6 i-craftAiScheme-dark-craft-ai-success-border-047857-batsf8 i-craftAiScheme-dark-craft-ai-warning-border-b45309-hfuddh i-craftAiScheme-dark-craft-ai-accent-2563eb-ocaslc i-craftAiScheme-dark-craft-ai-accent-hover-1d4ed8-cbfreg i-craftAiScheme-dark-craft-ai-focus-93c5fd-we9m11 i-craftAiScheme-dark-craft-ai-accent-soft-rgba-191-219-254-yushw6 i-craftAiScheme-dark-craft-ai-danger-fill-fca5a5-jgwtv7 i-craftAiScheme-dark-craft-ai-success-fill-6ee7b7-tmmrnu i-craftAiScheme-dark-craft-ai-shadow-rgba-0-0-0-0-45-43ogdo i-craftAiScheme-dark-craft-ai-overlay-backdrop-rgba-2-6-23-bn8upw i-craftAiScheme-dark-craft-ai-launcher-shadow-rgba-37-99-2-lfeqte i-craft-focusRing-var-craft-ai-focus-nb5vjp",
       "axes": {
         "scheme": [
           "dark"
+        ],
+        "craftAiScheme": [
+          "dark",
+          "light"
         ]
       },
       "atoms": [
@@ -1150,6 +1211,8 @@
         "i-craft-ai-text-muted-6b7280-2kguk9",
         "i-craft-ai-accent-text-1d4ed8-o4mndj",
         "i-craft-ai-on-accent-ffffff-p7wyy9",
+        "i-craft-ai-danger-on-fill-ffffff-96wzho",
+        "i-craft-ai-success-on-fill-ffffff-iejr66",
         "i-craft-ai-success-text-065f46-5bxtof",
         "i-craft-ai-success-047857-93qgcz",
         "i-craft-ai-warning-b45309-dhhvvc",
@@ -1179,6 +1242,8 @@
         "i-scheme-dark-craft-ai-text-muted-d1d5db-hx5c2l",
         "i-scheme-dark-craft-ai-accent-text-bfdbfe-oc5q9n",
         "i-scheme-dark-craft-ai-on-accent-ffffff-v966oe",
+        "i-scheme-dark-craft-ai-danger-on-fill-111827-lz7erp",
+        "i-scheme-dark-craft-ai-success-on-fill-064e3b-4jwb4d",
         "i-scheme-dark-craft-ai-success-text-a7f3d0-r2cx2q",
         "i-scheme-dark-craft-ai-success-6ee7b7-pzmp6r",
         "i-scheme-dark-craft-ai-warning-fbbf24-xucd92",
@@ -1197,6 +1262,68 @@
         "i-scheme-dark-craft-ai-shadow-rgba-0-0-0-0-45-94rkw5",
         "i-scheme-dark-craft-ai-overlay-backdrop-rgba-2-6-23-0-7-8m5oql",
         "i-scheme-dark-craft-ai-launcher-shadow-rgba-37-99-235-0-35-5dvxfd",
+        "i-craftAiScheme-light-craft-ai-bg-ffffff-alglwo",
+        "i-craftAiScheme-light-craft-ai-surface-f9fafb-cfjvde",
+        "i-craftAiScheme-light-craft-ai-surface-muted-f3f4f6-6si823",
+        "i-craftAiScheme-light-craft-ai-surface-accent-eff6ff-xeoyog",
+        "i-craftAiScheme-light-craft-ai-control-bg-ffffff-h2pclw",
+        "i-craftAiScheme-light-craft-ai-success-bg-ecfdf5-wr9bgz",
+        "i-craftAiScheme-light-craft-ai-warning-bg-fffbeb-54a8mg",
+        "i-craftAiScheme-light-craft-ai-text-111827-xvctdo",
+        "i-craftAiScheme-light-craft-ai-text-muted-6b7280-4jmsx5",
+        "i-craftAiScheme-light-craft-ai-accent-text-1d4ed8-fm1u4n",
+        "i-craftAiScheme-light-craft-ai-on-accent-ffffff-8c0wf5",
+        "i-craftAiScheme-light-craft-ai-danger-on-fill-ffffff-pu0ews",
+        "i-craftAiScheme-light-craft-ai-success-on-fill-ffffff-dtr90e",
+        "i-craftAiScheme-light-craft-ai-success-text-065f46-5luzqn",
+        "i-craftAiScheme-light-craft-ai-success-047857-mza6cj",
+        "i-craftAiScheme-light-craft-ai-warning-b45309-6y05qg",
+        "i-craftAiScheme-light-craft-ai-danger-b91c1c-fn78gr",
+        "i-craftAiScheme-light-craft-ai-phase-emitted-4338ca-b7jnyb",
+        "i-craftAiScheme-light-craft-ai-border-d1d5db-s7snk5",
+        "i-craftAiScheme-light-craft-ai-border-subtle-e5e7eb-il04j4",
+        "i-craftAiScheme-light-craft-ai-success-border-a7f3d0-xdi7nk",
+        "i-craftAiScheme-light-craft-ai-warning-border-fde68a-ctahho",
+        "i-craftAiScheme-light-craft-ai-accent-2563eb-1j8f0s",
+        "i-craftAiScheme-light-craft-ai-accent-hover-1d4ed8-5r8up8",
+        "i-craftAiScheme-light-craft-ai-focus-3b82f6-41croq",
+        "i-craftAiScheme-light-craft-ai-accent-soft-rgba-29-78-216--5flp5n",
+        "i-craftAiScheme-light-craft-ai-danger-fill-b91c1c-1d04w1",
+        "i-craftAiScheme-light-craft-ai-success-fill-047857-lz660t",
+        "i-craftAiScheme-light-craft-ai-shadow-rgba-15-23-42-0-25-cbhgo7",
+        "i-craftAiScheme-light-craft-ai-overlay-backdrop-rgba-15-23-a86xle",
+        "i-craftAiScheme-light-craft-ai-launcher-shadow-rgba-37-99--hq5st2",
+        "i-craftAiScheme-dark-craft-ai-bg-1f2937-3c4vjs",
+        "i-craftAiScheme-dark-craft-ai-surface-111827-4kwcgy",
+        "i-craftAiScheme-dark-craft-ai-surface-muted-374151-dvsfd1",
+        "i-craftAiScheme-dark-craft-ai-surface-accent-1e3a8a-4ej1y6",
+        "i-craftAiScheme-dark-craft-ai-control-bg-111827-x8nte4",
+        "i-craftAiScheme-dark-craft-ai-success-bg-064e3b-m4ipju",
+        "i-craftAiScheme-dark-craft-ai-warning-bg-78350f-m02nbm",
+        "i-craftAiScheme-dark-craft-ai-text-f9fafb-997ev8",
+        "i-craftAiScheme-dark-craft-ai-text-muted-d1d5db-855cgg",
+        "i-craftAiScheme-dark-craft-ai-accent-text-bfdbfe-l3xrt0",
+        "i-craftAiScheme-dark-craft-ai-on-accent-ffffff-q8ilfh",
+        "i-craftAiScheme-dark-craft-ai-danger-on-fill-111827-xxbeic",
+        "i-craftAiScheme-dark-craft-ai-success-on-fill-064e3b-hchloy",
+        "i-craftAiScheme-dark-craft-ai-success-text-a7f3d0-au0ghj",
+        "i-craftAiScheme-dark-craft-ai-success-6ee7b7-ti8n9s",
+        "i-craftAiScheme-dark-craft-ai-warning-fbbf24-orloy1",
+        "i-craftAiScheme-dark-craft-ai-danger-fca5a5-eztuwx",
+        "i-craftAiScheme-dark-craft-ai-phase-emitted-a5b4fc-nypas0",
+        "i-craftAiScheme-dark-craft-ai-border-6b7280-islri0",
+        "i-craftAiScheme-dark-craft-ai-border-subtle-4b5563-ig9kk6",
+        "i-craftAiScheme-dark-craft-ai-success-border-047857-batsf8",
+        "i-craftAiScheme-dark-craft-ai-warning-border-b45309-hfuddh",
+        "i-craftAiScheme-dark-craft-ai-accent-2563eb-ocaslc",
+        "i-craftAiScheme-dark-craft-ai-accent-hover-1d4ed8-cbfreg",
+        "i-craftAiScheme-dark-craft-ai-focus-93c5fd-we9m11",
+        "i-craftAiScheme-dark-craft-ai-accent-soft-rgba-191-219-254-yushw6",
+        "i-craftAiScheme-dark-craft-ai-danger-fill-fca5a5-jgwtv7",
+        "i-craftAiScheme-dark-craft-ai-success-fill-6ee7b7-tmmrnu",
+        "i-craftAiScheme-dark-craft-ai-shadow-rgba-0-0-0-0-45-43ogdo",
+        "i-craftAiScheme-dark-craft-ai-overlay-backdrop-rgba-2-6-23-bn8upw",
+        "i-craftAiScheme-dark-craft-ai-launcher-shadow-rgba-37-99-2-lfeqte",
         "i-craft-focusRing-var-craft-ai-focus-nb5vjp"
       ],
       "unproven": [],
@@ -7907,6 +8034,23 @@
       }
     },
     {
+      "className": "i-craft-ai-danger-on-fill-ffffff-96wzho",
+      "property": "--craft-ai-danger-on-fill",
+      "value": "#ffffff",
+      "conditions": [],
+      "unproven": "",
+      "selectorConditions": 0,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "dangerOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "light"
+      }
+    },
+    {
       "className": "i-craft-ai-focus-3b82f6-yque8q",
       "property": "--craft-ai-focus",
       "value": "#3b82f6",
@@ -8073,6 +8217,23 @@
         "role": "accent",
         "light": "#047857",
         "dark": "#6ee7b7",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craft-ai-success-on-fill-ffffff-iejr66",
+      "property": "--craft-ai-success-on-fill",
+      "value": "#ffffff",
+      "conditions": [],
+      "unproven": "",
+      "selectorConditions": 0,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#064e3b",
         "side": "light"
       }
     },
@@ -8307,9 +8468,9 @@
       "selectorConditions": 1
     },
     {
-      "className": "i-craftAiButton-recording-color-var-craft-ai-on-accent-ute5ft",
+      "className": "i-craftAiButton-recording-color-var-craft-ai-danger-on-fil-pjmwhe",
       "property": "color",
-      "value": "var(--craft-ai-on-accent)",
+      "value": "var(--craft-ai-danger-on-fill)",
       "conditions": [
         "craftAiButton:recording"
       ],
@@ -8317,9 +8478,30 @@
       "selectorConditions": 1
     },
     {
+      "className": "i-craftAiButton-recording-interaction-hover-active-backgro-1ds1ud",
+      "property": "background-color",
+      "value": "var(--craft-ai-danger-fill)",
+      "conditions": [
+        "craftAiButton:recording",
+        "interaction.hover:active"
+      ],
+      "unproven": "",
+      "selectorConditions": 2
+    },
+    {
       "className": "i-craftAiCopy-done-background-color-var-craft-ai-success-f-mj6tr7",
       "property": "background-color",
       "value": "var(--craft-ai-success-fill)",
+      "conditions": [
+        "craftAiCopy:done"
+      ],
+      "unproven": "",
+      "selectorConditions": 1
+    },
+    {
+      "className": "i-craftAiCopy-done-color-var-craft-ai-success-on-fill-f1tlry",
+      "property": "color",
+      "value": "var(--craft-ai-success-on-fill)",
       "conditions": [
         "craftAiCopy:done"
       ],
@@ -8365,6 +8547,1184 @@
       ],
       "unproven": "",
       "selectorConditions": 1
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-accent-2563eb-ocaslc",
+      "property": "--craft-ai-accent",
+      "value": "#2563eb",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "primary",
+        "role": "accent",
+        "light": "#2563eb",
+        "dark": "#2563eb",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-accent-hover-1d4ed8-cbfreg",
+      "property": "--craft-ai-accent-hover",
+      "value": "#1d4ed8",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "primaryHover",
+        "role": "accent",
+        "light": "#1d4ed8",
+        "dark": "#1d4ed8",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-accent-soft-rgba-191-219-254-yushw6",
+      "property": "--craft-ai-accent-soft",
+      "value": "rgba(191, 219, 254, 0.2)",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "soft",
+        "role": "accent",
+        "light": "rgba(29, 78, 216, 0.15)",
+        "dark": "rgba(191, 219, 254, 0.2)",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-accent-text-bfdbfe-l3xrt0",
+      "property": "--craft-ai-accent-text",
+      "value": "#bfdbfe",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "accent",
+        "role": "text",
+        "light": "#1d4ed8",
+        "dark": "#bfdbfe",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-bg-1f2937-3c4vjs",
+      "property": "--craft-ai-bg",
+      "value": "#1f2937",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "page",
+        "role": "surface",
+        "light": "#ffffff",
+        "dark": "#1f2937",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-border-6b7280-islri0",
+      "property": "--craft-ai-border",
+      "value": "#6b7280",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "strong",
+        "role": "border",
+        "light": "#d1d5db",
+        "dark": "#6b7280",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-border-subtle-4b5563-ig9kk6",
+      "property": "--craft-ai-border-subtle",
+      "value": "#4b5563",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "subtle",
+        "role": "border",
+        "light": "#e5e7eb",
+        "dark": "#4b5563",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-control-bg-111827-x8nte4",
+      "property": "--craft-ai-control-bg",
+      "value": "#111827",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "control",
+        "role": "surface",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-danger-fca5a5-eztuwx",
+      "property": "--craft-ai-danger",
+      "value": "#fca5a5",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "danger",
+        "role": "text",
+        "light": "#b91c1c",
+        "dark": "#fca5a5",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-danger-fill-fca5a5-jgwtv7",
+      "property": "--craft-ai-danger-fill",
+      "value": "#fca5a5",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "danger",
+        "role": "accent",
+        "light": "#b91c1c",
+        "dark": "#fca5a5",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-danger-on-fill-111827-xxbeic",
+      "property": "--craft-ai-danger-on-fill",
+      "value": "#111827",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "dangerOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-focus-93c5fd-we9m11",
+      "property": "--craft-ai-focus",
+      "value": "#93c5fd",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "focus",
+        "role": "accent",
+        "light": "#3b82f6",
+        "dark": "#93c5fd",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-launcher-shadow-rgba-37-99-2-lfeqte",
+      "property": "--craft-ai-launcher-shadow",
+      "value": "rgba(37, 99, 235, 0.35)",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "effect",
+        "token": "launcherShadow",
+        "role": "none",
+        "light": "rgba(37, 99, 235, 0.35)",
+        "dark": "rgba(37, 99, 235, 0.35)",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-on-accent-ffffff-q8ilfh",
+      "property": "--craft-ai-on-accent",
+      "value": "#ffffff",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "onAccent",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#ffffff",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-overlay-backdrop-rgba-2-6-23-bn8upw",
+      "property": "--craft-ai-overlay-backdrop",
+      "value": "rgba(2, 6, 23, 0.7)",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "effect",
+        "token": "backdrop",
+        "role": "none",
+        "light": "rgba(15, 23, 42, 0.5)",
+        "dark": "rgba(2, 6, 23, 0.7)",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-phase-emitted-a5b4fc-nypas0",
+      "property": "--craft-ai-phase-emitted",
+      "value": "#a5b4fc",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "emitted",
+        "role": "text",
+        "light": "#4338ca",
+        "dark": "#a5b4fc",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-shadow-rgba-0-0-0-0-45-43ogdo",
+      "property": "--craft-ai-shadow",
+      "value": "rgba(0, 0, 0, 0.45)",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "effect",
+        "token": "shadow",
+        "role": "none",
+        "light": "rgba(15, 23, 42, 0.25)",
+        "dark": "rgba(0, 0, 0, 0.45)",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-success-6ee7b7-ti8n9s",
+      "property": "--craft-ai-success",
+      "value": "#6ee7b7",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "success",
+        "role": "text",
+        "light": "#047857",
+        "dark": "#6ee7b7",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-success-bg-064e3b-m4ipju",
+      "property": "--craft-ai-success-bg",
+      "value": "#064e3b",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "success",
+        "role": "surface",
+        "light": "#ecfdf5",
+        "dark": "#064e3b",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-success-border-047857-batsf8",
+      "property": "--craft-ai-success-border",
+      "value": "#047857",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "success",
+        "role": "border",
+        "light": "#a7f3d0",
+        "dark": "#047857",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-success-fill-6ee7b7-tmmrnu",
+      "property": "--craft-ai-success-fill",
+      "value": "#6ee7b7",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "success",
+        "role": "accent",
+        "light": "#047857",
+        "dark": "#6ee7b7",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-success-on-fill-064e3b-hchloy",
+      "property": "--craft-ai-success-on-fill",
+      "value": "#064e3b",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#064e3b",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-success-text-a7f3d0-au0ghj",
+      "property": "--craft-ai-success-text",
+      "value": "#a7f3d0",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successStrong",
+        "role": "text",
+        "light": "#065f46",
+        "dark": "#a7f3d0",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-surface-111827-4kwcgy",
+      "property": "--craft-ai-surface",
+      "value": "#111827",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "raised",
+        "role": "surface",
+        "light": "#f9fafb",
+        "dark": "#111827",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-surface-accent-1e3a8a-4ej1y6",
+      "property": "--craft-ai-surface-accent",
+      "value": "#1e3a8a",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "accent",
+        "role": "surface",
+        "light": "#eff6ff",
+        "dark": "#1e3a8a",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-surface-muted-374151-dvsfd1",
+      "property": "--craft-ai-surface-muted",
+      "value": "#374151",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "muted",
+        "role": "surface",
+        "light": "#f3f4f6",
+        "dark": "#374151",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-text-f9fafb-997ev8",
+      "property": "--craft-ai-text",
+      "value": "#f9fafb",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "strong",
+        "role": "text",
+        "light": "#111827",
+        "dark": "#f9fafb",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-text-muted-d1d5db-855cgg",
+      "property": "--craft-ai-text-muted",
+      "value": "#d1d5db",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "muted",
+        "role": "text",
+        "light": "#6b7280",
+        "dark": "#d1d5db",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-warning-bg-78350f-m02nbm",
+      "property": "--craft-ai-warning-bg",
+      "value": "#78350f",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "warning",
+        "role": "surface",
+        "light": "#fffbeb",
+        "dark": "#78350f",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-warning-border-b45309-hfuddh",
+      "property": "--craft-ai-warning-border",
+      "value": "#b45309",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "warning",
+        "role": "border",
+        "light": "#fde68a",
+        "dark": "#b45309",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-dark-craft-ai-warning-fbbf24-orloy1",
+      "property": "--craft-ai-warning",
+      "value": "#fbbf24",
+      "conditions": [
+        "craftAiScheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "warning",
+        "role": "text",
+        "light": "#b45309",
+        "dark": "#fbbf24",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-accent-2563eb-1j8f0s",
+      "property": "--craft-ai-accent",
+      "value": "#2563eb",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "primary",
+        "role": "accent",
+        "light": "#2563eb",
+        "dark": "#2563eb",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-accent-hover-1d4ed8-5r8up8",
+      "property": "--craft-ai-accent-hover",
+      "value": "#1d4ed8",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "primaryHover",
+        "role": "accent",
+        "light": "#1d4ed8",
+        "dark": "#1d4ed8",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-accent-soft-rgba-29-78-216--5flp5n",
+      "property": "--craft-ai-accent-soft",
+      "value": "rgba(29, 78, 216, 0.15)",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "soft",
+        "role": "accent",
+        "light": "rgba(29, 78, 216, 0.15)",
+        "dark": "rgba(191, 219, 254, 0.2)",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-accent-text-1d4ed8-fm1u4n",
+      "property": "--craft-ai-accent-text",
+      "value": "#1d4ed8",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "accent",
+        "role": "text",
+        "light": "#1d4ed8",
+        "dark": "#bfdbfe",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-bg-ffffff-alglwo",
+      "property": "--craft-ai-bg",
+      "value": "#ffffff",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "page",
+        "role": "surface",
+        "light": "#ffffff",
+        "dark": "#1f2937",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-border-d1d5db-s7snk5",
+      "property": "--craft-ai-border",
+      "value": "#d1d5db",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "strong",
+        "role": "border",
+        "light": "#d1d5db",
+        "dark": "#6b7280",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-border-subtle-e5e7eb-il04j4",
+      "property": "--craft-ai-border-subtle",
+      "value": "#e5e7eb",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "subtle",
+        "role": "border",
+        "light": "#e5e7eb",
+        "dark": "#4b5563",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-control-bg-ffffff-h2pclw",
+      "property": "--craft-ai-control-bg",
+      "value": "#ffffff",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "control",
+        "role": "surface",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-danger-b91c1c-fn78gr",
+      "property": "--craft-ai-danger",
+      "value": "#b91c1c",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "danger",
+        "role": "text",
+        "light": "#b91c1c",
+        "dark": "#fca5a5",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-danger-fill-b91c1c-1d04w1",
+      "property": "--craft-ai-danger-fill",
+      "value": "#b91c1c",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "danger",
+        "role": "accent",
+        "light": "#b91c1c",
+        "dark": "#fca5a5",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-danger-on-fill-ffffff-pu0ews",
+      "property": "--craft-ai-danger-on-fill",
+      "value": "#ffffff",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "dangerOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-focus-3b82f6-41croq",
+      "property": "--craft-ai-focus",
+      "value": "#3b82f6",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "focus",
+        "role": "accent",
+        "light": "#3b82f6",
+        "dark": "#93c5fd",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-launcher-shadow-rgba-37-99--hq5st2",
+      "property": "--craft-ai-launcher-shadow",
+      "value": "rgba(37, 99, 235, 0.35)",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "effect",
+        "token": "launcherShadow",
+        "role": "none",
+        "light": "rgba(37, 99, 235, 0.35)",
+        "dark": "rgba(37, 99, 235, 0.35)",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-on-accent-ffffff-8c0wf5",
+      "property": "--craft-ai-on-accent",
+      "value": "#ffffff",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "onAccent",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#ffffff",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-overlay-backdrop-rgba-15-23-a86xle",
+      "property": "--craft-ai-overlay-backdrop",
+      "value": "rgba(15, 23, 42, 0.5)",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "effect",
+        "token": "backdrop",
+        "role": "none",
+        "light": "rgba(15, 23, 42, 0.5)",
+        "dark": "rgba(2, 6, 23, 0.7)",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-phase-emitted-4338ca-b7jnyb",
+      "property": "--craft-ai-phase-emitted",
+      "value": "#4338ca",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "emitted",
+        "role": "text",
+        "light": "#4338ca",
+        "dark": "#a5b4fc",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-shadow-rgba-15-23-42-0-25-cbhgo7",
+      "property": "--craft-ai-shadow",
+      "value": "rgba(15, 23, 42, 0.25)",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "effect",
+        "token": "shadow",
+        "role": "none",
+        "light": "rgba(15, 23, 42, 0.25)",
+        "dark": "rgba(0, 0, 0, 0.45)",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-success-047857-mza6cj",
+      "property": "--craft-ai-success",
+      "value": "#047857",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "success",
+        "role": "text",
+        "light": "#047857",
+        "dark": "#6ee7b7",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-success-bg-ecfdf5-wr9bgz",
+      "property": "--craft-ai-success-bg",
+      "value": "#ecfdf5",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "success",
+        "role": "surface",
+        "light": "#ecfdf5",
+        "dark": "#064e3b",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-success-border-a7f3d0-xdi7nk",
+      "property": "--craft-ai-success-border",
+      "value": "#a7f3d0",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "success",
+        "role": "border",
+        "light": "#a7f3d0",
+        "dark": "#047857",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-success-fill-047857-lz660t",
+      "property": "--craft-ai-success-fill",
+      "value": "#047857",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "accent",
+        "token": "success",
+        "role": "accent",
+        "light": "#047857",
+        "dark": "#6ee7b7",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-success-on-fill-ffffff-dtr90e",
+      "property": "--craft-ai-success-on-fill",
+      "value": "#ffffff",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#064e3b",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-success-text-065f46-5luzqn",
+      "property": "--craft-ai-success-text",
+      "value": "#065f46",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successStrong",
+        "role": "text",
+        "light": "#065f46",
+        "dark": "#a7f3d0",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-surface-accent-eff6ff-xeoyog",
+      "property": "--craft-ai-surface-accent",
+      "value": "#eff6ff",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "accent",
+        "role": "surface",
+        "light": "#eff6ff",
+        "dark": "#1e3a8a",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-surface-f9fafb-cfjvde",
+      "property": "--craft-ai-surface",
+      "value": "#f9fafb",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "raised",
+        "role": "surface",
+        "light": "#f9fafb",
+        "dark": "#111827",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-surface-muted-f3f4f6-6si823",
+      "property": "--craft-ai-surface-muted",
+      "value": "#f3f4f6",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "muted",
+        "role": "surface",
+        "light": "#f3f4f6",
+        "dark": "#374151",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-text-111827-xvctdo",
+      "property": "--craft-ai-text",
+      "value": "#111827",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "strong",
+        "role": "text",
+        "light": "#111827",
+        "dark": "#f9fafb",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-text-muted-6b7280-4jmsx5",
+      "property": "--craft-ai-text-muted",
+      "value": "#6b7280",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "muted",
+        "role": "text",
+        "light": "#6b7280",
+        "dark": "#d1d5db",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-warning-b45309-6y05qg",
+      "property": "--craft-ai-warning",
+      "value": "#b45309",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "warning",
+        "role": "text",
+        "light": "#b45309",
+        "dark": "#fbbf24",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-warning-bg-fffbeb-54a8mg",
+      "property": "--craft-ai-warning-bg",
+      "value": "#fffbeb",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "surface",
+        "token": "warning",
+        "role": "surface",
+        "light": "#fffbeb",
+        "dark": "#78350f",
+        "side": "light"
+      }
+    },
+    {
+      "className": "i-craftAiScheme-light-craft-ai-warning-border-fde68a-ctahho",
+      "property": "--craft-ai-warning-border",
+      "value": "#fde68a",
+      "conditions": [
+        "craftAiScheme:light"
+      ],
+      "unproven": "",
+      "selectorConditions": 1,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "border",
+        "token": "warning",
+        "role": "border",
+        "light": "#fde68a",
+        "dark": "#b45309",
+        "side": "light"
+      }
     },
     {
       "className": "i-cursor-grab-fpvt3u",
@@ -8554,6 +9914,14 @@
       "className": "i-gap-0-75rem-dqcbog",
       "property": "gap",
       "value": "0.75rem",
+      "conditions": [],
+      "unproven": "",
+      "selectorConditions": 0
+    },
+    {
+      "className": "i-gap-0rem-saq27w",
+      "property": "gap",
+      "value": "0rem",
       "conditions": [],
       "unproven": "",
       "selectorConditions": 0
@@ -9035,6 +10403,14 @@
       "selectorConditions": 0
     },
     {
+      "className": "i-padding-block-8px-mme0r9",
+      "property": "padding-block",
+      "value": "8px",
+      "conditions": [],
+      "unproven": "",
+      "selectorConditions": 0
+    },
+    {
       "className": "i-padding-inline-0-25rem-d1sd94",
       "property": "padding-inline",
       "value": "0.25rem",
@@ -9054,6 +10430,14 @@
       "className": "i-padding-inline-0-75rem-hwq68x",
       "property": "padding-inline",
       "value": "0.75rem",
+      "conditions": [],
+      "unproven": "",
+      "selectorConditions": 0
+    },
+    {
+      "className": "i-padding-inline-0rem-hqcamf",
+      "property": "padding-inline",
+      "value": "0rem",
       "conditions": [],
       "unproven": "",
       "selectorConditions": 0
@@ -9371,6 +10755,25 @@
       }
     },
     {
+      "className": "i-scheme-dark-craft-ai-danger-on-fill-111827-lz7erp",
+      "property": "--craft-ai-danger-on-fill",
+      "value": "#111827",
+      "conditions": [
+        "scheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 0,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "dangerOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "dark"
+      }
+    },
+    {
       "className": "i-scheme-dark-craft-ai-focus-93c5fd-l59kuq",
       "property": "--craft-ai-focus",
       "value": "#93c5fd",
@@ -9557,6 +10960,25 @@
         "role": "accent",
         "light": "#047857",
         "dark": "#6ee7b7",
+        "side": "dark"
+      }
+    },
+    {
+      "className": "i-scheme-dark-craft-ai-success-on-fill-064e3b-4jwb4d",
+      "property": "--craft-ai-success-on-fill",
+      "value": "#064e3b",
+      "conditions": [
+        "scheme:dark"
+      ],
+      "unproven": "",
+      "selectorConditions": 0,
+      "provenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#064e3b",
         "side": "dark"
       }
     },
@@ -16157,6 +17579,22 @@
       }
     },
     {
+      "name": "--craft-ai-danger-on-fill",
+      "syntax": "<color>",
+      "inherits": true,
+      "initialValue": "#ffffff",
+      "role": "text",
+      "initialProvenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "dangerOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#111827",
+        "side": "light"
+      }
+    },
+    {
       "name": "--craft-ai-focus",
       "syntax": "<color>",
       "inherits": true,
@@ -16327,6 +17765,22 @@
         "role": "accent",
         "light": "#047857",
         "dark": "#6ee7b7",
+        "side": "light"
+      }
+    },
+    {
+      "name": "--craft-ai-success-on-fill",
+      "syntax": "<color>",
+      "inherits": true,
+      "initialValue": "#ffffff",
+      "role": "text",
+      "initialProvenance": {
+        "palette": "craftAi",
+        "group": "text",
+        "token": "successOnFill",
+        "role": "text",
+        "light": "#ffffff",
+        "dark": "#064e3b",
         "side": "light"
       }
     },

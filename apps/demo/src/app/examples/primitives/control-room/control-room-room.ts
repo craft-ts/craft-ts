@@ -85,7 +85,6 @@ const band = {
 
 export const Room = craftComponent(
   'Room',
-  {},
   (inputs: { readonly bay: Input<string> }) =>
     section({ class: controlRoom.room }, [
       heading({ class: example.subtitle }, inputs.bay),

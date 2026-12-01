@@ -1,6 +1,6 @@
 import {afterEach,describe,it,expect} from 'vitest';
 import {craftSignal,craftUse,AppSnapshotRegistry,CraftRenderIdentity,HOST_TAG_LIST,ɵinject,ɵInjector,ɵDestroyRef,ɵElementRef,ɵcaptureCraftReplayTarget,ɵresolveCraftReplayTarget} from '@craft-ts/core';
-import {craftComponent,div,span,pendingNode} from '../../index';
+import {craftComponent, withProviders,div,span,pendingNode} from '../../index';
 import {renderCraftComponent} from '../testing';
 import {independentFieldsFinePlan,type FinePlanPrototype} from '../../../../../apps/framework-benchmark/src/craft/fine-plan.prototype';
 let serial=0;
@@ -17,7 +17,7 @@ describe('explicit fine creation plan',()=>{
     const plan=independentFieldsFinePlan(cells,i=>{reads[i]++;return String(cells[i]());});
     const factory=plan.create;plan.create=r=>{creates++;return factory(r);};
     const Fields=marked('FineFields'+id,()=>{templates++;return div('fallback');},plan);
-    const Root=craftComponent('FineFieldsRoot'+id,{},()=>Fields());
+    const Root=craftComponent('FineFieldsRoot'+id,()=>Fields());
     const fixture=await renderCraftComponent(Root as never),nodes=[...fixture.element.querySelectorAll('[data-field]')],texts=nodes.map(n=>n.firstChild);
     expect(creates).toBe(1);expect(templates).toBe(0);reads.fill(0);
     fixture.injector.run(()=>cells[79].set(1));await fixture.flush();
@@ -37,7 +37,7 @@ describe('explicit fine creation plan',()=>{
       return input('value');
     },undefined,['value']);
     const Child=marked('FineOwned'+id,()=>span('fallback'),plan);
-    const Root=craftComponent('FineOwnedRoot'+id,{providers:[{provide:token,useValue:'parent'}]},()=>div({id:'fine-container'},Child({value:function*(){return value();}} as never)));
+    const Root=craftComponent('FineOwnedRoot'+id,()=>div({id:'fine-container'},Child({value:function*(){return value();}} as never))).pipe(withProviders([{provide:token,useValue:'parent'}]));
     const fixture=await renderCraftComponent(Root as never),element=fixture.element.querySelector('#fine-container > span')!;
     const target=ɵcaptureCraftReplayTarget(element)!;
     const registry=fixture.injector.run(()=>craftUse(AppSnapshotRegistry()));
@@ -55,7 +55,7 @@ describe('explicit fine creation plan',()=>{
     ]};
     const Child=marked('FineInputs'+id,()=>span('fallback'),plan);
     const stableB=function*(){return b();};
-    const Root=craftComponent('FineInputsRoot'+id,{},()=>{const x=input();return Child({a:function*(){return a()+x;},b:stableB} as never);});
+    const Root=craftComponent('FineInputsRoot'+id,()=>{const x=input();return Child({a:function*(){return a()+x;},b:stableB} as never);});
     const fixture=await renderCraftComponent(Root as never);reads.fill(0);
     fixture.injector.run(()=>input.set(1));await fixture.flush();expect(reads).toEqual([1,0]);expect(fixture.element.textContent).toBe('22');fixture.destroy();
   });
@@ -64,14 +64,14 @@ describe('explicit fine creation plan',()=>{
     const plan=singlePlan(()=>0,()=>creates++);
     const Local=marked('FineLocal'+id,()=>span(String(ɵinject(token))),plan,{providers:[{provide:token,useValue:'local'}]});
     const Pending=marked('FinePending'+id,()=>span('ordinary'),plan);
-    const Root=craftComponent('FineFallbackRoot'+id,{},()=>div([Local(),Pending().pipe(pendingNode({fallback:()=>span('waiting')}))]));
+    const Root=craftComponent('FineFallbackRoot'+id,()=>div([Local(),Pending().pipe(pendingNode({fallback:()=>span('waiting')}))]));
     const fixture=await renderCraftComponent(Root as never);expect(fixture.element.textContent).toBe('localordinary');expect(creates).toBe(0);fixture.destroy();
   });
   it('cleans other bindings and sibling owners when a destroy callback throws',async()=>{
     const id=serial++,value=craftSignal(0),failure=new Error('fine destroy'),calls:string[]=[];
     const Bad=marked('FineBad'+id,()=>span('fallback'),singlePlan(()=>value(),()=>ɵinject(ɵDestroyRef).onDestroy(()=>{calls.push('bad');throw failure;})));
     const Good=marked('FineGood'+id,()=>span('fallback'),singlePlan(()=>value(),()=>ɵinject(ɵDestroyRef).onDestroy(()=>calls.push('good'))));
-    const Root=craftComponent('FineCleanupRoot'+id,{},()=>div([Bad(),Good()]));
+    const Root=craftComponent('FineCleanupRoot'+id,()=>div([Bad(),Good()]));
     const fixture=await renderCraftComponent(Root as never),registry=fixture.injector.run(()=>craftUse(AppSnapshotRegistry()));
     expect(()=>fixture.destroy()).toThrow(failure);expect(calls).toEqual(['bad','good']);expect(registry.activeEffects()).toHaveLength(0);
     expect(fixture.element.isConnected).toBe(false);expect(()=>fixture.destroy()).not.toThrow();value.set(1);

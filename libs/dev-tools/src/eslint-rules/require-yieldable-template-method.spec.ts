@@ -28,7 +28,7 @@ describe('require-yieldable-template-method', () => {
       declare const store: { remove: { mutate: YieldableMethod } };
       declare function craftComponent(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         button({ click: () => store.remove.mutate(1) }, 'Remove'),
       );
     `);
@@ -50,7 +50,7 @@ describe('require-yieldable-template-method', () => {
       declare const remove: CraftMethod;
       declare function craftComponent(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         button({ click: () => remove(1) }, 'Remove'),
       );
     `);
@@ -69,7 +69,7 @@ describe('require-yieldable-template-method', () => {
       };
       declare function craftComponent(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         button({
           click: function* () {
             yield* store.remove.mutate(1);
@@ -89,7 +89,7 @@ describe('require-yieldable-template-method', () => {
         declare const store: { remove: { mutate: YieldableMethod } };
         declare function craftComponent(...args: unknown[]): unknown;
 
-        craftComponent('Demo', {}, () =>
+        craftComponent('Demo', () =>
           button({ click: () => store.remove.mutate(1) }, 'Remove'),
         );
       `,
@@ -109,7 +109,7 @@ describe('require-yieldable-template-method', () => {
         declare const store: { remove: { mutate: YieldableMethod } };
         declare function craftComponent(...args: unknown[]): unknown;
 
-        craftComponent('Demo', {}, function* () {
+        craftComponent('Demo', function* () {
           const remove = (id: number) => {
             store.remove.mutate(id);
           };
@@ -139,7 +139,7 @@ describe('require-yieldable-template-method', () => {
         };
         declare function craftComponent(...args: unknown[]): unknown;
 
-        craftComponent('Demo', {}, () =>
+        craftComponent('Demo', () =>
           button({
             disabled: function* () {
               return yield* store.users
@@ -165,7 +165,7 @@ describe('require-yieldable-template-method', () => {
         };
         declare function craftComponent(...args: unknown[]): unknown;
 
-        craftComponent('Demo', {}, () =>
+        craftComponent('Demo', () =>
           button({
             disabled: function* () {
               return store.users.selectOrCreate(1).isLoading();

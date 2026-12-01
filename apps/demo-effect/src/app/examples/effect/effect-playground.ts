@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   heading,
@@ -130,9 +131,6 @@ export const { EffectPlaygroundView, provideEffectPlaygroundView } =
 
 const EffectPlaygroundComponent = craftComponent(
   'EffectPlaygroundComponent',
-  {
-    providers: [provideEffectPlaygroundView()],
-  },
   function* () {
     return div({ class: example.card, 'data-exampleTint': 'sky' }, [
       heading({ class: example.title }, 'Effect Playground'),
@@ -271,6 +269,6 @@ const EffectPlaygroundComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectPlaygroundView()]));
 
 export default EffectPlaygroundComponent;

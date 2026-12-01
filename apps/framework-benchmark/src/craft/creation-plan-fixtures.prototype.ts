@@ -1,21 +1,21 @@
 // PROTOTYPE INPUT — ordinary templates; no hand-written DOM plan or slot table.
 import {craftComponent,div,span,button,type Input} from '@craft-ts/component';
 export function createCreationFixtures(onClick:()=>void){
-  const Value=craftComponent('GeneratedContractValue',{},(inputs:{value:Input<{label:string|false|null;enabled:boolean}>})=>
+  const Value=craftComponent('GeneratedContractValue',(inputs:{value:Input<{label:string|false|null;enabled:boolean}>})=>
     div({'data-compiled':'value','aria-checked':function*(){return (yield* inputs.value()).enabled;},'data-flag':function*(){return (yield* inputs.value()).enabled;}},[
       span({'data-compiled':'text'},function*(){return (yield* inputs.value()).label;}),
     ]));
-  const Pair=craftComponent('GeneratedContractPair',{},(inputs:{a:Input<{text:string}>;b:Input<{text:string}>})=>
+  const Pair=craftComponent('GeneratedContractPair',(inputs:{a:Input<{text:string}>;b:Input<{text:string}>})=>
     div({'data-compiled':'pair'},[
       span({'data-compiled':'a'},function*(){return (yield* inputs.a()).text;}),
       span({'data-compiled':'b'},function*(){return (yield* inputs.b()).text;}),
     ]));
-  const Event=craftComponent('GeneratedContractEvent',{},()=>button({onClick:()=>onClick(),'data-compiled':'event'},'event'));
+  const Event=craftComponent('GeneratedContractEvent',()=>button({onClick:()=>onClick(),'data-compiled':'event'},'event'));
   return {Value,Pair,Event};
 }
 
 export function createCreationFields(read:(index:number)=>string){
-  const Fields=craftComponent('FanoutFieldsPrototype',{},()=>div({id:'fanout'},[
+  const Fields=craftComponent('FanoutFieldsPrototype',()=>div({id:'fanout'},[
     span({'data-field':0},()=>read(0)),
     span({'data-field':1},()=>read(1)),
     span({'data-field':2},()=>read(2)),

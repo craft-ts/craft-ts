@@ -20,7 +20,7 @@ module.exports = {
       CallExpression(node) {
         if (!isCraftComponentCall(node, sourceCode)) return;
 
-        reportIdentifier(node.arguments[2], 'template');
+        reportIdentifier(node.arguments[1], 'template');
       },
     };
 

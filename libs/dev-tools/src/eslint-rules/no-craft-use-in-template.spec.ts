@@ -16,7 +16,7 @@ describe('no-craft-use-in-template', () => {
         currentPageStatus: () => string;
       };
 
-      craftComponent('Demo', {}, () => div([
+      craftComponent('Demo', () => div([
         () => craftUse(usersQuery.currentPageStatus()),
       ]));
     `);
@@ -33,7 +33,7 @@ describe('no-craft-use-in-template', () => {
       declare function state(...args: unknown[]): any;
       declare function craftUse<T>(value: T): T;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const count = yield* state('count', 0);
         const initial = craftUse(count());
 
@@ -58,7 +58,7 @@ describe('no-craft-use-in-template', () => {
         },
       ) as { DemoView: () => unknown };
 
-      craftComponent('Parent', {}, function* () {
+      craftComponent('Parent', function* () {
         return DemoView();
       });
     `);
@@ -72,7 +72,7 @@ describe('no-craft-use-in-template', () => {
       declare function craftComponent(...args: unknown[]): unknown;
       declare const value: () => string;
 
-      craftComponent('Demo', {}, () => read(value()));
+      craftComponent('Demo', () => read(value()));
     `);
 
     expect(result.messages).toEqual([

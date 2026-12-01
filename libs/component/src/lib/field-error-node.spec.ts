@@ -18,7 +18,7 @@ import {
   state,
 } from '@craft-ts/core';
 import {
-  craftComponent,
+  craftComponent, withProviders,
   div,
   fieldErrorNode,
   input,
@@ -41,13 +41,13 @@ describe('fieldErrorNode', () => {
         yield* craftExpose('emailField', login.form.selectEmail());
       },
     );
-    const LoginForm = craftComponent('ShortcutLogin', { providers: [provideLogin()] }, () => {
+    const LoginForm = craftComponent('ShortcutLogin', () => {
       const field = input('ShortcutEmail', {}).pipe(CraftFieldDirective(Login.emailField));
       expectTypeOf<CraftNodeChildrenFieldExceptions<typeof field>>().not.toEqualTypeOf<never>();
       const handled = field.pipe(fieldErrorNode.exhaustive({ required: () => p('Required.') }, { visibility: 'always' }));
       expectTypeOf<CraftNodeChildrenFieldExceptions<typeof handled>>().toEqualTypeOf<never>();
       return handled;
-    });
+    }).pipe(withProviders([provideLogin()]));
     const view = await renderCraftComponent(LoginForm);
     await view.flush();
     expect(view.element.textContent).toContain('Required.');
@@ -63,13 +63,13 @@ describe('fieldErrorNode', () => {
         ));
       },
     );
-    const LoginForm = craftComponent('SelectorShortcutLogin', { providers: [provideSelectorLogin()] }, () => {
+    const LoginForm = craftComponent('SelectorShortcutLogin', () => {
       const field = input('SelectorEmail', {}).pipe(
         CraftFieldDirective(SelectorLogin.login.form.selectEmail),
       );
       expectTypeOf<CraftNodeChildrenFieldExceptions<typeof field>>().not.toEqualTypeOf<never>();
       return field.pipe(fieldErrorNode.exhaustive({ required: () => p('Required.') }, { visibility: 'always' }));
-    });
+    }).pipe(withProviders([provideSelectorLogin()]));
     const view = await renderCraftComponent(LoginForm);
     await view.flush();
     expect(view.element.textContent).toContain('Required.');
@@ -161,7 +161,6 @@ describe('fieldErrorNode', () => {
 
     const component = craftComponent(
       'partialFieldExceptionBoundary',
-      { providers: [providePartialFieldExceptionBoundaryView()] },
       function* () {
         const { form } = (yield* PartialFieldExceptionBoundaryView()).password;
         return div({ id: 'password-field' }, [
@@ -179,7 +178,7 @@ describe('fieldErrorNode', () => {
           }),
         );
       },
-    );
+    ).pipe(withProviders([providePartialFieldExceptionBoundaryView()]));
     const {
       nativeElement: element,
       flush,
@@ -236,7 +235,6 @@ describe('fieldErrorNode', () => {
 
     const component = craftComponent(
       'fieldExceptionDefaultVisibility',
-      { providers: [provideFieldExceptionDefaultVisibilityView()] },
       function* () {
         const { form } = (yield* FieldExceptionDefaultVisibilityView()).email;
         return input({ id: 'email' })
@@ -247,7 +245,7 @@ describe('fieldErrorNode', () => {
             }),
           );
       },
-    );
+    ).pipe(withProviders([provideFieldExceptionDefaultVisibilityView()]));
     const {
       nativeElement: element,
       flush,
@@ -298,7 +296,6 @@ describe('fieldErrorNode', () => {
 
     const component = craftComponent(
       'fieldExceptionTouchedVisibility',
-      { providers: [provideFieldExceptionTouchedVisibilityView()] },
       function* () {
         const { form } = (yield* FieldExceptionTouchedVisibilityView()).email;
         return input({
@@ -314,7 +311,7 @@ describe('fieldErrorNode', () => {
             ),
           );
       },
-    );
+    ).pipe(withProviders([provideFieldExceptionTouchedVisibilityView()]));
     const {
       nativeElement: element,
       flush,
@@ -366,7 +363,6 @@ describe('fieldErrorNode', () => {
 
     const unsafe = craftComponent(
       'fieldExceptionComponentBoundary',
-      { providers: [provideFieldExceptionComponentBoundaryView()] },
       function* () {
         const { form } = (yield* FieldExceptionComponentBoundaryView()).credentials;
         return div([
@@ -376,7 +372,7 @@ describe('fieldErrorNode', () => {
           ),
         ]);
       },
-    );
+    ).pipe(withProviders([provideFieldExceptionComponentBoundaryView()]));
     expectTypeOf<
       ComponentFieldExceptionsOf<typeof unsafe>
     >().not.toEqualTypeOf<never>();
@@ -496,7 +492,6 @@ describe('fieldErrorNode', () => {
 
     const unsafe = craftComponent(
       'groupFieldExceptionFromLogic',
-      { providers: [provideRegistrationView()] },
       function* () {
         const { credentials } = yield* RegistrationView();
         return div([
@@ -508,7 +503,7 @@ describe('fieldErrorNode', () => {
           ),
         ]);
       },
-    );
+    ).pipe(withProviders([provideRegistrationView()]));
 
     expectTypeOf<
       ComponentFieldExceptionsOf<typeof unsafe>
@@ -529,7 +524,6 @@ describe('fieldErrorNode', () => {
 
     const safeInTemplate = craftComponent(
       'groupFieldExceptionHandledInTemplate',
-      { providers: [provideRegistrationView()] },
       function* () {
         const { credentials } = yield* RegistrationView();
         return div([
@@ -547,7 +541,7 @@ describe('fieldErrorNode', () => {
           }),
         );
       },
-    );
+    ).pipe(withProviders([provideRegistrationView()]));
     expectTypeOf<
       ComponentFieldExceptionsOf<typeof safeInTemplate>
     >().toEqualTypeOf<never>();

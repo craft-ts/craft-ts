@@ -15,7 +15,6 @@ import {
   kind,
   onlyVarsOfKind,
   scheme,
-  seal,
   set,
   space,
   unit,
@@ -128,7 +127,6 @@ describe('guide/style/define.md', () => {
 
   it('re-exports the escape hatch used to hand-write a point', () => {
     expect(typeof axisPoint).toBe('function');
-    expect(typeof seal).toBe('function');
     expect(typeof brand.acme).toBe('object');
   });
 });

@@ -513,7 +513,7 @@ function walk(
  * doubled capture bill three levels up. Declaring the axes makes the cost a
  * choice rather than a consequence.
  *
- * The plan puts the budget on `craftComponent(..., { axes })`. It lives on the
+ * The plan puts the budget on the component declaration. It lives on the
  * sheet here for the same reason the matrix takes sheets rather than
  * components: a component's classes are only knowable by rendering it, and a
  * budget that silently missed a child's sheet would read as a guarantee while

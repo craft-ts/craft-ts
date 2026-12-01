@@ -127,7 +127,7 @@ type _CanRun = CanRun<RouteCheckedDI<ComponentDepsOf<(typeof import('./page'))['
     );
     await writeFile(
       join(root, 'page.ts'),
-      "import { craftComponent, p } from '@craft-ts/component';\nexport default craftComponent('Page', {}, () => p('page'));\n",
+      "import { craftComponent, p } from '@craft-ts/component';\nexport default craftComponent('Page', () => p('page'));\n",
       'utf8',
     );
     const lintPayload = JSON.stringify([

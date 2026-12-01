@@ -25,7 +25,7 @@ import { ResumeRequest } from './resume-request.service';
  * there at this moment, and what the person wants from it — before a tab
  * opens and a prompt lands in the clipboard.
  */
-export const ResumeDialog = craftComponent('ResumeDialog', {}, function* () {
+export const ResumeDialog = craftComponent('ResumeDialog', function* () {
   return DocDialog({
     heading: lit('Reprendre avec un agent IA'),
     dialogId: lit('resume-here'),

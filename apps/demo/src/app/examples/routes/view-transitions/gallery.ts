@@ -28,7 +28,6 @@ const GALLERY_PHOTOS = PHOTOS.map((photo) => ({
 
 const ViewTransitionsGalleryComponent = craftComponent(
   'ViewTransitionsGalleryComponent',
-  {},
   () => [
     header({ class: vt.intro }, [
       heading({ class: example.title }, 'View Transitions'),

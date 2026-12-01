@@ -215,7 +215,6 @@ export const { ReviewInventoryPanelsView, provideReviewInventoryPanelsView } =
 
 export const ReviewInventoryPanels = craftComponent(
   'ReviewInventoryPanels',
-  {},
   function* (inputs: Inputs) {
     const {
       devtoolView,

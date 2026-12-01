@@ -105,7 +105,7 @@ const EXAMPLES: readonly Entry[] = [
   },
 ];
 
-const EffectUiIndex = craftComponent('EffectUiIndex', {}, () =>
+const EffectUiIndex = craftComponent('EffectUiIndex', () =>
   section({ class: example.page, 'data-testid': 'effect-index' }, [
     heading({ class: example.title }, 'Effect UI examples in Craft'),
     p(

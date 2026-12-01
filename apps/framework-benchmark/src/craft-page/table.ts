@@ -42,7 +42,6 @@ type Filter = { readonly id: string; readonly label: string };
 
 const FilterChip = craftComponent(
   'FilterChip',
-  {},
   (inputs: { readonly filter: Input<Filter> }) =>
     button(
       'chip',
@@ -72,7 +71,7 @@ const FilterChip = craftComponent(
     ),
 );
 
-export const Toolbar = craftComponent('Toolbar', {}, () =>
+export const Toolbar = craftComponent('Toolbar', () =>
   div({ class: 'toolbar' }, [
     div(
       { class: 'toolbar__group' },
@@ -101,7 +100,6 @@ type Column = { readonly id: string; readonly label: string };
 
 const SortHeader = craftComponent(
   'SortHeader',
-  {},
   (inputs: { readonly column: Input<Column> }) => {
     const sorted = function* () {
       return (yield* Page.sortKey()) === (yield* inputs.column()).id;
@@ -145,18 +143,18 @@ const SortHeader = craftComponent(
 
 type PersonInputs = { readonly person: Input<Person> };
 
-const NameCell = craftComponent('NameCell', {}, (inputs: PersonInputs) =>
+const NameCell = craftComponent('NameCell', (inputs: PersonInputs) =>
   td({ class: 'cell cell--name' }, [
     Avatar({ name: pluck(inputs.person, 'name'), size: fixed('md') }),
     span({ class: 'cell__text' }, pluck(inputs.person, 'name')),
   ]),
 );
 
-const EmailCell = craftComponent('EmailCell', {}, (inputs: PersonInputs) =>
+const EmailCell = craftComponent('EmailCell', (inputs: PersonInputs) =>
   td({ class: 'cell cell--email' }, pluck(inputs.person, 'email')),
 );
 
-const RoleCell = craftComponent('RoleCell', {}, (inputs: PersonInputs) =>
+const RoleCell = craftComponent('RoleCell', (inputs: PersonInputs) =>
   td(
     { class: 'cell' },
     Badge({
@@ -168,7 +166,6 @@ const RoleCell = craftComponent('RoleCell', {}, (inputs: PersonInputs) =>
 
 const StatusPill = craftComponent(
   'StatusPill',
-  {},
   (inputs: { readonly status: Input<string> }) =>
     span(
       {
@@ -181,13 +178,12 @@ const StatusPill = craftComponent(
     ),
 );
 
-const StatusCell = craftComponent('StatusCell', {}, (inputs: PersonInputs) =>
+const StatusCell = craftComponent('StatusCell', (inputs: PersonInputs) =>
   td({ class: 'cell' }, StatusPill({ status: pluck(inputs.person, 'status') })),
 );
 
 const ProgressBar = craftComponent(
   'ProgressBar',
-  {},
   (inputs: { readonly value: Input<number> }) =>
     div(
       {
@@ -201,18 +197,18 @@ const ProgressBar = craftComponent(
     ),
 );
 
-const ScoreCell = craftComponent('ScoreCell', {}, (inputs: PersonInputs) =>
+const ScoreCell = craftComponent('ScoreCell', (inputs: PersonInputs) =>
   td({ class: 'cell cell--score' }, [
     ProgressBar({ value: pluck(inputs.person, 'score') }),
     span({ class: 'cell__text' }, derive(inputs.person, (person) => `${person.score}%`)),
   ]),
 );
 
-const JoinedCell = craftComponent('JoinedCell', {}, (inputs: PersonInputs) =>
+const JoinedCell = craftComponent('JoinedCell', (inputs: PersonInputs) =>
   td({ class: 'cell cell--joined' }, pluck(inputs.person, 'joined')),
 );
 
-const TagsCell = craftComponent('TagsCell', {}, (inputs: PersonInputs) =>
+const TagsCell = craftComponent('TagsCell', (inputs: PersonInputs) =>
   td(
     { class: 'cell cell--tags' },
     forNode(
@@ -223,7 +219,7 @@ const TagsCell = craftComponent('TagsCell', {}, (inputs: PersonInputs) =>
   ),
 );
 
-const ActionsCell = craftComponent('ActionsCell', {}, (inputs: PersonInputs) =>
+const ActionsCell = craftComponent('ActionsCell', (inputs: PersonInputs) =>
   td({ class: 'cell cell--actions' }, [
     IconButton({
       icon: fixed('search'),
@@ -259,7 +255,7 @@ const ActionsCell = craftComponent('ActionsCell', {}, (inputs: PersonInputs) =>
   ]),
 );
 
-const TableRow = craftComponent('TableRow', {}, (inputs: PersonInputs) =>
+const TableRow = craftComponent('TableRow', (inputs: PersonInputs) =>
   tr(
     {
       class: function* () {
@@ -285,14 +281,14 @@ const TableRow = craftComponent('TableRow', {}, (inputs: PersonInputs) =>
   ),
 );
 
-const EmptyState = craftComponent('EmptyState', {}, () =>
+const EmptyState = craftComponent('EmptyState', () =>
   p({ class: 'empty-state' }, 'No people match this filter.'),
 );
 
 const column = (id: string) =>
   fixed(SORT_COLUMNS.find((entry) => entry.id === id)!);
 
-export const DataTable = craftComponent('DataTable', {}, () =>
+export const DataTable = craftComponent('DataTable', () =>
   div({ class: 'table-wrap' }, [
     table(
       {

@@ -1,7 +1,7 @@
 import {
   a,
   content,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   li,
   p,
@@ -29,7 +29,7 @@ export interface SearchResultsInput {
  * The list under the field. It is its own component so that a new query
  * rebuilds this list and not the field above it: typing never loses the caret.
  */
-export const DocSearchResults = craftComponent('DocSearchResults', {}, function* (
+export const DocSearchResults = craftComponent('DocSearchResults', function* (
   props: SearchResultsInput,
 ) {
   const query = yield* props.query();
@@ -80,7 +80,6 @@ export interface SearchInput {
 /** The search: a dialog with one field and the pages that answer it. */
 export const DocSearch = craftComponent(
   'DocSearch',
-  { providers: [provideDocSearchView()] },
   function* (props: SearchInput) {
     const view = yield* DocSearchView();
     return DocDialog({
@@ -121,4 +120,4 @@ export const DocSearch = craftComponent(
       ]),
     });
   },
-);
+).pipe(withProviders([provideDocSearchView()]));

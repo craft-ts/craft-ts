@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   ifNode,
@@ -184,9 +184,6 @@ export const { PlaygroundView, providePlaygroundView } = craftService(
 
 const PlaygroundComponent = craftComponent(
   'PlaygroundComponent',
-  {
-    providers: [providePlaygroundView()],
-  },
   () => div({ class: example.card }, [
         heading({ class: example.title }, 'Playground'),
         p(
@@ -272,6 +269,6 @@ const PlaygroundComponent = craftComponent(
           ),
         ),
       ]),
-);
+).pipe(withProviders([providePlaygroundView()]));
 
 export default PlaygroundComponent;

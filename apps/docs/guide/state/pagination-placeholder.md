@@ -126,7 +126,7 @@ import {
 } from '@craft-ts/component';
 import { craftComputed, query, state, craftMethod } from '@craft-ts/core';
 
-export const UsersList = craftComponent('UsersList', {}, function* () {
+export const UsersList = craftComponent('UsersList', function* () {
   const page = yield* state('page', 1, function* ({ state, update, set }) {
     yield* craftMethod('next', () => update((value) => value + 1));
     yield* craftMethod('previous', function* () {

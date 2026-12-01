@@ -44,7 +44,7 @@ export type CardInput = {
   readonly body: RequiredContent<typeof cardBody>;
 };
 
-export const Card = craftComponent('Card', {}, (input: CardInput) =>
+export const Card = craftComponent('Card', (input: CardInput) =>
   section([
     input.header ? renderContent('header', input.header) : 'Default title',
     renderContent('body', input.body),
@@ -120,7 +120,6 @@ import {
 
 const Toolbar = craftComponent(
   'Toolbar',
-  {},
   (input: { readonly actions: readonly KeyedComponentNode[] }) =>
     div(
       { role: 'toolbar' },
@@ -139,7 +138,7 @@ Toolbar({
 The same `ToolbarAction` stays usable on its own:
 
 ```ts
-const Page = craftComponent('Page', {}, () => [
+const Page = craftComponent('Page', () => [
   ToolbarAction({
     key: 'standalone',
     content: () => 'Direct action',
@@ -187,7 +186,6 @@ A component can mix optional DOM content and an explicit keyed collection:
 ```ts
 const Dialog = craftComponent(
   'Dialog',
-  {},
   ({
     body,
     actions,

@@ -28,29 +28,32 @@ const { TaskList, provideTaskList } = craftService(
 );
 
 // #region tasks-component
-import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import {
+  craftComponent,
+  withProviders,
+  forNode,
+  h1,
+  li,
+  ul,
+} from '@craft-ts/component';
 
-export const Tasks = craftComponent(
-  'Tasks',
-  { providers: [provideTaskList()] },
-  () => [
-    h1(function* () {
-      return `Tasks — ${yield* (yield* TaskList()).tasks.remaining()} left`;
-    }),
-    ul(
-      forNode(
-        function* () {
-          return yield* (yield* TaskList()).tasks();
-        },
-        { track: (task) => task.id },
-        (task) =>
-          li(function* () {
-            return (yield* task()).title;
-          }),
-      ),
+export const Tasks = craftComponent('Tasks', () => [
+  h1(function* () {
+    return `Tasks — ${yield* (yield* TaskList()).tasks.remaining()} left`;
+  }),
+  ul(
+    forNode(
+      function* () {
+        return yield* (yield* TaskList()).tasks();
+      },
+      { track: (task) => task.id },
+      (task) =>
+        li(function* () {
+          return (yield* task()).title;
+        }),
     ),
-  ],
-);
+  ),
+]).pipe(withProviders([provideTaskList()]));
 // #endregion tasks-component
 
 describe('Learn 10 Tasks component', () => {

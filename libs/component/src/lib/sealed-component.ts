@@ -195,7 +195,7 @@ export type SealedCraftComponent<
  * definition plain so its own tests keep typed content locators:
  *
  *   // workspace-browser.ts
- *   export const WorkspaceBrowser = craftComponent('WorkspaceBrowser', { … }, function* () { … });
+ *   export const WorkspaceBrowser = craftComponent('WorkspaceBrowser', function* () { … });
  *   // shell.ts
  *   const SealedWorkspaceBrowser = sealComponent(WorkspaceBrowser);
  */

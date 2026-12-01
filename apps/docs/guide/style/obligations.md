@@ -54,11 +54,11 @@ import {
   div,
 } from '@craft-ts/component';
 
-const BackToTop = craftComponent('BackToTop', {}, () =>
+const BackToTop = craftComponent('BackToTop', () =>
   button({ type: 'button', class: backToTop.anchor }, 'Back to top'),
 );
 
-export const AppShell = craftComponent('AppShell', {}, () =>
+export const AppShell = craftComponent('AppShell', () =>
   assertContextSatisfied(div({ class: shell.main }, [BackToTop()])),
 );
 ```

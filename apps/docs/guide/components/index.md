@@ -20,13 +20,12 @@ See [`@craft-ts/component` on npm](https://www.npmjs.com/package/@craft-ts/compo
 ## The shape
 
 ```typescript
-craftComponent(name, meta, template);
+craftComponent(name, template);
 ```
 
 | Argument   | What it is                                                        |
 | ---------- | ----------------------------------------------------------------- |
 | `name`     | the component's name — used for host tags, snapshots, diagnostics |
-| `meta`     | `providers`, `projection`, `seals`                                |
 | `template` | the component: it declares what it takes, then returns nodes      |
 
 <<< @/tests/snippets/guide/components/index/tasks.spec.ts#tasks
@@ -145,22 +144,18 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 );
 ```
 
-## The meta
+## The component's own providers
 
 ```typescript
-craftComponent(
-  'Card',
-  {
-    providers: [provideCardStore()],
-  },
-  /* … */
-);
+craftComponent('Card', /* … */).pipe(withProviders([provideCardStore()]));
 ```
 
-- **`providers`** — the component's own DI scope, mounted before the function runs.
+`withProviders` opens the component's own DI scope, mounted before the function
+runs. `craftComponent` takes no configuration object: providers, exception
+handlers and every other behaviour are operators piped onto the component.
 
-The meta carries no CSS. A component's look lives in a `*.style.ts` sheet beside
-it — see [Styling a component: the only way](/guide/components/styles).
+A component carries no CSS. A component's look lives in a `*.style.ts` sheet
+beside it — see [Styling a component: the only way](/guide/components/styles).
 `craft-ts/no-component-css` refuses any `.css` import.
 
 ## Composing behaviour

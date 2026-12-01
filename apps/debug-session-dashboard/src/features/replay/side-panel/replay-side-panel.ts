@@ -53,7 +53,6 @@ function tabPanel(tab: SideTab, body: CraftNodeChild) {
 /** The panel at the side of the stage: one of the four views of the rail. */
 export const ReplaySidePanel = craftComponent(
   'ReplaySidePanel',
-  {},
   function* () {
     const head = div({ class: ui.sideHead }, [
       heading({ class: ui.sideTitle }, function* () {
@@ -100,7 +99,7 @@ export const ReplaySidePanel = craftComponent(
  * what it holds. A view with something to look at says so with a tone; a
  * press opens it, the same press closes it.
  */
-export const ReplayRail = craftComponent('ReplayRail', {}, function* () {
+export const ReplayRail = craftComponent('ReplayRail', function* () {
   const railButton = (
     tab: SideTab,
     label: string,

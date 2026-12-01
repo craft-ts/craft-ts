@@ -8,7 +8,7 @@ useSnippetHarness();
 import { craftComponent, p } from '@craft-ts/component';
 import { fromEventToSource$ } from '@craft-ts/core';
 
-export const Demo = craftComponent('Demo', {}, function* () {
+export const Demo = craftComponent('Demo', function* () {
   const _keydown$ = fromEventToSource$<KeyboardEvent>(document, 'keydown');
 
   // the listener is removed automatically when the component is destroyed

@@ -127,12 +127,12 @@ module.exports = {
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
-        for (const region of templateRegions(node.arguments[2])) {
-          inspectTemplate(region, node.arguments[2]);
+        for (const region of templateRegions(node.arguments[1])) {
+          inspectTemplate(region, node.arguments[1]);
         }
       },
     };

@@ -22,7 +22,6 @@ export const AiSendContextLauncher: CraftComponent<{
   label?: string;
 }> = craftComponent(
   'AiSendContextLauncher',
-  {},
   function* (inputs: {
     readonly onOpen: Output<() => void>;
     readonly onMove: Output<(position: AiLauncherPosition | undefined) => void>;

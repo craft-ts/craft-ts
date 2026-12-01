@@ -24,7 +24,6 @@ import { StatusView, provideStatusView } from './status-view';
  */
 export const StatusComponent = craftComponent(
   'StatusComponent',
-  {},
   (_inputs: { readonly status: Input<CraftResourceStatus> }) =>
     span({ class: styles.container }, [
       span({ class: styles.emoji }, StatusView.statusEmoji),

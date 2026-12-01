@@ -2,7 +2,7 @@ import { a, craftComponent, CraftRouterOutlet, div, footer, header, ifNode, main
 import { CraftRouterLink } from '@craft-ts/core';
 import { Cart, Session } from './shop-state';
 
-export const AppShell = craftComponent('EcommerceAppShell', {}, function* () {
+export const AppShell = craftComponent('EcommerceAppShell', function* () {
   const cart = yield* Cart();
   const session = yield* Session();
   return div({ class: 'app-shell' }, [

@@ -398,7 +398,6 @@ Exemple cible :
 ```ts
 const userCard = craftComponent(
   'userCard',
-  {},
   (user: Input<DemoUser>) => ({
     user: deepYieldable(user),
   }),
@@ -534,7 +533,6 @@ La fonctionnalité sera considérée comme terminée lorsque ce code sera valide
 ```ts
 const userCard = craftComponent(
   'userCard',
-  {},
   (user: Input<DemoUser>) => ({
     user: deepYieldable(user),
   }),

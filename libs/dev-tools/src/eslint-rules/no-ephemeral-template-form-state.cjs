@@ -66,12 +66,13 @@ module.exports = {
 
     return {
       CallExpression(node) {
-        if (!isTemplateHostCall(node) || node.arguments.length < 3) {
-          return;
-        }
+        if (!isTemplateHostCall(node)) return;
+        // `craftComponent(name, template)`; `craftDirective(name, meta, transforms)`.
+        const index = node.callee.name === 'craftDirective' ? 2 : 1;
+        if (node.arguments.length <= index) return;
 
         const template = resolveTemplateFunction(
-          templateArgument(node.arguments[2]),
+          templateArgument(node.arguments[index]),
         );
         if (!template) return;
 

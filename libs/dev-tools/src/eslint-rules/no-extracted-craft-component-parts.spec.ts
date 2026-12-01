@@ -22,7 +22,7 @@ describe('no-extracted-craft-component-parts', () => {
 
       const ReviewTemplate = () => [];
 
-      craftComponent('ReviewApp', {}, ReviewTemplate);
+      craftComponent('ReviewApp', ReviewTemplate);
     `);
 
     expect(result.messages.map(({ message }) => message)).toEqual([
@@ -34,7 +34,7 @@ describe('no-extracted-craft-component-parts', () => {
     const result = await lint(`
       import { craftComponent, craftTemplate } from '@craft-ts/component';
 
-      craftComponent('ReviewApp', {}, craftTemplate(() => []));
+      craftComponent('ReviewApp', craftTemplate(() => []));
     `);
 
     expect(result.messages).toEqual([]);
@@ -45,7 +45,7 @@ describe('no-extracted-craft-component-parts', () => {
       import * as component from '@craft-ts/component';
       const template = () => [];
 
-      component.craftComponent('Demo', {}, template);
+      component.craftComponent('Demo', template);
     `);
 
     expect(result.messages).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('no-extracted-craft-component-parts', () => {
       const craftComponent = () => {};
       const template = () => [];
 
-      craftComponent('Demo', {}, template);
+      craftComponent('Demo', template);
     `);
 
     expect(result.messages).toEqual([]);

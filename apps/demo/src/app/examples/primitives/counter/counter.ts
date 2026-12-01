@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -89,66 +90,63 @@ const { CounterView, provideCounterView } = craftService(
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'counter-page' }, [
-      heading({ class: example.title }, 'Counter'),
-      p({ class: example.text }, 'State, methods, and a timed event source.'),
-      div({ class: example.card }, [
-        span({ 'data-testid': 'counter-value' }, function* () {
-          return String(yield* CounterView.count());
-        }),
-        div({ class: example.toolbar }, [
-          button(
-            'counter-subtract',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              click: CounterView.count.subtractOne,
-            },
-            '−1',
+const Counter = craftComponent('Counter', () =>
+  section({ class: example.page, 'data-testid': 'counter-page' }, [
+    heading({ class: example.title }, 'Counter'),
+    p({ class: example.text }, 'State, methods, and a timed event source.'),
+    div({ class: example.card }, [
+      span({ 'data-testid': 'counter-value' }, function* () {
+        return String(yield* CounterView.count());
+      }),
+      div({ class: example.toolbar }, [
+        button(
+          'counter-subtract',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            click: CounterView.count.subtractOne,
+          },
+          '−1',
+        ),
+        button(
+          'counter-add',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            click: CounterView.count.addOne,
+          },
+          '+1',
+        ),
+        button(
+          'counter-reset',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            disabled: CounterView.isResetting,
+            click: CounterView.resetAfterDelay,
+          },
+          ifNode(
+            CounterView.isResetting,
+            () => 'Resetting…',
+            () => 'Reset in 1 second',
           ),
-          button(
-            'counter-add',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              click: CounterView.count.addOne,
-            },
-            '+1',
+        ),
+        button(
+          'counter-auto-count',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            click: CounterView.toggleAutoCount,
+          },
+          ifNode(
+            CounterView.isAutoCounting,
+            () => 'Stop',
+            () => 'Auto-count',
           ),
-          button(
-            'counter-reset',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              disabled: CounterView.isResetting,
-              click: CounterView.resetAfterDelay,
-            },
-            ifNode(
-              CounterView.isResetting,
-              () => 'Resetting…',
-              () => 'Reset in 1 second',
-            ),
-          ),
-          button(
-            'counter-auto-count',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              click: CounterView.toggleAutoCount,
-            },
-            ifNode(
-              CounterView.isAutoCounting,
-              () => 'Stop',
-              () => 'Auto-count',
-            ),
-          ),
-        ]),
+        ),
       ]),
     ]),
-);
+  ]),
+).pipe(withProviders([provideCounterView()]));
 
 export default Counter;

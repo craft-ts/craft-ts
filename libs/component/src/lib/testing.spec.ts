@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { craftSignal as signal, craftExpose, type CraftServiceInput } from '@craft-ts/core';
+import {
+  craftSignal as signal,
+  craftExpose,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   craftService,
@@ -8,6 +12,7 @@ import {
   setupCraftServiceTestingByRegister,
 } from '@craft-ts/core';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import { craftDirective } from './directive';
 import { div, button, input, label, p, span } from './hyperscript';
 import { ifNode } from './if-node';
@@ -51,9 +56,9 @@ describe('Craft component and directive testing utilities', () => {
       LogicTestView,
       {
         logicTestView: provideLogicTestView({
-          label: (function* () {
+          label: function* () {
             return 'logic';
-          }) as Input<string>,
+          } as Input<string>,
         }),
         LogicDependency: 'real',
       },
@@ -78,14 +83,10 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const child = craftComponent(
-      'templateChild',
-      { providers: [provideTemplateChildView()] },
-      function* () {
-        const { dependency } = yield* TemplateChildView();
-        return span(dependency.label);
-      },
-    );
+    const child = craftComponent('templateChild', function* () {
+      const { dependency } = yield* TemplateChildView();
+      return span(dependency.label);
+    }).pipe(withProviders([provideTemplateChildView()]));
     const { TemplateTestView, provideTemplateTestView } = craftService(
       { name: 'templateTestView', providedIn: 'toProvide' },
       function* () {
@@ -93,16 +94,10 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const component = craftComponent(
-      'templateTestComponent',
-      {
-        providers: [provideTemplateTestView()],
-      },
-      function* () {
-        const { label } = yield* TemplateTestView();
-        return div({ class: 'template-root' }, [p(label), child()]);
-      },
-    );
+    const component = craftComponent('templateTestComponent', function* () {
+      const { label } = yield* TemplateTestView();
+      return div({ class: 'template-root' }, [p(label), child()]);
+    }).pipe(withProviders([provideTemplateTestView()]));
 
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: {},
@@ -128,20 +123,16 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const Page = craftComponent(
-      'roleLocatorPage',
-      { providers: [provideRoleLocatorPageView()] },
-      function* () {
-        yield* RoleLocatorPageView();
-        return [
-          label({ htmlFor: 'email' }, 'Email'),
-          input({ id: 'email', type: 'email' }),
-          label({ htmlFor: 'save-button' }, 'Save'),
-          button({ id: 'save-button', type: 'button' }, 'Save'),
-          button({ type: 'button' }, 'Cancel'),
-        ];
-      },
-    );
+    const Page = craftComponent('roleLocatorPage', function* () {
+      yield* RoleLocatorPageView();
+      return [
+        label({ htmlFor: 'email' }, 'Email'),
+        input({ id: 'email', type: 'email' }),
+        label({ htmlFor: 'save-button' }, 'Save'),
+        button({ id: 'save-button', type: 'button' }, 'Save'),
+        button({ type: 'button' }, 'Cancel'),
+      ];
+    }).pipe(withProviders([provideRoleLocatorPageView()]));
     const result = await setupCraftComponentTemplateTest(Page, {
       inputs: {},
       register: { roleLocatorPageView: 'provided' },
@@ -169,14 +160,10 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const child = craftComponent(
-      'locatorChild',
-      { providers: [provideLocatorChildView()] },
-      function* () {
-        yield* LocatorChildView();
-        return button({ class: 'child', 'data-testid': 'child' }, 'Child');
-      },
-    );
+    const child = craftComponent('locatorChild', function* () {
+      yield* LocatorChildView();
+      return button({ class: 'child', 'data-testid': 'child' }, 'Child');
+    }).pipe(withProviders([provideLocatorChildView()]));
     const { LocatorView, provideLocatorView } = craftService(
       { name: 'locatorView', providedIn: 'toProvide' },
       function* () {
@@ -184,18 +171,14 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const component = craftComponent(
-      'locatorComponent',
-      { providers: [provideLocatorView()] },
-      function* () {
-        yield* LocatorView();
-        return div([
-          button({ class: 'save primary', 'data-testid': 'save' }, 'Save'),
-          input({ attrs: { 'aria-label': 'Search' } }),
-          child(),
-        ]);
-      },
-    );
+    const component = craftComponent('locatorComponent', function* () {
+      yield* LocatorView();
+      return div([
+        button({ class: 'save primary', 'data-testid': 'save' }, 'Save'),
+        input({ attrs: { 'aria-label': 'Search' } }),
+        child(),
+      ]);
+    }).pipe(withProviders([provideLocatorView()]));
 
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: {},
@@ -235,12 +218,11 @@ describe('Craft component and directive testing utilities', () => {
 
     const component = craftComponent(
       'brandedContentLocatorComponent',
-      { providers: [provideBrandedContentLocatorView()] },
       function* () {
         const { brandedStatus } = yield* BrandedContentLocatorView();
         return div([span(brandedStatus)]);
       },
-    );
+    ).pipe(withProviders([provideBrandedContentLocatorView()]));
 
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: { brandedStatus },
@@ -300,7 +282,6 @@ describe('Craft component and directive testing utilities', () => {
 
     const component = craftComponent(
       'conditionalBrandedContentLocatorComponent',
-      { providers: [provideConditionalBrandedContentLocatorView()] },
       function* () {
         const { visible, brandedStatus } =
           yield* ConditionalBrandedContentLocatorView();
@@ -310,7 +291,7 @@ describe('Craft component and directive testing utilities', () => {
           () => p('Hidden'),
         );
       },
-    );
+    ).pipe(withProviders([provideConditionalBrandedContentLocatorView()]));
 
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: { visible, brandedStatus },
@@ -343,7 +324,6 @@ describe('Craft component and directive testing utilities', () => {
     const initialVisible = markYieldableValue(signal(true), 'visible');
     const component = craftComponent(
       'conditionalLocatorComponent',
-      { providers: [provideConditionalLocatorView()] },
       function* () {
         const { visible }: { visible: any } = yield* ConditionalLocatorView();
         return ifNode(
@@ -352,7 +332,7 @@ describe('Craft component and directive testing utilities', () => {
           () => p('Hidden'),
         );
       },
-    );
+    ).pipe(withProviders([provideConditionalLocatorView()]));
 
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: { visible: initialVisible },
@@ -376,17 +356,13 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const component = craftComponent(
-      'ambiguousLocatorComponent',
-      { providers: [provideAmbiguousLocatorView()] },
-      function* () {
-        yield* AmbiguousLocatorView();
-        return div([
-          button({ class: 'duplicate' }, 'One'),
-          button({ class: 'duplicate' }, 'Two'),
-        ]);
-      },
-    );
+    const component = craftComponent('ambiguousLocatorComponent', function* () {
+      yield* AmbiguousLocatorView();
+      return div([
+        button({ class: 'duplicate' }, 'One'),
+        button({ class: 'duplicate' }, 'Two'),
+      ]);
+    }).pipe(withProviders([provideAmbiguousLocatorView()]));
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: {},
       register: { ambiguousLocatorView: 'provided' },
@@ -408,18 +384,14 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const component = craftComponent(
-      'eachLocatorComponent',
-      { providers: [provideEachLocatorView()] },
-      function* () {
-        yield* EachLocatorView();
-        return forNode(
-          [{ id: 1 }, { id: 2 }],
-          { track: (item: { id: number }) => item.id },
-          () => button({ class: 'row' }, 'Row'),
-        );
-      },
-    );
+    const component = craftComponent('eachLocatorComponent', function* () {
+      yield* EachLocatorView();
+      return forNode(
+        [{ id: 1 }, { id: 2 }],
+        { track: (item: { id: number }) => item.id },
+        () => button({ class: 'row' }, 'Row'),
+      );
+    }).pipe(withProviders([provideEachLocatorView()]));
 
     const result = await setupCraftComponentTemplateTest.byRegister(component, {
       inputs: {},
@@ -439,14 +411,10 @@ describe('Craft component and directive testing utilities', () => {
       },
     );
 
-    const component = craftComponent(
-      'directiveServiceComponent',
-      { providers: [provideDirectiveCounter()] },
-      function* () {
-        const counter = yield* DirectiveCounter();
-        return p(counter.label);
-      },
-    );
+    const component = craftComponent('directiveServiceComponent', function* () {
+      const counter = yield* DirectiveCounter();
+      return p(counter.label);
+    }).pipe(withProviders([provideDirectiveCounter()]));
 
     const decorated = component.pipe(
       craftDirective(

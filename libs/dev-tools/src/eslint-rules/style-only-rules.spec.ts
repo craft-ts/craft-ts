@@ -104,7 +104,7 @@ describe('no-raw-class', () => {
       rawClassRule,
       `
       import { card } from './card.style';
-      craftComponent('x', {}, () => div({ class: 'x-host' }));
+      craftComponent('x', () => div({ class: 'x-host' }));
       div({ attrs: { class: 'legacy' } }, []);
       div({ class: [card.body, 'extra'] }, []);
       div({ class: { active: isActive() } }, []);
@@ -173,7 +173,7 @@ describe('no-inline-style', () => {
       div({ style: () => (copied() ? null : { display: 'none' }) }, []);
       div({ style: assign(x, y) }, []);
       div({ attrs: { style: 'margin: 0' } }, []);
-      craftComponent('x', {}, () => div({ style: { color: 'red' } }));
+      craftComponent('x', () => div({ style: { color: 'red' } }));
     `,
     );
     expect(ids(messages)).toEqual([

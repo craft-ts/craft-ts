@@ -7,9 +7,9 @@ describe('borrowed root cache invalidation',()=>{
   it('replaces a cached root, then reorders, empties and restores the list',async()=>{
     const rows=craftSignal([101,202,303].map(id=>({id,label:`Row ${id}`}))),other=craftSignal(false);
     const template=(inputs:any)=>{const row:any=craftUse(inputs.row()),position:any=craftUse(inputs.position());return div({'data-row':row.id},[span({'data-position':position},`${position+1}. `),row.label]);};
-    const First=craftComponent('ShapeFirst',{},template),Second=craftComponent('ShapeSecond',{},template);
+    const First=craftComponent('ShapeFirst',template),Second=craftComponent('ShapeSecond',template);
     for(const row of [First,Second]) Object.defineProperty(row,'__prototypePlannedComponent',{value:{indexes:true}});
-    const App=craftComponent('ShapeReplaceRoot',{},()=>{
+    const App=craftComponent('ShapeReplaceRoot',()=>{
       const Row=other()?Second:First;
       const callback=Object.assign((row:any,position:any)=>Row({row,position}),{__craftPureItemPrototype:true,__prototypeRawInputs:true,__prototypeBorrowFor:Row});
       return div({id:'shape-rows'},forNode(rows,{track:row=>row.id},callback));

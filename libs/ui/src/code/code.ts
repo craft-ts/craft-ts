@@ -139,7 +139,7 @@ const renderLine = (
 export const codeText = (lines: readonly CodeLine[]): string =>
   lines.map((line) => line.tokens.map((token) => token.text).join('')).join('\n');
 
-export const DocCode = craftComponent('DocCode', {}, function* (
+export const DocCode = craftComponent('DocCode', function* (
   input: CodeInput,
 ) {
   const lines = yield* input.lines();

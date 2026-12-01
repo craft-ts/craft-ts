@@ -16,7 +16,7 @@ import { ReplayState } from '../../shared/state/replay-state';
 import { eventValue, lit } from '../../shared/util/view-helpers';
 
 /** The sheet where a session is imported from a file or pasted as JSON. */
-export const ImportDialog = craftComponent('ImportDialog', {}, () =>
+export const ImportDialog = craftComponent('ImportDialog', () =>
   DocDialog({
     heading: lit('Importer une session'),
     dialogId: lit('import-session'),

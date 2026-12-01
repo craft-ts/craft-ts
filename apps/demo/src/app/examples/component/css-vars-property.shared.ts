@@ -3,7 +3,7 @@ import { assign, unit } from '@craft-ts/style';
 import { meter, meterVars } from './css-vars.style';
 
 /** Reads the registered `<percentage>` and never writes it: 35%, its initial value. */
-export const RegisteredMeter = craftComponent('RegisteredMeter', {}, () =>
+export const RegisteredMeter = craftComponent('RegisteredMeter', () =>
   div({ class: meter.root }, [
     span('Initial value: 35%'),
     div({ class: meter.track }, div({ class: meter.fill })),
@@ -16,7 +16,6 @@ export const RegisteredMeter = craftComponent('RegisteredMeter', {}, () =>
  */
 export const AssignedMeter = craftComponent(
   'AssignedMeter',
-  {},
   (input: { readonly value: Input<number> }) =>
     div({ class: meter.root }, [
       span(function* () {

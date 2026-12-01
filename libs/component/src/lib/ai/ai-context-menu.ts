@@ -37,7 +37,6 @@ const { AiContextMenuDismissal, provideAiContextMenuDismissal } = craftService(
  */
 export const AiContextMenu = craftComponent(
   'AiContextMenu',
-  {},
   function* (inputs: {
     readonly x: Input<number>;
     readonly y: Input<number>;

@@ -10,7 +10,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   heading,
   ifNode,
@@ -39,7 +39,6 @@ export const { EffectLabelledCounterView, provideEffectLabelledCounterView } = c
 // to each instance.
 const EffectLabelledCounter = craftComponent(
   'EffectLabelledCounter',
-  { providers: [provideEffectLabelledCounterView()] },
   (inputs: { readonly label: Input<string> }) =>
     div({ class: example.row }, [
       span({ class: example.label }, inputs.label),
@@ -63,7 +62,7 @@ const EffectLabelledCounter = craftComponent(
         '+',
       ),
     ]),
-);
+).pipe(withProviders([provideEffectLabelledCounterView()]));
 
 export const { EffectCompositionView, provideEffectCompositionView } =
   craftService(
@@ -77,7 +76,6 @@ export const { EffectCompositionView, provideEffectCompositionView } =
 
 const EffectComposition = craftComponent(
   'EffectComposition',
-  { providers: [provideEffectCompositionView()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-composition' }, [
       heading({ class: example.title }, 'Composing components'),
@@ -106,6 +104,6 @@ const EffectComposition = craftComponent(
         }),
       ),
     ]),
-);
+).pipe(withProviders([provideEffectCompositionView()]));
 
 export default EffectComposition;

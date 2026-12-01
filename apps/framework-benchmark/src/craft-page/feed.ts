@@ -16,7 +16,6 @@ import { Avatar, Badge, Timestamp, derive, fixed, pluck } from './ui.js';
 
 const FeedItem = craftComponent(
   'FeedItem',
-  {},
   (inputs: { readonly entry: Input<FeedEntry> }) =>
     li({ class: 'feed-item' }, [
       Avatar({ name: pluck(inputs.entry, 'actor'), size: fixed('sm') }),
@@ -32,7 +31,7 @@ const FeedItem = craftComponent(
     ]),
 );
 
-export const ActivityFeed = craftComponent('ActivityFeed', {}, () =>
+export const ActivityFeed = craftComponent('ActivityFeed', () =>
   section({ class: 'feed' }, [
     h3({ class: 'feed__title' }, 'Activity'),
     ul(

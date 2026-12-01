@@ -984,7 +984,6 @@ export const { UserService } = craftService(
 
 export const UserPage = craftComponent(
   'UserPage',
-  {},
   function* () {
     const { userId } = yield* UserService();
     return div(function* () {
@@ -1033,7 +1032,6 @@ import { UserService } from './user.service';
 
 export const UserPage = craftComponent(
   'UserPage',
-  {},
   function* () {
     const { userId } = yield* UserService();
     return div(function* () {

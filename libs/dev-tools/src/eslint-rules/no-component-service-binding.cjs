@@ -88,7 +88,7 @@ function componentFactoryFor(node, sourceCode, isCraftComponent) {
     .find(
       (ancestor) =>
         isCraftComponent(ancestor) &&
-        ancestor.arguments[2] === nearestFunction,
+        ancestor.arguments[1] === nearestFunction,
     );
   return componentCall ? nearestFunction : undefined;
 }

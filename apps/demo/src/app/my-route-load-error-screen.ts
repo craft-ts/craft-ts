@@ -1,4 +1,4 @@
-import { button, craftComponent, div, p, heading } from '@craft-ts/component';
+import { button, craftComponent, withProviders, div, p, heading } from '@craft-ts/component';
 import {
   craftService,
   craftMethod,
@@ -32,9 +32,6 @@ export const { MyRouteLoadErrorScreenView, provideMyRouteLoadErrorScreenView } =
 
 export const MyRouteLoadErrorScreen = craftComponent(
   'MyRouteLoadErrorScreen',
-  {
-    providers: [provideMyRouteLoadErrorScreenView()],
-  },
   () =>
     div({ class: example.alert, 'data-exampleAlert': 'warning' }, [
       heading({ class: example.subtitle }, '⚠️ Route chunk failed'),
@@ -60,4 +57,4 @@ export const MyRouteLoadErrorScreen = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideMyRouteLoadErrorScreenView()]));

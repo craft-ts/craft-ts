@@ -297,6 +297,6 @@ function component(className: string): string {
   return `
 import { craftComponent } from '@craft-ts/component';
 
-export const ${className} = craftComponent('${className}', {}, () => []);
+export const ${className} = craftComponent('${className}', () => []);
 `;
 }

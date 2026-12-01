@@ -79,6 +79,7 @@ declare const COMPONENT_TEMPLATE_NAME: unique symbol;
 declare const COMPONENT_INITIALIZATION_EXCEPTIONS: unique symbol;
 declare const COMPONENT_FIELD_EXCEPTIONS: unique symbol;
 declare const COMPONENT_OPERATOR_PROVIDERS: unique symbol;
+declare const COMPONENT_OPERATOR_BRANCHES: unique symbol;
 declare const COMPONENT_OPERATOR_CODES: unique symbol;
 export const CONTENT_OUTPUT = Symbol('craft-content-output');
 export const CONTENT_REQUIREMENT = Symbol('craft-content-requirement');
@@ -588,8 +589,13 @@ export interface CraftDirective<
 
 export type CraftDirectiveTemplateDependencies<Directive> =
   Directive extends CraftDirective<any, infer Dependencies extends object>
-    ? Dependencies
-    : {};
+    ? // A directive that renders nothing contributes no map. `{}` would not be
+      // neutral in `TemplateDependencies | …`: the union only keeps the keys
+      // both members share, so it would erase the template's own dependencies.
+      [keyof Dependencies] extends [never]
+      ? never
+      : Dependencies
+    : never;
 
 export function isCraftDirective(value: unknown): value is CraftDirective {
   return typeof value === 'function' && CRAFT_DIRECTIVE in value;
@@ -722,6 +728,12 @@ export type ComponentCompositionDefinition = {
     Record<string, ComponentExceptionGenerator>
   >;
   readonly catchNodePosition?: 'before' | 'after';
+  /**
+   * The component renders its own template through a child component (a
+   * conditional provider scope): the exceptions of that child are the ones
+   * this component's `catchNode` / `catchTag` handlers are written for.
+   */
+  readonly forwardChildExceptions?: boolean;
   readonly fieldExceptionHandlers?: FieldExceptionHandlers;
   readonly fieldExceptionOptions?: Required<
     Pick<FieldErrorOptions, 'mode' | 'position'>
@@ -769,6 +781,17 @@ export type ComponentOperator<
             });
 };
 
+/**
+ * An operator whose providers depend on a condition. The two branches are
+ * checked on their own: what the component needs must be provided by each.
+ */
+export type ComponentBranchOperator<
+  Then extends readonly CraftServiceProvider[],
+  Else extends readonly CraftServiceProvider[],
+> = ComponentOperator<Then | Else> & {
+  readonly [COMPONENT_OPERATOR_BRANCHES]: readonly [Then, Else];
+};
+
 type PublicComponentProps<Props extends object> = {
   [Key in keyof Props]: NonNullable<Props[Key]> extends RenderableContent
     ? () => CraftNodeChildren
@@ -808,16 +831,15 @@ export type ProviderExceptions<Providers> =
         : never
       : never;
 
-type ProviderYielded<Providers> =
-  Providers extends readonly (infer Provider)[]
-    ? ProviderYielded<Provider>
-    : Providers extends {
-          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
-        }
-      ? Metadata extends { readonly yielded: infer Yielded }
-        ? Yielded
-        : never
-      : never;
+type ProviderYielded<Providers> = Providers extends readonly (infer Provider)[]
+  ? ProviderYielded<Provider>
+  : Providers extends {
+        readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
+      }
+    ? Metadata extends { readonly yielded: infer Yielded }
+      ? Yielded
+      : never
+    : never;
 
 type ComponentFactoryExceptions<Factory extends ComponentFactory> =
   ExtractCraftGenExceptions<FactoryYielded<Factory>>;
@@ -1021,7 +1043,10 @@ type VisitProjectedContent<
                       readonly kind: 'template';
                       readonly template: (...args: any[]) => infer Output;
                     }
-                  ? VisitProjectedContent<Output, NextContentSelectorDepth<Depth>>
+                  ? VisitProjectedContent<
+                      Output,
+                      NextContentSelectorDepth<Depth>
+                    >
                   : never;
 
 type ContentSelectorClassMatches<Selector, Available> = Selector extends {
@@ -1034,14 +1059,15 @@ type ContentSelectorClassMatches<Selector, Available> = Selector extends {
     : false
   : true;
 
-type ContentSelectorCriteriaMatch<Selector, Available> =
-  [Available] extends [never]
-    ? false
-    : // Attributes must be present and their static values must satisfy the
-      // selector. A class criterion instead names a token among many.
-      [Available] extends [Omit<Selector, 'tag' | 'class'>]
-      ? ContentSelectorClassMatches<Selector, Available>
-      : false;
+type ContentSelectorCriteriaMatch<Selector, Available> = [Available] extends [
+  never,
+]
+  ? false
+  : // Attributes must be present and their static values must satisfy the
+    // selector. A class criterion instead names a token among many.
+    [Available] extends [Omit<Selector, 'tag' | 'class'>]
+    ? ContentSelectorClassMatches<Selector, Available>
+    : false;
 
 type ContentSelectorMatches<Candidate, Selector extends ContentSelector> =
   Candidate extends ContentSelectorCandidate<infer Tag, infer Available>
@@ -1112,10 +1138,8 @@ type InvalidComponentFactoryInputKeys<Value extends object> = {
     : Key;
 }[keyof Value];
 
-type InvalidComponentFactoryInput<
-  Value,
-  Path extends string,
-> = 0 extends 1 & Value
+type InvalidComponentFactoryInput<Value, Path extends string> = 0 extends 1 &
+  Value
   ? never
   : IsComponentFactoryInput<Value> extends true
     ? never
@@ -1139,10 +1163,11 @@ type InvalidComponentFactoryInputs<Factory extends ComponentFactory> =
       }[Extract<keyof Parameters, `${number}`>]
     : never;
 
-export type ValidComponentFactoryInputs<Factory extends ComponentFactory> =
-  [InvalidComponentFactoryInputs<Factory>] extends [never]
-    ? unknown
-    : InvalidComponentFactoryInputs<Factory>;
+export type ValidComponentFactoryInputs<Factory extends ComponentFactory> = [
+  InvalidComponentFactoryInputs<Factory>,
+] extends [never]
+  ? unknown
+  : InvalidComponentFactoryInputs<Factory>;
 
 /**
  * A component declares its inputs as one object parameter.
@@ -1194,12 +1219,12 @@ type ComponentCallNode<
         InputExceptions,
         never,
         never,
-                 Channels
-       > &
-         (CallProps extends { readonly key: infer Key extends PropertyKey }
-           ? { readonly key: Key }
-           : unknown)
-     : never;
+        Channels
+      > &
+        (CallProps extends { readonly key: infer Key extends PropertyKey }
+          ? { readonly key: Key }
+          : unknown)
+    : never;
 
 type MissingProviderMap<Dependencies> = Dependencies extends {
   missingProvider: infer Missing extends object;
@@ -1222,6 +1247,21 @@ type MergePipedComponentDependencies<
         | keyof DependencyMap<Recomputed, 'provided'>
       >
     >;
+  }
+>;
+
+/**
+ * The contract of a component whose providers depend on a condition: only what
+ * both branches provide is provided, and what either branch leaves missing is
+ * missing.
+ */
+type BranchedComponentDependencies<
+  Then extends object,
+  Else extends object,
+> = Simplify<
+  Omit<Then, 'missingProvider' | 'provided'> & {
+    provided: DependencyMap<Then, 'provided'> | DependencyMap<Else, 'provided'>;
+    missingProvider: MissingProviderMap<Then> & MissingProviderMap<Else>;
   }
 >;
 
@@ -1291,15 +1331,42 @@ type PipedComponent<
       PropsFromFactory<NextFactory>,
       SealedPipedComponentDependencies<
         ExistingComponentDeps,
-        CraftComponentDependencies<
-          | FactoryYielded<RootFactory>
-          | FactoryYielded<NextFactory>
-          | ProviderYielded<ComponentOperatorProviders<Directive>>,
-          unknown,
-          ProvidersFromMeta<Meta> | ComponentOperatorProviders<Directive>,
-          PropsFromFactory<NextFactory>,
-          TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
-        >
+        Directive extends {
+          readonly [COMPONENT_OPERATOR_BRANCHES]: readonly [
+            infer Then extends readonly ComponentProvider[],
+            infer Else extends readonly ComponentProvider[],
+          ];
+        }
+          ? BranchedComponentDependencies<
+              CraftComponentDependencies<
+                | FactoryYielded<RootFactory>
+                | FactoryYielded<NextFactory>
+                | ProviderYielded<Then>,
+                unknown,
+                ProvidersFromMeta<Meta> | Then,
+                PropsFromFactory<NextFactory>,
+                TemplateDependencies
+              >,
+              CraftComponentDependencies<
+                | FactoryYielded<RootFactory>
+                | FactoryYielded<NextFactory>
+                | ProviderYielded<Else>,
+                unknown,
+                ProvidersFromMeta<Meta> | Else,
+                PropsFromFactory<NextFactory>,
+                TemplateDependencies
+              >
+            >
+          : CraftComponentDependencies<
+              | FactoryYielded<RootFactory>
+              | FactoryYielded<NextFactory>
+              | ProviderYielded<ComponentOperatorProviders<Directive>>,
+              unknown,
+              ProvidersFromMeta<Meta> | ComponentOperatorProviders<Directive>,
+              PropsFromFactory<NextFactory>,
+              | TemplateDependencies
+              | CraftDirectiveTemplateDependencies<Directive>
+            >
       >,
       NextFactory,
       Meta,
@@ -1346,9 +1413,7 @@ export interface CraftComponent<
     // A registered component hands out no instance of its own any more: what a
     // test or a parent wants to reach is the service the component provides.
     CraftRegistrationTarget<Name, 'component', undefined> {
-  <
-    CallProps extends ComponentCallProps<Props> = ComponentCallProps<Props>,
-  >(
+  <CallProps extends ComponentCallProps<Props> = ComponentCallProps<Props>>(
     ...args: keyof Props extends never
       ? [
           props?: CallProps &
@@ -1373,9 +1438,9 @@ export interface CraftComponent<
       InitializationExceptions,
       ContentRequirements,
       FieldExceptions
-         >,
-     Props,
-     ComponentTemplateChannels<Template>
+    >,
+    Props,
+    ComponentTemplateChannels<Template>
   >;
   readonly [CRAFT_COMPONENT]: ComponentDefinition & {
     readonly name: Name;

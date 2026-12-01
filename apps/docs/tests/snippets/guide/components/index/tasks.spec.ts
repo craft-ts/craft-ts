@@ -4,7 +4,14 @@ import { setupCraftComponentTemplateTest } from '@craft-ts/component';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // #region tasks
-import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import {
+  craftComponent,
+  withProviders,
+  forNode,
+  h1,
+  li,
+  ul,
+} from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 
 type Task = { id: string; title: string; done: boolean };
@@ -16,25 +23,21 @@ const { TasksView, provideTasksView } = craftService(
   },
 );
 
-export const Tasks = craftComponent(
-  'Tasks',
-  { providers: [provideTasksView()] },
-  () => [
-    h1('Tasks'),
-    ul(
-      forNode(
-        function* () {
-          return yield* (yield* TasksView()).tasks();
-        },
-        { track: (task) => task.id },
-        (task) =>
-          li(function* () {
-            return (yield* task()).title;
-          }),
-      ),
+export const Tasks = craftComponent('Tasks', () => [
+  h1('Tasks'),
+  ul(
+    forNode(
+      function* () {
+        return yield* (yield* TasksView()).tasks();
+      },
+      { track: (task) => task.id },
+      (task) =>
+        li(function* () {
+          return (yield* task()).title;
+        }),
     ),
-  ],
-);
+  ),
+]).pipe(withProviders([provideTasksView()]));
 // #endregion tasks
 
 beforeAll(() => {});

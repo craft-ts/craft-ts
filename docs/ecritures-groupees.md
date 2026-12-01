@@ -241,7 +241,7 @@ expect(seen).toEqual(['a@b.c|true']);  // jamais 'a@b.c|false' avant
 
 ```ts
 const drawn: string[] = [];
-const Child = craftComponent('Child', {}, function* (props: ChildInput) {
+const Child = craftComponent('Child', function* (props: ChildInput) {
   drawn.push(`${yield* props.a()}-${yield* props.b()}`);   // un push par exécution
   return p('…');
 });

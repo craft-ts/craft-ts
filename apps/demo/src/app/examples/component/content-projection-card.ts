@@ -21,7 +21,6 @@ export type CardInput = {
 
 export const card = craftComponent(
   'card',
-  {},
   (input: CardInput) =>
     section({ class: projectionDemo.card }, [
       renderContent(

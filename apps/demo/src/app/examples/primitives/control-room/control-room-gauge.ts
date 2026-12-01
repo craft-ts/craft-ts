@@ -62,7 +62,6 @@ export const { ControlRoomGaugeView, provideControlRoomGaugeView } =
 
 export const Gauge = craftComponent(
   'Gauge',
-  {},
   (inputs: {
     readonly name: Input<string>;
     readonly kind: Input<GaugeKind>;

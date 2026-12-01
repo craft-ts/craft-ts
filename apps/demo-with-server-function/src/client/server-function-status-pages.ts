@@ -15,7 +15,7 @@ function statusPage(
   message: string,
   detail: string,
 ) {
-  return craftComponent(name, {}, () =>
+  return craftComponent(name, () =>
     main({ class: statusStyle.root }, [
       section({ class: statusStyle.card }, [
         p({ class: statusStyle.eyebrow }, eyebrow),

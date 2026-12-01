@@ -341,7 +341,7 @@ import type {
 } from '@craft-ts/component';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 
-const ItemList = craftComponent('ItemList', {}, function* () {
+const ItemList = craftComponent('ItemList', function* () {
   const items = yield* state(
     'items',
     [{ key: 'first' }, { key: 'second' }],
@@ -411,7 +411,7 @@ import type {
 } from '@craft-ts/component';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 
-const Counter = craftComponent('Counter', {}, function* () {
+const Counter = craftComponent('Counter', function* () {
   const isAuth = yield* state('isAuth', true);
   const isAdult = yield* state('isAdult', true);
   const increment = yield* craftMethod('increment', function* () {

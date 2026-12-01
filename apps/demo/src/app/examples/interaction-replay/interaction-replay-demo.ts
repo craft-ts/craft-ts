@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   ifNode,
   input,
@@ -52,7 +52,6 @@ export const { provideInteractionReplayDemoView, InteractionReplayDemoView } =
 
 export const InteractionReplayDemo = craftComponent(
   'InteractionReplayDemo',
-  { providers: [provideInteractionReplayDemoView()] },
   () =>
     section({ class: demo.page }, [
       heading('Interaction state replay'),
@@ -200,4 +199,4 @@ export const InteractionReplayDemo = craftComponent(
         ]),
       ]),
     ]),
-);
+).pipe(withProviders([provideInteractionReplayDemoView()]));

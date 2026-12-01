@@ -72,7 +72,7 @@ export const cartWeight = Effect.fnUntraced(function* (
 // #endregion standalone
 
 // #region component
-import { craftComponent, p } from '@craft-ts/component';
+import { craftComponent, withProviders, p } from '@craft-ts/component';
 import { craftExpose, craftService, state } from '@craft-ts/core';
 import { computedEffect } from '@craft-ts/effect';
 
@@ -94,11 +94,9 @@ const { CartTotalView, provideCartTotalView } = craftService(
   },
 );
 
-export const CartTotal = craftComponent(
-  'LearnEffectCartTotal',
-  { providers: [provideCartTotalView()] },
-  () => p(CartTotalView.totalLabel),
-);
+export const CartTotal = craftComponent('LearnEffectCartTotal', () =>
+  p(CartTotalView.totalLabel),
+).pipe(withProviders([provideCartTotalView()]));
 // #endregion component
 
 // #region refused

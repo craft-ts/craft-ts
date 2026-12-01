@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   li,
   p,
@@ -75,9 +75,6 @@ export const { PendingNodeDemoView, providePendingNodeDemoView } = craftService(
 
 export const pendingNodeDemo = craftComponent(
   'pendingNodeDemo',
-  {
-    providers: [providePendingNodeDemoView()],
-  },
   () =>
     section({ class: pendingDemo.page }, [
       heading('settledValue + pendingNode'),
@@ -110,6 +107,6 @@ export const pendingNodeDemo = craftComponent(
         }),
       ),
     ]),
-);
+).pipe(withProviders([providePendingNodeDemoView()]));
 
 export default pendingNodeDemo;

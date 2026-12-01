@@ -237,7 +237,7 @@ describe('analyzeDependencyGraph metrics', () => {
       'panel.ts': `
         ${CRAFT_STUBS}
 
-        const Panel = craftComponent('Panel', {}, function* () {
+        const Panel = craftComponent('Panel', function* () {
           const filter = yield* state('filter', 'all');
           const visible = craftComputed('visible', function* () {
             const value = (yield* filter()) as string;
@@ -273,7 +273,7 @@ describe('analyzeDependencyGraph metrics', () => {
     const root = await fixture({
       'panel.ts': `
         ${CRAFT_STUBS}
-        const Panel = craftComponent('Panel', {}, function* () {
+        const Panel = craftComponent('Panel', function* () {
           const filter = yield* state('filter', 'all');
           return div([span('x')]);
         });

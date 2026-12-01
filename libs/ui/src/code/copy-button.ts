@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   span,
   type Input,
 } from '@craft-ts/component';
@@ -38,7 +38,6 @@ export interface CopyButtonInput {
  */
 export const DocCopyButton = craftComponent(
   'DocCopyButton',
-  { providers: [provideDocCopyView()] },
   function* (input: CopyButtonInput) {
     const view = yield* DocCopyView();
     return button(
@@ -72,4 +71,4 @@ export const DocCopyButton = craftComponent(
       ],
     );
   },
-);
+).pipe(withProviders([provideDocCopyView()]));

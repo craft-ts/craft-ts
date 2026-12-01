@@ -47,7 +47,7 @@ ruleTester.run('no-raw-class (external /style entries)', rule, {
         import { button, craftComponent } from '@craft-ts/component';
         import { kit } from '@acme/kit/style';
 
-        export const Save = craftComponent('Save', {}, () =>
+        export const Save = craftComponent('Save', () =>
           button({ class: kit.button }, 'Save'),
         );
       `,
@@ -59,7 +59,7 @@ ruleTester.run('no-raw-class (external /style entries)', rule, {
         import { button, craftComponent } from '@craft-ts/component';
         import { kit } from '@acme/kit/style';
 
-        export const Save = craftComponent('Save', {}, () =>
+        export const Save = craftComponent('Save', () =>
           button(
             'save',
             { type: 'button', class: [kit.button, kit.danger] },

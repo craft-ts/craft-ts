@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   p,
@@ -92,77 +93,71 @@ export const { EffectI18nView, provideEffectI18nView } = craftService(
   },
 );
 
-const EffectI18nComponent = craftComponent(
-  'EffectI18nComponent',
-  {
-    providers: [provideEffectI18nView()],
-  },
-  function* () {
-    return div({ class: example.card, 'data-exampleTint': 'violet' }, [
-      heading({ class: example.title }, 'Translating inside an Effect program'),
-      p(
-        { class: example.intro },
-        'renderReceipt is a plain Effect that calls translateEffect. Its I18nEffectService requirement is provided by the route Layer, and the active locale is Craft state driving the query params.',
-      ),
-      div({ class: example.actions }, [
-        button(
-          'chooseEnglish',
-          {
-            class: example.button,
-            type: 'button',
-            *click() {
-              yield* (yield* EffectI18nView()).locale.chooseEnglish();
-            },
-            'aria-pressed': function* () {
-              return yield* (yield* EffectI18nView()).locale.englishPressed();
-            },
+const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
+  return div({ class: example.card, 'data-exampleTint': 'violet' }, [
+    heading({ class: example.title }, 'Translating inside an Effect program'),
+    p(
+      { class: example.intro },
+      'renderReceipt is a plain Effect that calls translateEffect. Its I18nEffectService requirement is provided by the route Layer, and the active locale is Craft state driving the query params.',
+    ),
+    div({ class: example.actions }, [
+      button(
+        'chooseEnglish',
+        {
+          class: example.button,
+          type: 'button',
+          *click() {
+            yield* (yield* EffectI18nView()).locale.chooseEnglish();
           },
-          'English',
-        ),
-        button(
-          'chooseFrench',
-          {
-            class: example.button,
-            type: 'button',
-            *click() {
-              yield* (yield* EffectI18nView()).locale.chooseFrench();
-            },
-            'aria-pressed': function* () {
-              return yield* (yield* EffectI18nView()).locale.frenchPressed();
-            },
+          'aria-pressed': function* () {
+            return yield* (yield* EffectI18nView()).locale.englishPressed();
           },
-          'Français',
-        ),
-      ]),
-      div({ class: example.receipt }, [
-        heading({ class: example.receiptTitle }, function* () {
-          return yield* (yield* EffectI18nView()).receiptQuery.heading();
-        }),
-        p({ class: example.receiptText }, function* () {
-          return yield* (yield* EffectI18nView()).receiptQuery.placed();
-        }),
-        p({ class: example.receiptText }, function* () {
-          return yield* (yield* EffectI18nView()).receiptQuery.total();
-        }),
-        p({ class: example.receiptText }, function* () {
-          return yield* (yield* EffectI18nView()).receiptQuery.lines();
-        }),
-      ]).pipe(
-        pendingNode({
-          fallback: () =>
-            p(
-              { class: example.loading, role: 'status', 'aria-live': 'polite' },
-              'Translating…',
-            ),
-        }),
+        },
+        'English',
       ),
-      p({ class: example.note }, [
-        'Both plural branches are declared, so ',
-        span({ class: example.mono }, 'defineLocaleLike'),
-        ' accepts the French catalogue. Drop a key from it and the build fails on the catalogue, before any French speaker sees an English string.',
-      ]),
-    ]);
-  },
-);
+      button(
+        'chooseFrench',
+        {
+          class: example.button,
+          type: 'button',
+          *click() {
+            yield* (yield* EffectI18nView()).locale.chooseFrench();
+          },
+          'aria-pressed': function* () {
+            return yield* (yield* EffectI18nView()).locale.frenchPressed();
+          },
+        },
+        'Français',
+      ),
+    ]),
+    div({ class: example.receipt }, [
+      heading({ class: example.receiptTitle }, function* () {
+        return yield* (yield* EffectI18nView()).receiptQuery.heading();
+      }),
+      p({ class: example.receiptText }, function* () {
+        return yield* (yield* EffectI18nView()).receiptQuery.placed();
+      }),
+      p({ class: example.receiptText }, function* () {
+        return yield* (yield* EffectI18nView()).receiptQuery.total();
+      }),
+      p({ class: example.receiptText }, function* () {
+        return yield* (yield* EffectI18nView()).receiptQuery.lines();
+      }),
+    ]).pipe(
+      pendingNode({
+        fallback: () =>
+          p(
+            { class: example.loading, role: 'status', 'aria-live': 'polite' },
+            'Translating…',
+          ),
+      }),
+    ),
+    p({ class: example.note }, [
+      'Both plural branches are declared, so ',
+      span({ class: example.mono }, 'defineLocaleLike'),
+      ' accepts the French catalogue. Drop a key from it and the build fails on the catalogue, before any French speaker sees an English string.',
+    ]),
+  ]);
+}).pipe(withProviders([provideEffectI18nView()]));
 
 export default EffectI18nComponent;

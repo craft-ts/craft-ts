@@ -10,7 +10,7 @@
  */
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   heading,
@@ -51,7 +51,6 @@ export const { EffectCounterRowView, provideEffectCounterRowView } =
 
 const EffectCounterRow = craftComponent(
   'EffectCounterRow',
-  { providers: [provideEffectCounterRowView()] },
   (inputs: { readonly counterId: Input<number> }) =>
     div({ class: example.row }, [
       span({ class: example.label }, ['Counter ', inputs.counterId]),
@@ -88,11 +87,10 @@ const EffectCounterRow = craftComponent(
         'Remove',
       ),
     ]),
-);
+).pipe(withProviders([provideEffectCounterRowView()]));
 
 const EffectCounters = craftComponent(
   'EffectCounters',
-  { providers: [provideEffectCountersView()] },
   () =>
     section({ class: example.page, 'data-testid': 'effect-counters' }, [
       heading({ class: example.title }, 'Counters'),
@@ -117,6 +115,6 @@ const EffectCounters = craftComponent(
         '+ Add Counter',
       ),
     ]),
-);
+).pipe(withProviders([provideEffectCountersView()]));
 
 export default EffectCounters;

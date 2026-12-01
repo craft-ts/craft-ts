@@ -5,7 +5,7 @@ import {
   assertDefinedInput,
   catchNode,
   catchInput,
-  craftComponent,
+  craftComponent, withProviders,
   CraftUnhandledExceptionError,
   section,
   span,
@@ -44,7 +44,6 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>('ready');
     const child = craftComponent(
       'assertDefinedInputTypeChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready'> }) {
         const { sourceValue } = yield* AssertDefinedInputTypeChildView();
         return span(function* () {
@@ -105,7 +104,6 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>(undefined);
     const child = craftComponent(
       'assertDefinedInputRuntimeChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready'> }) {
         const { sourceValue } =
           yield* AssertDefinedInputRuntimeChildView();
@@ -130,7 +128,6 @@ describe('assertDefinedInput', () => {
 
     const root = craftComponent(
       'assertDefinedInputRuntimeRoot',
-      { providers: [provideAssertDefinedInputRuntimeRootView()] },
       function* () {
         yield* AssertDefinedInputRuntimeRootView();
         return section([
@@ -153,7 +150,7 @@ describe('assertDefinedInput', () => {
           ),
         ]);
       },
-    );
+    ).pipe(withProviders([provideAssertDefinedInputRuntimeRootView()]));
 
     const {
       nativeElement: element,
@@ -195,7 +192,6 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>(undefined);
     const child = craftComponent(
       'assertDefinedInputValueCatchChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready' | 'idle'> }) {
         const { sourceValue } =
           yield* AssertDefinedInputValueCatchChildView();
@@ -227,12 +223,11 @@ describe('assertDefinedInput', () => {
 
     const root = craftComponent(
       'assertDefinedInputValueCatchRoot',
-      { providers: [provideAssertDefinedInputValueCatchRootView()] },
       function* () {
         yield* AssertDefinedInputValueCatchRootView();
         return section([child({ sourceValue: status })]);
       },
-    );
+    ).pipe(withProviders([provideAssertDefinedInputValueCatchRootView()]));
 
     const {
       nativeElement: element,
@@ -272,7 +267,6 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>(undefined);
     const child = craftComponent(
       'assertDefinedInputUnhandledChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready'> }) {
         const { sourceValue } =
           yield* AssertDefinedInputUnhandledChildView();
@@ -297,7 +291,6 @@ describe('assertDefinedInput', () => {
 
     const root = craftComponent(
       'assertDefinedInputUnhandledRoot',
-      { providers: [provideAssertDefinedInputUnhandledRootView()] },
       function* () {
         yield* AssertDefinedInputUnhandledRootView();
 
@@ -308,7 +301,7 @@ describe('assertDefinedInput', () => {
         });
         return section(unhandled as unknown as CraftNodeChildren);
       },
-    );
+    ).pipe(withProviders([provideAssertDefinedInputUnhandledRootView()]));
 
     await expect(renderCraftComponent(root)).rejects.toThrow(
       CraftUnhandledExceptionError,

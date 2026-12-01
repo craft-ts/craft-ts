@@ -42,7 +42,6 @@ import { TierLegend } from './tier-legend';
 
 export const ReviewLiveEvidence = craftComponent(
   'ReviewLiveEvidence',
-  {},
   function* (_inputs: Inputs) {
     // This evidence root distributes reactive sources to focused evidence
     // components and controls; each child keeps its own template bindings.

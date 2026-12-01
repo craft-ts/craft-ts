@@ -40,7 +40,7 @@ const CASES = [
   description: string;
 }[];
 
-export const CssVarsDemo = craftComponent('CssVarsDemo', {}, () =>
+export const CssVarsDemo = craftComponent('CssVarsDemo', () =>
   div({ class: cssVarsDemo.page }, [
     CssVarsPageNav(),
     div({ class: cssVarsDemo.intro }, [

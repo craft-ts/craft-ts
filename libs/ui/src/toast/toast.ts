@@ -57,7 +57,7 @@ export interface ToastInput {
 }
 
 /** One message: the tone's glyph, the text, and a button to send it away. */
-export const DocToast = craftComponent('DocToast', {}, (props: ToastInput) =>
+export const DocToast = craftComponent('DocToast', (props: ToastInput) =>
   div({ class: toastUi.root, 'data-tone': props.tone }, [
     DocIcon({
       name: function* () {
@@ -97,7 +97,7 @@ export const DocToast = craftComponent('DocToast', {}, (props: ToastInput) =>
  * a screen reader announces each message without taking focus from what the
  * reader is doing. It reads the queue from the layout above it.
  */
-export const DocToastRegion = craftComponent('DocToastRegion', {}, function* () {
+export const DocToastRegion = craftComponent('DocToastRegion', function* () {
   const queue = yield* DocToastQueue();
   return div(
     { class: toastUi.region, role: 'region', 'aria-label': 'Notifications' },

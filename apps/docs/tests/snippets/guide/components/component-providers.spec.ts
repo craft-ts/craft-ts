@@ -26,7 +26,6 @@ const { ProfileContext, provideProfileContext } = craftService(
 
 const Profile = craftComponent(
   'Profile',
-  {},
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.label),
 ).pipe(
   withComponentProviders(({ profileId }) => [

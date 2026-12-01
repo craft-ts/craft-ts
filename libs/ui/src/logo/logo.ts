@@ -11,7 +11,7 @@ const PARTS = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'shade', 'light']
  * Eight bands of the gradient, painted in order, then the shade of the folds and the pale
  * edge over them; the silhouette on the root cuts the lot to the shape of the logo.
  */
-export const DocLogo = craftComponent('DocLogo', {}, () =>
+export const DocLogo = craftComponent('DocLogo', () =>
   div(
     { class: logoUi.root, 'aria-hidden': 'true' },
     PARTS.map((name): CraftNodeChild => span({ class: logoUi.layer, 'data-part': name })),

@@ -13,6 +13,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   heading,
@@ -113,7 +114,6 @@ export const { EffectUploadRowView, provideEffectUploadRowView } = craftService(
 
 const EffectUploadRow = craftComponent(
   'EffectUploadRow',
-  {},
   (inputs: { readonly upload: Input<Upload> }) =>
     li({ class: example.item }, [
       div({ class: example.row }, [
@@ -165,47 +165,46 @@ const EffectUploadRow = craftComponent(
   ]),
 );
 
-const EffectUploads = craftComponent(
-  'EffectUploads',
-  { providers: [provideEffectUploadsView(), provideEffectUploadsEvents()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-uploads' }, [
-      heading({ class: example.title }, 'File uploads'),
-      p(
-        { class: example.text, 'data-exampleText': 'muted' },
-        'Each upload owns its transfer. Cancel one, cancel all, or restart a cancelled one: the others keep going.',
+const EffectUploads = craftComponent('EffectUploads', () =>
+  section({ class: example.page, 'data-testid': 'effect-uploads' }, [
+    heading({ class: example.title }, 'File uploads'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'Each upload owns its transfer. Cancel one, cancel all, or restart a cancelled one: the others keep going.',
+    ),
+    div({ class: example.row }, [
+      button(
+        'start-upload',
+        {
+          type: 'button',
+          class: buttonUi.root,
+          'data-variant': 'primary',
+          click: EffectUploadsView.uploads.start,
+        },
+        'Upload a file',
       ),
-      div({ class: example.row }, [
-        button(
-          'start-upload',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'primary',
-            click: EffectUploadsView.uploads.start,
-          },
-          'Upload a file',
-        ),
-        button(
-          'cancel-all',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            click: EffectUploadsEvents.cancelAll$.emit,
-          },
-          'Cancel all',
-        ),
-      ]),
-      ul(
-        { class: example.list },
-        forNode(
-          EffectUploadsView.uploads,
-          { track: (upload) => upload.id },
-          (upload) => EffectUploadRow({ upload }),
-        ),
+      button(
+        'cancel-all',
+        {
+          type: 'button',
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          click: EffectUploadsEvents.cancelAll$.emit,
+        },
+        'Cancel all',
       ),
     ]),
+    ul(
+      { class: example.list },
+      forNode(
+        EffectUploadsView.uploads,
+        { track: (upload) => upload.id },
+        (upload) => EffectUploadRow({ upload }),
+      ),
+    ),
+  ]),
+).pipe(
+  withProviders([provideEffectUploadsView(), provideEffectUploadsEvents()]),
 );
 
 export default EffectUploads;

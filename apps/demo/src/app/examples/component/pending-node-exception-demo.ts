@@ -1,7 +1,7 @@
 import {
   button,
   catchNode,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   li,
   p,
@@ -83,9 +83,6 @@ export const {
 
 export const pendingNodeExceptionDemo = craftComponent(
   'pendingNodeExceptionDemo',
-  {
-    providers: [providePendingNodeExceptionDemoView()],
-  },
   () => section({ class: pendingDemo.page }, [
         heading('settledValue — the failing path'),
         p(
@@ -157,6 +154,6 @@ export const pendingNodeExceptionDemo = craftComponent(
             }),
           ),
       ]),
-);
+).pipe(withProviders([providePendingNodeExceptionDemoView()]));
 
 export default pendingNodeExceptionDemo;

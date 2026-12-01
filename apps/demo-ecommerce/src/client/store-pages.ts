@@ -1,4 +1,4 @@
-import { a, article, aside, button, craftComponent, div, forNode, heading, headingSection, ifNode, input, li, main, p, section, span, strong, ul } from '@craft-ts/component';
+import { a, article, aside, button, craftComponent, withProviders, div, forNode, heading, headingSection, ifNode, input, li, main, p, section, span, strong, ul } from '@craft-ts/component';
 import { CraftRouter, CraftRouterLink, craftComputed, craftService, craftSleep, isCraftException, query } from '@craft-ts/core';
 import { catalog, placeOrder, searchCatalog } from './api';
 import { categoryName, categoryTone, euros, eventValue, failureOf, groupRule, lineKey, productEmoji, stockLabel } from './shop-format';
@@ -279,7 +279,7 @@ function productCard(cart: CartApi, pricing: Pricing, categories: Read<readonly 
   ]);
 }
 
-const HomePage = craftComponent('EcommerceHomePage', { providers: [provideStorefrontView()] }, function* () {
+const HomePage = craftComponent('EcommerceHomePage', function* () {
   const { storeQuery } = yield* StorefrontView();
   const cart = yield* Cart();
   const { promoNow } = yield* PromoClock();
@@ -306,9 +306,9 @@ const HomePage = craftComponent('EcommerceHomePage', { providers: [provideStoref
     div({ class: 'section-head' }, [div([span({ class: 'eyebrow' }, 'À la carte'), heading({ level: 2, class: 'section-title' }, 'Les incontournables')]), a('home-all', { class: 'text-link' }, 'Tout voir →').pipe(CraftRouterLink({ to: 'catalogue' }))]),
     div({ class: 'grid' }, forNode(storeQuery.featuredProducts, { track: (product) => product.id }, (product) => productCard(cart, pricing, storeQuery.categories, product))),
   ]);
-});
+}).pipe(withProviders([provideStorefrontView()]));
 
-const CataloguePage = craftComponent('EcommerceCataloguePage', { providers: [provideStorefrontView(), provideSearchView()] }, function* () {
+const CataloguePage = craftComponent('EcommerceCataloguePage', function* () {
   const { storeQuery } = yield* StorefrontView();
   const { searchQuery } = yield* SearchView();
   const cart = yield* Cart();
@@ -337,9 +337,9 @@ const CataloguePage = craftComponent('EcommerceCataloguePage', { providers: [pro
     ifNode(storeQuery.isLoading, () => div({ class: 'grid' }, [div({ class: 'card skeleton' }), div({ class: 'card skeleton' }), div({ class: 'card skeleton' })]),
       () => div({ class: 'grid' }, forNode(visibleProducts, { track: (product) => product.id, empty: () => p({ class: 'empty-note' }, 'Rien dans cette catégorie pour le moment.') }, (product) => productCard(cart, pricing, storeQuery.categories, product)))),
   ]);
-});
+}).pipe(withProviders([provideStorefrontView(), provideSearchView()]));
 
-const ProductPage = craftComponent('EcommerceProductPage', { providers: [provideStorefrontView(), provideProductView()] }, function* () {
+const ProductPage = craftComponent('EcommerceProductPage', function* () {
   const { storeQuery } = yield* StorefrontView();
   const { currentProduct: product, relatedProducts, categoryLabel, stockLevel, stockLabel: productStockLabel, formulaGroupsLabel } = yield* ProductView();
   const cart = yield* Cart();
@@ -370,9 +370,9 @@ const ProductPage = craftComponent('EcommerceProductPage', { providers: [provide
       div({ class: 'grid' }, forNode(relatedProducts, { track: (item) => item.id }, (item) => productCard(cart, pricing, storeQuery.categories, item))),
     ])),
   ]);
-});
+}).pipe(withProviders([provideStorefrontView(), provideProductView()]));
 
-const FormulaComposer = craftComponent('EcommerceFormulaComposer', {}, function* () {
+const FormulaComposer = craftComponent('EcommerceFormulaComposer', function* () {
   const cart = yield* Cart();
   const shopUi = yield* ShopUi();
   const { currentProduct, formulaDisplayGroups, formulaIsComplete, formulaPriceLabel, formulaButtonLabel } = yield* ProductView();
@@ -419,7 +419,7 @@ const FormulaComposer = craftComponent('EcommerceFormulaComposer', {}, function*
   ]);
 });
 
-const FormulaPage = craftComponent('EcommerceFormulaPage', { providers: [provideStorefrontView(), provideProductView()] }, function* () {
+const FormulaPage = craftComponent('EcommerceFormulaPage', function* () {
   const { storeQuery } = yield* StorefrontView();
   return main([
     a('formula-back', { class: 'text-link back-link' }, '← La boutique').pipe(CraftRouterLink({ to: 'catalogue' })),
@@ -427,7 +427,7 @@ const FormulaPage = craftComponent('EcommerceFormulaPage', { providers: [provide
     p({ class: 'subtitle' }, 'Choisissez chaque élément, le récapitulatif se met à jour au fil de vos choix.'),
     ifNode(storeQuery.isLoading, () => div({ class: 'panel skeleton tall' }), () => headingSection(FormulaComposer())),
   ]);
-});
+}).pipe(withProviders([provideStorefrontView(), provideProductView()]));
 
 function selectionSummary(line: CartLine, product: Product | undefined, products: readonly Product[], unitPrice: number): string {
   if (product?.kind !== 'formule' || !line.selections) return product?.kind === 'simple' ? euros(unitPrice) + ' l’unité' : '';
@@ -466,7 +466,7 @@ export const { CartPageView, provideCartPageView } = craftService({ name: 'cartP
   });
 });
 
-const CartPage = craftComponent('EcommerceCartPage', { providers: [provideStorefrontView(), provideCartPageView()] }, function* () {
+const CartPage = craftComponent('EcommerceCartPage', function* () {
   const cart = yield* Cart();
   const cartPage = yield* CartPageView();
   return main([
@@ -500,7 +500,7 @@ const CartPage = craftComponent('EcommerceCartPage', { providers: [provideStoref
         ]),
       ])),
   ]);
-});
+}).pipe(withProviders([provideStorefrontView(), provideCartPageView()]));
 
 export const { CheckoutPageView, provideCheckoutPageView } = craftService({ name: 'checkoutPageView', providedIn: 'toProvide' }, function* () {
   const { storeQuery, placeOrderProcess } = yield* StorefrontView();
@@ -541,7 +541,7 @@ export const { CheckoutPageView, provideCheckoutPageView } = craftService({ name
   });
 });
 
-const CheckoutPage = craftComponent('EcommerceCheckoutPage', { providers: [provideStorefrontView(), provideCheckoutPageView()] }, function* () {
+const CheckoutPage = craftComponent('EcommerceCheckoutPage', function* () {
   const { placeOrderProcess } = yield* StorefrontView();
   const cart = yield* Cart();
   const checkout = yield* CheckoutPageView();
@@ -578,6 +578,6 @@ const CheckoutPage = craftComponent('EcommerceCheckoutPage', { providers: [provi
         ]),
       ])),
   ]);
-});
+}).pipe(withProviders([provideStorefrontView(), provideCheckoutPageView()]));
 
 export { HomePage, CataloguePage, ProductPage, FormulaPage, CartPage, CheckoutPage };

@@ -1,4 +1,11 @@
-import { button, craftComponent, div, heading, p } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  heading,
+  p,
+} from '@craft-ts/component';
 import { craftService, state, craftMethod } from '@craft-ts/core';
 import { CssVarsPageNav } from './css-vars-demo.shared';
 import { AssignedMeter, RegisteredMeter } from './css-vars-property.shared';
@@ -17,36 +24,33 @@ const { CssVarsPropertyDemoView, provideCssVarsPropertyDemoView } =
     },
   );
 
-export const CssVarsPropertyDemo = craftComponent(
-  'CssVarsPropertyDemo',
-  { providers: [provideCssVarsPropertyDemoView()] },
-  () =>
-    div({ class: cssVarsDemo.page }, [
-      CssVarsPageNav(),
-      div({ class: cssVarsDemo.intro }, [
-        heading('Registered variables (@property)'),
-        p(
-          { class: cssVarsDemo.muted },
-          'The first meter keeps the registered initial value. The second one is assigned at runtime, and animates because the variable is typed.',
-        ),
-      ]),
-      div({ class: cssVarsDemo.grid }, [
-        RegisteredMeter(),
-        AssignedMeter({
-          value: CssVarsPropertyDemoView.meterValue,
-        }),
-      ]),
-      button(
-        'nudgeMeter',
-        {
-          class: buttonUi.root,
-          'data-variant': 'primary',
-          type: 'button',
-          click: CssVarsPropertyDemoView.meterValue.nudge,
-        },
-        'Move the second meter',
+export const CssVarsPropertyDemo = craftComponent('CssVarsPropertyDemo', () =>
+  div({ class: cssVarsDemo.page }, [
+    CssVarsPageNav(),
+    div({ class: cssVarsDemo.intro }, [
+      heading('Registered variables (@property)'),
+      p(
+        { class: cssVarsDemo.muted },
+        'The first meter keeps the registered initial value. The second one is assigned at runtime, and animates because the variable is typed.',
       ),
     ]),
-);
+    div({ class: cssVarsDemo.grid }, [
+      RegisteredMeter(),
+      AssignedMeter({
+        value: CssVarsPropertyDemoView.meterValue,
+      }),
+    ]),
+    button(
+      'nudgeMeter',
+      {
+        class: buttonUi.root,
+        'data-variant': 'primary',
+        type: 'button',
+        click: CssVarsPropertyDemoView.meterValue.nudge,
+      },
+      'Move the second meter',
+    ),
+  ]),
+).pipe(withProviders([provideCssVarsPropertyDemoView()]));
 
 export default CssVarsPropertyDemo;

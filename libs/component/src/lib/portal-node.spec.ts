@@ -12,6 +12,7 @@ import {
   a,
   button,
   craftComponent,
+  withProviders,
   div,
   hydrateCraft,
   ifNode,
@@ -35,16 +36,14 @@ it('escapes a contained pane while retaining its declaring injector, bindings an
       });
     },
   );
-  const Content = craftComponent('PortalOwnedContent', {}, function* () {
+  const Content = craftComponent('PortalOwnedContent', function* () {
     const { text } = yield* OverlayView();
     inject(DestroyRef).onDestroy(released);
     return div({ role: 'dialog' }, span(text));
   });
-  const Root = craftComponent(
-    'PortalOwner',
-    { providers: [provideOverlayView()] },
-    () => div({ id: 'pane' }, portalNode('body', Content({}))),
-  );
+  const Root = craftComponent('PortalOwner', () =>
+    div({ id: 'pane' }, portalNode('body', Content({}))),
+  ).pipe(withProviders([provideOverlayView()]));
   const view = await renderCraftComponent(Root);
   const pane = view.element.querySelector<HTMLElement>('#pane')!;
   pane.style.contain = 'layout paint';
@@ -67,7 +66,7 @@ it('moves the existing child view between targets without remounting or losing l
   document.body.append(left, right);
   const target = craftSignal<Element>(left);
   let instances = 0;
-  const Content = craftComponent('MovingPortalChild', {}, () => {
+  const Content = craftComponent('MovingPortalChild', () => {
     instances++;
     const clicks = craftSignal(0);
     return button(
@@ -76,7 +75,7 @@ it('moves the existing child view between targets without remounting or losing l
       () => String(clicks()),
     );
   });
-  const Root = craftComponent('MovingPortalOwner', {}, () =>
+  const Root = craftComponent('MovingPortalOwner', () =>
     portalNode(() => target(), Content({})),
   );
   const view = await renderCraftComponent(Root);
@@ -98,7 +97,7 @@ it('moves the existing child view between targets without remounting or losing l
 
 it('removes remote content when its conditional node disappears', async () => {
   const open = craftSignal(true);
-  const Root = craftComponent('ConditionalPortal', {}, () =>
+  const Root = craftComponent('ConditionalPortal', () =>
     div(
       ifNode(
         'open',
@@ -126,7 +125,7 @@ it('removes its remote range even when child cleanup fails', async () => {
   const fail = craftNodeDirective('PortalCleanupFailure', [], () => () => {
     throw failure;
   });
-  const Root = craftComponent('FailingPortalCleanup', {}, () =>
+  const Root = craftComponent('FailingPortalCleanup', () =>
     div(
       portalNode('body', span({ id: 'remote-cleanup' }, 'Remote').pipe(fail)),
     ),
@@ -139,7 +138,7 @@ it('removes its remote range even when child cleanup fails', async () => {
 
 it('serializes portal HTML after the app root and hydrates the same remote nodes', async () => {
   const label = craftSignal('Server');
-  const Root = craftComponent('SsrPortalOwner', {}, () =>
+  const Root = craftComponent('SsrPortalOwner', () =>
     div([
       span('Local'),
       portalNode(
@@ -171,7 +170,7 @@ it('serializes portal HTML after the app root and hydrates the same remote nodes
 
 it('discards an unclaimed server portal without touching unrelated document content', async () => {
   const open = craftSignal(true);
-  const Root = craftComponent('DiscardedServerPortal', {}, () =>
+  const Root = craftComponent('DiscardedServerPortal', () =>
     ifNode(
       'open',
       function* () {
@@ -197,7 +196,7 @@ it('discards an unclaimed server portal without touching unrelated document cont
 });
 
 it('keeps DOM security enforcement inside a portal', async () => {
-  const Root = craftComponent('UnsafePortal', {}, () =>
+  const Root = craftComponent('UnsafePortal', () =>
     portalNode('body', a({ href: 'javascript:alert(1)' }, 'Blocked')),
   );
   await expect(renderCraftComponent(Root)).rejects.toThrow(/scheme|URL/);
@@ -205,7 +204,7 @@ it('keeps DOM security enforcement inside a portal', async () => {
 });
 
 it('keeps multiple server portals distinct when hydrating one application', async () => {
-  const Root = craftComponent('MultipleSsrPortals', {}, () =>
+  const Root = craftComponent('MultipleSsrPortals', () =>
     div([
       portalNode('body', span({ id: 'portal-first' }, 'First')),
       portalNode('body', span({ id: 'portal-second' }, 'Second')),
@@ -228,7 +227,7 @@ it('keeps multiple server portals distinct when hydrating one application', asyn
 });
 
 it('includes remote content in the SSR HTML size budget', async () => {
-  const Root = craftComponent('PortalHtmlBudget', {}, () =>
+  const Root = craftComponent('PortalHtmlBudget', () =>
     portalNode('body', div('x'.repeat(2_000))),
   );
   await expect(

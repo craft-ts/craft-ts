@@ -23,7 +23,6 @@ function sourceFromQuery(source: string | undefined): string | undefined {
 /** Loads one versioned portable session into this isolated dashboard replay. */
 export const E2eReplayRoute = craftComponent(
   'E2eReplayRoute',
-  {},
   function* () {
     yield* (yield* E2eReplayRouteService()).loadSource(
       sourceFromQuery(

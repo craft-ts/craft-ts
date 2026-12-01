@@ -99,7 +99,7 @@ function recipeRunSummary(recipe: ResumeRecipeSummary): string {
  * meets it: the request in flight and what the agent says about it, then the
  * points it froze, the recipes it wrote, and the sessions those runs recorded.
  */
-export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
+export const ReplayResumes = craftComponent('ReplayResumes', function* () {
   // How it works, once: open while nothing exists yet, folded after.
   const howItWorks = details(
     {

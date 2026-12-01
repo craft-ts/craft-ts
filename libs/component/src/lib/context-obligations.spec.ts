@@ -15,10 +15,10 @@ const layout = craftStyles('contextObligationsTest', {
   provider: [provides(scrollPort.block)],
 });
 
-const Child = craftComponent('ContextObligationsChild', {}, function* () {
+const Child = craftComponent('ContextObligationsChild', function* () {
   return span({ class: layout.request }, 'Sticky');
 });
-const Intermediate = craftComponent('ContextObligationsIntermediate', {}, () =>
+const Intermediate = craftComponent('ContextObligationsIntermediate', () =>
   div(Child()),
 );
 const SealedIntermediate = sealComponent(Intermediate);

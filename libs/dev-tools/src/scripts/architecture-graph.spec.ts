@@ -257,7 +257,7 @@ describe('source trigger ownership', () => {
           });
           void refresh;
         });
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           yield* View();
           return button({ click: View.refresh }, 'Refresh');
         });
@@ -275,7 +275,7 @@ describe('source trigger ownership', () => {
           const refresh$ = yield* source$<void>('refresh$');
           yield* craftMethod('refresh', function* () { refresh$.emit(); });
         });
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           const { refresh } = yield* View();
           return button({ click: refresh }, 'Refresh');
         });
@@ -291,7 +291,7 @@ describe('source trigger ownership', () => {
         declare function craftExpose(name: string, value: unknown): any;
         declare const OUTPUT_BRAND: unique symbol;
         type Output<F> = F & { readonly [OUTPUT_BRAND]: F };
-        const Child = craftComponent('Child', {}, function* (_inputs: { onRefresh: Output<() => unknown> }) {
+        const Child = craftComponent('Child', function* (_inputs: { onRefresh: Output<() => unknown> }) {
           return null;
         });
         const { Actions } = craftService({ name: 'Actions' }, function* () {
@@ -301,7 +301,7 @@ describe('source trigger ownership', () => {
         const { View } = craftService({ name: 'View' }, function* () {
           yield* craftExpose('refresh', Actions.refresh);
         });
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           const { refresh } = yield* View();
           return Child({ onRefresh: refresh });
         });
@@ -319,7 +319,7 @@ describe('source trigger ownership', () => {
           const publish = yield* craftMethod('publish', function* () { refresh$.emit(); });
           yield* craftMethod('refresh', function* () { yield* publish(); });
         });
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           return button({ click: View.refresh }, 'Refresh');
         });
       `,
@@ -336,7 +336,7 @@ describe('source trigger ownership', () => {
           const refresh$ = yield* source$<void>('refresh$');
           yield* craftMethod('refresh', function* () { refresh$.emit(); });
         });
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           const { refresh } = yield* View();
           return widget({ render: refresh });
         });
@@ -396,7 +396,7 @@ describe('source trigger ownership', () => {
     const graph = await graphOf({
       'app.ts': `
         ${STUBS}
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           const refresh$ = yield* source$<void>('refresh$');
           return button({ click: () => refresh$.emit() }, 'Refresh');
         });
@@ -410,7 +410,7 @@ describe('source trigger ownership', () => {
     const graph = await graphOf({
       'app.ts': `
         ${STUBS}
-        const Page = craftComponent('Page', {}, function* () {
+        const Page = craftComponent('Page', function* () {
           const refresh$ = yield* source$<void>('refresh$');
           return input({ input: () => refresh$.emit() });
         });
@@ -497,7 +497,7 @@ describe('createArchitectureGraph', () => {
       'todo-page.ts': `
         ${STUBS}
         import { TodoStore } from './todo-store';
-        const TodoPage = craftComponent('TodoPage', {}, function* () {
+        const TodoPage = craftComponent('TodoPage', function* () {
           const store = yield* TodoStore();
           const todoForm = yield* state(
             'todoForm',
@@ -526,61 +526,6 @@ describe('createArchitectureGraph', () => {
     );
   });
 
-  it('finds input-driven mutations in a legacy four-argument component template', async () => {
-    const graph = await graphOf({
-      'projects-view.ts': `
-        ${STUBS}
-        type ProjectsViewOutput = {
-          name: { setValue(value: string): Generator<unknown, unknown, unknown> };
-          formName: () => Generator<unknown, string, unknown>;
-          add: { mutate(project: { name: string }): Generator<unknown, unknown, unknown> };
-        };
-        export const { ProjectsView, provideProjectsView } = craftService(
-          { name: 'ProjectsView' },
-          function* () {
-            const name = yield* state('projectName', '', function* ({ set }) { yield* craftMethod('setValue', set); });
-            const formName = craftComputed('formName', function* () { return yield* name(); });
-            const add = yield* mutation('addProject', {
-              method: (project: { name: string }) => project,
-              loader: () => ({}),
-            });
-            return { name, formName, add };
-          },
-        ) as {
-          ProjectsView: () => Generator<unknown, ProjectsViewOutput, unknown>;
-          provideProjectsView: () => unknown;
-        };
-      `,
-      'projects-page.ts': `
-        ${STUBS}
-        import { ProjectsView } from './projects-view';
-        const ProjectsPage = craftComponent(
-          'ProjectsPage',
-          { providers: [provideProjectsView()] },
-          () => ({}),
-          () => div([
-            input('ProjectName', {
-              value: function* () { return yield* (yield* ProjectsView()).formName(); },
-            }),
-            button('AddProject', {
-              click: function* () {
-                yield* (yield* ProjectsView()).add.mutate({
-                  name: yield* (yield* ProjectsView()).formName(),
-                });
-                yield* (yield* ProjectsView()).name.setValue('');
-              },
-            }),
-          ]),
-        );
-      `,
-    });
-
-    expect(inputActionFormViolations(graph.graph)).toHaveLength(1);
-    expect(() => assertInputActionForms(graph.graph)).toThrow(
-      /ProjectsPage.*insertFormSubmit/,
-    );
-  });
-
   it('finds input-dependent async processes declared in a service', async () => {
     const graph = await graphOf({
       'todo-store.ts': `
@@ -602,7 +547,7 @@ describe('createArchitectureGraph', () => {
       'todo-page.ts': `
         ${STUBS}
         import { TodoStore } from './todo-store';
-        const TodoPage = craftComponent('TodoPage', {}, function* () {
+        const TodoPage = craftComponent('TodoPage', function* () {
           const store = yield* TodoStore();
           return div([
             input({ value: store.titleInput }),
@@ -633,7 +578,7 @@ describe('createArchitectureGraph', () => {
       'todo-page.ts': `
         ${STUBS}
         import { TodoStore } from './todo-store';
-        const TodoPage = craftComponent('TodoPage', {}, function* () {
+        const TodoPage = craftComponent('TodoPage', function* () {
           const store = yield* TodoStore();
           const todoForm = yield* state(
             'todoForm',
@@ -670,7 +615,7 @@ describe('createArchitectureGraph', () => {
           }));
           return div([]);
         }
-        const HomePage = craftComponent('HomePage', {}, setupHome);
+        const HomePage = craftComponent('HomePage', setupHome);
         craftRoutes('app', [{ path: '', component: HomePage }]);
       `,
     });
@@ -776,7 +721,7 @@ describe('createArchitectureGraph', () => {
           () => ({}),
         );
 
-        const Admin = craftComponent('Admin', {}, function* () {
+        const Admin = craftComponent('Admin', function* () {
           yield* User();
           return div([]);
         });
@@ -1930,7 +1875,7 @@ describe('declarative architecture rules', () => {
       'app.ts': `
         ${STUBS}
         import { FilterStore } from './filters';
-        const Users = craftComponent('Users', {}, function* () {
+        const Users = craftComponent('Users', function* () {
           const filters = yield* FilterStore();
           yield* query('users', {
             params: () => filters.search(),
@@ -2561,7 +2506,7 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
@@ -2590,7 +2535,7 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
@@ -2631,7 +2576,7 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
@@ -2671,7 +2616,7 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
@@ -2706,7 +2651,7 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
@@ -2749,7 +2694,7 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
@@ -2907,13 +2852,13 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
       'skeleton.ts': `
         ${STUBS}
-        export const skeleton = craftComponent('Skeleton', {}, function* () {
+        export const skeleton = craftComponent('Skeleton', function* () {
           return div();
         });
       `,
@@ -2948,13 +2893,13 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
       'skeleton.ts': `
         ${STUBS}
-        export const skeleton = craftComponent('Skeleton', {}, function* () {
+        export const skeleton = craftComponent('Skeleton', function* () {
           return div();
         });
       `,
@@ -2981,13 +2926,13 @@ describe('route DI proofs', () => {
       `,
       'users.ts': `
         ${STUBS}
-        export const users = craftComponent('Users', {}, function* () {
+        export const users = craftComponent('Users', function* () {
           return div();
         });
       `,
       'error-screen.ts': `
         ${STUBS}
-        export const errorScreen = craftComponent('ErrorScreen', {}, function* () {
+        export const errorScreen = craftComponent('ErrorScreen', function* () {
           return div();
         });
       `,
@@ -3014,7 +2959,7 @@ describe('app config DI proofs', () => {
     const graph = await graphOf({
       'app.config.ts': `
         ${APP_CONFIG_STUBS}
-        export const ErrorScreen = craftComponent('ErrorScreen', {}, function* () {
+        export const ErrorScreen = craftComponent('ErrorScreen', function* () {
           return div();
         });
         export const appConfig = craftAppConfig({
@@ -3033,7 +2978,7 @@ describe('app config DI proofs', () => {
     const graph = await graphOf({
       'app.config.ts': `
         ${APP_CONFIG_STUBS}
-        export const LoadErrorScreen = craftComponent('LoadErrorScreen', {}, function* () {
+        export const LoadErrorScreen = craftComponent('LoadErrorScreen', function* () {
           return div();
         });
         export const appConfig = craftAppConfig({
@@ -3052,10 +2997,10 @@ describe('app config DI proofs', () => {
     const graph = await graphOf({
       'app.config.ts': `
         ${APP_CONFIG_STUBS}
-        export const ErrorScreen = craftComponent('ErrorScreen', {}, function* () {
+        export const ErrorScreen = craftComponent('ErrorScreen', function* () {
           return div();
         });
-        export const LoadErrorScreen = craftComponent('LoadErrorScreen', {}, function* () {
+        export const LoadErrorScreen = craftComponent('LoadErrorScreen', function* () {
           return div();
         });
         export const appConfig = craftAppConfig({
@@ -3652,7 +3597,6 @@ describe('assertInteractiveElementNamed', () => {
 
         export const Counter = craftComponent(
           'Counter',
-          {},
           () => button({ click() {} }, '+'),
         );
       `,
@@ -3674,7 +3618,6 @@ describe('assertInteractiveElementNamed', () => {
         const name = 'increment';
         export const Counter = craftComponent(
           'Counter',
-          {},
           () => button(name, {}, '+'),
         );
       `,
@@ -3695,13 +3638,11 @@ describe('assertInteractiveElementNamed', () => {
 
         export const Login = craftComponent(
           'Login',
-          {},
           () => button('save', { type: 'button' }, 'Save'),
         );
 
         export const Checkout = craftComponent(
           'Checkout',
-          {},
           () => input('save', { type: 'text' }),
         );
       `,
@@ -3725,7 +3666,6 @@ describe('assertInteractiveElementNamed', () => {
 
         export const Login = craftComponent(
           'Login',
-          {},
           () => [
             input('loginEmail', { type: 'email' }),
             input({ type: 'hidden', name: 'csrf' }),
@@ -3747,7 +3687,6 @@ describe('assertInteractiveElementNamed', () => {
 
         export const Card = craftComponent(
           'Card',
-          {},
           () => div({ click() {} }, 'Open'),
         );
       `,

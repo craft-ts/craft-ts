@@ -10,6 +10,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ɵcreateCraftApplicationInjector } from '../bootstrap';
 import { mountCraftComponentOnHost } from '../bridge';
 import { craftComponent } from '../component';
+import { withProviders } from '../composition';
 import { forNode } from '../for-node';
 import { div } from '../hyperscript';
 import type { ComponentTags } from '../template-contract';
@@ -48,42 +49,36 @@ describe('text host', () => {
         });
       },
     );
-    const board = craftComponent(
-      'TaskBoard',
-      { providers: [provideTaskView()] },
-      () =>
-        box(
-          {
-            border: true,
-            title: 'Tasks',
-            // As for any handler, Craft runs the action the handler returns.
-            keydown: (event) =>
-              event.key === 'ArrowDown'
-                ? TaskView.selected.down()
-                : event.key === 'ArrowUp'
-                  ? TaskView.selected.up()
-                  : undefined,
-          },
-          [
-            forNode(
-              TaskView.taskLines,
-              { track: (task) => task.label },
-              (task) =>
-                text(
-                  {
-                    inverse: function* () {
-                      return (yield* task()).selected;
-                    },
-                  },
-                  function* () {
-                    return (yield* task()).label;
-                  },
-                ),
+    const board = craftComponent('TaskBoard', () =>
+      box(
+        {
+          border: true,
+          title: 'Tasks',
+          // As for any handler, Craft runs the action the handler returns.
+          keydown: (event) =>
+            event.key === 'ArrowDown'
+              ? TaskView.selected.down()
+              : event.key === 'ArrowUp'
+                ? TaskView.selected.up()
+                : undefined,
+        },
+        [
+          forNode(TaskView.taskLines, { track: (task) => task.label }, (task) =>
+            text(
+              {
+                inverse: function* () {
+                  return (yield* task()).selected;
+                },
+              },
+              function* () {
+                return (yield* task()).label;
+              },
             ),
-            row([text('↑↓: move'), text('q: quit')]),
-          ],
-        ),
-    );
+          ),
+          row([text('↑↓: move'), text('q: quit')]),
+        ],
+      ),
+    ).pipe(withProviders([provideTaskView()]));
     // The tags come from the template's type, the list items' included.
     expectTypeOf<ComponentTags<typeof board>>().toEqualTypeOf<
       'box' | 'row' | 'text'
@@ -112,7 +107,7 @@ describe('text host', () => {
   });
 
   it('refuses an HTML element: the host only shows its own vocabulary', async () => {
-    const page = craftComponent('HtmlPage', {}, () => div('Hello'));
+    const page = craftComponent('HtmlPage', () => div('Hello'));
     await expect(
       // @ts-expect-error a text host does not show <div>
       renderCraftComponentOnTestHost(page, { host: createCraftTextHost() }),
@@ -124,8 +119,8 @@ describe('text host', () => {
   });
 
   it('refuses at compile time an HTML child component, and accepts it on a host that shows every tag', async () => {
-    const badge = craftComponent('HtmlBadge', {}, () => div('New'));
-    const panel = craftComponent('TextPanel', {}, () =>
+    const badge = craftComponent('HtmlBadge', () => div('New'));
+    const panel = craftComponent('TextPanel', () =>
       box({ title: 'Panel' }, [text('Hello'), badge()]),
     );
     expectTypeOf<ComponentTags<typeof panel>>().toEqualTypeOf<
@@ -144,7 +139,7 @@ describe('text host', () => {
     const injector = ɵcreateCraftApplicationInjector({ providers: [] });
     const host = createCraftTextHost();
     const root = host.createRoot();
-    const greeting = craftComponent('TextGreeting', {}, () =>
+    const greeting = craftComponent('TextGreeting', () =>
       box({ border: true, title: 'Hi' }, [text('Hello')]),
     );
     const mounted = mountCraftComponentOnHost(greeting, host, root, injector);
@@ -152,7 +147,7 @@ describe('text host', () => {
     mounted.destroy();
     expect(host.frame(root)).toEqual([]);
 
-    const page = craftComponent('HtmlAppPage', {}, () => div('Hello'));
+    const page = craftComponent('HtmlAppPage', () => div('Hello'));
     expect(() =>
       // @ts-expect-error a text host does not show <div>
       mountCraftComponentOnHost(page, host, host.createRoot(), injector),
@@ -160,7 +155,7 @@ describe('text host', () => {
   });
 
   it('lays out in a given width: a filled box takes it, a long line is cut', async () => {
-    const card = craftComponent('WidthCard', {}, () =>
+    const card = craftComponent('WidthCard', () =>
       box({ border: true, fill: true, title: 'Notes' }, [
         text('short'),
         text({ inverse: true }, 'a line far too long for the room'),
@@ -187,7 +182,7 @@ describe('text host', () => {
     expect(['a', '日', '🚀', '\u0301', '✔'].map(ɵcraftTextCellWidth)).toEqual([
       1, 2, 2, 0, 1,
     ]);
-    const card = craftComponent('WideCard', {}, () =>
+    const card = craftComponent('WideCard', () =>
       box({ border: true }, [text('日本語のテキスト'), text('🚀 go')]),
     );
     const host = createCraftTextHost();
@@ -220,37 +215,33 @@ describe('text host', () => {
         });
       },
     );
-    const list = craftComponent(
-      'ScrollingList',
-      { providers: [provideScrollList()] },
-      function* () {
-        const view = yield* ScrollList();
-        const selected = yield* view.selected();
-        const items = yield* view.items();
-        return box(
-          {
-            border: true,
-            height: 3,
-            keydown: (event) =>
-              event.key === 'ArrowUp' ? ScrollList.selected.up() : undefined,
-          },
-          [
-            forNode(ScrollList.items, { track: (item) => item }, (item) =>
-              text(
-                {
-                  inverse: function* () {
-                    return items.indexOf(yield* item()) === selected;
-                  },
+    const list = craftComponent('ScrollingList', function* () {
+      const view = yield* ScrollList();
+      const selected = yield* view.selected();
+      const items = yield* view.items();
+      return box(
+        {
+          border: true,
+          height: 3,
+          keydown: (event) =>
+            event.key === 'ArrowUp' ? ScrollList.selected.up() : undefined,
+        },
+        [
+          forNode(ScrollList.items, { track: (item) => item }, (item) =>
+            text(
+              {
+                inverse: function* () {
+                  return items.indexOf(yield* item()) === selected;
                 },
-                function* () {
-                  return yield* item();
-                },
-              ),
+              },
+              function* () {
+                return yield* item();
+              },
             ),
-          ],
-        );
-      },
-    );
+          ),
+        ],
+      );
+    }).pipe(withProviders([provideScrollList()]));
     const host = createCraftTextHost();
     const { root, flush, destroy } = await renderCraftComponentOnTestHost(
       list,

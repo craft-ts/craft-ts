@@ -70,7 +70,7 @@ export interface ModeToggleInput {
  * The button that switches the appearance. Its glyph shows where it goes — the
  * moon in light, the sun in dark — and its name says the same in words.
  */
-export const DocModeToggle = craftComponent('DocModeToggle', {}, function* (
+export const DocModeToggle = craftComponent('DocModeToggle', function* (
   props: ModeToggleInput,
 ) {
   const view = yield* DocModeView();

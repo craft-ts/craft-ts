@@ -7,7 +7,7 @@
  */
 import {
   a,
-  craftComponent,
+  craftComponent, withProviders,
   h,
   heading,
   matchNode,
@@ -39,7 +39,6 @@ export const { EffectPersonView, provideEffectPersonView } = craftService(
 
 const EffectPerson = craftComponent(
   'EffectPerson',
-  { providers: [provideEffectPersonView()] },
   () =>
     section({ class: example.card, 'data-testid': 'effect-person' }, [
       a('back-to-people', { href: '/effect-ui/people' }, '← Back to People').pipe(
@@ -63,6 +62,6 @@ const EffectPerson = craftComponent(
         ],
       }),
     ]),
-);
+).pipe(withProviders([provideEffectPersonView()]));
 
 export default EffectPerson;

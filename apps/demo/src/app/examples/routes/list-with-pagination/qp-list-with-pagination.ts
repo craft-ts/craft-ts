@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   option,
@@ -63,82 +64,77 @@ export const { QpListWithPaginationView, provideQpListWithPaginationView } =
     },
   );
 
-const QpListWithPagination = craftComponent(
-  'QpListWithPagination',
-  {
-    providers: [provideQpListWithPaginationView()],
-  },
-  () =>
-    div({ class: example.panel }, [
-      heading({ class: example.title }, [
-        'Route QueryParams pagination: ',
-        StatusComponent({
-          status: QpListWithPaginationView.usersQuery.currentPageStatus,
-        }),
-      ]).pipe(
-        pendingNode({
-          fallback: () =>
-            heading(
-              { class: example.title },
-              'Route QueryParams pagination: Loading…',
-            ),
-        }),
-      ),
-      table(
-        { class: example.table },
-        tbody(
-          forNode(
-            QpListWithPaginationView.usersQuery.currentPageData,
-            { track: (user) => user.id },
-            (user) =>
-              tr({ class: example.tableRow }, [
-                td({ class: example.td }, function* () {
-                  return (yield* user()).id;
-                }),
-                td({ class: example.td }, function* () {
-                  return (yield* user()).name;
-                }),
-              ]),
+const QpListWithPagination = craftComponent('QpListWithPagination', () =>
+  div({ class: example.panel }, [
+    heading({ class: example.title }, [
+      'Route QueryParams pagination: ',
+      StatusComponent({
+        status: QpListWithPaginationView.usersQuery.currentPageStatus,
+      }),
+    ]).pipe(
+      pendingNode({
+        fallback: () =>
+          heading(
+            { class: example.title },
+            'Route QueryParams pagination: Loading…',
           ),
+      }),
+    ),
+    table(
+      { class: example.table },
+      tbody(
+        forNode(
+          QpListWithPaginationView.usersQuery.currentPageData,
+          { track: (user) => user.id },
+          (user) =>
+            tr({ class: example.tableRow }, [
+              td({ class: example.td }, function* () {
+                return (yield* user()).id;
+              }),
+              td({ class: example.td }, function* () {
+                return (yield* user()).name;
+              }),
+            ]),
         ),
       ),
-      div({ class: example.pagination, 'data-testid': 'pagination' }, [
-        select(
-          'pageSize',
-          {
-            class: example.pageSize,
-            'aria-label': 'Page size',
-            value: QpListWithPaginationView.pagination.pageSize,
-            change: QpListWithPaginationView.updatePageSize,
-          },
-          [2, 4, 8, 16].map((size) => option({ value: size }, size)),
-        ),
-        button(
-          'previousPage',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            click: QpListWithPaginationView.pagination.previousPage,
-          },
-          'Previous',
-        ),
-        span(
-          { class: example.currentPage, 'data-testid': 'current-page' },
-          QpListWithPaginationView.pagination.page,
-        ),
-        button(
-          'nextPage',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            click: QpListWithPaginationView.pagination.nextPage,
-          },
-          'Next',
-        ),
-      ]),
+    ),
+    div({ class: example.pagination, 'data-testid': 'pagination' }, [
+      select(
+        'pageSize',
+        {
+          class: example.pageSize,
+          'aria-label': 'Page size',
+          value: QpListWithPaginationView.pagination.pageSize,
+          change: QpListWithPaginationView.updatePageSize,
+        },
+        [2, 4, 8, 16].map((size) => option({ value: size }, size)),
+      ),
+      button(
+        'previousPage',
+        {
+          type: 'button',
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          click: QpListWithPaginationView.pagination.previousPage,
+        },
+        'Previous',
+      ),
+      span(
+        { class: example.currentPage, 'data-testid': 'current-page' },
+        QpListWithPaginationView.pagination.page,
+      ),
+      button(
+        'nextPage',
+        {
+          type: 'button',
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          click: QpListWithPaginationView.pagination.nextPage,
+        },
+        'Next',
+      ),
     ]),
-);
+  ]),
+).pipe(withProviders([provideQpListWithPaginationView()]));
 
 export default QpListWithPagination;

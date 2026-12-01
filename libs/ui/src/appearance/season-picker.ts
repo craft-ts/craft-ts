@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   span,
   type CraftNodeChild,
@@ -121,7 +122,6 @@ const glyph = (name: IconName) =>
  */
 export const DocSeasonPicker = craftComponent(
   'DocSeasonPicker',
-  { providers: [provideDocMenuView()] },
   function* (props: SeasonPickerInput) {
     const view = yield* DocSeasonView();
     const menu = yield* DocMenuView();
@@ -214,4 +214,4 @@ export const DocSeasonPicker = craftComponent(
       ),
     ]);
   },
-);
+).pipe(withProviders([provideDocMenuView()]));

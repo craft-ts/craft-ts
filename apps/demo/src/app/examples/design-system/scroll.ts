@@ -43,7 +43,7 @@ import { dsTheme } from './foundation.style.ts';
 import { backToTop, shell } from './scroll.style.ts';
 
 /** Asks for a scroll port. Cannot provide one. Does not pretend to. */
-export const BackToTop = craftComponent('BackToTop', {}, () =>
+export const BackToTop = craftComponent('BackToTop', () =>
   div({ class: backToTop.anchor }, [
     button(
       'backToTop',
@@ -82,7 +82,7 @@ const filler = (count: number) =>
   );
 
 /** The layout owns the scroll port and checks that its subtree is complete. */
-export const ScrollDemo = craftComponent('ScrollDemo', {}, () =>
+export const ScrollDemo = craftComponent('ScrollDemo', () =>
   assertContextSatisfied(
     div({ class: dsTheme.root }, [
       section({ class: stack.column }, [

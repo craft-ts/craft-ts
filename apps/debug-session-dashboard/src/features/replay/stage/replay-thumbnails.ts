@@ -36,7 +36,6 @@ import {
 /** The points on the timeline: where the replay can be taken with one click. */
 export const ReplayThumbnailMarks = craftComponent(
   'ReplayThumbnailMarks',
-  {},
   function* () {
     return ul(
       {
@@ -140,7 +139,6 @@ export const ReplayThumbnailMarks = craftComponent(
 /** The line about the pictures, shown while they are being made or when they failed. */
 export const ReplayThumbnailsStatus = craftComponent(
   'ReplayThumbnailsStatus',
-  {},
   (inputs: { readonly retryThumbnails: Input<() => void> }) =>
     div(
       {

@@ -185,7 +185,7 @@ const { counter } = state('counter', 0, function* ({ update }) {
 import { craftComponent, p } from '@craft-ts/component';
 import { fromEventToSource$, on$, state } from '@craft-ts/core';
 
-export const Clicker = craftComponent('Clicker', {}, function* () {
+export const Clicker = craftComponent('Clicker', function* () {
   const click$ = fromEventToSource$<MouseEvent>(document, 'click');
 
   const clicks = yield* state('clicks', 0, function* ({ update }) {
@@ -202,7 +202,7 @@ export const Clicker = craftComponent('Clicker', {}, function* () {
 ### Input Value Tracking
 
 ```typescript
-export const Search = craftComponent('Search', {}, function* () {
+export const Search = craftComponent('Search', function* () {
   const input$ = fromEventToSource$(document, 'input', {
     computedValue: (event: Event) => (event.target as HTMLInputElement).value,
   });
@@ -224,7 +224,6 @@ export const Search = craftComponent('Search', {}, function* () {
 ```typescript
 export const InfiniteScroll = craftComponent(
   'InfiniteScroll',
-  {},
   function* () {
     const scroll$ = fromEventToSource$(window, 'scroll', {
       computedValue: () => ({
@@ -256,7 +255,7 @@ export const InfiniteScroll = craftComponent(
 ### Window Resize Handling
 
 ```typescript
-export const Responsive = craftComponent('Responsive', {}, function* () {
+export const Responsive = craftComponent('Responsive', function* () {
   const resize$ = fromEventToSource$(window, 'resize', {
     computedValue: () => ({
       width: window.innerWidth,
@@ -291,7 +290,6 @@ export const Responsive = craftComponent('Responsive', {}, function* () {
 ```typescript
 export const Dynamic = craftComponent(
   'Dynamic',
-  {},
   function* (items: Input<readonly Item[]>) {
     let currentListener$: FromEventToSource$<MouseEvent> | undefined;
 
@@ -328,7 +326,7 @@ interface Position {
   y: number;
 }
 
-export const CursorTracker = craftComponent('CursorTracker', {}, function* () {
+export const CursorTracker = craftComponent('CursorTracker', function* () {
   const mouseMove$ = fromEventToSource$(document, 'mousemove', {
     computedValue: (event: MouseEvent) => ({
       x: event.clientX,

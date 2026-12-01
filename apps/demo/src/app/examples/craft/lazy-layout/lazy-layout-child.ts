@@ -12,7 +12,6 @@ import { example } from '../../shared/example.style';
 
 const LazyLayoutChildComponent = craftComponent(
   'LazyLayoutChildComponent',
-  {},
   (inputs: {
     readonly teamId: Input<string>;
     readonly someParentRouteData: Input<string>;

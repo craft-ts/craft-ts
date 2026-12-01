@@ -1,7 +1,7 @@
 import { button, craftComponent, div } from '../craft-runtime';
 import { Counter } from './counter';
 
-export const FirstPage = craftComponent('FirstPage', {}, function* () {
+export const FirstPage = craftComponent('FirstPage', function* () {
   const { counter } = yield* Counter();
   return div([
     button({ click: counter.increment }),

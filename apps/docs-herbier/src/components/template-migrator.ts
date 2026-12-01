@@ -1,6 +1,6 @@
 import {
   button,
-  craftComponent,
+  craftComponent, withProviders,
   div,
   forNode,
   input,
@@ -58,7 +58,6 @@ const { MigratorView, provideMigratorView } = craftService(
  */
 export const TemplateMigrator = craftComponent(
   'TemplateMigrator',
-  { providers: [provideMigratorView()] },
   function* () {
     const view = yield* MigratorView();
     const result = function* () {
@@ -136,4 +135,4 @@ export const TemplateMigrator = craftComponent(
       ),
     ]);
   },
-);
+).pipe(withProviders([provideMigratorView()]));

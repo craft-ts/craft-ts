@@ -18,7 +18,6 @@ import { craftPending } from './craft-defaults.style';
  */
 const DefaultCraftPendingComponent = craftComponent(
   'craftPending',
-  {},
   () => div({ class: craftPending.root }, ɵinjectCraftLoadingText()),
 );
 

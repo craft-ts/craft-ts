@@ -62,7 +62,6 @@ import { craftComputed, state, craftMethod } from '@craft-ts/core';
 
 export const Counter = craftComponent(
   'Counter',
-  {},
   function* () {
     const counter = yield* state('counter', 0, function* ({ state, update, set }) {
       yield* craftMethod('increment', () => update((value) => value + 1));

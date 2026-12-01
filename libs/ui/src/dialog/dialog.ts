@@ -37,7 +37,6 @@ export interface DialogInput {
  */
 export const DocDialog = craftComponent(
   'DocDialog',
-  {},
   function* (props: DialogInput) {
     const open = yield* props.open();
     const headingText = yield* props.heading();
