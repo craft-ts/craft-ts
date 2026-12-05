@@ -2,6 +2,7 @@ import type { Provider } from './host/craft-compat';
 import type { CraftInjector } from './host/craft-injector';
 import type { Subscribable } from './stream-kernel/subscribable';
 import type { ConcreteServiceScope } from './craft-service.shared';
+import { untracked } from './host/craft-signal';
 import {
   injectFnWrapper,
   ɵIDENTITY_FN_ADAPTER,
@@ -663,7 +664,14 @@ function resolveServiceYield(
     providedIn: request.providedIn,
     hostScope,
     injector,
-    resolve: () => request.resolve(injector, hostScope),
+    // `yield* Service()` hands back an instance, not a value: the consumer
+    // reads what it needs from it, in the binding that needs it. Built here
+    // for the first consumer, a service would otherwise subscribe that
+    // consumer (often a whole template) to whatever its body reads, and every
+    // change of the service's state would run it again. Provider factories
+    // that must stay reactive (`withProviders`) are resolved apart, in a
+    // computed of their own.
+    resolve: () => untracked(() => request.resolve(injector, hostScope)),
   };
 
   if (wrappers.length === 0) {
