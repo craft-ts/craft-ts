@@ -29,10 +29,18 @@ export function exportResumeRecipeToPlaywright(value: unknown): Readonly<{ fileN
       case 'handoff':
         manualSteps.push(index);
         return `  await test.step(${literal(`Human handoff: ${String(step['message'] ?? 'continue in the app')}`)}, async () => {\n    // TODO: replace with a deterministic test identity or a Playwright storage state.\n    await test.pause();\n  });`;
+      case 'expect': {
+        const condition = isRecord(step['condition']) ? step['condition'] : {};
+        if (typeof condition['text'] === 'string')
+          return `  await expect(page.locator('body')).toContainText(new RegExp(${literal(condition['text'])}));`;
+        if (typeof condition['route'] === 'string')
+          return `  await expect(page).toHaveURL((url) => url.pathname.startsWith(${literal(condition['route'])}));`;
+        manualSteps.push(index);
+        return `  // TODO step ${index + 1} (expect): translate the Craft condition into an app-specific Playwright assertion.`;
+      }
       case 'create':
       case 'ensure':
       case 'invoke':
-      case 'expect':
       case 'checkpoint':
         manualSteps.push(index);
         return `  // TODO step ${index + 1} (${String(step['type'])}): translate the Craft condition or operation into an app-specific Playwright assertion.`;
@@ -42,7 +50,7 @@ export function exportResumeRecipeToPlaywright(value: unknown): Readonly<{ fileN
     }
   }).join('\n');
   const source = [
-    "import { test } from '@playwright/test';",
+    "import { expect, test } from '@playwright/test';",
     '',
     '// Exploratory scaffold. Review every TODO before using it in CI.',
     `test(${literal(goal)}, async ({ page }) => {`,

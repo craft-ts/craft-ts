@@ -85,6 +85,13 @@ export async function runResumeRecipe(
     throw new Error(
       `Recipe belongs to ${recipe.origin}, but this tab is ${location.origin}.`,
     );
+  // Read before marking the session: marking stamps a launch id on the URL,
+  // and only a launch id the dashboard opened the tab with proves a fresh tab.
+  const launchedByDashboard = Boolean(
+    new URLSearchParams(location.search).get(
+      CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM,
+    ),
+  );
   markCurrentDebugSessionAsRecipeRun(recipe.id);
   const supervised = params['supervised'] === true;
   const existingRunId =
@@ -111,11 +118,7 @@ export async function runResumeRecipe(
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           supervised,
-          freshTab: Boolean(
-            new URLSearchParams(location.search).get(
-              CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM,
-            ),
-          ),
+          freshTab: launchedByDashboard,
         }),
       },
     );
@@ -425,7 +428,7 @@ async function executeStep(
       if (conditionHolds(condition, context, runtime)) return;
       const remedies = normalizeRemedy(step['remedy']);
       if (remedies.length) {
-        requireWritePermission(recipe, 'remedy');
+        requireWritePermission(recipe, 'remedy', index);
         for (const remedy of remedies)
           await executeStep(
             remedy as RecipeStep,
@@ -459,7 +462,7 @@ async function executeStep(
       return;
     }
     case 'act': {
-      requireWritePermission(recipe, 'act');
+      requireWritePermission(recipe, 'act', index);
       const action = resolveValue(
         step['action'] ?? step,
         context,
@@ -480,7 +483,7 @@ async function executeStep(
       }
       const remedies = normalizeRemedy(step['remedy']);
       if (remedies.length) {
-        requireWritePermission(recipe, 'remedy');
+        requireWritePermission(recipe, 'remedy', index);
         for (const remedy of remedies)
           await executeStep(
             remedy as RecipeStep,
@@ -730,6 +733,8 @@ function conditionHolds(
   if (!isRecord(condition)) return false;
   if (typeof condition['route'] === 'string')
     return route().startsWith(condition['route']);
+  if (typeof condition['text'] === 'string')
+    return new RegExp(condition['text']).test(visiblePageText());
   if (typeof condition['address'] === 'string')
     return handoffConditionHolds(
       condition as HandoffCondition,
@@ -1013,7 +1018,24 @@ async function announce(
   }
 }
 
-function requireWritePermission(recipe: Recipe, operation: string): void {
+/**
+ * A page gesture or a remedy may reach the server, so a read-only objective
+ * blocks it, unless the simulated network is active at this step: every Craft
+ * call then answers from a mock case and any other fetch or XHR fails closed,
+ * so the gesture cannot write. `create` calls the server function directly and
+ * stays blocked whatever the network mode.
+ */
+function requireWritePermission(
+  recipe: Recipe,
+  operation: string,
+  stepIndex?: number,
+): void {
+  if (
+    stepIndex !== undefined &&
+    operation !== 'create' &&
+    recipeNetworkModeAt(recipe, stepIndex) === 'mocked'
+  )
+    return;
   if (!recipe.objective.mayWrite)
     throw new Error(
       `Recipe objective does not permit server writes; ${operation} was blocked.`,
@@ -1172,6 +1194,30 @@ function ordinalFree(address: string): string {
     .map((part) => part.replace(/#\d+$/, ''))
     .join(' / ');
 }
+/** Panels the guided resume adds to the page: they quote the goal, not the app. */
+const GUIDED_RESUME_OVERLAYS =
+  '[data-craft-guided-resume-chat], [data-craft-guided-resume-handoff], [data-craft-resume-checkpoint-notice]';
+
+/**
+ * The text the person reads in the app, for `{ text }` conditions: rendered
+ * text without the agent's own panels, so an announcement that quotes the
+ * expected message cannot satisfy the expectation.
+ */
+function visiblePageText(): string {
+  const body = document.body as HTMLElement | null;
+  if (!body) return '';
+  const textOf = (element: HTMLElement) =>
+    element.innerText ?? element.textContent ?? '';
+  let text = textOf(body);
+  for (const overlay of body.querySelectorAll<HTMLElement>(
+    GUIDED_RESUME_OVERLAYS,
+  )) {
+    const quoted = textOf(overlay);
+    if (quoted) text = text.replace(quoted, '');
+  }
+  return text;
+}
+
 function describeCondition(value: unknown): string {
   try {
     return JSON.stringify(value);

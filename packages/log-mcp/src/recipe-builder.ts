@@ -41,7 +41,7 @@ export const RECIPE_BUILDER_PRELUDE = `
     act(action, options) { need(action && typeof action === 'object', 'act needs an action: { id, fill|press, match } or { goto }.'); return add({ type: 'act', action, ...(options || {}) }); },
     expect(level, condition, options) {
       need(LEVELS.includes(level), 'expect level must be "essential" or "accessory".');
-      need(condition && typeof condition === 'object', 'expect needs a condition: { route } or { address, path, equals|exists|matches }.');
+      need(condition && typeof condition === 'object', 'expect needs a condition: { route }, { text } or { address, path, equals|exists|matches }.');
       return add({ type: 'expect', level, condition, ...(options || {}) });
     },
     checkpoint(options) { return add({ type: 'checkpoint', ...(options || {}) }); },
@@ -65,7 +65,7 @@ export const RECIPE_BUILDER_PRELUDE = `
 
 /** Declarations shown in the tool description. */
 export const RECIPE_BUILDER_TYPES = `
-type Condition = { route: string } | { address: string; path?: string; equals?: unknown; notEquals?: unknown; exists?: boolean; matches?: string; unmasked?: boolean };
+type Condition = { route: string } | { text: string /* regexp on the visible page text */ } | { address: string; path?: string; equals?: unknown; notEquals?: unknown; exists?: boolean; matches?: string; unmasked?: boolean };
 type Call = { address: string; args?: unknown[]; input?: unknown; serverFunction?: boolean };
 type Opts = { timeoutMs?: number };
 type MockCase = { id: string; kind: 'success'; response?: unknown; scenario?: { operationId: string; scenarioId: string; catalogVersion: string }; nextChoices?: Record<string, string> } | { id: string; kind: 'exception'; tag: string; payload?: unknown } | { id: string; kind: 'failure'; message: string };

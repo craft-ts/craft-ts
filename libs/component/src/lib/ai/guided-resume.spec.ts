@@ -9,6 +9,8 @@ import {
 import {
   diffWithPoint,
   participantArchive,
+  ɵguidedResumeRequestId,
+  ɵreadGuidedResumeState,
   ɵinstallGuidedResumeWriteBarrier,
   ɵreadGuidedResumeWrites,
 } from './guided-resume';
@@ -74,6 +76,43 @@ describe('guided resume', () => {
     } as never);
 
     expect(diff).toMatchObject({ route: { expected: '/admin', actual: '/admin', equal: true } });
+  });
+
+  it('keeps the dedicated tab tied to its request after in-app navigation and a reload', () => {
+    const request = '00000000-0000-4000-8000-000000000007';
+    history.replaceState(null, '', `/paiement?craft-resume-request=${request}`);
+    expect(ɵguidedResumeRequestId()).toBe(request);
+
+    history.replaceState(null, '', '/catalogue');
+    expect(ɵguidedResumeRequestId()).toBe(request);
+    expect(new URL(location.href).searchParams.get('craft-resume-request')).toBe(request);
+    expect(location.pathname).toBe('/catalogue');
+    sessionStorage.clear();
+  });
+
+  it('reads the live state and the replayable methods the recipe runner sees', () => {
+    history.replaceState(null, '', '/paiement');
+    const state = ɵreadGuidedResumeState(
+      {
+        registry: registry({
+          'service:cart / state:cartLines#2 / state:cartLines': [{ productId: 'croissant', quantity: 2 }],
+          'route:paiement#4 / query:placeOrderProcess': { payload: { message: 'Stock insuffisant' } },
+        }),
+        methods: {
+          addresses: () => [
+            'service:cart / state:cartLines#2 / method:add',
+            'service:session / state:currentSession / method:open',
+          ],
+        },
+      } as never,
+      { address: 'cart', path: '0.quantity' },
+    );
+
+    expect(state).toEqual({
+      route: '/paiement',
+      primitives: { 'service:cart / state:cartLines / state:cartLines': 2 },
+      methods: ['service:cart / state:cartLines / method:add'],
+    });
   });
 
   it('follows the tab that acted last before the point', () => {

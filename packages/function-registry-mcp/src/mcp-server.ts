@@ -253,6 +253,18 @@ function registerGuidedResumeTools(
   registerTool(
     server,
     bridge,
+    'app.state',
+    'app/state',
+    'Read the live tab as the recipe runner reads it: primitive values and replayable method addresses, ordinal-free, filtered by an address fragment (e.g. "placeOrder" or "service:cart"). Works on any app with the guided resume, even when registry.list/get are not answered. Use it to write recipe `expect` conditions (address + dot path) and `invoke` steps, and to see why an expectation failed. Long values are cut; pass path to read inside one value.',
+    {
+      clientId: z.string().min(1).optional(),
+      address: z.string().optional().describe('Address fragment to keep'),
+      path: z.string().optional().describe('Dot path inside each value, e.g. payload.message'),
+    },
+  );
+  registerTool(
+    server,
+    bridge,
     'app.replay',
     'app/replay',
     'Invoke a replayable method of the live tab by its address (as session.story shows it), with arguments adapted to the live data. Waits for the call to settle and returns its outcome.',
@@ -562,6 +574,14 @@ function registerRecipeTools(
   const condition = z.union([
     z.object({
       route: z.string().min(1).describe('Route prefix that must be active.'),
+    }),
+    z.object({
+      text: z
+        .string()
+        .min(1)
+        .describe(
+          'Regular expression on the text the page shows (the agent panels excluded): a notice, an error message, a total. Use it when the outcome is visible but not in a capturable state, e.g. a refused server call.',
+        ),
     }),
     z.object({
       address: z.string().min(1).describe('Ordinal-free Craft state address.'),

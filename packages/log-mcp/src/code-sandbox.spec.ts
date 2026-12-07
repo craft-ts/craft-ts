@@ -32,6 +32,19 @@ describe('runInSandbox', () => {
     });
   });
 
+  it('clones recorded values with structuredClone, as code written for a browser expects', async () => {
+    const outcome = await runInSandbox(
+      `async () => {
+        const line = await data.echo({ productId: 'croissant', quantity: 1 });
+        const copy = structuredClone(line);
+        copy.quantity += 1;
+        return [line.quantity, copy.quantity];
+      }`,
+      api,
+    );
+    expect(outcome).toMatchObject({ ok: true, result: [1, 2] });
+  });
+
   it('runs host calls in parallel', async () => {
     const outcome = await runInSandbox(
       `async () => (await Promise.all([data.echo(1), data.echo(2), data.echo(3)]))`,

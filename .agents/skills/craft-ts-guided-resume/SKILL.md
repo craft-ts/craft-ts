@@ -99,8 +99,8 @@ an implementation choice (which call to mock, which route or state address to
 use, or how to encode a transition) into a question for the person. Decide it
 from the recording and application behavior. Do not duplicate questions in the
 dashboard thread; the person answers here, in the active conversation. Use
-`resume.say` with the same `requestId` for progress, hand-offs, blockers, and
-completion. These messages appear in the replay dashboard and in a read-only
+`resume.say` with the same `requestId` for progress (`kind: "step"`),
+questions, hand-offs, blockers, and completion (`kind: "done"`). These messages appear in the replay dashboard and in a read-only
 panel inside the dedicated app tab. The person cannot reply from that panel
 yet; ask questions and receive answers in the active agent conversation.
 
@@ -170,18 +170,27 @@ for recipe progress.
 Before saving a recipe, prove that its starting state can exist in a fresh
 resume tab. `goto` changes only the route; it does not restore recorded
 primitive state, origin storage, local storage, or server entities. Read the
-connected tab with `registry.list` / `registry.get` and `page`, and use the
-exact active primitive addresses they return. Do not construct nested
+connected tab with `app.state` (live values and replayable method addresses,
+ordinal-free, as the recipe runner reads them; it works even when the app does
+not answer `registry.list` / `registry.get`) and `page`, and use the exact
+active addresses they return. Do not construct nested
 addresses by concatenating names from `session.story`, or assume a recorded
 cart or draft is present just because the route was restored. For required
 client-side state, use a valid checkpoint as the fast path and make sure the
 recipe has a supported, write-safe way to recreate it after expiry. Prefer an
 `invoke` of the app's state method to prepare it; keep mocked networking active
 and mock every downstream server function that method may call so setup cannot
-write to the real server. If no such method or checkpoint exists, do not save a
-recipe that claims to verify that state. If the app does not
-answer `registry.list` / `registry.get`, do not guess addresses; use `page` for
-visible outcomes and report when the runner cannot encode the needed assertion.
+write to the real server. The recorded `invocation` steps of `session.story`
+give the exact method address and arguments the person's clicks produced (a
+cart line with its formula selections, for instance): derive the `invoke`
+steps from them in `recipe.compose` instead of replaying clicks. If no such
+method or checkpoint exists, do not save a recipe that claims to verify that
+state. Never guess addresses; use `app.state` to find them.
+
+With `objective.mayWrite: false`, `act` steps and remedies run only while the
+mocked network is active at that step (every Craft call answers from a case,
+other requests fail closed); in functional mode they are blocked. `create`
+always needs `mayWrite: true`.
 
 Every mocked call must include at least one `success` case and at least one
 `failure` or `exception` case. Check this for every entry in `network.mocks`,
@@ -340,7 +349,13 @@ later assertion: an absent state address is a broken setup or expectation, not
 a successful empty-state outcome. `objective.exact` documents what must match; it does not execute
 assertions by itself. Encode every essential outcome in typed `expect` steps
 (or a human hand-off with a matching postcondition). The typed `expect`
-condition supports a route or a Craft state address. `page` can inspect named
+condition supports a route, a Craft state address, or `{ text }`: a regular
+expression on the text the page shows, the agent panels excluded. Use `text`
+for an outcome the person reads that no captured state holds: a query or
+mutation that ended in a Craft exception (a refused order, a rejected save) is
+absent from the capture, so assert its visible message. When an address
+expectation fails as « absente », read `app.state` with that address fragment
+before repairing. `page` can inspect named
 controls outside the recipe, but that inspection does not become an assertion
 in future dashboard runs. If an essential visual result such as a disabled
 button cannot be expressed by a supported recipe condition, do not replace it

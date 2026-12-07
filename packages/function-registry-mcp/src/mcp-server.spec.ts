@@ -47,6 +47,7 @@ describe('registry MCP server', () => {
       'scenario.get',
       'app.launch',
       'app.diff',
+      'app.state',
       'app.replay',
       'app.handoff',
       'app.writes',

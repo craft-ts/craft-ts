@@ -46,7 +46,9 @@ providers: [
     ? [
         ...provideCraftDevTools(),
         ...provideCraftGuidedResume({ logServerUrl: 'http://127.0.0.1:4319' }),
-        ...provideCraftGuidedResumeChat({ logServerUrl: 'http://127.0.0.1:4319' }),
+        ...provideCraftGuidedResumeChat({
+          logServerUrl: 'http://127.0.0.1:4319',
+        }),
       ]
     : []),
 ];
@@ -77,22 +79,23 @@ the prompt `reprise-guidee` of the logs MCP says the same:
 
 ## Tools
 
-| Tool                                                                               | Server   | Role                                                                                                                            |
-| ---------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `resume.request`                                                                   | log-mcp  | read the exact request id copied from **Reprendre ici**, or the latest as a fallback                                            |
+| Tool                                                                               | Server   | Role                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resume.request`                                                                   | log-mcp  | read the exact request id copied from **Reprendre ici**, or the latest as a fallback                                                                                   |
 | `resume.say`, `resume.replies`                                                     | log-mcp  | write progress, instructions, hand-offs and completion to the thread shown in the dashboard and app tab; keep the goal interview and answers in the agent conversation |
-| `session.story`, `session.target`, `session.prerequisites`, `session.recordedCall` | log-mcp  | inspect the exact request's history, state, identity, entities, probes and calls                                                |
-| `resume.doctor`                                                                    | registry | check the log server and bridge, and select the app tab marked with this request id                                             |
-| `app.launch`, `app.diff`                                                           | registry | reload the tab on the recorded state; compare it with the point                                                                 |
-| `app.replay`                                                                       | registry | invoke a recorded gesture with arguments adapted to live data                                                                   |
-| `app.handoff`                                                                      | registry | « À vous » banner, highlighted field, wait for a condition on the live state                                                    |
-| `app.writes`                                                                       | registry | writes made since the resume started, allowed or held                                                                           |
-| `checkpoint.save`, `list`, `restore`, `validate`, `cleanup`                        | registry | freeze, find, reopen, check and clean up a resume point                                                                         |
-| `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step                                               |
-| `recipe.network`                                                                   | registry | activate a recipe's functional or mocked HTTP mode after restoring its linked checkpoint                                        |
-| `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                             | logs     | list and read recipes stored with the session archive, or export an exploratory Playwright scaffold                             |
-| `session.execute`                                                                  | log-mcp  | run one read-only script in an isolated sandbox to filter, count or join the recording; only its return value reaches the AI    |
-| `recipe.compose`                                                                   | log-mcp  | write a recipe as code with a typed builder and the `session.*` reads, then save the resulting plain recipe                      |
+| `session.story`, `session.target`, `session.prerequisites`, `session.recordedCall` | log-mcp  | inspect the exact request's history, state, identity, entities, probes and calls                                                                                       |
+| `resume.doctor`                                                                    | registry | check the log server and bridge, and select the app tab marked with this request id                                                                                    |
+| `app.launch`, `app.diff`                                                           | registry | reload the tab on the recorded state; compare it with the point                                                                                                        |
+| `app.state`                                                                        | registry | read live values and replayable method addresses as the recipe runner sees them, filtered by address; works without `registry.list`                                    |
+| `app.replay`                                                                       | registry | invoke a recorded gesture with arguments adapted to live data                                                                                                          |
+| `app.handoff`                                                                      | registry | « À vous » banner, highlighted field, wait for a condition on the live state                                                                                           |
+| `app.writes`                                                                       | registry | writes made since the resume started, allowed or held                                                                                                                  |
+| `checkpoint.save`, `list`, `restore`, `validate`, `cleanup`                        | registry | freeze, find, reopen, check and clean up a resume point                                                                                                                |
+| `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step                                                                                      |
+| `recipe.network`                                                                   | registry | activate a recipe's functional or mocked HTTP mode after restoring its linked checkpoint                                                                               |
+| `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                             | logs     | list and read recipes stored with the session archive, or export an exploratory Playwright scaffold                                                                    |
+| `session.execute`                                                                  | log-mcp  | run one read-only script in an isolated sandbox to filter, count or join the recording; only its return value reaches the AI                                           |
+| `recipe.compose`                                                                   | log-mcp  | write a recipe as code with a typed builder and the `session.*` reads, then save the resulting plain recipe                                                            |
 
 ## Code mode
 
@@ -131,12 +134,19 @@ async () => {
   const { steps } = await session.story();
   const signIn = (r) =>
     r.goto('/connexion').handoff('Connectez-vous', {
-      until: { address: 'service:session / state:currentSession', path: 'token', unmasked: true },
+      until: {
+        address: 'service:session / state:currentSession',
+        path: 'token',
+        unmasked: true,
+      },
     });
   recipe.use(signIn);
   for (const step of steps.filter((step) => step.kind === 'interaction'))
     recipe.act({ id: step.detail.id });
-  recipe.expect('essential', { route: '/admin' }).handoff('Observez le résultat').checkpoint();
+  recipe
+    .expect('essential', { route: '/admin' })
+    .handoff('Observez le résultat')
+    .checkpoint();
 };
 ```
 
@@ -209,9 +219,14 @@ value itself.
 A recipe binds its session and event to an objective interview and a sequence
 of typed steps. The tab runner supports `handoff`, `create`, `ensure`, `goto`,
 `invoke`, `act`, `expect` and `checkpoint`. Conditions are read from Craft
-state or the current route; methods and server function calls are awaited, and
+state, the current route, or the visible page text (`{ "text": "Stock
+insuffisant" }`, a regular expression; the agent panels are excluded; use it
+for an outcome no captured state holds, such as a call that ended in a Craft
+exception); methods and server function calls are awaited, and
 condition checks have a per-step time limit. `act` uses named page controls;
 passwords, OTPs and similarly marked controls still require a human hand-off.
+A read-only objective (`mayWrite: false`) allows `act` and remedies only while
+the mocked network is active at that step.
 
 An `expect` is `essential` or `accessory`. The runner applies its declared
 remedy when one exists, records accessory deviations, and stops on an
@@ -288,9 +303,26 @@ at the first recipe step.
         "call": "ecommerce.cart.addLine",
         "defaultCaseId": "added",
         "cases": [
-          { "id": "added", "kind": "success", "response": "{\"id\":\"cart-1\"}" },
-          { "id": "store-error", "kind": "exception", "tag": "StoreError", "payload": { "code": "STORE_ERROR", "status": 400, "message": "Cart is full" } },
-          { "id": "offline", "kind": "failure", "message": "Simulated offline transport" }
+          {
+            "id": "added",
+            "kind": "success",
+            "response": "{\"id\":\"cart-1\"}"
+          },
+          {
+            "id": "store-error",
+            "kind": "exception",
+            "tag": "StoreError",
+            "payload": {
+              "code": "STORE_ERROR",
+              "status": 400,
+              "message": "Cart is full"
+            }
+          },
+          {
+            "id": "offline",
+            "kind": "failure",
+            "message": "Simulated offline transport"
+          }
         ]
       }
     ]

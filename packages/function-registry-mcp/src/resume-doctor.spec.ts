@@ -10,7 +10,7 @@ function logServer(request: unknown) {
     if (path === '/health') return Response.json({ ok: true });
     if (path === '/sessions/resume-requests/latest')
       return Response.json({ request });
-    if (path === `/sessions/resume-requests/${REQUEST}`)
+    if (path.startsWith('/sessions/resume-requests/'))
       return Response.json({ request });
     if (path === `/sessions/${SESSION}`)
       return Response.json({ startUrl: 'http://localhost:4206/admin' });
@@ -181,6 +181,31 @@ describe('resume.doctor', () => {
     ).toMatchObject({
       ok: false,
       detail: expect.stringContaining(REQUEST),
+    });
+  });
+  it('keeps finding the dedicated tab once the app has navigated away from its marked URL', async () => {
+    const OTHER = '00000000-0000-4000-8000-000000000003';
+    const check = (url: string) =>
+      diagnoseGuidedResume({
+        fetch: logServer({ id: OTHER, sessionId: SESSION }),
+        logServerUrl: 'http://127.0.0.1:4323',
+        requestId: OTHER,
+        bridge,
+        request: async (method) =>
+          method === 'registry/clients'
+            ? [
+                { clientId: 'other-app', status: 'ready', pageUrl: 'http://localhost:4206/' },
+                { clientId: 'resume-app', status: 'ready', pageUrl: url },
+              ]
+            : { active: false, writes: [] },
+      });
+
+    expect(
+      await check(`http://localhost:4206/paiement?craft-resume-request=${OTHER}`),
+    ).toMatchObject({ ready: true, clientId: 'resume-app' });
+    expect(await check('http://localhost:4206/catalogue')).toMatchObject({
+      ready: true,
+      clientId: 'resume-app',
     });
   });
 });

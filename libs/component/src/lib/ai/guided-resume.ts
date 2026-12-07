@@ -62,6 +62,7 @@ const PARTICIPANT_PARAM = 'craft-resume-participant';
 const MODE_KEY = 'craft-ts.guided-resume.mode';
 const JOURNAL_KEY = 'craft-ts.guided-resume.writes';
 const LAST_LAUNCH_KEY = 'craft-ts.guided-resume.last-launch';
+const REQUEST_KEY = 'craft-ts.guided-resume.request';
 const DEFAULT_LOG_SERVER_URL = 'http://127.0.0.1:4319';
 const MAX_JOURNAL = 200;
 const MAX_DIFFERENCES = 60;
@@ -120,9 +121,7 @@ export function provideCraftGuidedResume(
       )
         writeJson(MODE_KEY, true);
       const craftRouter = ɵinjectCraftRouterRuntime();
-      const requestId = new URLSearchParams(location.search).get(
-        CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM,
-      );
+      const requestId = ɵguidedResumeRequestId();
       const recipeRuntime = {
         logServerUrl,
         ...(requestId ? { requestId } : {}),
@@ -155,6 +154,9 @@ export function provideCraftGuidedResume(
           await targetSnapshot(parsePoint(params), archives),
           restoreOptions,
         ),
+      );
+      ɵregisterCraftMcpBridgeMethod('app/state', (params) =>
+        ɵreadGuidedResumeState(restoreOptions, params),
       );
       ɵregisterCraftMcpBridgeMethod('app/replay', (params) =>
         replayMethod(params, restoreOptions),
@@ -504,6 +506,60 @@ export function diffWithPoint(
   };
 }
 
+/**
+ * The live state as the recipe runner reads it: primitive values and
+ * replayable method addresses, ordinal-free, filtered by an address fragment.
+ * Works in any app with the guided resume, with or without a registry bridge,
+ * so the AI writes `expect` conditions and `invoke` steps from what is there.
+ */
+export function ɵreadGuidedResumeState(
+  options: Pick<DebugSnapshotRestoreOptions, 'registry' | 'methods'>,
+  params: unknown,
+): unknown {
+  const filter =
+    isRecord(params) && typeof params['address'] === 'string'
+      ? params['address']
+      : '';
+  const path =
+    isRecord(params) && typeof params['path'] === 'string' && params['path']
+      ? params['path']
+      : undefined;
+  const wanted = (address: string) => !filter || address.includes(filter);
+  const primitives = [
+    ...byOrdinalFreeAddress(options.registry.capture()),
+  ].filter(([address]) => wanted(address));
+  const methods = [
+    ...new Set(options.methods.addresses().map(ordinalFree)),
+  ].filter(wanted);
+  return {
+    route: liveRoute(),
+    primitives: Object.fromEntries(
+      primitives
+        .slice(0, MAX_DIFFERENCES)
+        .map(([address, value]) => [
+          address,
+          summarize(path ? readValuePath(value, path) : value),
+        ]),
+    ),
+    ...(primitives.length > MAX_DIFFERENCES
+      ? { omittedPrimitives: primitives.length - MAX_DIFFERENCES }
+      : {}),
+    methods: methods.slice(0, MAX_DIFFERENCES),
+    ...(methods.length > MAX_DIFFERENCES
+      ? { omittedMethods: methods.length - MAX_DIFFERENCES }
+      : {}),
+  };
+}
+
+function readValuePath(value: unknown, path: string): unknown {
+  let current = value;
+  for (const key of path.split('.')) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
 function liveRoute(): string {
   const url = new URL(location.href);
   for (const name of [
@@ -825,6 +881,26 @@ function readJournal(): readonly GuidedResumeWrite[] {
 
 function appendJournal(write: GuidedResumeWrite): void {
   writeJson(JOURNAL_KEY, [...readJournal(), write].slice(-MAX_JOURNAL));
+}
+
+/**
+ * The request this dedicated tab serves. In-app navigation drops the URL
+ * marker the dashboard opened it with; the tab keeps it for its lifetime so
+ * recipe progress still reaches the request thread, and puts it back in the
+ * URL after a reload so `resume.doctor` finds the tab again.
+ */
+export function ɵguidedResumeRequestId(): string | undefined {
+  const url = new URL(location.href);
+  const fromUrl = url.searchParams.get(CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM);
+  if (fromUrl) {
+    writeJson(REQUEST_KEY, fromUrl);
+    return fromUrl;
+  }
+  const remembered = readJson(REQUEST_KEY);
+  if (typeof remembered !== 'string' || !remembered) return undefined;
+  url.searchParams.set(CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM, remembered);
+  history.replaceState(history.state, '', url.href);
+  return remembered;
 }
 
 function readJson(key: string): unknown {

@@ -261,7 +261,7 @@ function installHostBridge(
   // The namespaces close over the bridge, which is then removed from the
   // globals so the code only reaches it through the frozen namespaces.
   const loaded = vm.evalCode(
-    `(() => {\nconst host = globalThis.__host;\ndelete globalThis.__host;\n${prelude}\n})()`,
+    `(() => {\nconst host = globalThis.__host;\ndelete globalThis.__host;\n${prelude}\n})();\n${JSON_CLONE_SHIM}`,
     'prelude.js',
   );
   if (loaded.error) {
@@ -270,6 +270,13 @@ function installHostBridge(
   }
   loaded.value.dispose();
 }
+
+/**
+ * QuickJS has no structuredClone. Everything the sandbox receives is JSON,
+ * so a JSON round trip clones it the way the code expects.
+ */
+const JSON_CLONE_SHIM =
+  "if (typeof globalThis.structuredClone !== 'function') globalThis.structuredClone = (value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));";
 
 function dumpJson(vm: QuickJSContext, handle: QuickJSHandle): string {
   const stringify = vm.evalCode(

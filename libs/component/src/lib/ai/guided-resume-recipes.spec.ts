@@ -304,6 +304,109 @@ describe('guided resume recipe runner', () => {
     });
   });
 
+  it('lets a read-only recipe click a named control while its network is simulated', async () => {
+    const clicked = vi.fn();
+    const button = document.createElement('button');
+    button.setAttribute('data-craft-name', 'confirm-order');
+    button.textContent = 'Confirmer la commande';
+    button.addEventListener('click', clicked);
+    document.body.append(button);
+    const readOnly = (network: Record<string, unknown> | undefined) => ({
+      ...makeRecipe([{ type: 'act', action: { id: 'confirm-order' } }]),
+      objective: { goal: 'Refuser une commande', exact: [], approximate: [], mayWrite: false },
+      ...(network ? { network } : {}),
+    });
+    try {
+      const simulated = readOnly({
+        mode: 'mocked',
+        mocks: [
+          {
+            call: 'ecommerce.checkout',
+            defaultCaseId: 'refused',
+            cases: [
+              { id: 'placed', kind: 'success', response: '{}' },
+              { id: 'refused', kind: 'exception', tag: 'StoreError', payload: { message: 'Stock insuffisant' } },
+            ],
+          },
+        ],
+      });
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, mockRuntime(simulated, {}).runtime),
+      ).resolves.toMatchObject({ status: 'completed' });
+      expect(clicked).toHaveBeenCalledTimes(1);
+
+      sessionStorage.clear();
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, mockRuntime(readOnly(undefined), {}).runtime),
+      ).resolves.toMatchObject({
+        status: 'failed',
+        error: expect.stringContaining('act was blocked'),
+      });
+      expect(clicked).toHaveBeenCalledTimes(1);
+    } finally {
+      button.remove();
+    }
+  });
+
+  it('reports a fresh tab only when the dashboard launched it, not when the run marks the session', async () => {
+    const recipe = makeRecipe([{ type: 'goto', route: '/paiement' }]);
+    const freshTabs: unknown[] = [];
+    const { runtime } = mockRuntime(recipe, {});
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input, init) => {
+      if (
+        String(input).endsWith(`/sessions/recipes/${RECIPE_ID}/runs`) &&
+        init?.method === 'POST'
+      )
+        freshTabs.push(JSON.parse(String(init.body))['freshTab']);
+      return answer(input, init);
+    }) as typeof fetch;
+    // The session recorder stamps a launch id on the URL when a run marks it.
+    const stamp = () =>
+      history.replaceState(null, '', `${location.pathname}?craft-resume-recipe-launch=00000000-0000-4000-8000-000000000099`);
+    window.addEventListener('craft-debug-session-recipe-run', stamp);
+    try {
+      await runResumeRecipe({ id: RECIPE_ID }, runtime);
+      sessionStorage.clear();
+      history.replaceState(null, '', '/?craft-resume-recipe-launch=00000000-0000-4000-8000-000000000098');
+      await runResumeRecipe({ id: RECIPE_ID }, runtime);
+    } finally {
+      window.removeEventListener('craft-debug-session-recipe-run', stamp);
+    }
+
+    expect(freshTabs).toEqual([false, true]);
+  });
+
+  it('expects a text the page shows, without reading the agent panels', async () => {
+    const notice = document.createElement('p');
+    const chat = document.createElement('aside');
+    chat.setAttribute('data-craft-guided-resume-chat', '');
+    chat.textContent = 'Recette démarrée : refuser avec « Stock insuffisant ».';
+    document.body.append(notice, chat);
+    const expectText = makeRecipe([
+      {
+        type: 'expect',
+        level: 'essential',
+        timeoutMs: 30,
+        condition: { text: 'Stock insuffisant' },
+      },
+    ]);
+    try {
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, mockRuntime(expectText, {}).runtime),
+      ).resolves.toMatchObject({ status: 'failed', failedStep: 0 });
+
+      sessionStorage.clear();
+      notice.textContent = 'Stock insuffisant : Croissant pur beurre.';
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, mockRuntime(expectText, {}).runtime),
+      ).resolves.toMatchObject({ status: 'completed' });
+    } finally {
+      notice.remove();
+      chat.remove();
+    }
+  });
+
   it('applies an expectation remedy and records accessory deviations without failing', async () => {
     const recipe = makeRecipe([
       {
