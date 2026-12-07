@@ -3,6 +3,12 @@
  * read and act on. Secrets stay with the person: a sensitive field never shows
  * its value and refuses `fill`, so the AI hands that field back instead.
  */
+/**
+ * Which instance of a repeated control: `track` selects the row, `index` is
+ * the control's `index` as `page` reports it (its position among all the
+ * instances of the id). With both, the indexed instance is used when it is in
+ * that row, otherwise the row's only instance.
+ */
 export type CraftPageMatch = Readonly<{ index?: number; track?: string }>;
 
 export type CraftPageAction =
@@ -109,7 +115,7 @@ export function collectCraftPageNotices(
       node.querySelector('input, select, textarea')
     )
       continue;
-    const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const text = visibleText(node).replace(/\s+/g, ' ').trim();
     if (text.length === 0 || seen.has(text)) continue;
     seen.add(text);
     kept.push(node);
@@ -125,72 +131,42 @@ export function collectCraftPageNotices(
 }
 
 /**
- * Waits for the page an action led to. A navigation (`navigated`, or a URL
- * that changes meanwhile) is settled once the DOM changed after it, then
- * stayed quiet, with nothing `aria-busy`: the router resolves at the URL
- * commit, before its outlet keeps, blanks and swaps the page. Otherwise a short
- * quiet period lets a click's effects (a notice, an error) show. Never longer
- * than `timeoutMs`.
- */
-export async function settleCraftPage(
-  pageDocument: Document,
-  options: Readonly<{
-    hrefBefore: string;
-    navigated: boolean;
-    timeoutMs?: number;
-  }>,
-): Promise<void> {
-  const started = Date.now();
-  const deadline = started + (options.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS);
-  const href = () => pageDocument.defaultView?.location.href ?? '';
-  let lastChange = started;
-  let changedSinceNavigation = false;
-  let navigatedAt = options.navigated ? started : undefined;
-  const observer = new MutationObserver(() => {
-    lastChange = Date.now();
-    if (navigatedAt !== undefined) changedSinceNavigation = true;
-  });
-  observer.observe(pageDocument.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    characterData: true,
-  });
-  try {
-    while (Date.now() < deadline) {
-      await nextFrame(pageDocument);
-      const now = Date.now();
-      if (navigatedAt === undefined && href() !== options.hrefBefore) {
-        navigatedAt = now;
-        lastChange = now;
-      }
-      const busy = pageDocument.querySelector('[aria-busy="true"]') !== null;
-      if (navigatedAt === undefined) {
-        if (now - lastChange >= ACTION_QUIET_MS) return;
-        if (now - started >= ACTION_SETTLE_MAX_MS) return;
-        continue;
-      }
-      if (!busy && changedSinceNavigation && now - lastChange >= SETTLE_QUIET_MS)
-        return;
-    }
-  } finally {
-    observer.disconnect();
-  }
-}
-
-/**
  * Runs the actions in order and stops at the first that fails. `goto` goes
  * through `navigate` (the app's router when there is one) and is awaited.
+ *
+ * With `wait`, each action waits for the page it led to before the next one
+ * runs (see {@link settleAfter}), and an action whose control is not there yet
+ * waits for it to render. One `timeoutMs` bounds all of these waits.
  */
 export async function applyCraftPageActions(
   root: ParentNode,
   act: readonly CraftPageAction[],
   navigate: (url: string) => Promise<unknown>,
+  wait?: Readonly<{ timeoutMs?: number }>,
 ): Promise<Readonly<{ error?: string }>> {
+  const pageDocument = wait && ((root as Node).ownerDocument ?? (root as Document));
+  const deadline = Date.now() + (wait?.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS);
+  const settle = async (run: () => unknown, goto: boolean) => {
+    if (pageDocument) await settleAfter(pageDocument, run, goto, deadline);
+    else await run();
+  };
+  const findControl = async (id: string, match: CraftPageMatch | undefined) => {
+    for (;;) {
+      const node = resolveControl(root, id, match);
+      if (node) return node;
+      if (!pageDocument || Date.now() >= deadline)
+        throw new Error(`control "${id}" is not available`);
+      await nextFrame(pageDocument);
+    }
+  };
   for (const action of act) {
     try {
-      if ('goto' in action) await navigate(toAppPath(action.goto));
-      else applyAction(root, action);
+      if ('goto' in action) {
+        await settle(() => navigate(toAppPath(action.goto)), true);
+        continue;
+      }
+      const node = await findControl(action.id, action.match);
+      await settle(() => applyAction(node, action), false);
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
     }
@@ -217,11 +193,69 @@ function toAppPath(target: string): string {
   }
 }
 
+/**
+ * Runs `run` and waits for the page it led to. The watch starts before the
+ * action, so a route the router renders before resolving counts. A navigation
+ * (a URL that changes) is settled once the DOM changed, then stayed quiet,
+ * with nothing `aria-busy`: a router can resolve at the URL commit, before its
+ * outlet keeps, blanks and swaps the page. A `goto` to the route already shown
+ * only needs that quiet. Otherwise a short quiet period lets a click's effects
+ * (a notice, an error) show. Never past `deadline`.
+ */
+async function settleAfter(
+  pageDocument: Document,
+  run: () => unknown,
+  goto: boolean,
+  deadline: number,
+): Promise<void> {
+  const href = () => pageDocument.defaultView?.location.href ?? '';
+  const hrefBefore = href();
+  let lastChange = Date.now();
+  let changes = 0;
+  const observer = new MutationObserver(() => {
+    lastChange = Date.now();
+    changes++;
+  });
+  observer.observe(pageDocument.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    characterData: true,
+  });
+  try {
+    await run();
+    const acted = Date.now();
+    /** The changes counted when the URL changed: the new route comes after. */
+    let changesAtNavigation = goto && href() !== hrefBefore ? 0 : undefined;
+    while (Date.now() < deadline) {
+      await nextFrame(pageDocument);
+      const now = Date.now();
+      if (changesAtNavigation === undefined && href() !== hrefBefore) {
+        changesAtNavigation = changes;
+        lastChange = now;
+      }
+      const busy = pageDocument.querySelector('[aria-busy="true"]') !== null;
+      if (changesAtNavigation === undefined) {
+        if (goto) {
+          if (!busy && now - lastChange >= SETTLE_QUIET_MS) return;
+          continue;
+        }
+        if (now - lastChange >= ACTION_QUIET_MS) return;
+        if (now - acted >= ACTION_SETTLE_MAX_MS) return;
+        continue;
+      }
+      if (!busy && changes > changesAtNavigation && now - lastChange >= SETTLE_QUIET_MS)
+        return;
+    }
+  } finally {
+    observer.disconnect();
+  }
+}
+
 function applyAction(
-  root: ParentNode,
+  node: Element,
   action: Exclude<CraftPageAction, Readonly<{ goto: string }>>,
 ): void {
-  const node = resolveControl(root, action.id, action.match);
   if (!isEnabled(node)) throw new Error(`control "${action.id}" is disabled`);
   if ('fill' in action) {
     if (isSensitiveControl(node))
@@ -273,26 +307,25 @@ function resolveControl(
   root: ParentNode,
   id: string,
   match: CraftPageMatch | undefined,
-): Element {
+): Element | undefined {
   const nodes = namedInteractiveNodes(root).filter(
     (node) => node.getAttribute('data-craft-name') === id,
   );
-  const tracked =
-    match?.track === undefined
-      ? nodes
-      : nodes.filter((node) => trackOf(node) === match.track);
+  const inRow = (node: Element) =>
+    match?.track === undefined || trackOf(node) === match.track;
+  const tracked = nodes.filter(inRow);
+  const indexed =
+    match?.index === undefined ? undefined : nodes[match.index];
   const node =
-    match?.index !== undefined
-      ? tracked[match.index]
-      : tracked.length > 1
-        ? undefined
-        : tracked[0];
-  if (node) return node;
-  if (tracked.length > 1)
-    throw new Error(
-      `control "${id}" is ambiguous (${tracked.length} instances); pass match.index or match.track`,
-    );
-  throw new Error(`control "${id}" is not available`);
+    indexed && inRow(indexed)
+      ? indexed
+      : tracked.length === 1
+        ? tracked[0]
+        : undefined;
+  if (node || tracked.length <= 1) return node;
+  throw new Error(
+    `control "${id}" is ambiguous (${tracked.length} instances); pass match.index or match.track`,
+  );
 }
 
 function namedInteractiveNodes(root: ParentNode): Element[] {
@@ -362,6 +395,21 @@ function noticeRole(node: Element): string {
   if (live === 'assertive') return 'alert';
   if (live !== null && live !== 'off') return 'status';
   return /error/i.test(node.getAttribute('class') ?? '') ? 'error' : 'notice';
+}
+
+/** The text a person reads: sensitive and hidden descendants stay out. */
+function visibleText(node: Element): string {
+  let text = '';
+  for (const child of Array.from(node.childNodes)) {
+    if (child.nodeType === Node.TEXT_NODE) text += child.textContent ?? '';
+    else if (
+      child instanceof Element &&
+      !child.matches('[data-craft-sensitive], [hidden], [aria-hidden="true"]') &&
+      isVisible(child)
+    )
+      text += visibleText(child);
+  }
+  return text;
 }
 
 function isVisible(node: Element): boolean {

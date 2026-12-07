@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSendContextSession } from './send-context-to-ai.tokens';
-import { Injector, type Provider } from './host/craft-compat';
+import { APP_INITIALIZER, Injector, type Provider } from './host/craft-compat';
 import {
   craftWebSocketReplay,
   craftWorkerReplay,
@@ -18,6 +18,8 @@ import {
   provideCraftReplayTransports,
   ɵmarkCraftDevToolingSocket,
 } from './craft-replay-transports';
+import { provideCraftDevTools } from './dev-tools';
+import { CraftTestBed } from './host/craft-test-bed';
 
 const originalWebSocket = globalThis.WebSocket;
 const originalWorker = globalThis.Worker;
@@ -458,6 +460,68 @@ describe('network coverage and replay guards', () => {
     );
     expect(coverage).toHaveLength(1);
     expect(isCraftDevToolingSocket('ws://127.0.0.1:4444/bridge')).toBe(false);
+  });
+
+  it('captures an app socket a declared adapter matches, even on the log server path', () => {
+    const session = createSendContextSession();
+    class FakeSocket extends EventTarget {
+      send(): void {}
+      close(): void {}
+    }
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    const restore = connectCraftReplayTransportCapture(session, [
+      craftWebSocketReplay({
+        id: 'live-sessions',
+        match: (url) => new URL(url).pathname === '/sessions/ws',
+      }),
+    ]);
+    try {
+      new WebSocket('wss://api.shop.test/sessions/ws').dispatchEvent(new Event('open'));
+    } finally {
+      restore();
+    }
+    const payloads = session.events
+      .map((event) => event.payload)
+      .filter(isCraftReplayTransportEvent);
+    expect(payloads.map((event) => [event.transportId, event.messageType])).toEqual([
+      ['live-sessions', 'created'],
+      ['live-sessions', 'open'],
+    ]);
+  });
+
+  it('leaves out the socket the dev tools bridge opens, on a custom URL, whatever adapter matches', () => {
+    const session = createSendContextSession();
+    const opened: string[] = [];
+    class FakeSocket extends EventTarget {
+      static readonly OPEN = 1;
+      readonly readyState = 0;
+      constructor(url: string) {
+        super();
+        opened.push(url);
+      }
+      send(): void {}
+      close(): void {}
+    }
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    const restore = connectCraftReplayTransportCapture(session, [
+      craftWebSocketReplay({ id: 'everything', match: () => true }),
+    ]);
+    CraftTestBed.resetTestingModule();
+    CraftTestBed.configureTestingModule({
+      providers: [...provideCraftDevTools({ mcpBridgeUrl: 'ws://127.0.0.1:4545/agent' })],
+    });
+    try {
+      for (const initializer of CraftTestBed.inject(APP_INITIALIZER, []) ?? [])
+        CraftTestBed.runInInjectionContext(initializer as () => unknown);
+      expect(opened).toEqual(['ws://127.0.0.1:4545/agent']);
+      expect(isCraftDevToolingSocket('ws://127.0.0.1:4545/agent')).toBe(true);
+    } finally {
+      CraftTestBed.resetTestingModule();
+      restore();
+    }
+    expect(session.events.filter((event) => event.kind === 'transport')).toEqual([]);
+    // Once the dev tools stop, the URL is no longer theirs.
+    expect(isCraftDevToolingSocket('ws://127.0.0.1:4545/agent')).toBe(false);
   });
 
   it('blocks a dev-tool socket during replay without reporting a difference', () => {

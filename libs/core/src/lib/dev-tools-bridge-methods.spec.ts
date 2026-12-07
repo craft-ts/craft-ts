@@ -80,6 +80,79 @@ describe('MCP bridge requests', () => {
     });
   });
 
+  it('waits after goto for the control the next action needs', async () => {
+    history.replaceState(null, '', '/');
+    document.body.innerHTML = '<main></main>';
+    let clicked = false;
+    const navigate = async (path: string) => {
+      history.pushState(null, '', path);
+      setTimeout(() => {
+        document.querySelector('main')!.innerHTML = '<button data-craft-name="order">Commander</button>';
+        document.querySelector('button')!.addEventListener('click', () => (clicked = true));
+      }, 100);
+    };
+
+    const answer = await ɵanswerCraftBridgeRequest(
+      'page',
+      { act: [{ goto: '/panier' }, { id: 'order' }] },
+      navigate,
+    );
+
+    expect(answer).not.toHaveProperty('error');
+    expect(clicked).toBe(true);
+  });
+
+  it('waits for a control that renders after an action, within the timeout', async () => {
+    document.body.innerHTML = '<main><button data-craft-name="open">Ouvrir</button></main>';
+    document.querySelector('button')!.addEventListener('click', () =>
+      setTimeout(() => {
+        document.querySelector('main')!.insertAdjacentHTML('beforeend', '<input data-craft-name="note">');
+      }, 600),
+    );
+
+    const answer = await ɵanswerCraftBridgeRequest(
+      'page',
+      { act: [{ id: 'open' }, { id: 'note', fill: 'Sans sucre' }] },
+      async () => undefined,
+    );
+
+    expect(answer).not.toHaveProperty('error');
+    expect(document.querySelector<HTMLInputElement>('[data-craft-name=note]')!.value).toBe('Sans sucre');
+  });
+
+  it('answers a goto to the route already shown without waiting for the timeout', async () => {
+    history.replaceState(null, '', '/catalogue');
+    document.body.innerHTML = '<main><button data-craft-name="go">Chercher</button></main>';
+    const started = Date.now();
+
+    const answer = await ɵanswerCraftBridgeRequest(
+      'page',
+      { act: [{ goto: '/catalogue' }] },
+      async (path) => history.pushState(null, '', path),
+    );
+
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(answer).toMatchObject({ controls: [expect.objectContaining({ id: 'go' })] });
+  });
+
+  it('answers a goto the router renders synchronously without waiting for the timeout', async () => {
+    history.replaceState(null, '', '/');
+    document.body.innerHTML = '<main><button data-craft-name="old">Ancienne</button></main>';
+    const started = Date.now();
+
+    const answer = await ɵanswerCraftBridgeRequest(
+      'page',
+      { act: [{ goto: '/compte' }] },
+      async (path) => {
+        history.pushState(null, '', path);
+        document.querySelector('main')!.innerHTML = '<button data-craft-name="logout">Déconnexion</button>';
+      },
+    );
+
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(answer).toMatchObject({ controls: [expect.objectContaining({ id: 'logout' })] });
+  });
+
   it('gives up settling at timeoutMs and answers what is there', async () => {
     history.replaceState(null, '', '/');
     document.body.innerHTML = '<main><button data-craft-name="old">Ancienne</button></main>';

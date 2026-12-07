@@ -22,7 +22,7 @@ import {
  * discovery call.
  */
 export const SESSION_EXECUTE_TYPES = `
-type Step = { sequence: number; elapsedMs: number; participantId?: string; kind: 'interaction'|'invocation'|'call'|'route'|'error'; label: string; detail?: { /** interaction: pass to recipe.act */ act?: { id: string; match?: { track?: string; index?: number } }; [key: string]: unknown } };
+type Step = { sequence: number; elapsedMs: number; participantId?: string; kind: 'interaction'|'invocation'|'call'|'route'|'error'; label: string; detail?: { /** interaction: pass to recipe.act */ act?: { id: string; match?: { track: string }; fill?: unknown; press?: string }; /** where the row sat in its list when recorded (not an act index) */ row?: { track?: string; index?: number }; [key: string]: unknown } };
 type RawEvent = { sequence: number; kind: string; name?: string; phase?: string; participantId?: string; payload?: any; state?: any; response?: any; [key: string]: any };
 declare const session: {
   /** What the person did up to the point. */

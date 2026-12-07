@@ -206,6 +206,46 @@ describe('resume recipes', () => {
     });
   });
 
+  it('verifies only one uninterrupted run from a dashboard-launched tab', () => {
+    const parsed = parseResumeRecipeInput({
+      ...recipe,
+      objective: { ...recipe.objective, mayWrite: true },
+      steps: [
+        { type: 'handoff', message: 'Observe the result.' },
+        { type: 'expect', level: 'essential', condition: { address: 'catalog / state:items', equals: [] } },
+      ],
+    });
+    if (typeof parsed === 'string') throw new Error(parsed);
+    const saved = store.save(parsed);
+    const at = () => new Date().toISOString();
+    const passing = [
+      { at: at(), kind: 'handoff-observed', step: 0 },
+      { at: at(), kind: 'step-complete', step: 1, detail: 'expect' },
+    ];
+    const freshTabIssue = expect.arrayContaining([expect.stringContaining('onglet neuf lancé par le dashboard')]);
+
+    // An agent run or a re-run in the same tab is not a fresh tab.
+    store.saveRun({ recipeId: saved.id, status: 'completed', supervised: false, freshTab: false, events: passing });
+    expect(store.get(saved.id)?.validation).toMatchObject({ status: 'validation-failed', issues: freshTabIssue });
+
+    // A fresh run that failed, was repaired and continued in that tab no longer is.
+    store.saveRun({
+      recipeId: saved.id,
+      status: 'completed',
+      supervised: false,
+      freshTab: true,
+      events: [
+        { at: at(), kind: 'failed', step: 1, detail: 'Attente essentielle violée' },
+        { at: at(), kind: 'resumed', step: 1 },
+        ...passing,
+      ],
+    });
+    expect(store.get(saved.id)?.validation).toMatchObject({ status: 'validation-failed', issues: freshTabIssue });
+
+    store.saveRun({ recipeId: saved.id, status: 'completed', supervised: false, freshTab: true, events: passing });
+    expect(store.get(saved.id)?.validation.status).toBe('verified');
+  });
+
   it('refuses to verify a read-only run whose write journal was not active', () => {
     const parsed = parseResumeRecipeInput({
       ...recipe,

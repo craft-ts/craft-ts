@@ -80,9 +80,11 @@ or mutate the app until the goal interview below is complete.
 Read `session.story` up to the point **and a few steps after it**: what the
 person did next is usually what they want to look at. Interactions read
 `Page:control[subject]:event` (the row or ids the click acted on; raw name in
-`detail.interaction`; `detail.act` `{ id, match? }` passes as is to
-`recipe.act` or `page`. Without `match`, several instances of the control are
-ambiguous: pick one with `match.index` from `page`). An
+`detail.interaction`; `detail.act` — a click `{ id, match? }`, a typed value `{ id, fill }` or a
+key `{ id, press }` — passes as is to `recipe.act` or `page`; other events
+have none. `match.track` selects the recorded row; `detail.row.index` is where
+the row sat, not an instance index. Without `match`, several instances of the
+control are ambiguous: pick one with `match.index` from `page`). An
 invocation with `detail.nested` was caused by another one: never replay it
 alone. Read
 `session.prerequisites` (identity, `signedInWhen`, entities, writes, probes),

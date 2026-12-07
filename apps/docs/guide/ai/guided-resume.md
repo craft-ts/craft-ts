@@ -106,9 +106,12 @@ the prompt `reprise-guidee` of the logs MCP says the same:
 the recorder captured (`payload.target`: `track`, `index`, accessible `name`,
 never a field value, nothing for a sensitive field), else the ids the click's
 first invocation received, else the route parameters it opened. The raw name
-stays in `detail.interaction`, and `detail.act` (`{ id, match? }`, `match`
-being `{ track, index }` when the recorder knew the row) passes as is to
-`recipe.act` or a `page` action. An invocation with `detail.nested` was caused by
+stays in `detail.interaction`, and `detail.act` passes as is to `recipe.act`
+or a `page` action: a click `{ id, match? }` (`match.track` when the recorder
+knew the row), a typed value `{ id, fill }` (never a masked one) or a key
+`{ id, press }`; other events (focus, hover) have none. `detail.row`
+(`{ track, index }`) tells where the row sat in its list; that index is not the
+instance index `match.index` means. An invocation with `detail.nested` was caused by
 another one and must not be replayed alone.
 
 ## Code mode

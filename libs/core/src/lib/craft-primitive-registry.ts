@@ -106,7 +106,11 @@ function craftExceptionMarker(exception: unknown): CraftExceptionMarker {
   };
 }
 
-/** A copy that survives JSON: errors keep their name and message, cycles and functions are dropped. */
+/**
+ * A copy that survives JSON: errors keep their name and message, cycles and
+ * functions are dropped, an invalid Date becomes the string `'Invalid Date'`
+ * (what `String()` gives it) instead of failing the whole capture.
+ */
 function toJsonSafe(value: unknown, seen: WeakSet<object>): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return value.toString();
@@ -122,7 +126,8 @@ function toJsonSafe(value: unknown, seen: WeakSet<object>): unknown {
     if (value instanceof Error) {
       return { name: value.name, message: value.message };
     }
-    if (value instanceof Date) return value.toISOString();
+    if (value instanceof Date)
+      return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
     if (Array.isArray(value)) {
       return value.map((item) => toJsonSafe(item, seen) ?? null);
     }

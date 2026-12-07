@@ -4,6 +4,40 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRegistryMcpServer } from './mcp-server.js';
 
 describe('registry MCP server', () => {
+  it('answers the per-kind tool names of older clients only when asked to', async () => {
+    const connect = async (legacyResourceTools: boolean) => {
+      const request = vi.fn(async () => ({ ok: true }));
+      const server = createRegistryMcpServer({ request }, { legacyResourceTools });
+      const client = new Client({ name: 'older-client', version: '1.0.0' });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      return { client, request };
+    };
+
+    const legacy = await connect(true);
+    const names = (await legacy.client.listTools()).tools.map(({ name }) => name);
+    expect(names.filter((name) => /^registry\.(query|mutation|asyncProcess|queryParams)\./.test(name))).toHaveLength(16);
+    await legacy.client.callTool({
+      name: 'registry.query.update',
+      arguments: { clientId: 'browser-a', key: 'products', id: 'page-1', source: '(current) => current' },
+    });
+    expect(legacy.request).toHaveBeenLastCalledWith('registry/resource/update', {
+      clientId: 'browser-a',
+      key: 'products',
+      id: 'page-1',
+      source: '(current) => current',
+      kind: 'query',
+    });
+    await legacy.client.callTool({ name: 'registry.queryParams.set', arguments: { key: 'queryParams', value: { page: 2 } } });
+    expect(legacy.request).toHaveBeenLastCalledWith('registry/resource/set', { key: 'queryParams', value: { page: 2 }, kind: 'queryParams' });
+
+    const current = await connect(false);
+    expect((await current.client.listTools()).tools.map(({ name }) => name)).not.toContain('registry.query.get');
+    const refused = await current.client.callTool({ name: 'registry.query.get', arguments: { key: 'products' } }).catch((error: Error) => ({ isError: true, content: [{ type: 'text', text: error.message }] }));
+    expect(refused).toMatchObject({ isError: true });
+    expect(current.request).not.toHaveBeenCalled();
+  });
+
   it('exposes all registry capabilities and relays calls', async () => {
     const request = vi.fn(async () => [{ key: 'save' }]);
     const server = createRegistryMcpServer({ request });

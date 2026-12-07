@@ -45,6 +45,13 @@ export type RegistryMcpServerOptions = Readonly<{
   fetch?: typeof fetch;
   /** How this server holds the bridge, for resume.doctor. */
   bridge?: Pick<SharedRegistryBridge, 'role' | 'address'>;
+  /**
+   * Also answer the 16 per-kind tool names that `registry.resource` replaced
+   * (`registry.query.get`, `registry.mutation.set`…), for clients written
+   * before it. Off by default: they add 16 tools to every agent's context.
+   * `CRAFT_REGISTRY_LEGACY_TOOLS=1` turns it on from the command line.
+   */
+  legacyResourceTools?: boolean;
 }>;
 
 export function createRegistryMcpServer(
@@ -128,6 +135,7 @@ export function createRegistryMcpServer(
     true,
   );
   registerResourceTool(server, bridge);
+  if (options.legacyResourceTools) registerLegacyResourceTools(server, bridge);
   registerTool(
     server,
     bridge,
@@ -992,6 +1000,36 @@ function registerResourceTool(
       );
     },
   );
+}
+
+/**
+ * The per-kind names `registry.resource` replaced, each one routed to the
+ * same bridge method with its kind and op fixed. Kept only for older clients.
+ */
+function registerLegacyResourceTools(
+  server: McpServer,
+  bridge: RegistryRequester,
+): void {
+  for (const kind of RESOURCE_KINDS)
+    for (const op of RESOURCE_OPS) {
+      const mutating = op !== 'get';
+      server.registerTool(
+        `registry.${kind}.${op}`,
+        {
+          description: `Deprecated: use registry.resource { kind: '${kind}', op: '${op}' }.`,
+          inputSchema: {
+            clientId: z.string().min(1).optional(),
+            key: z.string().min(1),
+            ...(kind === 'queryParams' ? {} : { id: z.string().min(1).optional() }),
+            ...(op === 'set' ? { value: z.unknown() } : {}),
+            ...(op === 'update' || op === 'patch' ? { source: z.string().min(1).max(20_000) } : {}),
+          },
+          annotations: { readOnlyHint: !mutating, destructiveHint: mutating },
+        },
+        async (params) =>
+          toolResult(await requestRegistry(bridge, `registry/resource/${op}`, { ...params, kind })),
+      );
+    }
 }
 
 /**

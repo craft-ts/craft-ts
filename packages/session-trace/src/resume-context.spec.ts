@@ -166,13 +166,43 @@ describe('resumeStory interactions', () => {
     // A named control without a subject still says how to act on it again.
     expect(interactions[4]?.detail).toEqual({ act: { id: 'quick-sign-in' } });
     expect(interactions[5]?.detail).toEqual({
-      act: { id: 'remove', match: { track: 'pause-cafe', index: 1 } },
+      // The track selects the row; the row index is not an instance index.
+      act: { id: 'remove', match: { track: 'pause-cafe' } },
       interaction: 'EcommerceCartPage:button:remove:click',
       subject: ['pause-cafe'],
-      match: { track: 'pause-cafe', index: 1 },
+      row: { track: 'pause-cafe', index: 1 },
       name: 'Retirer La pause café',
       via: 'service:cart / state:cartLines / method:remove',
     });
+  });
+
+  it('repeats a typed value or a key, never a masked value, and turns no other event into a click', () => {
+    const gesture = (sequence: number, name: string, payload: Record<string, unknown>) => ({ ...click(sequence, name, `g-${sequence}`), payload: { interactionName: name, ...payload } });
+    const story = resumeStory({
+      events: [
+        gesture(1, 'SearchBox:textbox:query:input', { action: 'input', value: 'croissant' }),
+        gesture(2, 'SearchBox:textbox:query:keydown', { action: 'keydown', key: 'Enter' }),
+        gesture(3, 'SignIn:textbox:password:input', { action: 'input', value: '[REDACTED]' }),
+        gesture(4, 'SearchBox:textbox:query:focus', { action: 'focus' }),
+      ],
+    });
+    expect(story.steps.map((step) => step.detail?.['act'])).toEqual([
+      { id: 'query', fill: 'croissant' },
+      { id: 'query', press: 'Enter' },
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('keeps the story when a recorded route has a malformed escape', () => {
+    const story = resumeStory({
+      events: [
+        click(1, 'Catalogue:link:product:click', 'open-1'),
+        { sequence: 2, kind: 'navigation', name: 'NavigationStart', phase: 'started', participantId: tab, correlationId: 'open-1', payload: { url: '/produit/100%' } },
+        { sequence: 3, kind: 'route-activation', name: 'produit/:id', phase: 'succeeded', participantId: tab, payload: { url: '/produit/100%', routePath: 'produit/:id' } },
+      ],
+    });
+    expect(story.steps.find((step) => step.kind === 'interaction')?.label).toBe('Catalogue:link:product[100%]:click');
   });
 
   it('marks invocations that another one caused', () => {

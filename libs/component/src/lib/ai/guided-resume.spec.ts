@@ -117,6 +117,61 @@ describe('guided resume', () => {
     });
   });
 
+  it('withholds secrets, private primitives and exception payloads from what the agent reads', () => {
+    history.replaceState(null, '', '/compte');
+    const token = 'eyJhbGciOiJIUzI1NiJ9.fake-session-token-7f1a9c';
+    const session = {
+      user: 'ana',
+      token,
+      apiKey: 'key-123',
+      credentials: { login: 'ana', pin: '1234' },
+    };
+    const live = {
+      'service:session#1 / state:currentSession': session,
+      'service:vault#1 / state:history': ['note privée'],
+      'route:paiement#4 / query:placeOrderProcess': {
+        $craftException: 'StoreError',
+        scope: 'loader',
+        payload: { message: 'Refusé pour ana@example.com', card: '4111 1111 1111 1111' },
+      },
+    };
+    const options = {
+      registry: {
+        capture: () => live,
+        list: () => [{ address: 'service:vault#1 / state:history', transfer: false }],
+      },
+      methods: { addresses: () => [] },
+    } as never;
+
+    const whole = ɵreadGuidedResumeState(options, {}) as { primitives: Record<string, unknown> };
+    const byPath = ɵreadGuidedResumeState(options, { address: 'session', path: 'token' });
+
+    expect(JSON.stringify(whole)).not.toContain(token);
+    expect(whole.primitives).toEqual({
+      'service:session / state:currentSession': {
+        user: 'ana',
+        token: '[REDACTED]',
+        apiKey: '[REDACTED]',
+        credentials: '[REDACTED]',
+      },
+      'service:vault / state:history': '[REDACTED]',
+      'route:paiement / query:placeOrderProcess': {
+        $craftException: 'StoreError',
+        scope: 'loader',
+        payload: { message: 'Refusé pour [REDACTED_EMAIL]' },
+      },
+    });
+    expect(byPath).toMatchObject({
+      primitives: { 'service:session / state:currentSession': '[REDACTED]' },
+    });
+    // The app and the local recipe conditions still read the real value.
+    expect(session.token).toBe(token);
+    const diff = diffWithPoint(snapshot('/compte', {
+      'service:session / state:currentSession': { user: 'ana', token: 'craft-ref:0123456789abcdef' },
+    }), options);
+    expect(JSON.stringify(diff)).not.toContain(token);
+  });
+
   it('follows the tab that acted last before the point', () => {
     const event = (sequence: number, participantId: string): SendContextEvent => ({
       id: `e${sequence}`,
@@ -160,9 +215,15 @@ describe('guided resume', () => {
     const nativeFetch = globalThis.fetch;
     const nativeSend = XMLHttpRequest.prototype.send;
     const sent: string[] = [];
+    // Stands for the browser's native submission, which fires no event.
+    const nativeSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function (this: HTMLFormElement) {
+      sent.push(`form.submit ${this.action}`);
+    };
     afterAll(() => {
       globalThis.fetch = nativeFetch;
       XMLHttpRequest.prototype.send = nativeSend;
+      HTMLFormElement.prototype.submit = nativeSubmit;
     });
 
     it('holds writes to another origin, by fetch or XHR, and tells reads from writes', async () => {
@@ -227,6 +288,63 @@ describe('guided resume', () => {
         setGuidedResumeNetwork(undefined);
       }
       expect(sent).toEqual([`fetch GET ${location.origin}/__craft/scenarios?operationId=shop.checkout&scenarioId=paid`]);
+    });
+
+    it('journals native form posts, holds them under the mocked network, and leaves GET and app-handled forms', () => {
+      // Runs after the barrier test: the barrier is installed once per tab.
+      sessionStorage.removeItem('craft-ts.guided-resume.writes');
+      sent.length = 0;
+      const form = (method: string, action: string, handled = false) => {
+        const element = document.createElement('form');
+        element.method = method;
+        element.action = action;
+        if (handled) element.addEventListener('submit', (event) => event.preventDefault());
+        document.body.append(element);
+        return element;
+      };
+      /** Whether the browser would submit natively once every handler ran. */
+      const submits = (element: HTMLFormElement, submitter?: HTMLElement) => {
+        let submitted: Event | undefined;
+        element.addEventListener('submit', (event) => (submitted = event), { once: true });
+        element.requestSubmit(submitter);
+        return submitted !== undefined && !submitted.defaultPrevented;
+      };
+      const getWithPostButton = form('get', '/recherche');
+      const postButton = document.createElement('button');
+      postButton.setAttribute('formmethod', 'post');
+      getWithPostButton.append(postButton);
+
+      try {
+        expect(submits(form('post', '/commande'))).toBe(true);
+        expect(submits(form('post', 'https://payments.example.com/charges'))).toBe(false);
+        expect(submits(form('get', '/recherche'))).toBe(true);
+        // A single-page app handles its own submit: nothing leaves natively.
+        expect(submits(form('post', '/commande', true))).toBe(false);
+        expect(submits(getWithPostButton, postButton)).toBe(true);
+        form('post', '/profil').submit();
+
+        setGuidedResumeNetwork({ mode: 'mocked', mocks: [] });
+        try {
+          expect(submits(form('post', '/commande'))).toBe(false);
+          form('post', '/profil').submit();
+        } finally {
+          setGuidedResumeNetwork(undefined);
+        }
+      } finally {
+        document.querySelectorAll('form').forEach((element) => element.remove());
+      }
+
+      expect(sent).toEqual([`form.submit ${location.origin}/profil`]);
+      expect(
+        ɵreadGuidedResumeWrites().map((write) => [write.transport, write.method, write.url, write.status]),
+      ).toEqual([
+        ['form', 'POST', `${location.origin}/commande`, 'allowed'],
+        ['form', 'POST', 'https://payments.example.com/charges', 'held'],
+        ['form', 'POST', `${location.origin}/recherche`, 'allowed'],
+        ['form', 'POST', `${location.origin}/profil`, 'allowed'],
+        ['form', 'POST', `${location.origin}/commande`, 'held'],
+        ['form', 'POST', `${location.origin}/profil`, 'held'],
+      ]);
     });
 
     it('lets a recipe run put the journal back when the tab left guided mode', () => {

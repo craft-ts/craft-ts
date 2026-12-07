@@ -19,6 +19,15 @@ etc.), and each request and response carries a `callId`. The core dev tools
 answer `registry/*`; when a tab does not, the error says to use `app.state` (live
 values and replayable method addresses) and `page` instead.
 
+**Breaking change:** `registry.resource { kind, op }` replaces the 16 per-kind
+tools (`registry.<kind>.<op>`, kinds `query`, `mutation`, `asyncProcess`,
+`queryParams`, ops `get`, `set`, `update`, `patch`):
+`registry.query.update { key, source }` becomes
+`registry.resource { kind: 'query', op: 'update', key, source }`. A client
+written for the old names keeps working with `CRAFT_REGISTRY_LEGACY_TOOLS=1`
+(or `legacyResourceTools: true` in `createRegistryMcpServer`), which adds them
+back as deprecated aliases of the same bridge methods.
+
 `page.act` accepts an ordered action array, so batch deterministic navigation and
 control changes into one call and inspect the returned page once. `bridge.timings`
 shows recent request duration, page readiness wait, and browser round-trip time;

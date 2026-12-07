@@ -84,6 +84,32 @@ type RunContext = {
   journalActive?: boolean;
 };
 
+/**
+ * The dashboard opened this tab to run one recipe
+ * (`craft-resume-recipe=<id>&craft-resume-recipe-launch=<uuid>`): the only
+ * proof of a fresh tab, held in memory until that recipe's first run.
+ */
+let dashboardLaunch: Readonly<{ recipeId: string; launchId: string }> | undefined;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Read by the app initializer, before it takes the recipe id off the URL. */
+export function ɵclaimResumeRecipeLaunch(search: string): void {
+  const params = new URLSearchParams(search);
+  const recipeId = params.get(CRAFT_RESUME_RECIPE_QUERY_PARAM);
+  const launchId = params.get(CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM);
+  dashboardLaunch =
+    recipeId && launchId && UUID.test(launchId)
+      ? { recipeId, launchId }
+      : undefined;
+}
+
+function consumeDashboardLaunch(recipeId: string): string | undefined {
+  if (dashboardLaunch?.recipeId !== recipeId) return undefined;
+  const { launchId } = dashboardLaunch;
+  dashboardLaunch = undefined;
+  return launchId;
+}
+
 /** Execute one or all steps of a stored recipe without involving a model. */
 export async function runResumeRecipe(
   params: Readonly<Record<string, unknown>>,
@@ -99,20 +125,16 @@ export async function runResumeRecipe(
     throw new Error(
       `Recipe belongs to ${recipe.origin}, but this tab is ${location.origin}.`,
     );
-  // Read before marking the session: marking stamps a launch id on the URL,
-  // and only a launch id the dashboard opened the tab with proves a fresh tab.
-  const launchedByDashboard = Boolean(
-    new URLSearchParams(location.search).get(
-      CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM,
-    ),
-  );
-  // Before anything the run does: a request the journal misses would make a
-  // read-only run look clean.
-  const journalActive = activateWriteJournal(runtime);
-  markCurrentDebugSessionAsRecipeRun(recipe.id);
   const supervised = params['supervised'] === true;
   const existingRunId =
     typeof params['runId'] === 'string' ? params['runId'] : undefined;
+  // Only the first run the dashboard launched proves a fresh tab; an agent
+  // run or a re-run in this tab does not.
+  const launchId = existingRunId ? undefined : consumeDashboardLaunch(recipe.id);
+  // Before anything the run does: a request the journal misses would make a
+  // read-only run look clean.
+  const journalActive = activateWriteJournal(runtime);
+  markCurrentDebugSessionAsRecipeRun(recipe.id, launchId);
   let context = existingRunId ? readRunState(existingRunId) : undefined;
   if (existingRunId && !context)
     throw new Error(`Recipe run ${existingRunId} cannot resume in this tab.`);
@@ -136,7 +158,7 @@ export async function runResumeRecipe(
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           supervised,
-          freshTab: launchedByDashboard,
+          freshTab: launchId !== undefined,
         }),
       },
     );

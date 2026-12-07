@@ -200,6 +200,25 @@ describe('craft primitive registry', () => {
       });
     });
 
+    it('captures an invalid Date in an exception payload as "Invalid Date" and keeps the other primitives', () => {
+      injector.run(() => craftUse(Counter()));
+      const { entry } = registerProcess({
+        exception: () =>
+          craftException(
+            { _tag: 'StoreError' },
+            { message: 'Créneau inconnu', at: new Date(Number.NaN) },
+          ),
+      });
+
+      const snapshot = registry.capture();
+
+      expect(snapshot[entry.address]).toMatchObject({
+        payload: { message: 'Créneau inconnu', at: 'Invalid Date' },
+      });
+      const count = registry.list().find((candidate) => candidate.name === 'count')!;
+      expect(snapshot[count.address]).toBe(0);
+    });
+
     it('still skips a primitive whose read() throws a technical error', () => {
       const { entry } = registerProcess({
         read: () => {

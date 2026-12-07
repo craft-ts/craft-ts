@@ -16,6 +16,7 @@ import { collectCraftPageControls } from './dev-tools-page-actor';
 import { ɵprovideCraftFunctionRegistry } from './dev-tools-registry';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { ɵcraftRandomUUID } from './craft-random-runtime';
+import { ɵmarkCraftDevToolingSocket } from './craft-replay-transports';
 import {
   DestroyRef,
   inject,
@@ -228,6 +229,8 @@ function startMcpPageBridge(
     }, SNAPSHOT_DELAY_MS);
   };
   const stopSnapshots = registry.subscribe(scheduleSnapshot);
+  // Whatever its URL, this socket is the tooling's, not the app's network.
+  const unmarkSocket = ɵmarkCraftDevToolingSocket(url);
   const onMessage = (event: MessageEvent): void => {
     let message: unknown;
     try { message = JSON.parse(String(event.data)); } catch { return; }
@@ -301,6 +304,7 @@ function startMcpPageBridge(
     globalThis.document.removeEventListener('input', publish, true);
     globalThis.document.removeEventListener('change', publish, true);
     socket?.close();
+    unmarkSocket();
   };
 }
 

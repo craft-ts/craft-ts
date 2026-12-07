@@ -358,7 +358,11 @@ function recipePrevalidationIssues(
   run: ResumeRecipeRun,
 ): string[] {
   const issues = recipeStaticValidationIssues(recipe);
+  // The tab proves it was fresh for its first run only: one repaired and
+  // continued in that tab is a re-run.
   if (!run.freshTab) issues.push('La prévalidation doit partir d’un onglet neuf lancé par le dashboard.');
+  else if (run.events.some((event) => event.kind === 'failed'))
+    issues.push('La prévalidation doit s’exécuter d’une traite depuis l’onglet neuf lancé par le dashboard : une reprise après échec ne le prouve pas.');
   const completedSteps = new Set(
     run.events
       .filter((event) => event.kind === 'step-complete' && event.step !== undefined)

@@ -98,6 +98,43 @@ describe('page actor', () => {
     expect(notices).toHaveLength(5);
   });
 
+  it('leaves the sensitive and hidden parts of a notice out of its text', () => {
+    const root = page(`
+      <p role="status">
+        Code envoyé au
+        <span data-craft-sensitive>06 12 34 56 78</span>
+        <span hidden>123456</span>
+        <span aria-hidden="true">🔒</span>
+        <span style="display: none">jeton-xyz</span>
+        — vérifiez vos SMS
+      </p>
+    `);
+
+    expect(collectCraftPageNotices(root)).toEqual([
+      { role: 'status', text: 'Code envoyé au — vérifiez vos SMS' },
+    ]);
+  });
+
+  it('clicks the row a track names even when it has a single instance there', async () => {
+    const root = page(`
+      <!--craft-for:croissant:start--><div><button data-craft-name="add">Ajouter</button></div><!--craft-for:croissant:end-->
+      <!--craft-for:pause-cafe:start--><div><button data-craft-name="add">Ajouter</button></div><!--craft-for:pause-cafe:end-->
+    `);
+    const clicked: string[] = [];
+    root.querySelectorAll('button').forEach((button, index) =>
+      button.addEventListener('click', () => clicked.push(['croissant', 'pause-cafe'][index]!)),
+    );
+
+    await expect(
+      applyCraftPageActions(root, [{ id: 'add', match: { track: 'pause-cafe', index: 1 } }], async () => undefined),
+    ).resolves.toEqual({});
+    await expect(
+      applyCraftPageActions(root, [{ id: 'add', match: { index: 0 } }], async () => undefined),
+    ).resolves.toEqual({});
+
+    expect(clicked).toEqual(['pause-cafe', 'croissant']);
+  });
+
   it('keeps at most ten notices', () => {
     const root = page(
       Array.from({ length: 15 }, (_, index) => `<p role="status">Message ${index}</p>`).join(''),

@@ -1,5 +1,7 @@
 import {
+  defaultSendContextRedactor,
   provideAppInitializer,
+  ɵisCraftExceptionMarker,
   ɵinjectCraftMethodReplayRegistry,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftRouterRuntime,
@@ -33,6 +35,7 @@ import {
   configureResumeRecipeNetwork,
   repairResumeRecipeRun,
   runResumeRecipe,
+  ɵclaimResumeRecipeLaunch,
 } from './guided-resume-recipes';
 import { ɵreviveReplayArgument } from './debug-session-replay-bridge';
 import {
@@ -80,7 +83,7 @@ export type GuidedResumeWrite = Readonly<{
    * (save, create, login…) is a write, the others only read.
    */
   effect: 'read' | 'write';
-  transport: 'fetch' | 'xhr';
+  transport: 'fetch' | 'xhr' | 'form';
   status: 'allowed' | 'held';
 }>;
 
@@ -108,6 +111,8 @@ export function provideCraftGuidedResume(
   return [
     provideAppInitializer(() => {
       if (typeof window === 'undefined') return;
+      // While the dashboard's launch URL is intact: the recipe id leaves it below.
+      ɵclaimResumeRecipeLaunch(location.search);
       const restoreOptions: DebugSnapshotRestoreOptions = {
         registry: ɵinjectCraftPrimitiveRegistry(),
         storageRegistry: ɵinjectPersistedStorageSnapshotRegistry(),
@@ -468,6 +473,8 @@ export function diffWithPoint(
 ): unknown {
   const actualRoute = liveRoute();
   const live = byOrdinalFreeAddress(options.registry.capture());
+  // Compared on the real values, shown as the agent may read them.
+  const shown = agentView(options.registry);
   const expected = byOrdinalFreeAddress(snapshot.primitives);
   const differences: GuidedResumeDifference[] = [];
   let equal = 0;
@@ -487,7 +494,7 @@ export function diffWithPoint(
         address,
         status: 'different',
         expected: summarize(value),
-        actual: summarize(actual),
+        actual: summarize(shown.get(address)),
       });
   }
   const extra = [...live.keys()].filter((address) => !expected.has(address));
@@ -526,9 +533,10 @@ export function ɵreadGuidedResumeState(
       ? params['path']
       : undefined;
   const wanted = (address: string) => !filter || address.includes(filter);
-  const primitives = [
-    ...byOrdinalFreeAddress(options.registry.capture()),
-  ].filter(([address]) => wanted(address));
+  // Masked before `path` is read: `path: 'token'` must not reach the token.
+  const primitives = [...agentView(options.registry)].filter(([address]) =>
+    wanted(address),
+  );
   const methods = [
     ...new Set(options.methods.addresses().map(ordinalFree)),
   ].filter(wanted);
@@ -550,6 +558,73 @@ export function ɵreadGuidedResumeState(
       ? { omittedMethods: methods.length - MAX_DIFFERENCES }
       : {}),
   };
+}
+
+const REDACTED = '[REDACTED]';
+/** What the session capture masking leaves, but an agent must not read either. */
+const AGENT_SECRET_KEY = /credential/i;
+
+/**
+ * The live state as the agent may read it (`app/state`, `app/diff`): secrets
+ * masked like a session capture, a private primitive (one kept out of
+ * transfers) withheld, and of a Craft exception's payload only its message,
+ * masked. The recipe runner keeps reading the real values, so a local
+ * `unmasked: true` condition still proves a sign-in.
+ */
+function agentView(
+  registry: Pick<DebugSnapshotRestoreOptions['registry'], 'capture' | 'list'>,
+): Map<string, unknown> {
+  const withheld = new Set(
+    (registry.list?.() ?? [])
+      .filter((entry) => entry.transfer === false)
+      .map((entry) => entry.address),
+  );
+  return byOrdinalFreeAddress(
+    Object.fromEntries(
+      Object.entries(registry.capture()).map(([address, value]) => [
+        address,
+        withheld.has(address) ? REDACTED : agentValue(value),
+      ]),
+    ),
+  );
+}
+
+function agentValue(value: unknown): unknown {
+  if (!ɵisCraftExceptionMarker(value)) return maskSecrets(value);
+  const { payload, ...marker } = value;
+  const message = isRecord(payload) ? payload['message'] : undefined;
+  return {
+    ...marker,
+    payload:
+      typeof payload === 'string'
+        ? maskText(payload)
+        : typeof message === 'string'
+          ? { message: maskText(message) }
+          : REDACTED,
+  };
+}
+
+function maskSecrets(value: unknown): unknown {
+  const visit = (current: unknown): unknown => {
+    if (Array.isArray(current)) return current.map(visit);
+    if (!isRecord(current) || current instanceof Date) return current;
+    return Object.fromEntries(
+      Object.entries(current).map(([key, item]) => [
+        key,
+        AGENT_SECRET_KEY.test(key) ? REDACTED : visit(item),
+      ]),
+    );
+  };
+  // The capture masking returns a copy, without cycles.
+  return visit(defaultSendContextRedactor(value));
+}
+
+/** Secrets and email addresses in a text, masked as in a captured error. */
+function maskText(text: string): string {
+  const masked = defaultSendContextRedactor(new Error(text));
+  return isRecord(masked) && typeof masked['message'] === 'string'
+    ? masked['message']
+    : REDACTED;
 }
 
 function readValuePath(value: unknown, path: string): unknown {
@@ -666,7 +741,11 @@ async function replayMethod(
     undefined,
     args.map(options.reviveArgument),
   );
-  return { address, settled: true, result: summarize(result) ?? null };
+  return {
+    address,
+    settled: true,
+    result: summarize(maskSecrets(result)) ?? null,
+  };
 }
 
 /* ── the write barrier ──────────────────────────────────────────────────── */
@@ -689,8 +768,8 @@ type OutgoingRequest = Readonly<{
  * Writes the resume must not make for real elsewhere are held: a request with
  * a body to another origin than the app's never leaves. Same-origin and
  * loopback writes go through — the app's own backend and the dev tools — and
- * are journaled, so `app/writes` tells what the resume created. Both `fetch`
- * and `XMLHttpRequest` go through the barrier.
+ * are journaled, so `app/writes` tells what the resume created. `fetch`,
+ * `XMLHttpRequest` and native form posts go through the barrier.
  */
 export function ɵinstallGuidedResumeWriteBarrier(logServerUrl: string): void {
   if (barrierInstalled) return;
@@ -698,6 +777,7 @@ export function ɵinstallGuidedResumeWriteBarrier(logServerUrl: string): void {
   const quiet = new URL(logServerUrl).origin;
   if (typeof globalThis.fetch === 'function') guardFetch(quiet);
   if (typeof XMLHttpRequest === 'function') guardXhr(quiet);
+  if (typeof HTMLFormElement === 'function') guardForms(quiet);
 }
 
 /** `true` when the request must not leave; journals what is not a plain read. */
@@ -706,6 +786,11 @@ function holdsRequest(request: OutgoingRequest, quiet: string): boolean {
   if (request.url.origin === quiet) return false;
   const held =
     request.url.origin !== location.origin && !isLoopback(request.url.hostname);
+  journalRequest(request, held);
+  return held;
+}
+
+function journalRequest(request: OutgoingRequest, held: boolean): void {
   const call =
     request.header(SERVER_FUNCTION_HEADER) ?? serverFunctionIn(request.body);
   appendJournal({
@@ -721,7 +806,6 @@ function holdsRequest(request: OutgoingRequest, quiet: string): boolean {
     console.warn(
       `[craft guided resume] write held: ${request.method} ${request.url.origin}${request.url.pathname}`,
     );
-  return held;
 }
 
 /** A server function call carries its id in the body: `{ id, input }`. */
@@ -849,6 +933,60 @@ function guardXhr(quiet: string): void {
     }
     return nativeSend.call(this, body);
   };
+}
+
+/**
+ * A native form post (Enter in a field, a submit button, `form.submit()`)
+ * leaves without `fetch` or XHR. The window hears `submit` after the app's
+ * own handlers: a form the app already prevented is a single-page submit, its
+ * requests go through the other guards. A GET form only navigates.
+ */
+function guardForms(quiet: string): void {
+  window.addEventListener('submit', (event) => {
+    if (event.defaultPrevented || !(event.target instanceof HTMLFormElement))
+      return;
+    const submitter = (event as SubmitEvent).submitter ?? null;
+    if (holdsFormPost(event.target, submitter, quiet)) event.preventDefault();
+  });
+  const nativeSubmit = HTMLFormElement.prototype.submit;
+  // `submit()` fires no event.
+  HTMLFormElement.prototype.submit = function (this: HTMLFormElement) {
+    if (!holdsFormPost(this, null, quiet)) nativeSubmit.call(this);
+  };
+}
+
+function holdsFormPost(
+  form: HTMLFormElement,
+  submitter: HTMLElement | null,
+  quiet: string,
+): boolean {
+  const method = (
+    submitter?.getAttribute('formmethod') ||
+    form.getAttribute('method') ||
+    'get'
+  ).toLowerCase();
+  if (method !== 'post') return false;
+  const url = new URL(
+    submitter?.getAttribute('formaction') ||
+      form.getAttribute('action') ||
+      location.href,
+    location.href,
+  );
+  const request: OutgoingRequest = {
+    method: 'POST',
+    url,
+    header: () => null,
+    body: undefined,
+    transport: 'form',
+  };
+  if (
+    isGuidedResumeNetworkMocked() &&
+    !isResumeInfrastructureRequest(url, quiet)
+  ) {
+    journalRequest(request, true);
+    return true;
+  }
+  return holdsRequest(request, quiet);
 }
 
 /**

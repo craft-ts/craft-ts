@@ -1,4 +1,9 @@
-import { ɵcraftRandomUUID, type SendContextEvent, type SendContextSession } from '@craft-ts/core';
+import {
+  ɵcraftRandomUUID,
+  ɵmarkCraftDevToolingSocket,
+  type SendContextEvent,
+  type SendContextSession,
+} from '@craft-ts/core';
 import { CRAFT_DEBUG_REPLAY_PERSISTENCE_EVENT } from './debug-session-replay-signals';
 import { captureDebugSessionEnvironment } from './debug-session-environment';
 
@@ -7,7 +12,10 @@ const PARTICIPANT_ID_KEY = 'craft-debug-session-participant-id';
 const RESUME_REQUEST_PARAM = 'craft-resume-request';
 const RESUME_RECIPE_PARAM = 'craft-resume-recipe';
 const RESUME_RECIPE_SESSION_PARAM = 'craft-debug-session-recipe-id';
+/** The dashboard's launch id: the runner's proof of a fresh tab, never stamped here. */
 const RESUME_RECIPE_LAUNCH_PARAM = 'craft-resume-recipe-launch';
+/** The recording's own marker of the recipe run it holds, kept across reloads. */
+const RECIPE_RUN_TRACKING_PARAM = 'craft-debug-session-recipe-launch';
 const RESUME_SESSION_METADATA_KEY = 'craft-debug-session-resume';
 const RECIPE_RUN_MARKED_EVENT = 'craft-debug-session-recipe-run';
 /** Without input for this long, in every tab, the session ends. */
@@ -326,7 +334,8 @@ export function connectDebugSessionPersistence(
         : ɵcraftRandomUUID();
     const url = new URL(location.href);
     url.searchParams.set(RESUME_RECIPE_SESSION_PARAM, detail['recipeId']);
-    url.searchParams.set(RESUME_RECIPE_LAUNCH_PARAM, launchId);
+    url.searchParams.set(RECIPE_RUN_TRACKING_PARAM, launchId);
+    url.searchParams.delete(RESUME_RECIPE_LAUNCH_PARAM);
     try {
       history.replaceState(
         history.state,
@@ -397,6 +406,8 @@ export function connectDebugSessionPersistence(
 
   const connect = (): void => {
     if (closed || !id) return;
+    // The recorder's own socket: the replay capture never records it.
+    const unmark = ɵmarkCraftDevToolingSocket(webSocketUrl);
     try {
       const connection = new WebSocket(webSocketUrl);
       socket = connection;
@@ -461,6 +472,7 @@ export function connectDebugSessionPersistence(
         },
       );
     } catch {
+      unmark();
       scheduleReconnect();
       return;
     }
@@ -469,6 +481,7 @@ export function connectDebugSessionPersistence(
     connection.addEventListener(
       'close',
       () => {
+        unmark();
         if (socket === connection) scheduleReconnect();
       },
       { once: true },
@@ -798,12 +811,21 @@ export function connectDebugSessionPersistence(
   }
 }
 
-/** Associate the current recording with the recipe it is executing. */
-export function markCurrentDebugSessionAsRecipeRun(recipeId: string): void {
+/**
+ * Associate the current recording with the recipe it is executing: the
+ * dashboard launch the run consumed, else the run this tab already tracks.
+ */
+export function markCurrentDebugSessionAsRecipeRun(
+  recipeId: string,
+  launchId?: string,
+): void {
   if (typeof window === 'undefined' || !isUuid(recipeId)) return;
-  const existingLaunchId = new URLSearchParams(location.search).get(
-    RESUME_RECIPE_LAUNCH_PARAM,
-  );
+  const params = new URLSearchParams(location.search);
+  const existingLaunchId =
+    launchId ??
+    (params.get(RESUME_RECIPE_SESSION_PARAM) === recipeId
+      ? params.get(RECIPE_RUN_TRACKING_PARAM)
+      : null);
   window.dispatchEvent(
     new CustomEvent(RECIPE_RUN_MARKED_EVENT, {
       detail: {
@@ -824,7 +846,9 @@ function guidedResumeMetadata(): Readonly<Record<string, unknown>> | undefined {
     const recipeId =
       params.get(RESUME_RECIPE_SESSION_PARAM) ??
       params.get(RESUME_RECIPE_PARAM);
-    const launchId = params.get(RESUME_RECIPE_LAUNCH_PARAM);
+    const launchId =
+      params.get(RECIPE_RUN_TRACKING_PARAM) ??
+      params.get(RESUME_RECIPE_LAUNCH_PARAM);
     const beforeSequenceParam = params.get('craft-resume-before');
     const beforeSequence = Number(beforeSequenceParam);
     const participantId = params.get('craft-resume-participant');

@@ -85,6 +85,11 @@ is reported as such, and `app.state` and `page` still work. Runtime overrides
 and mutating value tools are development-only operations and should never be
 connected to an untrusted or production browser.
 
+`registry.resource` replaces the former per-kind tools: `registry.query.update
+{ key, source }` is now `registry.resource { kind: 'query', op: 'update', key,
+source }`. Set `CRAFT_REGISTRY_LEGACY_TOOLS=1` on the registry server to keep
+the 16 old names as deprecated aliases for an older client.
+
 ## Logs MCP: `@craft-ts/log-mcp`
 
 The logs server reads JSONL files written by the Craft log server. It does not

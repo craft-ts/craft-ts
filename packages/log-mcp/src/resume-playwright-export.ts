@@ -6,6 +6,7 @@ export function exportResumeRecipeToPlaywright(value: unknown): Readonly<{ fileN
     ? value['objective']['goal'] : 'Guided resume recipe';
   const origin = typeof value['origin'] === 'string' ? value['origin'] : 'http://127.0.0.1:4200';
   const manualSteps: number[] = [];
+  let readsVisibleText = false;
   const body = (value['steps'] as unknown[]).map((raw, index) => {
     const step = isRecord(raw) ? raw : {};
     switch (step['type']) {
@@ -31,8 +32,11 @@ export function exportResumeRecipeToPlaywright(value: unknown): Readonly<{ fileN
         return `  await test.step(${literal(`Human handoff: ${String(step['message'] ?? 'continue in the app')}`)}, async () => {\n    // TODO: replace with a deterministic test identity or a Playwright storage state.\n    await test.pause();\n  });`;
       case 'expect': {
         const condition = isRecord(step['condition']) ? step['condition'] : {};
-        if (typeof condition['text'] === 'string')
-          return `  await expect(page.locator('body')).toContainText(new RegExp(${literal(condition['text'])}));`;
+        if (typeof condition['text'] === 'string') {
+          // Same text as the runner reads: rendered, without the agent's panels.
+          readsVisibleText = true;
+          return `  await expect.poll(() => visibleText(page)).toMatch(new RegExp(${literal(condition['text'])}));`;
+        }
         if (typeof condition['route'] === 'string')
           return `  await expect(page).toHaveURL((url) => url.pathname.startsWith(${literal(condition['route'])}));`;
         manualSteps.push(index);
@@ -59,9 +63,23 @@ export function exportResumeRecipeToPlaywright(value: unknown): Readonly<{ fileN
     body,
     '});',
     '',
+    ...(readsVisibleText ? [VISIBLE_TEXT, ''] : []),
   ].join('\n');
   return { fileName: `${slug(goal)}.spec.ts`, source, manualSteps };
 }
+
+/** Mirrors `visiblePageText` of the tab runner, so `{ text }` means the same thing in both. */
+const VISIBLE_TEXT = [
+  "function visibleText(page: import('@playwright/test').Page): Promise<string> {",
+  '  return page.evaluate(() => {',
+  "    const overlays = '[data-craft-guided-resume-chat], [data-craft-guided-resume-handoff], [data-craft-resume-checkpoint-notice]';",
+  '    let text = document.body.innerText;',
+  '    for (const overlay of document.body.querySelectorAll<HTMLElement>(overlays))',
+  "      if (overlay.innerText) text = text.replace(overlay.innerText, '');",
+  '    return text;',
+  '  });',
+  '}',
+].join('\n');
 
 function literal(value: string): string { return JSON.stringify(value); }
 function slug(value: string): string {

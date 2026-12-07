@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ɵguidedResumeWriteJournal,
+  ɵreadGuidedResumeWrites,
+} from './guided-resume';
+import { setGuidedResumeNetwork } from './guided-resume-network';
+import {
   repairResumeRecipeRun,
   runResumeRecipe,
+  ɵclaimResumeRecipeLaunch,
 } from './guided-resume-recipes';
 
 const RECIPE_ID = '00000000-0000-4000-8000-000000000011';
@@ -544,7 +550,7 @@ describe('guided resume recipe runner', () => {
     });
   });
 
-  it('reports a fresh tab only when the dashboard launched it, not when the run marks the session', async () => {
+  it('proves a fresh tab only for the first run of the recipe the dashboard launched the tab with', async () => {
     const recipe = makeRecipe([{ type: 'goto', route: '/paiement' }]);
     const freshTabs: unknown[] = [];
     const { runtime } = mockRuntime(recipe, {});
@@ -557,20 +563,89 @@ describe('guided resume recipe runner', () => {
         freshTabs.push(JSON.parse(String(init.body))['freshTab']);
       return answer(input, init);
     }) as typeof fetch;
-    // The session recorder stamps a launch id on the URL when a run marks it.
+    const launch = (recipeId: string, launchId: string) => {
+      // What the app initializer does with the dashboard's launch URL.
+      history.replaceState(null, '', `/?craft-resume-recipe=${recipeId}&craft-resume-recipe-launch=${launchId}`);
+      ɵclaimResumeRecipeLaunch(location.search);
+      history.replaceState(null, '', `/?craft-resume-recipe-launch=${launchId}`);
+    };
+    // Even a recorder stamping a launch id on the URL must not count.
     const stamp = () =>
       history.replaceState(null, '', `${location.pathname}?craft-resume-recipe-launch=00000000-0000-4000-8000-000000000099`);
     window.addEventListener('craft-debug-session-recipe-run', stamp);
     try {
+      // An agent run, then a re-run without navigation.
       await runResumeRecipe({ id: RECIPE_ID }, runtime);
-      sessionStorage.clear();
-      history.replaceState(null, '', '/?craft-resume-recipe-launch=00000000-0000-4000-8000-000000000098');
+      await runResumeRecipe({ id: RECIPE_ID }, runtime);
+      // A launch for another recipe proves nothing for this one.
+      launch('00000000-0000-4000-8000-000000000097', '00000000-0000-4000-8000-000000000096');
+      await runResumeRecipe({ id: RECIPE_ID }, runtime);
+      // The dashboard launch of this recipe: its first run only.
+      launch(RECIPE_ID, '00000000-0000-4000-8000-000000000095');
+      await runResumeRecipe({ id: RECIPE_ID }, runtime);
       await runResumeRecipe({ id: RECIPE_ID }, runtime);
     } finally {
       window.removeEventListener('craft-debug-session-recipe-run', stamp);
     }
 
-    expect(freshTabs).toEqual([false, true]);
+    expect(freshTabs).toEqual([false, false, false, true, false]);
+  });
+
+  it('holds the native form post a read-only page action submits under the simulated network', async () => {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/commande';
+    const coupon = document.createElement('input');
+    coupon.setAttribute('data-craft-name', 'coupon');
+    form.append(coupon);
+    document.body.append(form);
+    const submitted: Event[] = [];
+    form.addEventListener('submit', (event) => submitted.push(event));
+    const requestSubmit = vi.spyOn(form, 'requestSubmit');
+    const logServerUrl = 'http://127.0.0.1:4319';
+    const recipe = {
+      ...makeRecipe([{ type: 'act', action: { id: 'coupon', press: 'Enter' } }]),
+      objective: { goal: 'Observer le paiement', exact: [], approximate: [], mayWrite: false },
+      network: {
+        mode: 'mocked',
+        mocks: [
+          {
+            call: 'ecommerce.checkout',
+            defaultCaseId: 'placed',
+            cases: [{ id: 'placed', kind: 'success', response: '{}' }],
+          },
+        ],
+      },
+    };
+    const { runtime } = mockRuntime(recipe, {});
+    try {
+      const result = await runResumeRecipe({ id: RECIPE_ID }, {
+        ...(runtime as object),
+        logServerUrl,
+        setNetwork: setGuidedResumeNetwork,
+        writeJournal: ɵguidedResumeWriteJournal(logServerUrl),
+      } as never);
+
+      expect(requestSubmit).toHaveBeenCalledTimes(1);
+      expect(submitted).toHaveLength(1);
+      // Prevented: the browser does not post the form.
+      expect(submitted[0]?.defaultPrevented).toBe(true);
+      expect(ɵreadGuidedResumeWrites()).toContainEqual(
+        expect.objectContaining({
+          method: 'POST',
+          url: `${location.origin}/commande`,
+          transport: 'form',
+          status: 'held',
+        }),
+      );
+      expect(result).toMatchObject({
+        status: 'failed',
+        error: expect.stringContaining('1 écriture'),
+      });
+    } finally {
+      setGuidedResumeNetwork(undefined);
+      form.remove();
+    }
   });
 
   it('expects a text the page shows, without reading the agent panels', async () => {

@@ -294,10 +294,12 @@ export function connectCraftReplayTransportCapture(
     const Wrapped = new Proxy(Native, {
       construct(target, args, newTarget) {
         const url = String(args[0] ?? '');
-        if (isCraftReplaying() || isCraftDevToolingSocket(url, args[1]))
+        if (isCraftReplaying() || isMarkedDevToolingSocket(url, args[1]))
           return Reflect.construct(target, args, newTarget);
+        // A declared adapter wins over the default dev-tool addresses: an app
+        // socket may well live on `/sessions/ws` too.
         const adapter = findMatching(sockets, url);
-        if (!adapter)
+        if (!adapter && !isCraftDevToolingSocket(url, args[1]))
           captureCoverageFailure(session, 'websocket', 'no-matching-adapter');
         const socket = Reflect.construct(target, args, newTarget) as WebSocket;
         if (adapter) observeSocket(session, adapter, url, socket);
@@ -700,12 +702,9 @@ function socketKey(url: URL): string {
  * it out: it is not the application's network. Returns the undo.
  */
 export function ɵmarkCraftDevToolingSocket(rawUrl: string): () => void {
-  let key: string;
-  try {
-    key = socketKey(new URL(rawUrl));
-  } catch {
-    return () => undefined;
-  }
+  const url = parseSocketUrl(rawUrl);
+  if (!url) return () => undefined;
+  const key = socketKey(url);
   devToolingSockets.set(key, (devToolingSockets.get(key) ?? 0) + 1);
   return () => {
     const count = devToolingSockets.get(key) ?? 0;
@@ -719,27 +718,39 @@ export function ɵmarkCraftDevToolingSocket(rawUrl: string): () => void {
  * application: Vite's HMR, the dev tools' MCP bridge, the log server's
  * sessions socket, or a socket a tool marked. Like the fetch capture leaves
  * `/@vite/` requests out, these are never reported as unadapted network.
+ * Only the marked ones and Vite's are left out whatever adapter matches them:
+ * the default addresses are a guess an application adapter overrides.
  */
 export function isCraftDevToolingSocket(
   rawUrl: string,
   protocols?: unknown,
 ): boolean {
-  const requested = Array.isArray(protocols) ? protocols : [protocols];
-  if (requested.some((protocol) => DEV_SERVER_PROTOCOLS.has(String(protocol))))
-    return true;
-  let url: URL;
-  try {
-    url = new URL(rawUrl, globalThis.location?.href);
-  } catch {
-    return false;
-  }
-  if (devToolingSockets.has(socketKey(url))) return true;
+  if (isMarkedDevToolingSocket(rawUrl, protocols)) return true;
+  const url = parseSocketUrl(rawUrl);
+  if (!url) return false;
   if (url.pathname === '/sessions/ws') return true;
   return (
     LOOPBACK_HOSTS.has(url.hostname) &&
     url.port === DEFAULT_MCP_BRIDGE_PORT &&
     url.pathname === '/'
   );
+}
+
+/** A socket a dev tool marked as its own, or Vite's HMR by its protocol. */
+function isMarkedDevToolingSocket(rawUrl: string, protocols?: unknown): boolean {
+  const requested = Array.isArray(protocols) ? protocols : [protocols];
+  if (requested.some((protocol) => DEV_SERVER_PROTOCOLS.has(String(protocol))))
+    return true;
+  const url = parseSocketUrl(rawUrl);
+  return url !== undefined && devToolingSockets.has(socketKey(url));
+}
+
+function parseSocketUrl(rawUrl: string): URL | undefined {
+  try {
+    return new URL(rawUrl, globalThis.location?.href);
+  } catch {
+    return undefined;
+  }
 }
 
 function captureCoverageFailure(

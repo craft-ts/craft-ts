@@ -248,10 +248,19 @@ function gestureEffects(events: readonly Event[]): Map<string, GestureEffect> {
       .replace(/^\//, '')
       .split('/')
       .flatMap((segment, index) =>
-        segment.startsWith(':') && actual[index] ? [decodeURIComponent(actual[index])] : [],
+        segment.startsWith(':') && actual[index] ? [decodeSegment(actual[index])] : [],
       );
   }
   return effects;
+}
+
+/** A malformed escape keeps the raw segment instead of failing the whole story. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 /**
@@ -277,16 +286,18 @@ function interactionOf(
   // A gesture that only navigated names the item by the route it opened.
   const fromRoute = effect?.via === undefined ? (effect?.routeValues ?? []).filter((text) => !isMasked(text)) : [];
   const shown = track ? [track] : effect?.args ? subjectOf(effect.args) : fromRoute.slice(0, SUBJECT_LIMIT);
-  const match = {
+  // Where the row sat in its list when recorded: not the position among the
+  // control's instances that `act.match.index` means, so it stays out of `act`.
+  const row = {
     ...(track ? { track } : {}),
     ...(typeof index === 'number' ? { index } : {}),
   };
-  const control = controlIdOf(name);
+  const act = actOf(name, payload, track);
   const detail = {
-    ...(control ? { act: { id: control, ...(Object.keys(match).length ? { match } : {}) } } : {}),
+    ...(act ? { act } : {}),
     ...(value === undefined || value === null ? {} : { value }),
     ...(shown.length ? { interaction: name, subject: shown } : {}),
-    ...(Object.keys(match).length ? { match } : {}),
+    ...(Object.keys(row).length ? { row } : {}),
     ...(accessibleName ? { name: accessibleName } : {}),
     ...(effect?.via && shown.length ? { via: effect.via } : {}),
     ...(!track && !effect?.args && fromRoute.length ? { navigatesTo: effect?.navigatesTo } : {}),
@@ -295,6 +306,31 @@ function interactionOf(
     label: shown.length ? withSubject(name, shown) : name,
     ...(Object.keys(detail).length ? { detail } : {}),
   };
+}
+
+/**
+ * The `act` that repeats a gesture on a named control, ready for `recipe.act`
+ * or `page`: a click, a typed value (never a masked one) or a key. Other events
+ * (focus, hover…) have none rather than becoming a click.
+ */
+function actOf(
+  name: string,
+  payload: Record<string, unknown>,
+  track: string | undefined,
+): Record<string, unknown> | undefined {
+  const id = controlIdOf(name);
+  if (!id) return undefined;
+  const type = typeof payload['action'] === 'string' ? payload['action'] : name.slice(name.lastIndexOf(':') + 1);
+  const on = { id, ...(track ? { match: { track } } : {}) };
+  const value = payload['value'];
+  if (type === 'click') return on;
+  if (
+    (type === 'input' || type === 'change') &&
+    (typeof value === 'number' || typeof value === 'boolean' || (typeof value === 'string' && !isMasked(value)))
+  )
+    return { ...on, fill: value };
+  if (type === 'keydown' && typeof payload['key'] === 'string' && payload['key'] !== '') return { ...on, press: payload['key'] };
+  return undefined;
 }
 
 /**

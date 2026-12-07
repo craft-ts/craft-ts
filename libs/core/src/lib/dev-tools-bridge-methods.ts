@@ -3,7 +3,6 @@ import {
   collectCraftPageControls,
   collectCraftPageNotices,
   isCraftPageAction,
-  settleCraftPage,
 } from './dev-tools-page-actor';
 
 /**
@@ -37,8 +36,8 @@ export function ɵcraftMcpBridgeMethod(
 /**
  * One request from the broker. `page` answers the page surface the broker
  * expects (`url`, `title`, `controls`, and `notices` when the page shows
- * some), after running `act` and letting the page it led to settle; any other
- * method is one a library registered.
+ * some), after running `act`, each action waiting for the page the previous
+ * one led to; any other method is one a library registered.
  */
 export async function ɵanswerCraftBridgeRequest(
   method: string,
@@ -49,14 +48,12 @@ export async function ɵanswerCraftBridgeRequest(
     const act = Array.isArray(params['act']) ? params['act'] : [];
     if (!act.every(isCraftPageAction)) throw new Error('page act has an invalid action');
     const pageDocument = globalThis.document;
-    const hrefBefore = globalThis.location.href;
-    const outcome = await applyCraftPageActions(pageDocument, act, navigate);
-    if (act.length > 0)
-      await settleCraftPage(pageDocument, {
-        hrefBefore,
-        navigated: act.some((action) => 'goto' in action),
-        ...settleTimeout(params['timeoutMs']),
-      });
+    const outcome = await applyCraftPageActions(
+      pageDocument,
+      act,
+      navigate,
+      settleTimeout(params['timeoutMs']),
+    );
     const notices = collectCraftPageNotices(pageDocument);
     return {
       url: globalThis.location.href,
