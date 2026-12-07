@@ -91,6 +91,61 @@ the prompt `reprise-guidee` of the logs MCP says the same:
 | `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step                                               |
 | `recipe.network`                                                                   | registry | activate a recipe's functional or mocked HTTP mode after restoring its linked checkpoint                                        |
 | `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                             | logs     | list and read recipes stored with the session archive, or export an exploratory Playwright scaffold                             |
+| `session.execute`                                                                  | log-mcp  | run one read-only script in an isolated sandbox to filter, count or join the recording; only its return value reaches the AI    |
+| `recipe.compose`                                                                   | log-mcp  | write a recipe as code with a typed builder and the `session.*` reads, then save the resulting plain recipe                      |
+
+## Code mode
+
+Reading a long recording through `session.story`, `session.recordedCall` and
+friends passes every result through the AI's context, and a recipe of dozens of
+steps is a large JSON document to write by hand. Two tools of the logs server
+let the AI send a short script instead (the technique known as _code mode_).
+The script runs in a QuickJS (WebAssembly) interpreter created for that call:
+no network, file system, process or environment, a time limit, a memory limit,
+capped output, and only the functions listed in the tool description.
+
+`session.execute` is read-only. It reads, filters and combines `session.*` and
+`recipes.*`; the AI receives what the script returns:
+
+```js
+async () => {
+  const [{ steps }, calls] = await Promise.all([
+    session.story({ limit: 1000 }),
+    session.events({ kind: 'http' }),
+  ]);
+  return {
+    gestures: steps.filter((step) => step.kind === 'interaction').length,
+    serverCalls: calls.length,
+  };
+};
+```
+
+`recipe.compose` builds a recipe with a `recipe` builder instead of JSON. The
+script runs once, when the recipe is written. What the log server stores is the
+resulting plain list of typed steps, validated as for `recipe.save`: it stays
+`draft` until a fresh-tab run verifies it, and `recipe.run`, `recipe.repair`
+and the checkpoint link work unchanged.
+
+```js
+async () => {
+  const { steps } = await session.story();
+  const signIn = (r) =>
+    r.goto('/connexion').handoff('Connectez-vous', {
+      until: { address: 'service:session / state:currentSession', path: 'token', unmasked: true },
+    });
+  recipe.use(signIn);
+  for (const step of steps.filter((step) => step.kind === 'interaction'))
+    recipe.act({ id: step.detail.id });
+  recipe.expect('essential', { route: '/admin' }).handoff('Observez le résultat').checkpoint();
+};
+```
+
+The builder refuses a `create` that has no `cleanup` (pass `{ cleanup: null }`
+when nothing outlives the run), and secrets never enter a script: raw events
+have authorization, cookie and credential-like fields masked, and credentials
+still go through a `handoff`. Pass `dryRun` to read the steps without saving.
+Unlike `recipe.save`, `recipe.compose` does not check mock scenario references
+against the connected app; a stale reference is rejected when the recipe runs.
 
 ## Safety
 

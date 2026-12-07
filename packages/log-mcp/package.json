@@ -21,6 +21,7 @@
   "dependencies": {
     "@craft-ts/session-trace": "^0.12.0",
     "@modelcontextprotocol/sdk": "1.26.0",
+    "quickjs-emscripten": "0.32.0",
     "zod": "4.3.6"
   },
   "devDependencies": {

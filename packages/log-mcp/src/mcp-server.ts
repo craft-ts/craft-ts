@@ -4,6 +4,8 @@ import { LOG_LEVELS } from './levels.js';
 import type { LogReader } from './log-reader.js';
 import { gunzipSync } from 'node:zlib';
 import { registerGuidedResumePrompt } from './resume-prompt.js';
+import { registerRecipeComposeTool } from './recipe-builder.js';
+import { registerResumeExecuteTool } from './resume-execute.js';
 import { registerResumeTools } from './resume-tools.js';
 import { proposeGoldenSet } from './golden-set-tool.js';
 import { replaySessions } from './suite-replay-tool.js';
@@ -147,6 +149,8 @@ export function createLogMcpServer(reader: LogReader): McpServer {
   );
 
   registerResumeTools(server);
+  registerResumeExecuteTool(server);
+  registerRecipeComposeTool(server);
   registerGuidedResumePrompt(server);
 
   return server;

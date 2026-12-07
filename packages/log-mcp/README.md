@@ -39,3 +39,16 @@ are craft-shaped:
 Rotated files are read oldest first, then the active file, so ordering is stable
 across a rotation. A truncated trailing line — the server writing while the
 reader reads — is skipped instead of failing the read.
+
+## Code mode tools
+
+- `session.execute` runs one async JavaScript function in a read-only sandbox
+  (QuickJS compiled to WebAssembly: no network, files or environment, with time,
+  memory and output limits). It can call `session.story/target/prerequisites/
+  recordedCall/events` and `recipes.list/get`; only the returned value comes back.
+- `recipe.compose` runs a script with a typed `recipe` builder plus the same
+  reads, then saves the resulting plain recipe on the log server. A `create`
+  without a `cleanup` is refused; `dryRun` returns the steps without saving.
+
+Both tool descriptions carry the TypeScript declarations of what the script can
+call, so no discovery call is needed.

@@ -35,6 +35,15 @@ project MCP servers and open a new session; do not edit global configuration.
 - Reuse a valid checkpoint or recipe before rebuilding the scenario. A healthy
   saved recipe runs entirely in the tab with one `recipe.run` call; do not
   replay its steps through the agent.
+- To filter, count or join the recording, send one `session.execute` script
+  instead of several `session.*` calls: it runs in a read-only sandbox (no
+  network, no files) and only the value it returns, plus `console.log` lines,
+  comes back. Return small values; a large one is cut.
+- For a long or repetitive recipe, write it as code with `recipe.compose`: the
+  `recipe` builder and the `session.*` reads share one script, loops and
+  functions replace pasted JSON, and a `create` without a `cleanup` is
+  refused. The code runs once; the saved recipe is plain validated steps (use
+  `dryRun` to read them first). Repair still goes through `recipe.repair`.
 - Make independent reads together (story, prerequisites, checkpoints, recipes,
   and independent recorded responses). Avoid repeated lookups and partial
   `recipe.save` calls; assemble and save one complete draft.
