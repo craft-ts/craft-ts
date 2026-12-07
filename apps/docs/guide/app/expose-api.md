@@ -18,7 +18,7 @@ For method properties on services without public inputs, the shortcut can call
 the method directly:
 
 ```typescript
-return yield * UsersApi.updateUser({ id: '1', name: 'Romain' });
+return yield* UsersApi.updateUser({ id: '1', name: 'Romain' });
 ```
 
 The shortcut accepts the same bindings as `X(...)`:
@@ -47,7 +47,7 @@ For method properties on services without public inputs, the shortcut calls the
 method directly:
 
 ```typescript
-const update = yield * UsersApi.updateUser({ id: '1', name: 'New' });
+const update = yield* UsersApi.updateUser({ id: '1', name: 'New' });
 ```
 
 ## Nested Property Shortcuts

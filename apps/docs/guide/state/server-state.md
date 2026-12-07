@@ -20,8 +20,7 @@ the loader re-runs when they change.
 import { CraftHttpClient, craftComputed, craftUse, query, settled } from '@craft-ts/core';
 
 const { userQuery } =
-  yield *
-  query('userQuery', {
+  yield* query('userQuery', {
     params: () => ({ userId: currentUserId() }),
     loader: function* ({ params }) {
       return yield* CraftHttpClient.get(({ response }) => ({
@@ -48,8 +47,7 @@ import {
 type UploadResult = { id: string };
 
 const { uploadFile } =
-  yield *
-  mutation('uploadFile', {
+  yield* mutation('uploadFile', {
     method: (file: Blob) => file,
     loader: function* ({ params: file }) {
       return yield* CraftBinaryHttpClient.put(({ response }) => ({
@@ -111,8 +109,7 @@ instead of `params`:
 
 ```typescript
 const { searchQuery } =
-  yield *
-  query('searchQuery', {
+  yield* query('searchQuery', {
     method: (term: string) => term,
     loader: function* ({ params: term }) {
       return yield* CraftHttpClient.get(({ response }) => ({
@@ -123,7 +120,7 @@ const { searchQuery } =
   });
 
 // In a tracked generator, consume the trigger with yield*.
-yield * searchQuery.call('craft');
+yield* searchQuery.call('craft');
 ```
 
 From an ordinary UI callback, the imperative form remains valid:
@@ -136,8 +133,7 @@ Same insertion mechanism as any primitive:
 
 ```typescript
 const { todosQuery } =
-  yield *
-  query(
+  yield* query(
     'todosQuery',
     {
       params: () => ({ completed: showCompleted() }),
@@ -182,8 +178,7 @@ type User = {
 };
 
 const { usersQuery } =
-  yield *
-  query(
+  yield* query(
     'usersQuery',
     {
       params: () => ({ teamId: currentTeamId() }),
@@ -284,8 +279,7 @@ the request produced:
 import { craftException, query } from '@craft-ts/core';
 
 const { userQuery } =
-  yield *
-  query('userQuery', {
+  yield* query('userQuery', {
     method: (value: string) =>
       value.length < 3
         ? craftException(
@@ -299,11 +293,11 @@ const { userQuery } =
         : { id: params, name: 'John Doe' },
   });
 
-yield * userQuery.call('ab');
+yield* userQuery.call('ab');
 userQuery.hasException(); // true
 userQuery.exceptions().params?.SEARCH_TERM_TOO_SHORT;
 
-yield * userQuery.call('forbidden');
+yield* userQuery.call('forbidden');
 userQuery.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 ```
 
@@ -334,8 +328,7 @@ replacing each other:
 const userId = signal<number | undefined>(undefined);
 
 const { userQuery } =
-  yield *
-  query('userQuery', {
+  yield* query('userQuery', {
     params: userId,
     identifier: (id) => id,
     loader: function* ({ params }) {
@@ -402,8 +395,7 @@ Working source:
 
 ```typescript
 const { userQuery } =
-  yield *
-  query(
+  yield* query(
     'userQuery',
     {
       providers: [provideUserService(), provideUserApiService()],
@@ -440,6 +432,6 @@ insertion callback. See
 
 ## Promise-based SDKs
 
-Use [`craftAwait`](/guide/state/awaiting-promises) inside a generator loader to
-await a third-party SDK or browser API. Pass the loader's `abortSignal` to the
-SDK; rejected promises become typed `CRAFT_PROMISE_REJECTED` exceptions.
+Use `craftAwait` inside a generator loader to await a third-party SDK or browser
+API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
+`CRAFT_PROMISE_REJECTED` exceptions.

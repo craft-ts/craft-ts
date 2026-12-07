@@ -1,4 +1,4 @@
-import { serverLayer } from '@craft-ts/core';
+import { serverLayer } from '@craft-ts/core/server';
 
 /**
  * Promise layer: the core does not know or import Effect here.

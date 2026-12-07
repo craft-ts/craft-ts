@@ -106,9 +106,6 @@ export function setForeignYieldBridge(bridge: ForeignYieldBridge): () => void {
   };
 }
 
-/** @deprecated Prototype spelling, kept for the wave-0 fixtures. */
-export const ɵsetForeignYieldBridge = setForeignYieldBridge;
-
 /** A program's driver step: settled (`done`/`shortCircuit`) or suspended on an await. */
 export type CraftProgramStep =
   | { kind: 'done'; value: unknown }

@@ -1,5 +1,5 @@
 import { renderCraft } from '@craft-ts/component';
-import type { Server } from '@craft-ts/core';
+import type { Server } from '@craft-ts/core/server';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   createDemoApplication,

@@ -14,6 +14,9 @@ import {
   appendJsExtensions,
   assertNpmPackExcludesTests,
   assertRelativeImportsResolve,
+  missingNpmPackDocuments,
+  readWorkspaceManifests,
+  releaseGroupProblems,
   bumpReleaseVersion,
   compareReleaseVersions,
   extractChangelogEntry,
@@ -149,6 +152,7 @@ test('release PRs are limited to manifests and changelog', () => {
   assert.deepEqual(releaseTrackedFiles, [
     'CHANGELOG.md',
     'apps/log-server/package.json',
+    'libs/attest/package.json',
     'libs/cli/package.json',
     'libs/component/package.json',
     'libs/core/package.json',
@@ -331,6 +335,7 @@ test('releases all public CraftTS packages as one fixed group', () => {
       '@craft-ts/stream-effect',
       '@craft-ts/dev-tools',
       '@craft-ts/deploy',
+      '@craft-ts/attest',
       '@craft-ts/cli',
       '@craft-ts/deploy-alchemy',
       '@craft-ts/style',
@@ -465,4 +470,66 @@ test('release preflight checks that packed imports resolve', () => {
     packageJson.scripts['release:check-imports'],
     'node tools/check-package-imports.mjs --build',
   );
+});
+
+test('the workspace manifests agree with the fixed release group', () => {
+  const root = join(import.meta.dirname, '..');
+  assert.deepEqual(
+    releaseGroupProblems({
+      nxReleaseProjects: JSON.parse(readFileSync(join(root, 'nx.json'), 'utf8'))
+        .release.projects,
+      manifests: readWorkspaceManifests(root),
+    }),
+    [],
+  );
+});
+
+test('flags a published dependency left out of the release group', () => {
+  const projects = releasePackages.map(({ project }) => project);
+  const manifests = releasePackages.map(({ sourceManifest, name }) => ({
+    path: sourceManifest,
+    manifest: { name, version: '0.12.0' },
+  }));
+  const cli = manifests.find(
+    ({ manifest }) => manifest.name === '@craft-ts/cli',
+  );
+  cli.manifest.dependencies = { '@craft-ts/unknown': '^0.8.3' };
+  manifests.push(
+    {
+      path: 'libs/orphan/package.json',
+      manifest: { name: '@craft-ts/orphan', version: '0.8.3' },
+    },
+    {
+      path: 'libs/ui/package.json',
+      manifest: {
+        name: '@craft-ts/ui',
+        private: true,
+        peerDependencies: {
+          '@craft-ts/core': '^0.9.3',
+          '@craft-ts/style': '*',
+        },
+      },
+    },
+  );
+
+  assert.deepEqual(
+    releaseGroupProblems({ nxReleaseProjects: projects.slice(1), manifests }),
+    [
+      `nx.json release.projects must list the releasePackages projects in the same order: ${projects.join(', ')}.`,
+      'libs/cli/package.json (dependencies) depends on @craft-ts/unknown, which is not released with it.',
+      'libs/orphan/package.json publishes @craft-ts/orphan but is not in releasePackages; add it or mark it private.',
+      "libs/ui/package.json (peerDependencies) asks @craft-ts/core@^0.9.3; expected ^0.12.0 or '*'.",
+    ],
+  );
+});
+
+test('a packed package carries its README and licence', () => {
+  assert.deepEqual(
+    missingNpmPackDocuments(['package.json', 'README.md', 'LICENSE']),
+    [],
+  );
+  assert.deepEqual(missingNpmPackDocuments(['package.json', 'src/index.js']), [
+    'README.md',
+    'LICENSE',
+  ]);
 });

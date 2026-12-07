@@ -1,4 +1,4 @@
-import { serverFunction } from '@craft-ts/core';
+import { serverFunction } from '@craft-ts/core/server';
 import { Effect, Schema } from 'effect';
 import { getCurrentSession, requireAdmin, requireStaff, signIn, signOut } from './auth';
 import { StoreRepository } from './database';

@@ -89,6 +89,7 @@
       "craft-ts-stream-effect",
       "dev-tools",
       "craft-ts-deploy",
+      "craft-ts-attest",
       "craft-ts-cli",
       "craft-ts-deploy-alchemy",
       "craft-ts-style",

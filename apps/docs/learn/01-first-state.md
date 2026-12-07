@@ -125,7 +125,7 @@ and is what identifies this piece of state in logs, snapshots and observability.
 **2. It resolves to the state reference itself**:
 
 ```typescript
-const tasks = yield * state('tasks', []);
+const tasks = yield* state('tasks', []);
 ```
 
 `tasks` is a yieldable reader: `yield* tasks()` in a generator, `craftUse(tasks())`
@@ -163,11 +163,11 @@ change detection to think about.
 Right now the state is read-only from the outside. Give it a writer:
 
 ```typescript
-const tasks = yield * state('tasks', [] as Task[], function* ({ set }) {
+const tasks = yield* state('tasks', [] as Task[], function* ({ set }) {
   yield* craftExpose('set', set);
 });
 
-yield * tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
+yield* tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
 ```
 
 That third argument is an **insertion** — the mechanism you'll use in every step

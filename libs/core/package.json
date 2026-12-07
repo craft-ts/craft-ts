@@ -29,6 +29,11 @@
     "effect": ">=4.0.0-rc.112 || >=4.0.0",
     "tslib": "^2.3.0"
   },
+  "peerDependenciesMeta": {
+    "effect": {
+      "optional": true
+    }
+  },
   "dependencies": {
     "alien-signals": "^3.2.1"
   },
@@ -51,6 +56,10 @@
     "./dev-tools": {
       "types": "./src/lib/dev-tools.d.ts",
       "default": "./src/lib/dev-tools.js"
+    },
+    "./server": {
+      "types": "./src/server.d.ts",
+      "default": "./src/server.js"
     }
   }
 }

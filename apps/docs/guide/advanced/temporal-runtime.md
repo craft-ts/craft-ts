@@ -198,8 +198,7 @@ custom schedule when the built-in policies are not enough:
 
 ```typescript
 const user =
-  yield *
-  loadUser().pipe(
+  yield* loadUser().pipe(
     retry({
       times: 3,
       schedule: exponentialTemporalSchedule(200, {
@@ -251,14 +250,14 @@ Avoid timer Promises created directly inside Craft programs:
 
 ```typescript
 // Avoid
-yield * new Promise((resolve) => setTimeout(resolve, 500));
+yield* new Promise((resolve) => setTimeout(resolve, 500));
 ```
 
 Use the temporal request instead:
 
 ```typescript
 // Prefer
-yield * craftSleep(500);
+yield* craftSleep(500);
 ```
 
 Direct timer globals are reported by the `no-direct-temporal-globals` dev-tools

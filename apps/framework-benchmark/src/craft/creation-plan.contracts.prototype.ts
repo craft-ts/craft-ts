@@ -1,6 +1,6 @@
 // PROTOTYPE — browser differential scenarios, always outside timed measurements.
 import {bootstrapCraft,craftComponent,div,span,provideCraftRootComponent} from '@craft-ts/component';
-import {craftSignal,craftAppConfig,craftUse,AppSnapshotRegistry,ɵinject,ɵInjector,ɵElementRef,ɵDestroyRef,
+import {craftSignal,craftAppConfig,craftUse,AppSnapshotRegistry,ɵinject,ɵInjector,ɵElementRef,DestroyRef,
   CraftRenderIdentity,ɵcaptureCraftReplayTarget,ɵresolveCraftReplayTarget,provideFnWrapObserver,provideTemplateTrace,
   createYieldableReactiveValue,provideReactiveReadObserver} from '@craft-ts/core';
 import {createCreationFixtures} from './creation-plan-fixtures.prototype';
@@ -13,7 +13,7 @@ export async function runCreationPlanContracts(recorded?:any){
     const owner=ɵinject(ɵInjector);assert(owner.get(token)==='parent','DI parent');assert(ɵinject(token,{skipSelf:true})==='parent','skipSelf');
     assert(ɵinject(ɵElementRef).nativeElement.id==='compiled-parent','ElementRef');
     identities.push([...craftUse(CraftRenderIdentity()).path]);
-    if(!owners.includes(owner)){owners.push(owner);ɵinject(ɵDestroyRef).onDestroy(()=>{disposed++;if(throwOnDestroy)throw failure;});}
+    if(!owners.includes(owner)){owners.push(owner);ɵinject(DestroyRef).onDestroy(()=>{disposed++;if(throwOnDestroy)throw failure;});}
     return cell();
   };
   const stableB=function*(){pairReads[1]++;return {text:'B'};};

@@ -13,7 +13,7 @@
         "outputPath": "dist/libs/component",
         "main": "libs/component/src/index.ts",
         "tsConfig": "libs/component/tsconfig.lib.prod.json",
-        "assets": ["libs/component/LICENSE"]
+        "assets": ["libs/component/README.md", "libs/component/LICENSE"]
       }
     },
     "nx-release-publish": {

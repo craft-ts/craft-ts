@@ -1,4 +1,4 @@
-import { serverFunction } from '@craft-ts/core';
+import { serverFunction } from '@craft-ts/core/server';
 import { craftException } from '@craft-ts/core';
 import { Effect, Schema } from 'effect';
 import { UserRepository, UserSchema } from '../server/database';

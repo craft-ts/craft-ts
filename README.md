@@ -43,14 +43,18 @@ It is designed to keep application behavior close to where it is used while maki
 model. Node.js 20.19+ (or 22.12+) and TypeScript 7+ are required.
 
 ```bash
-npm install @craft-ts/core@beta @craft-ts/component@beta
-npm install -D @craft-ts/dev-tools@beta
+npm install @craft-ts/core @craft-ts/component
+npm install -D @craft-ts/dev-tools
 ```
 
-The packages are currently published on the `beta` channel. `@craft-ts/core`
-provides the reactive primitives, `@craft-ts/component` provides functional
-components, and `@craft-ts/dev-tools` provides the codemods and
-ESLint rules used by the type-safe DI and routing workflow.
+Every `@craft-ts/*` package is released together under one version.
+`@craft-ts/core` provides the reactive primitives, `@craft-ts/component`
+provides functional components, and `@craft-ts/dev-tools` provides the
+codemods and ESLint rules used by the type-safe DI and routing workflow.
+
+Effect is not required. Only the Effect adapters (`@craft-ts/effect`,
+`@craft-ts/stream-effect`, `@craft-ts/i18n-effect`, `@craft-ts/deploy-alchemy`)
+and the server functions of `@craft-ts/core/server` need `effect` installed.
 
 ## Quick start
 
@@ -123,33 +127,50 @@ This repository is an npm workspace managed with Nx.
 apps/
 ├── demo/                       examples and integration checks
 │                               (`architecture/` — static graph Vitest suite)
+├── demo-ecommerce/             a storefront: server functions, Effect, behaviour
+│                               proofs and mutation testing
 ├── demo-effect/                dedicated EffectTS + CraftTS examples
 ├── demo-ssr/                   server-side rendering and hydration
 ├── demo-stream/                typed streams and their observability
+├── demo-terminal/              the same components rendered in a terminal
 ├── demo-with-server-function/  the server-function proof of concept
 ├── quickstart-effect/          minimal executable EffectTS starter
-├── log-server/                 local JSONL log ingestion (@craft-ts/log-server)
+├── debug-session-dashboard/    browse and replay recorded debug sessions
+├── log-server/                 @craft-ts/log-server — local JSONL log ingestion
+├── framework-benchmark/        rendering compared with React, Vue, Svelte, Solid
+├── performance-smoke/          CraftTS-only performance smoke (dev, prod, HMR)
 ├── docs/                       the documentation pages (Markdown) and their tests
 └── docs-herbier/               the documentation site, drawn with @craft-ts/docs-ui
 libs/
-├── core/            @craft-ts/core — primitives, services, routing, forms
-├── component/       @craft-ts/component — the renderer and typed templates
-├── effect/          @craft-ts/effect — the Effect v4 bridge and adapters
-├── style/           @craft-ts/style — the typed design system
-├── style-testing/   @craft-ts/style-testing — the visual scenario matrix
-├── i18n/            @craft-ts/i18n — type-safe, framework-independent i18n
-├── i18n-effect/     @craft-ts/i18n-effect — the Effect adapter for i18n
-├── dev-tools/       @craft-ts/dev-tools — codemods, ESLint rules, the graph
-├── cli/             @craft-ts/cli — the `craft-ts` binary
-├── deploy/          @craft-ts/deploy — the deployment manifest and checks
-├── deploy-alchemy/  @craft-ts/deploy-alchemy — the Alchemy provider
-└── test-type/       compile-time type test utilities (not published)
+├── core/                @craft-ts/core — primitives, services, routing, forms;
+│                        server functions in @craft-ts/core/server
+├── component/           @craft-ts/component — the renderer and typed templates
+├── stream/              @craft-ts/stream — typed streams
+├── stream-effect/       @craft-ts/stream-effect — streams ⇄ Effect adapters
+├── effect/              @craft-ts/effect — the Effect v4 bridge and adapters
+├── style/               @craft-ts/style — the typed design system
+├── review-attestation/  @craft-ts/style-testing — the visual scenario matrix
+│                        and the review application
+├── attest/              @craft-ts/attest — the attestation ledger
+├── i18n/                @craft-ts/i18n — type-safe, framework-independent i18n
+├── i18n-effect/         @craft-ts/i18n-effect — the Effect adapter for i18n
+├── dev-tools/           @craft-ts/dev-tools — codemods, ESLint rules, the graph,
+│                        the `craft` binary
+├── graph-mcp/           @craft-ts/graph-mcp — the dependency graph for agents
+├── cli/                 @craft-ts/cli — the `craft-ts` binary
+├── deploy/              @craft-ts/deploy — the deployment manifest and checks
+├── deploy-alchemy/      @craft-ts/deploy-alchemy — the Alchemy provider
+├── ui/                  the Herbier design system (not published)
+├── docs-ui/             the documentation components (not published)
+├── playwright-sessions/ Playwright fixture for debug sessions (not published)
+└── test-type/           compile-time type test utilities (not published)
 packages/
 ├── mcp/                    @craft-ts/mcp — docs and skills for coding agents
 ├── log-mcp/                @craft-ts/log-mcp — reads the local log store
 ├── function-registry-mcp/  @craft-ts/function-registry-mcp — the page surface
-└── post-devto/             internal publishing helper
-tools/
+├── session-trace/          @craft-ts/session-trace — debug sessions as traces
+└── post-devto/             a dev.to article (not a package)
+tools/                      release, checks and generators of this repository
 ```
 
 ### Local source references
@@ -381,12 +402,16 @@ screenshot.
 
 ### Validate before submitting
 
-Run the same core checks as CI:
+Run the same core checks as CI (`.github/workflows/ci.yml`):
 
 ```bash
 npx nx format:check
-npx nx run-many -t lint test build typecheck e2e-ci
+node --test tools/release.test.mjs tools/release-local.test.mjs
+npx nx affected -t lint typecheck typecheck-spec test build
 ```
+
+The behaviour ratchet (`.github/workflows/behaviors.yml`) also runs the
+architecture suites of every project: `npx nx run-many -t architecture`.
 
 To automatically format changed files first:
 
@@ -400,7 +425,7 @@ Documentation pages live in `apps/docs/` and the site is built by `apps/docs-her
 
 When documenting a public API:
 
-- place the page in the matching domain folder (`primitives`, `insertions`, `store`, `forms`, `utils`, or `type-safe-di-routes`);
+- place the page in the matching folder: `learn/` for the tutorial, `guide/<domain>/` for a topic (`state`, `reactivity`, `app`, `components`, `forms`, `routing`, `style`, `i18n`, `testing`, `deployment`, `advanced`, …), `reference/` for the API index, and `resources/` for examples and migration;
 - show the relevant import statement;
 - favor complete, compilable examples;
 - add the page to the sidebar in `apps/docs-herbier/src/server/site.ts` when necessary;
@@ -411,7 +436,7 @@ When documenting a public API:
 Every `@craft-ts/*` package listed above is released together, from one local
 command, under a single version and Git tag. `releasePackages` in
 [`tools/release.mjs`](tools/release.mjs) is the source of truth for that list;
-see [RELEASING.md](RELEASING.md).The command versions and builds the packages, publishes to npm, deploys the
+see [RELEASING.md](RELEASING.md). The command versions and builds the packages, publishes to npm, deploys the
 built documentation, and synchronizes the main StackBlitz demo plus the
 dedicated frontend EffectTS demo:
 

@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   extractChangelogEntry,
   parseReleaseVersion,
+  releaseDependencyRange,
   releaseGeneratedPaths,
   releasePackages,
 } from './release.mjs';
@@ -59,11 +60,7 @@ function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-export function releasePeerDependencyRange(version) {
-  const release = parseReleaseVersion(version);
-  const base = `${release.major}.${release.minor}.${release.patch}`;
-  return release.preid ? `^${base}-${release.preid}.0` : `^${base}`;
-}
+export const releasePeerDependencyRange = releaseDependencyRange;
 
 function syncInternalDependencyRanges(version) {
   const releaseRange = releasePeerDependencyRange(version);
@@ -621,6 +618,26 @@ export function npmPublishArguments(packageRoot, channel, otp = '') {
   ];
 }
 
+/**
+ * `npm install <pkg>@beta` must never install something older than `latest`.
+ * The `beta` tag stayed on 0.7.0-beta.22 through every stable release after
+ * it, so the README's install command fetched a five-month-old version. A
+ * stable release moves the prerelease tags along with `latest`.
+ */
+export function prereleaseTagsToAlign(channel) {
+  return channel === 'latest' ? ['beta', 'next'] : [];
+}
+
+export function npmDistTagArguments(name, version, tag, otp = '') {
+  return [
+    'dist-tag',
+    'add',
+    `${name}@${version}`,
+    tag,
+    ...(otp ? [`--otp=${otp}`] : []),
+  ];
+}
+
 export function releaseAffectedTestArguments(base) {
   if (!base) {
     throw new Error(
@@ -884,6 +901,11 @@ async function main(args) {
     release.version,
     join(artifactsDirectory, 'manifest.json'),
   );
+  for (const tag of prereleaseTagsToAlign(release.channel)) {
+    for (const pkg of releasePackages) {
+      run('npm', npmDistTagArguments(pkg.name, release.version, tag, otp));
+    }
+  }
 
   const existingReleaseTag = gitTagExists(workspaceRoot, release.tag);
   if (existingReleaseTag) {

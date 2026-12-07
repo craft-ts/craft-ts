@@ -26,9 +26,9 @@
     "node": ">=20.19.0"
   },
   "peerDependencies": {
-    "@craft-ts/component": "^0.8.8",
-    "@craft-ts/core": "^0.8.8",
-    "@craft-ts/style": "^0.8.8",
+    "@craft-ts/component": "*",
+    "@craft-ts/core": "*",
+    "@craft-ts/style": "*",
     "@craft-ts/ui": "*"
   },
   "sideEffects": [

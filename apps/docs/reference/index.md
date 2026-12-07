@@ -8,17 +8,17 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 
 ## Primitives
 
-| Symbol              | What it does                                             | Page                                                      |
-| ------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| `state`             | Signal-based state you own                               | [Local state](/guide/state/local-state)                   |
-| `craftStateMachine` | Declarative finite-state workflow                        | [State machines](/guide/state/state-machines)             |
-| `query`             | Server data, re-fetched from reactive `params`           | [query](/guide/state/server-state)                        |
-| `mutation`          | Server write, triggered explicitly                       | [Mutations](/guide/state/mutations)                       |
-| `queryParams`       | State that lives in the URL query string                 | [queryParams](/guide/state/url-state)                     |
-| `pathParams`        | A typed, route-scoped dynamic path segment               | [Path parameters](/guide/state/url-state#path-parameters) |
-| `asyncProcess`      | One-off async operation with lifecycle state             | [asyncProcess](/guide/state/async-process)                |
-| `craftAwait` | Await a third-party Promise in a generator loader | [Promises](/guide/state/awaiting-promises) |
-| `craftUse`          | Drives a primitive outside a generator (component field) | [Learn 1](/learn/01-first-state)                          |
+| Symbol              | What it does                                             | Page                                                               |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| `state`             | Signal-based state you own                               | [Local state](/guide/state/local-state)                            |
+| `craftStateMachine` | Declarative finite-state workflow                        | [State machines](/guide/state/state-machines)                      |
+| `query`             | Server data, re-fetched from reactive `params`           | [query](/guide/state/server-state)                                 |
+| `mutation`          | Server write, triggered explicitly                       | [Mutations](/guide/state/mutations)                                |
+| `queryParams`       | State that lives in the URL query string                 | [queryParams](/guide/state/url-state)                              |
+| `pathParams`        | A typed, route-scoped dynamic path segment               | [Path parameters](/guide/state/url-state#path-parameters)          |
+| `asyncProcess`      | One-off async operation with lifecycle state             | [asyncProcess](/guide/state/async-process)                         |
+| `craftAwait`        | Await a third-party Promise in a generator loader        | [Promise-based SDKs](/guide/state/server-state#promise-based-sdks) |
+| `craftUse`          | Drives a primitive outside a generator (component field) | [Learn 1](/learn/01-first-state)                                   |
 
 Not sure which one: [Which primitive should I use?](/guide/concepts/choose-primitive)
 
@@ -41,21 +41,21 @@ already receive those methods as arguments — see
 
 ## Composition
 
-| Symbol                   | What it does                                    | Page                                                     |
-| ------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
-| `craftPipe`              | Composes several insertions into one            | [Insertions](/guide/concepts/insertions)                 |
-| `craftPrivate`           | Keeps a primitive internal to a craftService or insertion | [craftService](/guide/app/craft-service)       |
-| `craftExpose`            | Exposes any value on a craftService or insertion | [Insertions](/guide/concepts/insertions)                |
-| `insertStatePipe`        | Composes several `state` insertions             | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertQueryPipe`        | Composes several `query` insertions             | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertMutationPipe`     | Composes several `mutation` insertions          | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertQueryParamsPipe`  | Composes several `queryParams` insertions       | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertAsyncProcessPipe` | Composes several `asyncProcess` insertions      | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertStateMachinePipe` | Composes several `craftStateMachine` insertions | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `craftGen`               | A standalone tracked generator                  | [Generators](/guide/concepts/generators)                 |
-| `craftMatch`             | Exhaustive pattern matching                     | [Pattern matching](/guide/advanced/pattern-matching)     |
-| `.pipe(...)`             | Program operators on a craft generator          | [Program operators](/guide/advanced/program-operators)   |
-| `catchTag`, `retry`      | Operators for `.pipe(...)`                      | [Program operators](/guide/advanced/program-operators)   |
+| Symbol                   | What it does                                              | Page                                                     |
+| ------------------------ | --------------------------------------------------------- | -------------------------------------------------------- |
+| `craftPipe`              | Composes several insertions into one                      | [Insertions](/guide/concepts/insertions)                 |
+| `craftPrivate`           | Keeps a primitive internal to a craftService or insertion | [craftService](/guide/app/craft-service)                 |
+| `craftExpose`            | Exposes any value on a craftService or insertion          | [Insertions](/guide/concepts/insertions)                 |
+| `insertStatePipe`        | Composes several `state` insertions                       | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
+| `insertQueryPipe`        | Composes several `query` insertions                       | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
+| `insertMutationPipe`     | Composes several `mutation` insertions                    | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
+| `insertQueryParamsPipe`  | Composes several `queryParams` insertions                 | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
+| `insertAsyncProcessPipe` | Composes several `asyncProcess` insertions                | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
+| `insertStateMachinePipe` | Composes several `craftStateMachine` insertions           | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
+| `craftGen`               | A standalone tracked generator                            | [Generators](/guide/concepts/generators)                 |
+| `craftMatch`             | Exhaustive pattern matching                               | [Pattern matching](/guide/advanced/pattern-matching)     |
+| `.pipe(...)`             | Program operators on a craft generator                    | [Program operators](/guide/advanced/program-operators)   |
+| `catchTag`, `retry`      | Operators for `.pipe(...)`                                | [Program operators](/guide/advanced/program-operators)   |
 
 ## Insertions
 
@@ -115,6 +115,17 @@ already receive those methods as arguments — see
 | `craftRouterLink`                                                                                                                        | Type-safe navigation target                                                | [Setup](/guide/routing/setup)                         |
 | `assertExhaustiveRouteExceptions`                                                                                                        | Exhaustiveness proof for route exceptions                                  | [Exceptions](/guide/concepts/exceptions)              |
 
+## Server functions
+
+Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`.
+
+| Symbol                                                    | What it does                                                         | Page                                            |
+| --------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
+| `serverFunction`, `portableServerFunction`                | Declares a server function and its transport contract                | [Server functions](/guide/app/server-functions) |
+| `craftMiddleware`, `craftRequestContext`, `clientContext` | Server middlewares and the request context they verify               | [Server functions](/guide/app/server-functions) |
+| `serverLayer`, `createServer`, `createHttpServer`         | Assembles the functions and serves them over HTTP, Lambda or Workers | [Server functions](/guide/app/server-functions) |
+| `createServerFunctionClient` (`@craft-ts/core`)           | Calls server functions from the browser with typed failures          | [Server functions](/guide/app/server-functions) |
+
 ## Server rendering
 
 | Symbol                                                     | What it does                                                            | Page                                               |
@@ -137,17 +148,17 @@ already receive those methods as arguments — see
 
 ## Reactivity
 
-| Symbol               | What it does                       | Page                                                         |
-| -------------------- | ---------------------------------- | ------------------------------------------------------------ |
-| `craftComputed`      | Tracked `computed`                 | [craftComputed](/guide/reactivity/craft-computed)            |
+| Symbol               | What it does                       | Page                                                                            |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
+| `craftComputed`      | Tracked `computed`                 | [craftComputed](/guide/reactivity/craft-computed)                               |
 | `craftLiteral`       | Marks a technical string value     | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral) |
-| `craftEffect`        | Tracked `effect`                   | [craftEffect](/guide/reactivity/craft-effect)                |
-| `craftMethod`        | A tracked method on a primitive    | [craftMethod](/guide/reactivity/craft-method)                |
-| `source$`            | An imperative event source         | [source$](/guide/reactivity/source)                          |
-| `on$`                | Binds a method to a source         | [on$](/guide/reactivity/on)                                  |
-| `fromEventToSource$` | DOM event → source                 | [fromEventToSource$](/guide/reactivity/from-event-to-source) |
-| `sourceFromEvent`    | Event-driven source helper         | [sourceFromEvent](/guide/reactivity/source-from-event)       |
-| `afterRecomputation` | Runs after a recomputation settles | [afterRecomputation](/guide/reactivity/after-recomputation)  |
+| `craftEffect`        | Tracked `effect`                   | [craftEffect](/guide/reactivity/craft-effect)                                   |
+| `craftMethod`        | A tracked method on a primitive    | [craftMethod](/guide/reactivity/craft-method)                                   |
+| `source$`            | An imperative event source         | [source$](/guide/reactivity/source)                                             |
+| `on$`                | Binds a method to a source         | [on$](/guide/reactivity/on)                                                     |
+| `fromEventToSource$` | DOM event → source                 | [fromEventToSource$](/guide/reactivity/from-event-to-source)                    |
+| `sourceFromEvent`    | Event-driven source helper         | [sourceFromEvent](/guide/reactivity/source-from-event)                          |
+| `afterRecomputation` | Runs after a recomputation settles | [afterRecomputation](/guide/reactivity/after-recomputation)                     |
 
 ## HTTP and boundaries
 

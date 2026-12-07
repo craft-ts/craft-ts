@@ -1,5 +1,5 @@
 import {
-  ɵDestroyRef as CraftDestroyRef,
+  DestroyRef as CraftDestroyRef,
   ɵInjector as CraftInjectorToken,
   ɵcomputed,
   ɵcreateEnvironmentInjector,
@@ -9,8 +9,8 @@ import {
   ɵINJECTOR_SCOPE as CraftInjectorScope,
   ɵinject,
   ɵrunInInjectionContext,
-  ɵsignal,
-  ɵuntracked,
+  craftSignal,
+  craftUntracked,
   type CraftInjector,
   type ɵEffectRef,
   type ɵProvider,
@@ -34,8 +34,8 @@ export const EnvironmentInjector: typeof ɵEnvironmentInjector =
 export const Injector: typeof CraftInjectorToken = CraftInjectorToken;
 export const inject = ɵinject;
 export const runInInjectionContext = ɵrunInInjectionContext;
-export const signal = ɵsignal;
-export const untracked = ɵuntracked;
+export const signal = craftSignal;
+export const untracked = craftUntracked;
 export const ɵEffectScheduler: typeof CraftEffectScheduler =
   CraftEffectScheduler;
 export const ɵINJECTOR_SCOPE: typeof CraftInjectorScope = CraftInjectorScope;

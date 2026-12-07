@@ -64,6 +64,13 @@ export const releasePackages = [
     distRoot: 'dist/libs/deploy',
   },
   {
+    key: 'attest',
+    name: '@craft-ts/attest',
+    project: 'craft-ts-attest',
+    sourceManifest: 'libs/attest/package.json',
+    distRoot: 'dist/libs/attest',
+  },
+  {
     key: 'cli',
     name: '@craft-ts/cli',
     project: 'craft-ts-cli',
@@ -155,11 +162,143 @@ export const releaseTrackedFiles = [
   ...releasePackages.map(({ sourceManifest }) => sourceManifest),
 ].sort();
 
+const internalDependencyFields = [
+  'dependencies',
+  'optionalDependencies',
+  'peerDependencies',
+];
+
+/**
+ * Lists every way the workspace manifests break the fixed release group.
+ *
+ * The group used to be kept by hand in two places, and nothing compared them
+ * with the manifests: `@craft-ts/attest` was never added, stayed at 0.8.3, and
+ * `@craft-ts/cli@0.12.0` was published depending on a package npm never had.
+ * The private `ui` and `docs-ui` kept `^0.8.8` and `^0.9.3` peers for the same
+ * reason. Each rule below closes one of those gaps.
+ *
+ * @param {{ nxReleaseProjects: string[], manifests: { path: string, manifest: Record<string, any> }[] }} input
+ * @returns {string[]}
+ */
+export function releaseGroupProblems({ nxReleaseProjects, manifests }) {
+  const problems = [];
+  const releasedNames = new Set(releasePackages.map(({ name }) => name));
+  const releasedManifests = new Set(
+    releasePackages.map(({ sourceManifest }) => sourceManifest),
+  );
+
+  const projects = releasePackages.map(({ project }) => project);
+  if (JSON.stringify(nxReleaseProjects) !== JSON.stringify(projects)) {
+    problems.push(
+      `nx.json release.projects must list the releasePackages projects in the same order: ${projects.join(', ')}.`,
+    );
+  }
+
+  const versions = new Set(
+    manifests
+      .filter(({ path }) => releasedManifests.has(path))
+      .map(({ manifest }) => manifest.version),
+  );
+  if (versions.size > 1) {
+    problems.push(
+      `Released packages must share one version; found ${[...versions].join(', ')}.`,
+    );
+  }
+  const [version] = versions;
+  const expectedRange = version ? releaseDependencyRange(version) : undefined;
+
+  for (const { path, manifest } of manifests) {
+    const name = manifest.name ?? '';
+    const released = releasedManifests.has(path);
+    if (name.startsWith('@craft-ts/') && !manifest.private && !released) {
+      problems.push(
+        `${path} publishes ${name} but is not in releasePackages; add it or mark it private.`,
+      );
+    }
+
+    for (const field of internalDependencyFields) {
+      for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
+        if (!dependency.startsWith('@craft-ts/')) continue;
+        if (released && !releasedNames.has(dependency)) {
+          problems.push(
+            `${path} (${field}) depends on ${dependency}, which is not released with it.`,
+          );
+          continue;
+        }
+        if (!releasedNames.has(dependency)) continue;
+        if (range === '*' || range === expectedRange) continue;
+        problems.push(
+          `${path} (${field}) asks ${dependency}@${range}; expected ${expectedRange}${released ? '' : " or '*'"}.`,
+        );
+      }
+    }
+  }
+
+  return problems;
+}
+
+/** The range a package of the group uses for another one, at `version`. */
+export function releaseDependencyRange(version) {
+  const release = parseReleaseVersion(version);
+  const base = `${release.major}.${release.minor}.${release.patch}`;
+  return release.preid ? `^${base}-${release.preid}.0` : `^${base}`;
+}
+
+/** Every `package.json` directly under `libs/`, `packages/` and `apps/`. */
+export function readWorkspaceManifests(root = '.') {
+  return ['libs', 'packages', 'apps'].flatMap((group) =>
+    readdirSync(join(root, group), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `${group}/${entry.name}/package.json`)
+      .filter((path) => existsSync(join(root, path)))
+      .map((path) => ({
+        path,
+        manifest: JSON.parse(readFileSync(join(root, path), 'utf8')),
+      })),
+  );
+}
+
+export function assertReleaseGroup(root = '.') {
+  const problems = releaseGroupProblems({
+    nxReleaseProjects: JSON.parse(readFileSync(join(root, 'nx.json'), 'utf8'))
+      .release.projects,
+    manifests: readWorkspaceManifests(root),
+  });
+  if (problems.length > 0) {
+    throw new Error(
+      `The release group is out of sync:\n- ${problems.join('\n- ')}`,
+    );
+  }
+}
+
+/**
+ * npm shows a package's README on its page, and the MIT licence requires the
+ * text to travel with the code. Both were missing from several 0.12.0 tarballs.
+ */
+export function missingNpmPackDocuments(paths) {
+  const files = new Set(paths.map((path) => path.toLowerCase()));
+  return ['README.md', 'LICENSE'].filter(
+    (required) => !files.has(required.toLowerCase()),
+  );
+}
+
+export function assertNpmPackHasDocuments(packageName, paths) {
+  const missing = missingNpmPackDocuments(paths);
+  if (missing.length > 0) {
+    throw new Error(
+      `${packageName} npm pack is missing ${missing.join(' and ')}.`,
+    );
+  }
+}
+
 // Paths that checks write while they run and that must not count as release
 // changes. None today.
 export const releaseGeneratedPaths = [];
 
-export function filterReleaseChanges(paths, generatedPaths = releaseGeneratedPaths) {
+export function filterReleaseChanges(
+  paths,
+  generatedPaths = releaseGeneratedPaths,
+) {
   return paths.filter(
     (path) =>
       !generatedPaths.some(
@@ -385,6 +524,7 @@ function assertManifests(version) {
     }
   }
 
+  assertReleaseGroup();
   extractChangelogEntry(readFileSync('CHANGELOG.md', 'utf8'), version);
 }
 
@@ -554,10 +694,11 @@ function packRelease(version, outputDirectory) {
     ) {
       throw new Error(`npm pack returned invalid metadata for ${pkg.name}.`);
     }
-    assertNpmPackExcludesTests(
-      pkg.name,
-      packedTarballPaths(`${absoluteOutput}/${artifact.filename}`),
+    const packedPaths = packedTarballPaths(
+      `${absoluteOutput}/${artifact.filename}`,
     );
+    assertNpmPackExcludesTests(pkg.name, packedPaths);
+    assertNpmPackHasDocuments(pkg.name, packedPaths);
     artifacts.push({
       key: pkg.key,
       name: pkg.name,
@@ -629,6 +770,9 @@ function main([command, ...args]) {
     case 'assert-manifests':
       assertManifests(args[0]);
       break;
+    case 'assert-group':
+      assertReleaseGroup();
+      break;
     case 'assert-changes':
       assertChangedFiles(args[0], args[1], args.includes('--allow-subset'));
       break;
@@ -649,7 +793,7 @@ function main([command, ...args]) {
       break;
     default:
       throw new Error(
-        'Usage: release.mjs <resolve|metadata|assert-target|assert-manifests|assert-changes|assert-file-list|pack|registry-plan|extract-changelog> ...',
+        'Usage: release.mjs <resolve|metadata|assert-target|assert-manifests|assert-group|assert-changes|assert-file-list|pack|registry-plan|extract-changelog> ...',
       );
   }
 }

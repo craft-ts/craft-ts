@@ -50,7 +50,7 @@ business exception.
 idiomatic form inside `Effect.gen`:
 
 ```typescript
-if (!user) return yield * new UserNotFound({ userId });
+if (!user) return yield* new UserNotFound({ userId });
 ```
 
 The explicit equivalent is `yield* Effect.fail(new UserNotFound({ userId }))`;
@@ -95,7 +95,7 @@ When a Craft factory genuinely needs a service member, narrow it explicitly with
 import { effectService } from '@craft-ts/effect';
 
 const { decide } =
-  yield * effectService(AccessPolicyService, ({ decide }) => ({ decide }));
+  yield* effectService(AccessPolicyService, ({ decide }) => ({ decide }));
 ```
 
 Prefer exposing a domain operation such as `checkUserAccess` to a component. The
@@ -113,8 +113,7 @@ import { craftComputed, craftUse } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 
 const accessQuery =
-  yield *
-  queryEffect('accessQuery', {
+  yield* queryEffect('accessQuery', {
     params: () => 'user-ada',
     loader: ({ params }) => checkUserAccess(params),
   });
@@ -216,7 +215,7 @@ preserving its typed error channel:
 import { Effect } from 'effect';
 import { runEffect } from '@craft-ts/effect';
 
-const name = yield * runEffect(Effect.succeed('Ada'));
+const name = yield* runEffect(Effect.succeed('Ada'));
 ```
 
 Use the adapters in the next chapters for application data. They resolve the

@@ -14,8 +14,7 @@ action that isn't a server write
 import { CraftHttpClient, mutation } from '@craft-ts/core';
 
 const { createUser } =
-  yield *
-  mutation('createUser', {
+  yield* mutation('createUser', {
     method: (payload: { name: string; email: string }) => payload,
     loader: function* ({ params: user }) {
       return yield* CraftHttpClient.post(({ response }) => ({
@@ -27,7 +26,7 @@ const { createUser } =
   });
 
 // In a tracked generator, consume the trigger with yield*.
-yield * createUser.mutate({ name: 'John', email: 'john@example.com' });
+yield* createUser.mutate({ name: 'John', email: 'john@example.com' });
 
 createUser.isLoading();
 createUser.value(); // never throws
@@ -64,8 +63,7 @@ Use a [`source$`](/guide/reactivity/source) as the trigger instead of calling
 const deleteUserSource = source$<{ name: string; email: string; id: string }>();
 
 const { deleteUser } =
-  yield *
-  mutation('deleteUser', {
+  yield* mutation('deleteUser', {
     method: on$(deleteUserSource, (payload) => payload),
     loader: function* ({ params: user }) {
       return yield* CraftHttpClient.delete(({ response }) => ({
@@ -87,8 +85,7 @@ codes you declared:
 
 ```typescript
 const { deleteUser } =
-  yield *
-  mutation('deleteUser', {
+  yield* mutation('deleteUser', {
     method: (payload: { userId: string }) =>
       payload.userId.length < 18
         ? craftException(
@@ -114,11 +111,11 @@ const { deleteUser } =
     },
   });
 
-yield * deleteUser.mutate({ userId: 'ab' });
+yield* deleteUser.mutate({ userId: 'ab' });
 deleteUser.hasException(); // true
 deleteUser.exceptions().params?.INVALID_ID;
 
-yield * deleteUser.mutate({ userId: '12345-12344_27365453-2625434357282827' });
+yield* deleteUser.mutate({ userId: '12345-12344_27365453-2625434357282827' });
 deleteUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 ```
 
@@ -138,8 +135,7 @@ result while the mutation is loading or in exception.
 
 ```typescript
 const { deleteUser } =
-  yield *
-  mutation('deleteUser', {
+  yield* mutation('deleteUser', {
     method: (payload: { name: string; email: string; id: string }) => payload,
     identifier: ({ id }) => id,
     loader: function* ({ params: user }) {
@@ -151,7 +147,7 @@ const { deleteUser } =
     },
   });
 
-yield * deleteUser.mutate({ name: 'John', email: 'john@example.com', id: '5' });
+yield* deleteUser.mutate({ name: 'John', email: 'john@example.com', id: '5' });
 
 deleteUser.select('5')?.isLoading();
 deleteUser.select('5')?.exception();
@@ -164,13 +160,12 @@ deleteUser.select('5')?.value();
 `method`, `loader` and the insertion can all be generators, and `providers`
 scopes dependencies to this mutation alone. Prefer generator loaders and
 `yield*` for asynchronous Craft operations. For a Promise-based SDK, use
-[`craftAwait`](/guide/state/awaiting-promises) to keep rejections in the typed
+[`craftAwait`](/guide/state/server-state#promise-based-sdks) to keep rejections in the typed
 exception channel:
 
 ```typescript
 const { saveUser } =
-  yield *
-  mutation('saveUser', {
+  yield* mutation('saveUser', {
     providers: [provideMutationLogger(), provideUserApiService()],
     method: function* (user: { id: string; name: string }) {
       yield* MutationLogger.log(`mutate:${user.id}`);

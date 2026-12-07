@@ -17,7 +17,7 @@ import {
   ɵinject,
   ɵInjector,
   ɵElementRef,
-  ɵDestroyRef,
+  DestroyRef,
   HOST_TAG_LIST,
   ɵcaptureCraftReplayTarget,
   ɵresolveCraftReplayTarget,
@@ -85,7 +85,7 @@ const Row = craftComponent(
     owners.set(row.id, owner);
     if (!seen.has(owner)) {
       seen.add(owner);
-      ɵinject(ɵDestroyRef).onDestroy(() => destroyed.push(row.id));
+      ɵinject(DestroyRef).onDestroy(() => destroyed.push(row.id));
     }
     const text = row.label + (extra ? `|${extra}` : '');
     if (branch() === 1) return [];

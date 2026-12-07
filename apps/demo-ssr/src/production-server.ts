@@ -13,16 +13,7 @@ import {
   resolve,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  contentSecurityPolicy,
-  createCorsMiddleware,
-  createCspNonce,
-  createCsrfMiddleware,
-  createHttpServer as createHttpApplication,
-  createRateLimitMiddleware,
-  createSecurityMiddleware,
-  type ServerRoute,
-} from '@craft-ts/core';
+import { contentSecurityPolicy, createCorsMiddleware, createCspNonce, createCsrfMiddleware, createHttpServer as createHttpApplication, createRateLimitMiddleware, createSecurityMiddleware, type ServerRoute } from '@craft-ts/core/server';
 import {
   authenticatedUserFromRequest,
   handleServerFunctionRequest,

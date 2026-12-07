@@ -17,8 +17,10 @@ import { fileURLToPath } from 'node:url';
 import {
   gitSynchronizationError,
   lockfileRefreshArguments,
+  npmDistTagArguments,
   npmPublishArguments,
   parseReleaseArgument,
+  prereleaseTagsToAlign,
   releaseAffectedTestArguments,
   releasePeerDependencyRange,
   syncBuiltDocumentation,
@@ -28,7 +30,10 @@ import {
   untrackGeneratedReleaseFiles,
 } from './release-local.mjs';
 
-const workspaceRootForTests = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const workspaceRootForTests = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
 
 function write(path, contents) {
   mkdirSync(dirname(path), { recursive: true });
@@ -246,7 +251,10 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     write(join(source, 'public/favicon.ico'), 'new-icon');
     write(join(source, 'index.html'), '<craft-root></craft-root>\n');
     const uiRoot = join(temporaryRoot, 'ui');
-    write(join(uiRoot, 'src/index.ts'), "export * from './button/button.ts';\n");
+    write(
+      join(uiRoot, 'src/index.ts'),
+      "export * from './button/button.ts';\n",
+    );
     write(join(uiRoot, 'src/button/button.ts'), 'export const button = 1;\n');
     write(join(uiRoot, 'src/button/button.spec.ts'), 'throw new Error();\n');
     write(join(target, 'libs/ui/src/stale.ts'), 'obsolete\n');
@@ -292,7 +300,10 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
       readFileSync(join(target, 'libs/ui/src/button/button.ts'), 'utf8'),
       'export const button = 1;\n',
     );
-    assert.equal(existsSync(join(target, 'libs/ui/src/button/button.spec.ts')), false);
+    assert.equal(
+      existsSync(join(target, 'libs/ui/src/button/button.spec.ts')),
+      false,
+    );
     assert.equal(existsSync(join(target, 'libs/ui/src/stale.ts')), false);
     assert.equal(
       readFileSync(join(target, 'index.html'), 'utf8'),
@@ -566,7 +577,10 @@ test('keeps libs/ui exportable: it only imports what the exported project has', 
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith('.ts') && !/\.(spec|test)\.ts$/.test(entry.name))
+      else if (
+        entry.name.endsWith('.ts') &&
+        !/\.(spec|test)\.ts$/.test(entry.name)
+      )
         files.push(path);
     }
   };
@@ -582,11 +596,28 @@ test('keeps libs/ui exportable: it only imports what the exported project has', 
     for (const specifier of specifiers) {
       if (specifier.startsWith('.')) {
         const resolved = resolve(dirname(file), specifier);
-        if (!resolved.startsWith(sourceRoot)) offenders.push(`${file}: ${specifier}`);
+        if (!resolved.startsWith(sourceRoot))
+          offenders.push(`${file}: ${specifier}`);
       } else if (!installed.has(specifier)) {
         offenders.push(`${file}: ${specifier}`);
       }
     }
   }
   assert.deepEqual(offenders, []);
+});
+
+test('a stable release moves the prerelease tags along with latest', () => {
+  assert.deepEqual(prereleaseTagsToAlign('latest'), ['beta', 'next']);
+  assert.deepEqual(prereleaseTagsToAlign('beta'), []);
+  assert.deepEqual(prereleaseTagsToAlign('next'), []);
+  assert.deepEqual(npmDistTagArguments('@craft-ts/core', '0.13.0', 'beta'), [
+    'dist-tag',
+    'add',
+    '@craft-ts/core@0.13.0',
+    'beta',
+  ]);
+  assert.deepEqual(
+    npmDistTagArguments('@craft-ts/core', '0.13.0', 'beta', '123456'),
+    ['dist-tag', 'add', '@craft-ts/core@0.13.0', 'beta', '--otp=123456'],
+  );
 });

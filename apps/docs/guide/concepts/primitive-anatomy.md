@@ -30,7 +30,7 @@ function, a `craftService` factory, a `craftComputed`, a `craftMethod`,
 records the dependency on **its** graph:
 
 ```typescript
-const tasks = yield * state('tasks', []);
+const tasks = yield* state('tasks', []);
 ```
 
 `yield*` also folds whatever the primitive depends on into the enclosing
@@ -41,7 +41,7 @@ dependency tree, which is what the route DI check and the test registers read.
 Every named primitive returns its reference directly:
 
 ```typescript
-const tasks = yield * state('tasks', []);
+const tasks = yield* state('tasks', []);
 ```
 
 Inside a `craftService`, the name is also the key the primitive is exposed
@@ -182,8 +182,7 @@ import {
 let usersRuntime: PrimitiveResourceRuntimeContext | undefined;
 
 const users =
-  yield *
-  query('users', {
+  yield* query('users', {
     providers: [
       providePrimitiveResourceRuntimeObserver((context) => {
         if (context.kind === 'query') {

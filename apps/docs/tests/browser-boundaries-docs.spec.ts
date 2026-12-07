@@ -254,20 +254,20 @@ describe('Browser Boundaries doc page', () => {
   });
 
   it('documents the yield-based browser DSL examples', () => {
-    expect(content).toContain("yield * Console.log('my service run');");
-    expect(content).toContain("yield * LocalStorage.setItem('token', token);");
+    expect(content).toContain("yield* Console.log('my service run');");
+    expect(content).toContain("yield* LocalStorage.setItem('token', token);");
     expect(content).toContain(
-      "const persistedToken = yield * LocalStorage.getItem('token');",
+      "const persistedToken = yield* LocalStorage.getItem('token');",
     );
-    expect(content).toContain('const href = yield * BrowserLocation.href();');
+    expect(content).toContain('const href = yield* BrowserLocation.href();');
     expect(content).toContain(
-      "yield * BrowserHistory.replaceState({ step: 2 }, '', '/checkout?step=2');",
+      "yield* BrowserHistory.replaceState({ step: 2 }, '', '/checkout?step=2');",
     );
     expect(content).toContain(
-      "yield * BrowserWindow.alert('Cache cleared! The page will reload.');",
+      "yield* BrowserWindow.alert('Cache cleared! The page will reload.');",
     );
     expect(content).toContain('const confirmed =');
-    expect(content).toContain('yield * BrowserWindow.confirm(');
+    expect(content).toContain('yield* BrowserWindow.confirm(');
     expect(content).toContain('if (confirmed) {');
     expect(content).toContain('- `confirm`');
   });

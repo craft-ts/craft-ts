@@ -8,7 +8,7 @@ import {
   craftService,
   CraftTemporalRuntime,
   craftUse,
-  ɵuntracked as untracked,
+  craftUntracked as untracked,
 } from '@craft-ts/core';
 import { BehaviorCoverageArchive } from '../data-access/behavior-coverage.service';
 import { E2eComparison } from '../data-access/e2e-comparison.service';

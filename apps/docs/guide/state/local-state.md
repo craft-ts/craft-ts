@@ -15,8 +15,7 @@ async action ([`asyncProcess`](/guide/state/async-process)).
 import { craftComputed, state, craftMethod } from '@craft-ts/core';
 
 const counter =
-  yield *
-  state('counter', 0, function* ({ state, update, set }) {
+  yield* state('counter', 0, function* ({ state, update, set }) {
     yield* craftMethod('increment', () => update((value) => value + 1));
     yield* craftMethod('decrement', () => update((value) => value - 1));
     yield* craftMethod('reset', () => set(0));
@@ -25,10 +24,10 @@ const counter =
     });
   });
 
-yield * counter(); // 0
-yield * counter.increment();
-yield * counter.isEven(); // false
-yield * counter.reset();
+yield* counter(); // 0
+yield* counter.increment();
+yield* counter.isEven(); // false
+yield* counter.reset();
 ```
 
 The insertion context gives you `state` (the current value as a yieldable
@@ -49,11 +48,10 @@ the same for all six primitives — see
 The initial value can be a Craft reader, in which case the state follows it:
 
 ```typescript
-const origin = yield * state('origin', 5);
+const origin = yield* state('origin', 5);
 
 const doubled =
-  yield *
-  state(
+  yield* state(
     'doubled',
     craftUse(
       craftComputed('originDoubled', function* () {
@@ -62,7 +60,7 @@ const doubled =
     ),
   );
 
-yield * doubled(); // 10
+yield* doubled(); // 10
 ```
 
 ## Composing several insertions
@@ -78,8 +76,7 @@ import {
 } from '@craft-ts/core';
 
 const counter =
-  yield *
-  state(
+  yield* state(
     'counter',
     0,
     insertStatePipe(
@@ -95,8 +92,8 @@ const counter =
     ),
   );
 
-yield * counter.increment();
-yield * counter.isOdd(); // true
+yield* counter.increment();
+yield* counter.isOdd(); // true
 ```
 
 Each function receives the same context and contributes its own slice. See
@@ -110,8 +107,7 @@ a generic method such as `replace` or `update`.
 
 ```typescript
 const todos =
-  yield *
-  state('todos', initialTodos, function* ({ update }) {
+  yield* state('todos', initialTodos, function* ({ update }) {
     yield* craftMethod('move', (todoId: string, direction: 'up' | 'down') =>
       update((current) => {
         const from = current.findIndex((todo) => todo.id === todoId);
@@ -126,7 +122,7 @@ const todos =
   });
 
 // The caller supplies only the intent.
-yield * todos.move(todoId, 'up');
+yield* todos.move(todoId, 'up');
 ```
 
 The recommended and Effect ESLint presets enable
@@ -151,8 +147,7 @@ const increment = source$<void>('increment');
 const reset = source$<void>('reset');
 
 const myState =
-  yield *
-  state('myState', 0, function* ({ update, set }) {
+  yield* state('myState', 0, function* ({ update, set }) {
     yield* on$(increment, () => update((v) => v + 1));
     yield* on$(reset, () => set(0));
   });
@@ -173,8 +168,7 @@ bound to a source work internally only.
 An insertion can be a `function*`, so it can pull in services:
 
 ```typescript
-yield *
-  state('counter', 0, function* ({ state }) {
+yield* state('counter', 0, function* ({ state }) {
     const log = yield* Console.log;
     yield* craftMethod('logValue', function* () {
       yield* log(`State value: ${yield* state()}`);
@@ -201,8 +195,7 @@ Use the object form with `$self` when a state needs its own provider scope:
 
 ```typescript
 const counter =
-  yield *
-  state(
+  yield* state(
     'counter',
     {
       $self: function* () {

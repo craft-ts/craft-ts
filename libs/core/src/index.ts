@@ -57,10 +57,8 @@ export * from './lib/stacked-source';
 export * from './lib/state';
 export * from './lib/schema-validation';
 export * from './lib/craft-handshake';
-export * from './lib/craft-request-context';
 export * from './lib/server-function-contract';
 export * from './lib/client-di-requirement';
-export * from './lib/server-function';
 export {
   assertMiddlewareId,
   flattenMiddlewareGraph,
@@ -72,15 +70,8 @@ export {
   type OverwriteContext,
   type Simplify as MiddlewareSimplify,
 } from './lib/middleware-schema-shared';
-export * from './lib/server-function-middleware';
-export * from './lib/server-layer';
-export * from './lib/portable-server-function';
 export * from './lib/client-function-middleware';
 export * from './lib/server-function-client';
-export * from './lib/server';
-export * from './lib/http-server';
-export * from './lib/lambda-adapter';
-export * from './lib/worker-adapter';
 export type { StandardSchemaV1 } from './lib/standard-schema';
 export * from './lib/state-method-runtime-context';
 export * from './lib/primitive-method-runtime-context';
@@ -133,13 +124,6 @@ export {
 export * from './lib/craft-effect';
 export * from './lib/craft-service';
 export * from './lib/craft-service-override';
-export {
-  ComponentRegister,
-  createComponentRegister,
-  provideComponentRegister,
-  ɵfallbackComponentRegister,
-  ɵinjectComponentRegister,
-} from './lib/component-register';
 export * from './lib/dev-tools';
 export * from './lib/dev-tools-bridge-methods';
 export * from './lib/dev-tools-page-actor';
@@ -173,7 +157,6 @@ export {
   APP_INITIALIZER,
   getCraftRootDefaultProviders as ɵgetCraftRootDefaultProviders,
   isDevMode as ɵisCraftDevMode,
-  DestroyRef as ɵDestroyRef,
   Injector as ɵInjector,
   ɵsetCraftDevMode,
   inject as ɵinject,
@@ -186,8 +169,6 @@ export {
   runInInjectionContext as ɵrunInInjectionContext,
   computed as ɵcomputed,
   effect as ɵeffect,
-  signal as ɵsignal,
-  untracked as ɵuntracked,
   ɵEffectScheduler,
   ɵINJECTOR_SCOPE,
 } from './lib/host/craft-compat';
@@ -371,7 +352,6 @@ export {
   // Foreign-yield bridge: lets a package such as `@craft-ts/effect` claim yields
   // core does not understand, without core ever depending on `effect`.
   setForeignYieldBridge,
-  ɵsetForeignYieldBridge,
   type CraftProgramPumpOptions,
   type CraftProgramSettledStep,
   type CraftProgramStep,

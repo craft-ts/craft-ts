@@ -1,4 +1,4 @@
-import { clientContext, craftMiddleware } from '@craft-ts/core';
+import { clientContext, craftMiddleware } from '@craft-ts/core/server';
 import { Data, Effect } from 'effect';
 import { requireAdminSession } from '../shared/authenticated-user';
 import {

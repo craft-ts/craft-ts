@@ -14,6 +14,8 @@
         "main": "libs/review-attestation/src/index.ts",
         "tsConfig": "libs/review-attestation/tsconfig.lib.json",
         "assets": [
+          "libs/review-attestation/README.md",
+          "libs/review-attestation/LICENSE",
           {
             "input": "libs/review-attestation/attestation-app",
             "glob": "index.html",

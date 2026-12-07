@@ -1,4 +1,4 @@
-import { serverFunction } from '@craft-ts/core';
+import { serverFunction } from '@craft-ts/core/server';
 import { Effect, Schema } from 'effect';
 
 const publicProductsInputSchema = Schema.toStandardSchemaV1(Schema.Struct({}));

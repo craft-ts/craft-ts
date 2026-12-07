@@ -13,7 +13,7 @@
         "outputPath": "dist/libs/effect",
         "main": "libs/effect/src/index.ts",
         "tsConfig": "libs/effect/tsconfig.lib.prod.json",
-        "assets": ["libs/effect/LICENSE"]
+        "assets": ["libs/effect/README.md", "libs/effect/LICENSE"]
       }
     },
     "nx-release-publish": {

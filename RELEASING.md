@@ -107,8 +107,8 @@ currently skipped automatically by `release:local` to keep local releases
 shorter. The full gate runs the install/typecheck/test/build/E2E suite for 13
 representative cells: the six frontend/backend runtime pairs with the complete
 feature profile, plus the remaining seven feature combinations on the minimal
-plain starter. The full 48-cell executable matrix runs in parallel in
-`.github/workflows/generated-starters.yml`.
+plain starter. The full 48-cell executable matrix runs locally with
+`npm run generated-starters:full`; no CI workflow runs it.
 
 Use `npm run generated-starters:check` for the 13-cell executable smoke,
 `npm run generated-starters:static` for template-surface validation only, and

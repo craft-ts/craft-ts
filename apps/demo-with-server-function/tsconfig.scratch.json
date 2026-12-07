@@ -13,6 +13,9 @@
       "@craft-ts/component": [
         "../../libs/component/src/index.ts"
       ],
+      "@craft-ts/core/server": [
+        "../../libs/core/src/server.ts"
+      ],
       "@craft-ts/core": [
         "../../libs/core/src/index.ts"
       ],

@@ -37,7 +37,7 @@ exposure mode. The handler returns an Effect:
 
 ```typescript
 // users/list.fn-serveur.ts
-import { serverFunction } from '@craft-ts/core';
+import { serverFunction } from '@craft-ts/core/server';
 import { Effect, Schema } from 'effect';
 
 const inputSchema = Schema.toStandardSchemaV1(
@@ -75,8 +75,7 @@ The component uses the facade like a typed function. Wrap it in `queryEffect` or
 import { isCraftException } from '@craft-ts/core';
 
 const users =
-  yield *
-  queryEffect('users', {
+  yield* queryEffect('users', {
     params: () => ({ filter: search() }),
     loader: ({ params }) =>
       Effect.gen(function* () {

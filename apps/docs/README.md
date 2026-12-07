@@ -40,7 +40,7 @@ apps/docs/
 ├── learn/                  # Guided tutorial
 ├── guide/                  # Task-oriented documentation
 ├── reference/              # Public API index
-├── resources/              # Examples, migration, roadmap and press kit
+├── resources/              # Examples, migration and press kit
 ├── public/                 # Images, logos and other static files
 └── tests/                  # Specs and the code snippets the pages import
 ```

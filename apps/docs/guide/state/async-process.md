@@ -15,8 +15,7 @@ reactivity and mutation wiring on top.
 import { asyncProcess, craftComputed } from '@craft-ts/core';
 
 const { delay } =
-  yield *
-  asyncProcess('delay', {
+  yield* asyncProcess('delay', {
     method: (successResult: string) => successResult,
     loader: async ({ params: successResult }) => {
       await new Promise((resolve) => setTimeout(resolve, 300));
@@ -25,7 +24,7 @@ const { delay } =
   });
 
 // In a tracked generator, consume the trigger with yield*.
-yield * delay.method('success');
+yield* delay.method('success');
 
 delay.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
 delay.isLoading();
@@ -44,8 +43,7 @@ API into something with an observable status:
 
 ```typescript
 const { shareContent } =
-  yield *
-  asyncProcess(
+  yield* asyncProcess(
     'shareContent',
     {
       method: (payload: { title: string; url: string }) => payload,
@@ -60,7 +58,7 @@ const { shareContent } =
     },
   );
 
-yield * shareContent.method({ title: 'Hello AI!', url: 'https://example.com' });
+yield* shareContent.method({ title: 'Hello AI!', url: 'https://example.com' });
 yield* shareContent.isMenuOpen();
 ```
 
@@ -79,8 +77,7 @@ import { on$, source$ } from '@craft-ts/core';
 const searchSource = source$<string>('searchSource');
 
 const { delayedSearch } =
-  yield *
-  asyncProcess('delayedSearch', {
+  yield* asyncProcess('delayedSearch', {
     method: on$(searchSource, (term) => term),
     loader: async ({ params: term }) => {
       await new Promise((resolve) => setTimeout(resolve, 300));
@@ -101,8 +98,7 @@ Split by origin, exactly like `query` and `mutation` — `params` for what
 
 ```typescript
 const { loadUser } =
-  yield *
-  asyncProcess('loadUser', {
+  yield* asyncProcess('loadUser', {
     method: (value: string) =>
       value.length < 3
         ? craftException(
@@ -116,11 +112,11 @@ const { loadUser } =
         : { id: params, name: 'John Doe' },
   });
 
-yield * loadUser.method('ab');
+yield* loadUser.method('ab');
 loadUser.hasException(); // true
 loadUser.exceptions().params?.SEARCH_TERM_TOO_SHORT;
 
-yield * loadUser.method('blocked');
+yield* loadUser.method('blocked');
 loadUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 ```
 
@@ -139,8 +135,7 @@ reactive `params` and mutation wiring you'd otherwise rebuild by hand.
 
 ```typescript
 const { debouncedById } =
-  yield *
-  asyncProcess('debouncedById', {
+  yield* asyncProcess('debouncedById', {
     method: (payload: { successResult: string; id: string }) => payload,
     identifier: ({ id }) => id,
     loader: async ({ params: { successResult } }) => {
@@ -149,8 +144,8 @@ const { debouncedById } =
     },
   });
 
-yield * debouncedById.method({ id: '1', successResult: data1 });
-yield * debouncedById.method({ id: '2', successResult: data2 });
+yield* debouncedById.method({ id: '1', successResult: data1 });
+yield* debouncedById.method({ id: '2', successResult: data2 });
 
 debouncedById.select('1')?.value(); // data1
 debouncedById.select('2')?.value(); // data2
@@ -162,13 +157,12 @@ debouncedById.select('2')?.value(); // data2
 `method` and `loader` are generators, and `providers` scopes dependencies to
 this process alone. Prefer generator loaders and `yield*` for asynchronous
 Craft operations. For a Promise-based SDK, use
-[`craftAwait`](/guide/state/awaiting-promises) to keep rejections in the typed
+[`craftAwait`](/guide/state/server-state#promise-based-sdks) to keep rejections in the typed
 exception channel:
 
 ```typescript
 const { loadProfile } =
-  yield *
-  asyncProcess('loadProfile', {
+  yield* asyncProcess('loadProfile', {
     providers: [provideAsyncLogger(), provideProfileGateway()],
     method: function* (userId: string) {
       yield* AsyncLogger.log(`load:${userId}`);

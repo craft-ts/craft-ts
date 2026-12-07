@@ -20,6 +20,7 @@ export default defineConfig({
       ],
       alias: {
         '@craft-ts/style': path.resolve(root, '../../libs/style/src/index.ts'),
+        '@craft-ts/core/server': path.resolve(root, '../../libs/core/src/server.ts'),
         '@craft-ts/core': path.resolve(root, '../../libs/core/src/index.ts'),
         '@craft-ts/ui/style': path.resolve(root, '../../libs/ui/src/style.ts'),
         // Before the package itself: an alias matches by prefix.
@@ -41,6 +42,7 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
     alias: {
+      '@craft-ts/core/server': path.resolve(root, '../../libs/core/src/server.ts'),
       '@craft-ts/core': path.resolve(root, '../../libs/core/src/index.ts'),
       '@craft-ts/stream': path.resolve(root, '../../libs/stream/src/index.ts'),
       '@craft-ts/ui/style': path.resolve(root, '../../libs/ui/src/style.ts'),

@@ -8,13 +8,12 @@
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "outputs": ["{options.outputPath}"],
       "options": {
         "outputPath": "dist/libs/style",
         "main": "libs/style/src/index.ts",
-        "tsConfig": "libs/style/tsconfig.lib.json"
+        "tsConfig": "libs/style/tsconfig.lib.json",
+        "assets": ["libs/style/README.md", "libs/style/LICENSE"]
       }
     },
     "nx-release-publish": {

@@ -113,7 +113,7 @@ the URL already selects.
 Before — local state selects which routed page is visible:
 
 ```ts
-const page = yield * state('page', 'sessions');
+const page = yield* state('page', 'sessions');
 ```
 
 After — declare both pages in `craftRoutes` and let the router activate one in
@@ -246,8 +246,7 @@ Before — exposed actions mutate closure variables imperatively:
 let watching: Lookup | undefined;
 let pollRun = 0;
 
-yield *
-  craftExpose('watch', (lookup: Lookup) => {
+yield* craftExpose('watch', (lookup: Lookup) => {
     watching = lookup;
     pollRun += 1;
   });
@@ -419,8 +418,8 @@ const counter = yield* state('counter', 0, function* ({ set, update }) {
   yield* craftMethod('update', update);
 });
 
-yield * counter.set(1);
-yield * counter.update((value) => value + 1);
+yield* counter.set(1);
+yield* counter.update((value) => value + 1);
 ```
 
 For a synchronous platform callback, send one intent event and let the owning
@@ -452,8 +451,7 @@ After — the stream declares when the query runs and the resource owns its
 lifetime:
 
 ```ts
-yield *
-  query('sessions', {
+yield* query('sessions', {
     method: timer(0, REFRESH_EVERY_MS),
     loader: function* () {
       return yield* loadSessions();
@@ -974,28 +972,28 @@ different mistakes.
 Before — `expanded` is exposed by `state(...)` and then exposed again:
 
 ```ts
-const expanded = yield * state('expanded', false);
+const expanded = yield* state('expanded', false);
 
 // ❌ `expanded` is already a public service key
-yield * craftExpose('expanded', expanded);
+yield* craftExpose('expanded', expanded);
 ```
 
 After — yield the primitive once; the service exposes it under `expanded`:
 
 ```ts
-yield * state('expanded', false);
+yield* state('expanded', false);
 ```
 
 The rule also catches duplicate standalone keys:
 
 ```ts
 // ❌ both values claim the same public key
-yield * craftExpose('format', formatDate);
-yield * craftExpose('format', formatCurrency);
+yield* craftExpose('format', formatDate);
+yield* craftExpose('format', formatCurrency);
 
 // ✅ each value has its own key
-yield * craftExpose('formatDate', formatDate);
-yield * craftExpose('formatCurrency', formatCurrency);
+yield* craftExpose('formatDate', formatDate);
+yield* craftExpose('formatCurrency', formatCurrency);
 ```
 
 ### Do not re-expose a declared service utility
@@ -1009,16 +1007,16 @@ path.
 Before — the local variable is the already-public `state('language')` utility:
 
 ```ts
-const language = yield * state('language', 'en');
+const language = yield* state('language', 'en');
 
 // ❌ creates a second path to the same utility
-yield * craftExpose('locale', language);
+yield* craftExpose('locale', language);
 ```
 
 After — keep the primitive's public `language` key:
 
 ```ts
-yield * state('language', 'en');
+yield* state('language', 'en');
 ```
 
 Neither rule offers `eslint --fix`: removing or renaming a key can change the
@@ -1039,7 +1037,7 @@ const searchInput = yield* state('searchInput', '', function* ({ set }) {
 });
 
 // ❌ duplicates searchInput.setSearchInput on the service API
-yield * craftExpose('setSearchInput', searchInput.setSearchInput);
+yield* craftExpose('setSearchInput', searchInput.setSearchInput);
 ```
 
 After — keep the member under its primitive and update consumers to use that
@@ -1050,7 +1048,7 @@ const searchInput = yield* state('searchInput', '', function* ({ set }) {
   yield* craftMethod('setSearchInput', (value: string) => set(value));
 });
 
-yield * View.searchInput.setSearchInput(value);
+yield* View.searchInput.setSearchInput(value);
 ```
 
 The rule catches these members even when the first `craftExpose` argument
@@ -1714,8 +1712,7 @@ const result = await fetch('/api/users');
 
 // Correct: use the Craft client in the owning resource loader.
 return (
-  yield *
-  CraftHttpClient.get(({ response }) => ({
+  yield* CraftHttpClient.get(({ response }) => ({
     url: '/api/users',
     success: response<User>(),
   }))
@@ -1770,11 +1767,11 @@ primitive and avoids an extra adapter:
 
 ```ts
 // ❌ craft-ts/prefer-insert-deep-yieldable
-const spaceQuery = yield * spaceQueryGenerator;
+const spaceQuery = yield* spaceQueryGenerator;
 const deepItems = deepYieldable(spaceQuery.items);
 
 // ✅ add insertDeepYieldable() to the query call, then:
-const spaceQuery = yield * spaceQueryGenerator;
+const spaceQuery = yield* spaceQueryGenerator;
 const items = spaceQuery.items;
 ```
 
@@ -2084,11 +2081,11 @@ declaration:
 
 ```ts
 // Before: playback is only an intermediate value for this destructuring.
-const playback = yield * ReplayPlayback();
+const playback = yield* ReplayPlayback();
 const { send, updateReplayViewport } = playback;
 
 // After `eslint --fix`.
-const { send, updateReplayViewport } = yield * ReplayPlayback();
+const { send, updateReplayViewport } = yield* ReplayPlayback();
 ```
 
 The rule is enabled at `error` in the recommended and Effect presets, so
@@ -2122,7 +2119,7 @@ forNode(catalog.products, { track: (product) => product.id }, (product) =>
 
 // After: the named view keeps each property read lazy and reactive.
 const catalog =
-  yield * state('catalog', { products }, insertDeepYieldable('products'));
+  yield* state('catalog', { products }, insertDeepYieldable('products'));
 
 forNode(
   catalog.deepYieldableProducts,

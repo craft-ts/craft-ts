@@ -14,6 +14,7 @@ export default defineConfig({
     tsconfigPaths: true,
     // As vite.config.ts resolves them.
     alias: {
+      '@craft-ts/core/server': path.join(workspaceRoot, 'libs/core/src/server.ts'),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/stream': path.join(workspaceRoot, 'libs/stream/src/index.ts'),
       '@craft-ts/ui/style': path.join(workspaceRoot, 'libs/ui/src/style.ts'),

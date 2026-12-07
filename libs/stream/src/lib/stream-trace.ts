@@ -7,7 +7,7 @@ import {
   ɵinjectTakeAppSnapshotIn,
   ɵInjector as Injector,
   ɵrunInInjectionContext as runInInjectionContext,
-  ɵuntracked as untracked,
+  craftUntracked as untracked,
   type ɵProvider as Provider,
   type Unsubscribable,
 } from '@craft-ts/core';

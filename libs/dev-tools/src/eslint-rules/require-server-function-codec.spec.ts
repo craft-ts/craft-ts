@@ -23,7 +23,7 @@ async function lint(code: string, filePath = 'functions.ts') {
 describe('require-server-function-codec', () => {
   it('accepts client functions with both input and output schemas', async () => {
     const [result] = await lint([
-      "import { serverFunction } from '@craft-ts/core';",
+      "import { serverFunction } from '@craft-ts/core/server';",
       "serverFunction('users.list', inputSchema, { exposure: 'client', output: outputSchema });",
     ].join('\n'));
     expect(result.messages).toEqual([]);
@@ -31,7 +31,7 @@ describe('require-server-function-codec', () => {
 
   it('reports missing input decoding and output encoding separately', async () => {
     const [result] = await lint([
-      "import { serverFunction } from '@craft-ts/core';",
+      "import { serverFunction } from '@craft-ts/core/server';",
       "serverFunction('users.list', undefined, { exposure: 'client', output: outputSchema });",
       "serverFunction('users.search', inputSchema, { exposure: 'client' });",
     ].join('\n'));
@@ -43,7 +43,7 @@ describe('require-server-function-codec', () => {
 
   it('accepts a specific opaque boundary exemption and rejects a vague one', async () => {
     const [result] = await lint([
-      "import { serverFunction } from '@craft-ts/core';",
+      "import { serverFunction } from '@craft-ts/core/server';",
       "serverFunction('opaque.ok', input, { exposure: 'client', codecExemption: 'Third-party signed opaque payload; handled by the vendor SDK.' });",
       "serverFunction('opaque.bad', input, { exposure: 'client', codecExemption: 'opaque' });",
     ].join('\n'));
@@ -54,7 +54,7 @@ describe('require-server-function-codec', () => {
 
   it('does not report server-only functions or test fixtures', async () => {
     const code = [
-      "import { serverFunction } from '@craft-ts/core';",
+      "import { serverFunction } from '@craft-ts/core/server';",
       "serverFunction('internal.read', inputSchema);",
     ].join('\n');
     expect((await lint(code))[0].messages).toEqual([]);
@@ -63,7 +63,8 @@ describe('require-server-function-codec', () => {
 
   it('covers portable functions, imported aliases and shared contracts', async () => {
     const [result] = await lint([
-      "import { portableServerFunction as portable, serverFunctionContract as contract } from '@craft-ts/core';",
+      "import { serverFunctionContract as contract } from '@craft-ts/core';",
+      "import { portableServerFunction as portable } from '@craft-ts/core/server';",
       "portable('users.list', inputSchema, { exposure: 'client', output: outputSchema });",
       "contract({ id: 'users.get', input: inputSchema, exposure: 'client' });",
     ].join('\n'));

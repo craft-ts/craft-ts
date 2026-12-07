@@ -84,8 +84,7 @@ Same insertion mechanism as step 2 — third argument:
 
 ```typescript
 const { tasksQuery } =
-  yield *
-  query(
+  yield* query(
     'tasksQuery',
     {
       /* … */

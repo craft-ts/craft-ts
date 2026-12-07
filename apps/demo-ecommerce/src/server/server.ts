@@ -1,4 +1,4 @@
-import { createServer } from '@craft-ts/core';
+import { createServer } from '@craft-ts/core/server';
 import { executeEffect } from '@craft-ts/effect';
 import { createServer as createHttpServer } from 'node:http';
 import { createStoreLayer } from './database';

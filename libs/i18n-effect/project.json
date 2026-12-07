@@ -11,7 +11,8 @@
       "options": {
         "outputPath": "dist/libs/i18n-effect",
         "main": "libs/i18n-effect/src/index.ts",
-        "tsConfig": "libs/i18n-effect/tsconfig.lib.json"
+        "tsConfig": "libs/i18n-effect/tsconfig.lib.json",
+        "assets": ["libs/i18n-effect/README.md", "libs/i18n-effect/LICENSE"]
       }
     },
     "nx-release-publish": {

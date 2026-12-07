@@ -105,6 +105,7 @@ export default defineConfig(({ command }) => ({
       ],
       alias: {
         '@craft-ts/style': path.resolve(workspace, 'libs/style/src/index.ts'),
+        '@craft-ts/core/server': path.resolve(workspace, 'libs/core/src/server.ts'),
         '@craft-ts/core': path.resolve(workspace, 'libs/core/src/index.ts'),
         '@craft-ts/component/style': path.resolve(workspace, 'libs/component/src/style.ts'),
         '@craft-ts/component': path.resolve(workspace, 'libs/component/src/index.ts'),

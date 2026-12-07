@@ -134,6 +134,7 @@ function tsconfigFor(caseName) {
       types: [],
       customConditions: ['@craft-ts/source'],
       paths: {
+        '@craft-ts/core/server': ['../../libs/core/src/server.ts'],
         '@craft-ts/core': ['../../libs/core/src/index.ts'],
         '@craft-ts/stream': ['../../libs/stream/src/index.ts'],
       },

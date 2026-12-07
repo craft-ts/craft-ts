@@ -8,6 +8,7 @@ const workspaceRoot = resolve(root, '../../..');
 
 // As vite.config.ts resolves them, the more specific subpaths first.
 const aliases = {
+  '@craft-ts/core/server': resolve(root, '../../core/src/server.ts'),
   '@craft-ts/core': resolve(root, '../../core/src/index.ts'),
   '@craft-ts/component': resolve(root, '../../component/src/index.ts'),
   // The review server's own plugin, before the bare entry swallows it.

@@ -372,7 +372,7 @@ subscribe(
 program you `yield*`. Its dependencies and exceptions become the program's:
 
 ```typescript
-const latest = yield * lastValueFrom(prices$);
+const latest = yield* lastValueFrom(prices$);
 ```
 
 A stream that settles synchronously returns without suspending; otherwise the

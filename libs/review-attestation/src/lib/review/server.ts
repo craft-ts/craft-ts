@@ -462,6 +462,7 @@ export async function startReviewServer(
   const port = options.port ?? 4320;
   const appRoot = options.appRoot ?? reviewAppRoot();
   const workspaceAliases = {
+    '@craft-ts/core/server': resolve(appRoot, '../../core/src/server.ts'),
     '@craft-ts/core': resolve(appRoot, '../../core/src/index.ts'),
     '@craft-ts/component': resolve(appRoot, '../../component/src/index.ts'),
     '@craft-ts/style': resolve(appRoot, '../../style/src/index.ts'),

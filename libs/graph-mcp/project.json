@@ -12,7 +12,7 @@
         "outputPath": "dist/libs/graph-mcp",
         "main": "libs/graph-mcp/src/index.ts",
         "tsConfig": "libs/graph-mcp/tsconfig.lib.json",
-        "assets": ["LICENSE", "libs/graph-mcp/README.md"]
+        "assets": ["libs/graph-mcp/LICENSE", "libs/graph-mcp/README.md"]
       }
     },
     "test": {

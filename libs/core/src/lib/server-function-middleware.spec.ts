@@ -1,15 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Context, Data, Effect, Layer, Schema } from 'effect';
-import {
-  clientContext,
-  craftHandshake,
-  craftMiddleware,
-  craftRequestContext,
-  createServer,
-  flattenMiddlewares,
-  serverFunction,
-  CraftTestBed,
-} from '@craft-ts/core';
+import { craftHandshake, CraftTestBed } from '@craft-ts/core';
+import { clientContext, craftMiddleware, craftRequestContext, createServer, flattenMiddlewares, serverFunction } from '@craft-ts/core/server';
 
 class Trace extends Context.Service<Trace, string[]>()(
   'test/yieldable-trace',

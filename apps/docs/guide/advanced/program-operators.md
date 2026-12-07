@@ -28,8 +28,7 @@ Invocations now expose `.pipe(...)`, which applies **program operators** left-to
 
 ```typescript
 const report =
-  yield *
-  loadSlowReport().pipe(
+  yield* loadSlowReport().pipe(
     catchTag('REPORT_EMPTY', function* () {
       return { generatedAt: 'n/a', totalUsers: 0 };
     }),
@@ -105,8 +104,7 @@ exactly — a missing code or a handler for an unreachable code is a **compile e
 
 ```typescript
 const user =
-  yield *
-  loadUser(userId).pipe(
+  yield* loadUser(userId).pipe(
     catchTag.exhaustive({
       NOT_FOUND: function* () {
         return GUEST_USER;

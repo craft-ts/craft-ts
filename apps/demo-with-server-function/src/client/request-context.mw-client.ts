@@ -1,4 +1,4 @@
-import { craftMiddleware } from '@craft-ts/core';
+import { craftMiddleware } from '@craft-ts/core/server';
 import {
   requestedByHandshake,
   requestLocaleHandshake,

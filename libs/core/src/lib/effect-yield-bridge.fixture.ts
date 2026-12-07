@@ -23,7 +23,7 @@
 import { Cause, Effect, Exit, Option } from 'effect';
 import { craftException } from './craft-exception';
 import {
-  ɵsetForeignYieldBridge,
+  setForeignYieldBridge,
   type ForeignYieldOutcome,
 } from './craft-program-runtime';
 
@@ -37,7 +37,7 @@ import {
  *   be caught by `handleExceptions`.
  */
 export function installEffectYieldBridge(): () => void {
-  return ɵsetForeignYieldBridge((yielded) => {
+  return setForeignYieldBridge((yielded) => {
     if (!Effect.isEffect(yielded)) {
       return undefined;
     }

@@ -152,7 +152,10 @@ function tsconfigFor(caseName) {
       skipLibCheck: true,
       types: [],
       customConditions: ['@craft-ts/source'],
-      paths: { '@craft-ts/core': ['../../libs/core/src/index.ts'] },
+      paths: {
+        '@craft-ts/core/server': ['../../libs/core/src/server.ts'],
+        '@craft-ts/core': ['../../libs/core/src/index.ts'],
+      },
     },
     include: [`cases/${caseName}.ts`],
   };

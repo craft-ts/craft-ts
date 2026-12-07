@@ -34,7 +34,7 @@ const { User, provideUser } = craftService(
 const providers = [provideUser(() => ({ name: 'Ada' }))];
 
 // Anywhere downstream, inside a craft generator:
-const user = yield * User();
+const user = yield* User();
 ```
 
 The factory can be a **generator** that yields other services. Everything it yields is tracked, so

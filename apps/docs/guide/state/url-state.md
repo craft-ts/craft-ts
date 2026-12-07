@@ -29,8 +29,7 @@ const booleanCodec = {
 };
 
 const pagination =
-  yield *
-  queryParams(
+  yield* queryParams(
     'pagination',
     {
       state: {
@@ -193,8 +192,7 @@ const searchCodec = {
 };
 
 const filters =
-  yield *
-  queryParams('filters', {
+  yield* queryParams('filters', {
     state: {
       search: { fallbackValue: '', codec: searchCodec },
     },
@@ -215,8 +213,7 @@ Craft, while an Effect query or loader reacts to the resulting typed state.
 ## Custom methods
 
 ```typescript
-yield *
-  queryParams(
+yield* queryParams(
     'pagination',
     {
       state: { page: { fallbackValue: 1, codec: numberCodec } },
@@ -320,7 +317,7 @@ The route collection exposes its route-level query params as the yieldable
 route's provider setup:
 
 ```typescript
-const pagination = yield * DemoQueryParamsQueryParams();
+const pagination = yield* DemoQueryParamsQueryParams();
 ```
 
 For a lazy component rendered by that same route, pass the route's local
@@ -337,8 +334,7 @@ Working source:
 The insertion can be a generator, so a rule can come from a service:
 
 ```typescript
-yield *
-  queryParams(
+yield* queryParams(
     'pagination',
     { state: { page: { fallbackValue: 1, codec: numberCodec } } },
     function* ({ patch, state }) {

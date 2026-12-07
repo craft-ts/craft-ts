@@ -20,6 +20,20 @@ is untrusted. The server must load the session again and compare the claim with
 the verified identity. A missing, expired or revoked session must stop the
 middleware chain before the handler runs.
 
+## Imports
+
+The server side — `serverFunction`, `portableServerFunction`, middlewares,
+`craftRequestContext`, `serverLayer`, `createServer` and the HTTP, Lambda
+and Worker adapters — is imported from `@craft-ts/core/server`. It runs Effect
+programs, so it needs `effect` installed:
+
+```ts
+import { serverFunction } from '@craft-ts/core/server';
+```
+
+The client side — `createServerFunctionClient`, the contracts and the client
+middlewares — stays in `@craft-ts/core`, which never loads `effect`.
+
 ## Transport failures
 
 Every client-side server-function transport failure is returned as a typed
@@ -33,7 +47,7 @@ This means callers can handle connection loss through the normal Craft
 exception path instead of adding a raw Promise rejection handler:
 
 ```ts
-const result = yield * getAnimals({});
+const result = yield* getAnimals({});
 if (isCraftException(result) && result._tag === 'HttpError') {
   // show a retry action or an offline state
 }

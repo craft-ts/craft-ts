@@ -57,22 +57,19 @@ Typed `E` errors become Craft exceptions based on their `_tag`. Defects
 
 ```ts
 const userQuery =
-  yield *
-  queryEffect('userQuery', {
+  yield* queryEffect('userQuery', {
     params: request,
     loader: ({ params }) => loadUser(params.scenario),
   });
 
 const saveUser =
-  yield *
-  mutationEffect('saveUser', {
+  yield* mutationEffect('saveUser', {
     method: (user: UserInput) => user,
     loader: ({ params }) => persistUser(params),
   });
 
 const refresh =
-  yield *
-  asyncProcessEffect('refresh', {
+  yield* asyncProcessEffect('refresh', {
     method: (id: string) => id,
     loader: ({ params }) => refreshUser(params),
   });

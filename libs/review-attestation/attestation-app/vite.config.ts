@@ -7,6 +7,7 @@ import { craftStyle } from '../../style/src/plugin/vite.ts';
 
 const root = import.meta.dirname;
 const aliases = {
+  '@craft-ts/core/server': resolve(root, '../../core/src/server.ts'),
   '@craft-ts/core': resolve(root, '../../core/src/index.ts'),
   '@craft-ts/component': resolve(root, '../../component/src/index.ts'),
   '@craft-ts/style': resolve(root, '../../style/src/index.ts'),

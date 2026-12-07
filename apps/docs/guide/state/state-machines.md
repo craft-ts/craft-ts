@@ -116,8 +116,7 @@ declare which events enter which step:
 
 ```typescript
 const machine =
-  yield *
-  craftStateMachine(
+  yield* craftStateMachine(
     'textEditor',
 
     function* () {
@@ -313,8 +312,7 @@ reusable behavior. For several machine insertions, use
 
 ```typescript
 const machine =
-  yield *
-  craftStateMachine(
+  yield* craftStateMachine(
     'editor',
     contextFactory,
     transitions,

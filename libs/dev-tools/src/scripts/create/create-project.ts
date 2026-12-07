@@ -2458,7 +2458,7 @@ function serverFiles(context: TemplateContext): Record<string, string> {
   if (context.config.backendRuntime === 'none') return {};
   const effect = context.config.backendRuntime === 'effect';
   const fnServer = effect
-    ? `import { serverFunction, type ServerFunctionSuccess } from '@craft-ts/core';
+    ? `import { serverFunction, type ServerFunctionSuccess } from '@craft-ts/core/server';
 import { Effect, Schema } from 'effect';
 import { StarterRepository } from './server/repository';
 import { starterMiddleware } from './starter.mw-serveur';
@@ -2481,7 +2481,8 @@ export const getStarterMessage = serverFunction(
 
 export type StarterResponse = ServerFunctionSuccess<typeof getStarterMessage>;
 `
-    : `import { flatMapContext, mapContext, portableServerFunction, type SchemaOutput, type ServerFunctionContractOutput } from '@craft-ts/core';
+    : `import type { SchemaOutput, ServerFunctionContractOutput } from '@craft-ts/core';
+import { flatMapContext, mapContext, portableServerFunction } from '@craft-ts/core/server';
 import type { StandardSchemaV1 } from '@craft-ts/core';
 import { StarterRepository } from './server/repository';
 
@@ -2535,7 +2536,7 @@ export const StarterRepositoryLive = Layer.succeed(StarterRepository, {
 };
 `;
   const application = effect
-    ? `import { createServer, type Server } from '@craft-ts/core';
+    ? `import { createServer, type Server } from '@craft-ts/core/server';
 import { executeEffect } from '@craft-ts/effect';
 ${context.config.i18n.enabled ? "import { Layer } from 'effect';\n" : ''}
 import { getStarterMessage } from '../starter.fn-serveur';
@@ -2558,7 +2559,7 @@ export function createApplication(layer = runtimeLayer): Server {
 
 export const application = createApplication();
 `
-    : `import { createServer, type Server } from '@craft-ts/core';
+    : `import { createServer, type Server } from '@craft-ts/core/server';
 import { getStarterMessage } from '../starter.fn-serveur';
 
 export function createApplication(): Server {
@@ -2702,7 +2703,8 @@ function serverSpec(context: TemplateContext): string {
       : '';
   return `import { createServer as createNodeServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { createServer, serverFunction, type StandardSchemaV1 } from '@craft-ts/core';
+import type { StandardSchemaV1 } from '@craft-ts/core';
+import { createServer, serverFunction } from '@craft-ts/core/server';
 import { application, handleRequest } from './server';
 
 const invalidInputSchema: StandardSchemaV1<unknown, unknown> = {

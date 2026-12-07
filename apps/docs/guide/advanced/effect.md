@@ -198,8 +198,7 @@ to know which Layer implements `UserRepositoryService`.
 
 ```typescript
 const users =
-  yield *
-  queryEffect('users', {
+  yield* queryEffect('users', {
     params: () => ({ filter: search() }),
     loader: ({ params }) => listUsers(params),
   });
@@ -215,8 +214,7 @@ loader is the only Effect-aware callback:
 
 ```typescript
 const users =
-  yield *
-  queryEffect('users', {
+  yield* queryEffect('users', {
     params: function* () {
       const input = yield* searchInput();
       return resolveSearchParams(input);
@@ -233,8 +231,7 @@ a `queryEffect` and feed its settled value to this one.
 
 ```typescript
 const saveUser =
-  yield *
-  mutationEffect('saveUser', {
+  yield* mutationEffect('saveUser', {
     method: (input: UserInput) => input,
     loader: ({ params }) => saveUserEffect(params),
   });
@@ -249,13 +246,12 @@ The mutation `method` only maps its arguments to synchronous params. The
 
 ```typescript
 const exportUsers =
-  yield *
-  asyncProcessEffect('exportUsers', {
+  yield* asyncProcessEffect('exportUsers', {
     method: (filter: Filter) => filter,
     loader: ({ params }) => exportUsersEffect(params),
   });
 
-yield * exportUsers.method(currentFilter);
+yield* exportUsers.method(currentFilter);
 ```
 
 The `asyncProcessEffect` method follows the same rule: it returns plain params;
@@ -324,7 +320,7 @@ program and you need its typed errors to be visible to Craft:
 ```typescript
 import { runEffect } from '@craft-ts/effect';
 
-const user = yield * runEffect(loadUserProfile(userId));
+const user = yield* runEffect(loadUserProfile(userId));
 ```
 
 The adapter is the right choice for most component resources. A bare
@@ -411,8 +407,7 @@ const UserInput = Schema.toStandardSchemaV1(
 );
 
 const saveUser =
-  yield *
-  mutationEffect('saveUser', {
+  yield* mutationEffect('saveUser', {
     methodSchema: UserInput,
     method: (input) => input,
     loader: ({ params }) => saveUserEffect(params),
@@ -430,7 +425,7 @@ that really needs an Effect service can select only the members it uses:
 
 ```typescript
 const { byId } =
-  yield * effectService(UserRepositoryService, ({ byId }) => ({ byId }));
+  yield* effectService(UserRepositoryService, ({ byId }) => ({ byId }));
 ```
 
 The selection narrows the graph and keeps generic member signatures intact. It

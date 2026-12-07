@@ -1,17 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  craftUnique,
-  createServer,
-  createServerFunctionClient,
-  executeGeneratorCompatibleFactoryAsync,
-  provideServerFunctionTransport,
-  requireServerPermission,
-  serverFunction,
-  serverFunctionContract,
-  CraftTestBed,
-  type ServerFunctionRequest,
-  type StandardSchemaV1,
-} from '@craft-ts/core';
+import { craftUnique, createServerFunctionClient, executeGeneratorCompatibleFactoryAsync, provideServerFunctionTransport, requireServerPermission, serverFunctionContract, CraftTestBed, type ServerFunctionRequest, type StandardSchemaV1 } from '@craft-ts/core';
+import { createServer, serverFunction } from '@craft-ts/core/server';
 import { InjectionToken } from './host/craft-compat';
 import { Data, Effect } from 'effect';
 

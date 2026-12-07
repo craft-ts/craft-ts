@@ -1,4 +1,5 @@
-import { abstract, craftHandshake, craftRequestContext, craftService } from '@craft-ts/core';
+import { abstract, craftHandshake, craftService } from '@craft-ts/core';
+import { craftRequestContext } from '@craft-ts/core/server';
 import { Schema } from 'effect';
 
 /**

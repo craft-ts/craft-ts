@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
-import { createServer, serverFunction } from '@craft-ts/core';
+import { createServer, serverFunction } from '@craft-ts/core/server';
 import {
   composeEffect,
   effectServerMiddleware,

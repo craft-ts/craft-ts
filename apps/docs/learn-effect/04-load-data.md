@@ -175,8 +175,7 @@ suspend:
 
 ```typescript
 const profile =
-  yield *
-  queryEffect('profile', {
+  yield* queryEffect('profile', {
     params: function* () {
       const input = yield* currentUserInput();
       return resolveProfileParams(input);
@@ -185,8 +184,7 @@ const profile =
   });
 
 const profileByMethod =
-  yield *
-  queryEffect('profileByMethod', {
+  yield* queryEffect('profileByMethod', {
     method: (input: UserInput) => resolveProfileParams(input),
     loader: ({ params }) => loadUserProfile(params),
   });
@@ -201,7 +199,7 @@ For purely synchronous local state, use native Craft values and `state`; there
 is intentionally no `stateEffect`:
 
 ```typescript
-const request = yield * state('request', 'support');
+const request = yield* state('request', 'support');
 ```
 
 Use Effect for computations, I/O and service dependencies.

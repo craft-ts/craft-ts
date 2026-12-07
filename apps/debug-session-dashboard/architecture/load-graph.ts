@@ -22,6 +22,7 @@ const catalogPath = join(import.meta.dirname, 'catalog.ts');
  */
 const styleAlias = {
   '@craft-ts/style': join(workspaceRoot, 'libs/style/src/index.ts'),
+  '@craft-ts/core/server': join(workspaceRoot, 'libs/core/src/server.ts'),
   '@craft-ts/core': join(workspaceRoot, 'libs/core/src/index.ts'),
   '@craft-ts/ui/style': join(workspaceRoot, 'libs/ui/src/style.ts'),
   '@craft-ts/component/style': join(

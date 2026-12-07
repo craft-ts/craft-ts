@@ -13,7 +13,7 @@
         "outputPath": "dist/libs/stream-effect",
         "main": "libs/stream-effect/src/index.ts",
         "tsConfig": "libs/stream-effect/tsconfig.lib.prod.json",
-        "assets": ["libs/stream-effect/LICENSE"]
+        "assets": ["libs/stream-effect/README.md", "libs/stream-effect/LICENSE"]
       }
     },
     "nx-release-publish": {
