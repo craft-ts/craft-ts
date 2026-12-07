@@ -223,9 +223,9 @@ export class RegistryBridgeBroker {
     timing?: { pageReadyMs?: number; tabRoundTripMs?: number },
   ): Promise<unknown> {
     const timeoutMs = pageTimeoutMs(params);
-    const { clientId, forwardedParams } = splitTargetParams(params, [
-      'timeoutMs',
-    ]);
+    // timeoutMs bounds the call here and is forwarded: the tab bounds a
+    // hand-off or the settling of a page by it.
+    const { clientId, forwardedParams } = splitTargetParams(params);
     const client = this.#resolvePageClient(clientId);
     const deadline = Date.now() + timeoutMs;
     const clientIdForWait = client.clientId;

@@ -2,13 +2,16 @@ import {
   button,
   content,
   craftComponent,
+  details,
   div,
   forNode,
   heading,
   li,
   ol,
   p,
+  pre,
   span,
+  summary,
   ul,
 } from '@craft-ts/component';
 import {
@@ -24,8 +27,6 @@ import {
   type ResumeRecipeRunSummary,
   type SessionSummary,
 } from '../../shared/data-access/session-archive.service';
-import { ReplayDebug } from '../../shared/state/replay-debug';
-import { ReplayState } from '../../shared/state/replay-state';
 import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
 import { sessionDate } from '../../shared/util/replay-labels';
@@ -38,9 +39,10 @@ import {
 import { lit } from '../../shared/util/view-helpers';
 import {
   recipeRunText,
-  recipeStepText,
+  recipeStepView,
   recipeValidationIssues,
 } from './recipe-detail-view-model';
+import { RecipeLaunch } from './recipe-launch.service';
 
 let requestedRecipeId: string | undefined;
 
@@ -83,13 +85,26 @@ function* recipeSource(): Generator<unknown, SessionSummary | undefined, unknown
   return sessions.find((session) => session.id === recipe?.sessionId);
 }
 
-function* recipeSteps(): Generator<unknown, { index: number; text: string }[], unknown> {
+function* recipeSteps(): Generator<
+  unknown,
+  { index: number; text: string; raw: string }[],
+  unknown
+> {
   const recipe = yield* recipeDetail();
-  return recipe?.steps.map((step, index) => ({
-    index,
-    // eslint-disable-next-line craft-ts/require-i18n-text -- recipeStepText translates every step kind internally
-    text: recipeStepText(step),
-  })) ?? [];
+  return (
+    recipe?.steps.map((step, index) => ({
+      index,
+      // eslint-disable-next-line craft-ts/require-i18n-text -- recipeStepView translates every step kind internally
+      ...recipeStepView(step),
+    })) ?? []
+  );
+}
+
+/** What « Lancer » did for this recipe; nothing about the replay. */
+function* recipeLaunchMessage(): Generator<unknown, string, unknown> {
+  const recipe = yield* recipeDetail();
+  const notice = yield* (yield* RecipeLaunch()).notice.last();
+  return recipe && notice?.recipeId === recipe.id ? notice.message : '';
 }
 
 function* recipeRuns(): Generator<unknown, readonly ResumeRecipeRunSummary[], unknown> {
@@ -154,8 +169,7 @@ export const RecipeDetailPage = craftComponent(
           const _recipeValue = yield* recipeDetail();
           const item = _recipeValue;
           if (!item) return;
-          const replayDebug = yield* ReplayDebug();
-          replayDebug.launchResumeRecipeTab(item.id, item.origin);
+          yield* (yield* RecipeLaunch()).launch(item.id, item.origin);
         },
       },
       i18n.t('copy.copy033'),
@@ -376,10 +390,22 @@ export const RecipeDetailPage = craftComponent(
       ol(
         { class: ui.recipeSteps, 'data-lab': 'recipe-steps' },
         forNode(recipeSteps, { track: (step) => step.index }, (step) =>
-          li(function* () {
-            const stepItem = yield* step();
-            return stepItem.text;
-          }),
+          li([
+            span(function* () {
+              const stepItem = yield* step();
+              return stepItem.text;
+            }),
+            details({ class: ui.recipeStepRaw }, [
+              summary('Voir le JSON'),
+              pre(
+                { class: ui.code, 'data-lab': 'recipe-step-raw' },
+                function* () {
+                  const stepItem = yield* step();
+                  return stepItem.raw;
+                },
+              ),
+            ]),
+          ]),
         ),
       ),
     ]);
@@ -494,13 +520,12 @@ export const RecipeDetailPage = craftComponent(
           {
             role: 'status',
             class: ui.eventMeta,
+            'data-lab': 'recipe-launch-status',
             hidden: function* () {
-              return !(yield* (yield* ReplayState()).imperative.status());
+              return (yield* recipeLaunchMessage()) === '';
             },
           },
-          function* () {
-            return yield* (yield* ReplayState()).imperative.status();
-          },
+          recipeLaunchMessage,
         ),
         actions,
         div({ class: ui.recipeGrid }, [objective, origin]),

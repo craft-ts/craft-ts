@@ -64,6 +64,43 @@ describe('resume recipe API', () => {
       .resolves.toMatchObject({ runs: [{ id: run.id, status: 'completed', supervised: true }] });
   });
 
+  it('verifies a read-only run from the browser only when its write journal was active', async () => {
+    const readOnly = {
+      ...recipe,
+      objective: { ...recipe.objective, mayWrite: false },
+      steps: [
+        { type: 'handoff', message: 'Observe le refus.' },
+        { type: 'expect', level: 'essential', condition: { text: 'Stock insuffisant' } },
+      ],
+    };
+    const { recipe: saved } = await (await post('/sessions/recipes', readOnly)).json() as { recipe: { id: string } };
+    const completeRun = async (writesChecked: Record<string, unknown>) => {
+      const { run } = await (await post(`/sessions/recipes/${saved.id}/runs`, { supervised: false, freshTab: true })).json() as { run: { id: string } };
+      const response = await post(`/sessions/recipes/${saved.id}/runs/${run.id}`, {
+        status: 'completed',
+        currentStep: 1,
+        events: [
+          { at: new Date().toISOString(), kind: 'step-complete', step: 0, detail: 'handoff' },
+          { at: new Date().toISOString(), kind: 'handoff-observed', step: 0 },
+          { at: new Date().toISOString(), kind: 'step-complete', step: 1, detail: 'expect' },
+          { at: new Date().toISOString(), kind: 'writes-checked', ...writesChecked },
+          { at: new Date().toISOString(), kind: 'completed' },
+        ],
+      });
+      expect(response.status).toBe(200);
+      return (await (await fetch(`${baseUrl}/sessions/recipes/${saved.id}`)).json()) as {
+        recipe: { validation: { status: string; issues: string[] } };
+      };
+    };
+
+    await expect(completeRun({ detail: '0', journalActive: false })).resolves.toMatchObject({
+      recipe: { validation: { status: 'validation-failed', issues: [expect.stringContaining('journal app.writes')] } },
+    });
+    await expect(completeRun({ detail: '0', journalActive: true })).resolves.toMatchObject({
+      recipe: { validation: { status: 'verified', issues: [] } },
+    });
+  });
+
   it('rejects a recipe carrying a password field', async () => {
     const response = await post('/sessions/recipes', {
       ...recipe, steps: [{ type: 'act', password: 'never persist this' }],

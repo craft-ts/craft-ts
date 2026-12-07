@@ -20,6 +20,7 @@ import {
   ReplayState,
 } from '../../../shared/state/replay-state';
 import { ReplayTimeline } from './replay-timeline';
+import { playButtonAriaLabel, restartHidden } from './replay-transport';
 import { lit } from '../../../shared/util/view-helpers';
 import { ReplayPageViewModel } from '../replay-page-view-model.service';
 
@@ -118,14 +119,7 @@ export const ReplayPlaybar = craftComponent('ReplayPlaybar', {}, function* () {
         type: 'button',
         class: buttonUi.root,
         'data-variant': 'primary',
-        'aria-label': () =>
-          replayState() === 'playing'
-            ? i18n.t('copy.copy137')
-            : replayState() === 'paused'
-              ? i18n.t('copy.copy138')
-              : replayState() === 'completed'
-                ? i18n.t('copy.copy139')
-                : i18n.t('copy.copy140'),
+        'aria-label': () => playButtonAriaLabel(replayState()),
         'aria-description': () =>
           replayState() === 'playing'
             ? 'Met en pause la lecture chronométrée.'
@@ -135,7 +129,9 @@ export const ReplayPlaybar = craftComponent('ReplayPlaybar', {}, function* () {
             ? 'Met en pause le replay. Appuie de nouveau pour le reprendre.'
             : replayState() === 'paused'
               ? 'Reprend le replay en respectant les délais enregistrés.'
-              : 'Lance le replay et respecte les délais réellement enregistrés entre les interactions.',
+              : replayState() === 'completed'
+                ? 'Recharge les pages enregistrées et rejoue depuis la première interaction.'
+                : 'Lance le replay et respecte les délais réellement enregistrés entre les interactions.',
         click: function* () {
           (yield* ReplaySession()).toggleReplay();
         },
@@ -155,6 +151,7 @@ export const ReplayPlaybar = craftComponent('ReplayPlaybar', {}, function* () {
         'data-variant': 'secondary',
         'data-lab': 'replay-restart',
         'aria-label': i18n.t('copy.copy141'),
+        hidden: () => restartHidden(replayState()),
         'aria-description':
           'Recharge les pages enregistrées et relance le replay depuis la première interaction.',
         'data-tooltip':

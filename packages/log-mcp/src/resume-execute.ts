@@ -22,7 +22,7 @@ import {
  * discovery call.
  */
 export const SESSION_EXECUTE_TYPES = `
-type Step = { sequence: number; elapsedMs: number; participantId?: string; kind: 'interaction'|'invocation'|'call'|'route'|'error'; label: string; detail?: Record<string, unknown> };
+type Step = { sequence: number; elapsedMs: number; participantId?: string; kind: 'interaction'|'invocation'|'call'|'route'|'error'; label: string; detail?: { /** interaction: pass to recipe.act */ act?: { id: string; match?: { track?: string; index?: number } }; [key: string]: unknown } };
 type RawEvent = { sequence: number; kind: string; name?: string; phase?: string; participantId?: string; payload?: any; state?: any; response?: any; [key: string]: any };
 declare const session: {
   /** What the person did up to the point. */
@@ -41,6 +41,13 @@ declare const recipes: {
   list(): Promise<{ id: string; name?: string; summary?: string; validation: { status: string; issues: string[] }; steps: { type: string }[] }[]>;
   /** One recipe with its steps and recorded runs. */
   get(input: { id: string }): Promise<any>;
+};
+type Scenario = { operationId: string; scenarioId: string; title?: string; intent?: string; category?: string; codec?: string };
+/** The app's scenario catalog, read from \`<app origin>/__craft/scenarios\` (loopback origins only). */
+declare const scenarios: {
+  search(input?: { route?: string; operationId?: string; q?: string }): Promise<{ catalogVersion: string; operations: { operationId: string; route?: string; title?: string }[]; scenarios: Scenario[] }>;
+  /** One scenario with its transport \`response\`. */
+  get(input: { operationId: string; scenarioId: string }): Promise<Scenario & { catalogVersion: string; response?: unknown }>;
 };
 `.trim();
 
@@ -65,9 +72,102 @@ const MAX_EVENTS = 20_000;
 
 type Loaded = Awaited<ReturnType<typeof load>>;
 
-/** The read-only functions of the sandbox, bound to one resume point. */
-export function buildSessionApi(point: () => Promise<Loaded>): SandboxApi {
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const SCENARIO_CATALOG_PATH = '/__craft/scenarios';
+
+/** The origin of a URL, or undefined when it is not one. */
+export function originOf(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads the scenario catalog an app publishes in development. Only the app
+ * origin is reached, and only on a loopback host: the catalog of a local
+ * server, never a remote one.
+ */
+export function scenarioCatalog(origin: string) {
+  let base: URL;
+  try {
+    base = new URL(origin);
+  } catch {
+    throw new Error(`The app origin "${origin}" is not a URL.`);
+  }
+  if (!LOOPBACK_HOSTS.has(base.hostname))
+    throw new Error(
+      `scenarios.* only reads the catalog of a loopback app origin (localhost, 127.0.0.1, ::1); ${base.origin} is not one. Run the app locally, or pass its local origin.`,
+    );
+  const read = async (query: Record<string, string>) => {
+    const url = new URL(SCENARIO_CATALOG_PATH, base.origin);
+    for (const [key, value] of Object.entries(query))
+      url.searchParams.set(key, value);
+    let response: Response;
+    try {
+      response = await fetch(url);
+    } catch (error) {
+      throw new Error(
+        `Could not reach the scenario catalog at ${base.origin}${SCENARIO_CATALOG_PATH}: ${error instanceof Error ? error.message : String(error)}.`,
+      );
+    }
+    const body = (await response.json().catch(() => ({}))) as unknown;
+    if (!response.ok)
+      throw new Error(
+        isRecord(body) && typeof body['error'] === 'string'
+          ? body['error']
+          : `The scenario catalog answered HTTP ${response.status}.`,
+      );
+    return isRecord(body) ? body : {};
+  };
   return {
+    search: (input: unknown) => {
+      const query = isRecord(input) ? input : {};
+      return read(
+        Object.fromEntries(
+          (['route', 'operationId', 'q'] as const).flatMap((key) =>
+            typeof query[key] === 'string' && query[key] !== ''
+              ? [[key, query[key]]]
+              : [],
+          ),
+        ),
+      );
+    },
+    get: (input: unknown) => {
+      const query = isRecord(input) ? input : {};
+      if (
+        typeof query['operationId'] !== 'string' ||
+        typeof query['scenarioId'] !== 'string'
+      )
+        throw new Error('scenarios.get needs { operationId, scenarioId }.');
+      return read({
+        operationId: query['operationId'],
+        scenarioId: query['scenarioId'],
+      });
+    },
+  };
+}
+
+/** The read-only functions of the sandbox, bound to one resume point. */
+export function buildSessionApi(
+  point: () => Promise<Loaded>,
+  options: Readonly<{ origin?: string }> = {},
+): SandboxApi {
+  const catalog = async () => {
+    const origin = options.origin ?? originOf((await point()).archive.startUrl);
+    if (!origin)
+      throw new Error(
+        'scenarios.* needs the app origin: the session has no start URL to take it from.',
+      );
+    return scenarioCatalog(origin);
+  };
+  return {
+    scenarios: {
+      search: async (arg) => (await catalog()).search(arg),
+      get: async (arg) => (await catalog()).get(arg),
+    },
     session: {
       story: async (arg) => {
         const { point: at, archive } = await point();
@@ -189,7 +289,7 @@ export function registerResumeExecuteTool(server: McpServer): void {
     'session.execute',
     {
       description: [
-        'Run one async JavaScript function in an isolated sandbox (no network, no files, no environment) that reads the recorded session and returns only what you compute. Use it instead of several session.* calls when you need to filter, count, join or loop: the full story, raw events and recorded answers stay in the sandbox, and only the value you return (and console.log lines) comes back. Read-only.',
+        'Run one async JavaScript function in an isolated sandbox (no network, no files, no environment) that reads the recorded session and the app scenario catalog, and returns only what you compute. Use it instead of several session.* calls when you need to filter, count, join or loop: the full story, raw events and recorded answers stay in the sandbox, and only the value you return (and console.log lines) comes back. Read-only.',
         'Pass the source of an async function, for example `async () => { const { steps } = await session.story({ limit: 1000 }); return steps.filter((s) => s.kind === "interaction").map((s) => s.label); }`. Run independent calls with Promise.all. Return small, specific values; a large return is cut.',
         'Available globals:',
         SESSION_EXECUTE_TYPES,

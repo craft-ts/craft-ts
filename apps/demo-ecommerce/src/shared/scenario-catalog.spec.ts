@@ -6,8 +6,19 @@ import {
   ecommerceOperations,
   ecommerceScenarios,
   encodeEcommerceScenario,
+  findEcommerceOperations,
+  findEcommerceScenarios,
   getEcommerceScenario,
 } from './scenario-catalog';
+import { isPromotionActive, promotedPrice } from './promotion';
+import type { Catalog, ServerCart } from './model';
+
+/** Les chemins réellement déclarés par `app.routes.ts`, préfixés par `/`. */
+function declaredAppRoutes(): string[] {
+  const source = readFileSync(new URL('../client/app.routes.ts', import.meta.url), 'utf8');
+  const union = /type EcommerceRoutePath = ([^;]+);/.exec(source)?.[1] ?? '';
+  return [...union.matchAll(/'([^']*)'/g)].map(([, path]) => `/${path}`);
+}
 
 describe('e-commerce operation codecs and scenario catalog', () => {
   it('round-trips business data through the server-function JSON text format', () => {
@@ -36,7 +47,7 @@ describe('e-commerce operation codecs and scenario catalog', () => {
 
   it('keeps the inventory in sync with every serverFunction declaration', () => {
     const source = readFileSync(new URL('../server/functions.ts', import.meta.url), 'utf8');
-    const declaredIds = [...source.matchAll(/serverFunction\('([^']+)'/g)]
+    const declaredIds = [...source.matchAll(/serverFunction\(\s*'([^']+)'/g)]
       .map(([, id]) => id)
       .sort();
     const catalogIds = ecommerceOperations
@@ -70,5 +81,85 @@ describe('e-commerce operation codecs and scenario catalog', () => {
       const transport = codec.encode(businessValue as never);
       expect(codec.decode(transport)).toEqual(businessValue);
     }
+  });
+
+  it('declares only routes the application really serves, with the primary route among them', () => {
+    const appRoutes = declaredAppRoutes();
+    expect(appRoutes).toContain('/paiement');
+    for (const operation of ecommerceOperations) {
+      expect(operation.routes).toContain(operation.route);
+      for (const route of operation.routes) expect(appRoutes).toContain(route);
+    }
+  });
+
+  it('finds the operations and scenarios of a French route, path parameters included', () => {
+    const ids = (route: string) => findEcommerceScenarios({ route }).map(({ operationId, scenarioId }) => `${operationId}/${scenarioId}`);
+    expect(ids('/paiement')).toEqual(expect.arrayContaining([
+      'ecommerce.checkout/croissant-order-placed',
+      'ecommerce.checkout/checkout-out-of-stock',
+    ]));
+    expect(ids('/panier')).toEqual(expect.arrayContaining(['ecommerce.cart.get/cart-with-croissants-and-coffee-break']));
+    expect(ids('/connexion')).toEqual(expect.arrayContaining(['ecommerce.auth.login/staff-signed-in']));
+    expect(ids('/produit/croissant?from=home')).toEqual(expect.arrayContaining([
+      'ecommerce.catalog/catalog-with-pastries-promotion',
+      'ecommerce.cart.addLine/cart-line-added',
+    ]));
+    expect(ids('/admin')).not.toContain('ecommerce.checkout/croissant-order-placed');
+    expect(ids('/checkout')).toEqual([]);
+    expect(findEcommerceOperations({ route: '/paiement' }).map(({ operationId }) => operationId)).toContain('ecommerce.checkout');
+    expect(findEcommerceOperations({ route: '/catalogue/' }).map(({ operationId }) => operationId)).toContain('ecommerce.catalog.search');
+    expect(findEcommerceOperations({ route: '/checkout' })).toEqual([]);
+  });
+
+  it('describes the out-of-stock checkout refusal exactly as the server exposes StoreError', () => {
+    const refused = encodeEcommerceScenario('ecommerce.checkout', 'checkout-out-of-stock');
+    expect(refused.category).toBe('business-error');
+    expect('failure' in refused ? refused.failure : undefined).toEqual({
+      tag: 'StoreError',
+      code: 'STORE_ERROR',
+      message: 'Stock insuffisant : Croissant pur beurre.',
+    });
+    expect(refused).not.toHaveProperty('response');
+  });
+
+  it('serves the checkout story cart for both cart.get and cart.addLine', () => {
+    const expectedLines = [
+      { productId: 'croissant', quantity: 2 },
+      {
+        productId: 'pause-cafe',
+        quantity: 1,
+        selections: [
+          { groupId: 'pause-pastry', productIds: ['cookie', 'chocolatine'] },
+          { groupId: 'pause-drink', productIds: ['iced-tea'] },
+        ],
+      },
+    ];
+    for (const operationId of ['ecommerce.cart.get', 'ecommerce.cart.addLine']) {
+      const encoded = encodeEcommerceScenario(operationId, 'cart-with-croissants-and-coffee-break');
+      const cart: ServerCart = ecommerceCodecs.cart.decode('response' in encoded ? encoded.response : '');
+      expect(cart.lines).toEqual(expectedLines);
+    }
+  });
+
+  it('simulates the live pastries promotion: the croissant costs 2,40 € instead of 3,00 €', () => {
+    const encoded = encodeEcommerceScenario('ecommerce.catalog', 'catalog-with-pastries-promotion');
+    const catalog: Catalog = ecommerceCodecs.catalog.decode('response' in encoded ? encoded.response : '');
+    const croissant = catalog.products.find((item) => item.id === 'croissant')!;
+    const pause = catalog.products.find((item) => item.id === 'pause-cafe')!;
+    expect(catalog.promotion).toMatchObject({ categoryId: 'pastries', percentOff: 20 });
+    for (const now of [Date.now(), Date.parse('2090-06-01T12:00:00.000Z')]) {
+      expect(isPromotionActive(catalog.promotion, now)).toBe(true);
+      expect(promotedPrice(croissant, catalog.promotion, now)).toBe(2.4);
+      expect(promotedPrice(pause, catalog.promotion, now)).toBe(8);
+    }
+    // The cart story's formula picks must resolve to products of this catalogue.
+    expect(catalog.products.map(({ id }) => id)).toEqual(expect.arrayContaining(['cookie', 'chocolatine', 'iced-tea']));
+  });
+
+  it('keeps catalogVersion a deterministic content hash', () => {
+    expect(ECOMMERCE_CATALOG_VERSION).toMatch(/^ecommerce-[0-9a-f]{16}$/);
+    const first = encodeEcommerceScenario('ecommerce.catalog', 'catalog-with-pastries-promotion');
+    const second = encodeEcommerceScenario('ecommerce.catalog', 'catalog-with-pastries-promotion');
+    expect(second).toEqual(first);
   });
 });

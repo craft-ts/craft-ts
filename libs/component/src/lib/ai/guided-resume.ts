@@ -129,6 +129,7 @@ export function provideCraftGuidedResume(
         methods: restoreOptions.methods,
         checkpoint: restoreOptions,
         setNetwork: setGuidedResumeNetwork,
+        writeJournal: ɵguidedResumeWriteJournal(logServerUrl),
         navigate: async (url: string) => {
           if (craftRouter) return craftRouter.navigateByUrl(url);
           location.assign(new URL(url, location.href).href);
@@ -850,10 +851,17 @@ function guardXhr(quiet: string): void {
   };
 }
 
+/**
+ * Dev tooling the tab itself calls, even while the mocked network blocks the
+ * app: the log server, and the app's own scenario catalog a recipe resolves
+ * its references from (a run after a failed mocked run still needs it).
+ */
 function isResumeInfrastructureRequest(url: URL, quiet: string): boolean {
   return (
     url.origin === quiet ||
-    (url.origin === location.origin && url.pathname === '/__demo/typecheck')
+    (url.origin === location.origin &&
+      (url.pathname === '/__demo/typecheck' ||
+        url.pathname === '/__craft/scenarios'))
   );
 }
 
@@ -868,6 +876,26 @@ function isLoopback(hostname: string): boolean {
 
 function readMode(): boolean {
   return readJson(MODE_KEY) === true;
+}
+
+/**
+ * The journal a recipe run relies on to prove it wrote nothing. A run started
+ * from the bridge (`app/recipe/run`) may find the tab outside guided mode, or
+ * with the mode lost when a restore replaced sessionStorage: activating puts
+ * the mode back and installs the barrier, and `isActive` tells whether
+ * `app/writes` is journaling right now.
+ */
+export function ɵguidedResumeWriteJournal(logServerUrl: string): Readonly<{
+  activate(): void;
+  isActive(): boolean;
+}> {
+  return {
+    activate: () => {
+      writeJson(MODE_KEY, true);
+      ɵinstallGuidedResumeWriteBarrier(logServerUrl);
+    },
+    isActive: () => barrierInstalled && readMode(),
+  };
 }
 
 export function ɵreadGuidedResumeWrites(): readonly GuidedResumeWrite[] {

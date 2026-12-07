@@ -348,6 +348,202 @@ describe('guided resume recipe runner', () => {
     }
   });
 
+  it('expects on the payload of a Craft exception the registry captured', async () => {
+    const refused = makeRecipe([
+      {
+        type: 'expect',
+        level: 'essential',
+        timeoutMs: 30,
+        condition: {
+          address: 'route:paiement / query:placeOrderProcess',
+          path: 'payload.message',
+          matches: 'Stock insuffisant',
+        },
+      },
+    ]);
+    const { runtime } = mockRuntime(refused, {
+      'route:paiement#4 / query:placeOrderProcess#1': {
+        $craftException: 'StoreError',
+        scope: 'loader',
+        payload: { message: 'Stock insuffisant : Croissant pur beurre.' },
+      },
+    });
+
+    await expect(
+      runResumeRecipe({ id: RECIPE_ID }, runtime),
+    ).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it('matches a list or an object on its JSON', async () => {
+    const cart = (matches: string) =>
+      makeRecipe([
+        {
+          type: 'expect',
+          level: 'essential',
+          timeoutMs: 30,
+          condition: { address: 'service:cart / state:cartLines', matches },
+        },
+      ]);
+    const lines = { 'service:cart / state:cartLines': [{ productId: 'croissant', quantity: 1 }] };
+
+    await expect(
+      runResumeRecipe({ id: RECIPE_ID }, mockRuntime(cart('"productId":"croissant"'), lines).runtime),
+    ).resolves.toMatchObject({ status: 'completed' });
+    await expect(
+      runResumeRecipe({ id: RECIPE_ID }, mockRuntime(cart('object Object'), lines).runtime),
+    ).resolves.toMatchObject({ status: 'failed' });
+  });
+
+  it('blocks a read-only invoke unless the simulated network is active at that step', async () => {
+    const readOnly = (network?: Record<string, unknown>) => ({
+      ...makeRecipe([
+        {
+          type: 'invoke',
+          address: 'service:cart / state:cartLines / method:add',
+          args: [{ productId: 'croissant', quantity: 1 }],
+        },
+      ]),
+      objective: { goal: 'Refuser une commande', exact: [], approximate: [], mayWrite: false },
+      ...(network ? { network } : {}),
+    });
+
+    const functional = mockRuntime(readOnly(), {});
+    await expect(
+      runResumeRecipe({ id: RECIPE_ID }, functional.runtime),
+    ).resolves.toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('invoke was blocked'),
+    });
+    expect(
+      (functional.runtime as unknown as { methods: { invoke: ReturnType<typeof vi.fn> } })
+        .methods.invoke,
+    ).not.toHaveBeenCalled();
+
+    sessionStorage.clear();
+    const mocked = mockRuntime(
+      readOnly({
+        mode: 'mocked',
+        mocks: [
+          {
+            call: 'ecommerce.cart.addLine',
+            defaultCaseId: 'added',
+            cases: [
+              { id: 'added', kind: 'success', response: '{}' },
+              { id: 'refused', kind: 'failure', message: 'Panier indisponible' },
+            ],
+          },
+        ],
+      }),
+      {},
+    );
+    await expect(
+      runResumeRecipe({ id: RECIPE_ID }, mocked.runtime),
+    ).resolves.toMatchObject({ status: 'completed' });
+    expect(
+      (mocked.runtime as unknown as { methods: { invoke: ReturnType<typeof vi.fn> } })
+        .methods.invoke,
+    ).toHaveBeenCalledTimes(1);
+  });
+
+  describe('write journal', () => {
+    const readOnlyGoto = () => ({
+      ...makeRecipe([{ type: 'goto', route: '/paiement' }]),
+      objective: { goal: 'Observer le paiement', exact: [], approximate: [], mayWrite: false },
+    });
+    const runUpdates = () =>
+      vi
+        .mocked(globalThis.fetch)
+        .mock.calls.filter(([input]) =>
+          String(input).includes(`/sessions/recipes/${RECIPE_ID}/runs/`),
+        )
+        .map(([, init]) => JSON.parse(String(init?.body)) as {
+          events?: Record<string, unknown>[];
+        });
+
+    it('activates the journal before the first step and reports it with the write count', async () => {
+      const order: string[] = [];
+      let active = false;
+      const { runtime } = mockRuntime(readOnlyGoto(), {});
+      const withJournal = {
+        ...(runtime as object),
+        navigate: vi.fn(async (route: string) => {
+          order.push(`goto ${route} (journal ${active ? 'on' : 'off'})`);
+          history.replaceState(null, '', route);
+        }),
+        writeJournal: {
+          activate: () => {
+            order.push('activate');
+            active = true;
+          },
+          isActive: () => active,
+        },
+      };
+
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, withJournal as never),
+      ).resolves.toMatchObject({ status: 'completed' });
+
+      expect(order).toEqual(['activate', 'goto /paiement (journal on)']);
+      const checked = runUpdates()
+        .flatMap((update) => update.events ?? [])
+        .find((event) => event['kind'] === 'writes-checked');
+      expect(checked).toMatchObject({ detail: '0', journalActive: true });
+    });
+
+    it('reports an inactive journal, so "0 writes" proves nothing', async () => {
+      const { runtime } = mockRuntime(readOnlyGoto(), {});
+
+      await runResumeRecipe({ id: RECIPE_ID }, runtime);
+
+      const checked = runUpdates()
+        .flatMap((update) => update.events ?? [])
+        .find((event) => event['kind'] === 'writes-checked');
+      expect(checked).toMatchObject({ detail: '0', journalActive: false });
+    });
+
+    it('counts the writes journaled since the run started, even when the journal rolled over', async () => {
+      const entry = (at: string, effect: string) => ({
+        at,
+        method: 'POST',
+        url: `${location.origin}/__server-functions`,
+        effect,
+        transport: 'fetch',
+        status: 'allowed',
+      });
+      sessionStorage.setItem(
+        'craft-ts.guided-resume.writes',
+        JSON.stringify(
+          Array.from({ length: 200 }, () => entry('2020-01-01T00:00:00.000Z', 'read')),
+        ),
+      );
+      const { runtime } = mockRuntime(readOnlyGoto(), {});
+      const withJournal = {
+        ...(runtime as object),
+        navigate: vi.fn(async (route: string) => {
+          // The journal keeps its last 200 entries: a write pushes one out.
+          const journal = JSON.parse(
+            sessionStorage.getItem('craft-ts.guided-resume.writes') ?? '[]',
+          ) as unknown[];
+          sessionStorage.setItem(
+            'craft-ts.guided-resume.writes',
+            JSON.stringify(
+              [...journal, entry(new Date().toISOString(), 'write')].slice(-200),
+            ),
+          );
+          history.replaceState(null, '', route);
+        }),
+        writeJournal: { activate: () => undefined, isActive: () => true },
+      };
+
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, withJournal as never),
+      ).resolves.toMatchObject({
+        status: 'failed',
+        error: expect.stringContaining('1 écriture'),
+      });
+    });
+  });
+
   it('reports a fresh tab only when the dashboard launched it, not when the run marks the session', async () => {
     const recipe = makeRecipe([{ type: 'goto', route: '/paiement' }]);
     const freshTabs: unknown[] = [];
@@ -404,6 +600,28 @@ describe('guided resume recipe runner', () => {
     } finally {
       notice.remove();
       chat.remove();
+    }
+  });
+
+  it('lets the page render before an ensure decides its remedy is needed', async () => {
+    const page = document.createElement('main');
+    document.body.append(page);
+    const signedOut = makeRecipe([
+      {
+        type: 'ensure',
+        condition: { text: 'Se connecter en tant que' },
+        // Would fail: the control does not exist. It must not run.
+        remedy: { type: 'act', action: { id: 'sign-out' } },
+      },
+    ]);
+    const rendered = setTimeout(() => (page.textContent = 'Se connecter en tant que Léo'), 150);
+    try {
+      await expect(
+        runResumeRecipe({ id: RECIPE_ID }, mockRuntime(signedOut, {}).runtime),
+      ).resolves.toMatchObject({ status: 'completed' });
+    } finally {
+      clearTimeout(rendered);
+      page.remove();
     }
   });
 

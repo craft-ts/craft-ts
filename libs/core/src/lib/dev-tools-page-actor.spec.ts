@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCraftPageActions,
   collectCraftPageControls,
+  collectCraftPageNotices,
 } from './dev-tools-page-actor';
 
 function page(html: string): HTMLElement {
@@ -65,5 +66,42 @@ describe('page actor', () => {
 
     expect(visited).toEqual(['/admin?tab=products']);
     expect(result.error).toContain('ambiguous');
+  });
+
+  it('reads the visible notices: alerts, status, live regions, error and notice texts', () => {
+    const root = page(`
+      <div role="alert">  Paiement   refusé  </div>
+      <p role="status">3 articles</p>
+      <span aria-live="assertive">Session expirée</span>
+      <div class="form-error"><span class="error-message">E-mail invalide</span></div>
+      <div class="notice-banner">${'Livraison offerte '.repeat(20)}</div>
+      <div role="alert"></div>
+      <div role="alert" hidden>Caché</div>
+      <div role="status" style="display: none">Masqué</div>
+      <div class="error-summary"><input data-craft-name="email"> Champ requis</div>
+      <div data-craft-sensitive><p role="alert">Code 123456 envoyé</p></div>
+      <div data-craft-guided-resume-chat><p role="status">Agent : je continue</p></div>
+      <div data-craft-guided-resume-handoff role="alert">À vous</div>
+      <div data-craft-resume-checkpoint-notice role="status">Point de reprise</div>
+    `);
+
+    const notices = collectCraftPageNotices(root);
+
+    expect(notices.slice(0, 4)).toEqual([
+      { role: 'alert', text: 'Paiement refusé' },
+      { role: 'status', text: '3 articles' },
+      { role: 'alert', text: 'Session expirée' },
+      { role: 'error', text: 'E-mail invalide' },
+    ]);
+    expect(notices[4]?.role).toBe('notice');
+    expect(notices[4]?.text.length).toBeLessThanOrEqual(200);
+    expect(notices).toHaveLength(5);
+  });
+
+  it('keeps at most ten notices', () => {
+    const root = page(
+      Array.from({ length: 15 }, (_, index) => `<p role="status">Message ${index}</p>`).join(''),
+    );
+    expect(collectCraftPageNotices(root)).toHaveLength(10);
   });
 });

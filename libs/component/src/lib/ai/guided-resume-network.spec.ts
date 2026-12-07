@@ -119,4 +119,38 @@ describe('guided resume network mock transitions', () => {
       ),
     ).rejects.toThrow('Référence périmée');
   });
+
+  it('turns a business-error scenario into its Craft exception and a transport failure into a failure', async () => {
+    const scenario = (scenarioId: string) => ({ operationId: 'ecommerce.checkout', scenarioId, catalogVersion: 'v1' });
+    const resolved = await resolveGuidedResumeScenarioReferences(
+      {
+        mode: 'mocked',
+        mocks: [{
+          call: 'ecommerce.checkout',
+          cases: [
+            { id: 'out-of-stock', kind: 'success', scenario: scenario('checkout-out-of-stock') },
+            { id: 'down', kind: 'success', scenario: scenario('checkout-down') },
+          ],
+        }],
+      },
+      'http://localhost:4204',
+      async (input) =>
+        String(input).includes('checkout-out-of-stock')
+          ? Response.json({
+              catalogVersion: 'v1',
+              category: 'business-error',
+              failure: { tag: 'StoreError', code: 'STORE_ERROR', message: 'Stock insuffisant : Croissant pur beurre.' },
+            })
+          : Response.json({ catalogVersion: 'v1', category: 'transport-failure', failure: { message: 'Service indisponible.' } }),
+    );
+    expect(resolved.mocks[0]?.cases).toEqual([
+      {
+        id: 'out-of-stock',
+        kind: 'exception',
+        tag: 'StoreError',
+        payload: { code: 'STORE_ERROR', message: 'Stock insuffisant : Croissant pur beurre.' },
+      },
+      { id: 'down', kind: 'failure', message: 'Service indisponible.' },
+    ]);
+  });
 });

@@ -16,6 +16,8 @@ type ResumeRequest = Readonly<{
   beforeSequence?: number;
   eventId?: string;
   note?: string;
+  /** What the person wants to observe or check, typed in the dashboard. */
+  intent?: string;
   createdAt: string;
 }>;
 
@@ -140,7 +142,7 @@ export function registerResumeTools(server: McpServer): void {
             events: archive.events.length,
             participants: archive.participants?.length ?? 0,
           },
-          method: RESUME_METHOD,
+          method: resumeMethod(request),
         };
       }),
   );
@@ -408,6 +410,21 @@ export const RESUME_METHOD: readonly string[] = [
   'À l’échec d’une attente essentielle sans remède, la recette s’arrête et nettoie les créations. Réparer depuis l’étape en échec avec recipe.repair ; ne pas rejouer tout le parcours. Les attentes accessoires violées sont consignées comme écarts.',
   'Si resume.request.repair indique une exécution échouée, lire la recette et son journal, réparer à partir de failedStep avec recipe.repair, puis relancer avec le runId fourni.',
 ];
+
+/**
+ * The method for one request: an intention typed in the dashboard comes
+ * first, so the agent starts from it instead of asking again.
+ */
+export function resumeMethod(
+  request: Pick<ResumeRequest, 'intent'>,
+): readonly string[] {
+  const intent = request.intent?.trim();
+  if (!intent) return RESUME_METHOD;
+  return [
+    `Intention de la personne : « ${intent} » ; ne la redemande pas, propose seulement de préciser ce qui manque.`,
+    ...RESUME_METHOD,
+  ];
+}
 
 type ResumeMessage = Readonly<{
   id: number;

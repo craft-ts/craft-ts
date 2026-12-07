@@ -2,7 +2,10 @@ import type { SnapshotReport } from './take-app-snapshot';
 import { type Signal } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 import { behaviorSubject, type Subscribable } from './stream-kernel';
-import { provideCraftDomEventHook } from './dom-event-hook';
+import {
+  provideCraftDomEventHook,
+  type CraftDomEventRepeatedItem,
+} from './dom-event-hook';
 import { destroyCraftOwner } from './lifecycle';
 import {
   provideCraftHttpTrace,
@@ -1117,6 +1120,7 @@ export function provideSendContextSession(
           : undefined,
       );
       const selector = ɵstableReplaySelector(element);
+      const target = domEventTarget(interaction.repeatedItem, element, sensitive);
       const scrollAncestors = ɵreplayScrollAncestors(element);
       const scrollX = window.scrollX;
       const scrollY = window.scrollY;
@@ -1162,6 +1166,7 @@ export function provideSendContextSession(
             ? { href: redactReplayUrl(link.href) }
             : {}),
           ...(value === undefined ? {} : { value }),
+          ...(target === undefined ? {} : { target }),
           ...(event instanceof KeyboardEvent
             ? { key: event.key, code: event.code }
             : {}),
@@ -1412,6 +1417,68 @@ function isUniqueReplaySelector(selector: string): boolean {
     // Ignore malformed selectors from app-provided attributes.
     return false;
   }
+}
+
+/** Longest accessible name a DOM event keeps, ellipsis included. */
+const TARGET_NAME_LIMIT = 60;
+
+type DomEventTarget = {
+  track?: string | number;
+  index?: number;
+  name?: string;
+};
+
+/**
+ * What a person would call the element they acted on: the `forNode` row it
+ * belongs to and its accessible name. A resumed session then says which
+ * product was added, not only that a product was. A form field is named by
+ * its label only, never by its value, and a sensitive field is not named.
+ */
+function domEventTarget(
+  row: CraftDomEventRepeatedItem | undefined,
+  element: Element,
+  sensitive: boolean,
+): DomEventTarget | undefined {
+  const name = sensitive ? undefined : accessibleNameOf(element);
+  if (row === undefined && name === undefined) return undefined;
+  return {
+    ...(row?.track === undefined ? {} : { track: row.track }),
+    ...(row === undefined ? {} : { index: row.index }),
+    ...(name === undefined ? {} : { name }),
+  };
+}
+
+function accessibleNameOf(element: Element): string | undefined {
+  const field =
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement;
+  const labelledBy = element.getAttribute('aria-labelledby');
+  const candidates = [
+    () => element.getAttribute('aria-label'),
+    () =>
+      labelledBy
+        ? labelledBy
+            .split(/\s+/)
+            .map((id) => element.ownerDocument.getElementById(id)?.textContent ?? '')
+            .join(' ')
+        : undefined,
+    // A field's text is its options or nothing: only its labels name it.
+    () =>
+      field
+        ? [...(element.labels ?? [])].map((label) => label.textContent ?? '').join(' ')
+        : element.textContent,
+    () => element.getAttribute('title'),
+    () => (field ? element.getAttribute('placeholder') : undefined),
+  ];
+  for (const candidate of candidates) {
+    const text = candidate()?.replace(/\s+/g, ' ').trim();
+    if (text)
+      return text.length > TARGET_NAME_LIMIT
+        ? `${text.slice(0, TARGET_NAME_LIMIT - 1)}…`
+        : text;
+  }
+  return undefined;
 }
 
 function redactReplayUrl(value: string): string {

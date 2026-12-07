@@ -412,7 +412,11 @@ describe('RegistryBridgeBroker', () => {
 
     await expect(
       broker.request('app/diff', { sessionId: 's', timeoutMs: 2_000 }),
-    ).resolves.toEqual({ differences: [], params: { sessionId: 's' } });
+      // The tab gets the timeout too: a hand-off or a page settle is bounded by it.
+    ).resolves.toEqual({
+      differences: [],
+      params: { sessionId: 's', timeoutMs: 2_000 },
+    });
   });
 
   it('uses the ready tab when another card is still reloading', async () => {

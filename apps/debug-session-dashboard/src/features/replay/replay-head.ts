@@ -18,7 +18,6 @@ import { ReplaySession } from '../../shared/state/replay-session';
 import {
   replayableParticipants,
   replayParticipantIds,
-  ReplayState,
   selectedParticipantId,
 } from '../../shared/state/replay-state';
 import { ui } from '../../shared/ui/dashboard.style';
@@ -27,6 +26,7 @@ import { requestFrameFullscreen } from '../../shared/util/replay-browser';
 import { participantOptionLabel } from '../../shared/util/replay-model';
 export { replaySessionTitle } from './replay-title';
 import { ReplayPageViewModel } from './replay-page-view-model.service';
+import { ResumeRequest } from './resume-request.service';
 import { eventValue, lit } from '../../shared/util/view-helpers';
 
 /**
@@ -197,7 +197,7 @@ export const ReplayHead = craftComponent(
           return yield* (yield* ReplayPageViewModel()).resumeDisabled();
         },
         click: function* () {
-          yield* (yield* ReplayState()).imperative.resumeDialogOpen.set(true);
+          yield* (yield* ResumeRequest()).open();
         },
       },
       [

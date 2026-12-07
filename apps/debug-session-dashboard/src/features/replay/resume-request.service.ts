@@ -1,4 +1,10 @@
-import { craftComputed, craftExpose, craftService } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftExpose,
+  craftMethod,
+  craftService,
+  state,
+} from '@craft-ts/core';
 import { newUuid } from '../../shared/util/replay-browser';
 import { ReplayDebug } from '../../shared/state/replay-debug';
 import {
@@ -17,6 +23,12 @@ import {
 import { i18n } from '../../shared/util/catalog';
 import { parseLocalTarget } from '../../shared/util/replay-model';
 import { recipeName } from '../../shared/util/session-lineage';
+
+/** Where to resume: before an event of one recorded tab, or the end. */
+type ResumePoint = Readonly<{
+  beforeSequence?: number;
+  participantId?: string;
+}>;
 
 function readyCheckpointFor(
   checkpoints: readonly ResumeCheckpointSummary[],
@@ -86,6 +98,20 @@ export const { ResumeRequest } = craftService(
     const replayDebug = yield* ReplayDebug();
     const { resumeDialogOpen, resumeIntent, sidePanelOpen, sideTab } =
       (yield* ReplayState()).imperative;
+    // « Reprendre avant cet événement » in the journal names its point; «
+    // Reprendre ici » takes where the replay is.
+    const pinnedPoint = yield* state(
+      'pinnedPoint',
+      undefined as ResumePoint | undefined,
+      function* ({ set }) {
+        yield* craftMethod('pin', function* (next: ResumePoint | undefined) {
+          yield* set(next);
+        });
+      },
+    );
+    function* resumePoint(): Generator<unknown, ResumePoint, unknown> {
+      return (yield* pinnedPoint()) ?? replayDebug.replayPoint();
+    }
     const archive = yield* SessionArchive();
     const resumeThread = yield* ResumeThread();
     const recipes = archive.recipeCatalog.resumeRecipeList;
@@ -93,14 +119,19 @@ export const { ResumeRequest } = craftService(
     const sending = archive.resumeRequest.resumeRequestSending;
     const failed = archive.resumeRequest.resumeRequestFailed;
 
-    yield* craftComputed('momentText', () => {
+    yield* craftComputed('momentText', function* () {
+      const pinned = yield* pinnedPoint();
+      if (pinned?.beforeSequence !== undefined)
+        return i18n.t('resumeMomentBeforeEvent', {
+          count: pinned.beforeSequence,
+        });
       const point = replayDebug.replayPoint();
       return point.beforeSequence === undefined
         ? i18n.t('copy.copy155')
         : i18n.t('copy.copy156') + point.beforeSequence + i18n.t('copy.copy157');
     });
     yield* craftComputed('existingText', function* () {
-      const before = replayDebug.replayPoint().beforeSequence;
+      const before = (yield* resumePoint()).beforeSequence;
       return existingAtMoment(
         readyCheckpointFor(yield* checkpoints(), targetUrl(), before),
         readyRecipesFor(yield* recipes(), routeSessionId(), targetUrl(), before),
@@ -116,14 +147,25 @@ export const { ResumeRequest } = craftService(
         !routeSessionId()
       );
     });
+    /** « Reprendre ici »: where the replay is. */
+    yield* craftExpose('open', function* () {
+      yield* pinnedPoint.pin(undefined);
+      yield* resumeDialogOpen.set(true);
+    });
+    /** « Reprendre avant cet événement »: just before one recorded event. */
+    yield* craftExpose('openBefore', function* (point: ResumePoint) {
+      yield* pinnedPoint.pin(point);
+      yield* resumeDialogOpen.set(true);
+    });
     yield* craftExpose('close', function* () {
       yield* resumeDialogOpen.set(false);
+      yield* pinnedPoint.pin(undefined);
     });
     yield* craftExpose('submit', function* () {
       const sessionId = routeSessionId();
       const intent = (yield* resumeIntent()).trim();
       if (sessionId === undefined || !intent) return;
-      const point = replayDebug.replayPoint();
+      const point = yield* resumePoint();
       const requestId = newUuid();
       const appTab = replayDebug.launchGuidedResumeTab(
         point.beforeSequence,
@@ -146,6 +188,7 @@ export const { ResumeRequest } = craftService(
         prompt,
         appTab.url,
         appTab.opened,
+        intent,
       );
       if (!sent) {
         appTab.tab?.close();
@@ -154,6 +197,7 @@ export const { ResumeRequest } = craftService(
       resumeThread.watchRequest(requestId);
       yield* resumeIntent.set('');
       yield* resumeDialogOpen.set(false);
+      yield* pinnedPoint.pin(undefined);
       yield* sideTab.set('resumes');
       yield* sidePanelOpen.set(true);
     });

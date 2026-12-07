@@ -29,11 +29,16 @@ import {
   eventSeverity,
 } from '../../../shared/util/replay-model';
 import { lit } from '../../../shared/util/view-helpers';
+import { ReplayPageViewModel } from '../replay-page-view-model.service';
+import { ResumeRequest } from '../resume-request.service';
 import { ReplayOrchestration } from './replay-orchestration';
 import { ReplaySidePanelViewModel } from './replay-side-panel-view-model.service';
 
 /** The journal: the errors of the recording, or every event, a page at a time. */
 export const ReplayJournal = craftComponent('ReplayJournal', {}, function* () {
+  // DocSwitch calls `toggle` as a plain function: a generator handler would
+  // never run, and « Tout afficher » would stay off.
+  const replaySession = yield* ReplaySession();
   const filter = div({ class: ui.pager }, [
     p(function* () {
       return yield* (yield* ReplaySidePanelViewModel()).journalSummaryText();
@@ -45,9 +50,8 @@ export const ReplayJournal = craftComponent('ReplayJournal', {}, function* () {
         return showAllEvents();
       },
       disabled: lit(false),
-      toggle: function* (next: boolean | Event) {
-        if (typeof next === 'boolean')
-          (yield* ReplaySession()).setShowAllEvents(next);
+      toggle: (next: boolean | Event) => {
+        if (typeof next === 'boolean') replaySession.setShowAllEvents(next);
       },
     }),
   ]);
@@ -76,6 +80,33 @@ export const ReplayJournal = craftComponent('ReplayJournal', {}, function* () {
             },
           },
           DocIcon({ name: lit('external'), size: lit('sm') }),
+        );
+        const resumeTipId = function* () {
+          return `journal-resume-tip-${(yield* event()).id}`;
+        };
+        // The same dialog as « Reprendre ici », at this event rather than
+        // where the replay is.
+        const resumeButton = button(
+          'resumeFromEvent',
+          {
+            type: 'button',
+            class: [iconButtonUi.root, ui.eventAction],
+            'data-lab': 'resume-from-event',
+            'aria-label': i18n.t('resumeBeforeEvent'),
+            'aria-describedby': resumeTipId,
+            'aria-haspopup': 'dialog',
+            disabled: function* () {
+              return yield* (yield* ReplayPageViewModel()).resumeDisabled();
+            },
+            click: function* () {
+              const item = yield* event();
+              yield* (yield* ResumeRequest()).openBefore({
+                beforeSequence: item.sequence,
+                participantId: item.participantId,
+              });
+            },
+          },
+          DocIcon({ name: lit('sparkle'), size: lit('sm') }),
         );
 
         return li(
@@ -108,12 +139,22 @@ export const ReplayJournal = craftComponent('ReplayJournal', {}, function* () {
                 }),
               ]),
             ]),
-            DocTooltip({
-              tip: lit('Ouvre l’application à l’état d’avant cet événement.'),
-              tipId,
-              placement: lit('left'),
-              body: content(() => debugButton),
-            }),
+            div({ class: ui.eventActions }, [
+              DocTooltip({
+                tip: lit('Ouvre l’application à l’état d’avant cet événement.'),
+                tipId,
+                placement: lit('left'),
+                body: content(() => debugButton),
+              }),
+              DocTooltip({
+                tip: lit(
+                  'Demande à un agent IA de rouvrir l’application juste avant cet événement.',
+                ),
+                tipId: resumeTipId,
+                placement: lit('left'),
+                body: content(() => resumeButton),
+              }),
+            ]),
           ],
         );
       }),

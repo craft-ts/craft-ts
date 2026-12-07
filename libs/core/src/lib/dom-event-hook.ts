@@ -17,6 +17,18 @@ export interface CraftDomEvent {
   readonly componentName?: string;
   /** A stable descriptive key for the interaction location. */
   readonly interactionName: string;
+  /**
+   * The nearest `forNode` row the element was rendered in, also across the
+   * components of that row: its track key (when a string or a number) and its
+   * position at the time of the event. Absent outside a repeated row.
+   */
+  readonly repeatedItem?: CraftDomEventRepeatedItem;
+}
+
+/** Which row of a `forNode` list an interaction happened in. */
+export interface CraftDomEventRepeatedItem {
+  readonly track?: string | number;
+  readonly index: number;
 }
 
 /**

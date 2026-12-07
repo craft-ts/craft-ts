@@ -5,6 +5,10 @@ import {
   type EffectRef,
   type ɵInjector as Injector,
   craftUse,
+  ɵanswerCraftRegistryRequest,
+  ɵcraftMcpBridgeMethod,
+  ɵisCraftRegistryBridgeMethod,
+  type CraftRegistryBridgeMethod,
 } from '@craft-ts/core';
 import { craftEffect } from '@craft-ts/core';
 import {
@@ -13,7 +17,6 @@ import {
   type FunctionRegistryEntry,
   type FunctionRegistryLog,
 } from './function-registry';
-import type { PrimitiveResourceRuntimeKind } from '@craft-ts/core';
 import {
   applyPageActions,
   captureDomStyles,
@@ -63,18 +66,13 @@ export const { FunctionRegistryClientId, provideFunctionRegistryClientId } =
     abstract<string>(),
   );
 
-export type RegistryMethod =
-  | 'registry/list'
-  | 'registry/get'
-  | 'registry/call'
-  | 'registry/resource/get'
-  | 'registry/resource/set'
-  | 'registry/resource/update'
-  | 'registry/resource/patch'
-  | 'registry/override'
-  | 'registry/restore'
-  | 'registry/logs'
-  | 'page';
+/**
+ * `registry/*` is answered by the core registry handler (the one
+ * `provideCraftDevTools` installs) on this app's own registry; `page` by the
+ * demo page actor; any other method by what a library registered on the core
+ * bridge (`ɵregisterCraftMcpBridgeMethod`).
+ */
+export type RegistryMethod = CraftRegistryBridgeMethod | 'page' | `app/${string}`;
 
 export type RegistryBridgeRequest = Readonly<{
   type: 'request';
@@ -376,98 +374,15 @@ export function handleFunctionRegistryRequest(
       navigate,
     );
   }
-  return Promise.resolve().then(() =>
-    handleFunctionRegistryRequestSync(request, registry),
-  );
-}
-
-function handleFunctionRegistryRequestSync(
-  request: RegistryBridgeRequest,
-  registry: FunctionRegistry,
-): unknown {
-  const params = request.params ?? {};
-  switch (request.method) {
-    case 'registry/list':
-      return registry.entries();
-    case 'registry/get': {
-      const key = requiredString(params, 'key');
-      const entry = registry.get(key);
-      if (entry === undefined) {
-        throw new Error(`Registry entry "${key}" is not available`);
-      }
-      return entry;
-    }
-    case 'registry/call': {
-      const key = requiredString(params, 'key');
-      const args = params['args'];
-      if (args !== undefined && !Array.isArray(args)) {
-        throw new Error('registry/call params.args must be an array');
-      }
-      return registry.invoke(key, args);
-    }
-    case 'registry/resource/get': {
-      const key = requiredString(params, 'key');
-      const id = optionalString(params, 'id');
-      const kind = optionalResourceKind(params, 'kind');
-      return registry.resourceGet(key, id, kind);
-    }
-    case 'registry/resource/set': {
-      const key = requiredString(params, 'key');
-      const id = optionalString(params, 'id');
-      const kind = optionalResourceKind(params, 'kind');
-      if (!Object.prototype.hasOwnProperty.call(params, 'value')) {
-        throw new Error('registry/resource/set params.value is required');
-      }
-      return registry.resourceSet(key, params['value'], id, kind);
-    }
-    case 'registry/resource/update': {
-      const key = requiredString(params, 'key');
-      const id = optionalString(params, 'id');
-      const kind = optionalResourceKind(params, 'kind');
-      const source = requiredString(params, 'source');
-      if (source.length > 20_000) {
-        throw new Error(
-          'registry/resource/update params.source exceeds 20000 characters',
-        );
-      }
-      return registry.resourceUpdate(key, source, id, kind);
-    }
-    case 'registry/resource/patch': {
-      const key = requiredString(params, 'key');
-      const id = optionalString(params, 'id');
-      const kind = optionalResourceKind(params, 'kind');
-      const source = requiredString(params, 'source');
-      if (source.length > 20_000) {
-        throw new Error(
-          'registry/resource/patch params.source exceeds 20000 characters',
-        );
-      }
-      return registry.resourcePatch(key, source, id, kind);
-    }
-    case 'registry/override': {
-      const key = requiredString(params, 'key');
-      const source = requiredString(params, 'source');
-      if (source.length > 20_000) {
-        throw new Error(
-          'registry/override params.source exceeds 20000 characters',
-        );
-      }
-      return registry.override(key, source);
-    }
-    case 'registry/restore':
-      return registry.restore(requiredString(params, 'key'));
-    case 'registry/logs': {
-      const sinceId = params['sinceId'];
-      if (sinceId !== undefined && typeof sinceId !== 'number') {
-        throw new Error('registry/logs params.sinceId must be a number');
-      }
-      return registry
-        .logs()
-        .filter((entry) => sinceId === undefined || entry.id > sinceId);
-    }
-    case 'page':
-      throw new Error('page must be handled asynchronously');
-  }
+  return Promise.resolve().then(() => {
+    const params = request.params ?? {};
+    if (ɵisCraftRegistryBridgeMethod(request.method))
+      return ɵanswerCraftRegistryRequest(registry, request.method, params);
+    const registered = ɵcraftMcpBridgeMethod(request.method);
+    if (registered === undefined)
+      throw new Error(`This app does not answer ${request.method}.`);
+    return registered(params);
+  });
 }
 
 async function handlePageRequest(
@@ -708,64 +623,10 @@ function parseRequest(rawMessage: unknown): RegistryBridgeRequest {
 
 function isRegistryMethod(value: unknown): value is RegistryMethod {
   return (
-    value === 'registry/list' ||
-    value === 'registry/get' ||
-    value === 'registry/call' ||
-    value === 'registry/resource/get' ||
-    value === 'registry/resource/set' ||
-    value === 'registry/resource/update' ||
-    value === 'registry/resource/patch' ||
-    value === 'registry/override' ||
-    value === 'registry/restore' ||
-    value === 'registry/logs' ||
-    value === 'page'
+    ɵisCraftRegistryBridgeMethod(value) ||
+    value === 'page' ||
+    (typeof value === 'string' && value.startsWith('app/'))
   );
-}
-
-function requiredString(
-  params: Readonly<Record<string, unknown>>,
-  name: string,
-): string {
-  const value = params[name];
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`params.${name} must be a non-empty string`);
-  }
-  return value;
-}
-
-function optionalString(
-  params: Readonly<Record<string, unknown>>,
-  name: string,
-): string | undefined {
-  const value = params[name];
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`params.${name} must be a non-empty string when provided`);
-  }
-  return value;
-}
-
-function optionalResourceKind(
-  params: Readonly<Record<string, unknown>>,
-  name: string,
-): PrimitiveResourceRuntimeKind | undefined {
-  const value = params[name];
-  if (value === undefined) {
-    return undefined;
-  }
-  if (
-    value !== 'query' &&
-    value !== 'asyncProcess' &&
-    value !== 'mutation' &&
-    value !== 'queryParams'
-  ) {
-    throw new Error(
-      `params.${name} must be query, asyncProcess, mutation or queryParams when provided`,
-    );
-  }
-  return value;
 }
 
 function sendJson(

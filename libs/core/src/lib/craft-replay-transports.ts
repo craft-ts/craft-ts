@@ -294,7 +294,7 @@ export function connectCraftReplayTransportCapture(
     const Wrapped = new Proxy(Native, {
       construct(target, args, newTarget) {
         const url = String(args[0] ?? '');
-        if (isCraftReplaying())
+        if (isCraftReplaying() || isCraftDevToolingSocket(url, args[1]))
           return Reflect.construct(target, args, newTarget);
         const adapter = findMatching(sockets, url);
         if (!adapter)
@@ -681,6 +681,65 @@ function installCoverageCapture(
       if (target[key] === Wrapped) target[key] = Native;
     });
   }
+}
+
+/** Sockets a dev tool marked as its own, by origin and path. */
+const devToolingSockets = new Map<string, number>();
+/** The MCP bridge of `provideCraftDevTools`, when no other URL is given. */
+const DEFAULT_MCP_BRIDGE_PORT = '3333';
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const DEV_SERVER_PROTOCOLS = new Set(['vite-hmr', 'vite-ping']);
+
+function socketKey(url: URL): string {
+  return `${url.protocol}//${url.host}${url.pathname}`;
+}
+
+/**
+ * @internal A dev tool (the MCP bridge on another port, a log server
+ * elsewhere) declares the socket it opens, so the capture and the replay leave
+ * it out: it is not the application's network. Returns the undo.
+ */
+export function ɵmarkCraftDevToolingSocket(rawUrl: string): () => void {
+  let key: string;
+  try {
+    key = socketKey(new URL(rawUrl));
+  } catch {
+    return () => undefined;
+  }
+  devToolingSockets.set(key, (devToolingSockets.get(key) ?? 0) + 1);
+  return () => {
+    const count = devToolingSockets.get(key) ?? 0;
+    if (count <= 1) devToolingSockets.delete(key);
+    else devToolingSockets.set(key, count - 1);
+  };
+}
+
+/**
+ * Whether a socket belongs to the development tooling rather than to the
+ * application: Vite's HMR, the dev tools' MCP bridge, the log server's
+ * sessions socket, or a socket a tool marked. Like the fetch capture leaves
+ * `/@vite/` requests out, these are never reported as unadapted network.
+ */
+export function isCraftDevToolingSocket(
+  rawUrl: string,
+  protocols?: unknown,
+): boolean {
+  const requested = Array.isArray(protocols) ? protocols : [protocols];
+  if (requested.some((protocol) => DEV_SERVER_PROTOCOLS.has(String(protocol))))
+    return true;
+  let url: URL;
+  try {
+    url = new URL(rawUrl, globalThis.location?.href);
+  } catch {
+    return false;
+  }
+  if (devToolingSockets.has(socketKey(url))) return true;
+  if (url.pathname === '/sessions/ws') return true;
+  return (
+    LOOPBACK_HOSTS.has(url.hostname) &&
+    url.port === DEFAULT_MCP_BRIDGE_PORT &&
+    url.pathname === '/'
+  );
 }
 
 function captureCoverageFailure(
@@ -1082,10 +1141,10 @@ export function installCraftReplayTransports(
     onerror: ((event: Event) => unknown) | null = null;
     onclose: ((event: CloseEvent) => unknown) | null = null;
     private endpoint: ReplayTransportInstance;
-    constructor(url: string) {
+    constructor(url: string, devTooling = false) {
       super();
       this.url = url;
-      this.endpoint = findNext('websocket', url);
+      this.endpoint = findNext('websocket', url, devTooling);
       activeInstances.set(this.endpoint.id, this);
       advanceTo(elapsedMs);
     }
@@ -1188,6 +1247,8 @@ export function installCraftReplayTransports(
   function findNext(
     kind: 'websocket' | 'worker',
     url: string,
+    /** A dev tool's socket: blocked like the others, but no difference. */
+    devTooling = false,
   ): ReplayTransportInstance {
     const adapter = definitions.find(
       (entry) => entry.kind === kind && safeMatch(entry, url),
@@ -1210,6 +1271,7 @@ export function installCraftReplayTransports(
         createdAt: elapsedMs,
         blocked: true,
       };
+      if (devTooling) return synthetic;
       onDivergence({
         transportId: synthetic.adapterId,
         instanceId: synthetic.id,
@@ -1226,7 +1288,10 @@ export function installCraftReplayTransports(
   const WrappedWebSocket = new Proxy(
     (nativeWebSocket ?? class {}) as new (...args: never[]) => unknown,
     {
-      construct: (_target, args) => new ReplayWebSocket(String(args[0] ?? '')),
+      construct: (_target, args) => {
+        const url = String(args[0] ?? '');
+        return new ReplayWebSocket(url, isCraftDevToolingSocket(url, args[1]));
+      },
     },
   );
   const WrappedWorker = new Proxy(

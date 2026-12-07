@@ -13,8 +13,10 @@ import {
   connectCraftReplayTransportCapture,
   injectCraftReplayTransports,
   installCraftReplayTransports,
+  isCraftDevToolingSocket,
   isCraftReplayTransportEvent,
   provideCraftReplayTransports,
+  ɵmarkCraftDevToolingSocket,
 } from './craft-replay-transports';
 
 const originalWebSocket = globalThis.WebSocket;
@@ -418,6 +420,60 @@ describe('network coverage and replay guards', () => {
     ]);
     expect(JSON.stringify(coverage)).not.toContain('example.test');
     expect(JSON.stringify(coverage)).not.toContain('hidden');
+  });
+
+  it('leaves the sockets of the dev tools out of the network coverage', () => {
+    const session = createSendContextSession();
+    const g = globalThis as unknown as Record<string, unknown>;
+    const opened: string[] = [];
+    class FakeSocket extends EventTarget {
+      constructor(url: string) {
+        super();
+        opened.push(url);
+      }
+      send(): void {}
+      close(): void {}
+    }
+    g['WebSocket'] = FakeSocket;
+    const unmark = ɵmarkCraftDevToolingSocket('ws://127.0.0.1:4444/bridge');
+    const restore = connectCraftReplayTransportCapture(session, []);
+    try {
+      // The MCP bridge of the dev tools, on its default and on a marked port.
+      new WebSocket('ws://127.0.0.1:3333');
+      new WebSocket('ws://localhost:3333/');
+      new WebSocket('ws://127.0.0.1:4444/bridge');
+      // The log server's sessions socket, and Vite's HMR.
+      new WebSocket('ws://127.0.0.1:4319/sessions/ws?id=abc');
+      new WebSocket('ws://localhost:4204/?token=x', 'vite-hmr');
+      new WebSocket('ws://localhost:4204/?token=x', ['vite-ping']);
+      // The application's own socket still counts.
+      new WebSocket('ws://example.test/live');
+    } finally {
+      restore();
+      unmark();
+    }
+    expect(opened).toHaveLength(7);
+    const coverage = session.events.filter((event) =>
+      event.name?.startsWith('network-coverage:'),
+    );
+    expect(coverage).toHaveLength(1);
+    expect(isCraftDevToolingSocket('ws://127.0.0.1:4444/bridge')).toBe(false);
+  });
+
+  it('blocks a dev-tool socket during replay without reporting a difference', () => {
+    const differences: unknown[] = [];
+    const replay = installCraftReplayTransports([], [], (difference) =>
+      differences.push(difference),
+    );
+    try {
+      new WebSocket('ws://127.0.0.1:3333');
+      new WebSocket('ws://127.0.0.1:4319/sessions/ws?id=abc');
+      expect(differences).toEqual([]);
+      new WebSocket('ws://example.test/live');
+      expect(differences).toHaveLength(1);
+    } finally {
+      replay.restore();
+    }
   });
 
   it('records a content-free coverage error for direct fetch calls', async () => {

@@ -137,12 +137,70 @@ describe('reference provenance', () => {
         component: 'EcommerceCataloguePageWithLongName',
         id: 'flat-white',
         productId: 'croissant-pur-beurre-aop',
+        orderId: 'order-1796665190123-k3x9a',
       },
       'salt',
       'response.body',
       'in',
     );
-    expect(refs.map(({ path }) => path)).toEqual(['response.body.productId']);
+    expect(refs.map(({ path }) => path)).toEqual(['response.body.orderId']);
+  });
+
+  it('keeps the readable catalog ids a request sends, like the formula group pause-pastry', () => {
+    // The checkout of session c2defd99: the client chose these ids from the
+    // catalog, so they are plain in the method arguments and must stay plain
+    // here; the cart id and the token are server-made and become references.
+    const body = JSON.stringify({
+      id: 'ecommerce.checkout',
+      input: {
+        token: '1f7c6a2e-9b1d-4c3e-8f5a-2d4b6c8e0a1f',
+        cartId: '68a65885-f14b-4162-a5d8-3144ec73cd33',
+        lines: [
+          {
+            productId: 'pause-cafe',
+            quantity: 1,
+            selections: [
+              { groupId: 'pause-pastry', productIds: ['cookie', 'chocolatine'] },
+              { groupId: 'pause-drink', productIds: ['iced-tea'] },
+            ],
+          },
+        ],
+        scenarioId: 'checkout-business-rejection',
+        categoryKey: 'viennoiseries_du_jour',
+        typeId: 'FormulaSelectionGroup',
+      },
+    });
+    const redacted = redactDebugSessionReferences(body, 'salt', 'request.body', 'out');
+
+    expect(redacted.refs.map(({ path }) => path)).toEqual([
+      'request.body.input.token',
+      'request.body.input.cartId',
+    ]);
+    const decoded = JSON.parse(redacted.value as string) as {
+      input: { lines: { selections: { groupId: string }[] }[] };
+    };
+    expect(decoded.input.lines[0]?.selections.map(({ groupId }) => groupId)).toEqual([
+      'pause-pastry',
+      'pause-drink',
+    ]);
+  });
+
+  it('still references opaque ids and secrets in identifier fields', () => {
+    const { refs } = redactDebugSessionReferences(
+      {
+        cartId: 'cart_7f1ab93cd5e2',
+        sessionKey: 'k8Jq2mZp4Xr7Lw9s',
+        password: 'pause-pastry',
+      },
+      'salt',
+      'request.body',
+      'out',
+    );
+    expect(refs.map(({ path }) => path)).toEqual([
+      'request.body.cartId',
+      'request.body.sessionKey',
+      'request.body.password',
+    ]);
   });
 });
 

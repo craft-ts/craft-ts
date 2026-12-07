@@ -149,6 +149,21 @@ describe('resume tools', () => {
     });
   });
 
+  it('returns the intention typed in the dashboard and says not to ask it again', async () => {
+    request = { ...request, intent: 'vérifier le total du panier' };
+    const result = await call('resume.request');
+    expect(result).toMatchObject({
+      request: { intent: 'vérifier le total du panier' },
+    });
+    const method = result['method'] as string[];
+    expect(method[0]).toBe(
+      'Intention de la personne : « vérifier le total du panier » ; ne la redemande pas, propose seulement de préciser ce qui manque.',
+    );
+    expect(method.slice(1)).toEqual(
+      (await call('resume.request', { requestId: REQUEST }))['method'],
+    );
+  });
+
   it('reads an exact request even after a newer request was published', async () => {
     request = {
       id: OTHER_REQUEST,

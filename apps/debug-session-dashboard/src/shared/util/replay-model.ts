@@ -175,6 +175,22 @@ export function parseLocalTarget(value: string): LocalTarget {
 }
 
 /**
+ * A WebSocket the recorder had no adapter for. Recordings made before the
+ * capture left the dev tools' sockets out (MCP bridge, log server, Vite HMR)
+ * hold one per reconnection: coverage, never an error of the application. It
+ * stays in the full journal.
+ */
+function isUnadaptedSocketNotice(event: SendContextEvent): boolean {
+  return (
+    event.kind === 'transport' &&
+    event.phase === 'failed' &&
+    event.name === 'network-coverage:websocket' &&
+    isRecord(event.payload) &&
+    event.payload['reason'] === 'no-matching-adapter'
+  );
+}
+
+/**
  * What deserves a look in a recording: a request, a navigation or a primitive
  * that failed. The slow tasks the browser reported are marked in the full
  * journal; everything else (clicks, scrolls, heartbeats) is the recording
@@ -183,6 +199,7 @@ export function parseLocalTarget(value: string): LocalTarget {
 export function eventSeverity(
   event: SendContextEvent,
 ): 'error' | 'slow' | undefined {
+  if (isUnadaptedSocketNotice(event)) return undefined;
   if (event.phase === 'failed') return 'error';
   if (
     event.kind === 'performance' &&

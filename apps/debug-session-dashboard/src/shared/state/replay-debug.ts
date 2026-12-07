@@ -192,23 +192,27 @@ export const { ReplayDebug } = craftService(
     }
 
     /** Starts a saved recipe in a clean application tab. The app runner reads the
-     * recipe id from its URL and reports each execution to the local archive. */
-    function launchResumeRecipeTab(recipeId: string, origin: string): boolean {
+     * recipe id from its URL and reports each execution to the local archive.
+     * Returns what happened, for the recipe page to tell: the replay status
+     * belongs to the replay. */
+    function launchResumeRecipeTab(
+      recipeId: string,
+      origin: string,
+    ): Readonly<{ opened: boolean; message: string }> {
       const target = parseLocalTarget(origin);
       if (!target.ok) {
         setStatus(target.error);
-        return false;
+        return { opened: false, message: target.error };
       }
       const url = new URL('/', target.url.origin);
       url.searchParams.set('craft-resume-recipe', recipeId);
       url.searchParams.set('craft-resume-recipe-launch', newUuid());
       const tab = openLinkedTab(url.href);
-      setStatus(
-        tab
-          ? 'Prévalidation ouverte dans un nouvel onglet. Le statut de la recette suivra les attentes et le point d’observation.'
-          : 'Le navigateur a bloqué l’ouverture de la recette. Autorise les fenêtres surgissantes pour ce dashboard.',
-      );
-      return tab !== null;
+      const message = tab
+        ? 'Prévalidation ouverte dans un nouvel onglet. Le statut de la recette suivra les attentes et le point d’observation.'
+        : 'Le navigateur a bloqué l’ouverture de la recette. Autorise les fenêtres surgissantes pour ce dashboard.';
+      setStatus(message);
+      return { opened: tab !== null, message };
     }
 
     /**

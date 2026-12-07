@@ -126,6 +126,7 @@ export * from './lib/craft-service';
 export * from './lib/craft-service-override';
 export * from './lib/dev-tools';
 export * from './lib/dev-tools-bridge-methods';
+export * from './lib/dev-tools-function-registry';
 export * from './lib/dev-tools-page-actor';
 export {
   CraftCircularDependencyError,

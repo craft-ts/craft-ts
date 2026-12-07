@@ -8,7 +8,12 @@ import {
 import type { ConsoleServiceApi } from './browser-boundaries';
 import { ɵprovidePageBehaviorMutant } from './behavior-mutant';
 import { ɵanswerCraftBridgeRequest } from './dev-tools-bridge-methods';
+import {
+  ɵcreateCraftFunctionRegistry,
+  type CraftFunctionRegistry,
+} from './dev-tools-function-registry';
 import { collectCraftPageControls } from './dev-tools-page-actor';
+import { ɵprovideCraftFunctionRegistry } from './dev-tools-registry';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { ɵcraftRandomUUID } from './craft-random-runtime';
 import {
@@ -46,16 +51,28 @@ const { CraftLogServerUrl, provideCraftLogServerUrl } = craftService(
   abstract<string>(),
 );
 
-/** Install the standard development logs and browser MCP surface. */
+/**
+ * Install the standard development logs and browser MCP surface: the `page`
+ * actor and the function registry (`registry/*`: list, call, read and write
+ * primitive values, override methods).
+ */
 export function provideCraftDevTools(
   options: CraftDevToolsOptions = {},
 ): readonly Provider[] {
+  const registry = ɵcreateCraftFunctionRegistry();
   return [
     provideCraftLogServerUrl(
       () => options.logServerUrl ?? DEFAULT_LOG_SERVER_URL,
     ),
     provideCraftLogForwarding(),
-    provideCraftMcpPageBridge(options.mcpBridgeUrl ?? DEFAULT_MCP_BRIDGE_URL),
+    provideCraftMcpPageBridge(
+      options.mcpBridgeUrl ?? DEFAULT_MCP_BRIDGE_URL,
+      registry,
+    ),
+    ...ɵprovideCraftFunctionRegistry(
+      registry,
+      () => isBrowser() && !isReplayLaunch(),
+    ),
     // Inert unless an end-to-end mutant run asked this page for one.
     ...ɵprovidePageBehaviorMutant(),
   ];
@@ -146,7 +163,10 @@ function isReplayLaunch(): boolean {
   return new URLSearchParams(globalThis.location.search).get(REPLAY_LAUNCH_QUERY_PARAM) === '1';
 }
 
-function provideCraftMcpPageBridge(url: string): Provider {
+function provideCraftMcpPageBridge(
+  url: string,
+  registry: CraftFunctionRegistry,
+): Provider {
   return provideAppInitializer(() => {
     if (!isBrowser() || typeof globalThis.WebSocket === 'undefined') return;
     // A replayed page is not a page an agent drives, and its socket would be
@@ -158,19 +178,26 @@ function provideCraftMcpPageBridge(url: string): Provider {
       if (router) await router.navigateByUrl(path);
       else globalThis.location.assign(path);
     };
-    destroyRef.onDestroy(startMcpPageBridge(url, getClientId(), navigate));
+    destroyRef.onDestroy(
+      startMcpPageBridge(url, getClientId(), navigate, registry),
+    );
   });
 }
+
+/** How long registry changes are batched before one snapshot is sent. */
+const SNAPSHOT_DELAY_MS = 250;
 
 function startMcpPageBridge(
   url: string,
   initialClientId: string,
   navigate: (path: string) => Promise<void>,
+  registry: CraftFunctionRegistry,
 ): () => void {
   let socket: WebSocket | undefined;
   let clientId = initialClientId;
   let stopped = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
   const pageInfo = () => ({
     pageUrl: globalThis.location.href,
     pageTitle: globalThis.document.title,
@@ -189,9 +216,18 @@ function startMcpPageBridge(
     const info = pageInfo();
     socket.send(JSON.stringify({
       type: 'registry/snapshot', clientId, pageUrl: info.pageUrl,
-      pageTitle: info.pageTitle, entries: [], logs: [],
+      pageTitle: info.pageTitle, entries: registry.entries(), logs: registry.logs(),
     }));
   };
+  // Every call logs: the broker only shows counts, so changes are batched.
+  const scheduleSnapshot = () => {
+    if (snapshotTimer !== undefined) return;
+    snapshotTimer = globalThis.setTimeout(() => {
+      snapshotTimer = undefined;
+      snapshot();
+    }, SNAPSHOT_DELAY_MS);
+  };
+  const stopSnapshots = registry.subscribe(scheduleSnapshot);
   const onMessage = (event: MessageEvent): void => {
     let message: unknown;
     try { message = JSON.parse(String(event.data)); } catch { return; }
@@ -259,6 +295,8 @@ function startMcpPageBridge(
   return () => {
     stopped = true;
     if (reconnectTimer !== undefined) globalThis.clearTimeout(reconnectTimer);
+    if (snapshotTimer !== undefined) globalThis.clearTimeout(snapshotTimer);
+    stopSnapshots();
     observer.disconnect();
     globalThis.document.removeEventListener('input', publish, true);
     globalThis.document.removeEventListener('change', publish, true);

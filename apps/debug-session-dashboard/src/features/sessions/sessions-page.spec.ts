@@ -48,8 +48,14 @@ it('opens an archived session from the list, then asks an agent to resume there'
   const sessionId = inject('archivedSessionId');
   await vi.waitFor(async () => {
     const response = await fetch(`${inject('archiveUrl')}/sessions/resume-requests`);
-    const body = (await response.json()) as { requests: { sessionId: string }[] };
-    expect(body.requests.map((request) => request.sessionId)).toContain(sessionId);
+    const body = (await response.json()) as {
+      requests: { sessionId: string; intent?: string }[];
+    };
+    // The intention goes with the request: the agent reads it with
+    // resume.request instead of asking again.
+    expect(
+      body.requests.find((request) => request.sessionId === sessionId),
+    ).toMatchObject({ intent: 'Voir le panier avant la commande' });
   });
   // The thread beside the replay now follows that very request: its polling
   // reads it once the archive has stored it.

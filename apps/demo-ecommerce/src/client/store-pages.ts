@@ -572,7 +572,7 @@ const CheckoutPage = craftComponent('EcommerceCheckoutPage', { providers: [provi
               const lines = yield* cart.cartLines();
               if (lines.length) yield* placeOrderProcess.call(lines);
             } }, checkout.confirmLabel),
-            ifNode(placeOrderProcess.hasException, () => p({ class: 'notice error' }, checkout.failureLabel)),
+            ifNode(placeOrderProcess.hasException, () => p({ class: 'notice error', role: 'alert' }, checkout.failureLabel)),
             a('cancel-checkout', { class: 'text-link center' }, '← Retour au panier').pipe(CraftRouterLink({ to: 'panier' })),
           ]),
         ]),

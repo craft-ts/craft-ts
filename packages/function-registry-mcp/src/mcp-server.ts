@@ -6,7 +6,38 @@ import { diagnoseGuidedResume } from './resume-doctor.js';
 import type { SharedRegistryBridge } from './shared-bridge.js';
 
 type RegistryRequester = Pick<RegistryBridgeBroker, 'request'>;
-type PrimitiveValueKind = 'query' | 'asyncProcess' | 'mutation' | 'queryParams';
+
+/*
+ * Tool schemas cost tokens in every agent session. These validate like their
+ * zod counterparts but leave out of the JSON schema what zod adds for them:
+ * the 200-character UUID pattern and the safe-integer bounds of int().
+ */
+const uuid = () =>
+  z
+    .string()
+    .refine((value) => z.uuid().safeParse(value).success, 'Invalid UUID')
+    .meta({ format: 'uuid' });
+const nonNegativeInt = () =>
+  z.number().int().nonnegative().meta({ maximum: undefined });
+const positiveInt = () => z.number().int().positive().meta({ maximum: undefined });
+const anyInt = () =>
+  z.number().int().meta({ minimum: undefined, maximum: undefined });
+
+/** A page action: goto a route, or fill / press / click (neither) a control. */
+const pageAction = z.union([
+  z.object({ goto: z.string().min(1) }),
+  z.object({
+    id: z.string().min(1),
+    fill: z.unknown().optional(),
+    press: z.string().optional(),
+    match: z
+      .object({
+        index: nonNegativeInt().optional(),
+        track: z.string().min(1).optional(),
+      })
+      .optional(),
+  }),
+]);
 
 export type RegistryMcpServerOptions = Readonly<{
   /** Where resume points are kept; `LOG_SERVER_URL` or the local log server. */
@@ -30,32 +61,13 @@ export function createRegistryMcpServer(
     bridge,
     'page',
     'page',
-    'Read named controls on the connected browser tab, or batch deterministic goto / fill / click / press actions in one act array and return the resulting page state once. Inspect between calls only when the next action depends on a new result. Omit clientId when exactly one tab is ready. Default detail is controls; pass detail "dom-styles" only to debug layout/CSS.',
+    'Read named controls and visible notices (alerts, status, errors) of the connected tab, or batch goto / fill / click / press actions in one act array; the answer is the page once navigation has settled. Omit clientId when exactly one tab is ready. detail "dom-styles" only to debug layout/CSS.',
     {
       clientId: z.string().min(1).optional(),
-      act: z
-        .array(
-          z.union([
-            z.object({
-              goto: z.string().min(1),
-            }),
-            z.object({
-              id: z.string().min(1),
-              fill: z.unknown().optional(),
-              press: z.string().optional(),
-              match: z
-                .object({
-                  index: z.number().int().nonnegative().optional(),
-                  track: z.string().min(1).optional(),
-                })
-                .optional(),
-            }),
-          ]),
-        )
-        .optional(),
+      act: z.array(pageAction).optional(),
       detail: z.enum(['controls', 'dom-styles']).optional(),
       styles: z.array(z.string()).optional(),
-      timeoutMs: z.number().int().nonnegative().optional(),
+      timeoutMs: nonNegativeInt().optional(),
     },
     true,
   );
@@ -71,7 +83,7 @@ export function createRegistryMcpServer(
     'bridge.timings',
     {
       description:
-        'Read recent MCP-to-browser bridge timings. Use after a representative interaction to see total bridge time and, for page/app calls, page readiness wait and browser round-trip time. Compare with the host-reported tool duration to estimate time outside the shared bridge. Keeps the latest 200 calls in memory; returns 20 by default.',
+        'Read recent MCP-to-browser bridge timings (total, page readiness wait, browser round trip) to see where tool time goes. Keeps the latest 200 calls; returns 20 by default.',
       inputSchema: {
         limit: z.number().int().min(1).max(100).optional(),
       },
@@ -115,16 +127,13 @@ export function createRegistryMcpServer(
     },
     true,
   );
-  registerPrimitiveValueTools(server, bridge, 'query', true);
-  registerPrimitiveValueTools(server, bridge, 'mutation', true);
-  registerPrimitiveValueTools(server, bridge, 'asyncProcess', true);
-  registerPrimitiveValueTools(server, bridge, 'queryParams', false);
+  registerResourceTool(server, bridge);
   registerTool(
     server,
     bridge,
     'registry.override',
     'registry/override',
-    'Replace an active primitive method at runtime with a development-only JavaScript function such as ({ state }) => state.update(current => current + 10), ({ query }) => query.set(value), or ({ queryParams }) => queryParams.patch(current => ({ page: current.page + 1 }))',
+    'Replace an active primitive method at runtime with a development-only JavaScript function, e.g. ({ state }) => state.update(n => n + 10) or ({ queryParams }) => queryParams.patch(p => ({ page: p.page + 1 }))',
     {
       clientId: z.string().min(1).optional(),
       key: z.string().min(1),
@@ -137,7 +146,7 @@ export function createRegistryMcpServer(
     bridge,
     'registry.restore',
     'registry/restore',
-    'Remove a runtime override and restore the original state method',
+    'Remove a runtime override and restore the original method',
     { clientId: z.string().min(1).optional(), key: z.string().min(1) },
     true,
   );
@@ -149,7 +158,7 @@ export function createRegistryMcpServer(
     'Read observable registry and bridge events',
     {
       clientId: z.string().min(1).optional(),
-      sinceId: z.number().int().nonnegative().optional(),
+      sinceId: nonNegativeInt().optional(),
     },
   );
 
@@ -212,11 +221,8 @@ function registerGuidedResumeTools(
   );
   const point = {
     clientId: z.string().min(1).optional(),
-    sessionId: z.string().uuid(),
-    beforeSequence: z
-      .number()
-      .int()
-      .nonnegative()
+    sessionId: uuid(),
+    beforeSequence: nonNegativeInt()
       .optional()
       .describe(
         'The point is just before this event; the end of the session when omitted',
@@ -226,9 +232,7 @@ function registerGuidedResumeTools(
       .min(1)
       .optional()
       .describe('The recorded tab to follow'),
-    requestId: z
-      .string()
-      .uuid()
+    requestId: uuid()
       .optional()
       .describe('Keep this launch attached to the dashboard request and tab'),
     timeoutMs: z.number().int().positive().max(120_000).optional(),
@@ -255,7 +259,7 @@ function registerGuidedResumeTools(
     bridge,
     'app.state',
     'app/state',
-    'Read the live tab as the recipe runner reads it: primitive values and replayable method addresses, ordinal-free, filtered by an address fragment (e.g. "placeOrder" or "service:cart"). Works on any app with the guided resume, even when registry.list/get are not answered. Use it to write recipe `expect` conditions (address + dot path) and `invoke` steps, and to see why an expectation failed. Long values are cut; pass path to read inside one value.',
+    'Read the live tab as the recipe runner does: primitive values and replayable method addresses, ordinal-free, filtered by an address fragment (e.g. "placeOrder", "service:cart"). Works with the guided resume even without the registry bridge. Use it to write recipe expect conditions (address + path) and invoke steps, and to see why one failed. Long values are cut; pass path to read inside one value.',
     {
       clientId: z.string().min(1).optional(),
       address: z.string().optional().describe('Address fragment to keep'),
@@ -276,31 +280,6 @@ function registerGuidedResumeTools(
     },
     true,
   );
-  const liveCondition = z.union([
-    z.object({
-      address: z.string().min(1).describe('Primitive address, ordinal-free'),
-      path: z
-        .string()
-        .min(1)
-        .optional()
-        .describe('Dot path in the value, e.g. user.role'),
-      equals: z.unknown().optional(),
-      notEquals: z.unknown().optional(),
-      exists: z.boolean().optional(),
-      matches: z
-        .string()
-        .min(1)
-        .optional()
-        .describe('Regular expression on the value text'),
-      unmasked: z
-        .boolean()
-        .optional()
-        .describe(
-          'true: a real value, not a recording mask ([REDACTED], craft-ref:…); see session.prerequisites signedInWhen',
-        ),
-    }),
-    z.object({ route: z.string().min(1).describe('Route prefix to reach') }),
-  ]);
   server.registerTool(
     'app.handoff',
     {
@@ -314,7 +293,7 @@ function registerGuidedResumeTools(
           .min(1)
           .optional()
           .describe('Control id to highlight (page controls)'),
-        until: liveCondition.optional(),
+        until: condition.optional(),
         timeoutMs: z
           .number()
           .int()
@@ -351,12 +330,179 @@ const probe = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   body: z.unknown().optional(),
   expect: z.object({
-    status: z.number().int().optional(),
+    status: anyInt().optional(),
     match: z
       .array(z.string())
       .optional()
       .describe('Substrings the answer must contain'),
   }),
+}).meta({ id: 'Probe' });
+
+/*
+ * Recipe schemas are declared once with an id: the JSON schema of a tool then
+ * holds each in `definitions` and refers to it, instead of repeating the step
+ * union (and the condition in every step) inline. The log server validates
+ * the recipe again.
+ */
+const condition = z
+  .union([
+    z.object({ route: z.string().min(1).describe('Route prefix') }),
+    z.object({
+      text: z
+        .string()
+        .min(1)
+        .describe('Regular expression on the visible page text'),
+    }),
+    z.object({
+      address: z.string().min(1).describe('Ordinal-free state address'),
+      path: z.string().min(1).optional().describe('Dot path in the value'),
+      equals: z.unknown().optional(),
+      notEquals: z.unknown().optional(),
+      exists: z.boolean().optional(),
+      matches: z.string().optional().describe('Regular expression on the value text'),
+      unmasked: z
+        .boolean()
+        .optional()
+        .describe('A real value, not a recording mask'),
+    }),
+  ])
+  .meta({ id: 'Condition' });
+
+const recipeCall = z
+  .object({
+    address: z.string().min(1),
+    args: z.array(z.unknown()).optional(),
+    input: z.unknown().optional(),
+    endpoint: z.string().optional(),
+    serverFunction: z.boolean().optional(),
+  })
+  .meta({ id: 'RecipeCall' });
+
+
+const conditionRemedy = z
+  .union([
+    z.record(z.string(), z.unknown()),
+    z.array(z.record(z.string(), z.unknown())),
+  ])
+  .meta({ id: 'Remedy' })
+  .optional();
+
+const stepTimeoutMs = positiveInt().optional();
+
+const recipeStep = z
+  .discriminatedUnion('type', [
+    z.object({
+      type: z.literal('handoff'),
+      message: z.string().min(1),
+      field: z.string().optional(),
+      until: condition.optional(),
+      reuseMs: positiveInt().optional(),
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('goto'),
+      route: z.string().min(1),
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('create'),
+      address: z.string().min(1),
+      function: z.string().min(1).optional(),
+      serverFunction: z.boolean().optional(),
+      input: z.unknown().optional(),
+      args: z.array(z.unknown()).optional(),
+      as: z.string().optional(),
+      resultPath: z.string().optional(),
+      cleanup: recipeCall.optional(),
+      waitFor: condition.optional(),
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('ensure'),
+      condition,
+      remedy: conditionRemedy,
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('invoke'),
+      address: z.string().min(1),
+      args: z.array(z.unknown()).optional(),
+      as: z.string().optional(),
+      waitFor: condition.optional(),
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('act'),
+      action: pageAction,
+      waitFor: condition.optional(),
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('expect'),
+      level: z.enum(['essential', 'accessory']),
+      condition,
+      remedy: conditionRemedy,
+      timeoutMs: stepTimeoutMs,
+    }),
+    z.object({
+      type: z.literal('checkpoint'),
+      ttlMs: positiveInt().optional(),
+      ttlReason: z.string().optional(),
+      probes: z.array(probe).optional(),
+    }),
+    z.object({
+      type: z.literal('network'),
+      mode: z.enum(['functional', 'mocked']),
+    }),
+  ])
+  .meta({ id: 'RecipeStep' });
+
+const mockCase = z.discriminatedUnion('kind', [
+  z
+    .object({
+      id: z.string().min(1).max(100),
+      kind: z.literal('success'),
+      response: z.any().optional(),
+      scenario: z
+        .object({
+          operationId: z.string().min(1),
+          scenarioId: z.string().min(1),
+          catalogVersion: z.string().min(1),
+        })
+        .strict()
+        .optional(),
+      nextChoices: z.record(z.string(), z.string()).optional(),
+    })
+    .strict()
+    .refine(
+      (value) => (value.response === undefined) !== (value.scenario === undefined),
+      { message: 'Set exactly one of response or scenario.' },
+    ),
+  z.object({
+    id: z.string().min(1).max(100),
+    kind: z.literal('exception'),
+    tag: z.string().min(1).max(100),
+    scope: z.string().optional(),
+    payload: z.any().optional(),
+  }),
+  z.object({
+    id: z.string().min(1).max(100),
+    kind: z.literal('failure'),
+    message: z.string().min(1).max(2_000),
+  }),
+]);
+
+const recipeNetwork = z.object({
+  mode: z.enum(['functional', 'mocked']),
+  mocks: z
+    .array(
+      z.object({
+        call: z.string().min(1).max(200),
+        defaultCaseId: z.string().min(1).max(100).optional(),
+        cases: z.array(mockCase).min(1).max(50),
+      }),
+    )
+    .max(200),
 });
 
 /**
@@ -390,9 +536,7 @@ function registerCheckpointTools(
       description:
         'Check in one call everything a guided resume needs. Pass requestId from the dashboard prompt to select its dedicated app tab even when other tabs are open. Each failed check says what to do. Call it before app.launch, and again after fixing something.',
       inputSchema: {
-        requestId: z
-          .string()
-          .uuid()
+        requestId: uuid()
           .optional()
           .describe('The exact dashboard request to resume'),
       },
@@ -414,11 +558,11 @@ function registerCheckpointTools(
     'checkpoint.save',
     {
       description:
-        'Freeze the connected tab as a resume point of a recorded session, once app.diff says it is there. Record the goal the person gave. Start probes from session.prerequisites.probes and add one for the data the goal needs. You choose how long it stays valid and say why (token lifetime, data that will be reset…). Probes are same-origin requests replayed before every reopen; list what the resume created with a cleanup request, and the deviations you accepted.',
+        'Freeze the tab as a resume point of a recorded session once app.diff says it is there. Record the person\u2019s goal; choose ttlMs and say why (token lifetime, data reset…). Probes, same-origin requests replayed before every reopen, start from session.prerequisites.probes plus one for the data the goal needs. List what the resume created with a cleanup request, and the deviations you accepted.',
       inputSchema: {
         clientId,
-        sessionId: z.string().uuid(),
-        beforeSequence: z.number().int().nonnegative().optional(),
+        sessionId: uuid(),
+        beforeSequence: nonNegativeInt().optional(),
         label: z.string().min(1).max(200).optional(),
         goal: z
           .string()
@@ -428,9 +572,7 @@ function registerCheckpointTools(
           .describe(
             'What the person wants to observe from this point, as they said it',
           ),
-        recipeId: z
-          .string()
-          .uuid()
+        recipeId: uuid()
           .optional()
           .describe('Recipe that produced this checkpoint'),
         ttlMs: z
@@ -478,8 +620,8 @@ function registerCheckpointTools(
       description:
         'List the resume points kept for a session (or all), newest first, with their expiry, reason, probes and deviations. `expired` is computed now; checkpoint.validate also runs the probes.',
       inputSchema: {
-        sessionId: z.string().uuid().optional(),
-        beforeSequence: z.number().int().nonnegative().optional(),
+        sessionId: uuid().optional(),
+        beforeSequence: nonNegativeInt().optional(),
       },
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
@@ -505,7 +647,7 @@ function registerCheckpointTools(
     'Reload the connected tab on a resume point (state and origin storage). Then call checkpoint.validate.',
     {
       clientId,
-      id: z.string().uuid(),
+      id: uuid(),
       timeoutMs: z.number().int().positive().max(120_000).optional(),
     },
     true,
@@ -518,7 +660,7 @@ function registerCheckpointTools(
     'Check a resume point from the connected tab: not expired, same origin, and every probe answers as expected. A failing probe tells what to repair, starting from the point.',
     {
       clientId,
-      id: z.string().uuid(),
+      id: uuid(),
       timeoutMs: z.number().int().positive().max(120_000).optional(),
     },
   );
@@ -530,7 +672,7 @@ function registerCheckpointTools(
         'Delete what the resume created (the cleanup request of each created entity, sent from the connected tab), then forget the point unless keep is true.',
       inputSchema: {
         clientId,
-        id: z.string().uuid(),
+        id: uuid(),
         keep: z.boolean().optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -570,180 +712,16 @@ function registerRecipeTools(
     return body;
   };
   const clientId = z.string().min(1).optional();
-  const timeoutMs = z.number().int().positive().optional();
-  const condition = z.union([
-    z.object({
-      route: z.string().min(1).describe('Route prefix that must be active.'),
-    }),
-    z.object({
-      text: z
-        .string()
-        .min(1)
-        .describe(
-          'Regular expression on the text the page shows (the agent panels excluded): a notice, an error message, a total. Use it when the outcome is visible but not in a capturable state, e.g. a refused server call.',
-        ),
-    }),
-    z.object({
-      address: z.string().min(1).describe('Ordinal-free Craft state address.'),
-      path: z.string().min(1).optional().describe('Dot path in that state.'),
-      equals: z.unknown().optional(),
-      notEquals: z.unknown().optional(),
-      exists: z.boolean().optional(),
-      matches: z.string().optional(),
-      unmasked: z
-        .boolean()
-        .optional()
-        .describe('True when a redacted token has been replaced by a live value.'),
-    }),
-  ]);
-  const recipeCall = z.object({
-    address: z.string().min(1).describe('Craft method or server function.'),
-    args: z.array(z.unknown()).optional(),
-    input: z.unknown().optional(),
-    endpoint: z.string().optional(),
-    serverFunction: z.boolean().optional(),
-  });
-  const mockCase = z.discriminatedUnion('kind', [
-    z.object({
-      id: z.string().min(1).max(100),
-      kind: z.literal('success'),
-      response: z.any().optional(),
-      scenario: z.object({
-        operationId: z.string().min(1),
-        scenarioId: z.string().min(1),
-        catalogVersion: z.string().min(1),
-      }).strict().optional(),
-      nextChoices: z.record(z.string(), z.string()).optional(),
-    }).strict().refine((value) => (value.response === undefined) !== (value.scenario === undefined), {
-      message: 'Set exactly one of response or scenario.',
-    }),
-    z.object({
-      id: z.string().min(1).max(100),
-      kind: z.literal('exception'),
-      tag: z.string().min(1).max(100),
-      scope: z.string().optional(),
-      payload: z.any().optional(),
-    }),
-    z.object({
-      id: z.string().min(1).max(100),
-      kind: z.literal('failure'),
-      message: z.string().min(1).max(2_000),
-    }),
-  ]);
-  const recipeNetwork = z.object({
-    mode: z.enum(['functional', 'mocked']),
-    mocks: z.array(
-      z.object({
-        call: z.string().min(1).max(200),
-        defaultCaseId: z.string().min(1).max(100).optional(),
-        cases: z.array(mockCase).min(1).max(50),
-      }),
-    ).max(200),
-  });
-  const pageMatch = z
-    .object({
-      index: z.number().int().nonnegative().optional(),
-      track: z.string().min(1).optional(),
-    })
-    .optional();
-  const pageAction = z.union([
-    z.object({ goto: z.string().min(1) }),
-    z.object({ id: z.string().min(1), fill: z.unknown(), match: pageMatch }),
-    z.object({ id: z.string().min(1), press: z.string(), match: pageMatch }),
-    z.object({ id: z.string().min(1), match: pageMatch }),
-  ]);
-  const conditionRemedy = z.union([
-    z.record(z.string(), z.unknown()),
-    z.array(z.record(z.string(), z.unknown())),
-  ]).optional();
-  const probe = z.object({
-    method: z.string().optional(),
-    url: z.string().min(1),
-    headers: z.record(z.string(), z.string()).optional(),
-    body: z.unknown().optional(),
-    expect: z.object({
-      status: z.number().int().optional(),
-      match: z.array(z.string()).optional(),
-    }),
-  });
-  const step = z.discriminatedUnion('type', [
-    z.object({
-      type: z.literal('handoff'),
-      message: z.string().min(1),
-      field: z.string().optional(),
-      until: condition.optional(),
-      reuseMs: z.number().int().positive().optional(),
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('goto'),
-      route: z.string().min(1),
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('create'),
-      address: z.string().min(1),
-      function: z.string().min(1).optional(),
-      serverFunction: z.boolean().optional(),
-      input: z.unknown().optional(),
-      args: z.array(z.unknown()).optional(),
-      as: z.string().optional(),
-      resultPath: z.string().optional(),
-      cleanup: recipeCall.optional(),
-      waitFor: condition.optional(),
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('ensure'),
-      condition,
-      remedy: conditionRemedy,
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('invoke'),
-      address: z.string().min(1),
-      args: z.array(z.unknown()).optional(),
-      as: z.string().optional(),
-      waitFor: condition.optional(),
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('act'),
-      action: pageAction,
-      waitFor: condition.optional(),
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('expect'),
-      level: z.enum(['essential', 'accessory']),
-      condition,
-      remedy: conditionRemedy,
-      timeoutMs,
-    }),
-    z.object({
-      type: z.literal('checkpoint'),
-      ttlMs: z.number().int().positive().optional(),
-      ttlReason: z.string().optional(),
-      probes: z.array(probe).optional(),
-    }),
-    z.object({
-      type: z.literal('network'),
-      mode: z.enum(['functional', 'mocked']),
-    }),
-  ]).describe(
-    'Use typed steps: prepare with goto/create, pause with handoff until live state holds, select functional or mocked API handling with network, continue with act/invoke, verify with expect, and end with checkpoint. Never put credentials in a step.',
-  );
-
   server.registerTool(
     'recipe.save',
     {
       description:
-        'Save or revise a guided-resume recipe in the local log server. Saving never marks it verified: the response reports draft or validation-failed plus repairable issues. Give it a short, recognizable name and a one-sentence summary of the behavior it verifies; keep objective.goal as the precise goal. Build steps with the typed step schema: goto/create, human handoff, network mode selection, act/invoke, essential expect, checkpoint. Include an unconditioned handoff where the person must observe the result. A mocked profile names success and failure cases for each server-function id or exact Craft HTTP call (METHOD URL). For application success data, prefer a scenario reference { operationId, scenarioId, catalogVersion } returned by scenario.search/get; the connected app resolves it through its codec and rejects stale references. Use inline response only for transports without a catalog. defaultCaseId remembers a choice. exact, approximate, mayWrite, strategy, cleanup and revisions have safe defaults. Never include secrets; route credentials through handoff.',
+        'Save or revise a guided-resume recipe in the log server. Saving never marks it verified: the answer reports draft or validation-failed with repairable issues. name: short, recognizable; summary: one sentence on the behavior verified; objective.goal: the precise goal. Build steps with the typed step schema: goto/create, handoff, network, act/invoke, essential expect, checkpoint; include an unconditioned handoff where the person observes the result. A mocked network names success and failure cases per server-function id or exact Craft HTTP call (METHOD URL); for success data prefer a scenario reference from scenario.search/get (stale ones are rejected), inline response only without a catalog; defaultCaseId remembers a choice. Never include secrets: credentials go through handoff.',
       inputSchema: {
         clientId: z.string().min(1).optional(),
-        id: z.string().uuid().optional(),
-        sessionId: z.string().uuid(),
-        beforeSequence: z.number().int().nonnegative().optional(),
+        id: uuid().optional(),
+        sessionId: uuid(),
+        beforeSequence: nonNegativeInt().optional(),
         origin: z.string().url(),
         name: z.string().trim().min(1).max(120),
         summary: z.string().trim().min(1).max(500),
@@ -755,7 +733,7 @@ function registerRecipeTools(
         }),
         strategy: z.enum(['autonomous', 'existing']).default('autonomous'),
         network: recipeNetwork.optional(),
-        steps: z.array(step).min(1).max(200),
+        steps: z.array(recipeStep).min(1).max(200),
         cleanup: z.array(recipeCall).max(200).default([]),
         revisions: z.array(
           z.object({
@@ -785,24 +763,19 @@ function registerRecipeTools(
     'recipe.run',
     {
       description:
-        'Execute a stored recipe in the connected tab. A run becomes verified only when started from the dashboard in its fresh app tab, every essential expectation passes, the unconditioned observation handoff is reached, and app.writes is empty when objective.mayWrite is false. Other completed runs remain validation-failed with repair guidance. The tab records step progress and failure detail for the dashboard and performs cleanup on failure. Pass mockChoices keyed by server-function id or exact METHOD URL for a one-run case selection; saved defaultCaseId values apply otherwise. Human hand-offs wait up to five minutes by default; the tool call allows up to fifteen minutes for the person to finish. Set supervised to stop after each step and return control to the AI.',
+        'Run a stored recipe in the connected tab; the tab records progress for the dashboard and cleans up on failure. A run is verified only when started from the dashboard in its fresh tab, every essential expect passes, the observation handoff is reached, and app.writes is empty unless objective.mayWrite. mockChoices (keyed by call id or METHOD URL) override saved defaultCaseId values for this run. Waits up to 15 minutes for hand-offs; supervised stops after each step.',
       inputSchema: {
         clientId,
-        id: z.string().uuid(),
-        runId: z.string().uuid().optional(),
+        id: uuid(),
+        runId: uuid().optional(),
         supervised: z.boolean().optional(),
-        mockChoices: z.record(z.string(), z.string()).optional().describe(
-          'One-run mock case overrides keyed by Craft call id. Leave out defaultCaseId in the saved recipe to ask for a choice on each run; set defaultCaseId to remember it.',
-        ),
+        mockChoices: z.record(z.string(), z.string()).optional(),
         timeoutMs: z
           .number()
           .int()
           .positive()
           .max(15 * 60_000)
-          .optional()
-          .describe(
-            'Maximum time to wait for this recipe run; defaults to 15 minutes to allow human hand-offs.',
-          ),
+          .optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
@@ -823,10 +796,10 @@ function registerRecipeTools(
     'recipe.network',
     {
       description:
-        'Activate a saved recipe network profile in the current app tab without rerunning its setup steps. In mocked mode, every Craft HTTP call must have a selected case; unconfigured calls are blocked. Omit saved defaultCaseId values to require mockChoices on each activation, or save defaults to repeat the same datasets.',
+        'Activate a saved recipe network profile in the tab without rerunning its steps. In mocked mode every Craft HTTP call needs a selected case (mockChoices or a saved defaultCaseId); unconfigured calls are blocked.',
       inputSchema: {
         clientId,
-        id: z.string().uuid(),
+        id: uuid(),
         mockChoices: z.record(z.string(), z.string()).optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
@@ -845,13 +818,13 @@ function registerRecipeTools(
     'recipe.repair',
     {
       description:
-        'Replace a recipe from the failed step onward, record the reason in revisions, persist the recipe, and update the connected tab runner.',
+        'Replace a recipe from the failed step onward, record the reason in revisions, save it, and point the tab runner at it. Answers a summary: validation, step count, and what to call next.',
       inputSchema: {
         clientId,
-        id: z.string().uuid(),
-        runId: z.string().uuid().optional(),
-        fromStep: z.number().int().nonnegative(),
-        steps: z.array(step).min(1).max(200),
+        id: uuid(),
+        runId: uuid().optional(),
+        fromStep: nonNegativeInt(),
+        steps: z.array(recipeStep).min(1).max(200),
         reason: z.string().min(1).max(500),
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
@@ -889,9 +862,42 @@ function registerRecipeTools(
         steps,
         reason,
       });
-      return toolResult({ recipe: repaired['recipe'], applied });
+      return toolResult(
+        repairSummary(id, repaired['recipe'], fromStep, steps.length, runId, applied),
+      );
     },
   );
+}
+
+/**
+ * What recipe.repair answers: the saved recipe is the agent's own input plus
+ * the steps it kept, so only its validation and what to do next come back.
+ */
+function repairSummary(
+  recipeId: string,
+  saved: unknown,
+  fromStep: number,
+  count: number,
+  runId: string | undefined,
+  applied: unknown,
+): Record<string, unknown> {
+  const recipe = isRecord(saved) ? saved : {};
+  const validation = isRecord(recipe['validation']) ? recipe['validation'] : {};
+  const issues = Array.isArray(validation['issues']) ? validation['issues'] : [];
+  const resumed = isRecord(applied) && applied['updated'] === true;
+  return {
+    recipeId,
+    validation: { status: validation['status'] ?? 'draft', issues },
+    steps: Array.isArray(recipe['steps']) ? recipe['steps'].length : fromStep + count,
+    replaced: { fromStep, count },
+    ...(runId === undefined ? {} : { runId }),
+    applied,
+    next: issues.length
+      ? 'Fix validation.issues with recipe.repair, then call recipe.run.'
+      : resumed
+        ? `Call recipe.run with id and runId to resume at step ${fromStep}.`
+        : 'Call recipe.run with id to run the repaired recipe from the start.',
+  };
 }
 
 async function assertRecipeScenarioReferences(
@@ -937,82 +943,79 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function registerPrimitiveValueTools(
+const RESOURCE_KINDS = ['query', 'mutation', 'asyncProcess', 'queryParams'] as const;
+const RESOURCE_OPS = ['get', 'set', 'update', 'patch'] as const;
+
+/**
+ * One tool for the live value of every primitive kind: `op` picks the bridge
+ * method (`registry/resource/<op>`), `kind` is checked by the tab against the
+ * entry it names.
+ */
+function registerResourceTool(
   server: McpServer,
   bridge: RegistryRequester,
-  kind: PrimitiveValueKind,
-  supportsId: boolean,
 ): void {
-  const capitalizedKind = kind === 'queryParams' ? 'queryParams' : kind;
-  const baseSchema = {
-    clientId: z.string().min(1).optional(),
-    key: z.string().min(1),
-    ...(supportsId ? { id: z.string().min(1).optional() } : {}),
-  };
-
-  registerPrimitiveTool(
-    server,
-    bridge,
-    `registry.${kind}.get`,
-    'registry/resource/get',
-    `Read the current ${capitalizedKind} value${supportsId ? '; pass id for a grouped instance' : ''}`,
-    baseSchema,
-    kind,
-  );
-  registerPrimitiveTool(
-    server,
-    bridge,
-    `registry.${kind}.set`,
-    'registry/resource/set',
-    `Imperatively set the current ${capitalizedKind} value${supportsId ? '; pass id for a grouped instance' : ''}`,
-    { ...baseSchema, value: z.unknown() },
-    kind,
-    true,
-  );
-  registerPrimitiveTool(
-    server,
-    bridge,
-    `registry.${kind}.update`,
-    'registry/resource/update',
-    `Imperatively update the current ${capitalizedKind} value with JavaScript source evaluating to (current) => next${supportsId ? '; pass id for a grouped instance' : ''}`,
-    { ...baseSchema, source: z.string().min(1).max(20_000) },
-    kind,
-    true,
-  );
-  registerPrimitiveTool(
-    server,
-    bridge,
-    `registry.${kind}.patch`,
-    'registry/resource/patch',
-    `Imperatively patch the current ${capitalizedKind} value with JavaScript source evaluating to (current) => partialObject${supportsId ? '; pass id for a grouped instance' : ''}`,
-    { ...baseSchema, source: z.string().min(1).max(20_000) },
-    kind,
-    true,
+  server.registerTool(
+    'registry.resource',
+    {
+      description:
+        'Read or write the live value of a query, mutation, asyncProcess or queryParams registry entry. op get; set with value; update / patch with source, JavaScript evaluating to (current) => next or (current) => partialObject. Pass id for a grouped instance (not queryParams).',
+      inputSchema: {
+        clientId: z.string().min(1).optional(),
+        kind: z.enum(RESOURCE_KINDS),
+        op: z.enum(RESOURCE_OPS),
+        key: z.string().min(1),
+        id: z.string().min(1).optional(),
+        value: z.unknown().optional(),
+        source: z.string().min(1).max(20_000).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true },
+    },
+    async (params) => {
+      const { clientId, kind, op, key, id, source } = params;
+      if (id !== undefined && kind === 'queryParams')
+        throw new Error('queryParams has no grouped instances: omit id.');
+      if (op === 'set' && !Object.prototype.hasOwnProperty.call(params, 'value'))
+        throw new Error('op set needs value.');
+      if ((op === 'update' || op === 'patch') && source === undefined)
+        throw new Error(`op ${op} needs source.`);
+      const method: RegistryBrokerMethod = `registry/resource/${op}`;
+      return toolResult(
+        await requestRegistry(bridge, method, {
+          ...(clientId === undefined ? {} : { clientId }),
+          key,
+          ...(id === undefined ? {} : { id }),
+          ...(op === 'set' ? { value: params.value } : {}),
+          ...(op === 'update' || op === 'patch' ? { source } : {}),
+          kind,
+        }),
+      );
+    },
   );
 }
 
-function registerPrimitiveTool(
-  server: McpServer,
+/**
+ * A registry request; an app without the registry bridge (no
+ * `provideCraftDevTools`) is told apart from a failing entry, with what to
+ * use instead.
+ */
+async function requestRegistry(
   bridge: RegistryRequester,
-  toolName: string,
   method: RegistryBrokerMethod,
-  description: string,
-  inputSchema: Record<string, z.ZodType>,
-  kind: PrimitiveValueKind,
-  mutating = false,
-): void {
-  const annotations = {
-    readOnlyHint: !mutating,
-    destructiveHint: mutating,
-  };
-  server.registerTool(
-    toolName,
-    { description, inputSchema, annotations },
-    async (params) => {
-      const result = await bridge.request(method, { ...params, kind });
-      return toolResult(result);
-    },
-  );
+  params?: Readonly<Record<string, unknown>>,
+): Promise<unknown> {
+  try {
+    return params === undefined
+      ? await bridge.request(method)
+      : await bridge.request(method, params);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (method.startsWith('registry/') && /does not answer registry\//.test(message))
+      throw new Error(
+        `This tab has no registry bridge (${method}): use app.state to read live values and method addresses, and page to drive the UI.`,
+      );
+    throw error;
+  }
 }
 
 function registerTool(
@@ -1029,20 +1032,16 @@ function registerTool(
     destructiveHint: mutating,
   };
   if (inputSchema === undefined) {
-    server.registerTool(toolName, { description, annotations }, async () => {
-      const result = await bridge.request(method);
-      return toolResult(result);
-    });
+    server.registerTool(toolName, { description, annotations }, async () =>
+      toolResult(await requestRegistry(bridge, method)),
+    );
     return;
   }
 
   server.registerTool(
     toolName,
     { description, inputSchema, annotations },
-    async (params) => {
-      const result = await bridge.request(method, params);
-      return toolResult(result);
-    },
+    async (params) => toolResult(await requestRegistry(bridge, method, params)),
   );
 }
 

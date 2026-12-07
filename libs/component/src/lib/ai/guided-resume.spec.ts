@@ -10,10 +10,12 @@ import {
   diffWithPoint,
   participantArchive,
   ɵguidedResumeRequestId,
+  ɵguidedResumeWriteJournal,
   ɵreadGuidedResumeState,
   ɵinstallGuidedResumeWriteBarrier,
   ɵreadGuidedResumeWrites,
 } from './guided-resume';
+import { setGuidedResumeNetwork } from './guided-resume-network';
 
 function snapshot(
   route: string,
@@ -212,6 +214,31 @@ describe('guided resume', () => {
         ['xhr', 'shop.auth.login', 'write', 'allowed'],
         ['xhr', 'https://mail.example.com/messages', 'write', 'held'],
       ]);
+    });
+
+    it('blocks app fetches under the mocked network but still lets the tab read its scenario catalog', async () => {
+      // Runs after the barrier test: the barrier is installed once per tab.
+      sent.length = 0;
+      setGuidedResumeNetwork({ mode: 'mocked', mocks: [] });
+      try {
+        await expect(fetch('/api/products')).rejects.toThrow('non-Craft bloqué');
+        await fetch('/__craft/scenarios?operationId=shop.checkout&scenarioId=paid');
+      } finally {
+        setGuidedResumeNetwork(undefined);
+      }
+      expect(sent).toEqual([`fetch GET ${location.origin}/__craft/scenarios?operationId=shop.checkout&scenarioId=paid`]);
+    });
+
+    it('lets a recipe run put the journal back when the tab left guided mode', () => {
+      // Runs after the barrier test: the barrier is installed once per tab.
+      const journal = ɵguidedResumeWriteJournal('http://127.0.0.1:4319');
+      sessionStorage.removeItem('craft-ts.guided-resume.mode');
+      expect(journal.isActive()).toBe(false);
+
+      journal.activate();
+
+      expect(journal.isActive()).toBe(true);
+      expect(sessionStorage.getItem('craft-ts.guided-resume.mode')).toBe('true');
     });
   });
 });

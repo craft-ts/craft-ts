@@ -1633,16 +1633,19 @@ test('replays every recorded user action and targets the recorded user', async (
     `${replaySteps.length} / ${replaySteps.length} étapes · terminé`,
   );
 
-  // Nothing is left to step through; the play button now offers to start
-  // over, next to the restart button.
+  // Nothing is left to step through; the play button, « Rejouer », is the
+  // one way to start over: the restart button beside it is hidden.
   await expect(
     dashboard.getByRole('button', { name: 'Action suivante' }),
   ).toBeDisabled();
   await expect(
+    dashboard.getByRole('button', { name: 'Rejouer le replay depuis le début' }),
+  ).toHaveCount(1);
+  await expect(
     dashboard.getByRole('button', {
       name: 'Recommencer le replay depuis le début',
     }),
-  ).toHaveCount(2);
+  ).toHaveCount(0);
   await openDetails(dashboard);
   await expect(
     dashboard.getByRole('button', { name: 'Exporter la cible' }),

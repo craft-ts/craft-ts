@@ -23,7 +23,23 @@ export type CraftPageControl = Readonly<{
   track?: string;
 }>;
 
+/** A message the page shows: an alert, a status, an error or notice text. */
+export type CraftPageNotice = Readonly<{ role: string; text: string }>;
+
 const INTERACTIVE_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea']);
+const NOTICE_SELECTOR =
+  '[role="alert"], [role="status"], [aria-live]:not([aria-live="off"]), [class*="error" i], [class*="notice" i]';
+/** The agent's own panels and the person's secrets are not page notices. */
+const NOT_A_NOTICE =
+  '[data-craft-guided-resume-chat], [data-craft-guided-resume-handoff], [data-craft-resume-checkpoint-notice], [data-craft-sensitive], #mcp-page-bridge-status';
+const MAX_NOTICES = 10;
+const MAX_NOTICE_LENGTH = 200;
+/** No DOM change for this long after a navigation: the new route is there. */
+const SETTLE_QUIET_MS = 150;
+/** After a click or key press that did not navigate. */
+const ACTION_QUIET_MS = 50;
+const ACTION_SETTLE_MAX_MS = 500;
+const DEFAULT_SETTLE_TIMEOUT_MS = 5_000;
 const SENSITIVE_INPUT_TYPES = new Set(['password']);
 const SENSITIVE_AUTOCOMPLETE =
   /(?:^|\s)(?:current-password|new-password|one-time-code|cc-[a-z-]+)(?:\s|$)/i;
@@ -70,6 +86,96 @@ export function collectCraftPageControls(
       ...(track === undefined ? {} : { track }),
     };
   });
+}
+
+/**
+ * The visible messages of the page, outermost first: `role="alert"` /
+ * `role="status"`, live regions, and elements whose class names an error or a
+ * notice. A class match holding form fields is a wrapper, not a message.
+ */
+export function collectCraftPageNotices(
+  root: ParentNode,
+): readonly CraftPageNotice[] {
+  const notices: CraftPageNotice[] = [];
+  const kept: Element[] = [];
+  const seen = new Set<string>();
+  for (const node of Array.from(root.querySelectorAll(NOTICE_SELECTOR))) {
+    if (notices.length >= MAX_NOTICES) break;
+    if (node.closest(NOT_A_NOTICE) || !isVisible(node)) continue;
+    if (kept.some((outer) => outer.contains(node))) continue;
+    const role = noticeRole(node);
+    if (
+      (role === 'error' || role === 'notice') &&
+      node.querySelector('input, select, textarea')
+    )
+      continue;
+    const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (text.length === 0 || seen.has(text)) continue;
+    seen.add(text);
+    kept.push(node);
+    notices.push({
+      role,
+      text:
+        text.length > MAX_NOTICE_LENGTH
+          ? `${text.slice(0, MAX_NOTICE_LENGTH - 1)}…`
+          : text,
+    });
+  }
+  return notices;
+}
+
+/**
+ * Waits for the page an action led to. A navigation (`navigated`, or a URL
+ * that changes meanwhile) is settled once the DOM changed after it, then
+ * stayed quiet, with nothing `aria-busy`: the router resolves at the URL
+ * commit, before its outlet keeps, blanks and swaps the page. Otherwise a short
+ * quiet period lets a click's effects (a notice, an error) show. Never longer
+ * than `timeoutMs`.
+ */
+export async function settleCraftPage(
+  pageDocument: Document,
+  options: Readonly<{
+    hrefBefore: string;
+    navigated: boolean;
+    timeoutMs?: number;
+  }>,
+): Promise<void> {
+  const started = Date.now();
+  const deadline = started + (options.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS);
+  const href = () => pageDocument.defaultView?.location.href ?? '';
+  let lastChange = started;
+  let changedSinceNavigation = false;
+  let navigatedAt = options.navigated ? started : undefined;
+  const observer = new MutationObserver(() => {
+    lastChange = Date.now();
+    if (navigatedAt !== undefined) changedSinceNavigation = true;
+  });
+  observer.observe(pageDocument.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    characterData: true,
+  });
+  try {
+    while (Date.now() < deadline) {
+      await nextFrame(pageDocument);
+      const now = Date.now();
+      if (navigatedAt === undefined && href() !== options.hrefBefore) {
+        navigatedAt = now;
+        lastChange = now;
+      }
+      const busy = pageDocument.querySelector('[aria-busy="true"]') !== null;
+      if (navigatedAt === undefined) {
+        if (now - lastChange >= ACTION_QUIET_MS) return;
+        if (now - started >= ACTION_SETTLE_MAX_MS) return;
+        continue;
+      }
+      if (!busy && changedSinceNavigation && now - lastChange >= SETTLE_QUIET_MS)
+        return;
+    }
+  } finally {
+    observer.disconnect();
+  }
 }
 
 /**
@@ -247,6 +353,43 @@ function valueOf(node: Element, role: string): unknown {
 function isEnabled(node: Element): boolean {
   if (node.hasAttribute('disabled')) return false;
   return node.getAttribute('aria-disabled') !== 'true';
+}
+
+function noticeRole(node: Element): string {
+  const role = node.getAttribute('role');
+  if (role === 'alert' || role === 'status') return role;
+  const live = node.getAttribute('aria-live');
+  if (live === 'assertive') return 'alert';
+  if (live !== null && live !== 'off') return 'status';
+  return /error/i.test(node.getAttribute('class') ?? '') ? 'error' : 'notice';
+}
+
+function isVisible(node: Element): boolean {
+  if (node.closest('[hidden], [aria-hidden="true"]')) return false;
+  if (typeof node.checkVisibility === 'function')
+    return node.checkVisibility({ visibilityProperty: true });
+  const view = node.ownerDocument.defaultView;
+  for (let current: Element | null = node; current; current = current.parentElement) {
+    const style = view?.getComputedStyle(current);
+    if (style?.display === 'none' || style?.visibility === 'hidden') return false;
+  }
+  return true;
+}
+
+function nextFrame(pageDocument: Document): Promise<void> {
+  // A hidden tab does not paint: a timer stands in for the frame there.
+  return new Promise((resolve) => {
+    const view = pageDocument.defaultView;
+    if (view?.requestAnimationFrame && pageDocument.visibilityState === 'visible') {
+      const timer = setTimeout(resolve, 50);
+      view.requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+      return;
+    }
+    setTimeout(resolve, 16);
+  });
 }
 
 function trackOf(node: Node): string | undefined {

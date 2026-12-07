@@ -118,6 +118,7 @@ export function resumeStory(
 ): ResumeStory {
   const events = eventsUntil(archive, options);
   const calls = callsOf(events);
+  const effects = gestureEffects(events);
   const steps: ResumeStoryStep[] = [];
   // Calls already told since the last gesture or route change: a poll that
   // answers the same way again is counted on its first step, not repeated.
@@ -138,13 +139,7 @@ export function resumeStory(
     const name = typeof event['name'] === 'string' ? event['name'] : '';
     const payload = record(event['payload']);
     if (kind === 'dom') {
-      const value = payload['value'];
-      push({
-        ...base,
-        kind: 'interaction',
-        label: name,
-        ...(value === undefined || value === null ? {} : { detail: { value } }),
-      });
+      push({ ...base, kind: 'interaction', ...interactionOf(event, name, payload, effects) });
     } else if (kind === 'craft' && event['phase'] === 'started') {
       const invocation = record(payload['replayInvocation']);
       if (typeof invocation['address'] !== 'string') continue;
@@ -152,7 +147,11 @@ export function resumeStory(
         ...base,
         kind: 'invocation',
         label: invocation['address'],
-        detail: { args: invocation['args'] ?? [] },
+        detail: {
+          args: invocation['args'] ?? [],
+          // Called by another invocation: replaying the first one redoes it.
+          ...(typeof invocation['parentOperationId'] === 'string' ? { nested: true } : {}),
+        },
       });
     } else if (kind === 'http' && event['phase'] === 'started') {
       const call = calls.get(event);
@@ -194,6 +193,149 @@ export function resumeStory(
     steps: steps.slice(omitted),
     omitted,
   };
+}
+
+type GestureEffect = {
+  via?: string;
+  args?: readonly unknown[];
+  navigatesTo?: string;
+  /** Values of the route parameters the navigation filled. */
+  routeValues?: readonly string[];
+};
+
+const SUBJECT_KEY = /^(?:id|key|slug|track)$|(?:Id|_id|Key|Slug)$/;
+const SUBJECT_LIMIT = 3;
+const SUBJECT_LENGTH = 40;
+
+/**
+ * What each gesture caused, by tab and correlation: its first own invocation
+ * (not one another invocation made) and the route it navigated to.
+ */
+function gestureEffects(events: readonly Event[]): Map<string, GestureEffect> {
+  const effects = new Map<string, GestureEffect>();
+  const routePaths = new Map<string, string>();
+  for (const event of events) {
+    const payload = record(event['payload']);
+    if (
+      event['kind'] === 'route-activation' &&
+      event['phase'] === 'succeeded' &&
+      typeof payload['url'] === 'string' &&
+      !routePaths.has(payload['url'])
+    )
+      routePaths.set(payload['url'], String(payload['routePath'] ?? event['name'] ?? ''));
+  }
+  for (const event of events) {
+    if (typeof event['correlationId'] !== 'string') continue;
+    const key = `${String(event['participantId'] ?? '')}:${event['correlationId']}`;
+    const effect = effects.get(key) ?? {};
+    const payload = record(event['payload']);
+    if (event['kind'] === 'craft' && event['phase'] === 'started' && effect.via === undefined) {
+      const invocation = record(payload['replayInvocation']);
+      if (typeof invocation['address'] === 'string' && invocation['parentOperationId'] === undefined) {
+        effect.via = invocation['address'];
+        effect.args = Array.isArray(invocation['args']) ? invocation['args'] : [];
+      }
+    } else if (event['kind'] === 'navigation' && effect.navigatesTo === undefined && typeof payload['url'] === 'string') {
+      effect.navigatesTo = payload['url'];
+    }
+    effects.set(key, effect);
+  }
+  for (const effect of effects.values()) {
+    const pattern = effect.navigatesTo ? routePaths.get(effect.navigatesTo) : undefined;
+    if (!effect.navigatesTo || !pattern) continue;
+    const actual = (routeOf(effect.navigatesTo).replace(/^\//, '').split(/[?#]/)[0] ?? '').split('/');
+    effect.routeValues = pattern
+      .replace(/^\//, '')
+      .split('/')
+      .flatMap((segment, index) =>
+        segment.startsWith(':') && actual[index] ? [decodeURIComponent(actual[index])] : [],
+      );
+  }
+  return effects;
+}
+
+/**
+ * A click tells which item it acted on: the row the recorder knew (track key,
+ * index, accessible name), else the ids its own invocation received, else the
+ * route parameters it navigated to. `Page:button:add-product[croissant]:click`.
+ */
+function interactionOf(
+  event: Event,
+  name: string,
+  payload: Record<string, unknown>,
+  effects: ReadonlyMap<string, GestureEffect>,
+): Pick<ResumeStoryStep, 'label' | 'detail'> {
+  const value = payload['value'];
+  const target = record(payload['target']);
+  const track = scalarText(target['track'] ?? payload['track']);
+  const index = target['index'] ?? payload['index'];
+  const accessibleName = scalarText(target['name'] ?? payload['accessibleName'] ?? payload['text']);
+  const effect =
+    typeof event['correlationId'] === 'string'
+      ? effects.get(`${String(event['participantId'] ?? '')}:${event['correlationId']}`)
+      : undefined;
+  // A gesture that only navigated names the item by the route it opened.
+  const fromRoute = effect?.via === undefined ? (effect?.routeValues ?? []).filter((text) => !isMasked(text)) : [];
+  const shown = track ? [track] : effect?.args ? subjectOf(effect.args) : fromRoute.slice(0, SUBJECT_LIMIT);
+  const match = {
+    ...(track ? { track } : {}),
+    ...(typeof index === 'number' ? { index } : {}),
+  };
+  const control = controlIdOf(name);
+  const detail = {
+    ...(control ? { act: { id: control, ...(Object.keys(match).length ? { match } : {}) } } : {}),
+    ...(value === undefined || value === null ? {} : { value }),
+    ...(shown.length ? { interaction: name, subject: shown } : {}),
+    ...(Object.keys(match).length ? { match } : {}),
+    ...(accessibleName ? { name: accessibleName } : {}),
+    ...(effect?.via && shown.length ? { via: effect.via } : {}),
+    ...(!track && !effect?.args && fromRoute.length ? { navigatesTo: effect?.navigatesTo } : {}),
+  };
+  return {
+    label: shown.length ? withSubject(name, shown) : name,
+    ...(Object.keys(detail).length ? { detail } : {}),
+  };
+}
+
+/**
+ * The named control of `Component:role:control:event`, the id a recipe `act`
+ * step and the `page` tool take; undefined for an unnamed element.
+ */
+function controlIdOf(name: string): string | undefined {
+  const parts = name.split(':');
+  return parts.length === 4 && parts[2] ? parts[2] : undefined;
+}
+
+/** Ids an invocation received: plain strings, and the id-like field of objects. */
+function subjectOf(args: readonly unknown[]): string[] {
+  const found: string[] = [];
+  for (const arg of args) {
+    const text =
+      typeof arg === 'string'
+        ? arg
+        : Object.entries(record(arg))
+            .filter(([key]) => SUBJECT_KEY.test(key))
+            .map(([, child]) => scalarText(child))
+            .find((child) => child !== undefined);
+    if (text && !isMasked(text) && !found.includes(text)) found.push(text);
+    if (found.length === SUBJECT_LIMIT) break;
+  }
+  return found.map((text) => (text.length > SUBJECT_LENGTH ? `${text.slice(0, SUBJECT_LENGTH)}…` : text));
+}
+
+/** `Page:button:add` + `croissant` -> `Page:button:add[croissant]` before the event name. */
+function withSubject(name: string, subject: readonly string[]): string {
+  const cut = name.lastIndexOf(':');
+  const tag = `[${subject.join(',')}]`;
+  return cut > 0 ? `${name.slice(0, cut)}${tag}${name.slice(cut)}` : `${name}${tag}`;
+}
+
+function scalarText(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : typeof value === 'number' ? String(value) : undefined;
+}
+
+function isMasked(text: string): boolean {
+  return text === '[REDACTED]' || text.startsWith('craft-ref:');
 }
 
 /** The state at the point, rebuilt the way the replay rebuilds it. */

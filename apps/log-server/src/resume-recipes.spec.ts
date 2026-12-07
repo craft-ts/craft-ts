@@ -196,7 +196,7 @@ describe('resume recipes', () => {
       events: [
         { at: new Date().toISOString(), kind: 'handoff-observed', step: 0 },
         { at: new Date().toISOString(), kind: 'step-complete', step: 1, detail: 'expect' },
-        { at: new Date().toISOString(), kind: 'writes-checked', detail: '0' },
+        { at: new Date().toISOString(), kind: 'writes-checked', detail: '0', journalActive: true },
       ],
     });
     expect(store.get(saved.id)?.validation).toMatchObject({
@@ -204,5 +204,76 @@ describe('resume recipes', () => {
       issues: [],
       verifiedRunId: run.id,
     });
+  });
+
+  it('refuses to verify a read-only run whose write journal was not active', () => {
+    const parsed = parseResumeRecipeInput({
+      ...recipe,
+      objective: { ...recipe.objective, mayWrite: false },
+      steps: [
+        { type: 'handoff', message: 'Observe the result.' },
+        { type: 'expect', level: 'essential', condition: { address: 'catalog / state:items', equals: [] } },
+      ],
+    });
+    if (typeof parsed === 'string') throw new Error(parsed);
+    const saved = store.save(parsed);
+    const runWith = (writesChecked: Record<string, unknown>) =>
+      store.saveRun({
+        recipeId: saved.id,
+        status: 'completed',
+        supervised: false,
+        freshTab: true,
+        events: [
+          { at: new Date().toISOString(), kind: 'handoff-observed', step: 0 },
+          { at: new Date().toISOString(), kind: 'step-complete', step: 1, detail: 'expect' },
+          { at: new Date().toISOString(), kind: 'writes-checked', ...writesChecked },
+        ],
+      });
+    const journalIssue = expect.arrayContaining([
+      expect.stringContaining('journal app.writes'),
+    ]);
+
+    // An inactive journal records nothing: "0 writes" proves nothing.
+    runWith({ detail: '0', journalActive: false });
+    expect(store.get(saved.id)?.validation).toMatchObject({
+      status: 'validation-failed',
+      issues: journalIssue,
+    });
+    // A run from before the journal was reported cannot prove it either.
+    runWith({ detail: '0' });
+    expect(store.get(saved.id)?.validation).toMatchObject({
+      status: 'validation-failed',
+      issues: journalIssue,
+    });
+    runWith({ detail: '1', journalActive: true });
+    expect(store.get(saved.id)?.validation.status).toBe('validation-failed');
+
+    runWith({ detail: '0', journalActive: true });
+    expect(store.get(saved.id)?.validation.status).toBe('verified');
+  });
+
+  it('does not require the write journal when the objective may write', () => {
+    const parsed = parseResumeRecipeInput({
+      ...recipe,
+      objective: { ...recipe.objective, mayWrite: true },
+      steps: [
+        { type: 'handoff', message: 'Observe the result.' },
+        { type: 'expect', level: 'essential', condition: { address: 'catalog / state:items', equals: [] } },
+      ],
+    });
+    if (typeof parsed === 'string') throw new Error(parsed);
+    const saved = store.save(parsed);
+    store.saveRun({
+      recipeId: saved.id,
+      status: 'completed',
+      supervised: false,
+      freshTab: true,
+      events: [
+        { at: new Date().toISOString(), kind: 'handoff-observed', step: 0 },
+        { at: new Date().toISOString(), kind: 'step-complete', step: 1, detail: 'expect' },
+        { at: new Date().toISOString(), kind: 'writes-checked', detail: '2', journalActive: false },
+      ],
+    });
+    expect(store.get(saved.id)?.validation.status).toBe('verified');
   });
 });

@@ -10,6 +10,7 @@ import { captureLiveSnapshot } from './guided-resume-checkpoints';
 import {
   handOff,
   handoffConditionHolds,
+  visiblePageText,
   type HandoffCondition,
 } from './guided-resume-handoff';
 import {
@@ -58,6 +59,15 @@ type RecipeRuntime = Readonly<{
     network: GuidedResumeNetwork | undefined,
     choices: Readonly<Record<string, string>>,
   ) => void;
+  /**
+   * The tab's write journal (`app/writes`). The runner activates it before
+   * the first step; without it, "0 writes" proves nothing and the run reports
+   * the journal as inactive.
+   */
+  writeJournal?: Readonly<{
+    activate(): void;
+    isActive(): boolean;
+  }>;
 }>;
 type RunContext = {
   runId: string;
@@ -68,6 +78,10 @@ type RunContext = {
   deviations: string[];
   mockChoices: Record<string, string>;
   writesAtStart: number;
+  /** When the run started: the journal keeps its last entries only, so writes are counted by time. */
+  startedAt?: string;
+  /** False once one invocation of the run could not activate the write journal. */
+  journalActive?: boolean;
 };
 
 /** Execute one or all steps of a stored recipe without involving a model. */
@@ -92,6 +106,9 @@ export async function runResumeRecipe(
       CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM,
     ),
   );
+  // Before anything the run does: a request the journal misses would make a
+  // read-only run look clean.
+  const journalActive = activateWriteJournal(runtime);
   markCurrentDebugSessionAsRecipeRun(recipe.id);
   const supervised = params['supervised'] === true;
   const existingRunId =
@@ -106,6 +123,7 @@ export async function runResumeRecipe(
       requestedChoices,
       context.mockChoices,
     );
+    context.journalActive = context.journalActive !== false && journalActive;
   } else {
     const mockChoices = resolveNetworkChoices(
       recipe.network,
@@ -141,6 +159,8 @@ export async function runResumeRecipe(
       deviations: [],
       mockChoices,
       writesAtStart: guidedWriteJournal().length,
+      startedAt: new Date().toISOString(),
+      journalActive,
     };
     writeRunState(context);
     await announce(
@@ -200,15 +220,21 @@ export async function runResumeRecipe(
           deviations: context.deviations,
         };
     }
-    const writes = guidedWriteJournal()
-      .slice(context.writesAtStart)
-      .filter((entry) => entry.effect === 'write' || entry.status === 'held');
+    const writes = writesSinceStart(context);
+    // The journal must have recorded the whole run, and still be there.
+    const journalWasActive =
+      context.journalActive === true &&
+      (runtime.writeJournal?.isActive() ?? false);
+    const writesChecked = {
+      at: new Date().toISOString(),
+      kind: 'writes-checked',
+      detail: String(writes.length),
+      journalActive: journalWasActive,
+    };
     if (!recipe.objective.mayWrite && writes.length > 0) {
       await updateRun(runtime.logServerUrl, recipe.id, context.runId, {
         status: 'running',
-        events: [
-          { at: new Date().toISOString(), kind: 'writes-checked', detail: String(writes.length) },
-        ],
+        events: [writesChecked],
       });
       throw new Error(
         `Prévalidation refusée : ${writes.length} écriture(s) détectée(s) dans app.writes.`,
@@ -218,7 +244,7 @@ export async function runResumeRecipe(
       status: 'completed',
       currentStep: Math.max(0, recipe.steps.length - 1),
       events: [
-        { at: new Date().toISOString(), kind: 'writes-checked', detail: String(writes.length) },
+        writesChecked,
         { at: new Date().toISOString(), kind: 'completed' },
       ],
     });
@@ -425,7 +451,17 @@ async function executeStep(
     }
     case 'ensure': {
       const condition = step['condition'];
-      if (conditionHolds(condition, context, runtime)) return;
+      // Right after a goto the page may not be rendered yet: give it a moment
+      // before deciding the remedy is needed.
+      if (
+        await holdsWithin(
+          condition,
+          context,
+          runtime,
+          Math.min(timeoutMs, ENSURE_SETTLE_MS),
+        )
+      )
+        return;
       const remedies = normalizeRemedy(step['remedy']);
       if (remedies.length) {
         requireWritePermission(recipe, 'remedy', index);
@@ -454,6 +490,7 @@ async function executeStep(
       return;
     }
     case 'invoke': {
+      requireWritePermission(recipe, 'invoke', index);
       const result = await invokeCall(step, context, runtime, timeoutMs);
       if (typeof step['as'] === 'string')
         setPath(context.variables, step['as'] as string, result);
@@ -707,6 +744,23 @@ function withTimeout<T>(
   });
 }
 
+/** How long `ensure` lets the page settle before it applies its remedy. */
+const ENSURE_SETTLE_MS = 1500;
+
+async function holdsWithin(
+  condition: unknown,
+  context: RunContext,
+  runtime: RecipeRuntime,
+  timeoutMs: number,
+): Promise<boolean> {
+  try {
+    await waitFor(condition, context, runtime, timeoutMs);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function waitFor(
   condition: unknown,
   context: RunContext,
@@ -797,10 +851,15 @@ function compareCondition(
     return sameJson(value, condition['equals']);
   if (Object.hasOwn(condition, 'notEquals'))
     return value !== undefined && !sameJson(value, condition['notEquals']);
+  // An object or a list is matched on its JSON, not on "[object Object]".
   if (typeof condition['matches'] === 'string')
     return (
       value !== undefined &&
-      new RegExp(condition['matches']).test(String(value))
+      new RegExp(condition['matches']).test(
+        value !== null && typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value),
+      )
     );
   return value !== undefined && value !== null;
 }
@@ -964,18 +1023,48 @@ async function resolveRecipeScenarios(recipe: Recipe): Promise<Recipe> {
   };
 }
 
-function guidedWriteJournal(): readonly { effect?: string; status?: string }[] {
+type JournalEntry = Readonly<{ at?: string; effect?: string; status?: string }>;
+
+function guidedWriteJournal(): readonly JournalEntry[] {
   try {
     const value = JSON.parse(
       sessionStorage.getItem(GUIDED_RESUME_WRITES_KEY) ?? '[]',
     ) as unknown;
     return Array.isArray(value)
-      ? value.filter((entry): entry is { effect?: string; status?: string } =>
+      ? value.filter((entry): entry is JournalEntry =>
           Boolean(entry && typeof entry === 'object'),
         )
       : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Writes journaled since the run started. The journal keeps only its last
+ * entries, so a position recorded at start drifts as soon as it rolls over;
+ * the timestamp does not.
+ */
+function writesSinceStart(context: RunContext): readonly JournalEntry[] {
+  const journal = guidedWriteJournal();
+  const sinceStart = context.startedAt
+    ? journal.filter(
+        (entry) =>
+          typeof entry.at !== 'string' || entry.at >= context.startedAt!,
+      )
+    : journal.slice(context.writesAtStart);
+  return sinceStart.filter(
+    (entry) => entry.effect === 'write' || entry.status === 'held',
+  );
+}
+
+function activateWriteJournal(runtime: RecipeRuntime): boolean {
+  if (!runtime.writeJournal) return false;
+  try {
+    runtime.writeJournal.activate();
+    return runtime.writeJournal.isActive();
+  } catch {
+    return false;
   }
 }
 
@@ -1019,11 +1108,12 @@ async function announce(
 }
 
 /**
- * A page gesture or a remedy may reach the server, so a read-only objective
- * blocks it, unless the simulated network is active at this step: every Craft
- * call then answers from a mock case and any other fetch or XHR fails closed,
- * so the gesture cannot write. `create` calls the server function directly and
- * stays blocked whatever the network mode.
+ * A page gesture, a Craft method call or a remedy may reach the server (adding
+ * a cart line syncs it), so a read-only objective blocks it, unless the
+ * simulated network is active at this step: every Craft call then answers from
+ * a mock case and any other fetch or XHR fails closed, so the step cannot
+ * write. `create` calls the server function directly and stays blocked
+ * whatever the network mode.
  */
 function requireWritePermission(
   recipe: Recipe,
@@ -1194,30 +1284,6 @@ function ordinalFree(address: string): string {
     .map((part) => part.replace(/#\d+$/, ''))
     .join(' / ');
 }
-/** Panels the guided resume adds to the page: they quote the goal, not the app. */
-const GUIDED_RESUME_OVERLAYS =
-  '[data-craft-guided-resume-chat], [data-craft-guided-resume-handoff], [data-craft-resume-checkpoint-notice]';
-
-/**
- * The text the person reads in the app, for `{ text }` conditions: rendered
- * text without the agent's own panels, so an announcement that quotes the
- * expected message cannot satisfy the expectation.
- */
-function visiblePageText(): string {
-  const body = document.body as HTMLElement | null;
-  if (!body) return '';
-  const textOf = (element: HTMLElement) =>
-    element.innerText ?? element.textContent ?? '';
-  let text = textOf(body);
-  for (const overlay of body.querySelectorAll<HTMLElement>(
-    GUIDED_RESUME_OVERLAYS,
-  )) {
-    const quoted = textOf(overlay);
-    if (quoted) text = text.replace(quoted, '');
-  }
-  return text;
-}
-
 function describeCondition(value: unknown): string {
   try {
     return JSON.stringify(value);

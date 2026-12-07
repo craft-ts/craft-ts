@@ -88,7 +88,18 @@ export type ResumeRecipeRun = Readonly<{
   freshTab: boolean;
   currentStep?: number;
   supervised: boolean;
-  events: readonly Readonly<{ at: string; kind: string; step?: number; detail?: string }>[];
+  events: readonly Readonly<{
+    at: string;
+    kind: string;
+    step?: number;
+    detail?: string;
+    /**
+     * On `writes-checked`: whether the tab's write journal recorded the whole
+     * run. `detail` is the write count; without an active journal it is 0 for
+     * want of a recorder, not for want of writes.
+     */
+    journalActive?: boolean;
+  }>[];
 }>;
 
 export const RECIPE_STEP_TYPES = [
@@ -365,9 +376,16 @@ function recipePrevalidationIssues(
   )) issues.push('Le point d’observation humain n’a pas été atteint depuis l’onglet neuf.');
   if (
     !recipe.objective.mayWrite &&
-    !run.events.some((event) => event.kind === 'writes-checked' && event.detail === '0')
+    !run.events.some(
+      (event) =>
+        event.kind === 'writes-checked' &&
+        event.detail === '0' &&
+        event.journalActive === true,
+    )
   )
-    issues.push('Le journal app.writes ne prouve pas une exécution sans écriture.');
+    issues.push(
+      'Le journal app.writes ne prouve pas une exécution sans écriture : il doit être actif pendant toute la recette et n’enregistrer aucune écriture.',
+    );
   return [...new Set(issues)];
 }
 

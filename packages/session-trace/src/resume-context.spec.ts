@@ -100,6 +100,91 @@ describe('resumeStory polling', () => {
   });
 });
 
+describe('resumeStory interactions', () => {
+  // Shapes of session c2defd99 (Léo adds croissants, composes « La pause café »).
+  const tab = '8ff5a423-ebf5-42a7-86e1-4d481e1be53c';
+  const click = (sequence: number, name: string, correlationId: string, payload: Record<string, unknown> = {}) => ({
+    sequence,
+    kind: 'dom',
+    phase: 'emitted',
+    participantId: tab,
+    name,
+    correlationId,
+    payload: { action: 'click', interactionName: name, selector: 'body main > button', ...payload },
+  });
+  const invoked = (sequence: number, correlationId: string, address: string, args: unknown[], parentOperationId?: string) => ({
+    sequence,
+    kind: 'craft',
+    phase: 'started',
+    participantId: tab,
+    correlationId,
+    payload: { replayInvocation: { address, args, ...(parentOperationId ? { parentOperationId } : {}) } },
+  });
+  const archive: ResumeArchive = {
+    events: [
+      click(120, 'EcommerceCataloguePage:button:add-product:click', 'add-1'),
+      invoked(121, 'add-1', 'service:cart / state:cartLines / method:add', [{ productId: 'croissant', quantity: 1 }]),
+      invoked(123, 'add-1', 'service:cart / mutation:syncServerCart / method:mutate', [[{ productId: 'croissant', quantity: 1 }]], 'craft-call-38'),
+      click(259, 'EcommerceCataloguePage:button:increase:click', 'shift-1'),
+      invoked(260, 'shift-1', 'service:cart / state:cartLines / method:shift', ['croissant|[]', 1]),
+      click(369, 'EcommerceCataloguePage:button:add-product:click', 'add-2'),
+      { sequence: 370, kind: 'navigation', name: 'NavigationStart', phase: 'started', participantId: tab, correlationId: 'add-2', payload: { url: '/formule/pause-cafe' } },
+      { sequence: 393, kind: 'route-activation', name: 'formule/:productId', phase: 'succeeded', participantId: tab, payload: { url: '/formule/pause-cafe', routePath: 'formule/:productId' } },
+      click(440, 'EcommerceFormulaComposer:button:formula-choice:click', 'pick-1'),
+      invoked(441, 'pick-1', 'service:shopUi / state:formulaPicks / method:toggle', ['pause-cafe', { id: 'pause-pastry', categoryId: 'pastries', min: 1, max: 2 }, 'cookie']),
+      click(500, 'EcommerceLoginPanel:button:quick-sign-in:click', 'login-1'),
+      invoked(501, 'login-1', 'service:session / mutation:signInProcess / method:mutate', [{ email: 'leo@atelier.demo', password: '[REDACTED]' }]),
+      // What a recorder that knows the row adds: its track key, index and name.
+      click(600, 'EcommerceCartPage:button:remove:click', 'remove-1', { target: { track: 'pause-cafe', index: 1, name: 'Retirer La pause café' } }),
+      invoked(601, 'remove-1', 'service:cart / state:cartLines / method:remove', ['craft-ref:ab1ca647f45162ae']),
+    ],
+  };
+
+  it('names the item a click acted on', () => {
+    const story = resumeStory(archive);
+    const interactions = story.steps.filter((step) => step.kind === 'interaction');
+    expect(interactions.map((step) => step.label)).toEqual([
+      'EcommerceCataloguePage:button:add-product[croissant]:click',
+      'EcommerceCataloguePage:button:increase[croissant|[]]:click',
+      'EcommerceCataloguePage:button:add-product[pause-cafe]:click',
+      'EcommerceFormulaComposer:button:formula-choice[pause-cafe,pause-pastry,cookie]:click',
+      'EcommerceLoginPanel:button:quick-sign-in:click',
+      'EcommerceCartPage:button:remove[pause-cafe]:click',
+    ]);
+    expect(interactions[0]?.detail).toEqual({
+      act: { id: 'add-product' },
+      interaction: 'EcommerceCataloguePage:button:add-product:click',
+      subject: ['croissant'],
+      via: 'service:cart / state:cartLines / method:add',
+    });
+    expect(interactions[2]?.detail).toEqual({
+      act: { id: 'add-product' },
+      interaction: 'EcommerceCataloguePage:button:add-product:click',
+      subject: ['pause-cafe'],
+      navigatesTo: '/formule/pause-cafe',
+    });
+    // A named control without a subject still says how to act on it again.
+    expect(interactions[4]?.detail).toEqual({ act: { id: 'quick-sign-in' } });
+    expect(interactions[5]?.detail).toEqual({
+      act: { id: 'remove', match: { track: 'pause-cafe', index: 1 } },
+      interaction: 'EcommerceCartPage:button:remove:click',
+      subject: ['pause-cafe'],
+      match: { track: 'pause-cafe', index: 1 },
+      name: 'Retirer La pause café',
+      via: 'service:cart / state:cartLines / method:remove',
+    });
+  });
+
+  it('marks invocations that another one caused', () => {
+    const story = resumeStory(archive);
+    const invocations = story.steps.filter((step) => step.kind === 'invocation');
+    expect(invocations.slice(0, 2).map((step) => step.detail)).toEqual([
+      { args: [{ productId: 'croissant', quantity: 1 }] },
+      { args: [[{ productId: 'croissant', quantity: 1 }]], nested: true },
+    ]);
+  });
+});
+
 describe('resumePrerequisites', () => {
   it('finds who was signed in from the recorded answers and the state', () => {
     const prerequisites = resumePrerequisites(adminEdit);

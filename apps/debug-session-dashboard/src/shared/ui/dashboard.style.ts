@@ -373,6 +373,8 @@ export const ui = craftStyles('dashboard', {
     ...font(text.sm),
     color(theme.ink),
   ],
+  /** The JSON of a recipe step, folded under its business sentence. */
+  recipeStepRaw: [...font(text.xs), color(theme.inkSubtle)],
   listHead: [
     display.flex,
     flexWrap.wrap,
@@ -1660,6 +1662,8 @@ export const ui = craftStyles('dashboard', {
     color(theme.inkSubtle),
     fontVariantNumeric.tabularNums,
   ],
+  /** Debug and resume, side by side at the end of a journal row. */
+  eventActions: [display.flex, alignItems.center, gap(space(1))],
   eventAction: [
     opacity(eventActionVars.opacity),
     ...transitions([prop.opacity], {

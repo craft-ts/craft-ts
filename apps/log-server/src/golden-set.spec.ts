@@ -60,9 +60,11 @@ describe('POST /sessions/golden-set', () => {
   let baseUrl: string;
 
   const record = (id: string, startUrl: string, events: Record<string, unknown>[], version = 8) => {
+    // Opened now: the store drops finished sessions older than its 30-day
+    // retention, so a fixed date would empty the archive once it ages out.
     sessionStore.begin(id, {
       format: 'craft-debug-session', version, startUrl, exportedAt: 0, truncated: false, events, clips: [],
-    } as never, '2026-11-07T08:00:00.000Z');
+    } as never, new Date().toISOString());
     sessionStore.finish(id, 'completed');
   };
   const call = (sequence: number, behavior: string) => [

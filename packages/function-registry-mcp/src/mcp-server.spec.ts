@@ -24,22 +24,7 @@ describe('registry MCP server', () => {
       'registry.list',
       'registry.get',
       'registry.call',
-      'registry.query.get',
-      'registry.query.set',
-      'registry.query.update',
-      'registry.query.patch',
-      'registry.mutation.get',
-      'registry.mutation.set',
-      'registry.mutation.update',
-      'registry.mutation.patch',
-      'registry.asyncProcess.get',
-      'registry.asyncProcess.set',
-      'registry.asyncProcess.update',
-      'registry.asyncProcess.patch',
-      'registry.queryParams.get',
-      'registry.queryParams.set',
-      'registry.queryParams.update',
-      'registry.queryParams.patch',
+      'registry.resource',
       'registry.override',
       'registry.restore',
       'registry.logs',
@@ -126,9 +111,11 @@ describe('registry MCP server', () => {
     expect(result.structuredContent).toEqual({ result: [{ key: 'save' }] });
 
     await client.callTool({
-      name: 'registry.query.update',
+      name: 'registry.resource',
       arguments: {
         clientId: 'browser-a',
+        kind: 'query',
+        op: 'update',
         key: 'query',
         id: 'page-1',
         source: '(current) => current',
@@ -143,9 +130,11 @@ describe('registry MCP server', () => {
     });
 
     await client.callTool({
-      name: 'registry.queryParams.patch',
+      name: 'registry.resource',
       arguments: {
         clientId: 'browser-a',
+        kind: 'queryParams',
+        op: 'patch',
         key: 'queryParams',
         source: '() => ({ page: 2 })',
       },
@@ -210,9 +199,11 @@ describe('registry MCP server', () => {
     ]);
 
     const result = await client.callTool({
-      name: 'registry.query.patch',
+      name: 'registry.resource',
       arguments: {
         clientId: 'browser-a',
+        kind: 'query',
+        op: 'patch',
         key: 'query',
         source: '(current) => current',
       },
@@ -471,4 +462,213 @@ describe('registry MCP server', () => {
     });
     await client.close();
   });
+
+  it('reads and writes every primitive value kind through registry.resource', async () => {
+    const request = vi.fn(async () => ({ count: 1 }));
+    const { client } = await connect(request);
+
+    await client.callTool({
+      name: 'registry.resource',
+      arguments: { kind: 'mutation', op: 'get', key: 'save', id: 'a' },
+    });
+    expect(request).toHaveBeenLastCalledWith('registry/resource/get', {
+      key: 'save',
+      id: 'a',
+      kind: 'mutation',
+    });
+
+    await client.callTool({
+      name: 'registry.resource',
+      arguments: { kind: 'asyncProcess', op: 'set', key: 'run', value: null },
+    });
+    expect(request).toHaveBeenLastCalledWith('registry/resource/set', {
+      key: 'run',
+      value: null,
+      kind: 'asyncProcess',
+    });
+
+    // Fields another op does not take are not relayed.
+    await client.callTool({
+      name: 'registry.resource',
+      arguments: {
+        kind: 'query',
+        op: 'get',
+        key: 'list',
+        value: 1,
+        source: '() => 1',
+      },
+    });
+    expect(request).toHaveBeenLastCalledWith('registry/resource/get', {
+      key: 'list',
+      kind: 'query',
+    });
+
+    request.mockClear();
+    const missingValue = await client.callTool({
+      name: 'registry.resource',
+      arguments: { kind: 'query', op: 'set', key: 'list' },
+    });
+    expect(missingValue.isError).toBe(true);
+    const missingSource = await client.callTool({
+      name: 'registry.resource',
+      arguments: { kind: 'query', op: 'update', key: 'list' },
+    });
+    expect(missingSource.isError).toBe(true);
+    const groupedQueryParams = await client.callTool({
+      name: 'registry.resource',
+      arguments: { kind: 'queryParams', op: 'get', key: 'filters', id: 'x' },
+    });
+    expect(groupedQueryParams.isError).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    await client.close();
+  });
+
+  it('points to app.state and page when the tab has no registry bridge', async () => {
+    const request = vi.fn(async (method: string) => {
+      throw new Error(`This app does not answer ${method}.`);
+    });
+    const { client } = await connect(request);
+
+    for (const [name, args] of [
+      ['registry.list', {}],
+      ['registry.resource', { kind: 'query', op: 'get', key: 'list' }],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError).toBe(true);
+      const text = JSON.stringify(result.content);
+      expect(text).toContain('app.state');
+      expect(text).toContain('page');
+      expect(text).not.toContain('This app does not answer registry/');
+    }
+
+    // Other failures keep their own message.
+    request.mockRejectedValueOnce(new Error('Registry entry "x" is not available'));
+    const other = await client.callTool({
+      name: 'registry.get',
+      arguments: { key: 'x' },
+    });
+    expect(JSON.stringify(other.content)).toContain(
+      'Registry entry \\"x\\" is not available',
+    );
+    await client.close();
+  });
+
+  it('accepts a visible-text condition wherever a condition is accepted', async () => {
+    const request = vi.fn(async () => ({ outcome: 'condition', waitedMs: 1 }));
+    const { client } = await connect(request);
+    const handedOff = await client.callTool({
+      name: 'app.handoff',
+      arguments: { message: 'Valide le paiement.', until: { text: 'Commande confirmée' } },
+    });
+    expect(handedOff.isError, JSON.stringify(handedOff)).not.toBe(true);
+    expect(request).toHaveBeenLastCalledWith('app/handoff', {
+      message: 'Valide le paiement.',
+      until: { text: 'Commande confirmée' },
+      timeoutMs: 300_000,
+    });
+    await client.close();
+  });
+
+  it('answers recipe.repair with a summary, not the whole recipe', async () => {
+    const recipeId = '00000000-0000-4000-8000-000000000031';
+    const runId = '00000000-0000-4000-8000-000000000032';
+    const stored = {
+      id: recipeId,
+      steps: [
+        { type: 'goto', route: '/a' },
+        { type: 'goto', route: '/b' },
+        { type: 'goto', route: '/c' },
+      ],
+      revisions: [],
+    };
+    const posted: Record<string, unknown>[] = [];
+    const fetchStub = (async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method !== 'POST') return Response.json({ recipe: stored });
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posted.push(body);
+      return Response.json({
+        recipe: {
+          ...body,
+          validation: { status: 'draft', issues: [], updatedAt: 'now' },
+        },
+      });
+    }) as typeof fetch;
+    const request = vi.fn(async () => ({ updated: true, runId, nextStep: 1 }));
+    const { client } = await connect(request, {
+      logServerUrl: 'http://log.test',
+      fetch: fetchStub,
+    });
+
+    const repaired = await client.callTool({
+      name: 'recipe.repair',
+      arguments: {
+        id: recipeId,
+        runId,
+        fromStep: 1,
+        steps: [
+          { type: 'expect', level: 'essential', condition: { text: 'Bienvenue' } },
+        ],
+        reason: 'The page shows the outcome.',
+      },
+    });
+
+    expect(repaired.isError, JSON.stringify(repaired)).not.toBe(true);
+    expect(posted[0]?.['steps']).toEqual([
+      { type: 'goto', route: '/a' },
+      { type: 'expect', level: 'essential', condition: { text: 'Bienvenue' } },
+    ]);
+    expect(request).toHaveBeenCalledWith('app/recipe/repair', {
+      id: recipeId,
+      runId,
+      fromStep: 1,
+      steps: [
+        { type: 'expect', level: 'essential', condition: { text: 'Bienvenue' } },
+      ],
+      reason: 'The page shows the outcome.',
+    });
+    expect(repaired.structuredContent).toEqual({
+      result: {
+        recipeId,
+        validation: { status: 'draft', issues: [] },
+        steps: 2,
+        replaced: { fromStep: 1, count: 1 },
+        runId,
+        applied: { updated: true, runId, nextStep: 1 },
+        next: expect.stringContaining('recipe.run'),
+      },
+    });
+    await client.close();
+  });
+
+  it('keeps the tool definitions small', async () => {
+    const { client } = await connect(vi.fn(async () => null));
+    const { tools } = await client.listTools();
+    const size = (name: string) =>
+      JSON.stringify(tools.find((tool) => tool.name === name)).length;
+
+    expect(tools).toHaveLength(28);
+    // 43 tools and 55.7k characters before registry.resource and the shared
+    // recipe step schema; recipe.save was 14.4k, recipe.repair 11k.
+    expect(JSON.stringify(tools).length).toBeLessThan(34_000);
+    expect(size('recipe.save')).toBeLessThan(9_000);
+    expect(size('recipe.repair')).toBeLessThan(6_000);
+    await client.close();
+  });
 });
+
+async function connect(
+  request: (method: string, params?: Record<string, unknown>) => Promise<unknown>,
+  options: Parameters<typeof createRegistryMcpServer>[1] = {},
+) {
+  const server = createRegistryMcpServer(
+    { request: request as never },
+    options,
+  );
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([
+    server.connect(serverTransport),
+    client.connect(clientTransport),
+  ]);
+  return { server, client };
+}

@@ -318,6 +318,8 @@ interface RenderContext {
   readonly identity: CraftRenderIdentity;
   /** False when the current repeated item is addressed by its position. */
   readonly replayTargetStable?: boolean;
+  /** The nearest `forNode` row, read by DOM event hooks when an event fires. */
+  readonly repeatedItem?: RepeatedItem;
   readonly hydration?: HydrationCursor;
   readonly emitHydrationKeys?: boolean;
   readonly ssr?: CraftSsrCoordinator;
@@ -472,6 +474,7 @@ class RenderContextState implements RenderContext {
   replayTargetStable: boolean | undefined;
   rootScope: string | undefined;
   traceState: TemplateTraceState | undefined;
+  repeatedItem: RepeatedItem | undefined;
 
   constructor(
     environment: RenderEnvironment,
@@ -479,12 +482,14 @@ class RenderContextState implements RenderContext {
     replayTargetStable: boolean | undefined,
     rootScope: string | undefined,
     traceState: TemplateTraceState | undefined,
+    repeatedItem: RepeatedItem | undefined,
   ) {
     this.environment = environment;
     this.identity = identity;
     this.replayTargetStable = replayTargetStable;
     this.rootScope = rootScope;
     this.traceState = traceState;
+    this.repeatedItem = repeatedItem;
   }
 
   get renderer(): Renderer {
@@ -559,6 +564,7 @@ function stateOf(context: RenderContext): RenderContextState {
         context.replayTargetStable,
         context.rootScope,
         context.traceState,
+        context.repeatedItem,
       );
 }
 
@@ -573,6 +579,26 @@ function rootRenderContext(
 
 interface TemplateTraceState {
   renderCount: number;
+}
+
+/**
+ * One `forNode` row as its entry keeps it: the key it is tracked by and its
+ * current position, updated when the list moves it.
+ */
+interface RepeatedItem {
+  readonly key: unknown;
+  readonly index: number;
+}
+
+/** The row an interaction happened in, as DOM event hooks receive it. */
+function repeatedItemOf(
+  context: RenderContext,
+): CraftDomEvent['repeatedItem'] {
+  const item = context.repeatedItem;
+  if (item === undefined) return undefined;
+  return typeof item.key === 'string' || typeof item.key === 'number'
+    ? { track: item.key, index: item.index }
+    : { index: item.index };
 }
 
 /**
@@ -599,6 +625,7 @@ function childContext(
     source.replayTargetStable,
     source.rootScope,
     source.traceState,
+    source.repeatedItem,
   );
   if (overrides === undefined) return next;
   // The environment is copied the first time an override belongs to it.
@@ -617,6 +644,9 @@ function childContext(
         break;
       case 'traceState':
         next.traceState = value as TemplateTraceState | undefined;
+        break;
+      case 'repeatedItem':
+        next.repeatedItem = value as RepeatedItem | undefined;
         break;
       default:
         if (environment === undefined) {
@@ -679,6 +709,7 @@ function childNodeContext(
     source.replayTargetStable,
     clearRootScope ? undefined : source.rootScope,
     source.traceState,
+    source.repeatedItem,
   );
 }
 
@@ -2665,6 +2696,7 @@ class ElementRenderedNode implements RenderedNode {
                 this.localName,
                 this.context.componentName,
               ),
+              repeatedItem: repeatedItemOf(this.context),
             };
             const hooks = ɵinjectCraftDomEventHooks(this.context.injector);
             runInInjectionContext(this.context.injector, () =>
@@ -3658,6 +3690,17 @@ class ForRenderedNode implements RenderedNode {
         const traceState = { renderCount: 0 };
         const indexSignal = ɵcraftPrivateCell(index);
         const indexReader = createForIndexReader(indexSignal);
+        const created: ForRenderedEntry = {
+          key,
+          item,
+          index,
+          indexSignal,
+          indexReader,
+          traceState,
+          rendered: false,
+          pendingContext: undefined,
+          view: undefined as unknown as FragmentRenderedNode,
+        };
         const entryContext = childContext(this.context, {
           identity: ɵchildCraftRenderIdentity(
             this.context.identity,
@@ -3666,26 +3709,21 @@ class ForRenderedNode implements RenderedNode {
           replayTargetStable:
             this.context.replayTargetStable !== false &&
             String(key) !== String(index),
+          // The entry itself: an event reads its position when it fires.
+          repeatedItem: created,
         });
-        entry = {
-          key,
-          item,
-          index,
-          indexSignal,
-          indexReader,
-          traceState,
-          rendered: false,
-          pendingContext: createInPlace ? entryContext : undefined,
-          view: createInPlace
-            ? (undefined as unknown as FragmentRenderedNode)
-            : createFragment(
-                this.parent,
-                this.end,
-                entryContext,
-                [],
-                `craft-for:${String(key)}`,
-              ),
-        };
+        if (createInPlace) {
+          created.pendingContext = entryContext;
+        } else {
+          created.view = createFragment(
+            this.parent,
+            this.end,
+            entryContext,
+            [],
+            `craft-for:${String(key)}`,
+          );
+        }
+        entry = created;
         entriesToRender.push(entry);
       }
 
@@ -6636,6 +6674,7 @@ class DeferRenderedNode implements RenderedNode {
               localName,
               this.context.componentName,
             ),
+            repeatedItem: repeatedItemOf(this.context),
           };
           runInInjectionContext(this.context.injector, () =>
             executeDomEventHooks(hooks, interaction, () =>

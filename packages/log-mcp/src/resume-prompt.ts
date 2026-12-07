@@ -20,7 +20,7 @@ Outils : le serveur MCP des logs (resume.*, session.*, session.execute, recipe.l
    - qu'est-ce qui doit être identique à l'enregistrement (compte et rôle, données du serveur que la suite lit ou écrit, brouillon) ?
    - puis-je écrire sur le serveur pour y arriver (réinitialiser, recréer) ?
    - le parcours servira-t-il une fois ou plusieurs fois ?
-   Saute ce qui est déjà dit. La personne répond dans la conversation active ; le panneau intégré à l'onglet est en lecture seule pour l'instant. Ne duplique pas l'entretien dans le fil. Sans réponse précise : la prochaine action comme objectif, aucune écriture sans accord, validité limitée à la session. Reformule l'objectif en une phrase.
+   Saute ce qui est déjà dit : si resume.request retourne request.intent, c'est l'intention tapée dans « Reprendre ici » ; ne la redemande pas, pars d'elle pour la première question. La personne répond dans la conversation active ; le panneau intégré à l'onglet est en lecture seule pour l'instant. Ne duplique pas l'entretien dans le fil. Sans réponse précise : la prochaine action comme objectif, aucune écriture sans accord, validité limitée à la session. Reformule l'objectif en une phrase.
 
 3. Après l'entretien, restaurer et valider le point valide ; sinon exécuter la recette existante ; seulement sans point ni recette appropriés, conduire une reprise guidée. Réparer les vérifications resume.doctor en échec, puis le relancer. Ne tue aucun processus et ne modifie aucune configuration sans accord.
 
