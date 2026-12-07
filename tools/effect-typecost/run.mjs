@@ -345,14 +345,22 @@ function tsconfigFor(caseName) {
 
 function measure(caseName) {
   const configPath = join(here, `tsconfig.${caseName}.json`);
-  writeFileSync(configPath, `${JSON.stringify(tsconfigFor(caseName), null, 2)}\n`);
+  writeFileSync(
+    configPath,
+    `${JSON.stringify(tsconfigFor(caseName), null, 2)}\n`,
+  );
 
   let output;
   let failed = false;
   try {
     output = execFileSync(
       'npx',
-      ['tsc', '-p', relative(workspaceRoot, configPath), '--extendedDiagnostics'],
+      [
+        'tsc',
+        '-p',
+        relative(workspaceRoot, configPath),
+        '--extendedDiagnostics',
+      ],
       { cwd: workspaceRoot, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
     );
   } catch (error) {

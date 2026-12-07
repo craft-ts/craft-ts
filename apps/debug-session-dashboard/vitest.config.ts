@@ -14,15 +14,27 @@ export default defineConfig({
     tsconfigPaths: true,
     // As vite.config.ts resolves them.
     alias: {
-      '@craft-ts/core/server': path.join(workspaceRoot, 'libs/core/src/server.ts'),
+      '@craft-ts/core/server': path.join(
+        workspaceRoot,
+        'libs/core/src/server.ts',
+      ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/stream': path.join(workspaceRoot, 'libs/stream/src/index.ts'),
       '@craft-ts/ui/style': path.join(workspaceRoot, 'libs/ui/src/style.ts'),
       '@craft-ts/ui': path.join(workspaceRoot, 'libs/ui/src/index.ts'),
       // The subpath first: the bare entry would match it as a prefix.
-      '@craft-ts/component/style': path.join(workspaceRoot, 'libs/component/src/style.ts'),
-      '@craft-ts/session-trace': path.join(workspaceRoot, 'packages/session-trace/src/index.ts'),
-      '@craft-ts/component': path.join(workspaceRoot, 'libs/component/src/index.ts'),
+      '@craft-ts/component/style': path.join(
+        workspaceRoot,
+        'libs/component/src/style.ts',
+      ),
+      '@craft-ts/session-trace': path.join(
+        workspaceRoot,
+        'packages/session-trace/src/index.ts',
+      ),
+      '@craft-ts/component': path.join(
+        workspaceRoot,
+        'libs/component/src/index.ts',
+      ),
       '@craft-ts/style': path.join(workspaceRoot, 'libs/style/src/index.ts'),
       '@craft-ts/i18n': path.join(workspaceRoot, 'libs/i18n/src/index.ts'),
     },

@@ -33,7 +33,8 @@ export async function loadArchitectureGraph() {
   if (cached) return cached;
   const graph = analyzeDependencyGraph({
     rootDir: workspaceRoot,
-    tsConfigFilePath: 'libs/review-attestation/attestation-app/tsconfig.graph.json',
+    tsConfigFilePath:
+      'libs/review-attestation/attestation-app/tsconfig.graph.json',
   });
   writeFileSync(
     catalogPath,

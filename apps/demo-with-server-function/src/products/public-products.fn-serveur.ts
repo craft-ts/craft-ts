@@ -48,4 +48,6 @@ export const listPublicProducts = serverFunction(
   'demo.products.list',
   publicProductsInputSchema,
   { exposure: 'client', output: publicProductsOutputSchema },
-).handler(() => Effect.succeed(PUBLIC_PRODUCTS)).exposeErrors({});
+)
+  .handler(() => Effect.succeed(PUBLIC_PRODUCTS))
+  .exposeErrors({});

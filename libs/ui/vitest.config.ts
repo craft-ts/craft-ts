@@ -13,7 +13,10 @@ export default defineConfig({
   cacheDir: '../../node_modules/.vite/libs/ui',
   resolve: {
     alias: {
-      '@craft-ts/core/server': path.join(workspaceRoot, 'libs/core/src/server.ts'),
+      '@craft-ts/core/server': path.join(
+        workspaceRoot,
+        'libs/core/src/server.ts',
+      ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/component': path.join(
         workspaceRoot,

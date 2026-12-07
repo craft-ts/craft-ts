@@ -41,7 +41,10 @@ describe('documentation code blocks', () => {
     const broken = walkMarkdown(docsRoot).flatMap((path) =>
       codeLines(readFileSync(path, 'utf8'))
         .filter(({ text }) => /\byield \*(\s|$)/.test(text))
-        .map(({ line, text }) => `${relative(docsRoot, path)}:${line}: ${text.trim()}`),
+        .map(
+          ({ line, text }) =>
+            `${relative(docsRoot, path)}:${line}: ${text.trim()}`,
+        ),
     );
 
     expect(broken).toEqual([]);

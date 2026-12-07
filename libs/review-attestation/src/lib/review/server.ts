@@ -456,7 +456,9 @@ export async function startReviewServer(
   let folderLayoutApplying = false;
   let folderLayoutApplied = false;
   let templateAgentRunning = false;
-  let templateAgentResults: NonNullable<ReviewApiQueue['templateAgentResults']> = [];
+  let templateAgentResults: NonNullable<
+    ReviewApiQueue['templateAgentResults']
+  > = [];
   let closing = false;
   const stopServer: { current?: () => Promise<void> } = {};
   const port = options.port ?? 4320;
@@ -631,7 +633,9 @@ export async function startReviewServer(
               ?.toLowerCase()
               .startsWith('application/json')
           ) {
-            throw new Error('review: template agent requests require application/json.');
+            throw new Error(
+              'review: template agent requests require application/json.',
+            );
           }
           const body = await readJson(request);
           const submitted =
@@ -649,7 +653,9 @@ export async function startReviewServer(
                 typeof (entry as { revision?: unknown }).revision === 'string',
             )
           ) {
-            throw new Error('review: expected template card ids and revisions.');
+            throw new Error(
+              'review: expected template card ids and revisions.',
+            );
           }
           const references = submitted as {
             readonly id: string;
@@ -668,22 +674,31 @@ export async function startReviewServer(
               card.revision !== revision ||
               card.state === 'removed'
             ) {
-              throw new Error('review: a template card changed; reload before delegating.');
+              throw new Error(
+                'review: a template card changed; reload before delegating.',
+              );
             }
             return card;
           });
           templateAgentRunning = true;
           const rawResults: readonly TemplateAgentResult[] =
             await agent.run(selected);
-          if (!Array.isArray(rawResults) || rawResults.length !== selected.length) {
-            throw new Error('review: the template agent returned an incomplete batch.');
+          if (
+            !Array.isArray(rawResults) ||
+            rawResults.length !== selected.length
+          ) {
+            throw new Error(
+              'review: the template agent returned an incomplete batch.',
+            );
           }
           const resultsById = new Map<string, TemplateAgentResult>();
           for (const result of rawResults) {
             if (
               !result ||
               typeof result.id !== 'string' ||
-              !['accepted', 'contradiction', 'needs-human'].includes(result.outcome) ||
+              !['accepted', 'contradiction', 'needs-human'].includes(
+                result.outcome,
+              ) ||
               typeof result.rationale !== 'string' ||
               result.rationale.trim().length === 0 ||
               !Array.isArray(result.references) ||
@@ -692,23 +707,31 @@ export async function startReviewServer(
               ) ||
               resultsById.has(result.id)
             ) {
-              throw new Error('review: the template agent returned an invalid result.');
+              throw new Error(
+                'review: the template agent returned an invalid result.',
+              );
             }
             resultsById.set(result.id, result);
           }
           if (selected.some((card) => !resultsById.has(card.id))) {
-            throw new Error('review: the template agent returned mismatched cards.');
+            throw new Error(
+              'review: the template agent returned mismatched cards.',
+            );
           }
           if (options.refreshCards) cards = [...(await options.refreshCards())];
           const refreshed = selected.map((original) => {
-            const current = cards.find((candidate) => candidate.id === original.id);
+            const current = cards.find(
+              (candidate) => candidate.id === original.id,
+            );
             if (
               !current ||
               current.kind !== 'template' ||
               current.revision !== original.revision ||
               current.contextHash !== original.contextHash
             ) {
-              throw new Error('review: a template changed while the agent was reviewing it.');
+              throw new Error(
+                'review: a template changed while the agent was reviewing it.',
+              );
             }
             return current;
           });
@@ -717,30 +740,34 @@ export async function startReviewServer(
             if (!result) return [];
             return [{ ...result, id: card.id, revision: card.revision }];
           });
-          const decisions: TemplateAgentDecision[] = refreshed.flatMap((card) => {
-            const result = resultsById.get(card.id);
-            if (
-              !result ||
-              result.outcome !== 'accepted' ||
-              card.validationPolicy !== 'agent-allowed'
-            ) {
-              return [];
-            }
-            return [{
-              shape: card.shape,
-              id: card.id,
-              revision: card.revision,
-              verdict: 'ok-with-note',
-              note: result.rationale,
-              agentReview: {
-                kind: 'agent',
-                name: agent.name,
-                contextHash: card.contextHash,
-                references: result.references,
-                rationale: result.rationale,
-              },
-            }];
-          });
+          const decisions: TemplateAgentDecision[] = refreshed.flatMap(
+            (card) => {
+              const result = resultsById.get(card.id);
+              if (
+                !result ||
+                result.outcome !== 'accepted' ||
+                card.validationPolicy !== 'agent-allowed'
+              ) {
+                return [];
+              }
+              return [
+                {
+                  shape: card.shape,
+                  id: card.id,
+                  revision: card.revision,
+                  verdict: 'ok-with-note',
+                  note: result.rationale,
+                  agentReview: {
+                    kind: 'agent',
+                    name: agent.name,
+                    contextHash: card.contextHash,
+                    references: result.references,
+                    rationale: result.rationale,
+                  },
+                },
+              ];
+            },
+          );
           if (decisions.length > 0 && options.onDecisions) {
             const updated = await options.onDecisions(decisions);
             if (updated) cards = [...updated];
@@ -848,7 +875,9 @@ export async function startReviewServer(
             throw new Error('review: expected a shape and a verdict.');
           }
           if (decision.agentReview !== undefined) {
-            throw new Error('review: agent authorship is assigned by the server.');
+            throw new Error(
+              'review: agent authorship is assigned by the server.',
+            );
           }
           if (!REVIEW_VERDICTS.has(decision.verdict)) {
             throw new Error(`review: unknown verdict '${decision.verdict}'.`);
@@ -970,7 +999,8 @@ export async function startReviewServer(
           )
         ) {
           writeJson(response, 409, {
-            error: 'review: accept the folder-layout proposal before applying it.',
+            error:
+              'review: accept the folder-layout proposal before applying it.',
           });
           return;
         }

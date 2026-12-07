@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { craftUse, flattenClientMiddlewares, runClientMiddlewareChain, CraftTestBed } from '@craft-ts/core';
+import {
+  craftUse,
+  flattenClientMiddlewares,
+  runClientMiddlewareChain,
+  CraftTestBed,
+} from '@craft-ts/core';
 import { craftMiddleware } from '@craft-ts/core/server';
 
 const trace: string[] = [];

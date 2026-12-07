@@ -10,31 +10,37 @@ const rule = require('./require-server-function-codec.cjs');
 async function lint(code: string, filePath = 'functions.ts') {
   const eslint = new ESLint({
     overrideConfigFile: true,
-    overrideConfig: [{
-      files: ['**/*.ts'],
-      languageOptions: { parser: tsParser },
-      plugins: { local: { rules: { codec: rule } } },
-      rules: { 'local/codec': 'error' },
-    }],
+    overrideConfig: [
+      {
+        files: ['**/*.ts'],
+        languageOptions: { parser: tsParser },
+        plugins: { local: { rules: { codec: rule } } },
+        rules: { 'local/codec': 'error' },
+      },
+    ],
   });
   return eslint.lintText(code, { filePath });
 }
 
 describe('require-server-function-codec', () => {
   it('accepts client functions with both input and output schemas', async () => {
-    const [result] = await lint([
-      "import { serverFunction } from '@craft-ts/core/server';",
-      "serverFunction('users.list', inputSchema, { exposure: 'client', output: outputSchema });",
-    ].join('\n'));
+    const [result] = await lint(
+      [
+        "import { serverFunction } from '@craft-ts/core/server';",
+        "serverFunction('users.list', inputSchema, { exposure: 'client', output: outputSchema });",
+      ].join('\n'),
+    );
     expect(result.messages).toEqual([]);
   });
 
   it('reports missing input decoding and output encoding separately', async () => {
-    const [result] = await lint([
-      "import { serverFunction } from '@craft-ts/core/server';",
-      "serverFunction('users.list', undefined, { exposure: 'client', output: outputSchema });",
-      "serverFunction('users.search', inputSchema, { exposure: 'client' });",
-    ].join('\n'));
+    const [result] = await lint(
+      [
+        "import { serverFunction } from '@craft-ts/core/server';",
+        "serverFunction('users.list', undefined, { exposure: 'client', output: outputSchema });",
+        "serverFunction('users.search', inputSchema, { exposure: 'client' });",
+      ].join('\n'),
+    );
     expect(result.messages.map((message) => message.messageId)).toEqual([
       'input',
       'output',
@@ -42,11 +48,13 @@ describe('require-server-function-codec', () => {
   });
 
   it('accepts a specific opaque boundary exemption and rejects a vague one', async () => {
-    const [result] = await lint([
-      "import { serverFunction } from '@craft-ts/core/server';",
-      "serverFunction('opaque.ok', input, { exposure: 'client', codecExemption: 'Third-party signed opaque payload; handled by the vendor SDK.' });",
-      "serverFunction('opaque.bad', input, { exposure: 'client', codecExemption: 'opaque' });",
-    ].join('\n'));
+    const [result] = await lint(
+      [
+        "import { serverFunction } from '@craft-ts/core/server';",
+        "serverFunction('opaque.ok', input, { exposure: 'client', codecExemption: 'Third-party signed opaque payload; handled by the vendor SDK.' });",
+        "serverFunction('opaque.bad', input, { exposure: 'client', codecExemption: 'opaque' });",
+      ].join('\n'),
+    );
     expect(result.messages.map((message) => message.messageId)).toEqual([
       'exemption',
     ]);
@@ -62,27 +70,35 @@ describe('require-server-function-codec', () => {
   });
 
   it('covers portable functions, imported aliases and shared contracts', async () => {
-    const [result] = await lint([
-      "import { serverFunctionContract as contract } from '@craft-ts/core';",
-      "import { portableServerFunction as portable } from '@craft-ts/core/server';",
-      "portable('users.list', inputSchema, { exposure: 'client', output: outputSchema });",
-      "contract({ id: 'users.get', input: inputSchema, exposure: 'client' });",
-    ].join('\n'));
-    expect(result.messages.map((message) => message.messageId)).toEqual(['output']);
+    const [result] = await lint(
+      [
+        "import { serverFunctionContract as contract } from '@craft-ts/core';",
+        "import { portableServerFunction as portable } from '@craft-ts/core/server';",
+        "portable('users.list', inputSchema, { exposure: 'client', output: outputSchema });",
+        "contract({ id: 'users.get', input: inputSchema, exposure: 'client' });",
+      ].join('\n'),
+    );
+    expect(result.messages.map((message) => message.messageId)).toEqual([
+      'output',
+    ]);
   });
 
   it('covers namespace imports and ignores server-only contracts', async () => {
-    const [result] = await lint([
-      "import * as core from '@craft-ts/core';",
-      "core.serverFunctionContract({ id: 'users.get', input: inputSchema, exposure: 'client', output: outputSchema });",
-      "core.serverFunctionContract({ id: 'users.internal', input: inputSchema, exposure: 'server' });",
-    ].join('\n'));
+    const [result] = await lint(
+      [
+        "import * as core from '@craft-ts/core';",
+        "core.serverFunctionContract({ id: 'users.get', input: inputSchema, exposure: 'client', output: outputSchema });",
+        "core.serverFunctionContract({ id: 'users.internal', input: inputSchema, exposure: 'server' });",
+      ].join('\n'),
+    );
     expect(result.messages).toEqual([]);
   });
 
   it('is enabled as an error in the recommended preset', () => {
     expect(
-      plugin.configs.recommended.rules['craft-ts/require-server-function-codec'],
+      plugin.configs.recommended.rules[
+        'craft-ts/require-server-function-codec'
+      ],
     ).toBe('error');
   });
 });

@@ -46,7 +46,9 @@ const CRAFT_GUARD = `export const probeGuard = craftGen(function* () {
   return true;
 });`;
 
-const handler = (name) => `      ${name}: craftExceptionHandler(function* ({ globalError }) {
+const handler = (
+  name,
+) => `      ${name}: craftExceptionHandler(function* ({ globalError }) {
         return globalError();
       }),`;
 
@@ -54,7 +56,9 @@ const handler = (name) => `      ${name}: craftExceptionHandler(function* ({ glo
 // (the union resolves to never there); it is a post-inference assert over the
 // whole collection. A case that omits craftRoutes + assertExhaustiveRouteExceptions
 // therefore tests nothing at all.
-const routeCollection = (handlers) => `export const { probeRoutes } = craftRoutes('probe', [
+const routeCollection = (
+  handlers,
+) => `export const { probeRoutes } = craftRoutes('probe', [
   craftRoute(
     'probe',
     {
@@ -105,8 +109,7 @@ ${routeCollection([handler('NotFound'), handler('Unauthorized'), handler('RateLi
   },
   {
     name: 'effect-errors-not-extracted',
-    what:
-      'guard yields an Effect whose E has 3 tags; handlers are written for those tags',
+    what: 'guard yields an Effect whose E has 3 tags; handlers are written for those tags',
     source: `import {
   assertExhaustiveRouteExceptions,
   craftExceptionHandler,
@@ -167,7 +170,10 @@ for (const entry of cases) {
   const file = join(casesDir, `${entry.name}.ts`);
   writeFileSync(file, entry.source);
   const configPath = join(here, `tsconfig.${entry.name}.json`);
-  writeFileSync(configPath, `${JSON.stringify(tsconfigFor(entry.name), null, 2)}\n`);
+  writeFileSync(
+    configPath,
+    `${JSON.stringify(tsconfigFor(entry.name), null, 2)}\n`,
+  );
 
   let output = '';
   try {

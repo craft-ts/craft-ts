@@ -53,10 +53,13 @@ describe('yieldable Effect middleware adapter', () => {
       .use(audit)
       .handler(({ input }) => Effect.succeed(`${input.value}:ok`))
       .exposeErrors({});
-    const server = createServer({ functions: [fn], execute: executeEffect().run });
+    const server = createServer({
+      functions: [fn],
+      execute: executeEffect().run,
+    });
 
-    await expect(server.invoke('effect.registry', { value: 'Ada' })).resolves.toBe(
-      'Ada:ok',
-    );
+    await expect(
+      server.invoke('effect.registry', { value: 'Ada' }),
+    ).resolves.toBe('Ada:ok');
   });
 });

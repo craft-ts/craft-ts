@@ -1,5 +1,8 @@
 import { clientContext, craftMiddleware } from '@craft-ts/core/server';
-import { RequestLocaleContext, RequestedByContext } from '../shared/request-context';
+import {
+  RequestLocaleContext,
+  RequestedByContext,
+} from '../shared/request-context';
 import { Effect } from 'effect';
 import {
   requestedByHandshake,

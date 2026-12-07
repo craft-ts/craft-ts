@@ -12,7 +12,10 @@ export default defineConfig(() => ({
   resolve: {
     tsconfigPaths: true,
     alias: {
-      '@craft-ts/core/server': path.join(workspaceRoot, 'libs/core/src/server.ts'),
+      '@craft-ts/core/server': path.join(
+        workspaceRoot,
+        'libs/core/src/server.ts',
+      ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/component/testing': path.join(
         workspaceRoot,
@@ -42,10 +45,7 @@ export default defineConfig(() => ({
         'libs/i18n/src/testing.ts',
       ),
       '@craft-ts/i18n': path.join(workspaceRoot, 'libs/i18n/src/index.ts'),
-      '@craft-ts/effect': path.join(
-        workspaceRoot,
-        'libs/effect/src/index.ts',
-      ),
+      '@craft-ts/effect': path.join(workspaceRoot, 'libs/effect/src/index.ts'),
       '@craft-ts/deploy-alchemy': path.join(
         workspaceRoot,
         'libs/deploy-alchemy/src/index.ts',

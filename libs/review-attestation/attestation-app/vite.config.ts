@@ -15,10 +15,7 @@ const aliases = {
     root,
     '../src/lib/review/frame.ts',
   ),
-  '@craft-ts/style-testing/review': resolve(
-    root,
-    '../src/lib/review/index.ts',
-  ),
+  '@craft-ts/style-testing/review': resolve(root, '../src/lib/review/index.ts'),
   '@craft-ts/style-testing': resolve(root, '../src/index.ts'),
   '@craft-ts/dev-tools/attestation-review': resolve(
     root,

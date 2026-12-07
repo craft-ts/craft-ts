@@ -29,61 +29,78 @@ function docsRenderer() {
   return {
     name: 'docs-herbier-renderer',
     configureServer(server: ViteDevServer) {
-      server.middlewares.use((request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => {
-        const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
-        if (url.pathname === '/search-index.json') {
+      server.middlewares.use(
+        (
+          request: IncomingMessage,
+          response: ServerResponse,
+          next: (error?: unknown) => void,
+        ) => {
+          const url = new URL(
+            request.url ?? '/',
+            `http://${request.headers.host ?? 'localhost'}`,
+          );
+          if (url.pathname === '/search-index.json') {
+            void (async () => {
+              try {
+                const dev = await server.ssrLoadModule('/src/server/dev.ts');
+                response.setHeader('content-type', 'application/json');
+                response.end(JSON.stringify(await dev.devSearchIndex()));
+              } catch (error) {
+                next(error);
+              }
+            })();
+            return;
+          }
+          if (
+            url.pathname.startsWith('/page-data/') &&
+            url.pathname.endsWith('.json')
+          ) {
+            void (async () => {
+              try {
+                const dev = await server.ssrLoadModule('/src/server/dev.ts');
+                const page = await dev.devPageData(
+                  url.pathname
+                    .slice('/page-data'.length)
+                    .replace(/\.json$/, '')
+                    .replace(/\/index$/, '/'),
+                  '/',
+                );
+                response.statusCode = page ? 200 : 404;
+                response.setHeader('content-type', 'application/json');
+                response.end(JSON.stringify(page ?? null));
+              } catch (error) {
+                next(error);
+              }
+            })();
+            return;
+          }
+          if (isAsset(url.pathname)) {
+            next();
+            return;
+          }
           void (async () => {
             try {
               const dev = await server.ssrLoadModule('/src/server/dev.ts');
-              response.setHeader('content-type', 'application/json');
-              response.end(JSON.stringify(await dev.devSearchIndex()));
-            } catch (error) {
-              next(error);
-            }
-          })();
-          return;
-        }
-        if (url.pathname.startsWith('/page-data/') && url.pathname.endsWith('.json')) {
-          void (async () => {
-            try {
-              const dev = await server.ssrLoadModule('/src/server/dev.ts');
-              const page = await dev.devPageData(
-                url.pathname.slice('/page-data'.length).replace(/\.json$/, '').replace(/\/index$/, '/'),
+              const result = await dev.renderDevPage(
+                url.pathname,
+                {
+                  scripts: ['/src/client.ts'],
+                  // The emitted stylesheet as CSS, so the drawn page is styled before any script runs.
+                  styles: ['/@id/__x00__virtual:craft-style.css?direct'],
+                },
                 '/',
               );
-              response.statusCode = page ? 200 : 404;
-              response.setHeader('content-type', 'application/json');
-              response.end(JSON.stringify(page ?? null));
+              response.statusCode = result.status;
+              response.setHeader('content-type', 'text/html; charset=utf-8');
+              response.end(
+                await server.transformIndexHtml(url.pathname, result.html),
+              );
             } catch (error) {
               next(error);
             }
           })();
-          return;
-        }
-        if (isAsset(url.pathname)) {
-          next();
-          return;
-        }
-        void (async () => {
-          try {
-            const dev = await server.ssrLoadModule('/src/server/dev.ts');
-            const result = await dev.renderDevPage(
-              url.pathname,
-              {
-                scripts: ['/src/client.ts'],
-                // The emitted stylesheet as CSS, so the drawn page is styled before any script runs.
-                styles: ['/@id/__x00__virtual:craft-style.css?direct'],
-              },
-              '/',
-            );
-            response.statusCode = result.status;
-            response.setHeader('content-type', 'text/html; charset=utf-8');
-            response.end(await server.transformIndexHtml(url.pathname, result.html));
-          } catch (error) {
-            next(error);
-          }
-        })();
-      });
+        },
+      );
     },
   };
 }
@@ -105,12 +122,24 @@ export default defineConfig(({ command }) => ({
       ],
       alias: {
         '@craft-ts/style': path.resolve(workspace, 'libs/style/src/index.ts'),
-        '@craft-ts/core/server': path.resolve(workspace, 'libs/core/src/server.ts'),
+        '@craft-ts/core/server': path.resolve(
+          workspace,
+          'libs/core/src/server.ts',
+        ),
         '@craft-ts/core': path.resolve(workspace, 'libs/core/src/index.ts'),
-        '@craft-ts/component/style': path.resolve(workspace, 'libs/component/src/style.ts'),
-        '@craft-ts/component': path.resolve(workspace, 'libs/component/src/index.ts'),
+        '@craft-ts/component/style': path.resolve(
+          workspace,
+          'libs/component/src/style.ts',
+        ),
+        '@craft-ts/component': path.resolve(
+          workspace,
+          'libs/component/src/index.ts',
+        ),
         '@craft-ts/ui/style': path.resolve(workspace, 'libs/ui/src/style.ts'),
-        '@craft-ts/docs-ui/style': path.resolve(workspace, 'libs/docs-ui/src/style.ts'),
+        '@craft-ts/docs-ui/style': path.resolve(
+          workspace,
+          'libs/docs-ui/src/style.ts',
+        ),
       },
     }),
   ],
@@ -120,10 +149,13 @@ export default defineConfig(({ command }) => ({
     fs: { allow: [workspace] },
   },
   resolve: { tsconfigPaths: true },
-  build: craftProductionBuildOptions(path.resolve(workspace, 'dist/apps/docs-herbier'), {
-    manifest: true,
-    assetsDir: 'static',
-    cssCodeSplit: false,
-    rollupOptions: { input: path.resolve(root, 'src/client.ts') },
-  }),
+  build: craftProductionBuildOptions(
+    path.resolve(workspace, 'dist/apps/docs-herbier'),
+    {
+      manifest: true,
+      assetsDir: 'static',
+      cssCodeSplit: false,
+      rollupOptions: { input: path.resolve(root, 'src/client.ts') },
+    },
+  ),
 }));

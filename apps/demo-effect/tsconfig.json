@@ -39,13 +39,8 @@
         "diagnosticsName": true,
         "overrides": [
           {
-            "include": [
-              "src/**/*.ts"
-            ],
-            "exclude": [
-              "src/**/*.spec.ts",
-              "src/**/*.test.ts"
-            ],
+            "include": ["src/**/*.ts"],
+            "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"],
             "options": {
               "diagnosticSeverity": {
                 "floatingEffect": "error",

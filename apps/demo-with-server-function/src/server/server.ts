@@ -1,4 +1,10 @@
-import { createCsrfMiddleware, createHttpServer as createHttpApplication, createSecurityMiddleware, createServer, type Server } from '@craft-ts/core/server';
+import {
+  createCsrfMiddleware,
+  createHttpServer as createHttpApplication,
+  createSecurityMiddleware,
+  createServer,
+  type Server,
+} from '@craft-ts/core/server';
 import { executeEffect } from '@craft-ts/effect';
 import { Layer } from 'effect';
 import {

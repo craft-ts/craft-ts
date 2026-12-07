@@ -4,7 +4,8 @@
 #   affects, on the Node version of .nvmrc; plus the release-group invariants
 #   (one version, every published dependency released with its dependents).
 # - node-compat: the published packages declare `engines.node >=20.19.0`; their
-#   tests and builds run on the oldest supported Node of each LTS line.
+#   built entry points are loaded with the oldest supported Node of each LTS
+#   line (tools/smoke-published-packages.mjs).
 name: CI
 
 on:
@@ -57,13 +58,18 @@ jobs:
         node: ['20.19.0', '22.12.0']
     steps:
       - uses: actions/checkout@v4
+      # The tooling (Nx, Vite 8, TypeScript 7) needs the Node of .nvmrc: build
+      # with it, then load what a consumer installs with the oldest supported
+      # Node of each LTS line.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: |
+          projects=$(node -p "require('./nx.json').release.projects.join(',')")
+          npx nx run-many -t build --projects="$projects" --parallel=2 --outputStyle=stream
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
-      - run: npm run build --prefix packages/session-trace
-      # The published projects, read from the release group itself.
-      - run: |
-          projects=$(node -p "require('./nx.json').release.projects.join(',')")
-          npx nx run-many -t test build --projects="$projects" --parallel=2 --outputStyle=stream
+      - run: node tools/smoke-published-packages.mjs

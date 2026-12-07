@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { craftException, executeGeneratorCompatibleFactoryAsync, isCraftException, provideServerFunctionTransport, readServerFunctionFailure, CraftTestBed } from '@craft-ts/core';
+import {
+  craftException,
+  executeGeneratorCompatibleFactoryAsync,
+  isCraftException,
+  provideServerFunctionTransport,
+  readServerFunctionFailure,
+  CraftTestBed,
+} from '@craft-ts/core';
 import { type ServerFunctionInput } from '@craft-ts/core/server';
 import {
   assertServerFunctionArchitecture,

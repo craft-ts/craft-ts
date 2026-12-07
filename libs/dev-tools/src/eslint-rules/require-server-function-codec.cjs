@@ -34,10 +34,14 @@ module.exports = {
         if (!CORE_PACKAGES.has(source)) return;
         for (const specifier of node.specifiers) {
           if (specifier.type === 'ImportSpecifier') {
-            const imported = specifier.imported.type === 'Identifier'
-              ? specifier.imported.name
-              : specifier.imported.value;
-            if (imported === 'serverFunction' || imported === 'portableServerFunction')
+            const imported =
+              specifier.imported.type === 'Identifier'
+                ? specifier.imported.name
+                : specifier.imported.value;
+            if (
+              imported === 'serverFunction' ||
+              imported === 'portableServerFunction'
+            )
               serverFunctionBindings.add(specifier.local.name);
             if (imported === 'serverFunctionContract')
               contractBindings.add(specifier.local.name);
@@ -65,7 +69,10 @@ module.exports = {
           )
             context.report({ node: node.callee, messageId: 'input' });
           if (propertyValue(options, 'output') === undefined)
-            context.report({ node: options ?? node.callee, messageId: 'output' });
+            context.report({
+              node: options ?? node.callee,
+              messageId: 'output',
+            });
           return;
         }
 
@@ -89,21 +96,28 @@ module.exports = {
       const callee = node.callee;
       if (callee.type === 'Identifier')
         return serverFunctionBindings.has(callee.name);
-      return callee.type === 'MemberExpression' &&
+      return (
+        callee.type === 'MemberExpression' &&
         !callee.computed &&
         callee.object.type === 'Identifier' &&
         serverFunctionNamespaces.has(callee.object.name) &&
-        ['serverFunction', 'portableServerFunction'].includes(callee.property.name);
+        ['serverFunction', 'portableServerFunction'].includes(
+          callee.property.name,
+        )
+      );
     }
 
     function isContractCall(node) {
       const callee = node.callee;
-      if (callee.type === 'Identifier') return contractBindings.has(callee.name);
-      return callee.type === 'MemberExpression' &&
+      if (callee.type === 'Identifier')
+        return contractBindings.has(callee.name);
+      return (
+        callee.type === 'MemberExpression' &&
         !callee.computed &&
         callee.object.type === 'Identifier' &&
         serverFunctionNamespaces.has(callee.object.name) &&
-        callee.property.name === 'serverFunctionContract';
+        callee.property.name === 'serverFunctionContract'
+      );
     }
   },
 };
@@ -119,6 +133,7 @@ function propertyValue(node, name) {
   if (!property) return undefined;
   const value = property.value;
   if (value.type === 'Literal') return value.value;
-  if (value.type === 'Identifier' && value.name === 'undefined') return undefined;
+  if (value.type === 'Identifier' && value.name === 'undefined')
+    return undefined;
   return value;
 }

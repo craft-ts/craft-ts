@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { craftUnique, createServerFunctionClient, executeGeneratorCompatibleFactoryAsync, provideServerFunctionTransport, requireServerPermission, serverFunctionContract, CraftTestBed, type ServerFunctionRequest, type StandardSchemaV1 } from '@craft-ts/core';
+import {
+  craftUnique,
+  createServerFunctionClient,
+  executeGeneratorCompatibleFactoryAsync,
+  provideServerFunctionTransport,
+  requireServerPermission,
+  serverFunctionContract,
+  CraftTestBed,
+  type ServerFunctionRequest,
+  type StandardSchemaV1,
+} from '@craft-ts/core';
 import { createServer, serverFunction } from '@craft-ts/core/server';
 import { InjectionToken } from './host/craft-compat';
 import { Data, Effect } from 'effect';
@@ -24,20 +34,22 @@ const numberSchema = (
 
 describe('server functions', () => {
   it('keeps codec exemptions specific to opaque boundaries', () => {
-    expect(() => serverFunctionContract({
-      id: 'opaque.short',
-      input: numberSchema((value) => value),
-      exposure: 'client',
-      codecExemption: 'opaque',
-    })).toThrow('codec exemption must explain');
-    expect(serverFunctionContract({
-      id: 'opaque.signed',
-      input: numberSchema((value) => value),
-      exposure: 'client',
-      codecExemption: 'Vendor signed payload; decoded by VendorSdk.',
-    }).codecExemption).toBe(
-      'Vendor signed payload; decoded by VendorSdk.',
-    );
+    expect(() =>
+      serverFunctionContract({
+        id: 'opaque.short',
+        input: numberSchema((value) => value),
+        exposure: 'client',
+        codecExemption: 'opaque',
+      }),
+    ).toThrow('codec exemption must explain');
+    expect(
+      serverFunctionContract({
+        id: 'opaque.signed',
+        input: numberSchema((value) => value),
+        exposure: 'client',
+        codecExemption: 'Vendor signed payload; decoded by VendorSdk.',
+      }).codecExemption,
+    ).toBe('Vendor signed payload; decoded by VendorSdk.');
   });
 
   beforeEach(() => CraftTestBed.resetTestingModule());
@@ -66,7 +78,10 @@ describe('server functions', () => {
     });
     const implementation = serverFunction(contract)
       .pipe(requireServerPermission('users:read'))
-      .handler(({ input, required }) => `${(required(CurrentUser) as { id: string }).id}:${input}`)
+      .handler(
+        ({ input, required }) =>
+          `${(required(CurrentUser) as { id: string }).id}:${input}`,
+      )
       .exposeErrors({});
     const requests: ServerFunctionRequest[] = [];
     CraftTestBed.configureTestingModule({

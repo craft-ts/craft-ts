@@ -14,10 +14,16 @@ const aliases = {
   // The review server's own plugin, before the bare entry swallows it.
   '@craft-ts/style/vite': resolve(root, '../../style/src/plugin/vite.ts'),
   '@craft-ts/style': resolve(root, '../../style/src/index.ts'),
-  '@craft-ts/style-testing/review/frame': resolve(root, '../src/lib/review/frame.ts'),
+  '@craft-ts/style-testing/review/frame': resolve(
+    root,
+    '../src/lib/review/frame.ts',
+  ),
   '@craft-ts/style-testing/review': resolve(root, '../src/lib/review/index.ts'),
   '@craft-ts/style-testing': resolve(root, '../src/index.ts'),
-  '@craft-ts/dev-tools/contrast': resolve(root, '../../dev-tools/src/scripts/contrast.ts'),
+  '@craft-ts/dev-tools/contrast': resolve(
+    root,
+    '../../dev-tools/src/scripts/contrast.ts',
+  ),
   '@craft-ts/dev-tools/attestation-review': resolve(
     root,
     '../../dev-tools/src/attestation-review.ts',

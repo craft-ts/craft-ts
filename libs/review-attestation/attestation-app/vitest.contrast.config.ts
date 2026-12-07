@@ -19,6 +19,8 @@ export default defineConfig({
     name: 'craft-ts-review-app-contrast',
     globals: true,
     environment: 'node',
-    include: ['libs/review-attestation/attestation-app/src/**/*.contrast.spec.ts'],
+    include: [
+      'libs/review-attestation/attestation-app/src/**/*.contrast.spec.ts',
+    ],
   },
 });

@@ -11,7 +11,10 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
     alias: {
-      '@craft-ts/core/server': path.join(workspaceRoot, 'libs/core/src/server.ts'),
+      '@craft-ts/core/server': path.join(
+        workspaceRoot,
+        'libs/core/src/server.ts',
+      ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/component': path.join(
         workspaceRoot,
@@ -23,7 +26,9 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     // Each passing test leaves the fingerprint of what it exercised in
     // .craft/behavior-proofs.json, which the architecture suite reads.
-    setupFiles: [path.join(workspaceRoot, 'libs/core/src/behavior-proofs.vitest-setup.ts')],
+    setupFiles: [
+      path.join(workspaceRoot, 'libs/core/src/behavior-proofs.vitest-setup.ts'),
+    ],
     reporters: ['default', behaviorProofReporter({ rootDir: root })],
     environment: 'node',
   },

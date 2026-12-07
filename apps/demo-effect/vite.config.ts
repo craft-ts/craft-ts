@@ -35,12 +35,15 @@ function demoEffectTypecheckStatusPlugin() {
   return {
     name: 'demo-effect-typecheck-status',
     configureServer(server: ViteDevServer) {
-      server.middlewares.use('/__demo-effect/typecheck', (_request, response) => {
-        response.statusCode = 200;
-        response.setHeader('content-type', 'application/json');
-        response.setHeader('cache-control', 'no-store');
-        response.end(JSON.stringify(readTypecheckStatus()));
-      });
+      server.middlewares.use(
+        '/__demo-effect/typecheck',
+        (_request, response) => {
+          response.statusCode = 200;
+          response.setHeader('content-type', 'application/json');
+          response.setHeader('cache-control', 'no-store');
+          response.end(JSON.stringify(readTypecheckStatus()));
+        },
+      );
     },
   };
 }
@@ -56,7 +59,10 @@ export default defineConfig({
       include: [path.resolve(root, '../../libs/component/src')],
       alias: {
         '@craft-ts/style': path.resolve(root, '../../libs/style/src/index.ts'),
-        '@craft-ts/core/server': path.resolve(root, '../../libs/core/src/server.ts'),
+        '@craft-ts/core/server': path.resolve(
+          root,
+          '../../libs/core/src/server.ts',
+        ),
         '@craft-ts/core': path.resolve(root, '../../libs/core/src/index.ts'),
         '@craft-ts/component': path.resolve(
           root,

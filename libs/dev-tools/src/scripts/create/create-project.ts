@@ -1729,7 +1729,8 @@ function starterUiCopy(context: TemplateContext, french: boolean) {
         servicesEffect:
           'Service Effect : Context.Service + Layer + provideLayer sont installés à l’échelle de l’application.',
         typecheckRunning: 'Vérification des types en cours…',
-        typecheckFailed: 'La vérification des types a échoué — l’application continue.',
+        typecheckFailed:
+          'La vérification des types a échoué — l’application continue.',
         typecheckDismiss: 'Fermer l’avertissement de vérification des types',
         domainBody: `Voici la frontière du domaine ${domain}. Ajoutez-y le flux métier.`,
         componentsContinue: 'Continuer',
@@ -3053,9 +3054,11 @@ function aboutPageTs(context: TemplateContext): string {
   const i18nImport = context.config.i18n.enabled
     ? "import { i18n } from '../i18n';\n"
     : '';
-  const children = [`heading({ 'aria-label': ${title} }, ${title}),`, ...sample, `p(${body}),`].join(
-    '\n      ',
-  );
+  const children = [
+    `heading({ 'aria-label': ${title} }, ${title}),`,
+    ...sample,
+    `p(${body}),`,
+  ].join('\n      ');
   return `import { craftComponent, div, heading, p } from '@craft-ts/component';
 ${surfaceImport}${i18nImport}
 
@@ -3367,7 +3370,9 @@ function effectHomePageTs(context: TemplateContext): string {
     ? "import { i18n } from '../i18n';\n"
     : '';
   const effectImport =
-    context.config.backendRuntime === 'none' ? '' : "import { Effect } from 'effect';\n";
+    context.config.backendRuntime === 'none'
+      ? ''
+      : "import { Effect } from 'effect';\n";
   const hasI18n = context.config.i18n.enabled;
   const summary = hasI18n
     ? "p(i18n.t('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),"
@@ -3784,11 +3789,7 @@ function readme(context: TemplateContext): string {
           `- one lazy route: ${'`'}/${context.config.domain}${'`'};`,
           '- no explanatory demo pages; add a form with `craft add form <name>`.',
         ]),
-    ...(designSystem
-      ? [
-          '- a typed-CSS design-system composition;',
-        ]
-      : []),
+    ...(designSystem ? ['- a typed-CSS design-system composition;'] : []),
     '- development logs forwarded from Craft Console.* to a local JSONL server;',
     '- MCP configuration for Craft guidance, logs and the browser page surface;',
     '- flat-config ESLint with Craft rules;',
@@ -4066,7 +4067,10 @@ function agentFiles(
       : BASE_AGENT_SKILL;
   const referenceGuidance = referenceAgentGuidance(config);
   const skillBase = referenceGuidance
-    ? baseSkill.replace('## Workflow', `${referenceGuidance.trim()}\n\n## Workflow`)
+    ? baseSkill.replace(
+        '## Workflow',
+        `${referenceGuidance.trim()}\n\n## Workflow`,
+      )
     : baseSkill;
   const skill = `${skillBase}${effectEnabled ? `\n${EFFECT_AGENT_SKILL}` : ''}`;
   if (agent === 'codex') {
@@ -4192,10 +4196,9 @@ function templates(context: TemplateContext): Record<string, string> {
           ...(hasServer
             ? {}
             : {
-                'src/app/api.ts':
-                  effect
-                    ? "export { loadWelcome } from './domain';\nexport type { WelcomeResponse } from './domain';\n"
-                    : apiTs(context),
+                'src/app/api.ts': effect
+                  ? "export { loadWelcome } from './domain';\nexport type { WelcomeResponse } from './domain';\n"
+                  : apiTs(context),
               }),
           ...(effect
             ? {
@@ -4204,7 +4207,10 @@ function templates(context: TemplateContext): Record<string, string> {
                   : {}),
                 'src/app/home-page.ts': effectHomePageTs(context),
                 ...(hasServer
-                  ? { 'src/app/home-page.service.ts': plainHomePageServiceTs(context) }
+                  ? {
+                      'src/app/home-page.service.ts':
+                        plainHomePageServiceTs(context),
+                    }
                   : {}),
               }
             : {

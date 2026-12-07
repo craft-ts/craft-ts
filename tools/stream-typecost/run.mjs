@@ -82,7 +82,10 @@ function pipeline(n) {
 }
 
 function caseSource(n, terminal) {
-  const exceptionImports = Array.from({ length: Math.max(n, 1) }, (_, i) => `E${i}`);
+  const exceptionImports = Array.from(
+    { length: Math.max(n, 1) },
+    (_, i) => `E${i}`,
+  );
   const body = [
     `import { adding, source, type ${exceptionImports.join(', type ')} } from './fixtures';`,
     n === 0
@@ -112,7 +115,12 @@ function caseSource(n, terminal) {
 
 const cases = [];
 for (const n of COUNTS) {
-  cases.push({ arm: 'pipe', n, name: `pipe-${n}`, source: caseSource(n, false) });
+  cases.push({
+    arm: 'pipe',
+    n,
+    name: `pipe-${n}`,
+    source: caseSource(n, false),
+  });
   cases.push({
     arm: 'terminal',
     n,
@@ -145,14 +153,22 @@ function tsconfigFor(caseName) {
 
 function measure(caseName) {
   const configPath = join(here, `tsconfig.${caseName}.json`);
-  writeFileSync(configPath, `${JSON.stringify(tsconfigFor(caseName), null, 2)}\n`);
+  writeFileSync(
+    configPath,
+    `${JSON.stringify(tsconfigFor(caseName), null, 2)}\n`,
+  );
 
   let output;
   let failed = false;
   try {
     output = execFileSync(
       'npx',
-      ['tsc', '-p', relative(workspaceRoot, configPath), '--extendedDiagnostics'],
+      [
+        'tsc',
+        '-p',
+        relative(workspaceRoot, configPath),
+        '--extendedDiagnostics',
+      ],
       { cwd: workspaceRoot, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
     );
   } catch (error) {
@@ -237,7 +253,9 @@ if (broken.length > 0) {
     `\n!! ${broken.length} case(s) did not type-check: ${broken.map((r) => r.name).join(', ')}`,
   );
   for (const r of broken.slice(0, 2)) {
-    console.log(`\n--- ${r.name} ---\n${r.output.split('\n').slice(0, 8).join('\n')}`);
+    console.log(
+      `\n--- ${r.name} ---\n${r.output.split('\n').slice(0, 8).join('\n')}`,
+    );
   }
   process.exitCode = 1;
 }

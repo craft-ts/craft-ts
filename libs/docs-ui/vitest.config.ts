@@ -13,7 +13,10 @@ export default defineConfig({
   cacheDir: '../../node_modules/.vite/libs/docs-ui',
   resolve: {
     alias: {
-      '@craft-ts/core/server': path.join(workspaceRoot, 'libs/core/src/server.ts'),
+      '@craft-ts/core/server': path.join(
+        workspaceRoot,
+        'libs/core/src/server.ts',
+      ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/component': path.join(
         workspaceRoot,
@@ -30,8 +33,14 @@ export default defineConfig({
       '@craft-ts/style': path.join(workspaceRoot, 'libs/style/src/index.ts'),
       '@craft-ts/ui/style': path.join(workspaceRoot, 'libs/ui/src/style.ts'),
       '@craft-ts/ui': path.join(workspaceRoot, 'libs/ui/src/index.ts'),
-      '@craft-ts/docs-ui/style': path.join(workspaceRoot, 'libs/docs-ui/src/style.ts'),
-      '@craft-ts/docs-ui/node': path.join(workspaceRoot, 'libs/docs-ui/src/node.ts'),
+      '@craft-ts/docs-ui/style': path.join(
+        workspaceRoot,
+        'libs/docs-ui/src/style.ts',
+      ),
+      '@craft-ts/docs-ui/node': path.join(
+        workspaceRoot,
+        'libs/docs-ui/src/node.ts',
+      ),
       '@craft-ts/docs-ui': path.join(
         workspaceRoot,
         'libs/docs-ui/src/index.ts',

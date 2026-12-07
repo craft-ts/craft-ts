@@ -32,7 +32,6 @@ const DEVELOPMENT_ASSETS: RenderAssets = {
   styleHref: '/@id/__x00__virtual:craft-style.css?direct',
 };
 
-
 const KNOWN_PATHS = new Set([
   '/',
   '/static',

@@ -202,9 +202,7 @@ describe('Type-safe DI/Routes setup doc page', () => {
     expect(content).toContain(
       'This guide assumes an app that consumes `@craft-ts/core`.',
     );
-    expect(content).toContain(
-      'type _CheckAppDI = RouteCheckedDI<',
-    );
+    expect(content).toContain('type _CheckAppDI = RouteCheckedDI<');
     expect(content).toContain('type _CanRunApp = CanRun<_CheckAppDI>;');
     expect(content).toContain(
       '`loadCraftComponent(...)` wires the lazy component and its dependency contract together.',

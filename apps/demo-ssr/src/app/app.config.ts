@@ -1,5 +1,11 @@
 import { provideCraftRootComponent } from '@craft-ts/component';
-import { craftAppConfig, provideCraftDevTools, provideDefaultServerFunctionTransport, provideCraftRouter, provideServerFunctionTransport } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideCraftDevTools,
+  provideDefaultServerFunctionTransport,
+  provideCraftRouter,
+  provideServerFunctionTransport,
+} from '@craft-ts/core';
 import { type Server } from '@craft-ts/core/server';
 import { App } from './app';
 import { ssrRoutes } from './app.routes';
