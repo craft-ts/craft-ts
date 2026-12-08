@@ -1965,7 +1965,7 @@ class CraftDirectiveRenderedNode implements RenderedNode {
     return true;
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         ɵrunCraftCleanups(this.registrationReleases.splice(0));
@@ -1974,7 +1974,7 @@ class CraftDirectiveRenderedNode implements RenderedNode {
         this.effectRef.destroy();
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
       () => {
         this.scopedInjector?.destroy();
@@ -3265,13 +3265,13 @@ class ProjectionRenderedNode implements RenderedNode {
     );
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.effectRef.destroy();
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
     ]);
   }
@@ -3377,17 +3377,23 @@ class PortalRenderedNode implements RenderedNode {
       current = this.context.renderer.nextOf(current);
     }
     try {
-      view.destroy();
+      // The range is taken out below, node by node: what lies inside it
+      // leaves with it.
+      view.destroy(true);
     } finally {
       for (const node of nodes) removeNode(this.context.renderer, node);
     }
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => this.effectRef.destroy(),
+      // The content lives under its target, not under the anchor: it is
+      // taken out even when the anchor leaves with an ancestor.
       () => this.clearContent(),
-      () => removeNode(this.context.renderer, this.anchor),
+      () => {
+        if (!detached) removeNode(this.context.renderer, this.anchor);
+      },
     ]);
   }
 }
@@ -3450,13 +3456,13 @@ class TemplateRenderedNode implements RenderedNode {
     ]);
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.effectRef.destroy();
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
     ]);
   }
@@ -4007,13 +4013,13 @@ class IfRenderedNode implements RenderedNode {
         : [];
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.effectRef.destroy();
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
     ]);
   }
@@ -4095,7 +4101,7 @@ class MatchRenderedNode implements RenderedNode {
     );
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.effectRef.destroy();
@@ -4108,7 +4114,7 @@ class MatchRenderedNode implements RenderedNode {
         }
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
     ]);
   }
@@ -4361,22 +4367,23 @@ class CatchRenderedNode implements RenderedNode {
     throw new CraftUnhandledExceptionError(exception);
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
-        this.restoreSource();
+        // A hidden source leaving with an ancestor stays where it is.
+        if (!detached) this.restoreSource();
       },
       () => {
-        this.fallbackView.destroy();
+        this.fallbackView.destroy(detached);
       },
       () => {
-        this.sourceView.destroy();
+        this.sourceView.destroy(detached);
       },
       () => {
-        removeNode(this.context.renderer, this.start);
+        if (!detached) removeNode(this.context.renderer, this.start);
       },
       () => {
-        removeNode(this.context.renderer, this.end);
+        if (!detached) removeNode(this.context.renderer, this.end);
       },
     ]);
   }
@@ -4674,7 +4681,7 @@ class PendingRenderedNode implements RenderedNode {
     return true;
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.reloadWatch?.destroy();
@@ -4683,19 +4690,21 @@ class PendingRenderedNode implements RenderedNode {
         this.closePendingOperationOnDestroy();
       },
       () => {
-        this.restoreSource();
+        // A hidden source leaving with an ancestor stays where it is, and
+        // nothing is left to give the focus back to.
+        if (!detached) this.restoreSource();
       },
       () => {
-        this.fallbackView.destroy();
+        this.fallbackView.destroy(detached);
       },
       () => {
-        this.sourceView.destroy();
+        this.sourceView.destroy(detached);
       },
       () => {
-        removeNode(this.context.renderer, this.start);
+        if (!detached) removeNode(this.context.renderer, this.start);
       },
       () => {
-        removeNode(this.context.renderer, this.end);
+        if (!detached) removeNode(this.context.renderer, this.end);
       },
     ]);
   }
@@ -5287,7 +5296,7 @@ class FieldErrorRenderedNode implements RenderedNode {
     }
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.effectRef.destroy();
@@ -5296,7 +5305,7 @@ class FieldErrorRenderedNode implements RenderedNode {
         ɵrunCraftCleanups(this.componentSourceCleanups.splice(0));
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
       () => {
         ɵrunCraftCleanups(
@@ -6896,7 +6905,7 @@ class DeferRenderedNode implements RenderedNode {
       });
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.destroyed = true;
@@ -6908,7 +6917,7 @@ class DeferRenderedNode implements RenderedNode {
         this.triggerCleanup?.();
       },
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
     ]);
   }
@@ -6948,10 +6957,10 @@ class HeadingSectionRenderedNode implements RenderedNode {
     return true;
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
-        this.view.destroy();
+        this.view.destroy(detached);
       },
     ]);
   }
@@ -7002,10 +7011,10 @@ class HeadingRenderedNode implements RenderedNode {
     } as ElementNodeBase);
   }
 
-  destroy(): void {
+  destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
-        this.elementView.destroy();
+        this.elementView.destroy(detached);
       },
     ]);
   }

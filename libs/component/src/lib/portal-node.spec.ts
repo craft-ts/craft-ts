@@ -238,3 +238,38 @@ it('includes remote content in the SSR HTML size budget', async () => {
     }),
   ).rejects.toThrow('CRAFT_SSR_HTML_TOO_LARGE');
 });
+
+it('takes its content out of the target when an ancestor element leaves the document', async () => {
+  const shown = craftSignal(true);
+  const released = vi.fn();
+  const Content = craftComponent('DetachedPortalContent', {}, () => {
+    inject(DestroyRef).onDestroy(released);
+    return div({ role: 'dialog' }, span('overlay'));
+  });
+  const Root = craftComponent('DetachedPortalOwner', {}, () =>
+    ifNode(
+      'shown',
+      function* () {
+        return shown();
+      },
+      () => div({ id: 'pane' }, portalNode('body', Content({}))),
+    ),
+  );
+  const view = await renderCraftComponent(Root);
+  const pane = view.element.querySelector<HTMLElement>('#pane')!;
+  const overlay = document.body.querySelector('[role="dialog"]')!;
+  expect(overlay.isConnected).toBe(true);
+
+  const removals = vi.spyOn(Node.prototype, 'removeChild');
+  shown.set(false);
+  await view.flush();
+  const parents = removals.mock.contexts as Node[];
+  removals.mockRestore();
+
+  expect(pane.isConnected).toBe(false);
+  // The anchor leaves with the pane; the overlay leaves its target.
+  expect(parents.filter((parent) => pane.contains(parent))).toEqual([]);
+  expect(overlay.isConnected).toBe(false);
+  expect(released).toHaveBeenCalledOnce();
+  view.destroy();
+});

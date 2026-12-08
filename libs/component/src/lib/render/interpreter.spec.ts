@@ -4141,3 +4141,52 @@ describe('forNode item and index readers', () => {
     destroy();
   });
 });
+
+describe('a conditional view inside an element that leaves the document', () => {
+  it('is released without taking its own nodes out one by one', async () => {
+    const outerValue = signal(true);
+    const innerValue = signal(true);
+    const outer = markYieldableValue(() => outerValue(), 'outer');
+    const inner = markYieldableValue(() => innerValue(), 'inner');
+    const released = vi.fn();
+    const leaf = craftComponent('detachedLeaf', {}, () => {
+      inject(DestroyRef).onDestroy(released);
+      return ifNode(inner, () => p({ class: 'leaf' }, 'leaf'));
+    });
+    const page = craftComponent('detachedPage', {}, () =>
+      ifNode(outer, () =>
+        section([
+          leaf(),
+          ifNode(inner, () => p({ class: 'direct' }, 'direct')),
+        ]),
+      ),
+    );
+    const { nativeElement, flush, destroy } = await renderCraftComponent(page);
+    const container = nativeElement.querySelector('section')!;
+    expect(container.querySelectorAll('p')).toHaveLength(2);
+
+    const removals = vi.spyOn(Node.prototype, 'removeChild');
+    outerValue.set(false);
+    await flush();
+    const removed = removals.mock.calls.map(([node]) => node);
+    const parents = removals.mock.contexts as Node[];
+    removals.mockRestore();
+
+    expect(nativeElement.querySelector('section')).toBeNull();
+    expect(removed).toContain(container);
+    // What was under the section left with it: nothing is taken out of it.
+    expect(parents.filter((parent) => container.contains(parent))).toEqual([]);
+    // The views below are released all the same.
+    expect(released).toHaveBeenCalledTimes(1);
+
+    // A view that goes away on its own still takes its nodes out.
+    outerValue.set(true);
+    await flush();
+    expect(nativeElement.querySelectorAll('p')).toHaveLength(2);
+    innerValue.set(false);
+    await flush();
+    expect(nativeElement.querySelectorAll('p')).toHaveLength(0);
+    expect(nativeElement.querySelector('section')).not.toBeNull();
+    destroy();
+  });
+});
