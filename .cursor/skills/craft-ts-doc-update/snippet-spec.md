@@ -8,14 +8,13 @@ Relative import to the harness: one `../` per directory under `tests/snippets/` 
 - `tests/snippets/learn/01-first-state/tasks-component.spec.ts` → `../../snippet-harness`
 - `tests/snippets/guide/app/expose-api/current-user.spec.ts` → `../../../snippet-harness`
 
-## Component (logic test)
+## Component (template test)
 
 ```ts
 // @vitest-environment jsdom
-import { TestBed } from '@craft-ts/core';
-import { setupCraftComponentLogicTest } from '@craft-ts/component';
-import { craftUse } from '@craft-ts/core';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { CraftTestBed } from '@craft-ts/core/testing';
+import { setupCraftComponentTemplateTest } from '@craft-ts/component';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #region usercard
 import {
@@ -32,81 +31,91 @@ type User = { name: string };
 
 const UserCard = craftComponent(
   'UserCard',
-  (user: Input<User>, onRemove: Output<(user: User) => void>) => ({
-    user: deepYieldable(user),
-    onRemove,
-  }),
-  ({ user, onRemove }) =>
-    div([
+  function* (inputs: {
+    readonly user: Input<User>;
+    readonly onRemove: Output<(user: User) => void>;
+  }) {
+    const user = deepYieldable(inputs.user);
+    const { onRemove } = inputs;
+
+    return div([
       span(user.name),
-      button({
-        type: 'button',
-        *click() {
-          yield* onRemove(yield* user());
+      button(
+        'remove',
+        {
+          type: 'button',
+          *click() {
+            onRemove(yield* user());
+          },
         },
-      }, 'Remove'),
-    ]),
+        'Remove',
+      ),
+    ]);
+  },
 );
 // #endregion usercard
 
 beforeEach(() => {
-  TestBed.resetTestingModule();
+  CraftTestBed.resetTestingModule();
 });
 
 describe('guide/components/index.md #usercard', () => {
-  it('projects the user input through deepYieldable', async () => {
-    const { context, destroy } = await setupCraftComponentLogicTest(UserCard, {
-      args: [
-        function* () {
+  it('reads the user input and hands it back to the output', async () => {
+    const onRemove = vi.fn();
+    const template = await setupCraftComponentTemplateTest(UserCard, {
+      inputs: {
+        user: function* () {
           return { name: 'Ada' };
         },
-        (_user: User) => undefined,
-      ],
+        onRemove,
+      },
       register: {},
     });
 
     try {
-      expect(craftUse(context.user.name())).toBe('Ada');
+      expect(template.nativeElement.textContent).toContain('Ada');
+      template.getByRole('button', { name: 'Remove' }).click();
+      expect(onRemove).toHaveBeenCalledWith({ name: 'Ada' });
     } finally {
-      destroy();
+      template.destroy();
     }
   });
 });
 ```
 
-`useSnippetHarness()` is enough instead of the `beforeAll` / `beforeEach` pair when the test does not need extra TestBed config.
+`useSnippetHarness()` is enough instead of the `beforeEach` reset when the test does not need extra `CraftTestBed` config.
 
 ## Service (register test)
 
 ```ts
 // @vitest-environment jsdom
-import {
-  craftUse,
-  setupCraftServiceTestingByRegister,
-} from '@craft-ts/core';
+import { craftUse } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
 
 useSnippetHarness();
 
 // #region current-user
-import { craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state } from '@craft-ts/core';
 
 const { UsersApi } = craftService(
-  { name: 'UsersApi', scope: 'global' },
+  { name: 'UsersApi', providedIn: 'global' },
   function* () {
-    const currentUser = yield* state('currentUser', {
+    yield* state('currentUser', {
       id: '1',
       name: 'Ada',
     });
-    return { currentUser };
+    yield* craftExpose('updateUser', (user: { id: string; name: string }) =>
+      Promise.resolve(user),
+    );
   },
 );
 
 const { CurrentUser } = craftService(
-  { name: 'CurrentUser', scope: 'global' },
+  { name: 'CurrentUser', providedIn: 'global' },
   function* () {
-    return yield* UsersApi.currentUser();
+    yield* UsersApi.currentUser();
   },
 );
 // #endregion current-user
@@ -118,7 +127,7 @@ describe('guide/app/expose-api.md #current-user', () => {
       UsersApi: 'real',
     });
 
-    expect(craftUse(sut())).toEqual({ id: '1', name: 'Ada' });
+    expect(craftUse(sut.currentUser())).toEqual({ id: '1', name: 'Ada' });
   });
 });
 ```

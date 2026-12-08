@@ -163,6 +163,6 @@ le reste.
 Un conditionnel ne distribue que sur un **paramètre nu**. Écrit directement,
 `ChannelsOf<Node>['obligations'] extends Obligation<infer Id>` ne distribue pas, et
 `never extends Obligation<infer Id>` est **vrai** — `Id` retombe sur sa contrainte et
-vaut `string`. Un arbre sans aucune obligation ouverte échouait alors au scellage, avec
+vaut `string`. Un arbre sans aucune obligation ouverte échouait alors à la vérification, avec
 un message parlant d'une obligation nommée `string`. Même famille que le garde `keyof`
 des porteurs type-only : ces pannes-là laissent tous les tests verts.

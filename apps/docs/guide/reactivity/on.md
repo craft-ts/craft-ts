@@ -350,14 +350,32 @@ console.log(items()); // [{ id: '1', value: 100 }, { id: '2', value: 200 }]
 console.log(totalCount()); // 2
 ```
 
-### Using with EventEmitter
+### Using with an external emitter
+
+Any object with a compatible `subscribe` works:
 
 ```typescript
-import { EventEmitter, craftMethod } from '@craft-ts/core';
-import { state } from '@craft-ts/core';
-import { on$ } from '@craft-ts/core';
+import { craftMethod, on$, state } from '@craft-ts/core';
 
-const clickEmitter = new EventEmitter<{ x: number; y: number }>();
+type Position = { x: number; y: number };
+
+const listeners = new Set<(position: Position) => void>();
+const clickEmitter = {
+  subscribe(
+    next:
+      | ((position: Position) => void)
+      | { next?: (position: Position) => void },
+  ) {
+    const listener =
+      typeof next === 'function'
+        ? next
+        : (position: Position) => next.next?.(position);
+    listeners.add(listener);
+    return { unsubscribe: () => void listeners.delete(listener) };
+  },
+  emit: (position: Position) =>
+    listeners.forEach((listener) => listener(position)),
+};
 
 const { lastClick } = state(
   'lastClick',

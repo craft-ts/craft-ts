@@ -33,7 +33,9 @@ describe('template migration', () => {
     expect(result.code).toContain(
       "import { button, craftComponent } from '@craft-ts/component';",
     );
-    expect(result.code).toContain('export const saveCard = craftComponent(');
+    expect(result.code).toContain(
+      "export const saveCard = craftComponent(\n  'save-card',\n  () => ",
+    );
   });
 
   it('supports Angular property/event bindings and reports structural syntax', () => {

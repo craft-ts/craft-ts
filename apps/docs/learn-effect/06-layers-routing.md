@@ -51,7 +51,7 @@ be attached at every Craft scope that accepts providers:
 | ----------- | -------------------------------------- | ------------------------------------------------ |
 | Application | `appConfig.providers`                  | shared by the whole application                  |
 | Route       | the route's `providers` array          | shared by that route and its children            |
-| Component   | `craftComponent` meta `providers`      | limited to that component subtree                |
+| Component   | `.pipe(withProviders([...]))`          | limited to that component subtree                |
 | Primitive   | a primitive config's `providers`       | limited to that primitive                        |
 | Insertion   | the containing primitive's `providers` | inherited by its insertion callbacks and methods |
 

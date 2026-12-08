@@ -95,6 +95,28 @@ The generated callback can be pasted as the third argument of
 `craftComponent(...)`. The interactive [template converter](/guide/components/template-migrator)
 uses the same converter.
 
+## Upgrading `craftComponent` code
+
+`craftComponent(name, template)` takes no configuration. Applications written
+against the earlier API need these changes:
+
+| Before                                         | After                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `craftComponent(name, {}, template)`           | `craftComponent(name, template)`                                                               |
+| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(list))`                                            |
+| `seals`, `seal()`                              | [`assertContextSatisfied(node)`](/guide/style/obligations) around the subtree, in the template |
+| `projection<Contract>()` and its types         | [`RequiredContent` or `KeyedComponentNode`](/guide/components/content-projection)              |
+
+`craft-migrate-components` rewrites the first row, and the second when
+`providers` is the only option, written as `providers: ...` rather than as a
+shorthand. It reports any
+other configuration object as `COMPONENT_CONFIG_MANUAL`. The last two rows are
+manual.
+
+Context requirements are also directional: only an ancestor element satisfies a
+`requires(...)`. A provider on a sibling or in another branch that used to
+answer it must move up to a common ancestor.
+
 ## Work remaining after the codemod
 
 Search the generated report and source code for migration diagnostics. Complete

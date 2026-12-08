@@ -71,20 +71,31 @@ function serviceName(node, kind) {
   return property?.value.value;
 }
 
-/** Service names a craftComponent(...) provides through its own meta. */
+/** Service names a craftComponent(...) provides with `.pipe(withProviders())`. */
 function collectProvidedServices(node, names) {
-  const meta = node.arguments?.[1];
-  if (meta?.type !== 'ObjectExpression') return;
-  const providers = meta.properties.find(
-    (candidate) =>
-      candidate.type === 'Property' &&
-      !candidate.computed &&
-      candidate.key.type === 'Identifier' &&
-      candidate.key.name === 'providers',
-  );
-  if (providers?.value?.type !== 'ArrayExpression') return;
+  let current = node;
+  while (
+    current.parent?.type === 'MemberExpression' &&
+    current.parent.object === current &&
+    current.parent.property.name === 'pipe' &&
+    current.parent.parent?.type === 'CallExpression'
+  ) {
+    current = current.parent.parent;
+    for (const operator of current.arguments) {
+      if (
+        operator.type !== 'CallExpression' ||
+        operator.callee.name !== 'withProviders' ||
+        operator.arguments[0]?.type !== 'ArrayExpression'
+      ) {
+        continue;
+      }
+      addProvidedNames(operator.arguments[0].elements, names);
+    }
+  }
+}
 
-  for (const element of providers.value.elements) {
+function addProvidedNames(elements, names) {
+  for (const element of elements) {
     if (
       element?.type === 'CallExpression' &&
       element.callee.type === 'Identifier' &&

@@ -17,7 +17,7 @@ type Task = {
 };
 
 export const Tasks = craftComponent(
-  'Tasks', // meta: component configuration
+  'Tasks', // name: component identifier
   function* () {
     const tasks = yield* state('tasks', [
       // name: state identifier
@@ -41,13 +41,15 @@ export const Tasks = craftComponent(
 ```
 
 There is no class, decorator, selector or separate HTML file. The template is
-typed hyperscript. A component has three responsibilities:
+typed hyperscript. `craftComponent` takes two arguments:
 
 | Argument    | Responsibility                            |
 | ----------- | ----------------------------------------- |
 | `'Tasks'`   | stable name used by tooling and the graph |
-| `{}`        | providers, styles and host configuration  |
 | `function*` | yield the dependencies, return the nodes  |
+
+Providers and other behaviour are not arguments: they are added with
+`.pipe(...)`, as in `.pipe(withProviders([...]))`.
 
 `tasks` is a Craft reader. Yield it when a generator reads it; pass it directly
 to a template binding. The renderer tracks the exact binding that reads it.

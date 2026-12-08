@@ -68,35 +68,41 @@ so there is no scope to manage and nothing leaks into a child component.
 
 ## Adding reusable customization with a directive
 
-A directive transforms a component’s factory and template. It is applied from
-left to right with `.pipe(...)`:
+A directive transforms the service a component takes and the template it
+returns. It is applied from left to right with `.pipe(...)`:
 
 ```ts
+import { craftDirective, withHostProps } from '@craft-ts/component';
 import { highlight } from './highlight.style';
 
 const Highlight = craftDirective(
   'Highlight',
   {},
-  (baseLogic) => baseLogic,
-  (baseTemplate) => (context) =>
-    baseTemplate(context, { class: highlight.root }),
+  {
+    template: (baseTemplate) => (inputs) =>
+      withHostProps(baseTemplate(inputs), { class: highlight.root }),
+  },
 );
 
 const HighlightedPanel = Panel.pipe(Highlight);
 ```
 
-A directive can also add context and public props:
+The inputs a template transform reads become public inputs of the composed
+component:
 
 ```ts
+import { craftDirective, type Input } from '@craft-ts/component';
+import { craftUse } from '@craft-ts/core';
+
 const WithPermission = craftDirective(
   'WithPermission',
   {},
-  (baseLogic) => (user: Input<User>) => ({
-    ...baseLogic(user),
-    canEdit: () => user().permissions.includes('edit'),
-  }),
-  (baseTemplate) => (context) =>
-    context.canEdit() ? baseTemplate(context) : [],
+  {
+    template: (baseTemplate) => (inputs: { readonly user: Input<User> }) =>
+      craftUse(inputs.user()).permissions.includes('edit')
+        ? baseTemplate(inputs)
+        : [],
+  },
 );
 
 const EditablePanel = Panel.pipe(WithPermission);
@@ -175,7 +181,7 @@ once per rendered instance. Each instance owns its provider configuration and DI
 scope. Updating an input, the template, or a host prop keeps that scope and its
 services alive.
 
-Before, a provider configured in metadata can only refer to values available
+Before, a static `withProviders` list can only refer to values available
 outside the component instance:
 
 ```ts
@@ -221,7 +227,8 @@ where each `X(inputs)` call should get a fresh context. See
 ## Providers that depend on a condition
 
 `withDynamicProviders` chooses the providers of a **child scope** from the
-component's inputs. The input readers are the same as in `withProviders`:
+component's inputs. Its callback receives the same input readers as
+`withComponentProviders`:
 
 ```typescript
 const Page = craftComponent('Page', function* (inputs: {

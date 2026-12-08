@@ -11,12 +11,12 @@ If this skill and the installed APIs disagree, prefer `apps/docs` pages that alr
 
 ## Where a page belongs
 
-| Section | Path | Job |
-|---|---|---|
-| **Learn** | `learn/NN-….md` | One idea per step. Numbered. Progressive. Ends with prev/next. |
-| **Guide** | `guide/<topic>/….md` | Task-oriented. One API or decision per page. |
-| **Reference** | `reference/` | Index of names → guide pages. Do not dump tutorials here. |
-| **Resources** | `resources/` | Migration, examples, roadmap — not API teaching. |
+| Section       | Path                 | Job                                                            |
+| ------------- | -------------------- | -------------------------------------------------------------- |
+| **Learn**     | `learn/NN-….md`      | One idea per step. Numbered. Progressive. Ends with prev/next. |
+| **Guide**     | `guide/<topic>/….md` | Task-oriented. One API or decision per page.                   |
+| **Reference** | `reference/`         | Index of names → guide pages. Do not dump tutorials here.      |
+| **Resources** | `resources/`         | Migration, examples, roadmap — not API teaching.               |
 
 Add a new Guide/Learn page to the sidebar in `apps/docs-herbier/src/server/site.ts` (`site.spec.ts` fails on a page that no sidebar lists). Outline depth is `[2, 3]`.
 
@@ -128,13 +128,13 @@ Full template: [snippet-spec.md](snippet-spec.md).
 
 ## Tests — what actually protects the page
 
-| Layer | Command | Catches |
-|---|---|---|
-| Vitest import | `npx nx test docs` | Parse / missing import / throw at module load |
-| Real `it()` | same | Factory actually runs (`setupCraftComponentLogicTest`, `setupCraftServiceTestingByRegister`) |
-| ESLint Craft | `npx nx lint docs` | `signal()` vs `state()`, `inject()`, ternary template, HTTP, a11y, `button` type |
-| `snippet-imports.spec.ts` | included in test docs | every `<<<` resolves; no orphan region |
-| Content tests | `tests/browser-boundaries-docs.spec.ts` | headings / quotes; use `readDoc()` so `<<<` inlines the region |
+| Layer                     | Command                                 | Catches                                                                                         |
+| ------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Vitest import             | `npx nx test docs`                      | Parse / missing import / throw at module load                                                   |
+| Real `it()`               | same                                    | Factory actually runs (`setupCraftComponentTemplateTest`, `setupCraftServiceTestingByRegister`) |
+| ESLint Craft              | `npx nx lint docs`                      | `signal()` vs `state()`, `inject()`, ternary template, HTTP, a11y, `button` type                |
+| `snippet-imports.spec.ts` | included in test docs                   | every `<<<` resolves; no orphan region                                                          |
+| Content tests             | `tests/browser-boundaries-docs.spec.ts` | headings / quotes; use `readDoc()` so `<<<` inlines the region                                  |
 
 **Prefer a real assertion** (Learn 01–03, `Tasks` / `UserCard`, `CurrentUser`, OmitInputs). `expect(true).toBe(true)` only proves the file loaded.
 

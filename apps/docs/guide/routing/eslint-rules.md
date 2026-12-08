@@ -120,8 +120,8 @@ After — declare both pages in `craftRoutes` and let the router activate one in
 `CraftRouterOutlet()`:
 
 ```ts
-import { loadCraftComponent } from '@craft-ts/component';
-import { CraftRouterOutlet, craftRoute, craftRoutes } from '@craft-ts/core';
+import { CraftRouterOutlet, loadCraftComponent } from '@craft-ts/component';
+import { craftRoute, craftRoutes } from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   craftRoute('sessions', {

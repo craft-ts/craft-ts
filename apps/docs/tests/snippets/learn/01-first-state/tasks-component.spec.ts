@@ -27,7 +27,7 @@ const { TasksView, provideTasksView } = craftService(
 );
 
 export const Tasks = craftComponent(
-  'Tasks', // meta: component configuration
+  'Tasks', // name: component identifier
   function* () {
     // one function: it returns nodes that read the component's view service
     return [

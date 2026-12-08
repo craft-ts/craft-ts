@@ -83,6 +83,11 @@ What is missing, where to put it, and what the obvious wrong fix would do.
 Only an ancestor element can satisfy a requirement. A provider on a sibling,
 inside another branch, or on the element that requests it does not count.
 
+One case is approximated: content passed to a component, such as a slot, is
+answered by what that component's template provides, so a layout can offer a
+scroll port around its slot. The call site cannot see where the slot sits in
+that template, so a provider that is only a sibling of the slot is accepted too.
+
 The requirement is carried by the inferred type of the render tree. If a
 component on that path returns a broad `CraftNodeChildren` type, the checker
 may no longer see the obligation; an accepted assertion is not a proof about

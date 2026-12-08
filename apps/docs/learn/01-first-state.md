@@ -16,22 +16,23 @@ primitives a component declares.
 
 ## A component with state
 
-A Craft component is a **function**, not a class. It takes a name, meta, and
+A Craft component is a **function**, not a class. It takes a name and
 the function that declares what it owns and returns what it renders:
 
 <<< @/tests/snippets/learn/01-first-state/tasks-component.spec.ts#tasks-component
 
-Three arguments, and each has one job:
+Two arguments, and each has one job:
 
 | Argument    | What it is                                                  |
 | ----------- | ----------------------------------------------------------- |
 | `'Tasks'`   | the component's name — used by the tooling and by host tags |
-| `{}`        | meta: component configuration (empty for now)               |
 | `function*` | the component itself — it declares, then returns nodes      |
 
 One function, read top to bottom: what the component takes (`yield*`), then
 what it renders (`return`). There is no class, no decorator, no separate HTML
-file, and no host element wrapped around your markup.
+file, and no host element wrapped around your markup. `craftComponent` takes no
+options: everything else, such as the providers above, is added with
+`.pipe(...)`.
 
 ## Inputs and outputs
 

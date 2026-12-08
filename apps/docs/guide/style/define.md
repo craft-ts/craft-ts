@@ -171,4 +171,4 @@ the child that raised the requirement. It preserves the node unchanged.
 - [Tokens and typed variables](./tokens.md) — spending what you just declared.
 - [Axes and the visual matrix](./variants.md) — `when`, and the matrix the axes
   above generate.
-- [Context obligations](./obligations.md) — `requires`, `provides`, and `seal`.
+- [Context obligations](./obligations.md) — `requires`, `provides`, and `assertContextSatisfied`.

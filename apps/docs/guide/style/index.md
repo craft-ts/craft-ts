@@ -4,7 +4,7 @@
 This section is `@craft-ts/style`: typed values, CSS emitted at build time, and
 a visual matrix you can enumerate. It costs a Vite plugin — see
 [Activating the style system](./setup.md) — and a design system to declare. A
-component's meta carries no CSS; see
+component carries no CSS; see
 [Styling a component: the only way](../components/styles.md).
 :::
 

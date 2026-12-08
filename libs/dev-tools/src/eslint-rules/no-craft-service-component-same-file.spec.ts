@@ -26,13 +26,27 @@ describe('no-craft-service-component-same-file', () => {
     ]);
   });
 
+  it('allows a service the component provides itself', async () => {
+    const result = await lint(`
+      import { craftComponent, withProviders } from '@craft-ts/component';
+      import { craftService } from '@craft-ts/core';
+
+      const { DemoView, provideDemoView } = craftService({ name: 'demoView', providedIn: 'toProvide' }, function* () {});
+      const DemoComponent = craftComponent('DemoComponent', () => [])
+        .pipe(other())
+        .pipe(withProviders([provideDemoView()]));
+    `);
+
+    expect(result.messages).toEqual([]);
+  });
+
   it('supports aliased and namespace imports', async () => {
     const result = await lint(`
       import { craftComponent as createComponent } from '@craft-ts/component';
       import * as core from '@craft-ts/core';
 
       const service = core.craftService({ name: 'Service', scope: 'global' }, () => ({}));
-      const component = createComponent('Component', {}, () => ({}), () => []);
+      const component = createComponent('Component', () => []);
     `);
 
     expect(result.messages).toHaveLength(2);
