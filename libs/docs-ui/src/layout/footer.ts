@@ -21,20 +21,25 @@ export interface FooterInput {
 }
 
 /** Links and a note, with the forest along the bottom edge. */
-export const DocFooter = craftComponent('DocFooter', {}, function* (
-  props: FooterInput,
-) {
-  const note = yield* props.note();
-  const links = yield* props.links();
-  const items = links.map(
-    (link): CraftNodeChild =>
-      a('docFooterLink', { class: footerUi.link, href: link.href }, link.text),
-  );
-  return footer({ class: footerUi.root }, [
-    div({ class: footerUi.content }, [
-      p({ class: footerUi.note }, note),
-      div({ class: footerUi.links }, items),
-    ]),
-    div({ class: footerUi.forest }, [DocForest({})]),
-  ]);
-});
+export const DocFooter = craftComponent(
+  'DocFooter',
+  function* (props: FooterInput) {
+    const note = yield* props.note();
+    const links = yield* props.links();
+    const items = links.map(
+      (link): CraftNodeChild =>
+        a(
+          'docFooterLink',
+          { class: footerUi.link, href: link.href },
+          link.text,
+        ),
+    );
+    return footer({ class: footerUi.root }, [
+      div({ class: footerUi.content }, [
+        p({ class: footerUi.note }, note),
+        div({ class: footerUi.links }, items),
+      ]),
+      div({ class: footerUi.forest }, [DocForest({})]),
+    ]);
+  },
+);

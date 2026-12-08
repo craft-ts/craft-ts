@@ -14,18 +14,14 @@ import { ReplayOrchestrationViewModel } from './replay-orchestration-view-model.
 /** The compiled replay plan and its commands, grouped with the journal. */
 export const ReplayOrchestration = craftComponent(
   'ReplayOrchestration',
-  {},
   function* () {
     return details({ 'data-lab': 'orchestration-plan' }, [
       summary(function* () {
         return yield* (yield* ReplayOrchestrationViewModel()).summary();
       }),
-      p(
-        { class: ui.eventMeta },
-        function* () {
-          return yield* (yield* ReplayOrchestrationViewModel()).stateMessage();
-        },
-      ),
+      p({ class: ui.eventMeta }, function* () {
+        return yield* (yield* ReplayOrchestrationViewModel()).stateMessage();
+      }),
       ul(
         { class: ui.events },
         forNode(

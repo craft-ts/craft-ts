@@ -130,7 +130,7 @@ import { button, craftComponent, p } from '@craft-ts/component';
 import { queryEffect } from '@craft-ts/effect';
 import { loadUserProfile } from './profile-domain';
 
-export const Profile = craftComponent('Profile', {}, function* () {
+export const Profile = craftComponent('Profile', function* () {
   const profile = yield* queryEffect('profile', {
     params: () => 'user-ada',
     loader: ({ params }) => loadUserProfile(params),

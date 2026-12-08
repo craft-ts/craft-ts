@@ -531,6 +531,9 @@ describe('createCraftProject', () => {
       expect(
         effective.rules['craft-ts/require-fixed-component-provider-list'],
       ).toEqual([2]);
+      expect(
+        effective.rules['craft-ts/prefer-stable-dynamic-providers'],
+      ).toEqual([1]);
     },
   );
 

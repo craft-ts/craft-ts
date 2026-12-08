@@ -3,11 +3,13 @@ import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import { craftDirective } from './directive';
+import { craftComponent } from './component';
 import {
   COMPONENT_OPERATOR,
   CRAFT_COMPONENT,
   type ComponentFactory,
   type ComponentExceptionGenerator,
+  type ComponentBranchOperator,
   type ComponentOperator,
   type ComponentInitializationExceptionsOf,
   type CraftComponent,
@@ -34,6 +36,83 @@ export function withComponentProviders<
 
     Object.defineProperty(operator, COMPONENT_OPERATOR, {
       value: { kind: 'providers', componentProviders },
+      enumerable: false,
+    });
+    return operator;
+  };
+}
+
+/**
+ * The providers of a conditional scope. `when` reads the component's inputs the
+ * way a template does; only the providers of the active branch are resolved.
+ */
+export interface DynamicProviders<
+  Then extends readonly CraftServiceProvider[],
+  Else extends readonly CraftServiceProvider[],
+> {
+  readonly when: () => boolean | Generator<unknown, boolean, unknown>;
+  readonly then: () => Then;
+  readonly else?: () => Else;
+}
+
+/**
+ * Chooses the providers of a child scope from the inputs of the component.
+ *
+ * The scope is a child of the component's own: providers declared before this
+ * operator (`withProviders`) stay stable, and each time `when` changes the
+ * previous child scope is destroyed before the next one is built. `then` and
+ * `else` are checked independently. If the active branch fails, the component
+ * does not fall back to the previous scope, and `when` stays observed.
+ */
+export function withDynamicProviders<
+  Factory extends ComponentFactory,
+  const Then extends readonly CraftServiceProvider[],
+  const Else extends readonly CraftServiceProvider[] = readonly [],
+>(
+  decide: (inputs: TemplateInput<Factory>) => DynamicProviders<Then, Else>,
+): (component: {
+  readonly [CRAFT_COMPONENT]: { readonly template: Factory };
+}) => ComponentBranchOperator<Then, Else> {
+  return () => {
+    const operator = craftDirective(
+      'withDynamicProviders',
+      {},
+      {
+        template: ((base: ComponentFactory, context?: { name: string }) => {
+          const name = context?.name ?? 'DynamicProviders';
+          const branches = new Map<'then' | 'else', unknown>();
+          return function* (inputs: object, ...rest: unknown[]) {
+            const spec = decide(inputs as TemplateInput<Factory>);
+            const condition = spec.when();
+            const active =
+              typeof condition === 'boolean' ? condition : yield* condition;
+            const key = active ? 'then' : 'else';
+            let branch = branches.get(key) as
+              | ((props: object) => unknown)
+              | undefined;
+            if (!branch) {
+              const providers =
+                (key === 'then' ? spec.then() : spec.else?.()) ?? [];
+              branch = (
+                craftComponent(`${name}/${key}`, base as never) as {
+                  pipe(operator: unknown): (props: object) => unknown;
+                }
+              ).pipe(
+                withComponentProviders(
+                  () => providers as readonly CraftServiceProvider[],
+                ),
+              );
+              branches.set(key, branch);
+            }
+            void rest;
+            return branch(inputs);
+          };
+        }) as never,
+      },
+      { forwardChildExceptions: true },
+    ) as unknown as ComponentBranchOperator<Then, Else>;
+    Object.defineProperty(operator, COMPONENT_OPERATOR, {
+      value: { kind: 'providers' },
       enumerable: false,
     });
     return operator;

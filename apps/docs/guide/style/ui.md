@@ -56,7 +56,7 @@ const read =
     return value;
   };
 
-export const ReleaseNote = craftComponent('ReleaseNote', {}, () =>
+export const ReleaseNote = craftComponent('ReleaseNote', () =>
   div([
     DocBadge({ tone: read('tip'), label: read('NEW') }),
     DocCallout({

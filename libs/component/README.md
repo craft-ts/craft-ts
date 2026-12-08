@@ -24,7 +24,6 @@ type User = { id: string; name: string };
 
 const UserCard = craftComponent(
   'UserCard',
-  {},
   function* (inputs: {
     readonly user: Input<User>;
     readonly onPick: Output<(user: User) => void>;
@@ -45,7 +44,6 @@ const UserCard = craftComponent(
 
 export const UserList = craftComponent(
   'UserList',
-  {},
   ({ users }: { readonly users: Input<User[]> }) =>
     div(
       forNode(
@@ -66,7 +64,7 @@ instructions or private runtime APIs.
 Pass a reader to the binding that should update granularly:
 
 ```ts
-import { button, craftComponent, p } from '@craft-ts/component';
+import { button, craftComponent, p, withProviders } from '@craft-ts/component';
 import { craftComputed, craftService, state } from '@craft-ts/core';
 
 const { CartView, provideCartView } = craftService(
@@ -85,12 +83,11 @@ const { CartView, provideCartView } = craftService(
 
 export const Cart = craftComponent(
   'Cart',
-  { providers: [provideCartView()] },
   () => [
     p(CartView.items.totalLabel),
     button({ type: 'button', disabled: CartView.items.isEmpty }, 'Clear'),
   ],
-);
+).pipe(withProviders([provideCartView()]));
 ```
 
 A value read while the template is built — `p(craftUse(items.totalLabel()))`

@@ -51,19 +51,15 @@ export const { ProfileData, provideProfileData } = craftService(
   },
 );
 
-export const Profile = craftComponent(
-  'EffectQuickstartProfile',
-  {},
-  function* () {
-    return [
-      p(function* () {
-        return (
-          (yield* (yield* ProfileData()).profile.value())?.name ?? 'Loading…'
-        );
-      }),
-    ];
-  },
-).pipe(withComponentProviders(() => [provideProfileData()]));
+export const Profile = craftComponent('EffectQuickstartProfile', function* () {
+  return [
+    p(function* () {
+      return (
+        (yield* (yield* ProfileData()).profile.value())?.name ?? 'Loading…'
+      );
+    }),
+  ];
+}).pipe(withComponentProviders(() => [provideProfileData()]));
 // #endregion component
 
 // #region bootstrap

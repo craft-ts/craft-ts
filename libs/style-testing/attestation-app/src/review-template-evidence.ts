@@ -214,7 +214,6 @@ export const { ReviewTemplateEvidenceView, provideReviewTemplateEvidenceView } =
 
 export const ReviewTemplateEvidence = craftComponent(
   'ReviewTemplateEvidence',
-  {},
   function* (inputs: Inputs) {
     const { card, t, fileUrl, sourceDetail } = inputs;
     return section(

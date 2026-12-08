@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "26941087b1921ec9",
+  "graphHash": "da037a8e1908e6a2",
   "routes": [
     "",
     "application",
@@ -52,6 +52,7 @@ export const architectureCatalog = {
     "AiSendContextLauncher",
     "AiSendDialog",
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
+    "AnonymousComponent@withDynamicProviders/operator/craftDirective(withDynamicProviders)/template",
     "ApplicationOverview",
     "AssetsInventoryList",
     "BypassCardEvidence",

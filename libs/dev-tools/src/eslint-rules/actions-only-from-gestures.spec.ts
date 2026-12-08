@@ -13,7 +13,9 @@ async function lint(
   source: string,
   options: { craftMethod?: 'allow' | 'report' } = {},
 ): Promise<string[]> {
-  const directory = await mkdtemp(join(tmpdir(), 'actions-only-from-gestures-'));
+  const directory = await mkdtemp(
+    join(tmpdir(), 'actions-only-from-gestures-'),
+  );
   try {
     await writeFile(join(directory, 'fixture.ts'), source);
     const eslint = new ESLint({
@@ -104,7 +106,7 @@ describe('actions-only-from-gestures', () => {
           yield* on$(ticks$, () => update((n) => n + 1));
         });
       });
-      const Counter = craftComponent('Counter', {}, () =>
+      const Counter = craftComponent('Counter', () =>
         button('more', {
           *click() {
             yield* View.count.increment();
@@ -169,7 +171,9 @@ describe('actions-only-from-gestures', () => {
       });
     `);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain("'open.closeAll' is called from a service body");
+    expect(messages[0]).toContain(
+      "'open.closeAll' is called from a service body",
+    );
   });
 
   it('takes a used result for a read, and lets a loader call its API', async () => {
@@ -188,12 +192,12 @@ describe('actions-only-from-gestures', () => {
           },
         });
       });
-      const Page = craftComponent('Page', {}, () => p(I18n.translate('page.title')));
+      const Page = craftComponent('Page', () => p(I18n.translate('page.title')));
     `);
     expect(messages).toEqual([]);
   });
 
-  it("reports an insertion method that writes another primitive", async () => {
+  it('reports an insertion method that writes another primitive', async () => {
     const messages = await lint(`
       import { craftExpose, craftMethod, craftService, source$, state } from '@craft-ts/core';
       export const { View } = craftService({ name: 'view' }, function* () {
@@ -212,8 +216,12 @@ describe('actions-only-from-gestures', () => {
       });
     `);
     expect(messages).toHaveLength(2);
-    expect(messages[0]).toContain("'total.set' is called from another primitive's insertion");
-    expect(messages[1]).toContain("'total.update' is called from another primitive's insertion");
+    expect(messages[0]).toContain(
+      "'total.set' is called from another primitive's insertion",
+    );
+    expect(messages[1]).toContain(
+      "'total.update' is called from another primitive's insertion",
+    );
   });
 
   it('lets craftExpose and component outputs act', async () => {
@@ -228,7 +236,7 @@ describe('actions-only-from-gestures', () => {
           yield* tone.set(next);
         }));
       });
-      const Page = craftComponent('Page', {}, () =>
+      const Page = craftComponent('Page', () =>
         DsButton({ press: function* () { yield* View.pickTone('loud'); } }),
       );
     `);

@@ -2127,10 +2127,10 @@ function uiComponentsTs(context: TemplateContext): string {
   return `import { a, button, craftComponent } from '@craft-ts/component';
 ${styleImport}${i18nImport}
 
-export const Button = craftComponent('Button', {}, () => button('continue', { class: surface.card, type: 'button', 'aria-label': ${continueLabel} }, ${continueLabel}));
+export const Button = craftComponent('Button', () => button('continue', { class: surface.card, type: 'button', 'aria-label': ${continueLabel} }, ${continueLabel}));
 // The hovered state is a variant of one class, not a second component. Its
 // colours are checked by \`npm run style:check\` without a browser.
-export const Link = craftComponent('Link', {}, () => a('more', { class: link.root, href: '#', 'aria-label': ${continueLabel} }, ${continueLabel}));
+export const Link = craftComponent('Link', () => a('more', { class: link.root, href: '#', 'aria-label': ${continueLabel} }, ${continueLabel}));
 `;
 }
 
@@ -2242,7 +2242,7 @@ ${spanImport}
 import { CraftRouterLink } from '@craft-ts/core';
 ${i18nImport}${uiImport}import { shell } from './app.style';
 
-export const App = craftComponent('App', {}, () =>
+export const App = craftComponent('App', () =>
   ${themeOpen}
     nav({ class: shell.nav }, [
 ${navigation}
@@ -3062,7 +3062,7 @@ function aboutPageTs(context: TemplateContext): string {
   return `import { craftComponent, div, heading, p } from '@craft-ts/component';
 ${surfaceImport}${i18nImport}
 
-export const AboutPage = craftComponent('AboutPage', {}, () =>
+export const AboutPage = craftComponent('AboutPage', () =>
   div(${card}[
     ${children}
   ]),
@@ -3087,7 +3087,7 @@ function domainPageTs(context: TemplateContext): string {
 import { shell } from '../../app.style';
 ${i18nImport}
 /** Domain-first entry point. Add queries, mutations and forms in this feature. */
-export const ${type}Page = craftComponent('${type}Page', {}, () =>
+export const ${type}Page = craftComponent('${type}Page', () =>
   div({ class: shell.content }, [
     heading({ 'aria-label': ${title} }, ${title}),
     p(${body}),
@@ -3199,7 +3199,7 @@ const { StarterService } = craftService({ name: 'StarterService', providedIn: 'g
 `;
   return `import { craftComponent, div, heading, p } from '@craft-ts/component';
 ${uiImport}${i18n}${effectI18n}${service}
-export const ServicesPage = craftComponent('ServicesPage', {}, () =>
+export const ServicesPage = craftComponent('ServicesPage', () =>
   div(${card}[
     heading({ 'aria-label': ${title} }, ${title}),
     ${body}
@@ -3245,7 +3245,7 @@ function plainHomePageTs(context: TemplateContext): string {
 } from '@craft-ts/component';
 ${i18n}${surfaceImport}
 import { HomePageViewModel } from './home-page.service';
-export const HomePage = craftComponent('HomePage', {}, () =>
+export const HomePage = craftComponent('HomePage', () =>
   div(${card}[
     heading({ 'aria-label': ${title} }, ${title}),
     ${summary}
@@ -3408,7 +3408,7 @@ function effectHomePageTs(context: TemplateContext): string {
 ${i18nImports}${surfaceImport}
 import { HomePageViewModel } from './home-page.service';
 
-export const HomePage = craftComponent('HomePage', {}, () =>
+export const HomePage = craftComponent('HomePage', () =>
   div(${card}[
     heading({ 'aria-label': ${title} }, ${title}),
     ${summary}
@@ -3445,6 +3445,7 @@ export default HomePage;
   ifNode,
   p,
   span,
+  withProviders,
 } from '@craft-ts/component';
 import { queryEffect } from '@craft-ts/effect';
 import { craftComputed, craftService } from '@craft-ts/core';
@@ -3494,7 +3495,6 @@ const { HomePageViewModel, provideHomePageViewModel } = craftService(
 
 export const HomePage = craftComponent(
   'HomePage',
-  { providers: [provideHomePageViewModel()] },
   () =>
   div(${card}[
     heading({ 'aria-label': ${title} }, ${title}),
@@ -3524,7 +3524,7 @@ export const HomePage = craftComponent(
       })),
     ),
   ])
-);
+).pipe(withProviders([provideHomePageViewModel()]));
 
 export type HomePageError = unknown;
 

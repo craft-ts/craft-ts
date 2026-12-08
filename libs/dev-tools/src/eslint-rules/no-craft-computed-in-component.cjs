@@ -53,11 +53,12 @@ module.exports = {
 
       CallExpression(node) {
         if (!isCraftComponent(node)) return;
-        const factory = node.arguments[2];
+        const factory = node.arguments[1];
         if (!factory) return;
 
         walk(factory, (candidate) => {
-          if (candidate !== factory && isCraftComponent(candidate)) return 'skip';
+          if (candidate !== factory && isCraftComponent(candidate))
+            return 'skip';
           if (isCraftComputed(candidate)) {
             context.report({ node: candidate, messageId: 'moveToService' });
           }
@@ -75,7 +76,12 @@ module.exports = {
     }
 
     function isCraftComputed(node) {
-      return isImportedCall(node, computedNames, coreNamespaces, 'craftComputed');
+      return isImportedCall(
+        node,
+        computedNames,
+        coreNamespaces,
+        'craftComputed',
+      );
     }
 
     function isImportedCall(node, namedImports, namespaces, imported) {

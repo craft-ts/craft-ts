@@ -40,7 +40,7 @@ export interface DialogInput {
  * which outgrows what a declaration file serializes (TS7056).
  */
 export const DocDialog = sealComponent(
-  craftComponent('DocDialog', {}, function* (props: DialogInput) {
+  craftComponent('DocDialog', function* (props: DialogInput) {
     const open = yield* props.open();
     const headingText = yield* props.heading();
     const id = yield* props.dialogId();

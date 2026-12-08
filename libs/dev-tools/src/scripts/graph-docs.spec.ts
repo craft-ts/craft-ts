@@ -57,7 +57,7 @@ async function fixture(): Promise<string> {
  * @deprecated Use OrdersBoard.
  * @see OrdersBoard
  */
-export const Orders = craftComponent('Orders', {}, function* () {
+export const Orders = craftComponent('Orders', function* () {
   // WHY: kept local so the URL stays clean.
   /** Filter typed by the user. */
   const filter = yield* state('filter', '');
@@ -69,12 +69,12 @@ export const Orders = craftComponent('Orders', {}, function* () {
 });
 `,
     'card-a.ts': `${STUBS}
-export const CardA = craftComponent('Card', {}, function* () {
+export const CardA = craftComponent('Card', function* () {
   return div([span('a')]);
 });
 `,
     'card-b.ts': `${STUBS}
-export const CardB = craftComponent('Card', {}, function* () {
+export const CardB = craftComponent('Card', function* () {
   return div([span('b')]);
 });
 `,

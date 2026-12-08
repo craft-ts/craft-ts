@@ -24,7 +24,9 @@ type Channels<C extends Partial<CraftChannels>> = {
 
 describe('channel algebra', () => {
   it('merges the neutral element into itself', () => {
-    type _ = Expect<Equal<MergeChannels<EmptyChannels, EmptyChannels>, EmptyChannels>>;
+    type _ = Expect<
+      Equal<MergeChannels<EmptyChannels, EmptyChannels>, EmptyChannels>
+    >;
     expect(true).toBe(true);
   });
 
@@ -38,7 +40,7 @@ describe('channel algebra', () => {
     expect(true).toBe(true);
   });
 
-  it('cancels an obligation against a discharge from either side', () => {
+  it('uses only the element’s own discharge to answer descendants', () => {
     type Child = Channels<{ obligations: NeedsPort | NeedsRoom }>;
     type Parent = Channels<{ discharges: NeedsPort }>;
 
@@ -46,7 +48,9 @@ describe('channel algebra', () => {
     type FromChild = MergeChannels<Child, Parent>;
 
     type _left = Expect<Equal<FromParent['obligations'], NeedsRoom>>;
-    type _right = Expect<Equal<FromChild['obligations'], NeedsRoom>>;
+    type _right = Expect<
+      Equal<FromChild['obligations'], NeedsPort | NeedsRoom>
+    >;
     // The discharge itself keeps travelling: an ancestor may need to know the
     // port already exists to reject a second one.
     type _kept = Expect<Equal<FromParent['discharges'], NeedsPort>>;
@@ -78,14 +82,14 @@ describe('channel algebra', () => {
     expect(true).toBe(true);
   });
 
-  it('merges a sibling union so a later sibling discharges an earlier demand', () => {
+  it('keeps unmet obligations when collecting siblings or alternative branches', () => {
     type Siblings =
       | Channels<{ obligations: NeedsPort }>
       | Channels<{ accumulate: 'text' }>
       | Channels<{ discharges: NeedsPort }>;
     type Merged = MergeChannelUnion<Siblings>;
 
-    type _obligations = Expect<Equal<Merged['obligations'], never>>;
+    type _obligations = Expect<Equal<Merged['obligations'], NeedsPort>>;
     type _accumulate = Expect<Equal<Merged['accumulate'], 'text'>>;
     expect(true).toBe(true);
   });
@@ -95,13 +99,12 @@ describe('channel algebra', () => {
     expect(true).toBe(true);
   });
 
-  it('agrees with the pairwise merge on the same operands', () => {
-    type Left = Channels<{ obligations: NeedsPort; accumulate: 'a' }>;
-    type Right = Channels<{ discharges: NeedsPort; violates: Clips }>;
+  it('does not use a provider to answer the element’s own requirement', () => {
+    type Element = Channels<{ obligations: NeedsPort; discharges: NeedsPort }>;
+    type Descendants = Channels<{ obligations: NeedsPort }>;
+    type Merged = MergeChannels<Element, Descendants>;
 
-    type _ = Expect<
-      Equal<MergeChannels<Left, Right>, MergeChannelUnion<Left | Right>>
-    >;
+    type _ = Expect<Equal<Merged['obligations'], NeedsPort>>;
     expect(true).toBe(true);
   });
 });

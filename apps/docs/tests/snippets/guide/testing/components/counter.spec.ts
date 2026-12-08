@@ -15,7 +15,7 @@ import {
   craftMethod,
 } from '@craft-ts/core';
 import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
-import { craftComponent, button } from '@craft-ts/component';
+import { craftComponent, withProviders, button } from '@craft-ts/component';
 import type {
   ComponentTemplateOf,
   TemplateChildren,
@@ -35,20 +35,17 @@ const { CounterView, provideCounterView } = craftService(
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    button(
-      'increment',
-      {
-        type: 'button',
-        disabled: CounterView.counter.disabled,
-        click: CounterView.counter.increment,
-      },
-      '+',
-    ),
-);
+const Counter = craftComponent('Counter', () =>
+  button(
+    'increment',
+    {
+      type: 'button',
+      disabled: CounterView.counter.disabled,
+      click: CounterView.counter.increment,
+    },
+    '+',
+  ),
+).pipe(withProviders([provideCounterView()]));
 
 // The service is where the state lives, so that is where the derivation is
 // tested — no DOM involved.

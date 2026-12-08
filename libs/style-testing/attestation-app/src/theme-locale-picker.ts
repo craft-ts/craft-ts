@@ -14,7 +14,7 @@ import { preferences } from './review-controls.style';
  * render: language and theme. Self-contained because `ReviewPreferences` is
  * a global service — this component needs no Input to reach it.
  */
-export const ThemeLocalePicker = craftComponent('ThemeLocalePicker', {}, () =>
+export const ThemeLocalePicker = craftComponent('ThemeLocalePicker', () =>
   div({ class: preferences.root }, [
     label({ htmlFor: 'review-locale' }, function* () {
       return (yield* (yield* ReviewPreferences()).locale.messages()).language;

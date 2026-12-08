@@ -1,5 +1,19 @@
-import { button, craftComponent, div, small, span, strong, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  small,
+  span,
+  strong,
+  type Input,
+} from '@craft-ts/component';
+import {
+  craftComputed,
+  craftMethod,
+  craftService,
+  state,
+} from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -16,8 +30,12 @@ export const { ControlRoomStepperView, provideControlRoomStepperView } =
     { name: 'controlRoomStepperView', providedIn: 'toProvide' },
     function* () {
       const step = yield* state('step', 1, function* ({ state: read, update }) {
-        yield* craftMethod('advance', () => update((current) => Math.min(STEP_COUNT, current + 1)));
-        yield* craftMethod('goBack', () => update((current) => Math.max(1, current - 1)));
+        yield* craftMethod('advance', () =>
+          update((current) => Math.min(STEP_COUNT, current + 1)),
+        );
+        yield* craftMethod('goBack', () =>
+          update((current) => Math.max(1, current - 1)),
+        );
         yield* craftComputed('atStart', function* () {
           return (yield* read()) === 1;
         });
@@ -41,7 +59,6 @@ export const { ControlRoomStepperView, provideControlRoomStepperView } =
 
 export const Stepper = craftComponent(
   'Stepper',
-  { providers: [provideControlRoomStepperView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       span({ class: example.hint }, inputs.name),
@@ -71,11 +88,17 @@ export const Stepper = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideControlRoomStepperView()]));
 
 // -- Colour chooser ---------------------------------------------------------
 
-const COLORS: readonly string[] = ['#0f172a', '#ef4444', '#22c55e', '#3b82f6', '#eab308'];
+const COLORS: readonly string[] = [
+  '#0f172a',
+  '#ef4444',
+  '#22c55e',
+  '#3b82f6',
+  '#eab308',
+];
 const COLOR_SWATCHES = COLORS.map((color) => ({
   color,
   fill: pixelColor(color),
@@ -88,12 +111,16 @@ export const {
   { name: 'controlRoomColorChooserView', providedIn: 'toProvide' },
   function* () {
     const initialColor = (): string => COLORS[0];
-    const chosen = yield* state('chosen', initialColor(), function* ({ state: read, set }) {
-      yield* craftMethod('choose', (color: string) => set(color));
-      yield* craftComputed('label', function* () {
-        return `Signal colour ${yield* read()}`;
-      });
-    });
+    const chosen = yield* state(
+      'chosen',
+      initialColor(),
+      function* ({ state: read, set }) {
+        yield* craftMethod('choose', (color: string) => set(color));
+        yield* craftComputed('label', function* () {
+          return `Signal colour ${yield* read()}`;
+        });
+      },
+    );
     yield* craftMethod('chooseColor', function* (color: string) {
       yield* chosen.choose(color);
       yield* ControlRoomView.activity.colorChosen();
@@ -101,25 +128,22 @@ export const {
   },
 );
 
-export const ColorChooser = craftComponent(
-  'ColorChooser',
-  { providers: [provideControlRoomColorChooserView()] },
-  () =>
-    div({ class: controlRoom.widget }, [
-      div(
-        { class: pixel.palette },
-        COLOR_SWATCHES.map((swatch) =>
-          button('colorChooserSwatch', {
-            type: 'button',
-            class: pixel.swatch,
-            style: assign(pixelVars.fill, swatch.fill),
-            'aria-label': `Choose ${swatch.color}`,
-            click: function* () {
-              yield* ControlRoomColorChooserView['chooseColor'](swatch.color);
-            },
-          }),
-        ),
+export const ColorChooser = craftComponent('ColorChooser', () =>
+  div({ class: controlRoom.widget }, [
+    div(
+      { class: pixel.palette },
+      COLOR_SWATCHES.map((swatch) =>
+        button('colorChooserSwatch', {
+          type: 'button',
+          class: pixel.swatch,
+          style: assign(pixelVars.fill, swatch.fill),
+          'aria-label': `Choose ${swatch.color}`,
+          click: function* () {
+            yield* ControlRoomColorChooserView['chooseColor'](swatch.color);
+          },
+        }),
       ),
-      small({ class: example.hint }, ControlRoomColorChooserView.chosen.label),
-    ]),
-);
+    ),
+    small({ class: example.hint }, ControlRoomColorChooserView.chosen.label),
+  ]),
+).pipe(withProviders([provideControlRoomColorChooserView()]));

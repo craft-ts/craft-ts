@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   headingSection,
@@ -41,7 +42,6 @@ const { ComponentProfileContext, provideComponentProfileContext } =
 // C'est type-safe sinon c'est 💩
 const profileWithComponentProviders = craftComponent(
   'profileWithComponentProviders',
-  {},
   (inputs: { instanceName: Input<string>; profileId: Input<string> }) =>
     section({ class: projectionDemo.card }, [
       heading(inputs.instanceName),
@@ -63,7 +63,8 @@ const profileWithComponentProviders = craftComponent(
         'incrementProfileCounter',
         {
           type: 'button',
-          class: buttonUi.root, 'data-variant': 'secondary',
+          class: buttonUi.root,
+          'data-variant': 'secondary',
           click: ComponentProfileContext.clicks.increment,
         },
         'Increment local counter',
@@ -81,18 +82,20 @@ const { ComponentProvidersDemoView, provideComponentProvidersDemoView } =
     { name: 'ComponentProvidersDemoView', providedIn: 'toProvide' },
     function* () {
       yield* state('firstProfileId', 'ada', function* ({ update }) {
-        yield* craftMethod('change', () => update((id) => (id === 'ada' ? 'grace' : 'ada')));
+        yield* craftMethod('change', () =>
+          update((id) => (id === 'ada' ? 'grace' : 'ada')),
+        );
       });
       yield* state('secondProfileId', 'katherine', function* ({ update }) {
         yield* craftMethod('change', () =>
-          update((id) => (id === 'katherine' ? 'margaret' : 'katherine')));
+          update((id) => (id === 'katherine' ? 'margaret' : 'katherine')),
+        );
       });
     },
   );
 
 export const componentProvidersDemo = craftComponent(
   'componentProvidersDemo',
-  { providers: [provideComponentProvidersDemoView()] },
   () =>
     section({ class: componentUi.list }, [
       heading('withComponentProviders: inputs and a stable service scope'),
@@ -107,7 +110,8 @@ export const componentProvidersDemo = craftComponent(
           'changeFirstProfile',
           {
             type: 'button',
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             click: ComponentProvidersDemoView.firstProfileId.change,
           },
           'Change profile A',
@@ -116,7 +120,8 @@ export const componentProvidersDemo = craftComponent(
           'changeSecondProfile',
           {
             type: 'button',
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             click: ComponentProvidersDemoView.secondProfileId.change,
           },
           'Change profile B',
@@ -139,4 +144,4 @@ export const componentProvidersDemo = craftComponent(
         }),
       ]),
     ]),
-);
+).pipe(withProviders([provideComponentProvidersDemoView()]));

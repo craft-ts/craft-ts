@@ -11,10 +11,7 @@ import {
 } from '@craft-ts/component';
 import { DocDialog } from '@craft-ts/ui';
 import { buttonUi } from '@craft-ts/ui/style';
-import {
-  ReplayState,
-  resumeIntent,
-} from '../../shared/state/replay-state';
+import { ReplayState, resumeIntent } from '../../shared/state/replay-state';
 import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
 import { eventValue, lit } from '../../shared/util/view-helpers';
@@ -25,7 +22,7 @@ import { ResumeRequest } from './resume-request.service';
  * there at this moment, and what the person wants from it — before a tab
  * opens and a prompt lands in the clipboard.
  */
-export const ResumeDialog = craftComponent('ResumeDialog', {}, function* () {
+export const ResumeDialog = craftComponent('ResumeDialog', function* () {
   return DocDialog({
     heading: lit('Reprendre avec un agent IA'),
     dialogId: lit('resume-here'),

@@ -6,6 +6,7 @@ import {
   buttonControl,
   clickFocus,
   craftComponent,
+  withProviders,
   disclosureControl,
   div,
   fieldControl,
@@ -40,18 +41,14 @@ describe('fieldControl', () => {
       );
 
     const email = fieldControl('email');
-    const root = craftComponent(
-      'fieldControlBasic',
-      { providers: [provideFieldControlBasicView()] },
-      function* () {
-        yield* FieldControlBasicView();
-        return [
-          label(email.label, 'Email'),
-          input({ ...email.input, type: 'email' }),
-          p(email.description, 'We never share your email.'),
-        ];
-      },
-    );
+    const root = craftComponent('fieldControlBasic', function* () {
+      yield* FieldControlBasicView();
+      return [
+        label(email.label, 'Email'),
+        input({ ...email.input, type: 'email' }),
+        p(email.description, 'We never share your email.'),
+      ];
+    }).pipe(withProviders([provideFieldControlBasicView()]));
     const {
       nativeElement: element,
       flush,
@@ -79,14 +76,10 @@ describe('fieldControl', () => {
     );
 
     const htmlFor = signal<string | null>('email');
-    const root = craftComponent(
-      'fieldControlHtmlForCleanup',
-      { providers: [provideFieldControlHtmlForCleanupView()] },
-      function* () {
-        yield* FieldControlHtmlForCleanupView();
-        return label({ htmlFor }, 'Email');
-      },
-    );
+    const root = craftComponent('fieldControlHtmlForCleanup', function* () {
+      yield* FieldControlHtmlForCleanupView();
+      return label({ htmlFor }, 'Email');
+    }).pipe(withProviders([provideFieldControlHtmlForCleanupView()]));
     const {
       nativeElement: element,
       flush,
@@ -114,14 +107,10 @@ describe('fieldControl', () => {
       );
 
     const email = fieldControl('email', { invalid: true });
-    const root = craftComponent(
-      'fieldControlInvalid',
-      { providers: [provideFieldControlInvalidView()] },
-      function* () {
-        yield* FieldControlInvalidView();
-        return input({ ...email.input, type: 'email' });
-      },
-    );
+    const root = craftComponent('fieldControlInvalid', function* () {
+      yield* FieldControlInvalidView();
+      return input({ ...email.input, type: 'email' });
+    }).pipe(withProviders([provideFieldControlInvalidView()]));
     const {
       nativeElement: element,
       flush,
@@ -147,17 +136,13 @@ describe('disclosureControl', () => {
     );
 
     const faq = disclosureControl('faq-1', true);
-    const root = craftComponent(
-      'disclosureOpen',
-      { providers: [provideDisclosureOpenView()] },
-      function* () {
-        yield* DisclosureOpenView();
-        return [
-          button(faq.button, 'What is Craft?'),
-          div(faq.panel, 'A typed reactive framework.'),
-        ];
-      },
-    );
+    const root = craftComponent('disclosureOpen', function* () {
+      yield* DisclosureOpenView();
+      return [
+        button(faq.button, 'What is Craft?'),
+        div(faq.panel, 'A typed reactive framework.'),
+      ];
+    }).pipe(withProviders([provideDisclosureOpenView()]));
     const {
       nativeElement: element,
       flush,
@@ -183,14 +168,10 @@ describe('disclosureControl', () => {
     );
 
     const faq = disclosureControl('faq-1', false);
-    const root = craftComponent(
-      'disclosureClosed',
-      { providers: [provideDisclosureClosedView()] },
-      function* () {
-        yield* DisclosureClosedView();
-        return [button(faq.button, 'Q'), div(faq.panel, 'A')];
-      },
-    );
+    const root = craftComponent('disclosureClosed', function* () {
+      yield* DisclosureClosedView();
+      return [button(faq.button, 'Q'), div(faq.panel, 'A')];
+    }).pipe(withProviders([provideDisclosureClosedView()]));
     const {
       nativeElement: element,
       flush,
@@ -221,14 +202,10 @@ describe('buttonControl', () => {
         },
       );
 
-    const root = craftComponent(
-      'buttonControlType',
-      { providers: [provideButtonControlTypeView()] },
-      function* () {
-        yield* ButtonControlTypeView();
-        return button(buttonControl(), 'Save');
-      },
-    );
+    const root = craftComponent('buttonControlType', function* () {
+      yield* ButtonControlTypeView();
+      return button(buttonControl(), 'Save');
+    }).pipe(withProviders([provideButtonControlTypeView()]));
     const {
       nativeElement: element,
       flush,
@@ -248,14 +225,10 @@ describe('buttonControl', () => {
         },
       );
 
-    const root = craftComponent(
-      'buttonControlDisabled',
-      { providers: [provideButtonControlDisabledView()] },
-      function* () {
-        yield* ButtonControlDisabledView();
-        return button(buttonControl({ disabled: true }), 'Save');
-      },
-    );
+    const root = craftComponent('buttonControlDisabled', function* () {
+      yield* ButtonControlDisabledView();
+      return button(buttonControl({ disabled: true }), 'Save');
+    }).pipe(withProviders([provideButtonControlDisabledView()]));
     const {
       nativeElement: element,
       flush,
@@ -278,17 +251,13 @@ describe('buttonControl', () => {
       },
     );
 
-    const root = craftComponent(
-      'buttonControlKeepFocusable',
-      { providers: [provideButtonControlKeepFocusableView()] },
-      function* () {
-        yield* ButtonControlKeepFocusableView();
-        return button(
-          buttonControl({ disabled: true, keepFocusable: true }),
-          'Save',
-        );
-      },
-    );
+    const root = craftComponent('buttonControlKeepFocusable', function* () {
+      yield* ButtonControlKeepFocusableView();
+      return button(
+        buttonControl({ disabled: true, keepFocusable: true }),
+        'Save',
+      );
+    }).pipe(withProviders([provideButtonControlKeepFocusableView()]));
     const {
       nativeElement: element,
       flush,

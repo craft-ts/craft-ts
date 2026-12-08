@@ -52,24 +52,24 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           !componentNames.has(node.callee.name) ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        const template = node.arguments.length >= 4
-          ? node.arguments[3]
-          : node.arguments[2];
+        const template = node.arguments[1];
         for (const region of templateRegions(template)) {
           walk(region, (child) => {
-            if (child !== region && isNestedCraftComponent(child, componentNames)) {
+            if (
+              child !== region &&
+              isNestedCraftComponent(child, componentNames)
+            ) {
               return 'skip';
             }
             if (!isEventProperty(child)) return;
 
-            const call = child.value?.type === 'CallExpression'
-              ? child.value
-              : undefined;
+            const call =
+              child.value?.type === 'CallExpression' ? child.value : undefined;
             const member = call ? call.callee : child.value;
             const name = staticPropertyName(member);
             if (member?.type !== 'MemberExpression') {
@@ -88,10 +88,7 @@ module.exports = {
                   ? `${sourceCode.getText(member.object)}.${name}`
                   : sourceCode.getText(member);
                 if (call && call.arguments.length > 0) return undefined;
-                return fixer.replaceText(
-                  call ?? member,
-                  directMember,
-                );
+                return fixer.replaceText(call ?? member, directMember);
               },
             });
           });
@@ -109,7 +106,10 @@ function isEventProperty(node) {
 
 function staticPropertyName(node) {
   if (node?.type !== 'MemberExpression' || !node.computed) return undefined;
-  if (node.property.type === 'Literal' && typeof node.property.value === 'string') {
+  if (
+    node.property.type === 'Literal' &&
+    typeof node.property.value === 'string'
+  ) {
     return node.property.value;
   }
   return undefined;

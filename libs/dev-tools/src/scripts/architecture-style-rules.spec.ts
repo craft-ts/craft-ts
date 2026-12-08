@@ -323,7 +323,7 @@ describe('the source half', () => {
     );
     writeFileSync(
       join(root, 'src/card.ts'),
-      "import './card.css';\nexport const Card = craftComponent('Card', {}, () => null);\n",
+      "import './card.css';\nexport const Card = craftComponent('Card', () => null);\n",
     );
     writeFileSync(
       join(root, 'index.html'),

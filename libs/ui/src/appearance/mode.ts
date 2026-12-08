@@ -55,7 +55,9 @@ export const { DocModeView, provideDocModeView } = craftService(
     }
     const mode = yield* state('mode', initial as Mode, function* ({ update }) {
       yield* craftMethod('choose', (next: Mode) => update(() => apply(next)));
-      yield* craftMethod('toggle', () => update((value) => apply(value === 'dark' ? 'light' : 'dark')));
+      yield* craftMethod('toggle', () =>
+        update((value) => apply(value === 'dark' ? 'light' : 'dark')),
+      );
     });
     yield* craftExpose('toggle', mode.toggle);
     yield* craftExpose('choose', mode.choose);
@@ -70,18 +72,21 @@ export interface ModeToggleInput {
  * The button that switches the appearance. Its glyph shows where it goes — the
  * moon in light, the sun in dark — and its name says the same in words.
  */
-export const DocModeToggle = craftComponent('DocModeToggle', {}, function* (
-  props: ModeToggleInput,
-) {
-  const view = yield* DocModeView();
-  return DocIconButton({
-    label: props.label,
-    icon: function* () {
-      return (yield* view.mode()) === 'dark' ? ('sun' as const) : ('moon' as const);
-    },
-    disabled: function* () {
-      return false;
-    },
-    press: (() => view.toggle()) as never,
-  });
-});
+export const DocModeToggle = craftComponent(
+  'DocModeToggle',
+  function* (props: ModeToggleInput) {
+    const view = yield* DocModeView();
+    return DocIconButton({
+      label: props.label,
+      icon: function* () {
+        return (yield* view.mode()) === 'dark'
+          ? ('sun' as const)
+          : ('moon' as const);
+      },
+      disabled: function* () {
+        return false;
+      },
+      press: (() => view.toggle()) as never,
+    });
+  },
+);

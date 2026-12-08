@@ -2,6 +2,7 @@ import {
   a,
   content,
   craftComponent,
+  withProviders,
   div,
   li,
   p,
@@ -29,31 +30,41 @@ export interface SearchResultsInput {
  * The list under the field. It is its own component so that a new query
  * rebuilds this list and not the field above it: typing never loses the caret.
  */
-export const DocSearchResults = craftComponent('DocSearchResults', {}, function* (
-  props: SearchResultsInput,
-) {
-  const query = yield* props.query();
-  const index = yield* props.index();
-  const base = yield* props.base();
-  if (!query.trim()) return div();
+export const DocSearchResults = craftComponent(
+  'DocSearchResults',
+  function* (props: SearchResultsInput) {
+    const query = yield* props.query();
+    const index = yield* props.index();
+    const base = yield* props.base();
+    if (!query.trim()) return div();
 
-  const hits = searchEntries(index, query);
-  if (hits.length === 0) {
-    return p({ class: searchUi.empty, role: 'status' }, yield* props.emptyText());
-  }
-  return ul(
-    { class: searchUi.results },
-    hits.map(
-      (hit): CraftNodeChild =>
-        li([
-          a('docSearchHit', { class: searchUi.hit, href: withBase(base, hit.entry.href) }, [
-            span({ class: searchUi.title }, hit.entry.title),
-            ...(hit.heading ? [span({ class: searchUi.where }, hit.heading)] : []),
+    const hits = searchEntries(index, query);
+    if (hits.length === 0) {
+      return p(
+        { class: searchUi.empty, role: 'status' },
+        yield* props.emptyText(),
+      );
+    }
+    return ul(
+      { class: searchUi.results },
+      hits.map(
+        (hit): CraftNodeChild =>
+          li([
+            a(
+              'docSearchHit',
+              { class: searchUi.hit, href: withBase(base, hit.entry.href) },
+              [
+                span({ class: searchUi.title }, hit.entry.title),
+                ...(hit.heading
+                  ? [span({ class: searchUi.where }, hit.heading)]
+                  : []),
+              ],
+            ),
           ]),
-        ]),
-    ),
-  );
-});
+      ),
+    );
+  },
+);
 
 /** What the person has typed: the one piece of state the search owns. */
 export const { DocSearchView, provideDocSearchView } = craftService(
@@ -80,7 +91,6 @@ export interface SearchInput {
 /** The search: a dialog with one field and the pages that answer it. */
 export const DocSearch = craftComponent(
   'DocSearch',
-  { providers: [provideDocSearchView()] },
   function* (props: SearchInput) {
     const view = yield* DocSearchView();
     return DocDialog({
@@ -121,4 +131,4 @@ export const DocSearch = craftComponent(
       ]),
     });
   },
-);
+).pipe(withProviders([provideDocSearchView()]));

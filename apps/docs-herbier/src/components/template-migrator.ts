@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   input,
@@ -38,11 +39,18 @@ const { MigratorView, provideMigratorView } = craftService(
       'form',
       { source: INITIAL_SOURCE, name: '', copied: false } as Form,
       function* ({ update }) {
-        yield* craftMethod('setSource', (source: string) => update((value) => ({ ...value, source })));
-        yield* craftMethod('setName', (name: string) => update((value) => ({ ...value, name })));
+        yield* craftMethod('setSource', (source: string) =>
+          update((value) => ({ ...value, source })),
+        );
+        yield* craftMethod('setName', (name: string) =>
+          update((value) => ({ ...value, name })),
+        );
         yield* craftMethod('flash', () => {
           update((value) => ({ ...value, copied: true }));
-          setTimeout(() => update((value) => ({ ...value, copied: false })), 1500);
+          setTimeout(
+            () => update((value) => ({ ...value, copied: false })),
+            1500,
+          );
         });
       },
     );
@@ -58,14 +66,16 @@ const { MigratorView, provideMigratorView } = craftService(
  */
 export const TemplateMigrator = craftComponent(
   'TemplateMigrator',
-  { providers: [provideMigratorView()] },
   function* () {
     const view = yield* MigratorView();
     const result = function* () {
       return migrate(yield* view.form());
     };
     return div({ class: migratorUi.root }, [
-      label({ class: migratorUi.label, htmlFor: 'craft-template-source' }, 'HTML or Web component to convert'),
+      label(
+        { class: migratorUi.label, htmlFor: 'craft-template-source' },
+        'HTML or Web component to convert',
+      ),
       textarea('migratorSource', {
         id: 'craft-template-source',
         'aria-label': 'HTML or Web component to convert',
@@ -77,7 +87,10 @@ export const TemplateMigrator = craftComponent(
         },
         input: (event) => view.setSource(event.target.value),
       }),
-      label({ class: migratorUi.label, htmlFor: 'craft-template-name' }, 'Full component name (optional)'),
+      label(
+        { class: migratorUi.label, htmlFor: 'craft-template-name' },
+        'Full component name (optional)',
+      ),
       input('migratorName', {
         id: 'craft-template-name',
         class: migratorUi.field,
@@ -89,10 +102,13 @@ export const TemplateMigrator = craftComponent(
         input: (event) => view.setName(event.target.value),
       }),
       div({ class: migratorUi.toolbar }, [
-        span({ class: migratorUi.warning, 'aria-live': 'polite' }, function* () {
-          const count = (yield* result()).diagnostics.length;
-          return count ? `${count} point(s) to check manually` : '';
-        }),
+        span(
+          { class: migratorUi.warning, 'aria-live': 'polite' },
+          function* () {
+            const count = (yield* result()).diagnostics.length;
+            return count ? `${count} point(s) to check manually` : '';
+          },
+        ),
         button(
           'migratorCopy',
           {
@@ -101,9 +117,14 @@ export const TemplateMigrator = craftComponent(
             *click() {
               const code = (yield* result()).code;
               const clipboard =
-                typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+                typeof navigator === 'undefined'
+                  ? undefined
+                  : navigator.clipboard;
               if (!clipboard) return;
-              void clipboard.writeText(code).then(() => view.flash(), () => undefined);
+              void clipboard.writeText(code).then(
+                () => view.flash(),
+                () => undefined,
+              );
             },
           },
           function* () {
@@ -136,4 +157,4 @@ export const TemplateMigrator = craftComponent(
       ),
     ]);
   },
-);
+).pipe(withProviders([provideMigratorView()]));

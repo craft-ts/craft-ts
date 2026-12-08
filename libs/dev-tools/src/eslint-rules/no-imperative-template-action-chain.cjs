@@ -57,22 +57,16 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           !componentNames.has(node.callee.name) ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        if (node.arguments.length >= 4) {
-          const factoryHandlers = collectFactoryHandlers(node.arguments[2]);
-          inspectTemplate(
-            node.arguments[3],
-            factoryHandlers,
-            inputsName(node.arguments[2]) ?? inputsName(node.arguments[3]),
-          );
-          return;
-        }
-
-        inspectTemplate(node.arguments[2], new Map(), inputsName(node.arguments[2]));
+        inspectTemplate(
+          node.arguments[1],
+          new Map(),
+          inputsName(node.arguments[1]),
+        );
       },
     };
 
@@ -136,32 +130,6 @@ module.exports = {
       });
     }
 
-    function collectFactoryHandlers(factory) {
-      const handlers = new Map();
-      if (!isFunction(factory) || factory.body.type !== 'BlockStatement') {
-        return handlers;
-      }
-
-      for (const statement of factory.body.body) {
-        if (statement.type === 'FunctionDeclaration' && statement.id) {
-          handlers.set(statement.id.name, statement);
-          continue;
-        }
-        if (statement.type !== 'VariableDeclaration') continue;
-
-        for (const declaration of statement.declarations) {
-          if (
-            declaration.id.type === 'Identifier' &&
-            isFunction(declaration.init)
-          ) {
-            handlers.set(declaration.id.name, declaration.init);
-          }
-        }
-      }
-
-      return handlers;
-    }
-
     // `yield* View.lastActionLabel.recordConfirm()`: a service method whose
     // name says what it does, not `set`. Only counted once the type shows it is
     // not a reactive reader.
@@ -191,15 +159,12 @@ module.exports = {
       if (type.isUnion?.() || type.isIntersection?.()) {
         return type.types.some(hasBrand);
       }
-      return checker
-        .getPropertiesOfType(type)
-        .some((property) => {
-          const name = String(property.escapedName);
-          return (
-            name.includes(REACTIVE_VALUE_BRAND) ||
-            name === '__craftDeepYieldable'
-          );
-        });
+      return checker.getPropertiesOfType(type).some((property) => {
+        const name = String(property.escapedName);
+        return (
+          name.includes(REACTIVE_VALUE_BRAND) || name === '__craftDeepYieldable'
+        );
+      });
     }
 
     function getAction(node) {

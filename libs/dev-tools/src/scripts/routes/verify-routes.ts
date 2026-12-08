@@ -1114,7 +1114,7 @@ type _CanRunRouteError = CanRun<_CheckRouteErrorDI>;
 import { craftComponent, p } from '@craft-ts/component';
 import { VerifyMissingService } from './support';
 
-const TemplateMissingComponent = craftComponent('TemplateMissingComponent', {}, function* () {
+const TemplateMissingComponent = craftComponent('TemplateMissingComponent', function* () {
   yield* VerifyMissingService();
   return p('verify');
 });
@@ -1268,13 +1268,13 @@ type _CanRunExceptionExtra = CanRun<_CheckExceptionExtraDI>;
 
   const pendingComponent = `
 import { craftComponent, p } from '@craft-ts/component';
-export default craftComponent('VerifyPendingComponent', {}, () => p('pending'));
+export default craftComponent('VerifyPendingComponent', () => p('pending'));
 `;
 
   const pendingMissingComponent = `
 import { craftComponent, p } from '@craft-ts/component';
 import { VerifyMissingService } from './support';
-export default craftComponent('VerifyPendingMissingComponent', {}, function* () {
+export default craftComponent('VerifyPendingMissingComponent', function* () {
   yield* VerifyMissingService();
   return p('pending');
 });

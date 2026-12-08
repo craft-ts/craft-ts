@@ -39,7 +39,6 @@ import type { Messages } from './messages';
  */
 export const BypassesView = craftComponent(
   'BypassesView',
-  {},
   (inputs: {
     readonly bypasses: Input<readonly BypassInventoryItem[]>;
     readonly adoption: Input<StyleAdoption | undefined>;
@@ -165,7 +164,6 @@ export const BypassesView = craftComponent(
  */
 export const BypassCardEvidence = craftComponent(
   'BypassCardEvidence',
-  {},
   (inputs: {
     readonly label: Input<string>;
     readonly location: Input<string>;

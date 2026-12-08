@@ -7,7 +7,7 @@ escape its component's DOM ancestors. A `transform`, `filter`, or
 ```typescript
 import { craftComponent, div, ifNode, portalNode } from '@craft-ts/component';
 
-const Menu = craftComponent('Menu', {}, () => div([
+const Menu = craftComponent('Menu', () => div([
   Trigger({}),
   portalNode('body', ifNode(MenuView.open, () => MenuSurface({}))),
 ]));

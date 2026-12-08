@@ -47,13 +47,13 @@ route injector is destroyed, so Layer scopes do not leak across navigation.
 `provideLayer(...)` is a normal Craft provider, so the same Effect context can
 be attached at every Craft scope that accepts providers:
 
-| Scope | Where to put `provideLayer(...)` | Lifetime and visibility |
-| --- | --- | --- |
-| Application | `appConfig.providers` | shared by the whole application |
-| Route | the route's `providers` array | shared by that route and its children |
-| Component | `craftComponent` meta `providers` | limited to that component subtree |
-| Primitive | a primitive config's `providers` | limited to that primitive |
-| Insertion | the containing primitive's `providers` | inherited by its insertion callbacks and methods |
+| Scope       | Where to put `provideLayer(...)`       | Lifetime and visibility                          |
+| ----------- | -------------------------------------- | ------------------------------------------------ |
+| Application | `appConfig.providers`                  | shared by the whole application                  |
+| Route       | the route's `providers` array          | shared by that route and its children            |
+| Component   | `craftComponent` meta `providers`      | limited to that component subtree                |
+| Primitive   | a primitive config's `providers`       | limited to that primitive                        |
+| Insertion   | the containing primitive's `providers` | inherited by its insertion callbacks and methods |
 
 For example, a component or a primitive can provide a local implementation
 without changing the application Layer:
@@ -61,9 +61,8 @@ without changing the application Layer:
 ```typescript
 const Profile = craftComponent(
   'Profile',
-  { providers: [provideLayer(AccessPolicyLive)] },
   /* … */
-);
+).pipe(withProviders([provideLayer(AccessPolicyLive)]));
 
 const profile = yield* queryEffect('profile', {
   providers: [provideLayer(AccessPolicyLive)],

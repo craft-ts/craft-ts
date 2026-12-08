@@ -53,21 +53,23 @@ already receive those methods as arguments — see
 
 ## Composition
 
-| Symbol                   | What it does                                              | Page                                                     |
-| ------------------------ | --------------------------------------------------------- | -------------------------------------------------------- |
-| `craftPipe`              | Composes several insertions into one                      | [Insertions](/guide/concepts/insertions)                 |
-| `craftPrivate`           | Keeps a primitive internal to a craftService or insertion | [craftService](/guide/app/craft-service)                 |
-| `craftExpose`            | Exposes any value on a craftService or insertion          | [Insertions](/guide/concepts/insertions)                 |
-| `insertStatePipe`        | Composes several `state` insertions                       | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertQueryPipe`        | Composes several `query` insertions                       | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertMutationPipe`     | Composes several `mutation` insertions                    | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertQueryParamsPipe`  | Composes several `queryParams` insertions                 | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertAsyncProcessPipe` | Composes several `asyncProcess` insertions                | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `insertStateMachinePipe` | Composes several `craftStateMachine` insertions           | [Typed insertion pipes](/guide/concepts/insertion-pipes) |
-| `craftGen`               | A standalone tracked generator                            | [Generators](/guide/concepts/generators)                 |
-| `craftMatch`             | Exhaustive pattern matching                               | [Pattern matching](/guide/advanced/pattern-matching)     |
-| `.pipe(...)`             | Program operators on a craft generator                    | [Program operators](/guide/advanced/program-operators)   |
-| `catchTag`, `retry`      | Operators for `.pipe(...)`                                | [Program operators](/guide/advanced/program-operators)   |
+| Symbol                                                      | What it does                                               | Page                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `craftPipe`                                                 | Composes several insertions into one                       | [Insertions](/guide/concepts/insertions)                   |
+| `craftPrivate`                                              | Keeps a primitive internal to a craftService or insertion  | [craftService](/guide/app/craft-service)                   |
+| `craftExpose`                                               | Exposes any value on a craftService or insertion           | [Insertions](/guide/concepts/insertions)                   |
+| `insertStatePipe`                                           | Composes several `state` insertions                        | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `insertQueryPipe`                                           | Composes several `query` insertions                        | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `insertMutationPipe`                                        | Composes several `mutation` insertions                     | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                  | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                 | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions            | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `craftGen`                                                  | A standalone tracked generator                             | [Generators](/guide/concepts/generators)                   |
+| `craftMatch`                                                | Exhaustive pattern matching                                | [Pattern matching](/guide/advanced/pattern-matching)       |
+| `.pipe(...)`                                                | Program operators on a craft generator                     | [Program operators](/guide/advanced/program-operators)     |
+| `catchTag`, `retry`                                         | Operators for `.pipe(...)`                                 | [Program operators](/guide/advanced/program-operators)     |
+| `withProviders`, `withDynamicProviders`, `DynamicProviders` | Providers of a component, stable or chosen from its inputs | [Customization](/guide/components/customization)           |
+| `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                | [Content projection](/guide/components/content-projection) |
 
 ## Insertions
 
@@ -252,7 +254,7 @@ without `craftStyle` from `@craft-ts/style/vite` in the Vite config. See
 | `space`, `unit`, `radii`, `radius`, `lineWidth`, `num`, `text`, `font`                                                               | The closed value scales — no value is a string                      | [Tokens and variables](/guide/style/tokens)       |
 | `unsafeLength`, `unsafeAssume`                                                                                                       | The marked escape hatches; both propagate `unproven`                | [Tokens and variables](/guide/style/tokens)       |
 | `craftStyles`, `when`                                                                                                                | A sheet, and conjunction by nesting                                 | [Axes and the matrix](/guide/style/variants)      |
-| `requires`, `provides`, `declares`, `seal`, `scrollPort`, `noClipping`, `containerType`, `clipOverflow`                              | Context obligations, and where they become an error                 | [Context obligations](/guide/style/obligations)   |
+| `requires`, `provides`, `declares`, `assertContextSatisfied`, `scrollPort`, `noClipping`, `containerType`, `clipOverflow`            | Context obligations, and where they become an error                 | [Context obligations](/guide/style/obligations)   |
 | `visualMatrix`, `applyScenario`, `branch`, `contentCases`, `assertExhaustiveVisualMatrix`, `baselinesIn`                             | The scenario matrix (`@craft-ts/style-testing`)                     | [Testing visual states](/guide/style/testing)     |
 | `matrixSizeByComponent`, `impactedClasses`, `varsWrittenBy`, `danglingVars`, `unproven`, `extractionGaps`, `undischargedObligations` | Graph queries over the style dump (`@craft-ts/dev-tools`)           | [Testing visual states](/guide/style/testing)     |
 

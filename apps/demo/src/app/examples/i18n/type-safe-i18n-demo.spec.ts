@@ -37,7 +37,7 @@ const ORDER_PARAMS = {
   weight: 12.4,
 } as const;
 
-const _BrokenI18nDemo = craftComponent('BrokenI18nDemo', {}, function* () {
+const _BrokenI18nDemo = craftComponent('BrokenI18nDemo', function* () {
   const { translate } = yield* I18n();
   return p(translate('page.order', { ...ORDER_PARAMS }));
 });
@@ -60,7 +60,6 @@ type _MissingTranslationProviderIsReported = Expect<
 // The same translation bound to an attribute must be checked the same way.
 const _BrokenAttributeDemo = craftComponent(
   'BrokenAttributeDemo',
-  {},
   function* () {
     const { translate } = yield* I18n();
     return p({ title: translate('page.order', { ...ORDER_PARAMS }) }, 'order');

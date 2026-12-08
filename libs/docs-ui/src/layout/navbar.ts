@@ -14,7 +14,12 @@ import { DocBadge } from '@craft-ts/ui';
 import { DocIcon } from '@craft-ts/ui';
 import { DocLogo } from '@craft-ts/ui';
 import { DocMenu } from '@craft-ts/ui';
-import { activeNavIndex, isMenu, withBase, type NavEntry } from '../site/site.ts';
+import {
+  activeNavIndex,
+  isMenu,
+  withBase,
+  type NavEntry,
+} from '../site/site.ts';
 import { DocKbd } from '../button/kbd.ts';
 import type { SeasonNames } from '@craft-ts/ui';
 import { DocModeToggle } from '@craft-ts/ui';
@@ -61,113 +66,119 @@ const glyph = (name: 'search' | 'menu') =>
  * because that is what it stands for, and it is a button because pressing it
  * opens something else.
  */
-export const DocNavbar = craftComponent('DocNavbar', {}, function* (
-  props: NavbarInput,
-) {
-  const brand = yield* props.brand();
-  const links = yield* props.links();
-  const path = yield* props.path();
-  const base = yield* props.base();
-  const badge = yield* props.badge();
-  const searchLabel = yield* props.searchLabel();
-  const modeLocked = yield* props.modeLocked();
+export const DocNavbar = craftComponent(
+  'DocNavbar',
+  function* (props: NavbarInput) {
+    const brand = yield* props.brand();
+    const links = yield* props.links();
+    const path = yield* props.path();
+    const base = yield* props.base();
+    const badge = yield* props.badge();
+    const searchLabel = yield* props.searchLabel();
+    const modeLocked = yield* props.modeLocked();
 
-  const current = activeNavIndex(links, path, base);
-  const entries = links.map((entry, index): CraftNodeChild =>
-    isMenu(entry)
-      ? DocMenu({
-          label: function* () {
-            return entry.text;
-          },
-          menuId: function* () {
-            return `nav-menu-${index}`;
-          },
-          items: function* () {
-            return entry.items.map((item) => ({
-              label: item.text,
-              href: withBase(base, item.link),
-              hint: '',
-            }));
-          },
-        })
-      : a(
-          'docNavbarLink',
-          {
-            class: navbarUi.link,
-            href: withBase(base, entry.link),
-            ...(index === current
-              ? { 'aria-current': 'page' as const }
-              : {}),
-          },
-          entry.text,
-        ),
-  );
-
-  return header({ class: navbarUi.root }, [
-    a('docNavbarBrand', { class: navbarUi.brand, href: withBase(base, '/') }, [
-      span({ class: navbarUi.mark }, [DocLogo({})]),
-      span({ class: navbarUi.name }, brand),
-    ]),
-    nav({ class: navbarUi.links, 'aria-label': 'Sections' }, entries),
-    div({ class: navbarUi.tools }, [
-      button(
-        'docSearchButton',
-        {
-          type: 'button',
-          class: navbarUi.search,
-          'aria-label': searchLabel,
-          'aria-keyshortcuts': 'Control+K Meta+K',
-          click: () => props.openSearch(),
-        },
-        [
-          span({ class: navbarUi.searchLabel }, [
-            glyph('search'),
-            span({ class: navbarUi.searchText }, searchLabel),
-          ]),
-          span({ class: navbarUi.searchKeys, 'aria-hidden': 'true' }, [
-            DocKbd({
-              keys: function* () {
-                return '⌘K';
+    const current = activeNavIndex(links, path, base);
+    const entries = links.map(
+      (entry, index): CraftNodeChild =>
+        isMenu(entry)
+          ? DocMenu({
+              label: function* () {
+                return entry.text;
               },
-            }),
-          ]),
+              menuId: function* () {
+                return `nav-menu-${index}`;
+              },
+              items: function* () {
+                return entry.items.map((item) => ({
+                  label: item.text,
+                  href: withBase(base, item.link),
+                  hint: '',
+                }));
+              },
+            })
+          : a(
+              'docNavbarLink',
+              {
+                class: navbarUi.link,
+                href: withBase(base, entry.link),
+                ...(index === current
+                  ? { 'aria-current': 'page' as const }
+                  : {}),
+              },
+              entry.text,
+            ),
+    );
+
+    return header({ class: navbarUi.root }, [
+      a(
+        'docNavbarBrand',
+        { class: navbarUi.brand, href: withBase(base, '/') },
+        [
+          span({ class: navbarUi.mark }, [DocLogo({})]),
+          span({ class: navbarUi.name }, brand),
         ],
       ),
-      ...(badge
-        ? [
-            span({ class: navbarUi.badge }, [
-              DocBadge({
-                tone: function* () {
-                  return 'important' as const;
-                },
-                label: function* () {
-                  return badge;
+      nav({ class: navbarUi.links, 'aria-label': 'Sections' }, entries),
+      div({ class: navbarUi.tools }, [
+        button(
+          'docSearchButton',
+          {
+            type: 'button',
+            class: navbarUi.search,
+            'aria-label': searchLabel,
+            'aria-keyshortcuts': 'Control+K Meta+K',
+            click: () => props.openSearch(),
+          },
+          [
+            span({ class: navbarUi.searchLabel }, [
+              glyph('search'),
+              span({ class: navbarUi.searchText }, searchLabel),
+            ]),
+            span({ class: navbarUi.searchKeys, 'aria-hidden': 'true' }, [
+              DocKbd({
+                keys: function* () {
+                  return '⌘K';
                 },
               }),
             ]),
-          ]
-        : []),
-      DocSeasonPicker({
-        label: props.seasonLabel,
-        names: props.seasonNames,
-        menuId: function* () {
-          return 'season-menu';
-        },
-      }),
-      ...(modeLocked ? [] : [DocModeToggle({ label: props.modeLabel })]),
-      button(
-        'docNavToggle',
-        {
-          type: 'button',
-          class: navbarUi.menu,
-          'aria-label': props.menuLabel,
-          'aria-expanded': function* () {
-            return (yield* props.navOpen()) ? 'true' : 'false';
+          ],
+        ),
+        ...(badge
+          ? [
+              span({ class: navbarUi.badge }, [
+                DocBadge({
+                  tone: function* () {
+                    return 'important' as const;
+                  },
+                  label: function* () {
+                    return badge;
+                  },
+                }),
+              ]),
+            ]
+          : []),
+        DocSeasonPicker({
+          label: props.seasonLabel,
+          names: props.seasonNames,
+          menuId: function* () {
+            return 'season-menu';
           },
-          click: () => props.toggleNav(),
-        },
-        [glyph('menu')],
-      ),
-    ]),
-  ]);
-});
+        }),
+        ...(modeLocked ? [] : [DocModeToggle({ label: props.modeLabel })]),
+        button(
+          'docNavToggle',
+          {
+            type: 'button',
+            class: navbarUi.menu,
+            'aria-label': props.menuLabel,
+            'aria-expanded': function* () {
+              return (yield* props.navOpen()) ? 'true' : 'false';
+            },
+            click: () => props.toggleNav(),
+          },
+          [glyph('menu')],
+        ),
+      ]),
+    ]);
+  },
+);

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
 import type { ChannelsOf } from '@craft-ts/core';
-import { div, span } from '@craft-ts/component';
+import { assertContextSatisfied, div, span } from '@craft-ts/component';
 import {
   assign,
   classKeyOf,
@@ -18,7 +18,6 @@ import {
   palette,
   scenarios,
   scrollPort,
-  seal,
   space,
   unit,
   unsafeLength,
@@ -119,7 +118,7 @@ describe('niveau 3 — les obligations remontent l’arbre', () => {
 
     // La demande a traversé le span puis le div : personne ne l'a satisfaite.
     // C'est nommément celle-là qui reste ouverte, pas « quelque chose » — et
-    // elle transporte son explication, pour que le scellage puisse la citer.
+    // elle transporte son explication, pour que l'assertion puisse la citer.
     type _stillOpen = Expect<
       Equal<
         ChannelsOf<typeof page>['obligations'],
@@ -127,10 +126,10 @@ describe('niveau 3 — les obligations remontent l’arbre', () => {
       >
     >;
 
-    // Tant que personne n'a scellé, ce n'est pas une erreur : un ancêtre a
-    // encore le droit de répondre. C'est au scellage que ça devient faux.
+    // Tant que personne n'a vérifié, ce n'est pas une erreur : un ancêtre a
+    // encore le droit de répondre. C'est à l'assertion que ça devient faux.
     // @ts-expect-error obligation 'scrollPort.block' non déchargée
-    seal(page);
+    assertContextSatisfied(page);
 
     expect(page.kind).toBe('element');
   });
@@ -145,7 +144,7 @@ describe('niveau 3 — les obligations remontent l’arbre', () => {
     // dans la table.
     type _closed = Expect<Equal<ChannelsOf<typeof app>['obligations'], never>>;
 
-    expect(seal(app).kind).toBe('element');
+    expect(assertContextSatisfied(app).kind).toBe('element');
   });
 
   it('émet le CSS et la décharge dans le même objet', () => {

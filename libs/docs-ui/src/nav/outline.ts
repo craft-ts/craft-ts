@@ -25,30 +25,33 @@ export interface OutlineInput {
  * The heading in view is `aria-current="true"`; who decides which one is in
  * view is the layout, so this component stays a pure function of its inputs.
  */
-export const DocOutline = craftComponent('DocOutline', {}, function* (
-  input: OutlineInput,
-) {
-  const entries = yield* input.entries();
-  const current = yield* input.current();
-  const heading = yield* input.heading();
+export const DocOutline = craftComponent(
+  'DocOutline',
+  function* (input: OutlineInput) {
+    const entries = yield* input.entries();
+    const current = yield* input.current();
+    const heading = yield* input.heading();
 
-  const items = entries.map(
-    (entry): CraftNodeChild =>
-      li([
-        a(
-          'docOutlineLink',
-          {
-            class: outlineUi.link,
-            href: `#${entry.id}`,
-            ...(entry.id === current ? { 'aria-current': 'true' as const } : {}),
-            ...(entry.level > 2 ? { 'data-nested': 'true' } : {}),
-          },
-          entry.text,
-        ),
-      ]),
-  );
-  return nav({ class: outlineUi.root, 'aria-label': heading }, [
-    p({ class: outlineUi.title }, heading),
-    ul({ class: outlineUi.list }, items),
-  ]);
-});
+    const items = entries.map(
+      (entry): CraftNodeChild =>
+        li([
+          a(
+            'docOutlineLink',
+            {
+              class: outlineUi.link,
+              href: `#${entry.id}`,
+              ...(entry.id === current
+                ? { 'aria-current': 'true' as const }
+                : {}),
+              ...(entry.level > 2 ? { 'data-nested': 'true' } : {}),
+            },
+            entry.text,
+          ),
+        ]),
+    );
+    return nav({ class: outlineUi.root, 'aria-label': heading }, [
+      p({ class: outlineUi.title }, heading),
+      ul({ class: outlineUi.list }, items),
+    ]);
+  },
+);

@@ -47,7 +47,7 @@ const teams = craftUse(craftComputed('teams', function* () {
 ```
 
 Nothing is awaited and nothing is yielded at runtime: the markers are type-only.
-What they do is tag `teams` as *depending on the async source `users`*, which is
+What they do is tag `teams` as _depending on the async source `users`_, which is
 what the template checker reads.
 
 ## The boundary
@@ -82,7 +82,6 @@ a computed derived from them.
 ```typescript
 craftComponent(
   'teamList',
-  {},
   // ERROR_async_source_rendered_outside_a_pendingNode: "users"
   function* () {
     const users = yield* query('users', { ... });
@@ -94,8 +93,6 @@ craftComponent(
   },
 );
 ```
-
-
 
 The sources bubble up through the node tree exactly like unhandled exception
 codes do, and the check fires on the `craftComponent` template argument, naming
@@ -153,10 +150,10 @@ the brand that carries the obligation is lost. Bind the value **by reference**
 
 A settled read has two exits and each one has its own boundary:
 
-| Exit | Thrown | Boundary | Checked at |
-| ---- | ------ | -------- | ---------- |
-| nothing to show yet | `CraftNotSettled` | `pendingNode` | `craftComponent(...)` |
-| the source carries an exception | `CraftGenShortCircuit` | `catchNode` | `craftComponent(...)` |
+| Exit                            | Thrown                 | Boundary      | Checked at            |
+| ------------------------------- | ---------------------- | ------------- | --------------------- |
+| nothing to show yet             | `CraftNotSettled`      | `pendingNode` | `craftComponent(...)` |
+| the source carries an exception | `CraftGenShortCircuit` | `catchNode`   | `craftComponent(...)` |
 
 Both bubble up the node tree until a boundary clears them, and both fail the
 `craftComponent` template argument when uncovered. A `pendingNode` is not an

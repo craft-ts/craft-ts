@@ -22,7 +22,7 @@ describe('no-ephemeral-template-form-state', () => {
       declare const nameInput: () => string;
       declare function update(value: string): unknown;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         button({
           *click() {
             const currentName = yield* nameInput();
@@ -39,7 +39,7 @@ describe('no-ephemeral-template-form-state', () => {
     const result = await lintFixture(`
       ${DECLARE_HOSTS}
 
-      craftComponent('Demo', {}, () => {
+      craftComponent('Demo', () => {
         let field;
         return div([
           input({ input: (event) => { field = event.target; } }),
@@ -55,7 +55,7 @@ describe('no-ephemeral-template-form-state', () => {
     const result = await lintFixture(`
       ${DECLARE_HOSTS}
 
-      craftComponent('Demo', {}, () => {
+      craftComponent('Demo', () => {
         var count = 0;
         const label = 'todos';
         return div([label, count]);
@@ -73,7 +73,7 @@ describe('no-ephemeral-template-form-state', () => {
       ${DECLARE_HOSTS}
       declare const todos: unknown[];
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         div(
           forNode(todos, { track: (todo) => todo.id }, (todo) => {
             const title = todo.title;
@@ -86,16 +86,14 @@ describe('no-ephemeral-template-form-state', () => {
       );
     `);
 
-    expect(result.messages).toEqual([
-      declareMessage('title', 'const'),
-    ]);
+    expect(result.messages).toEqual([declareMessage('title', 'const')]);
   });
 
   it('reports a destructuring declaration', async () => {
     const result = await lintFixture(`
       ${DECLARE_HOSTS}
 
-      craftComponent('Demo', {}, () => {
+      craftComponent('Demo', () => {
         const { title } = { title: 'x' };
         return div(title);
       });
@@ -129,7 +127,7 @@ describe('no-ephemeral-template-form-state', () => {
       declare function craftMethod(...args: unknown[]): unknown;
       declare function DemoView(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* (inputs) {
+      craftComponent('Demo', function* (inputs) {
         const { todos } = inputs;
         const { title } = yield* DemoView(inputs);
         const draft = yield* state('draft', '');
@@ -146,7 +144,7 @@ describe('no-ephemeral-template-form-state', () => {
       ${DECLARE_HOSTS}
       declare function DemoView(...args: unknown[]): unknown;
 
-      craftComponent('Demo', {}, function* () {
+      craftComponent('Demo', function* () {
         const { title } = yield* DemoView();
         const label = 'todos';
         return div([title, label]);
@@ -163,7 +161,7 @@ describe('no-ephemeral-template-form-state', () => {
       declare function withProviders(...args: unknown[]): unknown;
       declare const View: any;
 
-      craftComponent('Demo', {}, () =>
+      craftComponent('Demo', () =>
         div([]).pipe(
           withProviders([
             provideRestrictedData(function* () {
@@ -202,7 +200,7 @@ describe('no-ephemeral-template-form-state', () => {
         return div(field);
       };
 
-      craftComponent('Demo', {}, render);
+      craftComponent('Demo', render);
     `);
 
     expect(result.messages).toEqual([declareMessage('field', 'let')]);
@@ -217,7 +215,7 @@ describe('no-ephemeral-template-form-state', () => {
         return div(title);
       }
 
-      craftComponent('Demo', {}, render);
+      craftComponent('Demo', render);
     `);
 
     expect(result.messages).toEqual([declareMessage('title', 'const')]);
@@ -228,7 +226,7 @@ describe('no-ephemeral-template-form-state', () => {
       import { render } from './render';
       ${DECLARE_HOSTS}
 
-      craftComponent('Demo', {}, render);
+      craftComponent('Demo', render);
     `);
 
     expect(result.messages).toEqual([]);
@@ -238,8 +236,8 @@ describe('no-ephemeral-template-form-state', () => {
     const result = await lintFixture(`
       ${DECLARE_HOSTS}
 
-      craftComponent('Parent', {}, () =>
-        craftComponent('Child', {}, () => {
+      craftComponent('Parent', () =>
+        craftComponent('Child', () => {
           const title = 'child';
           return div(title);
         }),
@@ -253,7 +251,7 @@ describe('no-ephemeral-template-form-state', () => {
     const result = await lintFixture(`
       ${DECLARE_HOSTS}
 
-      craftComponent('Demo', {}, ({ todos }) =>
+      craftComponent('Demo', ({ todos }) =>
         div(forNode(todos, { track: (todo) => todo.id }, (todo) => div(todo.title))),
       );
     `);

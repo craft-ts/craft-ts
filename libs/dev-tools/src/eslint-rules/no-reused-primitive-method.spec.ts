@@ -157,7 +157,7 @@ describe('no-reused-primitive-method', () => {
       );
       const myPrimitiveMethod = counter.increment;
 
-      craftComponent('Counter', {}, () =>
+      craftComponent('Counter', () =>
         div([
           button({ click: myPrimitiveMethod }),
           button({ click: myPrimitiveMethod }),

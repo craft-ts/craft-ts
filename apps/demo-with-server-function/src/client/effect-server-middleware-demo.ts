@@ -2,6 +2,7 @@ import {
   article,
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   form,
@@ -100,9 +101,6 @@ export const {
 
 const EffectServerMiddlewareDemo = craftComponent(
   'EffectServerMiddlewareDemo',
-  {
-    providers: [provideEffectServerMiddlewareDemoView()],
-  },
   function* () {
     return main({ class: demoPage.shell }, [
       div({ class: demoPage.eyebrow }, 'runnable playground · Effect adapter'),
@@ -287,6 +285,6 @@ const EffectServerMiddlewareDemo = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectServerMiddlewareDemoView()]));
 
 export { EffectServerMiddlewareDemo };

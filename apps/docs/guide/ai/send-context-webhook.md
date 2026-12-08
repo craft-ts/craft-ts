@@ -184,7 +184,6 @@ import {
 
 const MyLauncher = craftComponent(
   'myLauncher',
-  {},
   function* (inputs: { readonly onOpen: Output<() => void> }) {
     return button({ type: 'button', click: () => inputs.onOpen() }, 'Report');
   },

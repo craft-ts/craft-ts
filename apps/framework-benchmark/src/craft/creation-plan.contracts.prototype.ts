@@ -5,6 +5,7 @@ import {
   div,
   span,
   provideCraftRootComponent,
+  withProviders,
 } from '@craft-ts/component';
 import {
   craftSignal,
@@ -66,24 +67,20 @@ export async function runCreationPlanContracts(recorded?: any) {
     pairReads[1]++;
     return { text: 'B' };
   };
-  const Root = craftComponent(
-    'CreationPlanContractsRoot',
-    { providers: [{ provide: token, useValue: 'parent' }] },
-    () => {
-      const n = revision();
-      return div({ id: 'compiled-parent' }, [
-        Value({ value }),
-        Pair({
-          a: function* () {
-            pairReads[0]++;
-            return { text: 'A' + n };
-          },
-          b: stableB,
-        }),
-        Event(),
-      ]);
-    },
-  );
+  const Root = craftComponent('CreationPlanContractsRoot', () => {
+    const n = revision();
+    return div({ id: 'compiled-parent' }, [
+      Value({ value }),
+      Pair({
+        a: function* () {
+          pairReads[0]++;
+          return { text: 'A' + n };
+        },
+        b: stableB,
+      }),
+      Event(),
+    ]);
+  }).pipe(withProviders([{ provide: token, useValue: 'parent' }]));
   const host = document.createElement('div');
   document.body.appendChild(host);
   const app = bootstrapCraft({
@@ -172,7 +169,7 @@ export async function runCreationPlanContracts(recorded?: any) {
     'Cleanup or reports leaked',
   );
   host.remove();
-  const SecondRoot = craftComponent('CreationSecondRoot', {}, () =>
+  const SecondRoot = craftComponent('CreationSecondRoot', () =>
     Value({
       value: function* () {
         assert(
@@ -205,7 +202,7 @@ export async function runCreationPlanContracts(recorded?: any) {
   secondHost.remove();
   // An observer forces the original template/factory path instead of bypassing it.
   const observed: unknown[] = [];
-  const ObserverRoot = craftComponent('CreationObserverRoot', {}, () =>
+  const ObserverRoot = craftComponent('CreationObserverRoot', () =>
     Value({
       value: function* () {
         return { label: 'observed', enabled: true };
@@ -241,7 +238,7 @@ export async function runCreationPlanContracts(recorded?: any) {
       craftSignal({ label: 'read-observed', enabled: true }),
       'ObservedCompiledInput',
     );
-  const ReadRoot = craftComponent('CreationReadObserverRoot', {}, () =>
+  const ReadRoot = craftComponent('CreationReadObserverRoot', () =>
     Value({
       value: function* () {
         return yield* observedValue();
@@ -281,7 +278,7 @@ export async function runCreationPlanContracts(recorded?: any) {
   );
   readHost.remove();
   // A trace may replace a template. Generated creation must then fall back.
-  const TraceRoot = craftComponent('CreationTraceRoot', {}, () =>
+  const TraceRoot = craftComponent('CreationTraceRoot', () =>
     Value({
       value: function* () {
         return { label: 'ordinary', enabled: true };

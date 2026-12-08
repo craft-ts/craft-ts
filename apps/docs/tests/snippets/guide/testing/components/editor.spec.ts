@@ -8,17 +8,8 @@ useSnippetHarness();
 import { button, craftComponent, div } from '@craft-ts/component';
 import { setupCraftComponentTemplateTest } from '@craft-ts/component/testing';
 
-const Editor = craftComponent(
-  'Editor',
-  {},
-  () =>
-    div([
-      button(
-        'save',
-        { type: 'button', 'data-testid': 'save' },
-        'Save',
-      ),
-    ]),
+const Editor = craftComponent('Editor', () =>
+  div([button('save', { type: 'button', 'data-testid': 'save' }, 'Save')]),
 );
 
 it('finds the save button', async () => {

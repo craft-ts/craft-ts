@@ -10,6 +10,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   heading,
@@ -25,43 +26,41 @@ import { EffectCartView, provideEffectCartView } from './cart-view';
 
 const PRODUCTS: readonly string[] = ['Notebook', 'Fountain pen', 'Desk lamp'];
 
-const EffectCartBadge = craftComponent('EffectCartBadge', {}, () =>
+const EffectCartBadge = craftComponent('EffectCartBadge', () =>
   span(
     { class: badgeUi.root, 'data-tone': 'info', 'data-testid': 'cart-count' },
     EffectCartView.items.count,
   ),
 );
 
-const EffectCart = craftComponent(
-  'EffectCart',
-  { providers: [provideEffectCartView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-cart' }, [
-      heading({ class: example.title }, 'Shop'),
-      p(
-        { class: example.text, 'data-exampleText': 'muted' },
-        'The cart is provided once. The badge and every product reach it directly, at any depth.',
-      ),
-      div({ class: example.row }, [
-        span('Items in cart'),
-        EffectCartBadge({}),
-        button('clear-cart',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            click: EffectCartView.items.clear,
-          },
-          'Clear',
-        ),
-      ]),
-      ul(
-        { class: example.list },
-        forNode(PRODUCTS, { track: (name) => name }, (name) =>
-          EffectCartProduct({ name }),
-        ),
+const EffectCart = craftComponent('EffectCart', () =>
+  section({ class: example.page, 'data-testid': 'effect-cart' }, [
+    heading({ class: example.title }, 'Shop'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'The cart is provided once. The badge and every product reach it directly, at any depth.',
+    ),
+    div({ class: example.row }, [
+      span('Items in cart'),
+      EffectCartBadge({}),
+      button(
+        'clear-cart',
+        {
+          type: 'button',
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          click: EffectCartView.items.clear,
+        },
+        'Clear',
       ),
     ]),
-);
+    ul(
+      { class: example.list },
+      forNode(PRODUCTS, { track: (name) => name }, (name) =>
+        EffectCartProduct({ name }),
+      ),
+    ),
+  ]),
+).pipe(withProviders([provideEffectCartView()]));
 
 export default EffectCart;

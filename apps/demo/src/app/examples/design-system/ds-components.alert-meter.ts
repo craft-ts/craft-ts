@@ -1,16 +1,10 @@
-import {
-  craftComponent,
-  div,
-  span,
-  type Input,
-} from '@craft-ts/component';
+import { craftComponent, div, span, type Input } from '@craft-ts/component';
 import { assign, unit } from '@craft-ts/style';
 import { alert, meter, meterVars } from './components.style';
 
 /** A banner whose accent colour is one variable written by the tone axis. */
 export const DsAlert = craftComponent(
   'DsAlert',
-  {},
   (inputs: {
     readonly message: Input<string>;
     readonly tone: Input<'neutral' | 'info' | 'success' | 'warning' | 'danger'>;
@@ -30,7 +24,6 @@ export type DsAlert = typeof DsAlert;
 /** A progress meter whose dynamic width is emitted through a custom property. */
 export const DsMeter = craftComponent(
   'DsMeter',
-  {},
   (inputs: {
     readonly value: Input<number>;
     readonly caption: Input<string>;
@@ -50,10 +43,7 @@ export const DsMeter = craftComponent(
             class: meter.fill,
             // The width is a typed variable, written by assign.
             style: function* () {
-              return assign(
-                meterVars.value,
-                unit.pct(yield* inputs.value()),
-              );
+              return assign(meterVars.value, unit.pct(yield* inputs.value()));
             },
           }),
         ],

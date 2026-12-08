@@ -222,7 +222,6 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
 
 export const ApplicationOverview = craftComponent(
   'ApplicationOverview',
-  {},
   function* (inputs: {
     readonly captures: Input<readonly ApplicationCaptureInventoryItem[]>;
     readonly decide: Output<(value: ApplicationVerdict) => void>;

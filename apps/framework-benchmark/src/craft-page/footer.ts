@@ -14,12 +14,11 @@ import { Page } from './store.js';
 
 const FooterLink = craftComponent(
   'FooterLink',
-  {},
   (inputs: { readonly label: Input<string> }) =>
     li(a({ class: 'footer-link', href: '#' }, inputs.label)),
 );
 
-const FooterLinks = craftComponent('FooterLinks', {}, () =>
+const FooterLinks = craftComponent('FooterLinks', () =>
   ul(
     { class: 'footer__links' },
     forNode(FOOTER_LINKS, { track: (label) => label }, (label) =>
@@ -28,7 +27,7 @@ const FooterLinks = craftComponent('FooterLinks', {}, () =>
   ),
 );
 
-export const Footer = craftComponent('Footer', {}, () =>
+export const Footer = craftComponent('Footer', () =>
   footer({ class: 'footer' }, [
     FooterLinks({}),
     p({ class: 'footer__meta' }, [

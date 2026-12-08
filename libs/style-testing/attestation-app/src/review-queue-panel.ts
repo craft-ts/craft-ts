@@ -185,7 +185,6 @@ export const { ReviewQueuePanelView, provideReviewQueuePanelView } =
 
 export const ReviewQueuePanel = craftComponent(
   'ReviewQueuePanel',
-  {},
   function* (inputs: Inputs) {
     const {
       t,

@@ -41,7 +41,6 @@ export interface CloudTeaserInput {
 /** The card of the home page that presents CraftTS Cloud and leads to its waitlist. */
 export const CloudTeaser = craftComponent(
   'CloudTeaser',
-  {},
   function* (input: CloudTeaserInput) {
     const base = yield* input.base();
     return section(

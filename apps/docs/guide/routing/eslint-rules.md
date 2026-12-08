@@ -518,6 +518,49 @@ state (`toProvide`) or should create a fresh context for each reusable call
 (`function`). Pass provider configuration through `$provided`, or pass function
 inputs directly to `X(...)`.
 
+## Stable providers inside a dynamic scope
+
+`craft-ts/prefer-stable-dynamic-providers` is enabled at `warn` in the
+recommended preset, inherited by the Effect preset and newly generated apps. It
+is a warning on purpose: it only fires when the independence of a provider is
+proven, and the rule never rewrites your code (no autofix).
+
+A provider is proven independent when `then` and `else` of
+`withDynamicProviders` declare it with the same text and the call does not read
+the inputs. Such a provider does not depend on `when`.
+
+Before — warned, `provideShared()` is rebuilt every time `when` changes:
+
+```ts
+Page.pipe(
+  withDynamicProviders((input) => ({
+    when: function* () {
+      return (yield* input.userId()) === '1';
+    },
+    then: () => [provideShared(), provideService1()],
+    else: () => [provideShared(), provideService2()],
+  })),
+);
+```
+
+After — declare it once, in the stable parent scope:
+
+```ts
+Page.pipe(withProviders([provideShared()])).pipe(
+  withDynamicProviders((input) => ({
+    when: function* () {
+      return (yield* input.userId()) === '1';
+    },
+    then: () => [provideService1()],
+    else: () => [provideService2()],
+  })),
+);
+```
+
+Providers that differ between the branches, that read the inputs, or that sit
+in a branch without a counterpart are left alone. Renamed and namespace imports
+from `@craft-ts/component` are recognized.
+
 ## Fixed component provider lists
 
 `craft-ts/require-fixed-component-provider-list` is enabled at `error` in the
@@ -648,7 +691,6 @@ Before — rejected because `title` and `error` never reach `Field`:
 ```ts
 export const Field = craftComponent(
   'Field',
-  {},
   (inputs: { title: Input<string>; error: Input<string> }) =>
     span([inputs.title, inputs.error]),
 );
@@ -659,7 +701,6 @@ After — give each input a component-specific name:
 ```ts
 export const Field = craftComponent(
   'Field',
-  {},
   (inputs: { titleText: Input<string>; errorMessage: Input<string> }) =>
     span([inputs.titleText, inputs.errorMessage]),
 );
@@ -756,7 +797,7 @@ Before — rejected because `kit.button` comes from an external `/style` entry:
 import { button, craftComponent } from '@craft-ts/component';
 import { kit } from '@acme/kit/style';
 
-export const Save = craftComponent('Save', {}, () =>
+export const Save = craftComponent('Save', () =>
   button(
     'save',
     { type: 'button', class: [kit.button, kit.danger] }, // ✗ externalStyleClass
@@ -1079,7 +1120,6 @@ export function filterButton(filter: TodoFilter, label: string) {
 // ✅
 export const FilterButton = craftComponent(
   'FilterButton',
-  {},
   ({
     label,
   }: {
@@ -1129,14 +1169,14 @@ checks exported arrow functions.
     div([button({ click: decide }, 'Review')]),
   );
 
-  export const ReviewApp = craftComponent('ReviewApp', {}, ReviewTemplate);
+  export const ReviewApp = craftComponent('ReviewApp', ReviewTemplate);
   ```
 
   After — keep a concise template lambda in the component call:
 
   ```ts
   // ✅
-  export const ReviewApp = craftComponent('ReviewApp', {}, () =>
+  export const ReviewApp = craftComponent('ReviewApp', () =>
     div([button('review', { type: 'button' }, 'Review')]),
   );
   ```
@@ -1161,7 +1201,6 @@ checks exported arrow functions.
   // ❌ craft-ts/require-direct-craft-component-template
   const PixelArt = craftComponent(
     'PixelArt',
-    { providers: [providePixelArtView()] },
     function* () {
       const { cells, renderedPixelGrid } = yield* PixelArtView();
       return section({ class: example.card }, [
@@ -1169,7 +1208,7 @@ checks exported arrow functions.
         div({ class: pixel.grid, role: 'grid' }, renderedPixelGrid),
       ]);
     },
-  );
+  ).pipe(withProviders([providePixelArtView()]));
   ```
 
   After — return the `section(...)` directly and read each value where it is
@@ -1179,7 +1218,6 @@ checks exported arrow functions.
   // ✅
   const PixelArt = craftComponent(
     'PixelArt',
-    { providers: [providePixelArtView()] },
     () =>
       section({ class: example.card }, [
         button('clear', { click: PixelArtView.cells.clearAll }, 'Clear'),
@@ -1188,7 +1226,7 @@ checks exported arrow functions.
           PixelArtView.renderedPixelGrid,
         ),
       ]),
-  );
+  ).pipe(withProviders([providePixelArtView()]));
   ```
 
 - `craft-ts/no-ephemeral-template-form-state`: forbids `let` / `const` / `var` in a `craftComponent(...)` or `craftDirective(...)` template. Component templates now return their node tree directly, so state and derived values belong in a view service; directive generator templates must also avoid render-local state because they can rerun.
@@ -1212,7 +1250,6 @@ checks exported arrow functions.
   // pagination, and the full markup tree inlined in one component.
   export const ReviewApp = craftComponent(
     'ReviewApp',
-    {},
     function* (inputs: { readonly subjects: Input<Subject[]> }) {
       const filtered = yield* craftComputed(
         'filtered',
@@ -1247,13 +1284,11 @@ checks exported arrow functions.
 
   export const SubjectDiffViewport = craftComponent(
     'SubjectDiffViewport',
-    {},
     ({ subject }: { readonly subject: Input<Subject> }) => div({} /* … */),
   );
 
   export const ReviewApp = craftComponent(
     'ReviewApp',
-    { providers: [provideReviewAppView()] },
     function* (inputs: { readonly subjects: Input<Subject[]> }) {
       const { filtered } = yield* ReviewAppView(inputs);
 
@@ -1262,7 +1297,7 @@ checks exported arrow functions.
         forNode(filtered, (subject) => SubjectDiffViewport({ subject })),
       );
     },
-  );
+  ).pipe(withProviders([provideReviewAppView()]));
   ```
 
   Set a project-specific threshold with `['warn', { max: 600 }]` if 700 lines is
@@ -1584,7 +1619,7 @@ and renders its readers; the service owns derived values.
 Before — the component derives a filtered list from a data service:
 
 ```ts
-export const ItemList = craftComponent('ItemList', {}, function* () {
+export const ItemList = craftComponent('ItemList', function* () {
   const store = yield* ItemStore();
   const visibleItems = yield* craftComputed('visibleItems', function* () {
     const items = yield* store.items();
@@ -1608,7 +1643,7 @@ export const { ItemListView } = craftService(
   },
 );
 
-export const ItemList = craftComponent('ItemList', {}, function* () {
+export const ItemList = craftComponent('ItemList', function* () {
   const { visibleItems } = yield* ItemListView();
   return ul(forNode(visibleItems, { track: (item) => item.id }, renderItem));
 });
@@ -1628,7 +1663,7 @@ binding that consumes it.
 Before — the component factory keeps a service result for a later callback:
 
 ```ts
-export const ReplayPanel = craftComponent('ReplayPanel', {}, function* () {
+export const ReplayPanel = craftComponent('ReplayPanel', function* () {
   const replay = yield* ReplaySession();
   return button('pause', {
     type: 'button',
@@ -1642,7 +1677,7 @@ export const ReplayPanel = craftComponent('ReplayPanel', {}, function* () {
 After — the event binding resolves the service at its use site:
 
 ```ts
-export const ReplayPanel = craftComponent('ReplayPanel', {}, function* () {
+export const ReplayPanel = craftComponent('ReplayPanel', function* () {
   return button('pause', {
     type: 'button',
     click: function* () {

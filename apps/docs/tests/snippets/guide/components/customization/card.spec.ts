@@ -11,12 +11,12 @@ useSnippetHarness();
 import { craftComponent, div, h2 } from '@craft-ts/component';
 import { cardSheet } from './card.style';
 
-const Card = craftComponent('Card', {}, () =>
+const Card = craftComponent('Card', () =>
   div({ class: cardSheet.root, role: 'article' }, [h2('A card')]),
 );
 
 // The caller's class merges with the root element's class.
-const FeaturedCard = craftComponent('FeaturedCard', {}, () =>
+const FeaturedCard = craftComponent('FeaturedCard', () =>
   Card({ class: cardSheet.featured, 'data-testid': 'featured-card' }),
 );
 // #endregion card

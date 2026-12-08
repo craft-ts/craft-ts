@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   ifNode,
   p,
@@ -58,19 +59,13 @@ export const { ExceptionQueryParamsView, provideExceptionQueryParamsView } =
           },
         },
         function* ({ exceptions }) {
-          yield* craftComputed(
-            'hasParseException',
-            function* () {
+          yield* craftComputed('hasParseException', function* () {
             return (yield* exceptions()).parse.mode !== undefined;
-            },
-          );
-          yield* craftComputed(
-            'parseExceptionMessage',
-            function* () {
+          });
+          yield* craftComputed('parseExceptionMessage', function* () {
             const exception = (yield* exceptions()).parse.mode;
             return exception ? formatParseException(exception) : '';
-            },
-          );
+          });
         },
       );
       yield* craftMethod('navigate', function* (mode: string) {
@@ -86,47 +81,53 @@ export const { ExceptionQueryParamsView, provideExceptionQueryParamsView } =
 
 const ExceptionQueryParamsComponent = craftComponent(
   'ExceptionQueryParamsComponent',
-  {
-    providers: [provideExceptionQueryParamsView()],
-  },
-  () => section({ class: example.card }, [
-        heading({ class: example.subtitle }, 'QueryParams decode exception'),
-        div({ class: example.row }, [
-          button(
-            'success',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              *click() {
-                yield* ExceptionQueryParamsView.navigate('success');
-              },
+  () =>
+    section({ class: example.card }, [
+      heading({ class: example.subtitle }, 'QueryParams decode exception'),
+      div({ class: example.row }, [
+        button(
+          'success',
+          {
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            type: 'button',
+            *click() {
+              yield* ExceptionQueryParamsView.navigate('success');
             },
-            'Navigate success',
-          ),
-          button(
-            'exception',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              *click() {
-                yield* ExceptionQueryParamsView.navigate('exception');
-              },
-            },
-            'Navigate exception',
-          ),
-        ]),
-        p([
-          strong('Parsed value: '),
-          function* () {
-            return String((yield* ExceptionQueryParamsView.modeQueryParams()).mode);
           },
-        ]),
-        ifNode(
-          ExceptionQueryParamsView.modeQueryParams.hasParseException,
-          () => p([strong('Exception: '), ExceptionQueryParamsView.modeQueryParams.parseExceptionMessage]),
-          () => p([strong('Exception: '), 'none']),
+          'Navigate success',
+        ),
+        button(
+          'exception',
+          {
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            type: 'button',
+            *click() {
+              yield* ExceptionQueryParamsView.navigate('exception');
+            },
+          },
+          'Navigate exception',
         ),
       ]),
-);
+      p([
+        strong('Parsed value: '),
+        function* () {
+          return String(
+            (yield* ExceptionQueryParamsView.modeQueryParams()).mode,
+          );
+        },
+      ]),
+      ifNode(
+        ExceptionQueryParamsView.modeQueryParams.hasParseException,
+        () =>
+          p([
+            strong('Exception: '),
+            ExceptionQueryParamsView.modeQueryParams.parseExceptionMessage,
+          ]),
+        () => p([strong('Exception: '), 'none']),
+      ),
+    ]),
+).pipe(withProviders([provideExceptionQueryParamsView()]));
 
 export default ExceptionQueryParamsComponent;

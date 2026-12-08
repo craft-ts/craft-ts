@@ -36,7 +36,7 @@ const RESOLUTION_LABEL: Readonly<Record<string, string>> = {
  * the notes it left on the way (a wait it shortened, an action it could not
  * reproduce). Both used to be popovers of the head; they are one view now.
  */
-export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
+export const ReplayReview = craftComponent('ReplayReview', function* () {
   const differences = div(
     {
       class: ui.sideSection,
@@ -46,12 +46,9 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
       },
     },
     [
-      heading(
-        { class: ui.sideSectionTitle },
-        function* () {
-          return yield* (yield* ReplayReviewViewModel()).differenceTitle();
-        },
-      ),
+      heading({ class: ui.sideSectionTitle }, function* () {
+        return yield* (yield* ReplayReviewViewModel()).differenceTitle();
+      }),
       button(
         'disableAutoSkipDifferences',
         {
@@ -63,7 +60,7 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
           },
           click: () => rememberAutoSkipDifferences(false),
         },
-        i18n.t("copy.copy115"),
+        i18n.t('copy.copy115'),
       ),
       ul(
         { class: ui.events },
@@ -90,14 +87,14 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
                 summary('Attendu et observé'),
                 div({ class: ui.compare }, [
                   div([
-                    span({ class: ui.compareLabel }, i18n.t("copy.copy120")),
+                    span({ class: ui.compareLabel }, i18n.t('copy.copy120')),
                     pre({ class: ui.code }, function* () {
                       const item = yield* entry();
                       return JSON.stringify(item.expected, null, 2);
                     }),
                   ]),
                   div([
-                    span({ class: ui.compareLabel }, i18n.t("copy.copy121")),
+                    span({ class: ui.compareLabel }, i18n.t('copy.copy121')),
                     pre({ class: ui.code }, function* () {
                       const item = yield* entry();
                       return JSON.stringify(item.actual, null, 2);
@@ -123,16 +120,10 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
       },
     },
     [
-      heading(
-        { class: ui.sideSectionTitle },
-        function* () {
-          return yield* (yield* ReplayReviewViewModel()).notesTitle();
-        },
-      ),
-      p(
-        { class: ui.lede },
-        i18n.t("copy.copy122"),
-      ),
+      heading({ class: ui.sideSectionTitle }, function* () {
+        return yield* (yield* ReplayReviewViewModel()).notesTitle();
+      }),
+      p({ class: ui.lede }, i18n.t('copy.copy122')),
       ul(
         { class: ui.events },
         forNode(
@@ -161,7 +152,7 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
                     class: [buttonUi.root, ui.noteText, ui.warningHistoryCopy],
                     'data-variant': 'link',
                     'data-lab': 'copy-replay-warning',
-                    'aria-label': i18n.t("copy.copy123"),
+                    'aria-label': i18n.t('copy.copy123'),
                     'data-tooltip': 'Copier cette note dans le presse-papiers.',
                     title: warning,
                     click: function* () {
@@ -180,7 +171,7 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
                     hidden: function* () {
                       return isReplayErrorNote(yield* warning());
                     },
-                    'aria-label': i18n.t("copy.copy124"),
+                    'aria-label': i18n.t('copy.copy124'),
                     'aria-description':
                       'Relance le replay depuis le début et s’arrête juste avant l’action à l’origine de cette note.',
                     'data-tooltip':
@@ -191,7 +182,7 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
                       );
                     },
                   },
-                  i18n.t("copy.copy125"),
+                  i18n.t('copy.copy125'),
                 ),
               ],
             ),
@@ -207,7 +198,7 @@ export const ReplayReview = craftComponent('ReplayReview', {}, function* () {
         return yield* (yield* ReplayReviewViewModel()).nothingHidden();
       },
     },
-    i18n.t("copy.copy126"),
+    i18n.t('copy.copy126'),
   );
 
   return div({ class: ui.sideBody }, [

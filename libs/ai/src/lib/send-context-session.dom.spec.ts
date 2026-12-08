@@ -10,6 +10,7 @@ import {
   button,
   craftComponent,
   renderCraftComponent,
+  withProviders,
 } from '@craft-ts/component';
 import {
   provideSendContextSession,
@@ -40,19 +41,15 @@ describe('send context session DOM capture', () => {
         });
       },
     );
-    const component = craftComponent(
-      'correlatedClick',
-      {
-        providers: [
-          provideCorrelatedClickView(),
-          ...provideSendContextSession(),
-        ],
-      },
-      function* () {
-        session = yield* SendContextSessionService();
-        const { save } = yield* CorrelatedClickView();
-        return button({ click: save }, 'Save');
-      },
+    const component = craftComponent('correlatedClick', function* () {
+      session = yield* SendContextSessionService();
+      const { save } = yield* CorrelatedClickView();
+      return button({ click: save }, 'Save');
+    }).pipe(
+      withProviders([
+        provideCorrelatedClickView(),
+        ...provideSendContextSession(),
+      ]),
     );
     const {
       nativeElement: element,

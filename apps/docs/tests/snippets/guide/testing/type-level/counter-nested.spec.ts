@@ -11,7 +11,12 @@ import {
   state,
   craftMethod,
 } from '@craft-ts/core';
-import { button, craftComponent, div } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+} from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
@@ -25,26 +30,23 @@ const { CounterView, provideCounterView } = craftService(
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    div(
-      button(
-        'increment',
-        {
-          type: 'button',
-          disabled: function* () {
-            return yield* (yield* CounterView()).counter.disabled();
-          },
-          *click(_event: MouseEvent) {
-            yield* (yield* CounterView()).counter.increment();
-          },
+const Counter = craftComponent('Counter', () =>
+  div(
+    button(
+      'increment',
+      {
+        type: 'button',
+        disabled: function* () {
+          return yield* (yield* CounterView()).counter.disabled();
         },
-        '+',
-      ),
+        *click(_event: MouseEvent) {
+          yield* (yield* CounterView()).counter.increment();
+        },
+      },
+      '+',
     ),
-);
+  ),
+).pipe(withProviders([provideCounterView()]));
 // #endregion counter-nested
 
 describe('guide/testing/type-level.md #counter-nested', () => {

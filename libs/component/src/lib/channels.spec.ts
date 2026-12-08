@@ -8,6 +8,7 @@ import { forNode } from './for-node';
 import { ifNode } from './if-node';
 import { craftTemplate, renderTemplate } from './template';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import type { ComponentTemplateChannels } from './render/vnode';
 
 // `@craft-ts/style` does not exist yet, so the specs stand in for it with the
@@ -76,6 +77,41 @@ describe('channels through the render tree', () => {
     expect(tree.kind).toBe('element');
   });
 
+  it('does not discharge a requirement from a sibling element', () => {
+    const provide = div({ class: providesPort });
+    const requirePort = span({ class: needsPort });
+    const siblings = div([provide, requirePort]);
+    const wrapped = div({ class: providesPort }, [siblings]);
+
+    type _Sibling = Expect<
+      Equal<ChannelsOf<typeof siblings>['obligations'], 'scroll-port'>
+    >;
+    type _Ancestor = Expect<
+      Equal<ChannelsOf<typeof wrapped>['obligations'], never>
+    >;
+    expect(siblings.kind).toBe('element');
+  });
+
+  it('does not discharge a requirement from an alternative branch', () => {
+    const block = ifNode(
+      'visible',
+      function* () {
+        return Math.random() > 0.5;
+      },
+      () => div({ class: providesPort }),
+      () => span({ class: needsPort }),
+    );
+    const wrapped = div({ class: providesPort }, [block]);
+
+    type _Branch = Expect<
+      Equal<ChannelsOf<typeof block>['obligations'], 'scroll-port'>
+    >;
+    type _Ancestor = Expect<
+      Equal<ChannelsOf<typeof wrapped>['obligations'], never>
+    >;
+    expect(block.kind).toBe('if');
+  });
+
   it('bubbles from both branches of an ifNode', () => {
     const condition = Object.assign(() => true, {
       [YIELDABLE_VALUE]: 'open' as const,
@@ -128,7 +164,7 @@ describe('channels through the render tree', () => {
 
   it('crosses the component boundary — the caller inherits the demand', () => {
     const template = () => div([span({ class: needsPort })]);
-    const scroller = craftComponent('scroller', {}, template);
+    const scroller = craftComponent('scroller', template);
 
     type _fromTemplate = Expect<
       Equal<
@@ -153,14 +189,10 @@ describe('channels through the render tree', () => {
         },
       );
 
-    const scroller = craftComponent(
-      'scrollerNeedingPort',
-      { providers: [provideScrollerNeedingPortView()] },
-      function* () {
-        yield* ScrollerNeedingPortView();
-        return div([span({ class: needsPort })]);
-      },
-    );
+    const scroller = craftComponent('scrollerNeedingPort', function* () {
+      yield* ScrollerNeedingPortView();
+      return div([span({ class: needsPort })]);
+    }).pipe(withProviders([provideScrollerNeedingPortView()]));
     const shell = div({ class: providesPort }, [scroller({})]);
 
     type _ = Expect<Equal<ChannelsOf<typeof shell>['obligations'], never>>;
@@ -175,14 +207,10 @@ describe('channels through the render tree', () => {
       },
     );
 
-    const plain = craftComponent(
-      'plain',
-      { providers: [providePlainView()] },
-      function* () {
-        yield* PlainView();
-        return div([span('text')]);
-      },
-    );
+    const plain = craftComponent('plain', function* () {
+      yield* PlainView();
+      return div([span('text')]);
+    }).pipe(withProviders([providePlainView()]));
     const call = plain({});
 
     type _obligations = Expect<

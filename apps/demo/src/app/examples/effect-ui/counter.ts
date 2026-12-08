@@ -18,6 +18,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -44,9 +45,13 @@ const TICK_MS = 1000;
 export const { EffectCounterView, provideEffectCounterView } = craftService(
   { name: 'effectCounterView', providedIn: 'toProvide' },
   function* () {
-    const isAutoCounting = yield* state('isAutoCounting', false, function* ({ update }) {
-      yield* craftMethod('toggle', () => update((enabled) => !enabled));
-    });
+    const isAutoCounting = yield* state(
+      'isAutoCounting',
+      false,
+      function* ({ update }) {
+        yield* craftMethod('toggle', () => update((enabled) => !enabled));
+      },
+    );
 
     // `DelayReset`: the wait alone. Pressing again while it runs replaces it.
     const delayedReset = yield* asyncProcess('delayedReset', {
@@ -60,7 +65,10 @@ export const { EffectCounterView, provideEffectCounterView } = craftService(
     yield* state('count', 0, function* ({ set, update }) {
       yield* craftMethod('decrement', () => update((count) => count - 1));
       yield* craftMethod('increment', () => update((count) => count + 1));
-      yield* craftExpose('resetWhenDelayEnds', afterRecomputation(delayedReset.value, () => set(0)));
+      yield* craftExpose(
+        'resetWhenDelayEnds',
+        afterRecomputation(delayedReset.value, () => set(0)),
+      );
       // The `tick` Subscription: an interval while auto-counting is on. The
       // first tick comes after one period, like `Stream.tick` minus its first.
       yield* on$(
@@ -73,65 +81,66 @@ export const { EffectCounterView, provideEffectCounterView } = craftService(
   },
 );
 
-const EffectCounter = craftComponent(
-  'EffectCounter',
-  { providers: [provideEffectCounterView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-counter' }, [
-      heading({ class: example.title }, 'Counter'),
-      p(
-        { class: example.text, 'data-exampleText': 'muted' },
-        'Named transitions, a delayed reset and an auto-count, with no Message.',
-      ),
-      div({ class: example.centered }, [
-        p({ class: example.bigValue, role: 'status' }, EffectCounterView.count),
-        div({ class: example.row }, [
-          button('decrement',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              click: EffectCounterView.count.decrement,
-            },
-            '−1',
+const EffectCounter = craftComponent('EffectCounter', () =>
+  section({ class: example.page, 'data-testid': 'effect-counter' }, [
+    heading({ class: example.title }, 'Counter'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'Named transitions, a delayed reset and an auto-count, with no Message.',
+    ),
+    div({ class: example.centered }, [
+      p({ class: example.bigValue, role: 'status' }, EffectCounterView.count),
+      div({ class: example.row }, [
+        button(
+          'decrement',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            click: EffectCounterView.count.decrement,
+          },
+          '−1',
+        ),
+        button(
+          'increment',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            click: EffectCounterView.count.increment,
+          },
+          '+1',
+        ),
+        button(
+          'reset-after-delay',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            disabled: EffectCounterView.delayedReset.isLoading,
+            click: EffectCounterView.delayedReset.method,
+          },
+          ifNode(
+            EffectCounterView.delayedReset.isLoading,
+            () => 'Resetting',
+            () => 'Reset in 1 second',
           ),
-          button('increment',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              click: EffectCounterView.count.increment,
-            },
-            '+1',
+        ),
+        button(
+          'auto-count',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            click: EffectCounterView.isAutoCounting.toggle,
+          },
+          ifNode(
+            EffectCounterView.isAutoCounting,
+            () => 'Stop',
+            () => 'Auto-count',
           ),
-          button('reset-after-delay',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              'data-variant': 'secondary',
-              disabled: EffectCounterView.delayedReset.isLoading,
-              click: EffectCounterView.delayedReset.method,
-            },
-            ifNode(
-              EffectCounterView.delayedReset.isLoading,
-              () => 'Resetting',
-              () => 'Reset in 1 second',
-            ),
-          ),
-          button('auto-count',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              'data-variant': 'secondary',
-              click: EffectCounterView.isAutoCounting.toggle,
-            },
-            ifNode(
-              EffectCounterView.isAutoCounting,
-              () => 'Stop',
-              () => 'Auto-count',
-            ),
-          ),
-        ]),
+        ),
       ]),
     ]),
-);
+  ]),
+).pipe(withProviders([provideEffectCounterView()]));
 
 export default EffectCounter;

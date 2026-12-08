@@ -21,12 +21,12 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        inspectTemplate(node.arguments[2]);
+        inspectTemplate(node.arguments[1]);
       },
     };
 

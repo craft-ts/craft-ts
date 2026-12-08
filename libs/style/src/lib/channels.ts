@@ -32,13 +32,13 @@ export type EmptyStyleChannels = {
   readonly violates: never;
 };
 
-/** Same algebra as the core's `MergeChannelUnion`. */
+/**
+ * Same algebra as the core's `MergeChannelUnion`: it collects channels without
+ * asserting any ancestry between them, so none discharges another's demands.
+ */
 export type MergeStyleChannels<Channels extends StyleChannels> = {
   readonly accumulate: Channels['accumulate'];
-  readonly obligations: Exclude<
-    Channels['obligations'],
-    Channels['discharges']
-  >;
+  readonly obligations: Channels['obligations'];
   readonly discharges: Channels['discharges'];
   readonly violates: Channels['violates'];
 };

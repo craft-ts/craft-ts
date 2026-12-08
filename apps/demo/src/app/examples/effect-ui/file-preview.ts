@@ -16,6 +16,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   input,
@@ -104,10 +105,7 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
         },
       );
 
-      yield* craftComputed('phase', function* (): Generator<
-        unknown,
-        Phase
-      > {
+      yield* craftComputed('phase', function* (): Generator<unknown, Phase> {
         const chosen = yield* file();
         if (chosen === undefined) return { phase: 'NoFile' };
         const { name } = chosen;
@@ -121,59 +119,54 @@ export const { EffectFilePreviewView, provideEffectFilePreviewView } =
     },
   );
 
-const EffectFilePreview = craftComponent(
-  'EffectFilePreview',
-  { providers: [provideEffectFilePreviewView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-file-preview' }, [
-      heading({ class: example.title }, 'File preview'),
-      label({ class: example.label }, [
-        'Choose a file',
-        input('choose-file', {
-          type: 'file',
-          class: example.input,
-          change: EffectFilePreviewView.file.choose,
-        }),
-      ]),
-      matchNode.exhaustive(EffectFilePreviewView.phase, 'phase', {
-        NoFile: () =>
-          p(
-            { class: example.hint },
-            'Choose a text file to preview it.',
-          ),
-        Reading: (reading) =>
-          div({ class: example.row }, [
-            p(['Reading ', reading.name, '…']),
-            button('cancel-reading',
-              {
-                type: 'button',
-                class: buttonUi.root,
-                'data-variant': 'secondary',
-                click: EffectFilePreviewView.preview.cancel,
-              },
-              'Cancel',
-            ),
-          ]),
-        Read: (read) =>
-          div({ class: example.result }, [
-            heading({ class: example.subtitle }, [
-              read.name,
-              ': ',
-              read.lines,
-              ' lines',
-            ]),
-            pre({ class: example.code }, read.head),
-          ]),
-        Cancelled: (cancelled) =>
-          p({ class: example.hint }, ['Cancelled reading ', cancelled.name, '.']),
-        Failed: (failed) =>
-          p({ class: example.error, role: 'alert' }, [
-            "Couldn't read ",
-            failed.name,
-            '.',
-          ]),
+const EffectFilePreview = craftComponent('EffectFilePreview', () =>
+  section({ class: example.page, 'data-testid': 'effect-file-preview' }, [
+    heading({ class: example.title }, 'File preview'),
+    label({ class: example.label }, [
+      'Choose a file',
+      input('choose-file', {
+        type: 'file',
+        class: example.input,
+        change: EffectFilePreviewView.file.choose,
       }),
     ]),
-);
+    matchNode.exhaustive(EffectFilePreviewView.phase, 'phase', {
+      NoFile: () =>
+        p({ class: example.hint }, 'Choose a text file to preview it.'),
+      Reading: (reading) =>
+        div({ class: example.row }, [
+          p(['Reading ', reading.name, '…']),
+          button(
+            'cancel-reading',
+            {
+              type: 'button',
+              class: buttonUi.root,
+              'data-variant': 'secondary',
+              click: EffectFilePreviewView.preview.cancel,
+            },
+            'Cancel',
+          ),
+        ]),
+      Read: (read) =>
+        div({ class: example.result }, [
+          heading({ class: example.subtitle }, [
+            read.name,
+            ': ',
+            read.lines,
+            ' lines',
+          ]),
+          pre({ class: example.code }, read.head),
+        ]),
+      Cancelled: (cancelled) =>
+        p({ class: example.hint }, ['Cancelled reading ', cancelled.name, '.']),
+      Failed: (failed) =>
+        p({ class: example.error, role: 'alert' }, [
+          "Couldn't read ",
+          failed.name,
+          '.',
+        ]),
+    }),
+  ]),
+).pipe(withProviders([provideEffectFilePreviewView()]));
 
 export default EffectFilePreview;

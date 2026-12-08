@@ -6,6 +6,7 @@ import {
   type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import type { CraftComponent } from './types';
 import type { ComponentNode } from './render/vnode';
 
@@ -31,7 +32,6 @@ const { CraftRouterOutletState, provideCraftRouterOutletState } = craftService(
 
 export const CraftRouterOutlet = craftComponent(
   'CraftRouterOutlet',
-  { providers: [provideCraftRouterOutletState()] },
   function* () {
     const { outlet } = yield* CraftRouterOutletState();
     const target = craftUse(outlet.displayedTarget());
@@ -43,7 +43,7 @@ export const CraftRouterOutlet = craftComponent(
       injector: craftUse(outlet.displayedInjector()),
     });
   },
-) as CraftComponent<
+).pipe(withProviders([provideCraftRouterOutletState()])) as CraftComponent<
   Record<never, never>,
   // The outlet depends on nothing itself; each route is checked on its own.
   EmptyComponentDependencies,

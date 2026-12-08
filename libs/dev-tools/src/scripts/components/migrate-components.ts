@@ -109,6 +109,17 @@ export async function runComponentsMigration(
         call.insertArgument(0, `'${name}'`);
         touched.add(sourceFile);
       }
+      const meta = dropConfigurationArgument(call, sourceFile);
+      if (meta === 'manual') {
+        diagnostics.push({
+          code: 'COMPONENT_CONFIG_MANUAL',
+          filePath: sourceFile.getFilePath(),
+          message: `The configuration object of '${name}' cannot be removed automatically: craftComponent(name, template) takes no configuration, pipe withProviders(...) instead.`,
+          manual: true,
+        });
+        continue;
+      }
+      if (meta === 'dropped') touched.add(sourceFile);
       const folded = foldLogicIntoTemplate(call);
       if (folded === 'manual') {
         diagnostics.push({
@@ -204,9 +215,9 @@ function foldLogicIntoTemplate(
   call: CallExpression,
 ): 'merged' | 'unchanged' | 'manual' {
   const args = call.getArguments();
-  if (args.length < 4) return 'unchanged';
-  const logic = asFunction(args[2]);
-  const template = asFunction(args[3]);
+  if (args.length < 3) return 'unchanged';
+  const logic = asFunction(args[1]);
+  const template = asFunction(args[2]);
   if (!logic || !template) return 'manual';
 
   const exposed = exposedNames(logic);
@@ -214,11 +225,11 @@ function foldLogicIntoTemplate(
   if (!exposed || !consumed) return 'manual';
   if (consumed.some((name) => !exposed.names.includes(name))) return 'manual';
 
-  const templateText = args[3].getText();
+  const templateText = args[2].getText();
   // Nothing to keep from the logic: the template is already the whole component.
   if (exposed.names.length === 0 && exposed.statements.length === 0) {
-    call.removeArgument(3);
-    call.getArguments()[2]?.replaceWithText(templateText);
+    call.removeArgument(2);
+    call.getArguments()[1]?.replaceWithText(templateText);
     return 'merged';
   }
 
@@ -237,9 +248,54 @@ function foldLogicIntoTemplate(
     .join(', ');
   const merged = `function* (${parameters}) {\n${body}\n${indent}}`;
 
-  call.removeArgument(3);
-  call.getArguments()[2]?.replaceWithText(merged);
+  call.removeArgument(2);
+  call.getArguments()[1]?.replaceWithText(merged);
   return 'merged';
+}
+
+/**
+ * `craftComponent(name, template)` takes no configuration. An old `{}` goes,
+ * and `{ providers }` becomes `.pipe(withProviders(providers))`.
+ */
+function dropConfigurationArgument(
+  call: CallExpression,
+  sourceFile: SourceFile,
+): 'dropped' | 'unchanged' | 'manual' {
+  const meta = call.getArguments()[1];
+  if (!meta || !Node.isObjectLiteralExpression(meta)) return 'unchanged';
+  const properties = meta.getProperties();
+  if (properties.length === 0) {
+    call.removeArgument(1);
+    return 'dropped';
+  }
+  const only = properties.length === 1 ? properties[0] : undefined;
+  if (
+    !only ||
+    !Node.isPropertyAssignment(only) ||
+    only.getName() !== 'providers'
+  ) {
+    return 'manual';
+  }
+  const providers = only.getInitializer()?.getText();
+  if (!providers) return 'manual';
+  call.removeArgument(1);
+  call.replaceWithText(`${call.getText()}.pipe(withProviders(${providers}))`);
+  const componentImport = sourceFile
+    .getImportDeclarations()
+    .find((declaration) =>
+      declaration
+        .getNamedImports()
+        .some((specifier) => specifier.getName() === 'craftComponent'),
+    );
+  if (
+    componentImport &&
+    !componentImport
+      .getNamedImports()
+      .some((specifier) => specifier.getName() === 'withProviders')
+  ) {
+    componentImport.addNamedImport('withProviders');
+  }
+  return 'dropped';
 }
 
 function asFunction(node: Node | undefined): FunctionLikeArgument | undefined {
@@ -354,7 +410,7 @@ function countUnfoldedComponentCalls(sourceFile: SourceFile): number {
     .filter(
       (call) =>
         call.getExpression().getText() === 'craftComponent' &&
-        call.getArguments().length >= 4,
+        call.getArguments().length >= 3,
     ).length;
 }
 

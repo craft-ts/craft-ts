@@ -8,7 +8,7 @@ import { compileCreationPlans } from './creation-plan.compiler.mjs';
 const source = `import {craftComponent,div,span} from '@craft-ts/component';
 let state=()=> 'state';const context=()=> 'context',value=()=> 'value',nodes=()=> 'nodes',renderer=()=> 'renderer',input=()=> 'input',unseen=()=> 'unseen';
 const prototypePlanText=()=> 'user-helper';
-export const Fixture=craftComponent('HygienicPlan',{},()=>div(
+export const Fixture=craftComponent('HygienicPlan',()=>div(
   span(()=>state()),span(()=>context()),span(()=>value()),span(()=>nodes()),span(()=>renderer()),span(()=>input()),span(()=>unseen()),span(()=>prototypePlanText()),
 ));
 export function change(next:string){state=()=>next;}
@@ -122,12 +122,12 @@ for (const layout of ['record', 'slots']) {
   native.change('state');
 }
 const shadowed = compileCreationPlans(
-  "import {craftComponent,div} from '@craft-ts/component'; function make(div:any){const C=craftComponent('Shadowed',{},()=>div('x'));return C;}",
+  "import {craftComponent,div} from '@craft-ts/component'; function make(div:any){const C=craftComponent('Shadowed',()=>div('x'));return C;}",
   'shadowed.ts',
 );
 assert.equal(shadowed.manifest[0].status, 'fallback');
 const dynamic = compileCreationPlans(
-  "import {craftComponent,div,span,type Input} from '@craft-ts/component'; const C=craftComponent('Dynamic',{},(settings:{indexes:Input<boolean>})=>div(settings.indexes?span('x'):null));",
+  "import {craftComponent,div,span,type Input} from '@craft-ts/component'; const C=craftComponent('Dynamic',(settings:{indexes:Input<boolean>})=>div(settings.indexes?span('x'):null));",
   'dynamic.ts',
 );
 assert.equal(dynamic.manifest[0].status, 'fallback');

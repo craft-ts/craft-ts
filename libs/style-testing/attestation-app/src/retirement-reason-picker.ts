@@ -11,7 +11,6 @@ import { RetirementReasonChoice } from './retirement-reason.service';
  */
 export const RetirementReasonPicker = craftComponent(
   'RetirementReasonPicker',
-  {},
   function* () {
     return [
       label(

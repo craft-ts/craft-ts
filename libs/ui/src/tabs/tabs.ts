@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   type CraftNodeChild,
   type Input,
@@ -47,20 +48,18 @@ const KEYS: Readonly<Record<string, number>> = {
  * The structure is built once; selection flows through attribute readers, so
  * pressing a tab does not replace the DOM that holds focus.
  */
-export const DocTabs = craftComponent(
-  'DocTabs',
-  { providers: [provideDocTabsView()] },
-  function* (input: TabsInput) {
-    const view = yield* DocTabsView();
-    const items = yield* input.items();
-    const group = yield* input.group();
+export const DocTabs = craftComponent('DocTabs', function* (input: TabsInput) {
+  const view = yield* DocTabsView();
+  const items = yield* input.items();
+  const group = yield* input.group();
 
-    const isSelected = (index: number) =>
-      function* () {
-        return (yield* view.selected()) === index;
-      };
+  const isSelected = (index: number) =>
+    function* () {
+      return (yield* view.selected()) === index;
+    };
 
-    const tabs = items.map((item, index): CraftNodeChild =>
+  const tabs = items.map(
+    (item, index): CraftNodeChild =>
       button(
         'docTab',
         {
@@ -92,9 +91,10 @@ export const DocTabs = craftComponent(
         },
         item.label,
       ),
-    );
+  );
 
-    const panels = items.map((item, index): CraftNodeChild =>
+  const panels = items.map(
+    (item, index): CraftNodeChild =>
       div(
         {
           class: tabsUi.panel,
@@ -107,14 +107,13 @@ export const DocTabs = craftComponent(
         },
         [item.render()],
       ),
-    );
+  );
 
-    return div({ class: tabsUi.root, 'data-surface': input.surface }, [
-      div(
-        { class: tabsUi.list, role: 'tablist', 'data-surface': input.surface },
-        tabs,
-      ),
-      ...panels,
-    ]);
-  },
-);
+  return div({ class: tabsUi.root, 'data-surface': input.surface }, [
+    div(
+      { class: tabsUi.list, role: 'tablist', 'data-surface': input.surface },
+      tabs,
+    ),
+    ...panels,
+  ]);
+}).pipe(withProviders([provideDocTabsView()]));

@@ -127,12 +127,12 @@ module.exports = {
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
-        for (const region of templateRegions(node.arguments[2])) {
-          inspectTemplate(region, node.arguments[2]);
+        for (const region of templateRegions(node.arguments[1])) {
+          inspectTemplate(region, node.arguments[1]);
         }
       },
     };
@@ -347,7 +347,10 @@ module.exports = {
         return argumentIndex === 1 || argumentIndex === 2;
       }
       if (name === 'deferNode') {
-        return argumentIndex === 0 || ['resolve', 'placeholder', 'loading', 'error'].includes(key);
+        return (
+          argumentIndex === 0 ||
+          ['resolve', 'placeholder', 'loading', 'error'].includes(key)
+        );
       }
       if (name === 'exhaustive') {
         return argumentIndex !== 0;
@@ -405,17 +408,17 @@ module.exports = {
       if (name === 'exhaustive') return true;
       return (
         isCraftNodeResult(node) ||
-        node.callee.type === 'Identifier' &&
-        /^[A-Z]/.test(node.callee.name) &&
-        ![
-          'Array',
-          'BigInt',
-          'Boolean',
-          'Date',
-          'Number',
-          'Object',
-          'String',
-        ].includes(node.callee.name)
+        (node.callee.type === 'Identifier' &&
+          /^[A-Z]/.test(node.callee.name) &&
+          ![
+            'Array',
+            'BigInt',
+            'Boolean',
+            'Date',
+            'Number',
+            'Object',
+            'String',
+          ].includes(node.callee.name))
       );
     }
 

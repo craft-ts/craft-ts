@@ -599,7 +599,6 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
 
 export const AiSendContextChat = craftComponent(
   'AiSendContextChat',
-  {},
   function* (_inputs: {
     readonly context: Input<SendContextUiContext>;
     readonly onClose: Output<() => void>;

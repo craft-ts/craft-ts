@@ -95,9 +95,9 @@ module.exports = {
         if (
           node.callee.type === 'Identifier' &&
           node.callee.name === 'craftComponent' &&
-          node.arguments.length >= 3
+          node.arguments.length >= 2
         ) {
-          visitTemplate(node.arguments[2]);
+          visitTemplate(node.arguments[1]);
         }
       },
     };

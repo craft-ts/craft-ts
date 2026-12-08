@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   li,
   p,
@@ -10,12 +11,7 @@ import {
   ul,
   heading,
 } from '@craft-ts/component';
-import {
-  craftService,
-  craftComputed,
-  craftSleep,
-  query,
-} from '@craft-ts/core';
+import { craftService, craftComputed, craftSleep, query } from '@craft-ts/core';
 import { pendingDemo } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
 
@@ -73,43 +69,47 @@ export const { PendingNodeDemoView, providePendingNodeDemoView } = craftService(
   },
 );
 
-export const pendingNodeDemo = craftComponent(
-  'pendingNodeDemo',
-  {
-    providers: [providePendingNodeDemoView()],
-  },
-  () =>
-    section({ class: pendingDemo.page }, [
-      heading('settledValue + pendingNode'),
-      p(
-        'The template reads an always-resolved value; the pendingNode owns the loading state.',
-      ),
-      button(
-        'reload',
-        {
-          type: 'button',
-          class: buttonUi.root, 'data-variant': 'secondary',
-          // A new call, not a reload: with `preservePreviousValue: false` it
-          // clears the value, so the boundary shows again.
-          click: function* () {
-            yield* PendingNodeDemoView.usersComponentPendingNodeDemo.call(undefined);
-          },
+export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
+  section({ class: pendingDemo.page }, [
+    heading('settledValue + pendingNode'),
+    p(
+      'The template reads an always-resolved value; the pendingNode owns the loading state.',
+    ),
+    button(
+      'reload',
+      {
+        type: 'button',
+        class: buttonUi.root,
+        'data-variant': 'secondary',
+        // A new call, not a reload: with `preservePreviousValue: false` it
+        // clears the value, so the boundary shows again.
+        click: function* () {
+          yield* PendingNodeDemoView.usersComponentPendingNodeDemo.call(
+            undefined,
+          );
         },
-        'Reload',
-      ),
-      div([
-        ul({ class: pendingDemo.list }, [
-          li(['Teams: ', span(PendingNodeDemoView.usersComponentPendingNodeDemo.teams)]),
-          li({ class: pendingDemo.count }, PendingNodeDemoView.usersComponentPendingNodeDemo.total),
+      },
+      'Reload',
+    ),
+    div([
+      ul({ class: pendingDemo.list }, [
+        li([
+          'Teams: ',
+          span(PendingNodeDemoView.usersComponentPendingNodeDemo.teams),
         ]),
-      ]).pipe(
-        // One boundary covers both computeds. Remove this line and
-        // `craftComponent(...)` refuses to compile, naming the "users" source.
-        pendingNode({
-          fallback: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
-        }),
-      ),
-    ]),
-);
+        li(
+          { class: pendingDemo.count },
+          PendingNodeDemoView.usersComponentPendingNodeDemo.total,
+        ),
+      ]),
+    ]).pipe(
+      // One boundary covers both computeds. Remove this line and
+      // `craftComponent(...)` refuses to compile, naming the "users" source.
+      pendingNode({
+        fallback: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
+      }),
+    ),
+  ]),
+).pipe(withProviders([providePendingNodeDemoView()]));
 
 export default pendingNodeDemo;

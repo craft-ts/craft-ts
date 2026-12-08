@@ -336,7 +336,7 @@ describe('analyzeDependencyGraph reactive granularity', () => {
       'pixels.ts': `
         ${CRAFT_STUBS}
 
-        const PixelArt = craftComponent('PixelArt', {}, function* () {
+        const PixelArt = craftComponent('PixelArt', function* () {
           const ui = yield* state('ui', { color: '#000' });
           const cells = yield* state('cells', [], function* ({ state }) {
             yield* craftComputed('paintedCount', function* () {
@@ -591,10 +591,14 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         'calls->craftComputed:text',
       );
       expect(readsOf(graph, 'craftComputed:initial')).toEqual(
-        expect.arrayContaining([expect.stringMatching(/->craftComputed:text$/)]),
+        expect.arrayContaining([
+          expect.stringMatching(/->craftComputed:text$/),
+        ]),
       );
       expect(readsOf(graph, 'craftComputed:echo')).toEqual(
-        expect.arrayContaining([expect.stringMatching(/->craftComputed:text$/)]),
+        expect.arrayContaining([
+          expect.stringMatching(/->craftComputed:text$/),
+        ]),
       );
     });
 
@@ -627,7 +631,9 @@ describe('analyzeDependencyGraph reactive granularity', () => {
       const graph = analyze(root);
 
       expect(readsOf(graph, 'craftComputed:fromContext')).toEqual(
-        expect.arrayContaining([expect.stringMatching(/->craftComputed:text$/)]),
+        expect.arrayContaining([
+          expect.stringMatching(/->craftComputed:text$/),
+        ]),
       );
       expect(readsOf(graph, 'craftComputed:size')).toEqual([
         'depends-on->state:draft',
@@ -653,7 +659,7 @@ describe('analyzeDependencyGraph reactive granularity', () => {
           },
         );
 
-        const CounterView = craftComponent('CounterView', {}, function* () {
+        const CounterView = craftComponent('CounterView', function* () {
           const { count } = yield* Counter();
           const label = craftComputed('label', function* () {
             return \`n=\${yield* count()}\`;
@@ -764,9 +770,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
 
         const Checkout = craftComponent(
           'Checkout',
-          { providers: [provideCart()] },
           () => div([]),
-        );
+        ).pipe(withProviders([provideCart()]));
 
         export const appRoutes = craftRoutes('appRoutes', [
           craftRoute('/admin', { path: '/admin', providers: [provideUser()] }),
@@ -966,7 +971,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
         declare function craftRoutes(...args: unknown[]): unknown;
         declare function craftRoute(...args: unknown[]): unknown;
 
-        const Admin = craftComponent('Admin', {}, function* () {
+        const Admin = craftComponent('Admin', function* () {
           yield* UserList();
           return div([]);
         });
@@ -1066,7 +1071,7 @@ describe('analyzeDependencyGraph insertions', () => {
           },
         );
 
-        const ReviewApp = craftComponent('ReviewApp', {}, function* () {
+        const ReviewApp = craftComponent('ReviewApp', function* () {
           const { close } = yield* Review();
           const queue = yield* query(
             'reviewQueue',
@@ -1288,7 +1293,7 @@ describe('analyzeDependencyGraph insertions', () => {
       'editor.ts': `
         ${CRAFT_STUBS}
 
-        const Editor = craftComponent('Editor', {}, function* () {
+        const Editor = craftComponent('Editor', function* () {
             const machine = yield* craftStateMachine(
               'editor',
               function* () {
@@ -1346,7 +1351,7 @@ describe('analyzeDependencyGraph insertions', () => {
       'editor.ts': `
         ${CRAFT_STUBS}
 
-        const Editor = craftComponent('Editor', {}, function* () {
+        const Editor = craftComponent('Editor', function* () {
             const machine = yield* craftStateMachine(
               'editor',
               function* () {
@@ -1521,7 +1526,7 @@ describe('analyzeDependencyGraph service access', () => {
         'badge.ts': `
           ${CRAFT_STUBS}
           import { StatusView } from './views';
-          export const Badge = craftComponent('Badge', {}, () =>
+          export const Badge = craftComponent('Badge', () =>
             span({}, StatusView.emoji.label),
           );
         `,
@@ -1550,7 +1555,7 @@ describe('analyzeDependencyGraph service access', () => {
           ${CRAFT_STUBS}
           declare function withComponentProviders(...args: unknown[]): unknown;
           import { StatusView, provideStatusView } from './views';
-          export const Badge = craftComponent('Badge', {}, () =>
+          export const Badge = craftComponent('Badge', () =>
             span({}, StatusView.emoji),
           ).pipe(withComponentProviders(() => [provideStatusView()]));
         `,

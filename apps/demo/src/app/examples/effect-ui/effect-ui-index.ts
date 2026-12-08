@@ -38,8 +38,7 @@ const EXAMPLES: readonly Entry[] = [
   {
     to: 'effect-ui/counter',
     title: 'Counter with delayed reset and auto-count',
-    effectUi:
-      'Five Messages, a DelayReset Command and a tick Subscription',
+    effectUi: 'Five Messages, a DelayReset Command and a tick Subscription',
     craft:
       'named transitions; an asyncProcess that only waits; count reacting to it and to an interval',
   },
@@ -105,7 +104,7 @@ const EXAMPLES: readonly Entry[] = [
   },
 ];
 
-const EffectUiIndex = craftComponent('EffectUiIndex', {}, () =>
+const EffectUiIndex = craftComponent('EffectUiIndex', () =>
   section({ class: example.page, 'data-testid': 'effect-index' }, [
     heading({ class: example.title }, 'Effect UI examples in Craft'),
     p(
@@ -115,23 +114,26 @@ const EffectUiIndex = craftComponent('EffectUiIndex', {}, () =>
     ul(
       { class: example.list },
       forNode(EXAMPLES, { track: (entry) => entry.to }, (entry) =>
-        article({ class: example.item }, div({ class: example.stack }, [
-          a('example', { class: example.itemTitle, href: '/effect-ui' }, [
-            function* () {
-              return (yield* entry()).title;
-            },
-          ]).pipe(
-            CraftRouterLink(function* () {
-              return { to: (yield* entry()).to };
+        article(
+          { class: example.item },
+          div({ class: example.stack }, [
+            a('example', { class: example.itemTitle, href: '/effect-ui' }, [
+              function* () {
+                return (yield* entry()).title;
+              },
+            ]).pipe(
+              CraftRouterLink(function* () {
+                return { to: (yield* entry()).to };
+              }),
+            ),
+            span({ class: example.hint }, function* () {
+              return `Effect UI: ${(yield* entry()).effectUi}`;
             }),
-          ),
-          span({ class: example.hint }, function* () {
-            return `Effect UI: ${(yield* entry()).effectUi}`;
-          }),
-          span({ class: example.hint }, function* () {
-            return `Craft: ${(yield* entry()).craft}`;
-          }),
-        ])),
+            span({ class: example.hint }, function* () {
+              return `Craft: ${(yield* entry()).craft}`;
+            }),
+          ]),
+        ),
       ),
     ),
   ]),

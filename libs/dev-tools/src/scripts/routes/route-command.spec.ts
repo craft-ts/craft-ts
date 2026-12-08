@@ -401,6 +401,6 @@ function rootRoutes(): string {
 function component(name: string): string {
   return `
     import { craftComponent, p } from '@craft-ts/component';
-    export const ${name} = craftComponent('${name}', {}, function* () { return p('${name}'); });
+    export const ${name} = craftComponent('${name}', function* () { return p('${name}'); });
   `;
 }

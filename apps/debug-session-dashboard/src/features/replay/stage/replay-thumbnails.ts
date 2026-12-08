@@ -20,9 +20,7 @@ import { thumbnailsSummary } from '../../../shared/util/replay-labels';
 import { ReplaySession } from '../../../shared/state/replay-session';
 import { thumbnailManifest } from '../../../shared/state/replay-state';
 import { ThumbnailPreview } from './thumbnail-preview.service';
-import {
-  THUMBNAIL_ORIGIN,
-} from '../../../shared/data-access/thumbnail-archive.service';
+import { THUMBNAIL_ORIGIN } from '../../../shared/data-access/thumbnail-archive.service';
 import {
   Mark,
   ReplayThumbnailMarksViewModel,
@@ -36,7 +34,6 @@ import {
 /** The points on the timeline: where the replay can be taken with one click. */
 export const ReplayThumbnailMarks = craftComponent(
   'ReplayThumbnailMarks',
-  {},
   function* () {
     return ul(
       {
@@ -101,9 +98,8 @@ export const ReplayThumbnailMarks = craftComponent(
                   'aria-hidden': 'true',
                   'data-mark-card': 'open',
                   hidden: function* () {
-                    const openEntryIndex = yield* (
-                      yield* ThumbnailPreview()
-                    ).openEntryIndex();
+                    const openEntryIndex =
+                      yield* (yield* ThumbnailPreview()).openEntryIndex();
                     return openEntryIndex !== (yield* mark()).entry.index;
                   },
                 },
@@ -140,7 +136,6 @@ export const ReplayThumbnailMarks = craftComponent(
 /** The line about the pictures, shown while they are being made or when they failed. */
 export const ReplayThumbnailsStatus = craftComponent(
   'ReplayThumbnailsStatus',
-  {},
   (inputs: { readonly retryThumbnails: Input<() => void> }) =>
     div(
       {
@@ -166,7 +161,7 @@ export const ReplayThumbnailsStatus = craftComponent(
                 (yield* inputs.retryThumbnails())();
               },
             },
-            i18n.t("copy.copy145"),
+            i18n.t('copy.copy145'),
           ),
         ]),
       ],

@@ -18,7 +18,7 @@ describe('the router outlet swapping one page for another', () => {
     const drawn: string[] = [];
     let built = 0;
     const page = (name: string) =>
-      craftComponent(name, {}, function* (props: { slug: Input<string> }) {
+      craftComponent(name, function* (props: { slug: Input<string> }) {
         built += 1;
         const slug = yield* props.slug();
         drawn.push(`${name}:${slug}`);

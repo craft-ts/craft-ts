@@ -24,7 +24,7 @@ import { eventValue } from '../../../shared/util/view-helpers';
 import { ReplayDetailsViewModel } from './replay-details-view-model.service';
 
 /** The details of the open session, and where its replay starts from. */
-export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
+export const ReplayDetails = craftComponent('ReplayDetails', function* () {
   const fact = (name: string, value: CraftNodeChild, hook?: string) =>
     div({ class: ui.fact }, [
       p({ class: ui.factLabel }, name),
@@ -32,7 +32,7 @@ export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
     ]);
 
   const target = div([
-    p({ class: ui.fieldLabel }, i18n.t("copy.copy046")),
+    p({ class: ui.fieldLabel }, i18n.t('copy.copy046')),
     input('targetUrl', {
       class: ui.fieldInput,
       type: 'url',
@@ -45,12 +45,12 @@ export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
       change: function* () {
         (yield* ReplaySession()).scheduleReplayPreparation();
       },
-      'aria-label': i18n.t("copy.copy047"),
+      'aria-label': i18n.t('copy.copy047'),
     }),
   ]);
 
   const start = div([
-    p({ class: ui.fieldLabel }, i18n.t("copy.copy048")),
+    p({ class: ui.fieldLabel }, i18n.t('copy.copy048')),
     select(
       'startMode',
       {
@@ -62,11 +62,11 @@ export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
           });
           (yield* ReplaySession()).scheduleReplayPreparation();
         },
-        'aria-label': i18n.t("copy.copy049"),
+        'aria-label': i18n.t('copy.copy049'),
       },
       [
-        option({ value: 'url' }, i18n.t("copy.copy050")),
-        option({ value: 'snapshot' }, i18n.t("copy.copy051")),
+        option({ value: 'url' }, i18n.t('copy.copy050')),
+        option({ value: 'snapshot' }, i18n.t('copy.copy051')),
       ],
     ),
   ]);
@@ -85,7 +85,7 @@ export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
         (yield* ReplaySession()).exportTarget();
       },
     },
-    i18n.t("copy.copy052"),
+    i18n.t('copy.copy052'),
   );
 
   const environment = p(
@@ -104,7 +104,7 @@ export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
     div({ class: ui.scroll }, [
       div({ class: ui.sideStack, 'data-lab': 'left' }, [
         div({ class: ui.sideSection }, [
-          heading({ class: ui.sideSectionTitle }, i18n.t("copy.copy053")),
+          heading({ class: ui.sideSectionTitle }, i18n.t('copy.copy053')),
           fact('Page de départ', function* () {
             return yield* (yield* ReplayDetailsViewModel()).sessionStartUrl();
           }),
@@ -121,14 +121,11 @@ export const ReplayDetails = craftComponent('ReplayDetails', {}, function* () {
           environment,
         ]),
         div({ class: ui.sideSection }, [
-          heading({ class: ui.sideSectionTitle }, i18n.t("copy.copy054")),
+          heading({ class: ui.sideSectionTitle }, i18n.t('copy.copy054')),
           fact('État', status, 'status'),
           target,
           start,
-          p(
-            { class: ui.lede },
-            i18n.t("copy.copy055"),
-          ),
+          p({ class: ui.lede }, i18n.t('copy.copy055')),
           div([exportButton]),
         ]),
       ]),

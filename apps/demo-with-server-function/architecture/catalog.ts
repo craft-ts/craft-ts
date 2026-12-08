@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "d4535bb6e4720276",
+  "graphHash": "8a78d5dc26e1995e",
   "routes": [
     "",
     "access-denied",
@@ -38,6 +38,7 @@ export const architectureCatalog = {
   "components": [
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
     "AnonymousComponent@statusPage",
+    "AnonymousComponent@withDynamicProviders/operator/craftDirective(withDynamicProviders)/template",
     "AppShell",
     "CraftRouterOutlet",
     "EffectServerMiddlewareDemo",

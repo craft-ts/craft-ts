@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   input,
@@ -97,81 +98,78 @@ export const { StreamDemoView, provideStreamDemoView } = craftService(
   },
 );
 
-const StreamDemo = craftComponent(
-  'StreamDemo',
-  { providers: [provideSearchApi(), provideStreamDemoView()] },
-  () =>
-    div({ class: demo.page }, [
-      heading({ class: demo.title }, 'Typed streams'),
-      section({ class: demo.card }, [
-        heading({ class: demo.title }, 'Live search'),
-        p(
-          { class: demo.hint },
-          'Debounced, deduplicated, switchMap to a typed API. Type "boom" for a typed exception.',
+const StreamDemo = craftComponent('StreamDemo', () =>
+  div({ class: demo.page }, [
+    heading({ class: demo.title }, 'Typed streams'),
+    section({ class: demo.card }, [
+      heading({ class: demo.title }, 'Live search'),
+      p(
+        { class: demo.hint },
+        'Debounced, deduplicated, switchMap to a typed API. Type "boom" for a typed exception.',
+      ),
+      input('search', {
+        type: 'search',
+        placeholder: 'dune, earthsea, boom…',
+        'aria-label': 'Search books',
+        input: function* (event: Event) {
+          yield* StreamDemoView.type(eventValue(event));
+        },
+      }),
+      p(['Status: ', span(StreamDemoView.results.status)]),
+      p(['Result: ', span(StreamDemoView.resultJson)]),
+      p(['Exception: ', span(StreamDemoView.exceptionJson)]),
+    ]),
+    section({ class: demo.card }, [
+      heading({ class: demo.title }, 'Ticker'),
+      div({ class: demo.row }, [
+        button(
+          'start-ticker',
+          { type: 'button', click: StreamDemoView.ticker.start },
+          'Start',
         ),
-        input('search', {
-          type: 'search',
-          placeholder: 'dune, earthsea, boom…',
-          'aria-label': 'Search books',
-          input: function* (event: Event) {
-            yield* StreamDemoView.type(eventValue(event));
-          },
+        button(
+          'stop-ticker',
+          { type: 'button', click: StreamDemoView.ticker.stop },
+          'Stop',
+        ),
+      ]),
+      p(['Status: ', span(StreamDemoView.ticker.status)]),
+      p([
+        'Tick: ',
+        span(function* () {
+          return String((yield* StreamDemoView.ticker.value()) ?? '-');
         }),
-        p(['Status: ', span(StreamDemoView.results.status)]),
-        p(['Result: ', span(StreamDemoView.resultJson)]),
-        p(['Exception: ', span(StreamDemoView.exceptionJson)]),
-      ]),
-      section({ class: demo.card }, [
-        heading({ class: demo.title }, 'Ticker'),
-        div({ class: demo.row }, [
-          button(
-            'start-ticker',
-            { type: 'button', click: StreamDemoView.ticker.start },
-            'Start',
-          ),
-          button(
-            'stop-ticker',
-            { type: 'button', click: StreamDemoView.ticker.stop },
-            'Stop',
-          ),
-        ]),
-        p(['Status: ', span(StreamDemoView.ticker.status)]),
-        p([
-          'Tick: ',
-          span(function* () {
-            return String((yield* StreamDemoView.ticker.value()) ?? '-');
-          }),
-        ]),
-      ]),
-      section({ class: demo.card }, [
-        heading({ class: demo.title }, 'Defect'),
-        div({ class: demo.row }, [
-          button(
-            'raise-defect',
-            { type: 'button', click: StreamDemoView.defect.start },
-            'Raise a defect',
-          ),
-        ]),
-        p(['Status: ', span(StreamDemoView.defect.status)]),
-        p([
-          'Error: ',
-          span(function* () {
-            return String((yield* StreamDemoView.defect.error()) ?? '-');
-          }),
-        ]),
-      ]),
-      section({ class: demo.card }, [
-        heading({ class: demo.title }, 'Stream trace'),
-        p(
-          { class: demo.hint },
-          'Every root subscription, with the gesture that started it.',
-        ),
-        pre(
-          { class: demo.trace, 'data-testid': 'trace' },
-          StreamDemoView.traceText,
-        ),
       ]),
     ]),
-);
+    section({ class: demo.card }, [
+      heading({ class: demo.title }, 'Defect'),
+      div({ class: demo.row }, [
+        button(
+          'raise-defect',
+          { type: 'button', click: StreamDemoView.defect.start },
+          'Raise a defect',
+        ),
+      ]),
+      p(['Status: ', span(StreamDemoView.defect.status)]),
+      p([
+        'Error: ',
+        span(function* () {
+          return String((yield* StreamDemoView.defect.error()) ?? '-');
+        }),
+      ]),
+    ]),
+    section({ class: demo.card }, [
+      heading({ class: demo.title }, 'Stream trace'),
+      p(
+        { class: demo.hint },
+        'Every root subscription, with the gesture that started it.',
+      ),
+      pre(
+        { class: demo.trace, 'data-testid': 'trace' },
+        StreamDemoView.traceText,
+      ),
+    ]),
+  ]),
+).pipe(withProviders([provideSearchApi(), provideStreamDemoView()]));
 
 export default StreamDemo;

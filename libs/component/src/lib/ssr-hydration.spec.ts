@@ -24,6 +24,7 @@ import {
   content,
   CraftRouterOutlet,
   craftComponent,
+  withProviders,
   div,
   forNode,
   hydrateCraft,
@@ -70,7 +71,6 @@ describe('Craft SSR and hydration', () => {
 
     const counter = craftComponent(
       'SsrCounter',
-      {},
       function* (inputs: { readonly initial: Input<number> }) {
         const { count } = yield* SsrCounterView();
         return div([
@@ -139,22 +139,18 @@ describe('Craft SSR and hydration', () => {
     );
 
     let loads = 0;
-    const app = craftComponent(
-      'SsrQueryApp',
-      { providers: [provideSsrQueryAppView()] },
-      function* () {
-        const { firstName } = yield* SsrQueryAppView();
-        return div([
-          span({ class: 'name' }, firstName),
-          button({ class: 'action', click: () => undefined }, 'action'),
-        ]).pipe(
-          pendingNode({
-            ssr: 'block',
-            fallback: () => p('loading'),
-          }),
-        );
-      },
-    );
+    const app = craftComponent('SsrQueryApp', function* () {
+      const { firstName } = yield* SsrQueryAppView();
+      return div([
+        span({ class: 'name' }, firstName),
+        button({ class: 'action', click: () => undefined }, 'action'),
+      ]).pipe(
+        pendingNode({
+          ssr: 'block',
+          fallback: () => p('loading'),
+        }),
+      );
+    }).pipe(withProviders([provideSsrQueryAppView()]));
     const config = configFor(app);
     const rendered = await renderCraft({
       config,
@@ -192,14 +188,10 @@ describe('Craft SSR and hydration', () => {
       },
     );
 
-    const app = craftComponent(
-      'AutoStartApp',
-      { providers: [provideAutoStartAppView()] },
-      function* () {
-        yield* AutoStartAppView();
-        return p('ready');
-      },
-    );
+    const app = craftComponent('AutoStartApp', function* () {
+      yield* AutoStartAppView();
+      return p('ready');
+    }).pipe(withProviders([provideAutoStartAppView()]));
     const config = configFor(app);
     const rendered = await renderCraft({ config });
 
@@ -238,18 +230,14 @@ describe('Craft SSR and hydration', () => {
     );
 
     const never = () => new Promise<string>(() => undefined);
-    const withPolicy = craftComponent(
-      'SsrFallback',
-      { providers: [provideSsrFallbackView()] },
-      function* () {
-        const { text } = yield* SsrFallbackView();
-        return div(
-          span(function* () {
-            return String(yield* text());
-          }),
-        ).pipe(pendingNode({ ssr: 'fallback', fallback: () => p('skeleton') }));
-      },
-    );
+    const withPolicy = craftComponent('SsrFallback', function* () {
+      const { text } = yield* SsrFallbackView();
+      return div(
+        span(function* () {
+          return String(yield* text());
+        }),
+      ).pipe(pendingNode({ ssr: 'fallback', fallback: () => p('skeleton') }));
+    }).pipe(withProviders([provideSsrFallbackView()]));
     const fallback = await renderCraft({
       config: configFor(withPolicy),
       timeoutMs: 20,
@@ -271,18 +259,14 @@ describe('Craft SSR and hydration', () => {
       },
     );
 
-    const withoutPolicy = craftComponent(
-      'SsrUndeclared',
-      { providers: [provideSsrUndeclaredView()] },
-      function* () {
-        const { text } = yield* SsrUndeclaredView();
-        return div(
-          span(function* () {
-            return String(yield* text());
-          }),
-        ).pipe(pendingNode({ fallback: () => p('waiting') }));
-      },
-    );
+    const withoutPolicy = craftComponent('SsrUndeclared', function* () {
+      const { text } = yield* SsrUndeclaredView();
+      return div(
+        span(function* () {
+          return String(yield* text());
+        }),
+      ).pipe(pendingNode({ fallback: () => p('waiting') }));
+    }).pipe(withProviders([provideSsrUndeclaredView()]));
     await expect(
       renderCraft({ config: configFor(withoutPolicy), timeoutMs: 20 }),
     ).rejects.toBeInstanceOf(CraftUnhandledSsrResolutionError);
@@ -304,18 +288,14 @@ describe('Craft SSR and hydration', () => {
       },
     );
 
-    const app = craftComponent(
-      'SsrNeverSettles',
-      { providers: [provideSsrNeverSettlesView()] },
-      function* () {
-        const { text } = yield* SsrNeverSettlesView();
-        return div(
-          span(function* () {
-            return String(yield* text());
-          }),
-        ).pipe(pendingNode({ fallback: () => p('waiting') }));
-      },
-    );
+    const app = craftComponent('SsrNeverSettles', function* () {
+      const { text } = yield* SsrNeverSettlesView();
+      return div(
+        span(function* () {
+          return String(yield* text());
+        }),
+      ).pipe(pendingNode({ fallback: () => p('waiting') }));
+    }).pipe(withProviders([provideSsrNeverSettlesView()]));
     const config = {
       providers: [
         provideCraftRootComponent(app),
@@ -360,18 +340,14 @@ describe('Craft SSR and hydration', () => {
       );
 
     let routeLoads = 0;
-    const routeDefault = craftComponent(
-      'RoutePolicyDefault',
-      { providers: [provideRoutePolicyDefaultView()] },
-      function* () {
-        const { text } = yield* RoutePolicyDefaultView();
-        return div(
-          span(function* () {
-            return String(yield* text());
-          }),
-        ).pipe(pendingNode({ fallback: () => p('route shell') }));
-      },
-    );
+    const routeDefault = craftComponent('RoutePolicyDefault', function* () {
+      const { text } = yield* RoutePolicyDefaultView();
+      return div(
+        span(function* () {
+          return String(yield* text());
+        }),
+      ).pipe(pendingNode({ fallback: () => p('route shell') }));
+    }).pipe(withProviders([provideRoutePolicyDefaultView()]));
     const routeResult = await renderCraft({
       config: {
         providers: [
@@ -403,20 +379,14 @@ describe('Craft SSR and hydration', () => {
       );
 
     let clientLoads = 0;
-    const localClient = craftComponent(
-      'LocalClientPolicy',
-      { providers: [provideLocalClientPolicyView()] },
-      function* () {
-        const { text } = yield* LocalClientPolicyView();
-        return div(
-          span(function* () {
-            return String(yield* text());
-          }),
-        ).pipe(
-          pendingNode({ ssr: 'client', fallback: () => p('client shell') }),
-        );
-      },
-    );
+    const localClient = craftComponent('LocalClientPolicy', function* () {
+      const { text } = yield* LocalClientPolicyView();
+      return div(
+        span(function* () {
+          return String(yield* text());
+        }),
+      ).pipe(pendingNode({ ssr: 'client', fallback: () => p('client shell') }));
+    }).pipe(withProviders([provideLocalClientPolicyView()]));
     const clientResult = await renderCraft({
       config: {
         providers: [
@@ -450,16 +420,12 @@ describe('Craft SSR and hydration', () => {
     );
 
     let queryLoads = 0;
-    const page = craftComponent(
-      'LazySsrPage',
-      { providers: [provideLazySsrPageView()] },
-      function* () {
-        const { text } = yield* LazySsrPageView();
-        return p({ class: 'lazy-page' }, function* () {
-          return String(yield* text());
-        }).pipe(pendingNode({ fallback: () => p('lazy pending') }));
-      },
-    );
+    const page = craftComponent('LazySsrPage', function* () {
+      const { text } = yield* LazySsrPageView();
+      return p({ class: 'lazy-page' }, function* () {
+        return String(yield* text());
+      }).pipe(pendingNode({ fallback: () => p('lazy pending') }));
+    }).pipe(withProviders([provideLazySsrPageView()]));
     const { ssrRoutes } = craftRoutes('ssr', [
       {
         path: 'lazy',
@@ -504,14 +470,10 @@ describe('Craft SSR and hydration', () => {
       },
     );
 
-    const page = craftComponent(
-      'HydratedLazyPage',
-      { providers: [provideHydratedLazyPageView()] },
-      function* () {
-        yield* HydratedLazyPageView();
-        return p({ class: 'hydrated-lazy-page' }, 'hydrated lazy route');
-      },
-    );
+    const page = craftComponent('HydratedLazyPage', function* () {
+      yield* HydratedLazyPageView();
+      return p({ class: 'hydrated-lazy-page' }, 'hydrated lazy route');
+    }).pipe(withProviders([provideHydratedLazyPageView()]));
     const { HydratedNextPageView, provideHydratedNextPageView } = craftService(
       { name: 'hydratedNextPageView', providedIn: 'toProvide' },
       function* () {
@@ -519,14 +481,10 @@ describe('Craft SSR and hydration', () => {
       },
     );
 
-    const nextPage = craftComponent(
-      'HydratedNextPage',
-      { providers: [provideHydratedNextPageView()] },
-      function* () {
-        yield* HydratedNextPageView();
-        return p({ class: 'hydrated-next-page' }, 'next lazy route');
-      },
-    );
+    const nextPage = craftComponent('HydratedNextPage', function* () {
+      yield* HydratedNextPageView();
+      return p({ class: 'hydrated-next-page' }, 'next lazy route');
+    }).pipe(withProviders([provideHydratedNextPageView()]));
     const createConfig = () => {
       const { hydrationLazyRoutes } = craftRoutes('hydration-lazy', [
         {
@@ -595,16 +553,12 @@ describe('Craft SSR and hydration', () => {
         },
       );
 
-    const page = craftComponent(
-      'UndeclaredRoutePage',
-      { providers: [provideUndeclaredRoutePageView()] },
-      function* () {
-        const { text } = yield* UndeclaredRoutePageView();
-        return p(function* () {
-          return String(yield* text());
-        }).pipe(pendingNode({ fallback: () => p('pending') }));
-      },
-    );
+    const page = craftComponent('UndeclaredRoutePage', function* () {
+      const { text } = yield* UndeclaredRoutePageView();
+      return p(function* () {
+        return String(yield* text());
+      }).pipe(pendingNode({ fallback: () => p('pending') }));
+    }).pipe(withProviders([provideUndeclaredRoutePageView()]));
     const { missingPolicyRoutes } = craftRoutes('missing-policy', [
       {
         path: 'missing-policy',
@@ -632,13 +586,12 @@ describe('Craft SSR and hydration', () => {
   it('gives projected content keys of its own, so two slots of one declarer never share them', async () => {
     const Box = craftComponent(
       'ProjectionBox',
-      {},
       (input: { readonly body: ContentSlot }) =>
         div({ class: 'box' }, renderContent('body', input.body)),
     );
     // One component declares the content of two boxes, and has a paragraph of its
     // own first: all three used to be numbered from the declarer, starting at 0.
-    const page = craftComponent('ProjectionPage', {}, () =>
+    const page = craftComponent('ProjectionPage', () =>
       div([
         p({ class: 'own' }, 'own'),
         Box({ body: content(() => p({ class: 'first' }, 'first slot')) }),
@@ -664,13 +617,12 @@ describe('Craft SSR and hydration', () => {
   it('hydrates content projected through two components, one inside the other', async () => {
     const Box = craftComponent(
       'NestedBox',
-      {},
       (input: { readonly body: ContentSlot }) =>
         div({ class: 'box' }, renderContent('body', input.body)),
     );
     // What a docs page is: a frame that projects the page, whose page projects the
     // body of each callout.
-    const Inner = craftComponent('NestedInner', {}, () =>
+    const Inner = craftComponent('NestedInner', () =>
       div({ class: 'inner' }, [
         p('before'),
         Box({ body: content(() => p({ class: 'deep' }, 'deep slot')) }),
@@ -678,14 +630,13 @@ describe('Craft SSR and hydration', () => {
     );
     const Frame = craftComponent(
       'NestedFrame',
-      {},
       (input: { readonly body: ContentSlot }) =>
         div({ class: 'frame' }, [
           p('chrome'),
           div({ class: 'article' }, renderContent('body', input.body)),
         ]),
     );
-    const root = craftComponent('NestedRoot', {}, () =>
+    const root = craftComponent('NestedRoot', () =>
       Frame({ body: content(() => Inner({})) }),
     );
     const config = configFor(root);
@@ -713,27 +664,20 @@ describe('Craft SSR and hydration', () => {
     );
     const Frame = craftComponent(
       'RerenderFrame',
-      {},
       (input: { readonly body: ContentSlot }) =>
         div({ class: 'frame' }, renderContent('body', input.body)),
     );
-    const root = craftComponent(
-      'RerenderRoot',
-      { providers: [provideRerenderView()] },
-      function* () {
-        const view = yield* RerenderView();
-        // Reading the state here makes this template run again when it changes.
-        const ticks = yield* view.ticks();
-        return div([
-          Frame({
-            body: content(() =>
-              p({ class: 'projected' }, `projected ${ticks}`),
-            ),
-          }),
-          button({ class: 'tick', click: view.tick }, 'tick'),
-        ]);
-      },
-    );
+    const root = craftComponent('RerenderRoot', function* () {
+      const view = yield* RerenderView();
+      // Reading the state here makes this template run again when it changes.
+      const ticks = yield* view.ticks();
+      return div([
+        Frame({
+          body: content(() => p({ class: 'projected' }, `projected ${ticks}`)),
+        }),
+        button({ class: 'tick', click: view.tick }, 'tick'),
+      ]);
+    }).pipe(withProviders([provideRerenderView()]));
     const config = configFor(root);
     const rendered = await renderCraft({ config });
     document.body.innerHTML = rendered.html;
@@ -757,17 +701,13 @@ describe('Craft SSR and hydration', () => {
       },
     );
 
-    const app = craftComponent(
-      'MismatchApp',
-      { providers: [provideMismatchAppView()] },
-      function* () {
-        yield* MismatchAppView();
-        return div([
-          p({ class: 'replace-me' }, 'server value'),
-          button({ class: 'keep-me' }, 'keep'),
-        ]);
-      },
-    );
+    const app = craftComponent('MismatchApp', function* () {
+      yield* MismatchAppView();
+      return div([
+        p({ class: 'replace-me' }, 'server value'),
+        button({ class: 'keep-me' }, 'keep'),
+      ]);
+    }).pipe(withProviders([provideMismatchAppView()]));
     const config = configFor(app);
     const rendered = await renderCraft({ config });
     document.body.innerHTML = rendered.html;
@@ -800,35 +740,31 @@ describe('Craft SSR and hydration', () => {
     );
 
     const show = markYieldableValue(craftSignal(true), 'show');
-    const app = craftComponent(
-      'StructuralApp',
-      { providers: [provideStructuralAppView()] },
-      function* () {
-        yield* StructuralAppView();
-        return div([
-          ul(
-            forNode(items, { track: (item) => item }, (item) =>
-              li(
-                {
-                  'data-item': function* () {
-                    return String(yield* item());
-                  },
-                },
-                function* () {
+    const app = craftComponent('StructuralApp', function* () {
+      yield* StructuralAppView();
+      return div([
+        ul(
+          forNode(items, { track: (item) => item }, (item) =>
+            li(
+              {
+                'data-item': function* () {
                   return String(yield* item());
                 },
-              ),
+              },
+              function* () {
+                return String(yield* item());
+              },
             ),
           ),
-          ifNode(
-            show,
-            () => div({ class: 'true-branch' }, 'yes'),
-            () => span({ class: 'false-branch' }, 'no'),
-          ),
-          button({ class: 'structural-sibling' }, 'stable'),
-        ]);
-      },
-    );
+        ),
+        ifNode(
+          show,
+          () => div({ class: 'true-branch' }, 'yes'),
+          () => span({ class: 'false-branch' }, 'no'),
+        ),
+        button({ class: 'structural-sibling' }, 'stable'),
+      ]);
+    }).pipe(withProviders([provideStructuralAppView()]));
     const config = configFor(app);
     const rendered = await renderCraft({ config });
     document.body.innerHTML = rendered.html;
@@ -864,7 +800,6 @@ describe('Craft SSR and hydration', () => {
 
     const app = craftComponent(
       'IsolatedApp',
-      {},
       function* (inputs: { readonly initial: Input<number> }) {
         const { value } = yield* IsolatedAppView();
         return p(function* () {
@@ -903,7 +838,7 @@ describe('Craft SSR and hydration', () => {
 describe('reactive forNode indexes across SSR and hydration', () => {
   it('renders index readers on the server and moves hydrated rows in place', async () => {
     const items = craftSignal([1, 2, 3]);
-    const app = craftComponent('SsrReactiveIndexApp', {}, () =>
+    const app = craftComponent('SsrReactiveIndexApp', () =>
       ul(
         forNode(items, { track: (item) => item }, (item, index) =>
           li(

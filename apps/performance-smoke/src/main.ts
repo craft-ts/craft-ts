@@ -3,6 +3,7 @@ import {
   bootstrapCraft,
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   heading,
@@ -96,7 +97,6 @@ const { Smoke, provideSmoke } = craftService(
 
 const RowComponent = craftComponent(
   'SmokeRow',
-  {},
   (inputs: { row: Input<Row>; position: Input<number> }) => {
     window.__smoke.renders++;
     return div(
@@ -128,78 +128,71 @@ const RowComponent = craftComponent(
   },
 );
 
-const App = craftComponent(
-  'PerformanceSmoke',
-  { providers: [provideSmoke()] },
-  () =>
-    div({ class: smokeStyle.root }, [
-      heading('CraftTS performance smoke'),
-      p({ id: 'version' }, version),
-      p(
-        'Liste avec clés stables et un composant enfant par ligne. ?rows=1000 pour changer la taille.',
-      ),
-      p({ id: 'count' }, Smoke.count),
-      button(
-        'increment',
-        { id: 'increment', click: Smoke.count.increment },
-        'Compteur',
-      ),
-      button(
-        'updateOne',
-        { id: 'update-one', click: Smoke.rows.updateOne },
-        'Modifier une ligne',
-      ),
-      button(
-        'updateTenth',
-        { id: 'update-tenth', click: Smoke.rows.updateEveryTenth },
-        'Modifier 10 %',
-      ),
-      button(
-        'reverse',
-        { id: 'reverse', click: Smoke.rows.reverse },
-        'Inverser',
-      ),
-      button(
-        'filter',
-        { id: 'filter', click: Smoke.filtered.toggle },
-        'Filtrer la moitié',
-      ),
-      div(
-        { id: 'rows' },
-        forNode(Smoke.visibleRows, { track: (row) => row.id }, (row, index) => {
-          window.__smoke.rowTemplates++;
-          return useComponents
-            ? RowComponent({ row, position: index })
-            : div(
-                {
-                  'data-row': function* () {
-                    return (yield* row()).id;
-                  },
+const App = craftComponent('PerformanceSmoke', () =>
+  div({ class: smokeStyle.root }, [
+    heading('CraftTS performance smoke'),
+    p({ id: 'version' }, version),
+    p(
+      'Liste avec clés stables et un composant enfant par ligne. ?rows=1000 pour changer la taille.',
+    ),
+    p({ id: 'count' }, Smoke.count),
+    button(
+      'increment',
+      { id: 'increment', click: Smoke.count.increment },
+      'Compteur',
+    ),
+    button(
+      'updateOne',
+      { id: 'update-one', click: Smoke.rows.updateOne },
+      'Modifier une ligne',
+    ),
+    button(
+      'updateTenth',
+      { id: 'update-tenth', click: Smoke.rows.updateEveryTenth },
+      'Modifier 10 %',
+    ),
+    button('reverse', { id: 'reverse', click: Smoke.rows.reverse }, 'Inverser'),
+    button(
+      'filter',
+      { id: 'filter', click: Smoke.filtered.toggle },
+      'Filtrer la moitié',
+    ),
+    div(
+      { id: 'rows' },
+      forNode(Smoke.visibleRows, { track: (row) => row.id }, (row, index) => {
+        window.__smoke.rowTemplates++;
+        return useComponents
+          ? RowComponent({ row, position: index })
+          : div(
+              {
+                'data-row': function* () {
+                  return (yield* row()).id;
                 },
-                [
-                  showIndexes
-                    ? span(
-                        {
-                          'data-position': function* () {
-                            window.__smoke.indexBindings++;
-                            return yield* index();
-                          },
+              },
+              [
+                showIndexes
+                  ? span(
+                      {
+                        'data-position': function* () {
+                          window.__smoke.indexBindings++;
+                          return yield* index();
                         },
-                        function* () {
-                          return `${(yield* index()) + 1}. `;
-                        },
-                      )
-                    : null,
-                  function* () {
-                    window.__smoke.itemBindings++;
-                    return (yield* row()).label;
-                  },
-                ],
-              );
-        }).pipe(scheduleFor({ enabled: scheduled, strategy: 'frame' })),
-      ),
-    ]),
-);
+                      },
+                      function* () {
+                        return `${(yield* index()) + 1}. `;
+                      },
+                    )
+                  : null,
+                function* () {
+                  window.__smoke.itemBindings++;
+                  return (yield* row()).label;
+                },
+              ],
+            );
+      }).pipe(scheduleFor({ enabled: scheduled, strategy: 'frame' })),
+    ),
+  ]),
+).pipe(withProviders([provideSmoke()]));
 
 const started = performance.now();
 bootstrapCraft({

@@ -70,7 +70,6 @@ export const { GlobalQueryView, provideGlobalQueryView } = craftService(
 
 const GlobalQuery = craftComponent(
   'GlobalQuery',
-  {},
   (_inputs: { readonly userId: Input<string> }) =>
     div({ class: example.card }, [
       heading({ class: example.title }, 'User query'),

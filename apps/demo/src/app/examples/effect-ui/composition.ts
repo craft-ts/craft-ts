@@ -11,6 +11,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -25,25 +26,26 @@ import { example } from '../shared/example.style';
 
 // The service owns what the component owns: the count. The label is the
 // parent's, so the template reads it from the input, not through the service.
-export const { EffectLabelledCounterView, provideEffectLabelledCounterView } = craftService(
-  { name: 'effectLabelledCounterView', providedIn: 'toProvide' },
-  function* () {
-    yield* state('count', 0, function* ({ update }) {
-      yield* craftMethod('decrement', () => update((count) => count - 1));
-      yield* craftMethod('increment', () => update((count) => count + 1));
-    });
-  },
-);
+export const { EffectLabelledCounterView, provideEffectLabelledCounterView } =
+  craftService(
+    { name: 'effectLabelledCounterView', providedIn: 'toProvide' },
+    function* () {
+      yield* state('count', 0, function* ({ update }) {
+        yield* craftMethod('decrement', () => update((count) => count - 1));
+        yield* craftMethod('increment', () => update((count) => count + 1));
+      });
+    },
+  );
 
 // What the parent passes in is the component's input; the count stays private
 // to each instance.
 const EffectLabelledCounter = craftComponent(
   'EffectLabelledCounter',
-  { providers: [provideEffectLabelledCounterView()] },
   (inputs: { readonly label: Input<string> }) =>
     div({ class: example.row }, [
       span({ class: example.label }, inputs.label),
-      button('labelled-decrement',
+      button(
+        'labelled-decrement',
         {
           type: 'button',
           class: buttonUi.root,
@@ -53,7 +55,8 @@ const EffectLabelledCounter = craftComponent(
         '−',
       ),
       span({ class: example.mono }, EffectLabelledCounterView.count),
-      button('labelled-increment',
+      button(
+        'labelled-increment',
         {
           type: 'button',
           class: buttonUi.root,
@@ -63,7 +66,7 @@ const EffectLabelledCounter = craftComponent(
         '+',
       ),
     ]),
-);
+).pipe(withProviders([provideEffectLabelledCounterView()]));
 
 export const { EffectCompositionView, provideEffectCompositionView } =
   craftService(
@@ -75,37 +78,35 @@ export const { EffectCompositionView, provideEffectCompositionView } =
     },
   );
 
-const EffectComposition = craftComponent(
-  'EffectComposition',
-  { providers: [provideEffectCompositionView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-composition' }, [
-      heading({ class: example.title }, 'Composing components'),
-      p(
-        { class: example.text, 'data-exampleText': 'muted' },
-        'The counter is rendered by calling it. Hide it and its count is gone: the state lives as long as the component does.',
+const EffectComposition = craftComponent('EffectComposition', () =>
+  section({ class: example.page, 'data-testid': 'effect-composition' }, [
+    heading({ class: example.title }, 'Composing components'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'The counter is rendered by calling it. Hide it and its count is gone: the state lives as long as the component does.',
+    ),
+    button(
+      'toggle-counter',
+      {
+        type: 'button',
+        class: buttonUi.root,
+        'data-variant': 'secondary',
+        click: EffectCompositionView.isCounterShown.toggle,
+      },
+      ifNode(
+        EffectCompositionView.isCounterShown,
+        () => 'Hide counter',
+        () => 'Show counter',
       ),
-      button('toggle-counter',
-        {
-          type: 'button',
-          class: buttonUi.root,
-          'data-variant': 'secondary',
-          click: EffectCompositionView.isCounterShown.toggle,
+    ),
+    ifNode('counterShown', EffectCompositionView.isCounterShown, () =>
+      EffectLabelledCounter({
+        label: function* () {
+          return 'Likes';
         },
-        ifNode(
-          EffectCompositionView.isCounterShown,
-          () => 'Hide counter',
-          () => 'Show counter',
-        ),
-      ),
-      ifNode('counterShown', EffectCompositionView.isCounterShown, () =>
-        EffectLabelledCounter({
-          label: function* () {
-            return 'Likes';
-          },
-        }),
-      ),
-    ]),
-);
+      }),
+    ),
+  ]),
+).pipe(withProviders([provideEffectCompositionView()]));
 
 export default EffectComposition;

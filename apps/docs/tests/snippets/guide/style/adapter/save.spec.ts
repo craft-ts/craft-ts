@@ -12,7 +12,7 @@ import { button, craftComponent } from '@craft-ts/component';
 // ✓ the project's adapter, not '@acme/kit/style'
 import { kitButton } from './kit.style';
 
-export const Save = craftComponent('Save', {}, () =>
+export const Save = craftComponent('Save', () =>
   button(
     'save',
     { type: 'button', class: kitButton.root, 'data-tone': 'danger' },

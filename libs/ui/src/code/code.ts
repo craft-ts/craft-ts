@@ -96,10 +96,7 @@ const renderLine = (
   const parts: CraftNodeChild[] = [];
   if (numbered) {
     parts.push(
-      span(
-        { class: codeUi.number, 'aria-hidden': 'true' },
-        String(position),
-      ),
+      span({ class: codeUi.number, 'aria-hidden': 'true' }, String(position)),
     );
   }
   if (hasMarks) {
@@ -137,11 +134,11 @@ const renderLine = (
 
 /** The code as plain text: what "Copy" puts on the clipboard. */
 export const codeText = (lines: readonly CodeLine[]): string =>
-  lines.map((line) => line.tokens.map((token) => token.text).join('')).join('\n');
+  lines
+    .map((line) => line.tokens.map((token) => token.text).join(''))
+    .join('\n');
 
-export const DocCode = craftComponent('DocCode', {}, function* (
-  input: CodeInput,
-) {
+export const DocCode = craftComponent('DocCode', function* (input: CodeInput) {
   const lines = yield* input.lines();
   const filename = yield* input.filename();
   const language = yield* input.language();
@@ -167,17 +164,14 @@ export const DocCode = craftComponent('DocCode', {}, function* (
   // Focusable on purpose: a block that scrolls sideways must be reachable and
   // scrollable from the keyboard.
   parts.push(
-    pre(
-      { class: codeUi.body, tabindex: 0, 'aria-label': filename || 'Code' },
-      [
-        h(
-          'code',
-          lines.map((line, index) =>
-            renderLine(line, firstLine + index, numbered, hasMarks),
-          ),
+    pre({ class: codeUi.body, tabindex: 0, 'aria-label': filename || 'Code' }, [
+      h(
+        'code',
+        lines.map((line, index) =>
+          renderLine(line, firstLine + index, numbered, hasMarks),
         ),
-      ],
-    ),
+      ),
+    ]),
   );
   return div({ class: codeUi.root }, parts);
 });

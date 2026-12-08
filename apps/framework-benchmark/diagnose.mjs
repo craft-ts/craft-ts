@@ -910,7 +910,7 @@ try {
       await patch(
         paths.fanout,
         'const probe =',
-        "const FanoutRoot=craftComponent('FanoutPlanRoot',{},()=>Fields());\nconst probe =",
+        "const FanoutRoot=craftComponent('FanoutPlanRoot',()=>Fields());\nconst probe =",
       );
       await patch(
         paths.fanout,

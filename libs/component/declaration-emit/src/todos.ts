@@ -1,5 +1,12 @@
 // eslint-disable-next-line @nx/enforce-module-boundaries -- this fixture stands for a library built on Craft, so it imports the package, not its sources.
-import { craftComponent, li, p, sealComponent, ul } from '@craft-ts/component';
+import {
+  craftComponent,
+  li,
+  p,
+  sealComponent,
+  ul,
+  withProviders,
+} from '@craft-ts/component';
 import { craftComputed, craftService, mutation, query } from '@craft-ts/core';
 
 export interface Todo {
@@ -35,7 +42,7 @@ export const { TodoList, provideTodoList } = craftService(
  * shortcut of its tree.
  */
 export const TodoSummary = sealComponent(
-  craftComponent('TodoSummary', { providers: [provideTodoList()] }, () =>
+  craftComponent('TodoSummary', () =>
     ul([li([p(TodoList.count)]), li([p(TodoList.todos.status)])]),
-  ),
+  ).pipe(withProviders([provideTodoList()])),
 );

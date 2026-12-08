@@ -33,7 +33,7 @@ import { ReplayOrchestration } from './replay-orchestration';
 import { ReplaySidePanelViewModel } from './replay-side-panel-view-model.service';
 
 /** The journal: the errors of the recording, or every event, a page at a time. */
-export const ReplayJournal = craftComponent('ReplayJournal', {}, function* () {
+export const ReplayJournal = craftComponent('ReplayJournal', function* () {
   const filter = div({ class: ui.pager }, [
     p(function* () {
       return yield* (yield* ReplaySidePanelViewModel()).journalSummaryText();

@@ -1,4 +1,4 @@
-import { craftComponent, div, p } from '@craft-ts/component';
+import { craftComponent, withProviders, div, p } from '@craft-ts/component';
 import {
   craftException,
   CraftHttpClient,
@@ -57,17 +57,12 @@ export const { OtherView, provideOtherView } = craftService(
   },
 );
 
-export const OtherComponent = craftComponent(
-  'OtherComponent',
-  {
-    providers: [provideOtherView(), provideOtherService()],
-  },
-  () =>
-    div([
-      p(OtherView.other.getValue),
-      p(function* () {
-        const { users } = yield* OtherView();
-        return `Query status: ${yield* users.query.status()}`;
-      }),
-    ]),
-);
+export const OtherComponent = craftComponent('OtherComponent', () =>
+  div([
+    p(OtherView.other.getValue),
+    p(function* () {
+      const { users } = yield* OtherView();
+      return `Query status: ${yield* users.query.status()}`;
+    }),
+  ]),
+).pipe(withProviders([provideOtherView(), provideOtherService()]));

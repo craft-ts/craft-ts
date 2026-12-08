@@ -13,6 +13,7 @@ import {
   a,
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   form,
@@ -101,91 +102,88 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
   },
 );
 
-const EffectPeople = craftComponent(
-  'EffectPeople',
-  { providers: [provideEffectPeopleView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-people' }, [
-      heading({ class: example.title }, 'People'),
-      form(
-        'people-search',
-        {
-          class: example.row,
-          role: 'search',
-          *submit(event) {
-            event.preventDefault();
-            // An abstract (route-provided) service has no property shortcuts
-            // yet, so the handler yields it instead of the view republishing it.
-            yield* (yield* EffectPeopleQueryParams()).search(
-              yield* EffectPeopleView.searchInput(),
-            );
-          },
+const EffectPeople = craftComponent('EffectPeople', () =>
+  section({ class: example.page, 'data-testid': 'effect-people' }, [
+    heading({ class: example.title }, 'People'),
+    form(
+      'people-search',
+      {
+        class: example.row,
+        role: 'search',
+        *submit(event) {
+          event.preventDefault();
+          // An abstract (route-provided) service has no property shortcuts
+          // yet, so the handler yields it instead of the view republishing it.
+          yield* (yield* EffectPeopleQueryParams()).search(
+            yield* EffectPeopleView.searchInput(),
+          );
         },
-        [
-          label(
-            { class: example.label, htmlFor: 'search-text' },
-            'Search people',
-          ),
-          input('search-text', {
-            class: example.input,
-            type: 'search',
-            value: EffectPeopleView.searchInput,
-            placeholder: 'Search by name or role...',
-            autocomplete: 'off',
-            *input(event) {
-              yield* EffectPeopleView.searchInput.change(eventValue(event));
-            },
-          }),
-          button(
-            'search-people',
-            { type: 'submit', class: buttonUi.root, 'data-variant': 'primary' },
-            'Search',
-          ),
-        ],
-      ),
-      ifNode('hasHistory', EffectPeopleView.searchHistory.isNotEmpty, () =>
-        div({ class: example.row }, [
-          span({ class: example.hint }, 'Recent searches:'),
-          forNode(
-            EffectPeopleView.searchHistory,
-            { track: (term) => term },
-            (term) => span({ class: example.mono }, term),
-          ),
-        ]),
-      ),
-      p({ class: example.text }, EffectPeopleView.people.statusText),
-      ul(
-        { class: example.list },
-        forNode(
-          EffectPeopleView.people.value,
-          { track: (person) => person.id },
-          (person) =>
-            li(
-              { class: example.item },
-              a(
-                'person',
-                { class: example.itemTitle, href: '/effect-ui/people' },
-                [
-                  span(function* () {
-                    return (yield* person()).name;
-                  }),
-                  ' · ',
-                  span({ class: example.hint }, function* () {
-                    return (yield* person()).role;
-                  }),
-                ],
-              ).pipe(
-                CraftRouterLink(function* () {
-                  return {
-                    to: 'effect-ui/people/:personId',
-                    params: { personId: String((yield* person()).id) },
-                  };
-                }),
-              ),
-            ),
+      },
+      [
+        label(
+          { class: example.label, htmlFor: 'search-text' },
+          'Search people',
         ),
+        input('search-text', {
+          class: example.input,
+          type: 'search',
+          value: EffectPeopleView.searchInput,
+          placeholder: 'Search by name or role...',
+          autocomplete: 'off',
+          *input(event) {
+            yield* EffectPeopleView.searchInput.change(eventValue(event));
+          },
+        }),
+        button(
+          'search-people',
+          { type: 'submit', class: buttonUi.root, 'data-variant': 'primary' },
+          'Search',
+        ),
+      ],
+    ),
+    ifNode('hasHistory', EffectPeopleView.searchHistory.isNotEmpty, () =>
+      div({ class: example.row }, [
+        span({ class: example.hint }, 'Recent searches:'),
+        forNode(
+          EffectPeopleView.searchHistory,
+          { track: (term) => term },
+          (term) => span({ class: example.mono }, term),
+        ),
+      ]),
+    ),
+    p({ class: example.text }, EffectPeopleView.people.statusText),
+    ul(
+      { class: example.list },
+      forNode(
+        EffectPeopleView.people.value,
+        { track: (person) => person.id },
+        (person) =>
+          li(
+            { class: example.item },
+            a(
+              'person',
+              { class: example.itemTitle, href: '/effect-ui/people' },
+              [
+                span(function* () {
+                  return (yield* person()).name;
+                }),
+                ' · ',
+                span({ class: example.hint }, function* () {
+                  return (yield* person()).role;
+                }),
+              ],
+            ).pipe(
+              CraftRouterLink(function* () {
+                return {
+                  to: 'effect-ui/people/:personId',
+                  params: { personId: String((yield* person()).id) },
+                };
+              }),
+            ),
+          ),
       ),
-    ]),
-);
+    ),
+  ]),
+).pipe(withProviders([provideEffectPeopleView()]));
 
 export default EffectPeople;

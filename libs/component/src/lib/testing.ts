@@ -35,6 +35,7 @@ import {
   type CraftTestHost,
 } from './render/test-host';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import { executeCraftComponentFactory } from './factory-runtime';
 import {
   CRAFT_COMPONENT,
@@ -769,11 +770,8 @@ async function setupCraftDirectiveTemplateTestImpl<
     : options.baseTemplate;
   const synthetic = craftComponent(
     `CraftDirectiveTemplate:${definition.name}`,
-    {
-      providers: definition.service,
-    },
     decoratedTemplate as ComponentTemplate,
-  );
+  ).pipe(withProviders(definition.service));
   const { host, mounted, mocks, parent } = componentTemplateMount(
     synthetic,
     options.inputs,

@@ -40,7 +40,7 @@ ternary chain reads fine — just remember it makes the branch invisible to the
 ```typescript
 import { craftComponent, forNode, li, p, ul } from '@craft-ts/component';
 
-export const Tasks = craftComponent('Tasks', {}, function* () {
+export const Tasks = craftComponent('Tasks', function* () {
   // The service exposes its query under its name.
   const { tasksQuery: tasks } = yield* TaskList();
 

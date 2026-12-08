@@ -21,6 +21,7 @@ import {
   renderCraft,
   span,
   type CraftComponent,
+  withProviders,
 } from '../index';
 
 /**
@@ -55,19 +56,17 @@ describe('SSR request isolation', () => {
         );
       },
     );
-    const LoginForm = craftComponent(
-      'SsrIsolationLoginForm',
-      { providers: [provideSsrIsolationLogin()] },
-      function* () {
-        yield* SsrIsolationLogin();
-        return p('Email');
-      },
-    ).pipe(
-      fieldErrorNode.partial(
-        { required: () => p('Required.') },
-        { visibility: 'always' },
-      ) as never,
-    );
+    const LoginForm = craftComponent('SsrIsolationLoginForm', function* () {
+      yield* SsrIsolationLogin();
+      return p('Email');
+    })
+      .pipe(withProviders([provideSsrIsolationLogin()]))
+      .pipe(
+        fieldErrorNode.partial(
+          { required: () => p('Required.') },
+          { visibility: 'always' },
+        ) as never,
+      );
     const config = configFor(LoginForm);
 
     const [first, second] = await Promise.all([
@@ -102,7 +101,7 @@ describe('SSR request isolation', () => {
         });
       },
     );
-    const App = craftComponent('SsrIsolationVisitorApp', {}, function* () {
+    const App = craftComponent('SsrIsolationVisitorApp', function* () {
       const { name } = yield* SsrIsolationVisitor();
       return div([
         span({ class: 'visitor' }, function* () {

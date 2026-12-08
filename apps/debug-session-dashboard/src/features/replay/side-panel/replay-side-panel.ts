@@ -11,7 +11,6 @@ import {
 import { DocIcon, type IconName } from '@craft-ts/ui';
 import { buttonUi } from '@craft-ts/ui/style';
 import {
-  errorCount,
   ReplayState,
   sidePanelOpen,
   sideTab,
@@ -51,56 +50,52 @@ function tabPanel(tab: SideTab, body: CraftNodeChild) {
 }
 
 /** The panel at the side of the stage: one of the four views of the rail. */
-export const ReplaySidePanel = craftComponent(
-  'ReplaySidePanel',
-  {},
-  function* () {
-    const head = div({ class: ui.sideHead }, [
-      heading({ class: ui.sideTitle }, function* () {
-        return yield* (yield* ReplaySidePanelViewModel()).panelTitle();
-      }),
-      button(
-        'closeSidePanel',
-        {
-          type: 'button',
-          class: buttonUi.root,
-          'data-variant': 'link',
-          'aria-label': i18n.t('copy.copy127'),
-          click: function* () {
-            (yield* ReplayState()).imperative.setStates({ sidePanelOpen: false });
-          },
-        },
-        i18n.t('copy.copy128'),
-      ),
-    ]);
-
-    return section(
+export const ReplaySidePanel = craftComponent('ReplaySidePanel', function* () {
+  const head = div({ class: ui.sideHead }, [
+    heading({ class: ui.sideTitle }, function* () {
+      return yield* (yield* ReplaySidePanelViewModel()).panelTitle();
+    }),
+    button(
+      'closeSidePanel',
       {
-        class: ui.side,
-        id: 'replay-side-panel',
-        'data-lab': 'side',
-        'aria-label': 'Panneau du replay',
-        hidden: function* () {
-          return yield* (yield* ReplaySidePanelViewModel()).panelClosed();
+        type: 'button',
+        class: buttonUi.root,
+        'data-variant': 'link',
+        'aria-label': i18n.t('copy.copy127'),
+        click: function* () {
+          (yield* ReplayState()).imperative.setStates({ sidePanelOpen: false });
         },
       },
-      [
-        head,
-        tabPanel('journal', ReplayJournal({})),
-        tabPanel('review', ReplayReview({})),
-        tabPanel('resumes', ReplayResumes({})),
-        tabPanel('details', ReplayDetails({})),
-      ],
-    );
-  },
-);
+      i18n.t('copy.copy128'),
+    ),
+  ]);
+
+  return section(
+    {
+      class: ui.side,
+      id: 'replay-side-panel',
+      'data-lab': 'side',
+      'aria-label': 'Panneau du replay',
+      hidden: function* () {
+        return yield* (yield* ReplaySidePanelViewModel()).panelClosed();
+      },
+    },
+    [
+      head,
+      tabPanel('journal', ReplayJournal({})),
+      tabPanel('review', ReplayReview({})),
+      tabPanel('resumes', ReplayResumes({})),
+      tabPanel('details', ReplayDetails({})),
+    ],
+  );
+});
 
 /**
  * The rail at the edge of the stage: the four views of the panel, each with
  * what it holds. A view with something to look at says so with a tone; a
  * press opens it, the same press closes it.
  */
-export const ReplayRail = craftComponent('ReplayRail', {}, function* () {
+export const ReplayRail = craftComponent('ReplayRail', function* () {
   const railButton = (
     tab: SideTab,
     label: string,
@@ -156,10 +151,10 @@ export const ReplayRail = craftComponent('ReplayRail', {}, function* () {
       'Journal',
       'menu',
       function* () {
-        return errorCount();
+        return yield* (yield* ReplaySidePanelViewModel()).journalCount();
       },
       function* () {
-        return errorCount() > 0;
+        return yield* (yield* ReplaySidePanelViewModel()).journalAlert();
       },
       'Les erreurs de l’enregistrement (requêtes, navigations…), ou tous ses événements.',
     ),

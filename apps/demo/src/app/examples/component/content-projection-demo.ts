@@ -14,8 +14,15 @@ import {
   heading,
   headingSection,
 } from '@craft-ts/component';
-import { craftComponent } from '@craft-ts/component';
-import { craftService, state, craftExpose, on$, source$, craftMethod } from '@craft-ts/core';
+import { craftComponent, withProviders } from '@craft-ts/component';
+import {
+  craftService,
+  state,
+  craftExpose,
+  on$,
+  source$,
+  craftMethod,
+} from '@craft-ts/core';
 
 import { card } from './content-projection-card';
 import { toolbarAction, userBadge } from './content-projection-actions';
@@ -63,10 +70,10 @@ export const { ContentProjectionDemoView, provideContentProjectionDemoView } =
         function* ({ set }) {
           yield* craftMethod('recordSave', () => set('Last action: Save'));
           yield* craftMethod('recordCancel', () => set('Last action: Cancel'));
-          yield* craftMethod('recordDirect', () => set('Last action: Direct action'));
-          yield* on$(confirmed$, () =>
-            set('Last action: Confirm'),
+          yield* craftMethod('recordDirect', () =>
+            set('Last action: Direct action'),
           );
+          yield* on$(confirmed$, () => set('Last action: Confirm'));
         },
       );
       const users = [
@@ -81,9 +88,6 @@ export const { ContentProjectionDemoView, provideContentProjectionDemoView } =
 
 export const contentProjectionDemo = craftComponent(
   'contentProjectionDemo',
-  {
-    providers: [provideContentProjectionDemoView()],
-  },
   () =>
     section({ class: componentUi.page, 'data-componentPage': 'wide' }, [
       heading('Content projection and logical contracts'),
@@ -122,9 +126,9 @@ export const contentProjectionDemo = craftComponent(
         section(
           { class: projectionDemo.case, 'data-testid': 'projection-case' },
           [
-            heading('Logical projection and a keyed collection'),
+            heading('Projection of a keyed collection'),
             p(
-              'ToolbarAction exposes a contract. Toolbar receives an explicit collection, renders it with renderContent(), and reconciles it by key.',
+              'Toolbar receives ordinary component nodes, renders them with renderContent(), and reconciles them by key.',
             ),
             p(
               { class: projectionDemo.status },
@@ -154,12 +158,14 @@ export const contentProjectionDemo = craftComponent(
                     toolbarAction({
                       key: 'save',
                       content: () => 'Save',
-                      trigger: ContentProjectionDemoView.lastActionLabel.recordSave,
+                      trigger:
+                        ContentProjectionDemoView.lastActionLabel.recordSave,
                     }),
                     toolbarAction({
                       key: 'cancel',
                       content: () => 'Cancel',
-                      trigger: ContentProjectionDemoView.lastActionLabel.recordCancel,
+                      trigger:
+                        ContentProjectionDemoView.lastActionLabel.recordCancel,
                     }),
                   ],
                 }),
@@ -192,7 +198,7 @@ export const contentProjectionDemo = craftComponent(
                 div([
                   heading('Dialog with optional content'),
                   p(
-                    'The body is a free ContentSlot, the actions are contractual.',
+                    'The body is a free ContentSlot, and the actions are keyed component nodes.',
                   ),
                 ]),
               ),
@@ -200,7 +206,8 @@ export const contentProjectionDemo = craftComponent(
                 toolbarAction({
                   key: 'close',
                   content: () => 'Close',
-                  trigger: ContentProjectionDemoView.dialogOpen.closeFromToolbar,
+                  trigger:
+                    ContentProjectionDemoView.dialogOpen.closeFromToolbar,
                 }),
                 toolbarAction({
                   key: 'confirm',
@@ -213,4 +220,4 @@ export const contentProjectionDemo = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideContentProjectionDemoView()]));

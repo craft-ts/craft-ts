@@ -72,7 +72,7 @@ const save${type} = mutation('save${type}', {
       : params,
 });
 
-export const ${formName} = craftComponent('${type}Form', {}, function* () {
+export const ${formName} = craftComponent('${type}Form', function* () {
   const ${name} = yield* state(
     '${name}',
     { name: '', email: '' } satisfies ${type}FormValue,
@@ -193,7 +193,7 @@ const save${type} = mutation('save${type}', {
       : params,
 });
 
-export const ${formName} = craftComponent('${type}Form', {}, function* () {
+export const ${formName} = craftComponent('${type}Form', function* () {
   const includeAddress = yield* state('includeAddress', true);
   const ${name} = yield* state(
     '${name}',

@@ -53,15 +53,15 @@ updating the package rewrites its Vite, ESLint or CI configuration.
 
 ## Where things are declared
 
-| you need              | call                                        |
-| --------------------- | ------------------------------------------- |
-| colours               | `definePalette('ui', { group: { token: { light, dark } } })` |
-| viewport breakpoints  | `defineBreakpoints({ md: at.minInlineSize(unit.rem(48)) })` |
-| a state variant       | `defineStateAxis('tone', ['neutral', 'danger'])` |
-| an axis that may only write one kind | `defineAxis(name, values, onlyVarsOfKind(kind.color))` |
-| the size of a box     | `defineContainer({ name, type }, points)`    |
-| typed custom properties | `cssVars('prefix', { ink: kind.color(token) })` |
-| the rules themselves  | `craftStyles('name', { root: [...] }, { axes: [...] })` |
+| you need                             | call                                                         |
+| ------------------------------------ | ------------------------------------------------------------ |
+| colours                              | `definePalette('ui', { group: { token: { light, dark } } })` |
+| viewport breakpoints                 | `defineBreakpoints({ md: at.minInlineSize(unit.rem(48)) })`  |
+| a state variant                      | `defineStateAxis('tone', ['neutral', 'danger'])`             |
+| an axis that may only write one kind | `defineAxis(name, values, onlyVarsOfKind(kind.color))`       |
+| the size of a box                    | `defineContainer({ name, type }, points)`                    |
+| typed custom properties              | `cssVars('prefix', { ink: kind.color(token) })`              |
+| the rules themselves                 | `craftStyles('name', { root: [...] }, { axes: [...] })`      |
 
 `scheme`, `motion`, `forcedColors`, `contrast`, `interaction`, `scrollState`
 and `descendant` ship with the package and need no declaration.
@@ -76,10 +76,11 @@ Two details the types cannot enforce and the browser does:
 ## Context obligations
 
 `requires(scrollPort.block)` on a class travels up the tree until a
-`provides(...)` answers it, and becomes an error only where a component seals
-(`{ seals: [true] }`) or `seal(node)` closes it. Put the provider on the layout
-component that owns the area — an `overflow` on the direct parent creates a
-second scroll port and moves the bug instead of fixing it.
+`provides(...)` answers it. Wrap the layout subtree in `assertContextSatisfied`
+from `@craft-ts/component` to report anything still unanswered there. Include
+its providing element in the subtree and let reusable children propagate their
+requirements. The assertion is type-only and returns the subtree unchanged.
+Do not confuse it with `sealComponent`, which only reduces type complexity.
 
 Level 3 is a **per-route** guarantee. One component in the path handing back a
 loosely typed subtree stops the requirement travelling, and a partial adoption

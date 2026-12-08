@@ -15,7 +15,7 @@ interface ShortcutEvent {
   altKey: boolean;
 }
 
-export const Shortcuts = craftComponent('Shortcuts', {}, function* () {
+export const Shortcuts = craftComponent('Shortcuts', function* () {
   const save = () => console.log('Save triggered');
   const undo = () => console.log('Undo triggered');
 

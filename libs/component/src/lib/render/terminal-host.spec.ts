@@ -16,6 +16,7 @@ import {
 } from '../bootstrap';
 import { mountCraftComponentOnHost } from '../bridge';
 import { craftComponent } from '../component';
+import { withProviders } from '../composition';
 import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
 import { div } from '../hyperscript';
@@ -111,41 +112,38 @@ describe('terminal host', () => {
         });
       },
     );
-    const board = craftComponent(
-      'TerminalTaskBoard',
-      { providers: [provideTerminalTasks()] },
-      () =>
-        box(
-          {
-            border: true,
-            title: 'Tasks',
-            keydown: (event) =>
-              event.key === 'ArrowDown'
-                ? TerminalTasks.selected.down()
-                : event.key === 'ArrowUp'
-                  ? TerminalTasks.selected.up()
-                  : undefined,
-          },
-          [
-            forNode(
-              TerminalTasks.taskLines,
-              { track: (task) => task.label },
-              (task) =>
-                text(
-                  {
-                    inverse: function* () {
-                      return (yield* task()).selected;
-                    },
+    const board = craftComponent('TerminalTaskBoard', () =>
+      box(
+        {
+          border: true,
+          title: 'Tasks',
+          keydown: (event) =>
+            event.key === 'ArrowDown'
+              ? TerminalTasks.selected.down()
+              : event.key === 'ArrowUp'
+                ? TerminalTasks.selected.up()
+                : undefined,
+        },
+        [
+          forNode(
+            TerminalTasks.taskLines,
+            { track: (task) => task.label },
+            (task) =>
+              text(
+                {
+                  inverse: function* () {
+                    return (yield* task()).selected;
                   },
-                  function* () {
-                    return (yield* task()).label;
-                  },
-                ),
-            ),
-            row([text('↑↓: move'), text('^C: quit')]),
-          ],
-        ),
-    );
+                },
+                function* () {
+                  return (yield* task()).label;
+                },
+              ),
+          ),
+          row([text('↑↓: move'), text('^C: quit')]),
+        ],
+      ),
+    ).pipe(withProviders([provideTerminalTasks()]));
     const terminal = fakeTerminal();
     const host = createCraftTerminalHost(terminal);
     const mounted = mountCraftComponentOnHost(
@@ -202,7 +200,7 @@ describe('terminal host', () => {
         resizeListeners.delete(listener),
     };
     const host = createCraftTerminalHost({ output });
-    const status = craftComponent('TerminalStatus', {}, () =>
+    const status = craftComponent('TerminalStatus', () =>
       box({ border: true, fill: true, title: 'Build' }, [
         text({ color: 'green' }, 'passed'),
         text({ color: 'gray', background: 'red' }, 'lint'),
@@ -270,7 +268,7 @@ describe('terminal host', () => {
 
   it('fires a click on the element under the pointer, and it bubbles', async () => {
     const clicks: string[] = [];
-    const menu = craftComponent('TerminalMenu', {}, () =>
+    const menu = craftComponent('TerminalMenu', () =>
       box(
         {
           border: true,
@@ -329,7 +327,7 @@ describe('terminal host', () => {
 
   it('gives the keys to the box a click lands in', async () => {
     const keys: string[] = [];
-    const panes = craftComponent('TerminalPanes', {}, () =>
+    const panes = craftComponent('TerminalPanes', () =>
       row([
         box(
           {
@@ -380,7 +378,7 @@ describe('terminal host', () => {
   it('scrolls the box under the wheel, unless the app takes the wheel', async () => {
     const wheels: number[] = [];
     let takeWheel = false;
-    const log = craftComponent('TerminalLog', {}, () =>
+    const log = craftComponent('TerminalLog', () =>
       box(
         {
           border: true,
@@ -436,7 +434,7 @@ describe('terminal host: what the app writes stays text', () => {
     const host = createCraftTerminalHost({
       output: { ...terminal.output, columns: 30, rows: 1 },
     });
-    const board = craftComponent('UnsafeText', {}, () =>
+    const board = craftComponent('UnsafeText', () =>
       box({ title: 'a\nb\x1b[2J' }, [
         text('one\ntwo\r\nthree'),
         text('\x1b]0;owned\x07bell\u009b31m'),
@@ -465,7 +463,7 @@ describe('terminal host: what the app writes stays text', () => {
   it('draws a box title and an unknown colour as plain text', () => {
     const host = createCraftTextHost();
     const root = host.createRoot('box');
-    const panel = craftComponent('UnsafeTitle', {}, () =>
+    const panel = craftComponent('UnsafeTitle', () =>
       box({ border: true, title: 'x\ty\x1b[31m' }, [
         text({ color: 'nope' as never }, 'body'),
       ]),
@@ -517,7 +515,7 @@ describe('terminal host: input split across reads', () => {
     const terminal = fakeTerminal();
     const host = createCraftTerminalHost(terminal);
     const keys: string[] = [];
-    const panel = craftComponent('EscapePanel', {}, () =>
+    const panel = craftComponent('EscapePanel', () =>
       box({ keydown: (event) => void keys.push(event.key) }, [text('x')]),
     );
     const mounted = mountCraftComponentOnHost(
@@ -551,7 +549,7 @@ describe('terminal host: capabilities', () => {
     async (trigger) => {
       const terminal = fakeTerminal();
       const host = createCraftTerminalHost(terminal);
-      const lazy = craftComponent(`TerminalLazy_${trigger}`, {}, () =>
+      const lazy = craftComponent(`TerminalLazy_${trigger}`, () =>
         box({}, [
           deferNode(async () => 'Loaded', {
             trigger,
@@ -580,7 +578,7 @@ describe('terminal host: capabilities', () => {
     const host = createCraftTerminalHost(terminal);
     const open = signal(true);
     const isOpen = markYieldableValue(() => open(), 'isOpen');
-    const menu = craftComponent('TerminalPortal', {}, () =>
+    const menu = craftComponent('TerminalPortal', () =>
       box({}, [
         text('Page'),
         ifNode(isOpen, () => portalNode('body', text('Menu'))),
@@ -607,7 +605,7 @@ describe('a mount the host refuses', () => {
     const host = createCraftTextHost();
     const root = host.createRoot('box');
     const cleaned = vi.fn();
-    const broken = craftComponent('HalfMounted', {}, () =>
+    const broken = craftComponent('HalfMounted', () =>
       box({}, [text('first'), div('not a text tag')]),
     );
     expect(() =>
@@ -637,7 +635,7 @@ describe('a mount the host refuses', () => {
     const root = host.createRoot('box');
     const kept = host.createElement('text');
     host.appendChild(root, kept);
-    const broken = craftComponent('HalfMountedAgain', {}, () =>
+    const broken = craftComponent('HalfMountedAgain', () =>
       box({}, [text('first'), div('no')]),
     );
     expect(() =>

@@ -15,7 +15,6 @@ import {
   kind,
   onlyVarsOfKind,
   scheme,
-  seal,
   set,
   space,
   unit,
@@ -50,10 +49,7 @@ export const bp = defineBreakpoints({
 
 // #region state-axis
 /** Drives `data-tone` on the element that carries it. */
-export const tone = defineStateAxis('tone', [
-  'neutral',
-  'danger',
-] as const);
+export const tone = defineStateAxis('tone', ['neutral', 'danger'] as const);
 
 /** Drives `data-size`. */
 export const size = defineStateAxis('size', ['sm', 'md', 'lg'] as const);
@@ -73,7 +69,10 @@ export const brand = defineAxis('brand', ['acme', 'globex'] as const, {
 // how wide the box is, so the axis must not travel past it.
 export const card = defineContainer(
   { name: 'card', type: 'inline-size' },
-  { narrow: at.minInlineSize(unit.rem(20)), wide: at.minInlineSize(unit.rem(40)) },
+  {
+    narrow: at.minInlineSize(unit.rem(20)),
+    wide: at.minInlineSize(unit.rem(40)),
+  },
 );
 // #endregion container
 
@@ -128,7 +127,6 @@ describe('guide/style/define.md', () => {
 
   it('re-exports the escape hatch used to hand-write a point', () => {
     expect(typeof axisPoint).toBe('function');
-    expect(typeof seal).toBe('function');
     expect(typeof brand.acme).toBe('object');
   });
 });

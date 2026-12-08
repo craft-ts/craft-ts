@@ -1,6 +1,7 @@
 import {
   a,
   craftComponent,
+  withProviders,
   CraftRouterOutlet,
   div,
   main,
@@ -16,42 +17,34 @@ export const { AppShellView, provideAppShellView } = craftService(
   },
 );
 
-const AppShell = craftComponent(
-  'AppShell',
-  {
-    providers: [provideAppShellView()],
-  },
-  function* () {
-    yield* AppShellView();
-    return div({ class: demoNav.root }, [
-      nav({ class: demoNav.bar }, [
-        a(
-          'navLinkPublicProducts',
-          { class: demoNav.link },
-          'Public products',
-        ).pipe(CraftRouterLink({ to: '' })),
-        a(
-          'navLinkAuthenticatedList',
-          { class: demoNav.link },
-          'Authenticated list',
-        ).pipe(CraftRouterLink({ to: 'authenticated-list' })),
-        a('navLinkSimpleUsers', { class: demoNav.link }, 'Simple users').pipe(
-          CraftRouterLink({ to: 'simple-list' }),
-        ),
-        a(
-          'navLinkPortable',
-          { class: demoNav.link },
-          'Portable middleware',
-        ).pipe(CraftRouterLink({ to: 'portable' })),
-        a(
-          'navLinkEffectMiddleware',
-          { class: demoNav.link },
-          'Effect middleware',
-        ).pipe(CraftRouterLink({ to: 'effect-middleware' })),
-      ]),
-      main(CraftRouterOutlet()),
-    ]);
-  },
-);
+const AppShell = craftComponent('AppShell', function* () {
+  yield* AppShellView();
+  return div({ class: demoNav.root }, [
+    nav({ class: demoNav.bar }, [
+      a(
+        'navLinkPublicProducts',
+        { class: demoNav.link },
+        'Public products',
+      ).pipe(CraftRouterLink({ to: '' })),
+      a(
+        'navLinkAuthenticatedList',
+        { class: demoNav.link },
+        'Authenticated list',
+      ).pipe(CraftRouterLink({ to: 'authenticated-list' })),
+      a('navLinkSimpleUsers', { class: demoNav.link }, 'Simple users').pipe(
+        CraftRouterLink({ to: 'simple-list' }),
+      ),
+      a('navLinkPortable', { class: demoNav.link }, 'Portable middleware').pipe(
+        CraftRouterLink({ to: 'portable' }),
+      ),
+      a(
+        'navLinkEffectMiddleware',
+        { class: demoNav.link },
+        'Effect middleware',
+      ).pipe(CraftRouterLink({ to: 'effect-middleware' })),
+    ]),
+    main(CraftRouterOutlet()),
+  ]);
+}).pipe(withProviders([provideAppShellView()]));
 
 export { AppShell };

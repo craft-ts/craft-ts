@@ -28,15 +28,15 @@ import { Button, derive, fixed, pluck } from './ui.js';
 
 type FieldInputs = { readonly field: Input<FieldDef> };
 
-const Label = craftComponent('Label', {}, (inputs: FieldInputs) =>
+const Label = craftComponent('Label', (inputs: FieldInputs) =>
   label({ class: 'form-field__label' }, derive(inputs.field, fieldLabel)),
 );
 
-const HelpText = craftComponent('HelpText', {}, (inputs: FieldInputs) =>
+const HelpText = craftComponent('HelpText', (inputs: FieldInputs) =>
   p({ class: 'help' }, pluck(inputs.field, 'help')),
 );
 
-const FieldError = craftComponent('FieldError', {}, () =>
+const FieldError = craftComponent('FieldError', () =>
   p({ class: 'field-error' }, 'This field is required.'),
 );
 
@@ -47,7 +47,7 @@ const checked = function* (field: Input<FieldDef>) {
   return (yield* Page.form())[(yield* field()).id] === true;
 };
 
-const FormControl = craftComponent('FormControl', {}, (inputs: FieldInputs) =>
+const FormControl = craftComponent('FormControl', (inputs: FieldInputs) =>
   matchNode.exhaustive(inputs.field, 'kind', {
     text: () =>
       input('fieldText', {
@@ -120,7 +120,7 @@ const FormControl = craftComponent('FormControl', {}, (inputs: FieldInputs) =>
   }),
 );
 
-const FormField = craftComponent('FormField', {}, (inputs: FieldInputs) =>
+const FormField = craftComponent('FormField', (inputs: FieldInputs) =>
   div(
     {
       class: function* () {
@@ -155,7 +155,6 @@ type Group = {
 
 const FormGroup = craftComponent(
   'FormGroup',
-  {},
   (inputs: { readonly group: Input<Group> }) =>
     fieldset({ class: 'form-group' }, [
       legend({ class: 'form-group__title' }, pluck(inputs.group, 'title')),
@@ -167,7 +166,7 @@ const FormGroup = craftComponent(
     ]),
 );
 
-export const FormSection = craftComponent('FormSection', {}, () =>
+export const FormSection = craftComponent('FormSection', () =>
   form({ class: 'form-section' }, [
     h3({ class: 'form-section__title' }, 'Account details'),
     forNode(FORM_GROUPS, { track: (group) => group.id }, (group) =>

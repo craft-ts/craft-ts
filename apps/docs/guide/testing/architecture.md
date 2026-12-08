@@ -265,13 +265,13 @@ components, primitives and HTTP endpoints.
 Not every application produces every kind of node. The built-in vocabulary is
 grouped below by the questions it helps answer:
 
-| Family | Node kinds | What they represent |
-| --- | --- | --- |
-| Application structure | `route`, `route-hook`, `route-check`, `app-config`, `component`, `service` | Navigation, route-level checks, application configuration, UI entry points and injectable units. |
-| Reactive structure | `primitive`, `property`, `source`, `template-element` | A `state`, `query`, `mutation`, `craftComputed`, `craftEffect`, `craftMethod`, `queryParams`, or an exposed member/source/template element. A primitive's `details.name` keeps its concrete primitive name. |
-| Boundaries and identities | `http-endpoint`, `unique` | A verb + URL boundary and a canonical `craftUnique` identity, such as a persisted query key. |
-| Server functions | `server-function-family`, `server-function-contract`, `server-function-client`, `server-function-server`, `server-function-misnamed`, `server-function-middleware`, `server-function-middleware-misnamed`, `client-function-middleware`, `client-function-middleware-misnamed` | The client/server contract, implementation, middleware and naming checks around server functions. |
-| Protocol and extensions | `handshake`, plus adapter/contributed kinds such as `effect-service`, `effect-operation`, `effect-layer`, `data-classification`, and `external-output` | Protocol facts or backend concepts. Effect and data-flow extensions are still queried through the same graph API. |
+| Family                    | Node kinds                                                                                                                                                                                                                                                                     | What they represent                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application structure     | `route`, `route-hook`, `route-check`, `app-config`, `component`, `service`                                                                                                                                                                                                     | Navigation, route-level checks, application configuration, UI entry points and injectable units.                                                                                                            |
+| Reactive structure        | `primitive`, `property`, `source`, `template-element`                                                                                                                                                                                                                          | A `state`, `query`, `mutation`, `craftComputed`, `craftEffect`, `craftMethod`, `queryParams`, or an exposed member/source/template element. A primitive's `details.name` keeps its concrete primitive name. |
+| Boundaries and identities | `http-endpoint`, `unique`                                                                                                                                                                                                                                                      | A verb + URL boundary and a canonical `craftUnique` identity, such as a persisted query key.                                                                                                                |
+| Server functions          | `server-function-family`, `server-function-contract`, `server-function-client`, `server-function-server`, `server-function-misnamed`, `server-function-middleware`, `server-function-middleware-misnamed`, `client-function-middleware`, `client-function-middleware-misnamed` | The client/server contract, implementation, middleware and naming checks around server functions.                                                                                                           |
+| Protocol and extensions   | `handshake`, plus adapter/contributed kinds such as `effect-service`, `effect-operation`, `effect-layer`, `data-classification`, and `external-output`                                                                                                                         | Protocol facts or backend concepts. Effect and data-flow extensions are still queried through the same graph API.                                                                                           |
 
 For example, a page can be represented as these facts: a `route` **loads** a
 `component`; the component **contains** a `query`; a `service` **calls** the
@@ -288,13 +288,13 @@ or reconstructing the dependency tree itself.
 The built-in edge kinds describe different types of fact; they should not all
 be treated as interchangeable dependency arrows:
 
-| Edge kinds | Meaning | Typical architecture question |
-| --- | --- | --- |
-| `loads`, `renders`, `contains`, `provides` | Structural ownership or composition | Which component does a route load? Which service is provided by a route or component? |
-| `depends-on`, `calls` | A unit reaches another unit or invokes a boundary/method | Can this feature depend on that feature? Who calls HTTP or a mutation? |
-| `reads`, `writes`, `subscribes`, `triggers` | Data-flow and reactive behaviour | Is a computed pure? Does a mutation refresh a query? |
-| `checks`, `uses-property` | Proof and member-level usage | Is a route DI proof armed? Which service member is actually selected? |
-| Extension relations | Backend-specific facts, for example `requires-service`, `provided-by-layer`, `composes-layer`, `exposes-data`, `flows-data` | Is an Effect service supplied by a Layer? Can a classified value reach an external output? |
+| Edge kinds                                  | Meaning                                                                                                                     | Typical architecture question                                                              |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `loads`, `renders`, `contains`, `provides`  | Structural ownership or composition                                                                                         | Which component does a route load? Which service is provided by a route or component?      |
+| `depends-on`, `calls`                       | A unit reaches another unit or invokes a boundary/method                                                                    | Can this feature depend on that feature? Who calls HTTP or a mutation?                     |
+| `reads`, `writes`, `subscribes`, `triggers` | Data-flow and reactive behaviour                                                                                            | Is a computed pure? Does a mutation refresh a query?                                       |
+| `checks`, `uses-property`                   | Proof and member-level usage                                                                                                | Is a route DI proof armed? Which service member is actually selected?                      |
+| Extension relations                         | Backend-specific facts, for example `requires-service`, `provided-by-layer`, `composes-layer`, `exposes-data`, `flows-data` | Is an Effect service supplied by a Layer? Can a classified value reach an external output? |
 
 The direction matters: `from --kind--> to` is the fact asserted by the
 analyzer. A `depends-on` edge is therefore different from a `provides` edge,
@@ -328,13 +328,13 @@ tests](/guide/testing/components) and e2e tests.
 Start at the smallest graph level that expresses the invariant, then widen only
 when the invariant is genuinely architectural:
 
-| Granularity | Example assertion | Best for |
-| --- | --- | --- |
-| Node property | every `unique` is static; every interactive element has a name | Presence, identity and declaration rules |
-| Direct edge | a `mutation` has a `triggers` edge to a query | Required relationships and ownership |
-| Neighbourhood | a service calling HTTP is a `browserBoundary` | Local boundary policies |
+| Granularity      | Example assertion                                                     | Best for                                   |
+| ---------------- | --------------------------------------------------------------------- | ------------------------------------------ |
+| Node property    | every `unique` is static; every interactive element has a name        | Presence, identity and declaration rules   |
+| Direct edge      | a `mutation` has a `triggers` edge to a query                         | Required relationships and ownership       |
+| Neighbourhood    | a service calling HTTP is a `browserBoundary`                         | Local boundary policies                    |
 | Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle | Feature isolation, reachability and cycles |
-| Whole graph | every endpoint is unique; every route has its DI proof | Global invariants and completeness |
+| Whole graph      | every endpoint is unique; every route has its DI proof                | Global invariants and completeness         |
 
 The public API mirrors those levels: use `graph.nodes(kind)` and
 `graph.edges(kind)` for typed collections, `node.incoming()` / `node.outgoing()`
@@ -575,7 +575,7 @@ rules that express your application's boundaries.
 | Helper                                                                                             | Fails when                                                                                                                                                                                                                                             |
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                                                                                                 |
-| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | a Craft service or primitive shares its runtime name with another service or primitive in the project                                                                                                                                                 |
+| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | a Craft service or primitive shares its runtime name with another service or primitive in the project                                                                                                                                                  |
 | [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                                                                                               |
 | `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                                                                                             |
 | [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                                                                                             |
@@ -583,11 +583,11 @@ rules that express your application's boundaries.
 | [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                                                                                                         |
 | [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                                                                                              |
 | [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                                                                                                 |
-| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service                                                                                 |
+| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service                                                                           |
 | [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                                                                                                        |
 | [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a routed component, pending UI or error screen has no armed `CanRun` mapper, a collection is missing `assertExhaustiveRouteExceptions`, or `app.config.ts` registers a global / route-load error screen without its `RouteExceptionComponentCheckedDI` |
 | [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                                                                                                    |
-| `assertLazyRouteTargetsStayLazy`                                                                    | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                  |
+| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                   |
 | [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                                                                                             |
 | [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                                                                                                      |
 | [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | `insertStoragePersister` is used without wrapping the identity in `craftUnique`                                                                                                                                                                        |
@@ -595,11 +595,11 @@ rules that express your application's boundaries.
 | [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                                                                                           |
 | [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                                                                                                       |
 | [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                                                                                          |
-| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                                                                                                                                                            |
+| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                                                                                              |
 | [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                                                                                                |
 | [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | an Effect-aware primitive does not declare an allowed dependency boundary                                                                                                                                                                              |
 | [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                                                                                                      |
-| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership) | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                                                                                      |
+| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                                                                                           |
 
 ### `noExclusiveLink`
 
@@ -768,12 +768,12 @@ The aggregate includes four **style rules**. They make `@craft-ts/style` the
 only way to style a component, and they need the style dump merged into the
 graph (step 4):
 
-| rule                           | fails when                                                                                                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `style-only-design-system`     | an element's class does not reach a sheet of a `*.style.ts` (a string, a computed class, a sheet declared elsewhere), or a component imports a `.css` |
-| `style-obligations-discharged` | a sheet `requires(...)` an obligation nothing `provides(...)`                                                                                                                   |
+| rule                           | fails when                                                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `style-only-design-system`     | an element's class does not reach a sheet of a `*.style.ts` (a string, a computed class, a sheet declared elsewhere), or a component imports a `.css`                                                       |
+| `style-obligations-discharged` | a sheet `requires(...)` an obligation nothing `provides(...)`                                                                                                                                               |
 | `no-dangling-css-vars`         | a variable is read and never declared, or declared and never read (a read from `craftGlobalStyles` counts); a host page's variable is read through its [style contract](/guide/style/tokens#host-variables) |
-| `no-global-stylesheet`         | an entry file imports a `.css`, or `index.html` links a stylesheet — the only one is `virtual:craft-style.css`                                                                |
+| `no-global-stylesheet`         | an entry file imports a `.css`, or `index.html` links a stylesheet — the only one is `virtual:craft-style.css`                                                                                              |
 
 A component of pure composition, with no class at all, is not at fault. A class
 passed through an input typed `CraftClass` is accepted.
@@ -984,7 +984,6 @@ export const { UserService } = craftService(
 
 export const UserPage = craftComponent(
   'UserPage',
-  {},
   function* () {
     const { userId } = yield* UserService();
     return div(function* () {
@@ -1033,7 +1032,6 @@ import { UserService } from './user.service';
 
 export const UserPage = craftComponent(
   'UserPage',
-  {},
   function* () {
     const { userId } = yield* UserService();
     return div(function* () {

@@ -11,10 +11,7 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
-import {
-  CraftActivatedRoute,
-  CraftRouter,
-} from '@craft-ts/core';
+import { CraftActivatedRoute, CraftRouter } from '@craft-ts/core';
 import { DocCallout } from '@craft-ts/ui';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import {
@@ -44,7 +41,11 @@ import {
 
 let requestedRecipeId: string | undefined;
 
-function* recipeDetail(): Generator<unknown, ResumeRecipeDetail | undefined, unknown> {
+function* recipeDetail(): Generator<
+  unknown,
+  ResumeRecipeDetail | undefined,
+  unknown
+> {
   const route = yield* CraftActivatedRoute();
   const archive = yield* SessionArchive();
   const id = route.snapshot.params['recipeId'];
@@ -66,7 +67,11 @@ function* recipeLoadMessage(): Generator<unknown, string, unknown> {
       : i18n.t('copy.copy032');
 }
 
-function* recipeRecordedSessions(): Generator<unknown, SessionSummary[], unknown> {
+function* recipeRecordedSessions(): Generator<
+  unknown,
+  SessionSummary[],
+  unknown
+> {
   const route = yield* CraftActivatedRoute();
   const sessions = yield* (yield* SessionArchive()).sessions.savedSessions();
   const recipeId = route.snapshot.params['recipeId'];
@@ -77,22 +82,36 @@ function* recipeRecordedSessions(): Generator<unknown, SessionSummary[], unknown
   );
 }
 
-function* recipeSource(): Generator<unknown, SessionSummary | undefined, unknown> {
+function* recipeSource(): Generator<
+  unknown,
+  SessionSummary | undefined,
+  unknown
+> {
   const recipe = yield* recipeDetail();
   const sessions = yield* (yield* SessionArchive()).sessions.savedSessions();
   return sessions.find((session) => session.id === recipe?.sessionId);
 }
 
-function* recipeSteps(): Generator<unknown, { index: number; text: string }[], unknown> {
+function* recipeSteps(): Generator<
+  unknown,
+  { index: number; text: string }[],
+  unknown
+> {
   const recipe = yield* recipeDetail();
-  return recipe?.steps.map((step, index) => ({
-    index,
-    // eslint-disable-next-line craft-ts/require-i18n-text -- recipeStepText translates every step kind internally
-    text: recipeStepText(step),
-  })) ?? [];
+  return (
+    recipe?.steps.map((step, index) => ({
+      index,
+      // eslint-disable-next-line craft-ts/require-i18n-text -- recipeStepText translates every step kind internally
+      text: recipeStepText(step),
+    })) ?? []
+  );
 }
 
-function* recipeRuns(): Generator<unknown, readonly ResumeRecipeRunSummary[], unknown> {
+function* recipeRuns(): Generator<
+  unknown,
+  readonly ResumeRecipeRunSummary[],
+  unknown
+> {
   return (yield* recipeDetail())?.runs ?? [];
 }
 
@@ -135,7 +154,6 @@ function recipeOrigin(
 /** One recipe: what it is for, what it does, how its runs went, and where it comes from. */
 export const RecipeDetailPage = craftComponent(
   'RecipeDetailPage',
-  {},
   function* () {
     const launch = button(
       'launchRecipe',
@@ -399,10 +417,7 @@ export const RecipeDetailPage = craftComponent(
         }),
         ul(
           { class: ui.events, 'data-lab': 'recipe-runs' },
-          forNode(
-            recipeRuns,
-            { track: (run) => run.id },
-            (run) =>
+          forNode(recipeRuns, { track: (run) => run.id }, (run) =>
             li(
               {
                 class: ui.event,
@@ -441,40 +456,43 @@ export const RecipeDetailPage = craftComponent(
         }),
         ul(
           { class: ui.events },
-          forNode(recipeRecordedSessions, { track: (item) => item.id }, (item) =>
-            li(
-              { class: ui.linkItem },
-              button(
-                'openRecipeSession',
-                {
-                  type: 'button',
-                  class: ui.listLink,
-                  'data-lab': 'recipe-session',
-                  click: function* () {
-                    const itemItem = yield* item();
-                    yield* CraftRouter.navigate({
-                      to: 'sessions/:sessionId',
-                      params: { sessionId: itemItem.id },
-                    });
+          forNode(
+            recipeRecordedSessions,
+            { track: (item) => item.id },
+            (item) =>
+              li(
+                { class: ui.linkItem },
+                button(
+                  'openRecipeSession',
+                  {
+                    type: 'button',
+                    class: ui.listLink,
+                    'data-lab': 'recipe-session',
+                    click: function* () {
+                      const itemItem = yield* item();
+                      yield* CraftRouter.navigate({
+                        to: 'sessions/:sessionId',
+                        params: { sessionId: itemItem.id },
+                      });
+                    },
                   },
-                },
-                [
-                  span({ class: ui.listLinkTitle }, function* () {
-                    const itemItem = yield* item();
-                    return sessionDate.format(new Date(itemItem.createdAt));
-                  }),
-                  span({ class: ui.eventMeta }, function* () {
-                    const saved = yield* item();
-                    return [
-                      plural(saved.eventCount, 'événement'),
-                      ...(saved.status === 'interrupted'
-                        ? [i18n.t('resumeInterrupted')]
-                        : []),
-                    ].join(' · ');
-                  }),
-                ],
+                  [
+                    span({ class: ui.listLinkTitle }, function* () {
+                      const itemItem = yield* item();
+                      return sessionDate.format(new Date(itemItem.createdAt));
+                    }),
+                    span({ class: ui.eventMeta }, function* () {
+                      const saved = yield* item();
+                      return [
+                        plural(saved.eventCount, 'événement'),
+                        ...(saved.status === 'interrupted'
+                          ? [i18n.t('resumeInterrupted')]
+                          : []),
+                      ].join(' · ');
+                    }),
+                  ],
+                ),
               ),
-            ),
           ),
         ),
       ],

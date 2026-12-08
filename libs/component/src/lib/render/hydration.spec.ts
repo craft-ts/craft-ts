@@ -190,7 +190,7 @@ describe('hydration cursor', () => {
 });
 
 describe('hydrating a server DOM that does not match', () => {
-  const app = craftComponent('HydrationMismatchApp', {}, function* () {
+  const app = craftComponent('HydrationMismatchApp', function* () {
     return div([
       p({ class: 'title' }, 'server value'),
       span({ class: 'sibling' }, 'kept'),
@@ -243,7 +243,7 @@ describe('hydrating a server DOM that does not match', () => {
   });
 
   it('recreates a missing element at its own position among its siblings', async () => {
-    const ordered = craftComponent('HydrationOrderApp', {}, function* () {
+    const ordered = craftComponent('HydrationOrderApp', function* () {
       return div([
         span({ class: 'a' }, 'a'),
         p({ class: 'b' }, 'b'),
@@ -274,7 +274,7 @@ describe('hydrating a server DOM that does not match', () => {
 
   it('recreates the missing first node of a range after its start anchor', async () => {
     const show = markYieldableValue(craftSignal(true), 'show');
-    const ranged = craftComponent('HydrationRangeApp', {}, function* () {
+    const ranged = craftComponent('HydrationRangeApp', function* () {
       return div([
         ifNode(
           show,

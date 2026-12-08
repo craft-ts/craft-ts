@@ -3,8 +3,8 @@
  *
  * `BackToTop` requires a scroll port and a scroll-state container. It renders
  * fine on its own — an unmet requirement is not an error while an ancestor can
- * still answer it. `ScrollDemo` **seals**, so from there up nobody will, and
- * the requirement has to be met or the build stops.
+ * still answer it. `ScrollDemo` uses `assertContextSatisfied` on its layout,
+ * so the requirement has to be met there or the build stops.
  *
  * Try it: delete `provides(scrollPort.block)` from `shell.main` in
  * `scroll.style.ts` and run the typecheck. It fails before the app ever starts,
@@ -29,6 +29,7 @@
  * context demand, and the browser observes the state change it controls.
  */
 import {
+  assertContextSatisfied,
   button,
   craftComponent,
   div,
@@ -42,7 +43,7 @@ import { dsTheme } from './foundation.style.ts';
 import { backToTop, shell } from './scroll.style.ts';
 
 /** Asks for a scroll port. Cannot provide one. Does not pretend to. */
-export const BackToTop = craftComponent('BackToTop', {}, () =>
+export const BackToTop = craftComponent('BackToTop', () =>
   div({ class: backToTop.anchor }, [
     button(
       'backToTop',
@@ -80,24 +81,15 @@ const filler = (count: number) =>
     ),
   );
 
-/**
- * The layout that owns the region, and seals.
- *
- * `seals` is what turns a travelling requirement into an error. Without it the
- * demand would keep going up and out of the application, unanswered and unsaid.
- */
-export const ScrollDemo = craftComponent(
-  'ScrollDemo',
-  {
-    seals: [true],
-  },
-  () =>
+/** The layout owns the scroll port and checks that its subtree is complete. */
+export const ScrollDemo = craftComponent('ScrollDemo', () =>
+  assertContextSatisfied(
     div({ class: dsTheme.root }, [
       section({ class: stack.column }, [
         heading('A demand that travels, and where it stops'),
         p(
           { class: card.body },
-          'The button below asks its ancestors for a scroll port. This component provides one and seals; remove the provider and the build fails.',
+          'The button below asks its ancestors for a scroll port. This layout provides one and asserts the context is complete; remove the provider and the build fails.',
         ),
         div({ class: card.root, 'data-scroll-port': 'true' }, [
           div({ class: shell.main }, [
@@ -112,6 +104,7 @@ export const ScrollDemo = craftComponent(
         ),
       ]),
     ]),
+  ),
 );
 
 export default ScrollDemo;

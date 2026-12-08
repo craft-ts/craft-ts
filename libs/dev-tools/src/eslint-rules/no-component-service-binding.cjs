@@ -87,8 +87,7 @@ function componentFactoryFor(node, sourceCode, isCraftComponent) {
     .reverse()
     .find(
       (ancestor) =>
-        isCraftComponent(ancestor) &&
-        ancestor.arguments[2] === nearestFunction,
+        isCraftComponent(ancestor) && ancestor.arguments[1] === nearestFunction,
     );
   return componentCall ? nearestFunction : undefined;
 }
@@ -106,7 +105,8 @@ function bindingNames(pattern) {
   if (pattern.type === 'Identifier') return [pattern.name];
   if (pattern.type === 'RestElement') return bindingNames(pattern.argument);
   if (pattern.type === 'AssignmentPattern') return bindingNames(pattern.left);
-  if (pattern.type === 'ArrayPattern') return pattern.elements.flatMap(bindingNames);
+  if (pattern.type === 'ArrayPattern')
+    return pattern.elements.flatMap(bindingNames);
   if (pattern.type === 'ObjectPattern') {
     return pattern.properties.flatMap((property) =>
       property.type === 'RestElement'
@@ -171,7 +171,9 @@ function referencesServiceBinding(node, bindings, sourceCode) {
   return keys.some((key) => {
     const child = node[key];
     return Array.isArray(child)
-      ? child.some((item) => referencesServiceBinding(item, bindings, sourceCode))
+      ? child.some((item) =>
+          referencesServiceBinding(item, bindings, sourceCode),
+        )
       : referencesServiceBinding(child, bindings, sourceCode);
   });
 }

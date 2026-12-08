@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { craftService, overrideService, state, craftExpose, craftMethod } from '@craft-ts/core';
+import {
+  craftService,
+  overrideService,
+  state,
+  craftExpose,
+  craftMethod,
+} from '@craft-ts/core';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import { craftDirective } from './directive';
 import { button, div, p, section } from './hyperscript';
 import { renderCraftComponent } from './testing';
@@ -17,17 +24,13 @@ const { ServiceDrivenCounter, provideServiceDrivenCounter } = craftService(
   },
 );
 
-const Counted = craftComponent(
-  'Counted',
-  { providers: [provideServiceDrivenCounter()] },
-  function* () {
-    const counter = yield* ServiceDrivenCounter();
-    return section([
-      p({ 'data-testid': 'value' }, counter.count),
-      button('increment', { type: 'button', click: counter.increment }, '+'),
-    ]);
-  },
-);
+const Counted = craftComponent('Counted', function* () {
+  const counter = yield* ServiceDrivenCounter();
+  return section([
+    p({ 'data-testid': 'value' }, counter.count),
+    button('increment', { type: 'button', click: counter.increment }, '+'),
+  ]);
+}).pipe(withProviders([provideServiceDrivenCounter()]));
 
 function valueOf(rendered: { element: HTMLElement }): string | undefined {
   return (
@@ -55,7 +58,6 @@ describe('a component driven by its own service', () => {
   it('reads the component inputs from the template parameter', async () => {
     const Greeting = craftComponent(
       'Greeting',
-      {},
       function* (inputs: { readonly name: Input<string> }) {
         return div({ 'data-testid': 'greeting' }, [
           'Hello ',

@@ -33,7 +33,7 @@ describe('GraphStore', () => {
       join(root, 'src', 'panel.ts'),
       `declare function craftComponent(...args: unknown[]): unknown;
 declare function state(...args: unknown[]): unknown;
-export const Panel = craftComponent('Panel', {}, function* () {
+export const Panel = craftComponent('Panel', function* () {
   const open = yield* state('open', false);
   return { open };
 });

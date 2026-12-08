@@ -38,7 +38,6 @@ function seekFinding(finding: SessionTraceFinding): void {
 /** Read-only report view for a failed Playwright run and its green history. */
 export const E2eComparisonPage = craftComponent(
   'E2eComparisonPage',
-  {},
   function* () {
     return div(
       {

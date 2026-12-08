@@ -20,12 +20,11 @@ import { noteSheet, styledCard } from './styledcard.style';
 
 const StyledCard = craftComponent(
   'StyledCard',
-  {},
   (props: { readonly body: ContentSlot }) =>
     div({ class: styledCard.body }, renderContent('body', props.body)),
 );
 
-const Page = craftComponent('Page', {}, () =>
+const Page = craftComponent('Page', () =>
   StyledCard({
     body: content(() => p({ class: noteSheet.root }, 'Styled by its caller')),
   }),

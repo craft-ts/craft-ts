@@ -35,7 +35,6 @@ export const { SendContextCounterView, provideSendContextCounterView } =
 
 export const SendContextCounterComponent = craftComponent(
   'SendContextCounterComponent',
-  {},
   (_inputs: { readonly initialValue: Input<number> }) =>
     div({ class: sendContext.card }, [
       heading('Counter'),

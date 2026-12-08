@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   p,
@@ -128,9 +129,6 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
 
 const EffectSyncMembersComponent = craftComponent(
   'EffectSyncMembersComponent',
-  {
-    providers: [provideEffectSyncMembersView()],
-  },
   function* () {
     return div({ class: example.card, 'data-exampleTint': 'teal' }, [
       heading(
@@ -262,6 +260,6 @@ const EffectSyncMembersComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectSyncMembersView()]));
 
 export default EffectSyncMembersComponent;

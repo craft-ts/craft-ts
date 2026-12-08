@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
-import { craftService, craftSignal as signal, craftExpose, type CraftServiceInput } from '@craft-ts/core';
+import {
+  craftService,
+  craftSignal as signal,
+  craftExpose,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   assertDefinedInput,
   catchNode,
   catchInput,
   craftComponent,
+  withProviders,
   CraftUnhandledExceptionError,
   section,
   span,
@@ -34,7 +40,9 @@ describe('assertDefinedInput', () => {
     } = craftService(
       { name: 'assertDefinedInputTypeChildView', providedIn: 'toProvide' },
       function* (inputs: {
-        readonly $provided: { readonly sourceValue: CraftServiceInput<'ready'> };
+        readonly $provided: {
+          readonly sourceValue: CraftServiceInput<'ready'>;
+        };
       }) {
         const { sourceValue } = inputs.$provided;
         yield* craftExpose('sourceValue', sourceValue);
@@ -44,7 +52,6 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>('ready');
     const child = craftComponent(
       'assertDefinedInputTypeChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready'> }) {
         const { sourceValue } = yield* AssertDefinedInputTypeChildView();
         return span(function* () {
@@ -95,7 +102,9 @@ describe('assertDefinedInput', () => {
     } = craftService(
       { name: 'assertDefinedInputRuntimeChildView', providedIn: 'toProvide' },
       function* (inputs: {
-        readonly $provided: { readonly sourceValue: CraftServiceInput<'ready'> };
+        readonly $provided: {
+          readonly sourceValue: CraftServiceInput<'ready'>;
+        };
       }) {
         const { sourceValue } = inputs.$provided;
         yield* craftExpose('sourceValue', sourceValue);
@@ -105,10 +114,8 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>(undefined);
     const child = craftComponent(
       'assertDefinedInputRuntimeChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready'> }) {
-        const { sourceValue } =
-          yield* AssertDefinedInputRuntimeChildView();
+        const { sourceValue } = yield* AssertDefinedInputRuntimeChildView();
         return span(function* () {
           return yield* sourceValue();
         });
@@ -128,32 +135,26 @@ describe('assertDefinedInput', () => {
       },
     );
 
-    const root = craftComponent(
-      'assertDefinedInputRuntimeRoot',
-      { providers: [provideAssertDefinedInputRuntimeRootView()] },
-      function* () {
-        yield* AssertDefinedInputRuntimeRootView();
-        return section([
-          child({
-            sourceValue: assertDefinedInput(function* () {
-              return value();
-            }),
-          }).pipe(
-            catchNode.exhaustive({
-              CraftUndefinedPropertyException: {
-                render: (exception) => {
-                  expect(exception._tag).toBe(
-                    'CraftUndefinedPropertyException',
-                  );
-                  return span('fallback');
-                },
-                showSource: true,
+    const root = craftComponent('assertDefinedInputRuntimeRoot', function* () {
+      yield* AssertDefinedInputRuntimeRootView();
+      return section([
+        child({
+          sourceValue: assertDefinedInput(function* () {
+            return value();
+          }),
+        }).pipe(
+          catchNode.exhaustive({
+            CraftUndefinedPropertyException: {
+              render: (exception) => {
+                expect(exception._tag).toBe('CraftUndefinedPropertyException');
+                return span('fallback');
               },
-            }),
-          ),
-        ]);
-      },
-    );
+              showSource: true,
+            },
+          }),
+        ),
+      ]);
+    }).pipe(withProviders([provideAssertDefinedInputRuntimeRootView()]));
 
     const {
       nativeElement: element,
@@ -195,10 +196,8 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>(undefined);
     const child = craftComponent(
       'assertDefinedInputValueCatchChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready' | 'idle'> }) {
-        const { sourceValue } =
-          yield* AssertDefinedInputValueCatchChildView();
+        const { sourceValue } = yield* AssertDefinedInputValueCatchChildView();
         return span(function* () {
           return yield* sourceValue();
         });
@@ -227,12 +226,11 @@ describe('assertDefinedInput', () => {
 
     const root = craftComponent(
       'assertDefinedInputValueCatchRoot',
-      { providers: [provideAssertDefinedInputValueCatchRootView()] },
       function* () {
         yield* AssertDefinedInputValueCatchRootView();
         return section([child({ sourceValue: status })]);
       },
-    );
+    ).pipe(withProviders([provideAssertDefinedInputValueCatchRootView()]));
 
     const {
       nativeElement: element,
@@ -262,7 +260,9 @@ describe('assertDefinedInput', () => {
     } = craftService(
       { name: 'assertDefinedInputUnhandledChildView', providedIn: 'toProvide' },
       function* (inputs: {
-        readonly $provided: { readonly sourceValue: CraftServiceInput<'ready'> };
+        readonly $provided: {
+          readonly sourceValue: CraftServiceInput<'ready'>;
+        };
       }) {
         const { sourceValue } = inputs.$provided;
         yield* craftExpose('sourceValue', sourceValue);
@@ -272,10 +272,8 @@ describe('assertDefinedInput', () => {
     const value = signal<'ready' | undefined>(undefined);
     const child = craftComponent(
       'assertDefinedInputUnhandledChild',
-      {},
       function* (inputs: { readonly sourceValue: Input<'ready'> }) {
-        const { sourceValue } =
-          yield* AssertDefinedInputUnhandledChildView();
+        const { sourceValue } = yield* AssertDefinedInputUnhandledChildView();
         return span(function* () {
           return yield* sourceValue();
         });
@@ -297,7 +295,6 @@ describe('assertDefinedInput', () => {
 
     const root = craftComponent(
       'assertDefinedInputUnhandledRoot',
-      { providers: [provideAssertDefinedInputUnhandledRootView()] },
       function* () {
         yield* AssertDefinedInputUnhandledRootView();
 
@@ -308,7 +305,7 @@ describe('assertDefinedInput', () => {
         });
         return section(unhandled as unknown as CraftNodeChildren);
       },
-    );
+    ).pipe(withProviders([provideAssertDefinedInputUnhandledRootView()]));
 
     await expect(renderCraftComponent(root)).rejects.toThrow(
       CraftUnhandledExceptionError,

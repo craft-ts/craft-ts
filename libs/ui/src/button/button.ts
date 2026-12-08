@@ -32,7 +32,7 @@ export interface ButtonInput {
  * the native `disabled`. The sheet answers each one; nothing here builds a
  * class name.
  */
-export const DocButton = craftComponent('DocButton', {}, (input: ButtonInput) =>
+export const DocButton = craftComponent('DocButton', (input: ButtonInput) =>
   button(
     'docButton',
     {
@@ -70,7 +70,6 @@ export interface IconButtonInput {
 /** A square button that holds a glyph and nothing else. */
 export const DocIconButton = craftComponent(
   'DocIconButton',
-  {},
   (input: IconButtonInput) =>
     button(
       'docIconButton',
@@ -108,7 +107,6 @@ export interface LinkButtonInput {
  */
 export const DocLinkButton = craftComponent(
   'DocLinkButton',
-  {},
   (input: LinkButtonInput) =>
     a(
       'docLinkButton',

@@ -18,7 +18,7 @@ it('re-renders a scalar service member in its component injector (#26)', async (
       });
     },
   );
-  const Root = craftComponent('Root', {}, () =>
+  const Root = craftComponent('Root', () =>
     matchNode.exhaustive(View.mode, { a: () => p('A'), b: () => p('B') }),
   ).pipe(withComponentProviders(() => [provideView()]));
   const view = await renderCraftComponentOnTestHost(Root, { props: {} });

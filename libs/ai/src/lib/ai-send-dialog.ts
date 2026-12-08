@@ -321,7 +321,6 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
  */
 export const AiSendDialog = craftComponent(
   'AiSendDialog',
-  {},
   function* (_inputs: {
     readonly payload: Input<AiDialogPayload>;
     readonly onClose: Output<() => void>;

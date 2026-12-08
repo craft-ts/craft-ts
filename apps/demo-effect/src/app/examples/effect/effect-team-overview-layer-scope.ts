@@ -1,5 +1,6 @@
 import {
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -51,9 +52,6 @@ export const { EffectLayerScopeView, provideEffectLayerScopeView } =
 
 const EffectLayerScopeComponent = craftComponent(
   'EffectLayerScopeComponent',
-  {
-    providers: [provideEffectLayerScopeView()],
-  },
   function* () {
     return div({ class: example.card, 'data-exampleTint': 'green' }, [
       heading({ class: example.title }, 'Team overview'),
@@ -102,6 +100,6 @@ const EffectLayerScopeComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectLayerScopeView()]));
 
 export default EffectLayerScopeComponent;

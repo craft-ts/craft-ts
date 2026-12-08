@@ -36,7 +36,7 @@ describe('components migration', () => {
     expect(output).toContain(
       "import { craftComponent } from '@craft-ts/component'",
     );
-    expect(output).toContain("craftComponent('Card', {}, () => [])");
+    expect(output).toContain("craftComponent('Card', () => [])");
 
     const second = await runComponentsMigration({
       rootDir: root,
@@ -54,7 +54,6 @@ describe('components migration', () => {
         import { craftComponent } from '@craft-ts/component';
         export const Counter = craftComponent(
           'Counter',
-          {},
           (props: { start: number }) => {
             const count = state('count', props.start);
             return { count };
@@ -85,7 +84,6 @@ describe('components migration', () => {
         import { craftComponent } from '@craft-ts/component';
         export const Counter = craftComponent(
           'Counter',
-          {},
           () => {
             const count = state('count', 0);
             return { count };

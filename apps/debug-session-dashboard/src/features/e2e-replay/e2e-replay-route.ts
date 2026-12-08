@@ -4,15 +4,15 @@ import { CraftActivatedRoute } from '@craft-ts/core';
 import { E2eReplayRouteService } from './e2e-replay-route.service';
 
 const SESSION_SERVER_URL =
-  import.meta.env['VITE_CRAFT_SESSION_ARCHIVE_URL'] ??
-  'http://127.0.0.1:4319';
+  import.meta.env['VITE_CRAFT_SESSION_ARCHIVE_URL'] ?? 'http://127.0.0.1:4319';
 function sourceFromQuery(source: string | undefined): string | undefined {
   if (!source) return undefined;
   try {
     const parsed = new URL(source);
     const server = new URL(SESSION_SERVER_URL);
     return parsed.origin === server.origin &&
-      (parsed.pathname.startsWith('/sessions/') || parsed.pathname.startsWith('/e2e-sessions/'))
+      (parsed.pathname.startsWith('/sessions/') ||
+        parsed.pathname.startsWith('/e2e-sessions/'))
       ? parsed.toString()
       : undefined;
   } catch {
@@ -21,18 +21,14 @@ function sourceFromQuery(source: string | undefined): string | undefined {
 }
 
 /** Loads one versioned portable session into this isolated dashboard replay. */
-export const E2eReplayRoute = craftComponent(
-  'E2eReplayRoute',
-  {},
-  function* () {
-    yield* (yield* E2eReplayRouteService()).loadSource(
-      sourceFromQuery(
-        (yield* CraftActivatedRoute()).snapshot.queryParams['source'],
-      ),
-    );
-    return div([
-      heading(i18n.t("copy.copy021")),
-      div({ hidden: true, 'aria-hidden': 'true' }, []),
-    ]);
-  },
-);
+export const E2eReplayRoute = craftComponent('E2eReplayRoute', function* () {
+  yield* (yield* E2eReplayRouteService()).loadSource(
+    sourceFromQuery(
+      (yield* CraftActivatedRoute()).snapshot.queryParams['source'],
+    ),
+  );
+  return div([
+    heading(i18n.t('copy.copy021')),
+    div({ hidden: true, 'aria-hidden': 'true' }, []),
+  ]);
+});

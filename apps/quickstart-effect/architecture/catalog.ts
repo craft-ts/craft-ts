@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "8ff78ba00ac5f358",
+  "graphHash": "22fc515c861f4b89",
   "routes": [],
   "services": [
     "CraftFieldCheckboxControl",
@@ -18,6 +18,7 @@ export const architectureCatalog = {
   ],
   "components": [
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
+    "AnonymousComponent@withDynamicProviders/operator/craftDirective(withDynamicProviders)/template",
     "CraftRouterOutlet",
     "QuickstartTaskPage",
     "craftPending"

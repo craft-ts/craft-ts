@@ -3,6 +3,7 @@ import {
   button,
   content,
   craftComponent,
+  withProviders,
   div,
   p,
   renderCraftComponent,
@@ -18,13 +19,16 @@ import { DocDialog } from '../dialog/dialog.ts';
 import { dialogUi } from '../dialog/dialog.style.ts';
 import { DocMenu } from '../menu/menu.ts';
 import { DocTooltip } from '../menu/tooltip.ts';
-import { DocToastQueue, DocToastRegion, provideDocToastQueue } from './toast.ts';
+import {
+  DocToastQueue,
+  DocToastRegion,
+  provideDocToastQueue,
+} from './toast.ts';
 import { TOAST_MS } from './toast.style.ts';
 
 afterEach(() => vi.useRealTimers());
 
-const reader =
-  <T>(value: T) =>
+const reader = <T>(value: T) =>
   function* () {
     return value;
   };
@@ -39,34 +43,38 @@ const css = () =>
   });
 
 describe('toasts', () => {
-  const Host = craftComponent(
-    'ToastHost',
-    { providers: [provideDocToastQueue()] },
-    function* () {
-      const queue = yield* DocToastQueue();
-      return div([
-        button(
-          'push',
-          { type: 'button', click: () => queue.push('tip', 'Saved') },
-          'push',
-        ),
-        DocToastRegion({}),
-      ]);
-    },
-  );
+  const Host = craftComponent('ToastHost', function* () {
+    const queue = yield* DocToastQueue();
+    return div([
+      button(
+        'push',
+        { type: 'button', click: () => queue.push('tip', 'Saved') },
+        'push',
+      ),
+      DocToastRegion({}),
+    ]);
+  }).pipe(withProviders([provideDocToastQueue()]));
 
   it('shows a pushed message in a polite region, and dismisses it on request', async () => {
     const rendered = await renderCraftComponent(Host as never);
-    (rendered.element.querySelector('[type="button"]') as HTMLButtonElement).click();
+    (
+      rendered.element.querySelector('[type="button"]') as HTMLButtonElement
+    ).click();
     await rendered.flush();
 
-    const region = rendered.element.querySelector('[aria-label="Notifications"]');
+    const region = rendered.element.querySelector(
+      '[aria-label="Notifications"]',
+    );
     expect(region?.textContent).toContain('Saved');
     expect(region?.querySelector('[aria-live="polite"]')).not.toBeNull();
     const toast = region?.querySelector('[data-tone="tip"]');
     expect(toast).not.toBeNull();
 
-    (region?.querySelector('[aria-label="Dismiss notification"]') as HTMLButtonElement).click();
+    (
+      region?.querySelector(
+        '[aria-label="Dismiss notification"]',
+      ) as HTMLButtonElement
+    ).click();
     await rendered.flush();
     expect(rendered.element.textContent).not.toContain('Saved');
     rendered.destroy();
@@ -75,7 +83,9 @@ describe('toasts', () => {
   it('leaves by itself once the line along its foot has run out', async () => {
     vi.useFakeTimers();
     const rendered = await renderCraftComponent(Host as never);
-    (rendered.element.querySelector('[type="button"]') as HTMLButtonElement).click();
+    (
+      rendered.element.querySelector('[type="button"]') as HTMLButtonElement
+    ).click();
     await rendered.flush();
     expect(rendered.element.textContent).toContain('Saved');
 
@@ -111,7 +121,9 @@ describe('DocDialog', () => {
     expect(dialog).not.toBeNull();
     expect(dialog.getAttribute('aria-labelledby')).toBe('search-dialog-title');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(open.element.querySelector('#search-dialog-title')?.textContent).toBe('Search');
+    expect(
+      open.element.querySelector('#search-dialog-title')?.textContent,
+    ).toBe('Search');
     expect(open.element.textContent).toContain('Results appear here.');
     open.destroy();
 
@@ -126,7 +138,11 @@ describe('DocDialog', () => {
   it('asks to be dismissed by its close button', async () => {
     const dismiss = vi.fn();
     const rendered = await renderDialog(true, dismiss);
-    (rendered.element.querySelector('[aria-label="Close"]') as HTMLButtonElement).click();
+    (
+      rendered.element.querySelector(
+        '[aria-label="Close"]',
+      ) as HTMLButtonElement
+    ).click();
     await rendered.flush();
     expect(dismiss).toHaveBeenCalled();
     rendered.destroy();
@@ -138,7 +154,7 @@ describe('DocDialog', () => {
     expect(dialogUi.root).not.toMatch(/position-(relative|absolute|static)/);
   });
 
-  it('stays hidden while closed: the sheet sets no display that would beat the browser\'s own', () => {
+  it("stays hidden while closed: the sheet sets no display that would beat the browser's own", () => {
     // The dialog is mounted all along. A `display` on it would override `dialog:not([open])
     // { display: none }`, put it at the foot of every page, and let its autofocus field take the
     // focus — and the scroll — as soon as the page loads.
@@ -167,8 +183,12 @@ describe('DocMenu', () => {
 
   it('opens on its button, says so, and closes on Escape', async () => {
     const rendered = await renderMenu();
-    const trigger = rendered.element.querySelector('[aria-haspopup="menu"]') as HTMLButtonElement;
-    const panel = rendered.element.querySelector('[role="menu"]') as HTMLElement;
+    const trigger = rendered.element.querySelector(
+      '[aria-haspopup="menu"]',
+    ) as HTMLButtonElement;
+    const panel = rendered.element.querySelector(
+      '[role="menu"]',
+    ) as HTMLElement;
 
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('aria-controls')).toBe(panel.id);
@@ -179,7 +199,9 @@ describe('DocMenu', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(panel.getAttribute('data-menu-state')).toBe('open');
     expect(
-      [...panel.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent),
+      [...panel.querySelectorAll('[role="menuitem"]')].map(
+        (item) => item.textContent,
+      ),
     ).toEqual(['@craft-ts/core', '@craft-ts/stylenpm']);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -191,7 +213,9 @@ describe('DocMenu', () => {
   it('closes on a press outside, and keeps itself open on a press inside', async () => {
     const rendered = await renderMenu();
     document.body.append(rendered.element);
-    const trigger = rendered.element.querySelector('[aria-haspopup="menu"]') as HTMLButtonElement;
+    const trigger = rendered.element.querySelector(
+      '[aria-haspopup="menu"]',
+    ) as HTMLButtonElement;
     trigger.click();
     await rendered.flush();
 
@@ -216,15 +240,25 @@ describe('DocTooltip', () => {
       props: {
         tip: reader('Copy code'),
         tipId: reader('tip-copy'),
-        body: content(() => button('x', { type: 'button', 'aria-describedby': 'tip-copy' }, 'Copy')),
+        body: content(() =>
+          button(
+            'x',
+            { type: 'button', 'aria-describedby': 'tip-copy' },
+            'Copy',
+          ),
+        ),
       } as never,
     });
-    const bubble = rendered.element.querySelector('[role="tooltip"]') as HTMLElement;
+    const bubble = rendered.element.querySelector(
+      '[role="tooltip"]',
+    ) as HTMLElement;
     expect(bubble.id).toBe('tip-copy');
     expect(bubble.textContent).toBe('Copy code');
-    expect(rendered.element.querySelector('button')?.getAttribute('aria-describedby')).toBe(
-      'tip-copy',
-    );
+    expect(
+      rendered.element
+        .querySelector('button')
+        ?.getAttribute('aria-describedby'),
+    ).toBe('tip-copy');
     rendered.destroy();
   });
 

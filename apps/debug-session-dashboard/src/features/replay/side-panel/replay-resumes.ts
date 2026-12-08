@@ -99,7 +99,7 @@ function recipeRunSummary(recipe: ResumeRecipeSummary): string {
  * meets it: the request in flight and what the agent says about it, then the
  * points it froze, the recipes it wrote, and the sessions those runs recorded.
  */
-export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
+export const ReplayResumes = craftComponent('ReplayResumes', function* () {
   // How it works, once: open while nothing exists yet, folded after.
   const howItWorks = details(
     {
@@ -131,8 +131,9 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
       class: ui.sideCard,
       'data-lab': 'resume-requested',
       hidden: function* () {
-        return (yield* (yield* ReplayResumesViewModel()).noticeHere()) ===
-          undefined;
+        return (
+          (yield* (yield* ReplayResumesViewModel()).noticeHere()) === undefined
+        );
       },
     },
     [
@@ -147,7 +148,8 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
         summary('Voir le prompt copié'),
         pre({ class: ui.code, 'data-lab': 'resume-prompt' }, function* () {
           return (
-            (yield* (yield* ReplayResumesViewModel()).noticeHere())?.prompt ?? ''
+            (yield* (yield* ReplayResumesViewModel()).noticeHere())?.prompt ??
+            ''
           );
         }),
       ]),
@@ -160,8 +162,8 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
             'data-variant': 'primary',
             click: function* () {
               const prompt =
-                (yield* (yield* ReplayResumesViewModel()).noticeHere())?.prompt ??
-                '';
+                (yield* (yield* ReplayResumesViewModel()).noticeHere())
+                  ?.prompt ?? '';
               yield* copyResumePrompt(prompt);
             },
           },
@@ -218,27 +220,27 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
           },
           { track: (message) => message.id },
           (message) =>
-          li(
-            {
-              class: ui.event,
-              'data-from': function* () {
-                const messageItem = yield* message();
-                return messageItem.from;
+            li(
+              {
+                class: ui.event,
+                'data-from': function* () {
+                  const messageItem = yield* message();
+                  return messageItem.from;
+                },
               },
-            },
-            [
-              div({ class: ui.eventInfo }, [
-                span({ class: ui.eventName }, function* () {
-                  const messageItem = yield* message();
-                  return messageItem.text;
-                }),
-                span({ class: ui.eventMeta }, function* () {
-                  const messageItem = yield* message();
-                  return messageMeta(messageItem);
-                }),
-              ]),
-            ],
-          ),
+              [
+                div({ class: ui.eventInfo }, [
+                  span({ class: ui.eventName }, function* () {
+                    const messageItem = yield* message();
+                    return messageItem.text;
+                  }),
+                  span({ class: ui.eventMeta }, function* () {
+                    const messageItem = yield* message();
+                    return messageMeta(messageItem);
+                  }),
+                ]),
+              ],
+            ),
         ),
       ),
     ],
@@ -249,8 +251,8 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
       class: ui.sideSection,
       hidden: function* () {
         return (
-          yield* (yield* ReplayResumesViewModel()).checkpointCount()
-        ) === 0;
+          (yield* (yield* ReplayResumesViewModel()).checkpointCount()) === 0
+        );
       },
     },
     [
@@ -326,53 +328,53 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
           },
           { track: (recipe) => recipe.id },
           (recipe) =>
-          li(
-            { class: ui.linkItem },
-            button(
-              'openSessionRecipe',
-              {
-                type: 'button',
-                class: ui.listLink,
-                'data-lab': 'session-recipe',
-                click: function* () {
-                  const recipeItem = yield* recipe();
-                  yield* CraftRouter.navigate({
-                    to: 'recipes/:recipeId',
-                    params: { recipeId: recipeItem.id },
-                  });
-                },
-              },
-              [
-                span({ class: ui.listLinkTitle }, [
-                  span(function* () {
+            li(
+              { class: ui.linkItem },
+              button(
+                'openSessionRecipe',
+                {
+                  type: 'button',
+                  class: ui.listLink,
+                  'data-lab': 'session-recipe',
+                  click: function* () {
                     const recipeItem = yield* recipe();
-                    return recipeName(recipeItem);
-                  }),
-                  span(
-                    {
-                      class: badgeUi.root,
-                      'data-tone': function* () {
-                        const recipeItem = yield* recipe();
-                        return recipeValidationTone(
-                          recipeItem.validation.status,
-                        );
-                      },
-                    },
-                    function* () {
+                    yield* CraftRouter.navigate({
+                      to: 'recipes/:recipeId',
+                      params: { recipeId: recipeItem.id },
+                    });
+                  },
+                },
+                [
+                  span({ class: ui.listLinkTitle }, [
+                    span(function* () {
                       const recipeItem = yield* recipe();
-                      return RECIPE_VALIDATION_LABEL[
-                        recipeItem.validation.status
-                      ];
-                    },
-                  ),
-                ]),
-                span({ class: ui.eventMeta }, function* () {
-                  const recipeItem = yield* recipe();
-                  return recipeRunSummary(recipeItem);
-                }),
-              ],
+                      return recipeName(recipeItem);
+                    }),
+                    span(
+                      {
+                        class: badgeUi.root,
+                        'data-tone': function* () {
+                          const recipeItem = yield* recipe();
+                          return recipeValidationTone(
+                            recipeItem.validation.status,
+                          );
+                        },
+                      },
+                      function* () {
+                        const recipeItem = yield* recipe();
+                        return RECIPE_VALIDATION_LABEL[
+                          recipeItem.validation.status
+                        ];
+                      },
+                    ),
+                  ]),
+                  span({ class: ui.eventMeta }, function* () {
+                    const recipeItem = yield* recipe();
+                    return recipeRunSummary(recipeItem);
+                  }),
+                ],
+              ),
             ),
-          ),
         ),
       ),
     ],
@@ -383,8 +385,8 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
       class: ui.sideSection,
       hidden: function* () {
         return (
-          yield* (yield* ReplayResumesViewModel()).derivedSessionCount()
-        ) === 0;
+          (yield* (yield* ReplayResumesViewModel()).derivedSessionCount()) === 0
+        );
       },
     },
     [
@@ -403,49 +405,49 @@ export const ReplayResumes = craftComponent('ReplayResumes', {}, function* () {
           },
           { track: (item) => item.session.id },
           (item) =>
-          li(
-            { class: ui.linkItem },
-            button(
-              'openDerivedSession',
-              {
-                type: 'button',
-                class: ui.listLink,
-                'data-lab': 'derived-session',
-                click: function* () {
-                  const itemItem = yield* item();
-                  yield* CraftRouter.navigate({
-                    to: 'sessions/:sessionId',
-                    params: { sessionId: itemItem.session.id },
-                  });
+            li(
+              { class: ui.linkItem },
+              button(
+                'openDerivedSession',
+                {
+                  type: 'button',
+                  class: ui.listLink,
+                  'data-lab': 'derived-session',
+                  click: function* () {
+                    const itemItem = yield* item();
+                    yield* CraftRouter.navigate({
+                      to: 'sessions/:sessionId',
+                      params: { sessionId: itemItem.session.id },
+                    });
+                  },
                 },
-              },
-              [
-                span({ class: ui.listLinkTitle }, function* () {
-                  const { createdAtLabel } = yield* item();
-                  return createdAtLabel;
-                }),
-                span({ class: ui.eventMeta }, function* () {
-                  const { session: saved, resumeDescription } = yield* item();
-                  return [
-                    saved.resume?.kind === 'guided-resume'
-                      ? i18n.t('resumeGuided')
-                      : i18n.t('resumeRecipe', {
-                          name: resumeDescription ?? '?',
-                        }),
-                    ...(saved.resume?.beforeSequence === undefined
-                      ? []
-                      : [momentLabel(saved.resume.beforeSequence)]),
-                    plural(saved.eventCount, 'événement'),
-                    ...(saved.status === 'interrupted'
-                      ? [i18n.t('resumeInterrupted')]
-                      : saved.status === 'recording'
-                        ? [i18n.t('resumeRecording')]
-                        : []),
-                  ].join(' · ');
-                }),
-              ],
+                [
+                  span({ class: ui.listLinkTitle }, function* () {
+                    const { createdAtLabel } = yield* item();
+                    return createdAtLabel;
+                  }),
+                  span({ class: ui.eventMeta }, function* () {
+                    const { session: saved, resumeDescription } = yield* item();
+                    return [
+                      saved.resume?.kind === 'guided-resume'
+                        ? i18n.t('resumeGuided')
+                        : i18n.t('resumeRecipe', {
+                            name: resumeDescription ?? '?',
+                          }),
+                      ...(saved.resume?.beforeSequence === undefined
+                        ? []
+                        : [momentLabel(saved.resume.beforeSequence)]),
+                      plural(saved.eventCount, 'événement'),
+                      ...(saved.status === 'interrupted'
+                        ? [i18n.t('resumeInterrupted')]
+                        : saved.status === 'recording'
+                          ? [i18n.t('resumeRecording')]
+                          : []),
+                    ].join(' · ');
+                  }),
+                ],
+              ),
             ),
-          ),
         ),
       ),
     ],

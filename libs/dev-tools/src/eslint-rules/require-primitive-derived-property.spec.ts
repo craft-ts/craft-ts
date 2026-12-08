@@ -100,7 +100,7 @@ describe('require-primitive-derived-property', () => {
         import { computed } from '@angular/core';
         import { craftComponent, query } from '@craft-ts/core';
 
-        const Demo = craftComponent('Demo', {}, function* () {
+        const Demo = craftComponent('Demo', function* () {
           const userQuery = yield* query('userQuery', {});
           const total = computed(() => userQuery.value()?.length ?? 0);
           return null;
@@ -118,7 +118,7 @@ describe('require-primitive-derived-property', () => {
       'src/app/demo.ts': `
         import { craftComponent, craftComputed, query } from '@craft-ts/core';
 
-        const Demo = craftComponent('Demo', {}, function* () {
+        const Demo = craftComponent('Demo', function* () {
           const userQuery = yield* query('userQuery', {});
           const total = yield* craftComputed('total', () => userQuery.value()?.length ?? 0);
           return null;
@@ -135,7 +135,7 @@ describe('require-primitive-derived-property', () => {
         import { craftComponent, craftComputed } from '@craft-ts/core';
         import { queryEffect } from '@craft-ts/effect';
 
-        const Demo = craftComponent('Demo', {}, function* () {
+        const Demo = craftComponent('Demo', function* () {
           const layerScopeQuery = yield* queryEffect('layerScopeQuery', {
             params: () => 'route',
             loader: () => loadLayerScope,
@@ -158,7 +158,7 @@ describe('require-primitive-derived-property', () => {
       'src/app/demo.ts': `
         import { craftComponent, craftComputed, query } from '@craft-ts/core';
 
-        const Demo = craftComponent('Demo', {}, function* () {
+        const Demo = craftComponent('Demo', function* () {
           const userQuery = yield* query('userQuery', {});
           const total = craftComputed('total', function* () {
             return (yield* userQuery.value())?.length ?? 0;
@@ -215,7 +215,7 @@ describe('require-primitive-derived-property', () => {
         import { computed } from '@angular/core';
         import { craftComponent, query, state } from '@craft-ts/core';
 
-        const Demo = craftComponent('Demo', {}, function* () {
+        const Demo = craftComponent('Demo', function* () {
           const userQuery = yield* query('userQuery', {});
           const page = yield* state('page', 1);
           const total = computed(() => (userQuery.value()?.length ?? 0) + page());
@@ -235,7 +235,7 @@ describe('require-primitive-derived-property', () => {
 
         const queryOutside = query('queryOutside', {});
         const outside = computed(() => queryOutside.value());
-        const Demo = craftComponent('Demo', {}, function* () {
+        const Demo = craftComponent('Demo', function* () {
           const userQuery = yield* query(
             'userQuery',
             {},
@@ -258,7 +258,7 @@ describe('require-primitive-derived-property', () => {
           import { computed } from '@angular/core';
           import { craftComponent, query } from '@craft-ts/core';
 
-          const Demo = craftComponent('Demo', {}, function* () {
+          const Demo = craftComponent('Demo', function* () {
             const userQuery = yield* query('userQuery', {});
             const total = computed(() => userQuery.value()?.length ?? 0);
             return null;
@@ -284,7 +284,7 @@ describe('require-primitive-derived-property', () => {
         'src/app/demo.ts': `
           import { craftComponent, craftComputed, insertStoragePersister, query } from '@craft-ts/core';
 
-          const Demo = craftComponent('Demo', {}, function* () {
+          const Demo = craftComponent('Demo', function* () {
             const userQuery = yield* query('userQuery', {}, insertStoragePersister(craftUnique({
               key: 'user',
             })));

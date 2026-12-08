@@ -168,7 +168,7 @@ const saveAnimal = mutation('saveAnimal', {
       : params,
 });
 
-export const AnimalForm = craftComponent('AnimalForm', {}, function* () {
+export const AnimalForm = craftComponent('AnimalForm', function* () {
   const animal = yield* state(
     'animalForm',
     { name: '', email: '' } satisfies Animal,

@@ -98,13 +98,11 @@ export const { MutationDemoView, provideMutationDemoView } = craftService(
         });
       }
     });
-
   },
 );
 
 const MutationDemoComponent = craftComponent(
   'MutationDemoComponent',
-  {},
   (_inputs: { readonly userId: Input<string> }) =>
     div({ class: example.card, 'data-exampleCard': 'dark' }, [
       heading({ class: example.title }, 'Update user'),
@@ -148,7 +146,8 @@ const MutationDemoComponent = craftComponent(
           'UpdateUserNameButton',
           {
             type: 'button',
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             'data-testid': 'update-user-name',
             disabled: function* () {
               const { updateUserName } = yield* MutationDemoView();
@@ -157,7 +156,7 @@ const MutationDemoComponent = craftComponent(
             click: function* () {
               // This example intentionally demonstrates direct mutation wiring;
               // the form-based variant is covered by the full-demo example.
-             
+
               (yield* MutationDemoView()).update(
                 yield* (yield* MutationDemoView()).nameInput(),
               );
@@ -178,7 +177,8 @@ const MutationDemoComponent = craftComponent(
         button(
           'PreviousUser',
           {
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             type: 'button',
             click: function* () {
               (yield* MutationDemoView()).goTo(-1);
@@ -189,7 +189,8 @@ const MutationDemoComponent = craftComponent(
         button(
           'NextUser',
           {
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             type: 'button',
             click: function* () {
               (yield* MutationDemoView()).goTo(1);

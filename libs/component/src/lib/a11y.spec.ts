@@ -3,6 +3,7 @@ import { craftService } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   craftComponent,
+  withProviders,
   div,
   heading,
   headingRoot,
@@ -18,8 +19,8 @@ import { craftSkipLink } from './craft-defaults.style';
 /** A sheet class's declarations, as `conditions property: value` lines. */
 const declarationsOf = (className: string): string[] =>
   (
-    registeredClasses().find((entry) => entry.className === className)
-      ?.rules ?? []
+    registeredClasses().find((entry) => entry.className === className)?.rules ??
+    []
   ).map(
     (rule) =>
       `${rule.conditions.map((point) => `${point.axis}:${point.point}`).join('|')}${rule.pseudoElement ? `::${rule.pseudoElement}` : ''} ${rule.property}: ${rule.value}`,
@@ -40,14 +41,10 @@ describe('heading outline', () => {
       },
     );
 
-    const root = craftComponent(
-      'headingPageTitle',
-      { providers: [provideHeadingPageTitleView()] },
-      function* () {
-        yield* HeadingPageTitleView();
-        return heading('Liste des tâches');
-      },
-    );
+    const root = craftComponent('headingPageTitle', function* () {
+      yield* HeadingPageTitleView();
+      return heading('Liste des tâches');
+    }).pipe(withProviders([provideHeadingPageTitleView()]));
     const {
       nativeElement: element,
       flush,
@@ -65,17 +62,13 @@ describe('heading outline', () => {
         },
       );
 
-    const root = craftComponent(
-      'headingNestedSections',
-      { providers: [provideHeadingNestedSectionsView()] },
-      function* () {
-        yield* HeadingNestedSectionsView();
-        return headingSection([
-          heading('Page'),
-          headingSection([heading('Section')]),
-        ]);
-      },
-    );
+    const root = craftComponent('headingNestedSections', function* () {
+      yield* HeadingNestedSectionsView();
+      return headingSection([
+        heading('Page'),
+        headingSection([heading('Section')]),
+      ]);
+    }).pipe(withProviders([provideHeadingNestedSectionsView()]));
     const {
       nativeElement: element,
       flush,
@@ -93,20 +86,16 @@ describe('heading outline', () => {
       },
     );
 
-    const root = craftComponent(
-      'deep',
-      { providers: [provideDeepView()] },
-      function* () {
-        yield* DeepView();
-        return headingSection(
+    const root = craftComponent('deep', function* () {
+      yield* DeepView();
+      return headingSection(
+        headingSection(
           headingSection(
-            headingSection(
-              headingSection(headingSection(headingSection(heading('Deep')))),
-            ),
+            headingSection(headingSection(headingSection(heading('Deep')))),
           ),
-        );
-      },
-    );
+        ),
+      );
+    }).pipe(withProviders([provideDeepView()]));
     const {
       nativeElement: element,
       flush,
@@ -139,17 +128,13 @@ describe('heading outline', () => {
       },
     );
 
-    const root = craftComponent(
-      'headingRootPage',
-      { providers: [provideHeadingRootPageView()] },
-      function* () {
-        yield* HeadingRootPageView();
-        return headingSection([
-          heading('Page'),
-          headingRoot([heading('Dialog-like root')]),
-        ]);
-      },
-    );
+    const root = craftComponent('headingRootPage', function* () {
+      yield* HeadingRootPageView();
+      return headingSection([
+        heading('Page'),
+        headingRoot([heading('Dialog-like root')]),
+      ]);
+    }).pipe(withProviders([provideHeadingRootPageView()]));
     const {
       nativeElement: element,
       flush,
@@ -167,14 +152,10 @@ describe('heading outline', () => {
       },
     );
 
-    const card = craftComponent(
-      'headingNeedCard',
-      { providers: [provideHeadingNeedCardView()] },
-      function* () {
-        yield* HeadingNeedCardView();
-        return heading('Card');
-      },
-    );
+    const card = craftComponent('headingNeedCard', function* () {
+      yield* HeadingNeedCardView();
+      return heading('Card');
+    }).pipe(withProviders([provideHeadingNeedCardView()]));
     const exposed = card();
     expectTypeOf<
       CraftNodeChildrenHeadingNeed<typeof exposed>
@@ -191,18 +172,13 @@ describe('heading outline', () => {
         },
       );
 
-    craftComponent(
-      'headingNeedParentOk',
-      { providers: [provideHeadingNeedParentOkView()] },
-      function* () {
-        yield* HeadingNeedParentOkView();
-        return headingSection([card()]);
-      },
-    );
+    craftComponent('headingNeedParentOk', function* () {
+      yield* HeadingNeedParentOkView();
+      return headingSection([card()]);
+    }).pipe(withProviders([provideHeadingNeedParentOkView()]));
 
     craftComponent(
       'headingNeedParentBad',
-      {},
       // @ts-expect-error parent must wrap the child heading in headingSection
       () => card(),
     );
@@ -218,14 +194,10 @@ describe('liveRegion', () => {
       },
     );
 
-    const root = craftComponent(
-      'toast',
-      { providers: [provideToastView()] },
-      function* () {
-        yield* ToastView();
-        return liveRegion('Copied');
-      },
-    );
+    const root = craftComponent('toast', function* () {
+      yield* ToastView();
+      return liveRegion('Copied');
+    }).pipe(withProviders([provideToastView()]));
     const {
       nativeElement: element,
       flush,
@@ -247,14 +219,10 @@ describe('liveRegion persistence', () => {
       },
     );
 
-    const root = craftComponent(
-      'liveRegionEmpty',
-      { providers: [provideLiveRegionEmptyView()] },
-      function* () {
-        yield* LiveRegionEmptyView();
-        return liveRegion({ label: 'Notifications' }, '');
-      },
-    );
+    const root = craftComponent('liveRegionEmpty', function* () {
+      yield* LiveRegionEmptyView();
+      return liveRegion({ label: 'Notifications' }, '');
+    }).pipe(withProviders([provideLiveRegionEmptyView()]));
     const {
       nativeElement: element,
       flush,
@@ -277,15 +245,15 @@ describe('skipLink', () => {
       },
     );
 
-    const root = craftComponent(
-      'skipLinkShell',
-      { providers: [provideSkipLinkShellView()] },
-      function* () {
-        yield* SkipLinkShellView();
-        return skipLink('main', 'Aller au contenu');
-      },
-    );
-    const { nativeElement: element, flush, destroy } = await renderCraftComponent(root);
+    const root = craftComponent('skipLinkShell', function* () {
+      yield* SkipLinkShellView();
+      return skipLink('main', 'Aller au contenu');
+    }).pipe(withProviders([provideSkipLinkShellView()]));
+    const {
+      nativeElement: element,
+      flush,
+      destroy,
+    } = await renderCraftComponent(root);
     const link = element.querySelector('a[href="#main"]');
     expect(link?.className).toBe(craftSkipLink.link);
     expect(link?.textContent).toBe('Aller au contenu');

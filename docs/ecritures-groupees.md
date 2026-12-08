@@ -50,7 +50,7 @@ C'est un compteur. Tant qu'il est positif, `set` **marque et met en file, mais n
 `flush` a lieu à la sortie du lot le plus extérieur. `craftBatch(fn)` (`libs/core/src/lib/host/craft-signal.ts`)
 est `startBatch(); try { return fn(); } finally { endBatch(); }`.
 
-Ce qui est **différé** : les *effets*. Ce qui ne l'est **pas** : les *lectures*. Lire un signal, ou un
+Ce qui est **différé** : les _effets_. Ce qui ne l'est **pas** : les _lectures_. Lire un signal, ou un
 `computed`, dans un lot rend la valeur à jour (`signalOper` valide la valeur en attente à la lecture).
 C'est épinglé par `libs/core/src/lib/host/craft-batch.spec.ts`.
 
@@ -140,17 +140,17 @@ Test : `libs/component/src/lib/component-props-batch.spec.ts`. Il échoue sans l
 ### Les écritures d'un lot sont-elles lues avant `endBatch` ?
 
 **Oui, et elles sont à jour.** Dans le lot, `signal()` et un `computed` qui en dépend rendent les valeurs
-déjà écrites. Seuls les **effets** attendent. Conséquence : le code *dans* le lot voit chaque étape ;
+déjà écrites. Seuls les **effets** attendent. Conséquence : le code _dans_ le lot voit chaque étape ;
 c'est voulu, c'est lui qui écrit. Test : `craft-batch.spec.ts`, « lets the code inside read what it has
 just written ».
 
 ### Y a-t-il des effets qui comptent sur l'ordre intermédiaire ?
 
-Oui : **trois cas relevés** où un effet *doit* tourner entre deux écritures. Ils sont la raison pour
+Oui : **trois cas relevés** où un effet _doit_ tourner entre deux écritures. Ils sont la raison pour
 laquelle on ne regroupe pas « tout ce qui est consécutif ».
 
 1. **Le rejeu (`ɵwithCraftReplay`).** L'historique de machine restaure des primitives sous un drapeau
-   synchrone ; une ressource lit ce drapeau, quand son effet tourne, pour *ne pas recharger* (`craft-resource.ts`,
+   synchrone ; une ressource lit ce drapeau, quand son effet tourne, pour _ne pas recharger_ (`craft-resource.ts`,
    `if (isCraftReplaying()) return`). Si le lot englobe la restauration, les effets tournent **après** la
    sortie du drapeau et la ressource recharge. Vérifié par expérience : regrouper `goTo` fait échouer
    « reloads a resource the snapshot could not capture » (`['a','b','b','a']` au lieu de `['a','b','a']`).
@@ -177,8 +177,8 @@ Vérifié dans `craft-batch.spec.ts` et par une sonde :
   Conséquence pratique : on ne sort pas d'un lot au milieu d'une paire ; on prépare les valeurs (et les
   validations qui peuvent lever) **avant** d'ouvrir le lot, comme `queryParams.navigate` qui encode tous
   les paramètres avant d'écrire.
-- **Un effet qui lève pendant la publication** interrompt la publication : les effets mis en file *après
-  lui* ne tournent pas pour cette publication (les suivants sont marqués pour la prochaine écriture). C'est
+- **Un effet qui lève pendant la publication** interrompt la publication : les effets mis en file _après
+  lui_ ne tournent pas pour cette publication (les suivants sont marqués pour la prochaine écriture). C'est
   identique avec ou sans lot, mais **un lot rassemble plusieurs écritures dans une seule publication** :
   le rayon d'un effet défaillant y est plus large. Le lot est cependant fermé, une écriture ultérieure
   publie normalement.
@@ -241,7 +241,7 @@ expect(seen).toEqual(['a@b.c|true']);  // jamais 'a@b.c|false' avant
 
 ```ts
 const drawn: string[] = [];
-const Child = craftComponent('Child', {}, function* (props: ChildInput) {
+const Child = craftComponent('Child', function* (props: ChildInput) {
   drawn.push(`${yield* props.a()}-${yield* props.b()}`);   // un push par exécution
   return p('…');
 });
@@ -267,15 +267,15 @@ Scénario : `apps/docs-herbier`, page `/guide/` hydratée, puis un clic sur le l
 `/guide/state/local-state` (navigation SPA), dans jsdom, Node 22. Mesure de l'exécution des templates par
 `definition.name`. Huit passes alternées (quatre sans lot, quatre avec) ; la première paire chauffe le JIT et n'est pas retenue pour les médianes.
 
-| | sans lot (avant) | avec lot (après) |
-|---|---|---|
-| exécutions de template, total | **12 511** | **79** |
-| composants concernés | 25 | 25 |
-| `DocLayout` (1 instance) | 12 | 1 |
-| `DocNavbar` (1 instance) | 132 | 1 |
-| `DocIcon` (20 instances) | 7 939 | 28 |
-| `DocNavLink` (3 instances) | 1 080 | 3 |
-| `DocField` | 641 | 3 |
+|                                   | sans lot (avant)                                                             | avec lot (après)                                    |
+| --------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| exécutions de template, total     | **12 511**                                                                   | **79**                                              |
+| composants concernés              | 25                                                                           | 25                                                  |
+| `DocLayout` (1 instance)          | 12                                                                           | 1                                                   |
+| `DocNavbar` (1 instance)          | 132                                                                          | 1                                                   |
+| `DocIcon` (20 instances)          | 7 939                                                                        | 28                                                  |
+| `DocNavLink` (3 instances)        | 1 080                                                                        | 3                                                   |
+| `DocField`                        | 641                                                                          | 3                                                   |
 | temps mur de la navigation, jsdom | 503 à 761 ms (passe de chauffe : 761 ; médiane des trois suivantes : 520 ms) | 146 à 153 ms (médiane des trois suivantes : 148 ms) |
 
 Les nombres d'exécutions sont **identiques à chaque passe**. Le temps mur varie ; il est mesuré dans

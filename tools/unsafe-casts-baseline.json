@@ -18,8 +18,8 @@
     "tsExpectError": 0
   },
   "@craft-ts/component": {
-    "any": 746,
-    "asUnknownAs": 75,
+    "any": 742,
+    "asUnknownAs": 76,
     "tsIgnore": 0,
     "tsExpectError": 0
   },
@@ -122,6 +122,12 @@
   "@craft-ts/style-testing": {
     "any": 0,
     "asUnknownAs": 2,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/ui": {
+    "any": 0,
+    "asUnknownAs": 0,
     "tsIgnore": 0,
     "tsExpectError": 0
   }

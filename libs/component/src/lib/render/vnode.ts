@@ -4,6 +4,7 @@ import type {
   CraftChannelsCarrier,
   CRAFT_CHANNELS,
   EmptyChannels,
+  MergeChannels,
   MergeChannelUnion,
   SealChannels,
   CraftNodeDirective,
@@ -306,8 +307,9 @@ export type CraftNodeChildrenChannels<Value> = MergeChannelUnion<
 export type ElementNodeChannels<
   Props extends object,
   Children extends CraftNodeChildren,
-> = MergeChannelUnion<
-  CraftNodeRawChannelsOf<Children> | CraftNodeRawChannelsOf<Props[keyof Props]>
+> = MergeChannels<
+  CraftNodeRawChannelsOf<Props[keyof Props]>,
+  CraftNodeRawChannelsOf<Children>
 >;
 
 declare const CHANNEL_PROP: unique symbol;
@@ -1235,8 +1237,28 @@ type ComponentNodeChannels<
   Props extends object,
   Channels extends CraftChannels,
 > = MergeChannelUnion<
-  Channels | CraftNodeRawChannelsOf<ContentChildrenFromProps<Props>>
+  | Channels
+  | DischargedBy<
+      MergeChannelUnion<
+        CraftNodeRawChannelsOf<ContentChildrenFromProps<Props>>
+      >,
+      Channels['discharges']
+    >
 >;
+
+/**
+ * Content projected into a component is rendered inside that component's
+ * template, so what the template provides answers the content's demands: a
+ * layout that provides a scroll port around a slot satisfies the content put in
+ * it. The template's discharges are all a call site can see of where the slot
+ * sits, so a provider that is only a sibling of the slot is counted too.
+ */
+type DischargedBy<Content extends CraftChannels, Discharges> = {
+  readonly accumulate: Content['accumulate'];
+  readonly obligations: Exclude<Content['obligations'], Discharges>;
+  readonly discharges: Content['discharges'];
+  readonly violates: Content['violates'];
+};
 
 /**
  * What the template of a sealed component hands its parent: the summaries a

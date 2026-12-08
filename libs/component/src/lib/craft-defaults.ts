@@ -16,7 +16,7 @@ import { craftPending } from './craft-defaults.style';
  *
  * The component package owns this default because it owns the renderer.
  */
-const DefaultCraftPendingComponent = craftComponent('craftPending', {}, () =>
+const DefaultCraftPendingComponent = craftComponent('craftPending', () =>
   div({ class: craftPending.root }, ɵinjectCraftLoadingText()),
 );
 

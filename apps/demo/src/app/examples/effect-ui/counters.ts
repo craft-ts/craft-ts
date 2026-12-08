@@ -11,6 +11,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   heading,
@@ -32,7 +33,8 @@ export const { EffectCountersView, provideEffectCountersView } = craftService(
     yield* state('counterIds', [1, 2, 3], function* ({ update }) {
       yield* craftMethod('add', () => update((ids) => [...ids, nextId(ids)]));
       yield* craftMethod('remove', (id: number) =>
-        update((ids) => ids.filter((counterId) => counterId !== id)));
+        update((ids) => ids.filter((counterId) => counterId !== id)),
+      );
     });
   },
 );
@@ -51,11 +53,11 @@ export const { EffectCounterRowView, provideEffectCounterRowView } =
 
 const EffectCounterRow = craftComponent(
   'EffectCounterRow',
-  { providers: [provideEffectCounterRowView()] },
   (inputs: { readonly counterId: Input<number> }) =>
     div({ class: example.row }, [
       span({ class: example.label }, ['Counter ', inputs.counterId]),
-      button('row-decrement',
+      button(
+        'row-decrement',
         {
           type: 'button',
           class: buttonUi.root,
@@ -65,7 +67,8 @@ const EffectCounterRow = craftComponent(
         '−',
       ),
       span({ class: example.mono }, EffectCounterRowView.count),
-      button('row-increment',
+      button(
+        'row-increment',
         {
           type: 'button',
           class: buttonUi.root,
@@ -74,7 +77,8 @@ const EffectCounterRow = craftComponent(
         },
         '+',
       ),
-      button('row-remove',
+      button(
+        'row-remove',
         {
           type: 'button',
           class: buttonUi.root,
@@ -88,35 +92,33 @@ const EffectCounterRow = craftComponent(
         'Remove',
       ),
     ]),
-);
+).pipe(withProviders([provideEffectCounterRowView()]));
 
-const EffectCounters = craftComponent(
-  'EffectCounters',
-  { providers: [provideEffectCountersView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-counters' }, [
-      heading({ class: example.title }, 'Counters'),
-      p(
-        { class: example.text, 'data-exampleText': 'muted' },
-        'The page owns the list of ids. Each row provides its own count, so adding, changing or removing one leaves the others as they were.',
-      ),
-      div({ class: example.stack }, [
-        forNode(
-          EffectCountersView.counterIds,
-          { track: (counterId) => counterId },
-          (counterId) => EffectCounterRow({ counterId }),
-        ),
-      ]),
-      button('add-counter',
-        {
-          type: 'button',
-          class: buttonUi.root,
-          'data-variant': 'primary',
-          click: EffectCountersView.counterIds.add,
-        },
-        '+ Add Counter',
+const EffectCounters = craftComponent('EffectCounters', () =>
+  section({ class: example.page, 'data-testid': 'effect-counters' }, [
+    heading({ class: example.title }, 'Counters'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'The page owns the list of ids. Each row provides its own count, so adding, changing or removing one leaves the others as they were.',
+    ),
+    div({ class: example.stack }, [
+      forNode(
+        EffectCountersView.counterIds,
+        { track: (counterId) => counterId },
+        (counterId) => EffectCounterRow({ counterId }),
       ),
     ]),
-);
+    button(
+      'add-counter',
+      {
+        type: 'button',
+        class: buttonUi.root,
+        'data-variant': 'primary',
+        click: EffectCountersView.counterIds.add,
+      },
+      '+ Add Counter',
+    ),
+  ]),
+).pipe(withProviders([provideEffectCountersView()]));
 
 export default EffectCounters;

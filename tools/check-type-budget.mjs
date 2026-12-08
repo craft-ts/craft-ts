@@ -44,7 +44,7 @@ const only = onlyIndex >= 0 ? args[onlyIndex + 1] : undefined;
 // -----------------------------------------------------------------------------
 
 const PREAMBLE = `import { craftComputed, craftService, state, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
-import { craftComponent, div, forNode, p, section, sealComponent, type Input } from '../../libs/component/src/index';
+import { craftComponent, div, forNode, p, section, sealComponent, withProviders, type Input } from '../../libs/component/src/index';
 
 const { Counter } = craftService({ name: 'Counter', providedIn: 'toProvide' }, function* () {
   const count = yield* state('count', 0);
@@ -62,13 +62,13 @@ function chain(depth, { sealed, prefix = 'C' }) {
     sealed ? `sealComponent(${expression})` : expression;
   const lines = [
     `const ${prefix}${depth} = ${wrap(
-      `craftComponent('${prefix}${depth}', {}, function* () { const counter = yield* Counter(); return p(counter.label); })`,
+      `craftComponent('${prefix}${depth}', function* () { const counter = yield* Counter(); return p(counter.label); })`,
     )};`,
   ];
   for (let level = depth - 1; level >= 1; level -= 1) {
     lines.push(
       `const ${prefix}${level} = ${wrap(
-        `craftComponent('${prefix}${level}', {}, () => div([p('title'), section([${prefix}${level + 1}()])]))`,
+        `craftComponent('${prefix}${level}', () => div([p('title'), section([${prefix}${level + 1}()])]))`,
       )};`,
     );
   }
@@ -149,12 +149,12 @@ function wideService(count) {
 const { Wide, provideWide } = craftService({ name: 'Wide', providedIn: 'toProvide' }, function* () {
 ${members.join('\n')}
 });
-const UsesWide = craftComponent('UsesWide', { providers: [provideWide()] }, function* () {
+const UsesWide = craftComponent('UsesWide', function* () {
   const wide = yield* Wide();
   const reset: (next: number) => unknown = wide.reset${lastReset};
   void reset;
   return div([p(wide.label${lastLabel}), p(wide.label1)]);
-});
+}).pipe(withProviders([provideWide()]));
 export const proven: RouteCheckedDI<ComponentDepsOf<typeof UsesWide>, never> = true;`;
 }
 
@@ -176,7 +176,7 @@ import { loadCraftComponent } from '../../libs/component/src/index';`,
     lines.push(`const { Guard${level}, provideGuard${level} } = craftService({ name: 'Guard${level}', providedIn: 'toProvide' }, function* () {
   yield* craftExpose('allowed', () => true);
 });
-const Page${level} = craftComponent('Page${level}', {}, function* () {
+const Page${level} = craftComponent('Page${level}',function* () {
   const guard = yield* Guard${level}();
   return section([p(guard.allowed() ? 'ok' : 'no')]);
 });
@@ -227,7 +227,7 @@ const scenarios = [
     totalBudget: 3_400_000,
     source: (depth) => `${chain(depth, { sealed: true })}
 declare const flag: boolean;
-const Choice = craftComponent('Choice', {}, () => div([flag ? C1() : C2(), flag ? C3() : C${Math.floor(depth / 2)}()]));
+const Choice = craftComponent('Choice', () => div([flag ? C1() : C2(), flag ? C3() : C${Math.floor(depth / 2)}()]));
 ${proof('Choice')}`,
   },
   {
@@ -237,9 +237,9 @@ ${proof('Choice')}`,
     depths: [16],
     totalBudget: 3_250_000,
     source: (depth) => `${chain(depth, { sealed: true })}
-const Row = sealComponent(craftComponent('Row', {}, (inputs: { label: Input<string> }) => div([p(inputs.label), section([C1()])])));
+const Row = sealComponent(craftComponent('Row', (inputs: { label: Input<string> }) => div([p(inputs.label), section([C1()])])));
 const items = () => ['a', 'b'];
-const List = craftComponent('List', {}, () => div([forNode(items, { track: (item) => item }, (item) => Row({ label: item }))]));
+const List = craftComponent('List', () => div([forNode(items, { track: (item) => item }, (item) => Row({ label: item }))]));
 ${proof('List')}`,
   },
   {
@@ -250,7 +250,7 @@ ${proof('List')}`,
     emitDeclarations: true,
     totalBudget: 3_250_000,
     source: (depth) => `${chain(depth, { sealed: true, prefix: 'D' })}
-export const Exported = sealComponent(craftComponent('Exported', {}, () => div([D1()])));
+export const Exported = sealComponent(craftComponent('Exported', () => div([D1()])));
 ${proof('Exported')}`,
   },
   {

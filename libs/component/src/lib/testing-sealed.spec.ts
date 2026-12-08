@@ -10,6 +10,7 @@ import {
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   sealComponent,
   span,
@@ -36,14 +37,10 @@ const { SealedTestChildView, provideSealedTestChildView } = craftService(
     yield* craftExpose('dependency', yield* ChildDependency());
   },
 );
-const Child = craftComponent(
-  'SealedTestChild',
-  { providers: [provideSealedTestChildView()] },
-  function* () {
-    const { dependency } = yield* SealedTestChildView();
-    return span(dependency.label);
-  },
-);
+const Child = craftComponent('SealedTestChild', function* () {
+  const { dependency } = yield* SealedTestChildView();
+  return span(dependency.label);
+}).pipe(withProviders([provideSealedTestChildView()]));
 const SealedChild = sealComponent(Child);
 
 const { SealedTestParentView, provideSealedTestParentView } = craftService(
@@ -52,22 +49,17 @@ const { SealedTestParentView, provideSealedTestParentView } = craftService(
     yield* craftExpose('label', 'parent');
   },
 );
-const WithChild = craftComponent(
-  'SealedTestWithChild',
-  { providers: [provideSealedTestParentView()] },
-  function* () {
-    const { label } = yield* SealedTestParentView();
-    return div([button({ class: 'save' }, label), Child()]);
-  },
-);
+const WithChild = craftComponent('SealedTestWithChild', function* () {
+  const { label } = yield* SealedTestParentView();
+  return div([button({ class: 'save' }, label), Child()]);
+}).pipe(withProviders([provideSealedTestParentView()]));
 const WithSealedChild = craftComponent(
   'SealedTestWithSealedChild',
-  { providers: [provideSealedTestParentView()] },
   function* () {
     const { label } = yield* SealedTestParentView();
     return div([button({ class: 'save' }, label), SealedChild()]);
   },
-);
+).pipe(withProviders([provideSealedTestParentView()]));
 
 type RegisterNames<Component> =
   keyof CraftComponentTemplateDepsOf<Component>['deps'];
@@ -120,14 +112,10 @@ describe('template tests and sealed components', () => {
         yield* craftExpose('sealedStatus', sealedStatus);
       },
     );
-    const Status = craftComponent(
-      'SealedTestStatus',
-      { providers: [provideSealedStatusView()] },
-      function* () {
-        const { sealedStatus } = yield* SealedStatusView();
-        return div([span(sealedStatus)]);
-      },
-    );
+    const Status = craftComponent('SealedTestStatus', function* () {
+      const { sealedStatus } = yield* SealedStatusView();
+      return div([span(sealedStatus)]);
+    }).pipe(withProviders([provideSealedStatusView()]));
     const SealedStatus = sealComponent(Status);
 
     expectTypeOf<
@@ -155,12 +143,11 @@ describe('template tests and sealed components', () => {
     const Erased: CraftComponent<PropsFromFactory<() => never>> = Child;
     const WithErasedChild = craftComponent(
       'SealedTestWithErasedChild',
-      { providers: [provideSealedTestParentView()] },
       function* () {
         const { label } = yield* SealedTestParentView();
         return div([button({ class: 'save' }, label), Erased()]);
       },
-    );
+    ).pipe(withProviders([provideSealedTestParentView()]));
 
     // The child's services can no longer be named: they used to vanish from
     // the register, and the test compiled without deciding about them.

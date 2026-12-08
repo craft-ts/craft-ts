@@ -64,7 +64,7 @@ describe('template obligations', () => {
       const BrowserWindow: any = {};
       const BrowserLocation: any = {};
       const Persister: any = {};
-      const App = craftComponent('App', {}, function* () {
+      const App = craftComponent('App', function* () {
         const clearCache = yield* craftMethod('clearCache', function* () {
           yield* Persister.clearAllCache();
           yield* BrowserWindow.alert('Cache cleared');
@@ -91,7 +91,7 @@ describe('template obligations', () => {
   });
   it('derives one render promise per target and one command per handler target', async () => {
     const root = await fixture(`
-      const Counter = craftComponent('Counter', {}, function* () {
+      const Counter = craftComponent('Counter', function* () {
         const count = yield* state('count', 0, function* ({ update }: any) {
           yield* craftMethod('increment', () => update((value: number) => value + 1));
         });
@@ -130,7 +130,7 @@ describe('template obligations', () => {
 
   it('adds the template site and the target slice to the fingerprint leaves', async () => {
     const root = await fixture(`
-      const Counter = craftComponent('Counter', {}, function* () {
+      const Counter = craftComponent('Counter', function* () {
         const count = yield* state('count', 0);
         return span(function* () { return yield* count(); });
       });
@@ -153,7 +153,7 @@ describe('template obligations', () => {
 
   it('shows every render location with nearby code and its exact line', async () => {
     const root = await fixture(`
-      const App = craftComponent('App', {}, function* () {
+      const App = craftComponent('App', function* () {
         const navOpen = yield* state('navOpen', false);
         return div([
           button('toggle', {
@@ -187,7 +187,7 @@ describe('template obligations', () => {
         const count = yield* state('count', 0);
         return span(function* () { return yield* count(); });
       };
-      const Counter = craftComponent('Counter', {}, counterView);
+      const Counter = craftComponent('Counter', counterView);
     `);
 
     const index = indexFor(root);
@@ -203,7 +203,7 @@ describe('template obligations', () => {
 
   it('reports a dynamic template reference as a known derivation hole', async () => {
     const root = await fixture(`
-      const Dynamic = craftComponent('Dynamic', {}, function* () {
+      const Dynamic = craftComponent('Dynamic', function* () {
         const model = yield* state('model', { title: 'hello' });
         return span(model['title']);
       });
@@ -217,7 +217,7 @@ describe('template obligations', () => {
 
   it('records the structural guards around an interactive promise', async () => {
     const root = await fixture(`
-      const Review = craftComponent('Review', {}, function* () {
+      const Review = craftComponent('Review', function* () {
         const dialogOpen = yield* state('dialogOpen', true);
         const actions = yield* state('actions', [{ id: 'cancel' }]);
         const dialog = yield* state('dialog', false, function* ({ update }: any) {

@@ -46,7 +46,7 @@ function sessionsPage() {
   const provideService = serviceApi[
     `provide${capitalizedServiceName}`
   ] as () => unknown;
-  const Page = craftComponent(`LoopGuardPage${id}`, {}, function* () {
+  const Page = craftComponent(`LoopGuardPage${id}`, function* () {
     yield* service();
     return div([p('sessions')]);
   }).pipe(withComponentProviders(() => [provideService()] as never));

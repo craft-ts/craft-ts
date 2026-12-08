@@ -33,7 +33,6 @@ export type Size = 'sm' | 'md' | 'lg';
  */
 export const DsButton = craftComponent(
   'DsButton',
-  {},
   (inputs: {
     readonly label: Input<string>;
     readonly tone: Input<Tone>;
@@ -58,7 +57,6 @@ export type DsButton = typeof DsButton;
 /** The same geometry without the fill — a second class, not a second component. */
 export const DsGhostButton = craftComponent(
   'DsGhostButton',
-  {},
   (inputs: {
     readonly label: Input<string>;
     readonly press: Output<() => void>;

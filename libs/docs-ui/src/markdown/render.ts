@@ -63,7 +63,11 @@ export const renderInlines = (inlines: readonly Inline[]): CraftNodeChild[] =>
         return node.external
           ? a(
               'docExternalLink',
-              { href: node.href, class: proseUi.link, rel: 'noopener noreferrer' },
+              {
+                href: node.href,
+                class: proseUi.link,
+                rel: 'noopener noreferrer',
+              },
               renderInlines(node.children),
             )
           : a(
@@ -142,18 +146,30 @@ function renderBlock(
         : ul({ class: proseUi.list }, items);
     }
     case 'quote':
-      return h('blockquote', { class: proseUi.quote }, renderBlocks(block.children, components, `${path}-`));
+      return h(
+        'blockquote',
+        { class: proseUi.quote },
+        renderBlocks(block.children, components, `${path}-`),
+      );
     case 'rule':
       return h('hr', { class: proseUi.rule });
     case 'table':
       return div({ class: proseUi.tableWrap }, [
         table({ class: proseUi.table }, [
           thead([
-            tr(block.head.map((cell) => th({ class: proseUi.th }, renderInlines(cell)))),
+            tr(
+              block.head.map((cell) =>
+                th({ class: proseUi.th }, renderInlines(cell)),
+              ),
+            ),
           ]),
           tbody(
             block.rows.map((row) =>
-              tr(row.map((cell) => td({ class: proseUi.td }, renderInlines(cell)))),
+              tr(
+                row.map((cell) =>
+                  td({ class: proseUi.td }, renderInlines(cell)),
+                ),
+              ),
             ),
           ),
         ]),
@@ -173,10 +189,16 @@ function renderBlock(
     case 'details':
       return details({ class: proseUi.details }, [
         summary({ class: proseUi.summary }, block.summary),
-        div({ class: proseUi.detailsBody }, renderBlocks(block.children, components, `${path}-`)),
+        div(
+          { class: proseUi.detailsBody },
+          renderBlocks(block.children, components, `${path}-`),
+        ),
       ]);
     case 'raw':
-      return div({ class: proseUi.raw }, renderBlocks(block.children, components, `${path}-`));
+      return div(
+        { class: proseUi.raw },
+        renderBlocks(block.children, components, `${path}-`),
+      );
     case 'row':
       return div(
         {
@@ -193,7 +215,10 @@ function renderBlock(
       const render = components[block.name];
       return render
         ? render()
-        : p({ class: proseUi.paragraph }, `Component ${block.name} is not registered.`);
+        : p(
+            { class: proseUi.paragraph },
+            `Component ${block.name} is not registered.`,
+          );
     }
     case 'code':
       return renderCode(block);
@@ -242,8 +267,11 @@ export interface DocPageInput {
 }
 
 /** A whole parsed page: the tree, rendered inside the prose column. */
-export const DocPage = craftComponent('DocPage', {}, function* (input: DocPageInput) {
-  const blocks = yield* input.blocks();
-  const components = yield* input.components();
-  return div({ class: proseUi.page }, renderBlocks(blocks, components));
-});
+export const DocPage = craftComponent(
+  'DocPage',
+  function* (input: DocPageInput) {
+    const blocks = yield* input.blocks();
+    const components = yield* input.components();
+    return div({ class: proseUi.page }, renderBlocks(blocks, components));
+  },
+);

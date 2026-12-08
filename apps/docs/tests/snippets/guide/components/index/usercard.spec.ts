@@ -18,7 +18,6 @@ type User = { name: string };
 
 const UserCard = craftComponent(
   'UserCard',
-  {},
   function* (inputs: {
     readonly user: Input<User>;
     readonly onRemove: Output<(user: User) => void>;

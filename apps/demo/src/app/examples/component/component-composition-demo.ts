@@ -35,14 +35,11 @@ export const { RestrictedContentView, provideRestrictedContentView } =
     },
   );
 
-const restrictedContent = craftComponent(
-  'restrictedContent',
-  { providers: [provideRestrictedContentView()] },
-  () =>
-    p({ class: componentUi.restricted }, function* () {
-      return `Private data: ${yield* RestrictedContentView.value()}`;
-    }),
-);
+const restrictedContent = craftComponent('restrictedContent', () =>
+  p({ class: componentUi.restricted }, function* () {
+    return `Private data: ${yield* RestrictedContentView.value()}`;
+  }),
+).pipe(withProviders([provideRestrictedContentView()]));
 
 export const {
   ComponentCompositionDemoView,
@@ -65,16 +62,14 @@ export const {
       yield* craftMethod('showNoAccessText', () =>
         set(
           'NO_ACCESS handled by catchTag (the boundary renders no template).',
-        ));
+        ),
+      );
     });
   },
 );
 
 export const componentCompositionDemo = craftComponent(
   'componentCompositionDemo',
-  {
-    providers: [provideComponentCompositionDemoView()],
-  },
   () =>
     section({ class: componentUi.page }, [
       heading('Reactive composition with providers'),
@@ -94,7 +89,9 @@ export const componentCompositionDemo = craftComponent(
       p(ComponentCompositionDemoView.lastHandledException),
       restrictedContent.pipe(
         withProviders([
-          provideRestrictedData(ComponentCompositionDemoView.canReadRestrictedData.restriction),
+          provideRestrictedData(
+            ComponentCompositionDemoView.canReadRestrictedData.restriction,
+          ),
         ]),
         catchTag.exhaustive({
           NO_ACCESS: function* () {
@@ -104,4 +101,4 @@ export const componentCompositionDemo = craftComponent(
       )({}),
       headingSection([componentProvidersDemo()]),
     ]),
-);
+).pipe(withProviders([provideComponentCompositionDemoView()]));

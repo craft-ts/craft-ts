@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   fieldErrorNode,
   forNode,
@@ -35,26 +36,33 @@ type Todo = { readonly id: number; readonly title: string };
 export const { FullDemoView, provideFullDemoView } = craftService(
   { name: 'fullDemoView', providedIn: 'toProvide' },
   function* () {
-    const nextId = yield* craftPrivate(state('nextId', 3, function* ({ state, update }) {
-      yield* craftMethod('take', function* () {
-        const _state = yield* state();
-        const id = _state;
-        yield* update((value) => value + 1);
-        return id;
-      });
-    }));
-    const records = yield* craftPrivate(state(
-      'records',
-      [
-        { id: 1, title: 'Learn Craft primitives' },
-        { id: 2, title: 'Build functional components' },
-      ] satisfies Todo[],
-      function* ({ update }) {
-        yield* craftMethod('add', (todo: Todo) => update((current) => [...current, todo]));
-        yield* craftMethod('remove', (id: number) =>
-          update((current) => current.filter((todo) => todo.id !== id)));
-      },
-    ));
+    const nextId = yield* craftPrivate(
+      state('nextId', 3, function* ({ state, update }) {
+        yield* craftMethod('take', function* () {
+          const _state = yield* state();
+          const id = _state;
+          yield* update((value) => value + 1);
+          return id;
+        });
+      }),
+    );
+    const records = yield* craftPrivate(
+      state(
+        'records',
+        [
+          { id: 1, title: 'Learn Craft primitives' },
+          { id: 2, title: 'Build functional components' },
+        ] satisfies Todo[],
+        function* ({ update }) {
+          yield* craftMethod('add', (todo: Todo) =>
+            update((current) => [...current, todo]),
+          );
+          yield* craftMethod('remove', (id: number) =>
+            update((current) => current.filter((todo) => todo.id !== id)),
+          );
+        },
+      ),
+    );
     const todos = yield* query('todos', {
       method: (_: undefined) => undefined,
       loader: function* () {
@@ -91,82 +99,78 @@ export const { FullDemoView, provideFullDemoView } = craftService(
   },
 );
 
-const FullDemo = craftComponent(
-  'FullDemo',
-  {
-    providers: [provideFullDemoView()],
-  },
-  () => div({ class: example.card }, [
-        heading({ class: example.title }, [
-          'Full primitives demo ',
-          StatusComponent({ status: FullDemoView.todos.status }),
-        ]),
-        p(
-          { class: example.text, 'data-exampleText': 'muted' },
-          'Query, mutations, optimistic interaction and functional rendering.',
-        ),
-        form(
-          'AddTodoForm',
+const FullDemo = craftComponent('FullDemo', () =>
+  div({ class: example.card }, [
+    heading({ class: example.title }, [
+      'Full primitives demo ',
+      StatusComponent({ status: FullDemoView.todos.status }),
+    ]),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'Query, mutations, optimistic interaction and functional rendering.',
+    ),
+    form(
+      'AddTodoForm',
+      {
+        class: example.row,
+        *submit(event) {
+          event.preventDefault();
+          yield* FullDemoView.titleForm.form.submit();
+        },
+      },
+      [
+        input('TodoNameToAddInput', {
+          class: example.input,
+          type: 'text',
+          placeholder: 'New todo',
+        }).pipe(CraftFieldDirective(FullDemoView.titleForm.form)),
+        button(
+          'AddTodoButton',
           {
-            class: example.row,
-            *submit(event) {
-              event.preventDefault();
-            yield* FullDemoView.titleForm.form.submit();
-            },
+            class: buttonUi.root,
+            'data-variant': 'primary',
+            type: 'submit',
+            disabled: FullDemoView.addTodo.isLoading,
           },
-          [
-            input('TodoNameToAddInput', {
-              class: example.input,
-              type: 'text',
-              placeholder: 'New todo',
-            }).pipe(CraftFieldDirective(FullDemoView.titleForm.form)),
+          'Add',
+        ),
+      ],
+    ).pipe(
+      fieldErrorNode.exhaustive({
+        required: () =>
+          p(
+            { class: example.text, 'data-exampleText': 'error' },
+            'A todo title is required.',
+          ),
+      }),
+    ),
+    ul(
+      { class: example.list },
+      forNode(
+        FullDemoView.todos.value,
+        { track: (todo) => todo.id, empty: () => p('No todos.') },
+        (todo) =>
+          li({ class: example.item }, [
+            span('TodoTitle', {}, function* () {
+              return (yield* todo()).title;
+            }),
             button(
-              'AddTodoButton',
+              'RemoveTodoButton',
               {
                 class: buttonUi.root,
-                'data-variant': 'primary',
-                type: 'submit',
-              disabled: FullDemoView.addTodo.isLoading,
+                'data-variant': 'secondary',
+                type: 'button',
+                disabled: FullDemoView.removeTodo.isLoading,
+                *click() {
+                  yield* FullDemoView.removeTodo.mutate((yield* todo()).id);
+                },
               },
-              'Add',
+              'Remove',
             ),
-          ],
-        ).pipe(
-          fieldErrorNode.exhaustive({
-            required: () =>
-              p(
-                { class: example.text, 'data-exampleText': 'error' },
-                'A todo title is required.',
-              ),
-          }),
-        ),
-        ul(
-          { class: example.list },
-          forNode(
-            FullDemoView.todos.value,
-            { track: (todo) => todo.id, empty: () => p('No todos.') },
-            (todo) =>
-              li({ class: example.item }, [
-                span('TodoTitle', {}, function* () {
-                  return (yield* todo()).title;
-                }),
-                button(
-                  'RemoveTodoButton',
-                  {
-                    class: buttonUi.root,
-                    'data-variant': 'secondary',
-                    type: 'button',
-                  disabled: FullDemoView.removeTodo.isLoading,
-                    *click() {
-                      yield* FullDemoView.removeTodo.mutate((yield* todo()).id);
-                    },
-                  },
-                  'Remove',
-                ),
-              ]),
-          ),
-        ),
-    ]),
-);
+          ]),
+      ),
+    ),
+  ]),
+).pipe(withProviders([provideFullDemoView()]));
 
 export default FullDemo;

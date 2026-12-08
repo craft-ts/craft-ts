@@ -144,10 +144,10 @@ import { overrideService } from '@craft-ts/core';
 craftDirective(name, meta, transforms);
 ```
 
-| Key                   | What it does                                            |
-| --------------------- | ------------------------------------------------------- |
-| `transforms.service`  | replaces a service in the scope the directive installs  |
-| `transforms.template` | wraps the template, and may decide not to render it     |
+| Key                   | What it does                                           |
+| --------------------- | ------------------------------------------------------ |
+| `transforms.service`  | replaces a service in the scope the directive installs |
+| `transforms.template` | wraps the template, and may decide not to render it    |
 
 Both are optional: a directive may transform only the service, only the
 template, or both.
@@ -167,12 +167,11 @@ component caller only provides the original `user` input.
 ```ts
 const Card = craftComponent(
   'Card',
-  { providers: [provideUserPanelView()] },
   function* (inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView(inputs);
     return div(user.name);
   },
-).pipe(InteractivePermissions);
+).pipe(withProviders([provideUserPanelView()])).pipe(InteractivePermissions);
 ```
 
 What the component reads is resolved in the scope the directive installed:
@@ -208,12 +207,11 @@ const hasPermission = (permission: Permission) =>
 
 const Card = craftComponent(
   'Card',
-  { providers: [provideUserPanelView()] },
   function* (inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView(inputs);
     return div(user.name);
   },
-).pipe(hasPermission('edit'));
+).pipe(withProviders([provideUserPanelView()])).pipe(hasPermission('edit'));
 ```
 
 `edit` is internal configuration. The caller of `Card` does not provide it.
@@ -240,7 +238,6 @@ const hasPermissionInput = craftDirective('hasPermissionInput', {}, {
 
 const Card = craftComponent(
   'Card',
-  {},
   ({ user }: { readonly user: Input<User> }) => div(user.name),
 ).pipe(hasPermissionInput);
 
@@ -273,12 +270,11 @@ const onlyEditable = craftDirective('onlyEditable', {}, {
 
 const EditableCard = craftComponent(
   'EditableCard',
-  { providers: [provideUserPanelView()] },
   function* (inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView(inputs);
     return div(user.name);
   },
-).pipe(InteractivePermissions, onlyEditable);
+).pipe(withProviders([provideUserPanelView()])).pipe(InteractivePermissions, onlyEditable);
 ```
 
 Transformations apply from left to right:

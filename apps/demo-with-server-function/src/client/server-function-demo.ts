@@ -2,6 +2,7 @@ import {
   article,
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   footer,
@@ -170,214 +171,202 @@ export const { ServerFunctionDemoView, provideServerFunctionDemoView } =
     },
   );
 
-const ServerFunctionDemo = craftComponent(
-  'ServerFunctionDemo',
-  {
-    providers: [provideServerFunctionDemoView()],
-  },
-  function* () {
-    return main({ class: demoPage.shell }, [
-      header({ class: demoPage.hero }, [
-        div({ class: demoPage.eyebrow }, [
-          span({ class: demoPage.pulse }),
-          ' runnable playground',
-        ]),
-        heading(
-          { class: demoPage.title },
-          'Frontend → DI → Server Function → Effect → DB',
-        ),
-        p(
-          { class: demoPage.heroCopy },
-          'The frontend reads the current user through DI for immediate UX feedback. The backend reads its own session and checks the role before accessing data.',
-        ),
+const ServerFunctionDemo = craftComponent('ServerFunctionDemo', function* () {
+  return main({ class: demoPage.shell }, [
+    header({ class: demoPage.hero }, [
+      div({ class: demoPage.eyebrow }, [
+        span({ class: demoPage.pulse }),
+        ' runnable playground',
       ]),
-      section({ class: demoPage.workspace }, [
-        div({ class: demoPage.panel }, [
-          div({ class: demoPage.panelHeading }, [
-            div([
-              span({ class: demoPage.kicker }, 'Protected server function'),
-              heading({ class: demoPage.panelTitle }, 'Search users'),
-            ]),
-            span({ class: demoPage.mono }, 'demo.users.authenticated-list'),
+      heading(
+        { class: demoPage.title },
+        'Frontend → DI → Server Function → Effect → DB',
+      ),
+      p(
+        { class: demoPage.heroCopy },
+        'The frontend reads the current user through DI for immediate UX feedback. The backend reads its own session and checks the role before accessing data.',
+      ),
+    ]),
+    section({ class: demoPage.workspace }, [
+      div({ class: demoPage.panel }, [
+        div({ class: demoPage.panelHeading }, [
+          div([
+            span({ class: demoPage.kicker }, 'Protected server function'),
+            heading({ class: demoPage.panelTitle }, 'Search users'),
           ]),
-          p(
-            { class: demoPage.copy },
-            'The role comes from a client-side Craft service: if the user is not an admin, no network request is sent. This check improves UX, but the server does not trust it.',
-          ),
-          div({ class: demoPage.requestCard }, [
-            span({ class: demoPage.requestDot }),
-            div([
-              strong({ class: demoPage.requestTitle }, function* () {
-                return `User: ${(yield* (yield* ServerFunctionDemoView()).currentUser())?.id ?? '…'}`;
-              }),
-              small({ class: demoPage.requestDetail }, function* () {
-                return `Role: ${(yield* (yield* ServerFunctionDemoView()).currentUser())?.role ?? '…'}`;
-              }),
-            ]),
-          ]),
-          form(
-            'searchForm',
-            {
-              *submit(event) {
-                (yield* ServerFunctionDemoView()).submitSearchClientServerFunctionDemo(
-                  event,
-                );
-              },
-            },
-            [
-              label(
-                { class: demoPage.label, htmlFor: 'filterInput' },
-                'Filter',
-              ),
-              div({ class: demoPage.searchRow }, [
-                input('filterInput', {
-                  class: demoPage.input,
-                  type: 'search',
-                  value: function* () {
-                    return yield* (yield* ServerFunctionDemoView()).searchInputClientServerFunctionDemo();
-                  },
-                  placeholder: 'ada, craft.dev…',
-                  autocomplete: 'off',
-                  'aria-label': 'User filter',
-                  *input(event) {
-                    (yield* ServerFunctionDemoView()).setSearchInputClientServerFunctionDemo(
-                      event.target.value,
-                    );
-                  },
-                }),
-                button(
-                  'searchButton',
-                  {
-                    class: demoPage.button,
-                    type: 'submit',
-                    disabled: function* () {
-                      return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.isLoading();
-                    },
-                  },
-                  'Run ↗',
-                ),
-              ]),
-            ],
-          ),
-          div({ class: demoPage.requestCard }, [
-            span({ class: demoPage.requestDot }),
-            div([
-              strong({ class: demoPage.requestTitle }, function* () {
-                return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.requestTitle();
-              }),
-              small({ class: demoPage.requestDetail }, function* () {
-                return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.requestDetail();
-              }),
-            ]),
-          ]),
+          span({ class: demoPage.mono }, 'demo.users.authenticated-list'),
         ]),
-        div({ class: demoPage.panel }, [
-          div({ class: demoPage.panelHeading }, [
-            div([
-              span({ class: demoPage.kicker }, 'Response'),
-              heading({ class: demoPage.panelTitle }, 'Users'),
-            ]),
-            span({ class: demoPage.countBadge }, function* () {
-              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.resultCount();
+        p(
+          { class: demoPage.copy },
+          'The role comes from a client-side Craft service: if the user is not an admin, no network request is sent. This check improves UX, but the server does not trust it.',
+        ),
+        div({ class: demoPage.requestCard }, [
+          span({ class: demoPage.requestDot }),
+          div([
+            strong({ class: demoPage.requestTitle }, function* () {
+              return `User: ${(yield* (yield* ServerFunctionDemoView()).currentUser())?.id ?? '…'}`;
+            }),
+            small({ class: demoPage.requestDetail }, function* () {
+              return `Role: ${(yield* (yield* ServerFunctionDemoView()).currentUser())?.role ?? '…'}`;
             }),
           ]),
-          ifNode(
-            'authenticated-users-loading',
-            function* () {
-              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.isLoading();
+        ]),
+        form(
+          'searchForm',
+          {
+            *submit(event) {
+              (yield* ServerFunctionDemoView()).submitSearchClientServerFunctionDemo(
+                event,
+              );
             },
-            () =>
-              p(
-                { class: demoPage.loading },
-                '⏳ The Effect backend is working…',
-              ),
-          ),
-          ifNode(
-            'authenticated-users-access-denied',
-            function* () {
-              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.accessDenied();
-            },
-            () =>
-              div({ class: demoPage.empty }, [
-                strong({ class: demoPage.emptyTitle }, 'Access denied'),
-                span(
-                  { class: demoPage.emptyText },
-                  'The client-side check blocked the request before it reached the network: admin role required.',
-                ),
-              ]),
-          ),
-          ifNode(
-            'authenticated-users-not-found',
-            function* () {
-              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.notFound();
-            },
-            () =>
-              div({ class: demoPage.empty }, [
-                strong({ class: demoPage.emptyTitle }, 'No users found'),
-                span({ class: demoPage.emptyText }, function* () {
-                  return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.notFoundMessage();
-                }),
-                span(
-                  { class: demoPage.emptyText },
-                  'The server returned a 404 exception for this filter.',
-                ),
-              ]),
-          ),
-          ifNode(
-            'authenticated-users-has-users',
-            function* () {
-              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.hasUsers();
-            },
-            () =>
-              ul(
-                { class: demoPage.results },
-                forNode(
-                  function* () {
-                    return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.value();
+          },
+          [
+            label({ class: demoPage.label, htmlFor: 'filterInput' }, 'Filter'),
+            div({ class: demoPage.searchRow }, [
+              input('filterInput', {
+                class: demoPage.input,
+                type: 'search',
+                value: function* () {
+                  return yield* (yield* ServerFunctionDemoView()).searchInputClientServerFunctionDemo();
+                },
+                placeholder: 'ada, craft.dev…',
+                autocomplete: 'off',
+                'aria-label': 'User filter',
+                *input(event) {
+                  (yield* ServerFunctionDemoView()).setSearchInputClientServerFunctionDemo(
+                    event.target.value,
+                  );
+                },
+              }),
+              button(
+                'searchButton',
+                {
+                  class: demoPage.button,
+                  type: 'submit',
+                  disabled: function* () {
+                    return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.isLoading();
                   },
-                  { track: (user) => user.id },
-                  (user) =>
-                    article({ class: demoPage.row }, [
-                      div({ class: demoPage.avatar }, function* () {
-                        return (yield* user()).name.slice(0, 1);
-                      }),
-                      div({ class: demoPage.rowInfo }, [
-                        strong({ class: demoPage.rowName }, function* () {
-                          return (yield* user()).name;
-                        }),
-                        span({ class: demoPage.rowMeta }, function* () {
-                          return (yield* user()).email;
-                        }),
-                      ]),
-                      span({ class: demoPage.rowId }, function* () {
-                        return `#${(yield* user()).id}`;
-                      }),
-                    ]),
-                ),
+                },
+                'Run ↗',
               ),
-          ),
-          ifNode(
-            'authenticated-users-empty',
-            function* () {
-              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.isEmpty();
-            },
-            () =>
-              div({ class: demoPage.empty }, [
-                strong({ class: demoPage.emptyTitle }, 'No results loaded'),
-                span(
-                  { class: demoPage.emptyText },
-                  'Run a search to display users.',
-                ),
-              ]),
-          ),
+            ]),
+          ],
+        ),
+        div({ class: demoPage.requestCard }, [
+          span({ class: demoPage.requestDot }),
+          div([
+            strong({ class: demoPage.requestTitle }, function* () {
+              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.requestTitle();
+            }),
+            small({ class: demoPage.requestDetail }, function* () {
+              return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.requestDetail();
+            }),
+          ]),
         ]),
       ]),
-      footer({ class: demoPage.footer }, [
-        span('Same Effect service, two instances: client and server.'),
-        span({ class: demoPage.footerFile }, 'apps/demo-with-server-function'),
+      div({ class: demoPage.panel }, [
+        div({ class: demoPage.panelHeading }, [
+          div([
+            span({ class: demoPage.kicker }, 'Response'),
+            heading({ class: demoPage.panelTitle }, 'Users'),
+          ]),
+          span({ class: demoPage.countBadge }, function* () {
+            return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.resultCount();
+          }),
+        ]),
+        ifNode(
+          'authenticated-users-loading',
+          function* () {
+            return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.isLoading();
+          },
+          () =>
+            p({ class: demoPage.loading }, '⏳ The Effect backend is working…'),
+        ),
+        ifNode(
+          'authenticated-users-access-denied',
+          function* () {
+            return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.accessDenied();
+          },
+          () =>
+            div({ class: demoPage.empty }, [
+              strong({ class: demoPage.emptyTitle }, 'Access denied'),
+              span(
+                { class: demoPage.emptyText },
+                'The client-side check blocked the request before it reached the network: admin role required.',
+              ),
+            ]),
+        ),
+        ifNode(
+          'authenticated-users-not-found',
+          function* () {
+            return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.notFound();
+          },
+          () =>
+            div({ class: demoPage.empty }, [
+              strong({ class: demoPage.emptyTitle }, 'No users found'),
+              span({ class: demoPage.emptyText }, function* () {
+                return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.notFoundMessage();
+              }),
+              span(
+                { class: demoPage.emptyText },
+                'The server returned a 404 exception for this filter.',
+              ),
+            ]),
+        ),
+        ifNode(
+          'authenticated-users-has-users',
+          function* () {
+            return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.hasUsers();
+          },
+          () =>
+            ul(
+              { class: demoPage.results },
+              forNode(
+                function* () {
+                  return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.value();
+                },
+                { track: (user) => user.id },
+                (user) =>
+                  article({ class: demoPage.row }, [
+                    div({ class: demoPage.avatar }, function* () {
+                      return (yield* user()).name.slice(0, 1);
+                    }),
+                    div({ class: demoPage.rowInfo }, [
+                      strong({ class: demoPage.rowName }, function* () {
+                        return (yield* user()).name;
+                      }),
+                      span({ class: demoPage.rowMeta }, function* () {
+                        return (yield* user()).email;
+                      }),
+                    ]),
+                    span({ class: demoPage.rowId }, function* () {
+                      return `#${(yield* user()).id}`;
+                    }),
+                  ]),
+              ),
+            ),
+        ),
+        ifNode(
+          'authenticated-users-empty',
+          function* () {
+            return yield* (yield* ServerFunctionDemoView()).usersQueryClientServerFunctionDemo.isEmpty();
+          },
+          () =>
+            div({ class: demoPage.empty }, [
+              strong({ class: demoPage.emptyTitle }, 'No results loaded'),
+              span(
+                { class: demoPage.emptyText },
+                'Run a search to display users.',
+              ),
+            ]),
+        ),
       ]),
-    ]);
-  },
-);
+    ]),
+    footer({ class: demoPage.footer }, [
+      span('Same Effect service, two instances: client and server.'),
+      span({ class: demoPage.footerFile }, 'apps/demo-with-server-function'),
+    ]),
+  ]);
+}).pipe(withProviders([provideServerFunctionDemoView()]));
 
 export { ServerFunctionDemo };

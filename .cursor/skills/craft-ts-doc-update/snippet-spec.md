@@ -32,7 +32,6 @@ type User = { name: string };
 
 const UserCard = craftComponent(
   'UserCard',
-  {},
   (user: Input<User>, onRemove: Output<(user: User) => void>) => ({
     user: deepYieldable(user),
     onRemove,

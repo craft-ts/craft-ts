@@ -1,6 +1,7 @@
 import {
   bootstrapCraft,
   craftComponent,
+  withProviders,
   div,
   span,
   forNode,
@@ -44,7 +45,6 @@ const { Bench, provideBench } = craftService(
 );
 const Row = craftComponent(
   'FrameworkBenchRow',
-  {},
   (inputs: {
     row: Input<{ id: number; label: string }>;
     position: Input<number>;
@@ -67,22 +67,18 @@ const Row = craftComponent(
       ],
     ),
 );
-const App = craftComponent(
-  'FrameworkBenchApp',
-  { providers: [provideBench()] },
-  () => {
-    const injector = ɵinject(CraftInjector);
-    installActionHandler((action) =>
-      runInCraftContext(injector, () => craftUse(Bench.model.action(action))),
-    );
-    return div(
-      { id: 'rows', 'data-revision': Bench.revision },
-      forNode(Bench.rows, { track: (row) => row.id }, (row, index) =>
-        Row({ row, position: index }),
-      ),
-    );
-  },
-);
+const App = craftComponent('FrameworkBenchApp', () => {
+  const injector = ɵinject(CraftInjector);
+  installActionHandler((action) =>
+    runInCraftContext(injector, () => craftUse(Bench.model.action(action))),
+  );
+  return div(
+    { id: 'rows', 'data-revision': Bench.revision },
+    forNode(Bench.rows, { track: (row) => row.id }, (row, index) =>
+      Row({ row, position: index }),
+    ),
+  );
+}).pipe(withProviders([provideBench()]));
 begin();
 bootstrapCraft({
   host: document.getElementById('mount')!,

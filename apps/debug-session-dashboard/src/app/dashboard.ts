@@ -2,6 +2,7 @@ import { i18n } from '../shared/util/catalog';
 import {
   button,
   craftComponent,
+  withProviders,
   CraftRouterOutlet,
   div,
   nav,
@@ -18,7 +19,10 @@ import {
 } from '@craft-ts/ui';
 import { ui } from '../shared/ui/dashboard.style';
 import { replayHost } from '../shared/util/replay-browser';
-import { ReplayRoute, provideReplayRoute } from '../shared/state/replay-route.service';
+import {
+  ReplayRoute,
+  provideReplayRoute,
+} from '../shared/state/replay-route.service';
 import { page } from '../shared/state/replay-state';
 import { lit } from '../shared/util/view-helpers';
 
@@ -29,13 +33,6 @@ import { lit } from '../shared/util/view-helpers';
  */
 export const DebugSessionDashboard = craftComponent(
   'DebugSessionDashboard',
-  {
-    providers: [
-      provideDocModeView(),
-      provideDocSeasonView(),
-      provideReplayRoute(),
-    ],
-  },
   function* () {
     yield* ReplayRoute();
 
@@ -43,8 +40,8 @@ export const DebugSessionDashboard = craftComponent(
       div({ class: ui.brand }, [
         div({ class: ui.brandMark }, [DocLogo({})]),
         div([
-          span({ class: ui.brandName }, i18n.t("copy.copy001")),
-          span({ class: ui.brandKind }, i18n.t("copy.copy002")),
+          span({ class: ui.brandName }, i18n.t('copy.copy001')),
+          span({ class: ui.brandKind }, i18n.t('copy.copy002')),
         ]),
       ]),
       // The two lists of the archive. A replay belongs to the sessions.
@@ -69,7 +66,7 @@ export const DebugSessionDashboard = craftComponent(
               yield* CraftRouter.navigate({ to: '' });
             },
           },
-          i18n.t("copy.copy003"),
+          i18n.t('copy.copy003'),
         ),
         button(
           'navRecipes',
@@ -87,7 +84,7 @@ export const DebugSessionDashboard = craftComponent(
               yield* CraftRouter.navigate({ to: 'recipes' });
             },
           },
-          i18n.t("copy.copy004"),
+          i18n.t('copy.copy004'),
         ),
         button(
           'navCoverage',
@@ -105,7 +102,7 @@ export const DebugSessionDashboard = craftComponent(
               yield* CraftRouter.navigate({ to: 'coverage' });
             },
           },
-          i18n.t("copy.copy202"),
+          i18n.t('copy.copy202'),
         ),
         button(
           'navSuite',
@@ -154,4 +151,10 @@ export const DebugSessionDashboard = craftComponent(
       div({ class: ui.page }, CraftRouterOutlet()),
     ]).pipe(replayHost);
   },
+).pipe(
+  withProviders([
+    provideDocModeView(),
+    provideDocSeasonView(),
+    provideReplayRoute(),
+  ]),
 );

@@ -27,15 +27,14 @@ const whenDirective = craftDirective(
   'whenDirective',
   {},
   {
-    template:
-      (baseTemplate) => (inputs: { readonly when: Input<boolean> }) =>
-        craftUse(inputs.when()) ? baseTemplate(inputs) : [],
+    template: (baseTemplate) => (inputs: { readonly when: Input<boolean> }) =>
+      craftUse(inputs.when()) ? baseTemplate(inputs) : [],
   },
 );
 
-const Panel = craftComponent('Panel', {}, () =>
-  div(p('Conditional content')),
-).pipe(whenDirective);
+const Panel = craftComponent('Panel', () => div(p('Conditional content'))).pipe(
+  whenDirective,
+);
 
 Panel({
   when: function* () {

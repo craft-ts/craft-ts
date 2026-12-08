@@ -1,5 +1,6 @@
 import {
   craftComponent,
+  withProviders,
   div,
   h,
   ifNode,
@@ -50,10 +51,7 @@ const { UsersApi } = craftService(
         return user;
       }),
     );
-    yield* craftExpose(
-      'availableUserIds',
-      USER_IDS,
-    );
+    yield* craftExpose('availableUserIds', USER_IDS);
   },
 );
 
@@ -99,9 +97,6 @@ export const { CraftServiceUserDetailView, provideCraftServiceUserDetailView } =
 
 const CraftServiceUserDetailComponent = craftComponent(
   'CraftServiceUserDetailComponent',
-  {
-    providers: [provideCraftServiceUserDetailView()],
-  },
   () =>
     div({ class: example.centered }, [
       heading({ class: example.title }, 'craftService User Detail (query)'),
@@ -131,11 +126,23 @@ const CraftServiceUserDetailComponent = craftComponent(
           () =>
             h('dl', { class: example.definitions }, [
               h('dt', { class: example.term }, 'ID'),
-              h('dd', { class: example.definition }, CraftServiceUserDetailView.userIdValue),
+              h(
+                'dd',
+                { class: example.definition },
+                CraftServiceUserDetailView.userIdValue,
+              ),
               h('dt', { class: example.term }, 'Name'),
-              h('dd', { class: example.definition }, CraftServiceUserDetailView.userName),
+              h(
+                'dd',
+                { class: example.definition },
+                CraftServiceUserDetailView.userName,
+              ),
               h('dt', { class: example.term }, 'Email'),
-              h('dd', { class: example.definition }, CraftServiceUserDetailView.userEmail),
+              h(
+                'dd',
+                { class: example.definition },
+                CraftServiceUserDetailView.userEmail,
+              ),
             ]),
           () =>
             ifNode(
@@ -155,6 +162,6 @@ const CraftServiceUserDetailComponent = craftComponent(
         ),
       ]),
     ]),
-);
+).pipe(withProviders([provideCraftServiceUserDetailView()]));
 
 export default CraftServiceUserDetailComponent;

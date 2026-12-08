@@ -59,7 +59,7 @@ function recipeFacts(
 }
 
 /** Every recipe the local archive knows, newest first. */
-export const RecipesPage = craftComponent('RecipesPage', {}, function* () {
+export const RecipesPage = craftComponent('RecipesPage', function* () {
   const rows = ul(
     { class: ui.sessions, 'data-lab': 'recipe-catalog' },
     forNode(
@@ -68,65 +68,67 @@ export const RecipesPage = craftComponent('RecipesPage', {}, function* () {
       },
       { track: (recipe) => recipe.id },
       (recipe) =>
-      li(
-        { class: ui.row },
-        button(
-          'openRecipeDetail',
-          {
-            type: 'button',
-            class: ui.rowOpen,
-            'data-lab': 'recipe-card',
-            click: function* () {
-              const item = yield* recipe();
-              yield* CraftRouter.navigate({
-                to: 'recipes/:recipeId',
-                params: { recipeId: item.id },
-              });
+        li(
+          { class: ui.row },
+          button(
+            'openRecipeDetail',
+            {
+              type: 'button',
+              class: ui.rowOpen,
+              'data-lab': 'recipe-card',
+              click: function* () {
+                const item = yield* recipe();
+                yield* CraftRouter.navigate({
+                  to: 'recipes/:recipeId',
+                  params: { recipeId: item.id },
+                });
+              },
             },
-          },
-          [
-            span({ class: ui.rowTitle }, [
-              span(function* () {
-                const recipeItem = yield* recipe();
-                return recipeName(recipeItem);
-              }),
+            [
+              span({ class: ui.rowTitle }, [
+                span(function* () {
+                  const recipeItem = yield* recipe();
+                  return recipeName(recipeItem);
+                }),
+                span(
+                  {
+                    class: badgeUi.root,
+                    'data-lab': 'recipe-validation-status',
+                    'data-tone': function* () {
+                      const recipeItem = yield* recipe();
+                      return recipeValidationTone(recipeItem.validation.status);
+                    },
+                  },
+                  function* () {
+                    const recipeItem = yield* recipe();
+                    return RECIPE_VALIDATION_LABEL[
+                      recipeItem.validation.status
+                    ];
+                  },
+                ),
+              ]),
               span(
                 {
-                  class: badgeUi.root,
-                  'data-lab': 'recipe-validation-status',
-                  'data-tone': function* () {
-                    const recipeItem = yield* recipe();
-                    return recipeValidationTone(recipeItem.validation.status);
+                  class: ui.rowMeta,
+                  hidden: function* () {
+                    const item = yield* recipe();
+                    return recipeDescription(item) === recipeName(item);
                   },
                 },
                 function* () {
                   const recipeItem = yield* recipe();
-                  return RECIPE_VALIDATION_LABEL[recipeItem.validation.status];
+                  return recipeDescription(recipeItem);
                 },
               ),
-            ]),
-            span(
-              {
-                class: ui.rowMeta,
-                hidden: function* () {
-                  const item = yield* recipe();
-                  return recipeDescription(item) === recipeName(item);
-                },
-              },
-              function* () {
-                const recipeItem = yield* recipe();
-                return recipeDescription(recipeItem);
-              },
-            ),
-            span({ class: ui.rowLineage }, function* () {
-              return recipeFacts(
-                yield* recipe(),
-                yield* (yield* SessionArchive()).sessions.savedSessions(),
-              );
-            }),
-          ],
+              span({ class: ui.rowLineage }, function* () {
+                return recipeFacts(
+                  yield* recipe(),
+                  yield* (yield* SessionArchive()).sessions.savedSessions(),
+                );
+              }),
+            ],
+          ),
         ),
-      ),
     ),
   );
 
@@ -136,8 +138,9 @@ export const RecipesPage = craftComponent('RecipesPage', {}, function* () {
       'data-lab': 'empty-recipes',
       hidden: function* () {
         return (
-          yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList()
-        ).length > 0;
+          (yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList())
+            .length > 0
+        );
       },
     },
     i18n.t('copy.copy042'),

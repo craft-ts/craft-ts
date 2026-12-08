@@ -508,22 +508,33 @@ export class ComponentRenderedNode implements RenderedNode {
 
     let renderContext: RenderContext;
     const handledResourceExceptionCodes = new Set<string>();
-    const componentBoundary = composition.catchNodePosition
-      ? (exception: AnyCraftException): boolean => {
-          if (!composition.catchHandlers?.[exception._tag]) {
-            return context.exceptionBoundary?.(exception) ?? false;
+    const forwardsChildExceptions =
+      composition.forwardChildExceptions === true &&
+      (composition.catchNodePosition !== undefined ||
+        composition.catchTagHandlers !== undefined);
+    const componentBoundary =
+      composition.catchNodePosition || forwardsChildExceptions
+        ? (exception: AnyCraftException): boolean => {
+            if (
+              !composition.catchHandlers?.[exception._tag] &&
+              !(
+                forwardsChildExceptions &&
+                composition.catchTagHandlers?.[exception._tag]
+              )
+            ) {
+              return context.exceptionBoundary?.(exception) ?? false;
+            }
+            this.renderComposedException(
+              definition,
+              exception,
+              renderInjector,
+              renderContext,
+              context,
+              hostTarget,
+            );
+            return true;
           }
-          this.renderComposedException(
-            definition,
-            exception,
-            renderInjector,
-            renderContext,
-            context,
-            hostTarget,
-          );
-          return true;
-        }
-      : undefined;
+        : undefined;
     renderContext = childContext(componentRenderContext, {
       injector: environmentInjector,
       handledResourceExceptionCodes,
@@ -573,6 +584,9 @@ export class ComponentRenderedNode implements RenderedNode {
         injector: renderInjector,
         handledResourceExceptionCodes,
         componentContext: this.resolvedServices,
+        ...(forwardsChildExceptions && componentBoundary
+          ? { exceptionBoundary: componentBoundary }
+          : {}),
       });
       this.view.updateContext(renderContext);
       this.registerRuntimeTargets(definition, undefined, renderInjector);

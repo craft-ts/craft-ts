@@ -231,7 +231,7 @@ const { counter } = state('counter', 0, function* ({ set, update }) {
 import { button, craftComponent, p } from '@craft-ts/component';
 import { on$, source$, state, craftMethod } from '@craft-ts/core';
 
-export const Counter = craftComponent('Counter', {}, function* () {
+export const Counter = craftComponent('Counter', function* () {
   // a source for reset events
   const reset$ = source$<void>('reset$');
 

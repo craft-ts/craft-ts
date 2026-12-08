@@ -179,7 +179,6 @@ export const { ReviewActionDialogsView, provideReviewActionDialogsView } =
 
 export const ReviewActionDialogs = craftComponent(
   'ReviewActionDialogs',
-  {},
   function* (inputs: Inputs) {
     const {
       t,

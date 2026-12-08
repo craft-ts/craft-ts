@@ -9,7 +9,7 @@ const rule = require('./no-render-writes.cjs');
 describe('no-render-writes', () => {
   it('reports writes in a component template and a render binding', async () => {
     const result = await lintFixture(`
-      craftComponent('Counter', {}, function* () {
+      craftComponent('Counter', function* () {
         const { count } = yield* CounterView();
         count.set(1);
         return p(() => {
@@ -27,7 +27,7 @@ describe('no-render-writes', () => {
 
   it('allows writes from DOM events and output callbacks', async () => {
     const result = await lintFixture(`
-      craftComponent('Counter', {}, function* () {
+      craftComponent('Counter', function* () {
         const { count } = yield* CounterView();
         return div([
           button({ click: () => count.update(value => value + 1) }, '+'),
@@ -41,8 +41,8 @@ describe('no-render-writes', () => {
 
   it('reports a nested component template only once', async () => {
     const result = await lintFixture(`
-      craftComponent('Parent', {}, () => {
-        const Child = craftComponent('Child', {}, function* () {
+      craftComponent('Parent', () => {
+        const Child = craftComponent('Child', function* () {
           const { count } = yield* CounterView();
           count.set(1);
           return p('child');

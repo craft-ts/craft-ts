@@ -1,4 +1,10 @@
-import { craftComponent, div, heading, section, type Input } from '@craft-ts/component';
+import {
+  craftComponent,
+  div,
+  heading,
+  section,
+  type Input,
+} from '@craft-ts/component';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
 import { ControlRoomView } from './control-room-view.service';
@@ -56,7 +62,12 @@ const FIELDS: readonly { readonly name: string; readonly hint: string }[] = [
   { name: 'Contractor', hint: 'Company' },
   { name: 'Spare part', hint: 'Part number' },
 ];
-const RATINGS: readonly string[] = ['Air quality', 'Noise', 'Cleanliness', 'Lighting'];
+const RATINGS: readonly string[] = [
+  'Air quality',
+  'Noise',
+  'Cleanliness',
+  'Lighting',
+];
 const SECTIONS: readonly { readonly title: string; readonly body: string }[] = [
   {
     title: 'Start-up procedure',
@@ -85,7 +96,6 @@ const band = {
 
 export const Room = craftComponent(
   'Room',
-  {},
   (inputs: { readonly bay: Input<string> }) =>
     section({ class: controlRoom.room }, [
       heading({ class: example.subtitle }, inputs.bay),

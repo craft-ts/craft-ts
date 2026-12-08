@@ -1,5 +1,22 @@
-import { button, craftComponent, div, ifNode, input, label, small, withComponentProviders, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, state, type CraftServiceInput } from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  ifNode,
+  input,
+  label,
+  small,
+  withComponentProviders,
+  type Input,
+} from '@craft-ts/component';
+import {
+  craftComputed,
+  craftMethod,
+  craftService,
+  state,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../../event-value';
 import { example } from '../../shared/example.style';
@@ -30,7 +47,6 @@ export const { ControlRoomSwitchView, provideControlRoomSwitchView } =
 
 export const Switch = craftComponent(
   'Switch',
-  { providers: [provideControlRoomSwitchView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       button(
@@ -46,7 +62,7 @@ export const Switch = craftComponent(
         [inputs.name, ': ', ControlRoomSwitchView.on.stateLabel],
       ),
     ]),
-);
+).pipe(withProviders([provideControlRoomSwitchView()]));
 
 // -- Slider -----------------------------------------------------------------
 
@@ -64,10 +80,8 @@ export const { ControlRoomSliderView, provideControlRoomSliderView } =
         function* ({ set, state: read }) {
           yield* craftMethod('moveTo', (next: number) => set(next));
           yield* craftComputed('aboveLimit', function* () {
-              return (
-                (yield* read()) ?? (yield* inputs.$provided.start())
-              ) >= 80;
-            });
+            return ((yield* read()) ?? (yield* inputs.$provided.start())) >= 80;
+          });
         },
       );
       yield* craftMethod('moveTo', function* (next: number) {
@@ -79,30 +93,37 @@ export const { ControlRoomSliderView, provideControlRoomSliderView } =
 
 export const Slider = craftComponent(
   'Slider',
-  {},
   (inputs: { readonly name: Input<string>; readonly start: Input<number> }) =>
     div({ class: controlRoom.widget }, [
       label({ class: example.label }, [
         inputs.name,
         ' · ',
         function* () {
-          return String((yield* ControlRoomSliderView.position()) ?? (yield* inputs.start()));
+          return String(
+            (yield* ControlRoomSliderView.position()) ??
+              (yield* inputs.start()),
+          );
         },
         input('sliderRange', {
           type: 'range',
           min: '0',
           max: '100',
           value: function* () {
-            return String((yield* ControlRoomSliderView.position()) ?? (yield* inputs.start()));
+            return String(
+              (yield* ControlRoomSliderView.position()) ??
+                (yield* inputs.start()),
+            );
           },
           input: function* (event) {
             yield* ControlRoomSliderView['moveTo'](Number(eventValue(event)));
           },
         }),
       ]),
-      ifNode(
-        ControlRoomSliderView.position.aboveLimit,
-        () => small({ class: example.text, 'data-exampleText': 'error' }, 'Above the 80 limit'),
+      ifNode(ControlRoomSliderView.position.aboveLimit, () =>
+        small(
+          { class: example.text, 'data-exampleText': 'error' },
+          'Above the 80 limit',
+        ),
       ),
     ]),
 ).pipe(

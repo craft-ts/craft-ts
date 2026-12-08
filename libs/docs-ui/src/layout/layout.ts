@@ -1,6 +1,7 @@
 import {
   aside,
   craftComponent,
+  withProviders,
   div,
   main,
   renderContent,
@@ -157,14 +158,6 @@ export interface LayoutInput {
  */
 export const DocLayout = craftComponent(
   'DocLayout',
-  {
-    providers: [
-      provideDocLayoutView(),
-      provideDocModeView(),
-      provideDocSeasonView(),
-      provideDocToastQueue(),
-    ],
-  },
   function* (props: LayoutInput) {
     const view = yield* DocLayoutView();
     const site = yield* props.site();
@@ -357,4 +350,11 @@ export const DocLayout = craftComponent(
       ],
     );
   },
+).pipe(
+  withProviders([
+    provideDocLayoutView(),
+    provideDocModeView(),
+    provideDocSeasonView(),
+    provideDocToastQueue(),
+  ]),
 );

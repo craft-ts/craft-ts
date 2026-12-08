@@ -37,7 +37,6 @@ The Craft component carries its own dependency contract. It also works standalon
 ```ts
 export const MyGlobalErrorScreen = craftComponent(
   'MyGlobalErrorScreen',
-  {},
   function* () {
     // Signal<USER_DISABLED | HttpError | …>
     const error = yield* CraftGlobalError();

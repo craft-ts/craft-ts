@@ -2,6 +2,7 @@ import {
   a,
   button,
   craftComponent,
+  withProviders,
   CraftRouterOutlet,
   div,
   eventAction,
@@ -233,34 +234,30 @@ export function isEnabledDemoRoute(to: string): boolean {
 export const { AppView, provideAppView } = craftService(
   { name: 'appView', providedIn: 'toProvide' },
   function* () {
-    yield* state(
-      'navOpen',
-      false,
-      function* ({ set, update, state: open }) {
-        const pointerDown$ =
-          typeof document === 'undefined'
-            ? undefined
-            : fromEventToSource$<PointerEvent>(document, 'pointerdown');
-        yield* craftMethod('toggle', () => update((isOpen) => !isOpen));
-        yield* craftMethod('close', () => set(false));
-        if (pointerDown$) {
-          // A listener: subscribed here, never exposed.
-          yield* on$(pointerDown$, (event) => {
-            const target = event.target;
-            if (!(target instanceof Node)) return;
+    yield* state('navOpen', false, function* ({ set, update, state: open }) {
+      const pointerDown$ =
+        typeof document === 'undefined'
+          ? undefined
+          : fromEventToSource$<PointerEvent>(document, 'pointerdown');
+      yield* craftMethod('toggle', () => update((isOpen) => !isOpen));
+      yield* craftMethod('close', () => set(false));
+      if (pointerDown$) {
+        // A listener: subscribed here, never exposed.
+        yield* on$(pointerDown$, (event) => {
+          const target = event.target;
+          if (!(target instanceof Node)) return;
 
-            const panel = document.querySelector('[data-testid="nav-panel"]');
-            const toggle = document.querySelector('[data-testid="nav-toggle"]');
-            if (!panel?.contains(target) && !toggle?.contains(target)) {
-              set(false);
-            }
-          });
-        }
-        yield* craftComputed('navToggleLabel', function* () {
-          return (yield* open()) ? 'Close examples' : 'Browse examples';
+          const panel = document.querySelector('[data-testid="nav-panel"]');
+          const toggle = document.querySelector('[data-testid="nav-toggle"]');
+          if (!panel?.contains(target) && !toggle?.contains(target)) {
+            set(false);
+          }
         });
-      },
-    );
+      }
+      yield* craftComputed('navToggleLabel', function* () {
+        return (yield* open()) ? 'Close examples' : 'Browse examples';
+      });
+    });
     yield* craftMethod('clearCache', function* () {
       yield* GlobalPersisterHandlerService.clearAllCache();
       // This button is an explicit development reset action; reload so every
@@ -272,72 +269,65 @@ export const { AppView, provideAppView } = craftService(
   },
 );
 
-export const App = craftComponent(
-  'App',
-  {
-    providers: [provideAppView(), provideDocModeView(), provideDocSeasonView()],
-  },
-  () =>
-    div({ class: demoShell.root }, [
-      skipLink('main', 'Skip to content'),
-      div(
-        'demo-banner',
-        { class: demoShell.banner, 'data-testid': 'demo-banner' },
-        [
-          div({ class: demoShell.bannerMain }, [
-            span({ class: badgeUi.root, 'data-tone': 'important' }, 'Beta'),
-            strong({ class: demoShell.bannerStrong }, 'Demo'),
-            span(' — the API and documentation may still evolve.'),
-            a(
-              'docs',
-              {
-                class: demoShell.bannerLink,
-                href: safeUrl(DOCS_URL),
-                target: '_blank',
-                rel: 'noreferrer',
-              },
-              'Read the documentation',
-            ),
-            span(' · '),
-            a(
-              'feedback',
-              {
-                class: demoShell.bannerLink,
-                href: safeUrl(FEEDBACK_URL),
-                target: '_blank',
-                rel: 'noreferrer',
-              },
-              'Your feedback is welcome',
-            ),
-          ]),
-          div({ class: demoShell.bannerHint }, [
-            'Tip: read ',
-            strong({ class: demoShell.bannerHintStrong }, '`yield*`'),
-            ' as “I need…”: each primitive or service becomes an explicit dependency.',
-          ]),
-        ],
+export const App = craftComponent('App', () =>
+  div({ class: demoShell.root }, [
+    skipLink('main', 'Skip to content'),
+    div(
+      'demo-banner',
+      { class: demoShell.banner, 'data-testid': 'demo-banner' },
+      [
+        div({ class: demoShell.bannerMain }, [
+          span({ class: badgeUi.root, 'data-tone': 'important' }, 'Beta'),
+          strong({ class: demoShell.bannerStrong }, 'Demo'),
+          span(' — the API and documentation may still evolve.'),
+          a(
+            'docs',
+            {
+              class: demoShell.bannerLink,
+              href: safeUrl(DOCS_URL),
+              target: '_blank',
+              rel: 'noreferrer',
+            },
+            'Read the documentation',
+          ),
+          span(' · '),
+          a(
+            'feedback',
+            {
+              class: demoShell.bannerLink,
+              href: safeUrl(FEEDBACK_URL),
+              target: '_blank',
+              rel: 'noreferrer',
+            },
+            'Your feedback is welcome',
+          ),
+        ]),
+        div({ class: demoShell.bannerHint }, [
+          'Tip: read ',
+          strong({ class: demoShell.bannerHintStrong }, '`yield*`'),
+          ' as “I need…”: each primitive or service becomes an explicit dependency.',
+        ]),
+      ],
+    ),
+    nav({ class: demoShell.nav }, [
+      button(
+        'navToggle',
+        {
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          'data-testid': 'nav-toggle',
+          type: 'button',
+          'aria-expanded': AppView.navOpen,
+          keydown: handleNavToggleKeydown,
+        },
+        AppView.navOpen.navToggleLabel,
+      ).pipe(
+        eventAction({
+          click: { action: AppView.navOpen.toggle, stopPropagation: true },
+        }),
       ),
-      nav({ class: demoShell.nav }, [
-        button(
-          'navToggle',
-          {
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            'data-testid': 'nav-toggle',
-            type: 'button',
-            'aria-expanded': AppView.navOpen,
-            keydown: handleNavToggleKeydown,
-          },
-          AppView.navOpen.navToggleLabel,
-        ).pipe(
-          eventAction({
-            click: { action: AppView.navOpen.toggle, stopPropagation: true },
-          }),
-        ),
-        ifNode(
-          'app-nav-panel-open',
-          AppView.navOpen,
-          () => div(
+      ifNode('app-nav-panel-open', AppView.navOpen, () =>
+        div(
           'navPanel',
           {
             class: demoShell.navPanel,
@@ -379,42 +369,48 @@ export const App = craftComponent(
                 ),
               ]),
           ),
-          ),
         ),
-        div({ class: demoShell.navTools }, [
-          DocSeasonPicker({
-            label: function* () {
-              return 'Season';
-            },
-            menuId: function* () {
-              return 'season-menu';
-            },
-            names: function* () {
-              return defaultSeasonNames;
-            },
-          }),
-          DocModeToggle({
-            label: function* () {
-              return 'Toggle light and dark';
-            },
-          }),
-        ]),
-      ]),
-      main(
-        { id: 'main', class: demoShell.content, tabIndex: -1 },
-        CraftRouterOutlet(),
       ),
-      div({ class: demoShell.clearCache }, [
-        button(
-          'clearCache',
-          {
-            class: buttonUi.root,
-            'data-variant': 'danger',
-            type: 'button',
-            click: AppView.clearCache,
+      div({ class: demoShell.navTools }, [
+        DocSeasonPicker({
+          label: function* () {
+            return 'Season';
           },
-          'Clear cache',
-        ),
+          menuId: function* () {
+            return 'season-menu';
+          },
+          names: function* () {
+            return defaultSeasonNames;
+          },
+        }),
+        DocModeToggle({
+          label: function* () {
+            return 'Toggle light and dark';
+          },
+        }),
       ]),
     ]),
+    main(
+      { id: 'main', class: demoShell.content, tabIndex: -1 },
+      CraftRouterOutlet(),
+    ),
+    div({ class: demoShell.clearCache }, [
+      button(
+        'clearCache',
+        {
+          class: buttonUi.root,
+          'data-variant': 'danger',
+          type: 'button',
+          click: AppView.clearCache,
+        },
+        'Clear cache',
+      ),
+    ]),
+  ]),
+).pipe(
+  withProviders([
+    provideAppView(),
+    provideDocModeView(),
+    provideDocSeasonView(),
+  ]),
 );

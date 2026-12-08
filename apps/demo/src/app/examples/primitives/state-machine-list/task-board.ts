@@ -167,7 +167,6 @@ export const { TaskRowView, provideTaskRowView } = craftService(
 
 const TaskRow = craftComponent(
   'TaskRow',
-  {},
   (_inputs: { readonly task: Input<Task> }) =>
     li({ class: taskBoard.row }, [
       div({ class: taskBoard.head }, [
@@ -176,7 +175,11 @@ const TaskRow = craftComponent(
           return title;
         }),
         span(
-          { class: badgeUi.root, 'data-tone': 'info', 'data-testid': 'task-step' },
+          {
+            class: badgeUi.root,
+            'data-tone': 'info',
+            'data-testid': 'task-step',
+          },
           function* () {
             const { machine } = yield* TaskRowView();
             return yield* machine.step();
@@ -231,7 +234,8 @@ const TaskRow = craftComponent(
           'task-reopen',
           {
             type: 'button',
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             disabled: function* () {
               const { machine } = yield* TaskRowView();
               return yield* machine.reopenDisabled();
@@ -247,7 +251,8 @@ const TaskRow = craftComponent(
           'task-back',
           {
             type: 'button',
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             disabled: function* () {
               const { machine } = yield* TaskRowView();
               return yield* machine.backDisabled();
@@ -260,7 +265,8 @@ const TaskRow = craftComponent(
           'task-forward',
           {
             type: 'button',
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             disabled: function* () {
               const { machine } = yield* TaskRowView();
               return yield* machine.forwardDisabled();
@@ -279,7 +285,6 @@ const TaskRow = craftComponent(
 
 const TaskBoardStateMachineList = craftComponent(
   'TaskBoardStateMachineList',
-  {},
   () =>
     section({ class: example.card }, [
       heading({ class: example.title }, 'State machine — one per row'),

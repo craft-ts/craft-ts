@@ -56,7 +56,7 @@ function collectPrimitiveMethodUsages(program, primitiveBindings, sourceCode) {
 
       // A component is one function now: what it hands to an element it also
       // built, so setup and template are the same body.
-      const setup = node.arguments[2];
+      const setup = node.arguments[1];
       const template = setup;
       if (!isFunction(setup)) return;
 

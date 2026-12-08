@@ -6,7 +6,14 @@ useSnippetHarness();
 
 // #region counter-auth
 import { craftService, state } from '@craft-ts/core';
-import { button, craftComponent, div, ifNode, span } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  ifNode,
+  span,
+} from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
@@ -16,25 +23,22 @@ const { CounterView, provideCounterView } = craftService(
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    ifNode(
-      'counter-authenticated',
-      function* () {
-        return yield* (yield* CounterView()).isAuth();
-      },
-      () =>
-        div([
-          button('increment', { type: 'button', click: function* () {} }, '+'),
-          span(function* () {
-            return yield* (yield* CounterView()).brandedStatus();
-          }),
-        ]),
-      () => [],
-    ),
-);
+const Counter = craftComponent('Counter', () =>
+  ifNode(
+    'counter-authenticated',
+    function* () {
+      return yield* (yield* CounterView()).isAuth();
+    },
+    () =>
+      div([
+        button('increment', { type: 'button', click: function* () {} }, '+'),
+        span(function* () {
+          return yield* (yield* CounterView()).brandedStatus();
+        }),
+      ]),
+    () => [],
+  ),
+).pipe(withProviders([provideCounterView()]));
 // #endregion counter-auth
 
 describe('guide/testing/type-level.md #counter-auth', () => {

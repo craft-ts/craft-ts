@@ -56,7 +56,7 @@ export interface HomeInput {
  * the right, the forest along its foot, then the features in cards. Only the
  * first call to action is filled; the rest are quiet, so one thing is asked.
  */
-export const DocHome = craftComponent('DocHome', {}, function* (props: HomeInput) {
+export const DocHome = craftComponent('DocHome', function* (props: HomeInput) {
   const hero = yield* props.hero();
   const features = yield* props.features();
   const base = yield* props.base();
@@ -71,7 +71,9 @@ export const DocHome = craftComponent('DocHome', {}, function* (props: HomeInput
           return withBase(base, action.link);
         },
         variant: function* () {
-          return (action.theme === 'brand' ? 'primary' : 'secondary') as ButtonVariant;
+          return (
+            action.theme === 'brand' ? 'primary' : 'secondary'
+          ) as ButtonVariant;
         },
       }),
   );
@@ -80,16 +82,27 @@ export const DocHome = craftComponent('DocHome', {}, function* (props: HomeInput
     const body: CraftNodeChild[] = [
       span({ class: homeUi.cardContour, 'aria-hidden': 'true' }),
       div({ class: homeUi.cardHead }, [
-        span({ class: homeUi.cardIndex, 'aria-hidden': 'true' }, String(index + 1).padStart(2, '0')),
-        span({ class: homeUi.cardBadge, 'aria-hidden': 'true' }, [span({ class: homeUi.cardGlyph })]),
+        span(
+          { class: homeUi.cardIndex, 'aria-hidden': 'true' },
+          String(index + 1).padStart(2, '0'),
+        ),
+        span({ class: homeUi.cardBadge, 'aria-hidden': 'true' }, [
+          span({ class: homeUi.cardGlyph }),
+        ]),
       ]),
       span({ class: homeUi.cardTitle }, feature.title),
       p({ class: homeUi.cardText }, feature.details),
       // Only a door says where it leads; a statement has nothing to point at.
-      ...(feature.link ? [span({ class: homeUi.cardGo, 'aria-hidden': 'true' }, '\u2192')] : []),
+      ...(feature.link
+        ? [span({ class: homeUi.cardGo, 'aria-hidden': 'true' }, '\u2192')]
+        : []),
     ];
     return feature.link
-      ? a('docHomeFeature', { class: homeUi.card, href: withBase(base, feature.link) }, body)
+      ? a(
+          'docHomeFeature',
+          { class: homeUi.card, href: withBase(base, feature.link) },
+          body,
+        )
       : div({ class: homeUi.card }, body);
   });
 
@@ -105,7 +118,9 @@ export const DocHome = craftComponent('DocHome', {}, function* (props: HomeInput
         ]),
         figure({ class: homeUi.figure }, [
           div({ class: homeUi.mark }, [DocLogo({})]),
-          ...(hero.plateCaption ? [figcaption({ class: homeUi.caption }, hero.plateCaption)] : []),
+          ...(hero.plateCaption
+            ? [figcaption({ class: homeUi.caption }, hero.plateCaption)]
+            : []),
           div({ class: homeUi.extra }, renderContent('extra', props.extra)),
         ]),
       ]),
@@ -127,28 +142,29 @@ export interface NotFoundInput {
  * The page for a path that leads nowhere. It says so plainly, gives one way
  * back, and keeps the forest: a dead end should still feel like the same site.
  */
-export const DocNotFound = craftComponent('DocNotFound', {}, function* (
-  props: NotFoundInput,
-) {
-  const eyebrow = yield* props.eyebrow();
-  const headingText = yield* props.heading();
-  const message = yield* props.message();
-  return section({ class: homeUi.lost }, [
-    DocContours({}),
-    div({ class: homeUi.lostBody }, [
-      p({ class: homeUi.eyebrow }, eyebrow),
-      heading({ class: homeUi.lostTitle }, headingText),
-      p({ class: homeUi.tagline }, message),
-      div({ class: homeUi.actions }, [
-        DocLinkButton({
-          label: props.homeLabel,
-          href: props.homeHref,
-          variant: function* () {
-            return 'primary' as const;
-          },
-        }),
+export const DocNotFound = craftComponent(
+  'DocNotFound',
+  function* (props: NotFoundInput) {
+    const eyebrow = yield* props.eyebrow();
+    const headingText = yield* props.heading();
+    const message = yield* props.message();
+    return section({ class: homeUi.lost }, [
+      DocContours({}),
+      div({ class: homeUi.lostBody }, [
+        p({ class: homeUi.eyebrow }, eyebrow),
+        heading({ class: homeUi.lostTitle }, headingText),
+        p({ class: homeUi.tagline }, message),
+        div({ class: homeUi.actions }, [
+          DocLinkButton({
+            label: props.homeLabel,
+            href: props.homeHref,
+            variant: function* () {
+              return 'primary' as const;
+            },
+          }),
+        ]),
       ]),
-    ]),
-    div({ class: homeUi.forest }, [DocForest({})]),
-  ]);
-});
+      div({ class: homeUi.forest }, [DocForest({})]),
+    ]);
+  },
+);

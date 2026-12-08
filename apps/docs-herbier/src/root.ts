@@ -1,5 +1,17 @@
-import { content, craftComponent, div, type CraftNodeChild } from '@craft-ts/component';
-import { craftExpose, craftService, fromEventToSource$, state, craftMethod } from '@craft-ts/core';
+import {
+  content,
+  craftComponent,
+  withProviders,
+  div,
+  type CraftNodeChild,
+} from '@craft-ts/component';
+import {
+  craftExpose,
+  craftService,
+  fromEventToSource$,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import {
   DocHome,
   DocLayout,
@@ -59,14 +71,26 @@ export const { DocsSearchIndex, provideDocsSearchIndex } = craftService(
         requested = true;
         entries.load(`${base}${SEARCH_INDEX}`);
       };
-      for (const type of ['pointerover', 'pointerdown', 'focusin', 'touchstart']) {
+      for (const type of [
+        'pointerover',
+        'pointerdown',
+        'focusin',
+        'touchstart',
+      ]) {
         fromEventToSource$<Event>(document, type).subscribe((event) => {
-          if ((event.target as Element | null)?.closest?.(SEARCH_BUTTON)) request();
+          if ((event.target as Element | null)?.closest?.(SEARCH_BUTTON))
+            request();
         });
       }
-      fromEventToSource$<KeyboardEvent>(document, 'keydown').subscribe((event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') request();
-      });
+      fromEventToSource$<KeyboardEvent>(document, 'keydown').subscribe(
+        (event) => {
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key.toLowerCase() === 'k'
+          )
+            request();
+        },
+      );
     }
     yield* craftExpose('load', entries.load);
   },
@@ -74,7 +98,8 @@ export const { DocsSearchIndex, provideDocsSearchIndex } = craftService(
 
 /** The pages that name a component (`<AuthorNote />`) get the site's own. */
 const components = (base: string): DocComponents => ({
-  AuthorNote: () => AuthorNote({
+  AuthorNote: () =>
+    AuthorNote({
       base: function* () {
         return base;
       },
@@ -145,7 +170,6 @@ const lockedModeOf = (route: string): '' | 'dark' =>
 
 export const DocsRoot = craftComponent(
   'DocsRoot',
-  { providers: [provideDocsSearchIndex(), provideDocsNavigation()] },
   function* (input: { readonly [K in keyof DocsProps]: Input<DocsProps[K]> }) {
     const index = yield* DocsSearchIndex();
     const navigation = yield* DocsNavigation();
@@ -204,4 +228,4 @@ export const DocsRoot = craftComponent(
     children.push(layout);
     return div(children);
   },
-);
+).pipe(withProviders([provideDocsSearchIndex(), provideDocsNavigation()]));

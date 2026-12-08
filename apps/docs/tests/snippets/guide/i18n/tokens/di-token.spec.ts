@@ -9,7 +9,13 @@ useSnippetHarness();
 
 // #region di-token
 import { craftExpose, craftService, state } from '@craft-ts/core';
-import { button, craftComponent, div, p } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  p,
+} from '@craft-ts/component';
 import {
   createI18nRuntime,
   defineCatalog,
@@ -58,24 +64,21 @@ const { ShippingLineView, provideShippingLineView } = craftService(
   },
 );
 
-const ShippingLine = craftComponent(
-  'ShippingLine',
-  { providers: [provideShippingLineView()] },
-  () =>
-    div([
-      p(ShippingLineView.translate('order.line', { weight: 12 })),
-      button(
-        'imperial',
-        {
-          type: 'button',
-          click: function* () {
-            yield* (yield* Units()).system.useImperial();
-          },
+const ShippingLine = craftComponent('ShippingLine', () =>
+  div([
+    p(ShippingLineView.translate('order.line', { weight: 12 })),
+    button(
+      'imperial',
+      {
+        type: 'button',
+        click: function* () {
+          yield* (yield* Units()).system.useImperial();
         },
-        'Imperial',
-      ),
-    ]),
-);
+      },
+      'Imperial',
+    ),
+  ]),
+).pipe(withProviders([provideShippingLineView()]));
 // #endregion di-token
 
 describe('guide/i18n/tokens.md #di-token', () => {

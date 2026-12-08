@@ -38,7 +38,6 @@ const { FilterBarActionsView } = craftService(
  */
 export const FilterBarActions = craftComponent(
   'FilterBarActions',
-  {},
   function* () {
     return div({ class: filters.actions }, [
       small({ class: filters.status, 'aria-live': 'polite' }, function* () {
@@ -64,174 +63,170 @@ export const FilterBarActions = craftComponent(
 );
 
 /** The five independent fields of the queue's filter bar. */
-export const FilterBarFields = craftComponent(
-  'FilterBarFields',
-  {},
-  function* () {
-    return [
-      div({ class: filters.field }, [
-        label(
-          { class: filters.label, htmlFor: 'component-filter' },
-          function* () {
-            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-              .filterComponent;
-          },
-        ),
-        input('ComponentFilter', {
+export const FilterBarFields = craftComponent('FilterBarFields', function* () {
+  return [
+    div({ class: filters.field }, [
+      label(
+        { class: filters.label, htmlFor: 'component-filter' },
+        function* () {
+          return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+            .filterComponent;
+        },
+      ),
+      input('ComponentFilter', {
+        class: filters.control,
+        id: 'component-filter',
+        value: function* () {
+          return yield* (yield* ReviewFilters()).componentFilter();
+        },
+        placeholder: 'UserCard',
+        *input(event: Event) {
+          yield* (yield* ReviewFilters()).componentFilter.writeFromInput(
+            eventValue(event),
+          );
+        },
+      }),
+    ]),
+    div({ class: filters.field }, [
+      label({ class: filters.label, htmlFor: 'kind-filter' }, function* () {
+        return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+          .filterType;
+      }),
+      select(
+        'KindFilter',
+        {
           class: filters.control,
-          id: 'component-filter',
+          id: 'kind-filter',
           value: function* () {
-            return yield* (yield* ReviewFilters()).componentFilter();
+            return yield* (yield* ReviewFilters()).kindFilter();
           },
-          placeholder: 'UserCard',
-          *input(event: Event) {
-            yield* (yield* ReviewFilters()).componentFilter.writeFromInput(
+          *change(event: Event) {
+            yield* (yield* ReviewFilters()).kindFilter.chooseFromInput(
               eventValue(event),
             );
           },
-        }),
-      ]),
-      div({ class: filters.field }, [
-        label({ class: filters.label, htmlFor: 'kind-filter' }, function* () {
-          return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-            .filterType;
-        }),
-        select(
-          'KindFilter',
-          {
-            class: filters.control,
-            id: 'kind-filter',
-            value: function* () {
-              return yield* (yield* ReviewFilters()).kindFilter();
-            },
-            *change(event: Event) {
-              yield* (yield* ReviewFilters()).kindFilter.chooseFromInput(
-                eventValue(event),
-              );
-            },
-          },
-          [
-            option({ value: 'all' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterAll;
-            }),
-            option({ value: 'visual' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterVisual;
-            }),
-            option({ value: 'template' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterTemplate;
-            }),
-            option({ value: 'removal' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterRemoved;
-            }),
-          ],
-        ),
-      ]),
-      div({ class: filters.field }, [
-        label({ class: filters.label, htmlFor: 'state-filter' }, function* () {
-          return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-            .filterState;
-        }),
-        select(
-          'StateFilter',
-          {
-            class: filters.control,
-            id: 'state-filter',
-            value: function* () {
-              return yield* (yield* ReviewFilters()).stateFilter();
-            },
-            *change(event: Event) {
-              yield* (yield* ReviewFilters()).stateFilter.chooseFromInput(
-                eventValue(event),
-              );
-            },
-          },
-          [
-            option({ value: 'all' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterAll;
-            }),
-            option({ value: 'current' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterCurrent;
-            }),
-            option({ value: 'renewed' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterRenewed;
-            }),
-            option({ value: 'missing' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterMissing;
-            }),
-            option({ value: 'review' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterReview;
-            }),
-            option({ value: 'removed' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterRemoved;
-            }),
-          ],
-        ),
-      ]),
-      div({ class: filters.field }, [
-        label(
-          { class: filters.label, htmlFor: 'direction-filter' },
-          function* () {
+        },
+        [
+          option({ value: 'all' }, function* () {
             return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-              .filterDirection;
-          },
-        ),
-        select(
-          'DirectionFilter',
-          {
-            class: filters.control,
-            id: 'direction-filter',
-            value: function* () {
-              return yield* (yield* ReviewFilters()).directionFilter();
-            },
-            *change(event: Event) {
-              yield* (yield* ReviewFilters()).directionFilter.chooseFromInput(
-                eventValue(event),
-              );
-            },
-          },
-          [
-            option({ value: 'all' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterAll;
-            }),
-            option({ value: 'render' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterRender;
-            }),
-            option({ value: 'command' }, function* () {
-              return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-                .filterCommand;
-            }),
-          ],
-        ),
-      ]),
-      div({ class: filters.field }, [
-        label({ class: filters.label, htmlFor: 'text-filter' }, function* () {
-          return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
-            .filterText;
-        }),
-        input('TextFilter', {
+              .filterAll;
+          }),
+          option({ value: 'visual' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterVisual;
+          }),
+          option({ value: 'template' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterTemplate;
+          }),
+          option({ value: 'removal' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterRemoved;
+          }),
+        ],
+      ),
+    ]),
+    div({ class: filters.field }, [
+      label({ class: filters.label, htmlFor: 'state-filter' }, function* () {
+        return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+          .filterState;
+      }),
+      select(
+        'StateFilter',
+        {
           class: filters.control,
-          id: 'text-filter',
+          id: 'state-filter',
           value: function* () {
-            return yield* (yield* ReviewFilters()).textFilter();
+            return yield* (yield* ReviewFilters()).stateFilter();
           },
-          placeholder: 'save',
-          *input(event: Event) {
-            yield* (yield* ReviewFilters()).writeTextFilter(eventValue(event));
+          *change(event: Event) {
+            yield* (yield* ReviewFilters()).stateFilter.chooseFromInput(
+              eventValue(event),
+            );
           },
-        }),
-      ]),
-    ];
-  },
-);
+        },
+        [
+          option({ value: 'all' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterAll;
+          }),
+          option({ value: 'current' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterCurrent;
+          }),
+          option({ value: 'renewed' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterRenewed;
+          }),
+          option({ value: 'missing' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterMissing;
+          }),
+          option({ value: 'review' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterReview;
+          }),
+          option({ value: 'removed' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterRemoved;
+          }),
+        ],
+      ),
+    ]),
+    div({ class: filters.field }, [
+      label(
+        { class: filters.label, htmlFor: 'direction-filter' },
+        function* () {
+          return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+            .filterDirection;
+        },
+      ),
+      select(
+        'DirectionFilter',
+        {
+          class: filters.control,
+          id: 'direction-filter',
+          value: function* () {
+            return yield* (yield* ReviewFilters()).directionFilter();
+          },
+          *change(event: Event) {
+            yield* (yield* ReviewFilters()).directionFilter.chooseFromInput(
+              eventValue(event),
+            );
+          },
+        },
+        [
+          option({ value: 'all' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterAll;
+          }),
+          option({ value: 'render' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterRender;
+          }),
+          option({ value: 'command' }, function* () {
+            return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+              .filterCommand;
+          }),
+        ],
+      ),
+    ]),
+    div({ class: filters.field }, [
+      label({ class: filters.label, htmlFor: 'text-filter' }, function* () {
+        return MESSAGES[yield* (yield* ReviewPreferences()).locale()]
+          .filterText;
+      }),
+      input('TextFilter', {
+        class: filters.control,
+        id: 'text-filter',
+        value: function* () {
+          return yield* (yield* ReviewFilters()).textFilter();
+        },
+        placeholder: 'save',
+        *input(event: Event) {
+          yield* (yield* ReviewFilters()).writeTextFilter(eventValue(event));
+        },
+      }),
+    ]),
+  ];
+});

@@ -5,6 +5,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   heading,
   p,
   section,
@@ -26,23 +27,21 @@ export const { EffectAuthSettingsView, provideEffectAuthSettingsView } =
     },
   );
 
-const EffectAuthSettings = craftComponent(
-  'EffectAuthSettings',
-  { providers: [provideEffectAuthSettingsView()] },
-  () =>
-    section({ class: example.card, 'data-testid': 'effect-auth-settings' }, [
-      heading({ class: example.title }, 'Settings'),
-      p({ class: example.text }, EffectAuthSettingsView.account),
-      button('sign-out',
-        {
-          type: 'button',
-          class: buttonUi.root,
-          'data-variant': 'secondary',
-          click: EffectAuthSession.session.signOut,
-        },
-        'Sign out',
-      ),
-    ]),
-);
+const EffectAuthSettings = craftComponent('EffectAuthSettings', () =>
+  section({ class: example.card, 'data-testid': 'effect-auth-settings' }, [
+    heading({ class: example.title }, 'Settings'),
+    p({ class: example.text }, EffectAuthSettingsView.account),
+    button(
+      'sign-out',
+      {
+        type: 'button',
+        class: buttonUi.root,
+        'data-variant': 'secondary',
+        click: EffectAuthSession.session.signOut,
+      },
+      'Sign out',
+    ),
+  ]),
+).pipe(withProviders([provideEffectAuthSettingsView()]));
 
 export default EffectAuthSettings;

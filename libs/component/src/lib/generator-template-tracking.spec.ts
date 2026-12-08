@@ -9,6 +9,7 @@ import {
 } from '@craft-ts/core';
 import { button, div, span } from './hyperscript';
 import { craftComponent } from './component';
+import { withProviders } from './composition';
 import { renderCraftComponent } from './testing';
 
 const { PeopleStore, providePeopleStore } = craftService(
@@ -42,22 +43,14 @@ type Store = {
  */
 async function renderWith(name: string, read: (store: Store) => unknown) {
   const counter = { runs: 0 };
-  const Viewer = craftComponent(
-    name,
-    { providers: [providePeopleStore()] },
-    function* () {
-      counter.runs++;
-      const store = (yield* PeopleStore()) as unknown as Store;
-      return div([
-        span(read(store) as never),
-        button(
-          'remove',
-          { type: 'button', click: () => store.remove('a') },
-          'x',
-        ),
-      ]);
-    },
-  );
+  const Viewer = craftComponent(name, function* () {
+    counter.runs++;
+    const store = (yield* PeopleStore()) as unknown as Store;
+    return div([
+      span(read(store) as never),
+      button('remove', { type: 'button', click: () => store.remove('a') }, 'x'),
+    ]);
+  }).pipe(withProviders([providePeopleStore()]));
   const rendered = await renderCraftComponent(Viewer as never);
   return { rendered, counter };
 }
@@ -96,15 +89,11 @@ describe('un gabarit générateur qui atteint son service par yield*', () => {
   it('ne s abonne pas à l état du service qu il ne lit pas', async () => {
     let runs = 0;
     let store: Store | undefined;
-    const Bare = craftComponent(
-      'Bare',
-      { providers: [providePeopleStore()] },
-      function* () {
-        runs++;
-        store = (yield* PeopleStore()) as unknown as Store;
-        return div('bare');
-      },
-    );
+    const Bare = craftComponent('Bare', function* () {
+      runs++;
+      store = (yield* PeopleStore()) as unknown as Store;
+      return div('bare');
+    }).pipe(withProviders([providePeopleStore()]));
     const rendered = await renderCraftComponent(Bare as never);
 
     store!.remove('a');
@@ -116,17 +105,13 @@ describe('un gabarit générateur qui atteint son service par yield*', () => {
 
   it('se comporte comme un gabarit direct qui passe par les raccourcis', async () => {
     let runs = 0;
-    const Viewer = craftComponent(
-      'DirectTemplateShortcut',
-      { providers: [providePeopleStore()] },
-      () => {
-        runs++;
-        return div([
-          span(PeopleStore.people),
-          button('remove', { type: 'button', click: PeopleStore.remove }, 'x'),
-        ]);
-      },
-    );
+    const Viewer = craftComponent('DirectTemplateShortcut', () => {
+      runs++;
+      return div([
+        span(PeopleStore.people),
+        button('remove', { type: 'button', click: PeopleStore.remove }, 'x'),
+      ]);
+    }).pipe(withProviders([providePeopleStore()]));
 
     const rendered = await renderCraftComponent(Viewer as never);
     expect(rendered.element.querySelector('span')?.textContent).toBe('a,b');

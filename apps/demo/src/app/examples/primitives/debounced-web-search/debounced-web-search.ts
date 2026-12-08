@@ -288,7 +288,7 @@ export const { DebouncedWebSearchView } = craftService(
   },
 );
 
-const DebouncedWebSearch = craftComponent('DebouncedWebSearch', {}, () =>
+const DebouncedWebSearch = craftComponent('DebouncedWebSearch', () =>
   section({ class: example.card }, [
     heading({ class: example.title }, 'Debounced web search'),
     p(

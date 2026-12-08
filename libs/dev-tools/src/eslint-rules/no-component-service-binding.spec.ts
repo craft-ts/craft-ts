@@ -17,7 +17,7 @@ describe('no-component-service-binding', () => {
       import { ReplaySession } from './replay-session';
       import { SessionArchive } from './session-archive';
 
-      craftComponent('ReplayResumes', {}, function* () {
+      craftComponent('ReplayResumes', function* () {
         const replaySession = yield* ReplaySession();
         const archive = yield* SessionArchive();
         const { checkpoints, noticeHere } = yield* ReplayResumesViewModel();
@@ -43,7 +43,7 @@ describe('no-component-service-binding', () => {
       import { craftComponent } from '@craft-ts/component';
       import { ReplayResumesViewModel } from './replay-resumes-view-model.service';
 
-      craftComponent('ReplayResumes', {}, function* () {
+      craftComponent('ReplayResumes', function* () {
         return div({
           hidden: function* () {
             const { nothingYet } = yield* ReplayResumesViewModel();
@@ -61,7 +61,7 @@ describe('no-component-service-binding', () => {
       import { craftComponent } from '@craft-ts/component';
       import { query } from '@craft-ts/core';
 
-      craftComponent('Home', {}, function* () {
+      craftComponent('Home', function* () {
         const welcomeQuery = yield* query('welcome', {
           params: () => true,
           loader: loadWelcome,
@@ -78,10 +78,10 @@ describe('no-component-service-binding', () => {
       import { craftComponent } from '@craft-ts/component';
       import { Service } from './service';
 
-      craftComponent('Outer', {}, function* () {
+      craftComponent('Outer', function* () {
         const label = 'Replay';
         const labelAlias = label;
-        return craftComponent('Inner', {}, function* () {
+        return craftComponent('Inner', function* () {
           const service = yield* Service();
           return div(service);
         });
@@ -96,7 +96,7 @@ describe('no-component-service-binding', () => {
       import * as component from '@craft-ts/component';
       import { Service } from './service';
 
-      component.craftComponent('Demo', {}, function* () {
+      component.craftComponent('Demo', function* () {
         const service = yield* Service();
         return div(service);
       });
@@ -105,9 +105,7 @@ describe('no-component-service-binding', () => {
     expect(messages).toEqual([MESSAGE]);
     expect(plugin.rules['no-component-service-binding']).toBe(rule);
     expect(
-      plugin.configs.recommended.rules[
-        'craft-ts/no-component-service-binding'
-      ],
+      plugin.configs.recommended.rules['craft-ts/no-component-service-binding'],
     ).toBe('error');
     expect(
       plugin.configs.effect.rules['craft-ts/no-component-service-binding'],

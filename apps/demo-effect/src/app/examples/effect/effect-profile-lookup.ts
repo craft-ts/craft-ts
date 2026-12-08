@@ -4,6 +4,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -48,9 +49,6 @@ export const { EffectYieldView, provideEffectYieldView } = craftService(
 
 const EffectYieldComponent = craftComponent(
   'EffectYieldComponent',
-  {
-    providers: [provideEffectYieldView()],
-  },
   function* () {
     return div({ class: example.card }, [
       heading({ class: example.title }, function* () {
@@ -167,6 +165,6 @@ const EffectYieldComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectYieldView()]));
 
 export default EffectYieldComponent;

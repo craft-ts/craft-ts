@@ -2,6 +2,7 @@ import {
   button,
   catchTag,
   craftComponent,
+  withProviders,
   div,
   ifNode,
   matchNode,
@@ -27,13 +28,9 @@ type Scenario = 'success' | 'not-found' | 'consent-missing' | 'forbidden';
 export const { ExceptionsView, provideExceptionsView } = craftService(
   { name: 'exceptionsView', providedIn: 'toProvide' },
   function* () {
-    yield* state(
-      'lastHandledException',
-      '',
-      function* ({ set }) {
-        yield* craftMethod('record', (tag: string) => set(tag));
-      },
-    );
+    yield* state('lastHandledException', '', function* ({ set }) {
+      yield* craftMethod('record', (tag: string) => set(tag));
+    });
 
     const userQuery = yield* query(
       'userQuery',
@@ -64,12 +61,9 @@ export const { ExceptionsView, provideExceptionsView } = craftService(
       },
       function* ({ resource, exceptions }) {
         yield* craftComputed('hasUser', () => resource.hasValue());
-        yield* craftComputed(
-          'userExceptionLoader',
-          function* () {
-            return (yield* exceptions()).loader;
-          },
-        );
+        yield* craftComputed('userExceptionLoader', function* () {
+          return (yield* exceptions()).loader;
+        });
         yield* craftComputed('userIsLoading', function* () {
           const status = yield* resource.status();
           return status === 'loading' || status === 'reloading';
@@ -86,137 +80,143 @@ export const { ExceptionsView, provideExceptionsView } = craftService(
         yield* craftComputed('userEmail', function* () {
           return (yield* resource.value())?.email ?? '';
         });
-        yield* craftComputed(
-          'typedUserExceptionLoader',
-          function* () {
-            return (yield* exceptions()).loader;
-          },
-        );
+        yield* craftComputed('typedUserExceptionLoader', function* () {
+          return (yield* exceptions()).loader;
+        });
       },
     );
     yield* userQuery.call('success'); // trigger first call
   },
 );
 
-const ExceptionsComponent = craftComponent(
-  'ExceptionsComponent',
-  {
-    providers: [provideExceptionsView()],
-  },
-  () => div({ class: example.card }, [
-        heading({ class: example.title }, [
-          'Query user with business exceptions (',
-          ExceptionsView.userQuery.userStatusLabel,
-          ')',
-        ]),
-        div({ class: example.row }, [
-          button(
-            'success',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              *click() {
-                yield* ExceptionsView.userQuery.call('success');
-              },
-            },
-            'Success',
-          ),
-          button(
-            'notFound',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              *click() {
-                yield* ExceptionsView.userQuery.call('not-found');
-              },
-            },
-            'User not found',
-          ),
-          button(
-            'consentMissing',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              *click() {
-                yield* ExceptionsView.userQuery.call('consent-missing');
-              },
-            },
-            'Consent missing',
-          ),
-          button(
-            'forbidden',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              *click() {
-                yield* ExceptionsView.userQuery.call('forbidden');
-              },
-            },
-            'Access forbidden',
-          ),
-        ]),
-        ifNode(ExceptionsView.userQuery.userIsLoading, () =>
-          div(
-            {
-              class: example.row,
-              role: 'status',
-              'aria-live': 'polite',
-            },
-            [
-              span({ class: example.spinner, 'aria-hidden': 'true' }),
-              span('Loading user…'),
-            ],
-          ),
+const ExceptionsComponent = craftComponent('ExceptionsComponent', () =>
+  div({ class: example.card }, [
+    heading({ class: example.title }, [
+      'Query user with business exceptions (',
+      ExceptionsView.userQuery.userStatusLabel,
+      ')',
+    ]),
+    div({ class: example.row }, [
+      button(
+        'success',
+        {
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          type: 'button',
+          *click() {
+            yield* ExceptionsView.userQuery.call('success');
+          },
+        },
+        'Success',
+      ),
+      button(
+        'notFound',
+        {
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          type: 'button',
+          *click() {
+            yield* ExceptionsView.userQuery.call('not-found');
+          },
+        },
+        'User not found',
+      ),
+      button(
+        'consentMissing',
+        {
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          type: 'button',
+          *click() {
+            yield* ExceptionsView.userQuery.call('consent-missing');
+          },
+        },
+        'Consent missing',
+      ),
+      button(
+        'forbidden',
+        {
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          type: 'button',
+          *click() {
+            yield* ExceptionsView.userQuery.call('forbidden');
+          },
+        },
+        'Access forbidden',
+      ),
+    ]),
+    ifNode(ExceptionsView.userQuery.userIsLoading, () =>
+      div(
+        {
+          class: example.row,
+          role: 'status',
+          'aria-live': 'polite',
+        },
+        [
+          span({ class: example.spinner, 'aria-hidden': 'true' }),
+          span('Loading user…'),
+        ],
+      ),
+    ),
+    ifNode(
+      ExceptionsView.userQuery.hasException,
+      () => [
+        matchNode.exhaustive(
+          ExceptionsView.userQuery.typedUserExceptionLoader,
+          '_tag',
+          {
+            UserNotFoundException: () =>
+              p('⚠️ User not found (rendered by matchNode.exhaustive)'),
+            UserConsentMissingException: () =>
+              p(
+                '⚠️ User consent is required (rendered by matchNode.exhaustive)',
+              ),
+            UserAccessForbiddenException: () =>
+              p('⚠️ Access forbidden (rendered by matchNode.exhaustive)'),
+          },
         ),
+        p({ class: example.hint, role: 'status' }, [
+          'Handled ',
+          ExceptionsView.lastHandledException,
+          ' and rendered the matching message below.',
+        ]),
+      ],
+      () =>
         ifNode(
-          ExceptionsView.userQuery.hasException,
-          () => [
-            matchNode.exhaustive(ExceptionsView.userQuery.typedUserExceptionLoader, '_tag', {
-              UserNotFoundException: () =>
-                p('⚠️ User not found (rendered by matchNode.exhaustive)'),
-              UserConsentMissingException: () =>
-                p(
-                  '⚠️ User consent is required (rendered by matchNode.exhaustive)',
-                ),
-              UserAccessForbiddenException: () =>
-                p('⚠️ Access forbidden (rendered by matchNode.exhaustive)'),
-            }),
-            p({ class: example.hint, role: 'status' }, [
-              'Handled ',
-              ExceptionsView.lastHandledException,
-              ' and rendered the matching message below.',
+          ExceptionsView.userQuery.hasUser,
+          () =>
+            div([
+              p([strong('ID: '), ExceptionsView.userQuery.userId]),
+              p([strong('Name: '), ExceptionsView.userQuery.userName]),
+              p([strong('Email: '), ExceptionsView.userQuery.userEmail]),
             ]),
-          ],
-          () => ifNode(
-            ExceptionsView.userQuery.hasUser,
-            () =>
-              div([
-                p([strong('ID: '), ExceptionsView.userQuery.userId]),
-                p([strong('Name: '), ExceptionsView.userQuery.userName]),
-                p([strong('Email: '), ExceptionsView.userQuery.userEmail]),
-              ]),
-            () => null,
-          ),
+          () => null,
         ),
-      ]),
-).pipe(
-  catchTag.exhaustive({
-    // matchNode renders the details; record that each exception reached the
-    // component's local UI boundary rather than disappearing silently.
-    UserNotFoundException: function* () {
-      yield* ExceptionsView.lastHandledException.record('UserNotFoundException');
-    },
-    UserConsentMissingException: function* () {
-      yield* ExceptionsView.lastHandledException.record(
-        'UserConsentMissingException',
-      );
-    },
-    UserAccessForbiddenException: function* () {
-      yield* ExceptionsView.lastHandledException.record(
-        'UserAccessForbiddenException',
-      );
-    },
-  }),
-);
+    ),
+  ]),
+)
+  .pipe(withProviders([provideExceptionsView()]))
+  .pipe(
+    catchTag.exhaustive({
+      // matchNode renders the details; record that each exception reached the
+      // component's local UI boundary rather than disappearing silently.
+      UserNotFoundException: function* () {
+        yield* ExceptionsView.lastHandledException.record(
+          'UserNotFoundException',
+        );
+      },
+      UserConsentMissingException: function* () {
+        yield* ExceptionsView.lastHandledException.record(
+          'UserConsentMissingException',
+        );
+      },
+      UserAccessForbiddenException: function* () {
+        yield* ExceptionsView.lastHandledException.record(
+          'UserAccessForbiddenException',
+        );
+      },
+    }),
+  );
 
 export default ExceptionsComponent;

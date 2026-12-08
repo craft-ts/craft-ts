@@ -27,7 +27,7 @@ export function* copyReplayNote(text: string) {
 }
 
 /** What the replay has to say when it leaves the recording or cannot go on. */
-export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
+export const ReplayNotices = craftComponent('ReplayNotices', function* () {
   const diff = div(
     {
       class: ui.snackbar,
@@ -39,12 +39,9 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
       },
     },
     [
-      p(
-        { 'aria-live': 'polite' },
-        function* () {
-          return yield* (yield* ReplayPageViewModel()).differenceMessage();
-        },
-      ),
+      p({ 'aria-live': 'polite' }, function* () {
+        return yield* (yield* ReplayPageViewModel()).differenceMessage();
+      }),
       p(
         {
           hidden: function* () {
@@ -71,7 +68,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
               (yield* ReplaySession()).skipToCheckpoint();
             },
           },
-          i18n.t("copy.copy075"),
+          i18n.t('copy.copy075'),
         ),
         button(
           'forceReplayRecovery',
@@ -87,7 +84,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
               (yield* ReplaySession()).forceReplayRecovery();
             },
           },
-          i18n.t("copy.copy076"),
+          i18n.t('copy.copy076'),
         ),
         button(
           'openDifferenceReview',
@@ -98,7 +95,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
             'data-lab': 'open-difference-review',
             click: () => toggleSideTab('review'),
           },
-          i18n.t("copy.copy077"),
+          i18n.t('copy.copy077'),
         ),
         button(
           'dismissDifferenceNotice',
@@ -107,10 +104,10 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
             class: buttonUi.root,
             'data-variant': 'link',
             'data-lab': 'dismiss-difference-notice',
-            'aria-label': i18n.t("copy.copy078"),
+            'aria-label': i18n.t('copy.copy078'),
             click: dismissDifferenceNotice,
           },
-          i18n.t("copy.copy079"),
+          i18n.t('copy.copy079'),
         ),
         span(
           {
@@ -118,7 +115,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
               return yield* (yield* ReplayPageViewModel()).autoSkipHidden();
             },
           },
-          i18n.t("copy.copy080"),
+          i18n.t('copy.copy080'),
         ),
       ]),
       p(
@@ -127,7 +124,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
             return yield* (yield* ReplayPageViewModel()).skipExplanationHidden();
           },
         },
-        i18n.t("copy.copy081"),
+        i18n.t('copy.copy081'),
       ),
     ],
   );
@@ -144,9 +141,11 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
       DocCallout({
         tone: lit('info'),
         caption: lit('Replay partiel'),
-        body: content(() => [p(function* () {
-          return yield* (yield* ReplayPageViewModel()).partialMessage();
-        })]),
+        body: content(() => [
+          p(function* () {
+            return yield* (yield* ReplayPageViewModel()).partialMessage();
+          }),
+        ]),
       }),
     ],
   );
@@ -163,9 +162,11 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
       DocCallout({
         tone: lit('danger'),
         caption: lit('Impossible de poursuivre'),
-        body: content(() => [p(function* () {
-          return yield* (yield* ReplayPageViewModel()).problemMessage();
-        })]),
+        body: content(() => [
+          p(function* () {
+            return yield* (yield* ReplayPageViewModel()).problemMessage();
+          }),
+        ]),
       }),
     ],
   );
@@ -183,44 +184,47 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
       },
     },
     [
-      forNode(function* () {
-        return yield* (yield* ReplayPageViewModel()).visibleWarnings();
-      }, { track: (warning) => warning }, (warning) =>
-        div({ class: ui.toast, 'data-entry': 'warning' }, [
-          button(
-            'copyReplayWarning',
-            {
-              type: 'button',
-              class: [buttonUi.root, ui.toastText, ui.warningToastCopy],
-              'data-variant': 'link',
-              'data-lab': 'copy-replay-warning',
-              'aria-label': i18n.t("copy.copy082"),
-              'data-tooltip': 'Copier cette note dans le presse-papiers.',
-              title: warning,
-              click: function* () {
-                yield* copyReplayNote(yield* warning());
+      forNode(
+        function* () {
+          return yield* (yield* ReplayPageViewModel()).visibleWarnings();
+        },
+        { track: (warning) => warning },
+        (warning) =>
+          div({ class: ui.toast, 'data-entry': 'warning' }, [
+            button(
+              'copyReplayWarning',
+              {
+                type: 'button',
+                class: [buttonUi.root, ui.toastText, ui.warningToastCopy],
+                'data-variant': 'link',
+                'data-lab': 'copy-replay-warning',
+                'aria-label': i18n.t('copy.copy082'),
+                'data-tooltip': 'Copier cette note dans le presse-papiers.',
+                title: warning,
+                click: function* () {
+                  yield* copyReplayNote(yield* warning());
+                },
               },
-            },
-            span({ class: ui.toastText }, warning),
-          ),
-          button(
-            'dismissWarning',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              'data-variant': 'link',
-              'aria-label': i18n.t("copy.copy083"),
-              'data-lab': 'dismiss-warning',
-              'data-tooltip':
-                'Ignore cette note et passe tout de suite à l’action suivante au lieu d’attendre le délai enregistré.',
-              click: function* () {
-                dismissWarning(yield* warning());
-                (yield* ReplaySession()).skipReplayWait();
+              span({ class: ui.toastText }, warning),
+            ),
+            button(
+              'dismissWarning',
+              {
+                type: 'button',
+                class: buttonUi.root,
+                'data-variant': 'link',
+                'aria-label': i18n.t('copy.copy083'),
+                'data-lab': 'dismiss-warning',
+                'data-tooltip':
+                  'Ignore cette note et passe tout de suite à l’action suivante au lieu d’attendre le délai enregistré.',
+                click: function* () {
+                  dismissWarning(yield* warning());
+                  (yield* ReplaySession()).skipReplayWait();
+                },
               },
-            },
-            '×',
-          ),
-        ]),
+              '×',
+            ),
+          ]),
       ),
       div(
         {
@@ -230,11 +234,9 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
           },
         },
         [
-          span(
-            function* () {
-              return yield* (yield* ReplayPageViewModel()).toastMessage();
-            },
-          ),
+          span(function* () {
+            return yield* (yield* ReplayPageViewModel()).toastMessage();
+          }),
           button(
             'openWarningHistory',
             {
@@ -243,7 +245,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
               'data-variant': 'link',
               click: () => toggleSideTab('review'),
             },
-            i18n.t("copy.copy089"),
+            i18n.t('copy.copy089'),
           ),
           button(
             'dismissAllWarnings',
@@ -258,7 +260,7 @@ export const ReplayNotices = craftComponent('ReplayNotices', {}, function* () {
                 (yield* ReplaySession()).dismissWarningsAndSkipReplayWait();
               },
             },
-            i18n.t("copy.copy090"),
+            i18n.t('copy.copy090'),
           ),
         ],
       ),

@@ -141,7 +141,7 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
@@ -150,8 +150,8 @@ module.exports = {
         // component declares breaks the render contract the same way a branch
         // around what it renders does. The expression checks only apply to
         // what it returns, so a derivation inside a craftComputed is spared.
-        inspectControlFlow(node.arguments[2]);
-        for (const region of templateRegions(node.arguments[2])) {
+        inspectControlFlow(node.arguments[1]);
+        for (const region of templateRegions(node.arguments[1])) {
           inspectTemplate(region);
         }
       },
@@ -189,10 +189,7 @@ module.exports = {
         // to shape the rendered tree. Keep the block rule focused on boolean
         // control flow (`&&` / `||`); callers can still move richer derivation
         // into the logic factory.
-        if (
-          node.type === 'LogicalExpression' &&
-          node.operator !== '??'
-        ) {
+        if (node.type === 'LogicalExpression' && node.operator !== '??') {
           context.report({ node, messageId: 'logical' });
           return;
         }

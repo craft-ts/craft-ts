@@ -26,7 +26,6 @@ import { ReplayPageViewModel } from '../replay-page-view-model.service';
 /** Where the replayed pages are drawn, under a veil while they load, with their timeline over them. */
 export const ReplayStage = craftComponent(
   'ReplayStage',
-  {},
   function* (inputs: { readonly retryThumbnails: Input<() => void> }) {
     const { retryThumbnails } = inputs;
     const veil = div(
@@ -110,7 +109,7 @@ export const ReplayStage = craftComponent(
 );
 
 /** The transport: play/pause, restart, step, and how far along it is. */
-export const ReplayPlaybar = craftComponent('ReplayPlaybar', {}, function* () {
+export const ReplayPlaybar = craftComponent('ReplayPlaybar', function* () {
   const transport = div({ class: ui.transport }, [
     button(
       'play',

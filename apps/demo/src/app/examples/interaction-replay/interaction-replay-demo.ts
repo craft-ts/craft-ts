@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   ifNode,
   input,
@@ -13,27 +14,34 @@ import {
   strong,
   heading,
 } from '@craft-ts/component';
-import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
-import { buttonUi } from '@craft-ts/ui/style';
 import {
-  interactionReplayDemo as demo,
-} from './interaction-replay-demo.style';
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
+import { buttonUi } from '@craft-ts/ui/style';
+import { interactionReplayDemo as demo } from './interaction-replay-demo.style';
 
 export const { provideInteractionReplayDemoView, InteractionReplayDemoView } =
   craftService(
     { name: 'interactionReplayDemoView', providedIn: 'toProvide' },
     function* () {
-      yield* state('expanded', false, function* ({ update, state: isExpanded }) {
-        yield* craftMethod('toggle', () => update((value) => !value));
-        yield* craftComputed('expandedReplayState', function* () {
-          return (yield* isExpanded()) ? 'open' : 'closed';
-        });
-        yield* craftComputed('expandedButtonText', function* () {
-          return (yield* isExpanded())
-            ? 'Close the expanded content'
-            : 'Open the expanded content';
-        });
-      });
+      yield* state(
+        'expanded',
+        false,
+        function* ({ update, state: isExpanded }) {
+          yield* craftMethod('toggle', () => update((value) => !value));
+          yield* craftComputed('expandedReplayState', function* () {
+            return (yield* isExpanded()) ? 'open' : 'closed';
+          });
+          yield* craftComputed('expandedButtonText', function* () {
+            return (yield* isExpanded())
+              ? 'Close the expanded content'
+              : 'Open the expanded content';
+          });
+        },
+      );
       yield* state(
         'animationRunning',
         false,
@@ -52,7 +60,6 @@ export const { provideInteractionReplayDemoView, InteractionReplayDemoView } =
 
 export const InteractionReplayDemo = craftComponent(
   'InteractionReplayDemo',
-  { providers: [provideInteractionReplayDemoView()] },
   () =>
     section({ class: demo.page }, [
       heading('Interaction state replay'),
@@ -127,7 +134,8 @@ export const InteractionReplayDemo = craftComponent(
         div(
           {
             class: [demo.details, demo.detailsOpen],
-            'data-replayExpanded': InteractionReplayDemoView.expanded.expandedReplayState,
+            'data-replayExpanded':
+              InteractionReplayDemoView.expanded.expandedReplayState,
           },
           [
             button(
@@ -192,7 +200,8 @@ export const InteractionReplayDemo = craftComponent(
           div(
             {
               class: demo.animationBox,
-              'data-replayAnimation': InteractionReplayDemoView.animationRunning.replayAnimationState,
+              'data-replayAnimation':
+                InteractionReplayDemoView.animationRunning.replayAnimationState,
               'data-testid': 'animation-box',
             },
             'Keyframe pulse',
@@ -200,4 +209,4 @@ export const InteractionReplayDemo = craftComponent(
         ]),
       ]),
     ]),
-);
+).pipe(withProviders([provideInteractionReplayDemoView()]));

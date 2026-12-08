@@ -17,6 +17,7 @@ import {
   span,
   strong,
   ul,
+  withProviders,
 } from '@craft-ts/component';
 import {
   CraftRouter,
@@ -638,334 +639,314 @@ function productCard(
   );
 }
 
-const HomePage = craftComponent(
-  'EcommerceHomePage',
-  { providers: [provideStorefrontView()] },
-  function* () {
-    const { storeQuery } = yield* StorefrontView();
-    const cart = yield* Cart();
-    const { promoNow } = yield* PromoClock();
-    const pricing = pricingOf(
-      storeQuery.promotion,
-      storeQuery.products,
-      promoNow,
-    );
-    return main([
-      section({ class: 'hero' }, [
-        div({ class: 'hero-copy' }, [
-          span({ class: 'eyebrow' }, 'Une pause qui fait du bien'),
-          heading('Du bon, tout simplement.'),
-          p(
-            'Un café de quartier, des pâtisseries du matin et des formules à composer selon vos envies.',
-          ),
-          div({ class: 'hero-actions' }, [
-            a(
-              'hero-shop',
-              { class: 'button button-light' },
-              'Découvrir la boutique →',
-            ).pipe(CraftRouterLink({ to: 'catalogue' })),
-            a(
-              'hero-formula',
-              { class: 'button button-outline' },
-              'Composer une formule',
-            ).pipe(
-              CraftRouterLink({
-                to: 'formule/:productId',
-                params: { productId: 'pause-cafe' },
-              }),
-            ),
-          ]),
-        ]),
-        div({ class: 'hero-art', 'aria-hidden': 'true' }, [
-          span('☕'),
-          span('🥐'),
-          span('🍪'),
-        ]),
-      ]),
-      promoBanner(storeQuery.promotion, storeQuery.categories, promoNow),
-      ul({ class: 'perks' }, [
-        li([
-          strong('Préparé le matin même'),
-          span('Viennoiseries sorties du four à 7 h.'),
-        ]),
-        li([
-          strong('Retrait offert'),
-          span('Votre commande vous attend au comptoir.'),
-        ]),
-        li([
-          strong('Formules sur mesure'),
-          span('Vous choisissez chaque élément.'),
-        ]),
-      ]),
-      div({ class: 'section-head' }, [
-        div([
-          span({ class: 'eyebrow' }, 'À la carte'),
-          heading({ level: 2, class: 'section-title' }, 'Les incontournables'),
-        ]),
-        a('home-all', { class: 'text-link' }, 'Tout voir →').pipe(
-          CraftRouterLink({ to: 'catalogue' }),
+const HomePage = craftComponent('EcommerceHomePage', function* () {
+  const { storeQuery } = yield* StorefrontView();
+  const cart = yield* Cart();
+  const { promoNow } = yield* PromoClock();
+  const pricing = pricingOf(
+    storeQuery.promotion,
+    storeQuery.products,
+    promoNow,
+  );
+  return main([
+    section({ class: 'hero' }, [
+      div({ class: 'hero-copy' }, [
+        span({ class: 'eyebrow' }, 'Une pause qui fait du bien'),
+        heading('Du bon, tout simplement.'),
+        p(
+          'Un café de quartier, des pâtisseries du matin et des formules à composer selon vos envies.',
         ),
-      ]),
-      div(
-        { class: 'grid' },
-        forNode(
-          storeQuery.featuredProducts,
-          { track: (product) => product.id },
-          (product) =>
-            productCard(cart, pricing, storeQuery.categories, product),
-        ),
-      ),
-    ]);
-  },
-);
-
-const CataloguePage = craftComponent(
-  'EcommerceCataloguePage',
-  { providers: [provideStorefrontView(), provideSearchView()] },
-  function* () {
-    const { storeQuery } = yield* StorefrontView();
-    const { searchQuery } = yield* SearchView();
-    const cart = yield* Cart();
-    const shopUi = yield* ShopUi();
-    const { promoNow } = yield* PromoClock();
-    const pricing = pricingOf(
-      storeQuery.promotion,
-      storeQuery.products,
-      promoNow,
-    );
-    const visibleProducts = yield* craftComputed(
-      'visibleProducts',
-      function* () {
-        const filter = yield* shopUi.categoryFilter();
-        const search = (yield* shopUi.searchTerm()).trim();
-        const source = search
-          ? ((yield* searchQuery.value()) ?? [])
-          : yield* storeQuery.products();
-        const products = source.filter(
-          (product) => filter === 'all' || product.categoryId === filter,
-        );
-        // Les produits épuisés restent visibles, en fin de liste, pour qu'on sache qu'ils reviendront.
-        return [
-          ...products.filter(isAvailable),
-          ...products.filter((product) => !isAvailable(product)),
-        ];
-      },
-    );
-    return main([
-      div({ class: 'page-head' }, [
-        div([
-          span({ class: 'eyebrow' }, 'Le comptoir'),
-          heading({ class: 'page-title' }, 'La boutique'),
-          p(
-            { class: 'subtitle' },
-            'Tout est préparé avec soin. Ajoutez, ajustez les quantités, le panier suit.',
+        div({ class: 'hero-actions' }, [
+          a(
+            'hero-shop',
+            { class: 'button button-light' },
+            'Découvrir la boutique →',
+          ).pipe(CraftRouterLink({ to: 'catalogue' })),
+          a(
+            'hero-formula',
+            { class: 'button button-outline' },
+            'Composer une formule',
+          ).pipe(
+            CraftRouterLink({
+              to: 'formule/:productId',
+              params: { productId: 'pause-cafe' },
+            }),
           ),
         ]),
-        input('catalog-search', {
-          type: 'search',
-          'aria-label': 'Rechercher un produit',
-          placeholder: 'Rechercher un produit',
-          value: function* () {
-            return yield* shopUi.searchTerm();
-          },
-          input(event) {
-            const value = eventValue(event);
-            return shopUi.searchTerm.search(value);
-          },
-        }),
       ]),
-      promoBanner(storeQuery.promotion, storeQuery.categories, promoNow),
-      div(
-        {
-          class: 'chips',
-          role: 'toolbar',
-          'aria-label': 'Filtrer par catégorie',
-        },
-        [
-          button(
-            'filter-all',
-            {
-              type: 'button',
-              class: 'chip',
-              'aria-pressed': function* () {
-                return (yield* shopUi.categoryFilter()) === 'all'
-                  ? 'true'
-                  : 'false';
-              },
-              *click() {
-                yield* shopUi.categoryFilter.choose('all');
-              },
-            },
-            'Tout',
-          ),
-          forNode(
-            storeQuery.categories,
-            { track: (category) => category.id },
-            (category) =>
-              button(
-                'filter-category',
-                {
-                  type: 'button',
-                  class: 'chip',
-                  'aria-pressed': function* () {
-                    return (yield* shopUi.categoryFilter()) ===
-                      (yield* category()).id
-                      ? 'true'
-                      : 'false';
-                  },
-                  *click() {
-                    yield* shopUi.categoryFilter.choose((yield* category()).id);
-                  },
-                },
-                function* () {
-                  return (yield* category()).name;
-                },
-              ),
-          ),
-        ],
-      ),
-      ifNode(
-        storeQuery.isLoading,
-        () =>
-          div({ class: 'grid' }, [
-            div({ class: 'card skeleton' }),
-            div({ class: 'card skeleton' }),
-            div({ class: 'card skeleton' }),
-          ]),
-        () =>
-          div(
-            { class: 'grid' },
-            forNode(
-              visibleProducts,
-              {
-                track: (product) => product.id,
-                empty: () =>
-                  p(
-                    { class: 'empty-note' },
-                    'Rien dans cette catégorie pour le moment.',
-                  ),
-              },
-              (product) =>
-                productCard(cart, pricing, storeQuery.categories, product),
-            ),
-          ),
-      ),
-    ]);
-  },
-);
-
-const ProductPage = craftComponent(
-  'EcommerceProductPage',
-  { providers: [provideStorefrontView(), provideProductView()] },
-  function* () {
-    const { storeQuery } = yield* StorefrontView();
-    const {
-      currentProduct: product,
-      relatedProducts,
-      categoryLabel,
-      stockLevel,
-      stockLabel: productStockLabel,
-      formulaGroupsLabel,
-    } = yield* ProductView();
-    const cart = yield* Cart();
-    const { promoNow } = yield* PromoClock();
-    const pricing = pricingOf(
-      storeQuery.promotion,
-      storeQuery.products,
-      promoNow,
-    );
-    return main([
-      a('back-catalog', { class: 'text-link back-link' }, '← La boutique').pipe(
+      div({ class: 'hero-art', 'aria-hidden': 'true' }, [
+        span('☕'),
+        span('🥐'),
+        span('🍪'),
+      ]),
+    ]),
+    promoBanner(storeQuery.promotion, storeQuery.categories, promoNow),
+    ul({ class: 'perks' }, [
+      li([
+        strong('Préparé le matin même'),
+        span('Viennoiseries sorties du four à 7 h.'),
+      ]),
+      li([
+        strong('Retrait offert'),
+        span('Votre commande vous attend au comptoir.'),
+      ]),
+      li([
+        strong('Formules sur mesure'),
+        span('Vous choisissez chaque élément.'),
+      ]),
+    ]),
+    div({ class: 'section-head' }, [
+      div([
+        span({ class: 'eyebrow' }, 'À la carte'),
+        heading({ level: 2, class: 'section-title' }, 'Les incontournables'),
+      ]),
+      a('home-all', { class: 'text-link' }, 'Tout voir →').pipe(
         CraftRouterLink({ to: 'catalogue' }),
       ),
-      ifNode(
-        storeQuery.isLoading,
-        () =>
-          div({ class: 'product-layout' }, [
-            div({ class: 'visual skeleton', 'data-size': 'hero' }),
-            div({ class: 'panel skeleton' }),
-          ]),
-        () =>
-          ifNode(
-            'product-found',
-            function* () {
-              return (yield* product()) !== undefined;
+    ]),
+    div(
+      { class: 'grid' },
+      forNode(
+        storeQuery.featuredProducts,
+        { track: (product) => product.id },
+        (product) => productCard(cart, pricing, storeQuery.categories, product),
+      ),
+    ),
+  ]);
+}).pipe(withProviders([provideStorefrontView()]));
+
+const CataloguePage = craftComponent('EcommerceCataloguePage', function* () {
+  const { storeQuery } = yield* StorefrontView();
+  const { searchQuery } = yield* SearchView();
+  const cart = yield* Cart();
+  const shopUi = yield* ShopUi();
+  const { promoNow } = yield* PromoClock();
+  const pricing = pricingOf(
+    storeQuery.promotion,
+    storeQuery.products,
+    promoNow,
+  );
+  const visibleProducts = yield* craftComputed('visibleProducts', function* () {
+    const filter = yield* shopUi.categoryFilter();
+    const search = (yield* shopUi.searchTerm()).trim();
+    const source = search
+      ? ((yield* searchQuery.value()) ?? [])
+      : yield* storeQuery.products();
+    const products = source.filter(
+      (product) => filter === 'all' || product.categoryId === filter,
+    );
+    // Les produits épuisés restent visibles, en fin de liste, pour qu'on sache qu'ils reviendront.
+    return [
+      ...products.filter(isAvailable),
+      ...products.filter((product) => !isAvailable(product)),
+    ];
+  });
+  return main([
+    div({ class: 'page-head' }, [
+      div([
+        span({ class: 'eyebrow' }, 'Le comptoir'),
+        heading({ class: 'page-title' }, 'La boutique'),
+        p(
+          { class: 'subtitle' },
+          'Tout est préparé avec soin. Ajoutez, ajustez les quantités, le panier suit.',
+        ),
+      ]),
+      input('catalog-search', {
+        type: 'search',
+        'aria-label': 'Rechercher un produit',
+        placeholder: 'Rechercher un produit',
+        value: function* () {
+          return yield* shopUi.searchTerm();
+        },
+        input(event) {
+          const value = eventValue(event);
+          return shopUi.searchTerm.search(value);
+        },
+      }),
+    ]),
+    promoBanner(storeQuery.promotion, storeQuery.categories, promoNow),
+    div(
+      {
+        class: 'chips',
+        role: 'toolbar',
+        'aria-label': 'Filtrer par catégorie',
+      },
+      [
+        button(
+          'filter-all',
+          {
+            type: 'button',
+            class: 'chip',
+            'aria-pressed': function* () {
+              return (yield* shopUi.categoryFilter()) === 'all'
+                ? 'true'
+                : 'false';
             },
-            () =>
-              div({ class: 'product-layout' }, [
-                productVisual(product, 'hero'),
-                section({ class: 'product-info' }, [
-                  span({ class: 'badge' }, categoryLabel),
-                  heading({ class: 'page-title' }, function* () {
-                    return (yield* product())?.name ?? '';
-                  }),
-                  p({ class: 'lead' }, function* () {
-                    return (yield* product())?.description ?? '';
-                  }),
-                  div({ class: 'price-row' }, [
-                    priceTag(pricing, product, 'large'),
-                    span(
-                      { class: 'stock-hint', 'data-level': stockLevel },
-                      productStockLabel,
-                    ),
-                  ]),
-                  ifNode(
-                    'formula-groups',
-                    function* () {
-                      return (yield* product())?.kind === 'formule';
-                    },
-                    () => ul({ class: 'formula-rules' }, formulaGroupsLabel),
+            *click() {
+              yield* shopUi.categoryFilter.choose('all');
+            },
+          },
+          'Tout',
+        ),
+        forNode(
+          storeQuery.categories,
+          { track: (category) => category.id },
+          (category) =>
+            button(
+              'filter-category',
+              {
+                type: 'button',
+                class: 'chip',
+                'aria-pressed': function* () {
+                  return (yield* shopUi.categoryFilter()) ===
+                    (yield* category()).id
+                    ? 'true'
+                    : 'false';
+                },
+                *click() {
+                  yield* shopUi.categoryFilter.choose((yield* category()).id);
+                },
+              },
+              function* () {
+                return (yield* category()).name;
+              },
+            ),
+        ),
+      ],
+    ),
+    ifNode(
+      storeQuery.isLoading,
+      () =>
+        div({ class: 'grid' }, [
+          div({ class: 'card skeleton' }),
+          div({ class: 'card skeleton' }),
+          div({ class: 'card skeleton' }),
+        ]),
+      () =>
+        div(
+          { class: 'grid' },
+          forNode(
+            visibleProducts,
+            {
+              track: (product) => product.id,
+              empty: () =>
+                p(
+                  { class: 'empty-note' },
+                  'Rien dans cette catégorie pour le moment.',
+                ),
+            },
+            (product) =>
+              productCard(cart, pricing, storeQuery.categories, product),
+          ),
+        ),
+    ),
+  ]);
+}).pipe(withProviders([provideStorefrontView(), provideSearchView()]));
+
+const ProductPage = craftComponent('EcommerceProductPage', function* () {
+  const { storeQuery } = yield* StorefrontView();
+  const {
+    currentProduct: product,
+    relatedProducts,
+    categoryLabel,
+    stockLevel,
+    stockLabel: productStockLabel,
+    formulaGroupsLabel,
+  } = yield* ProductView();
+  const cart = yield* Cart();
+  const { promoNow } = yield* PromoClock();
+  const pricing = pricingOf(
+    storeQuery.promotion,
+    storeQuery.products,
+    promoNow,
+  );
+  return main([
+    a('back-catalog', { class: 'text-link back-link' }, '← La boutique').pipe(
+      CraftRouterLink({ to: 'catalogue' }),
+    ),
+    ifNode(
+      storeQuery.isLoading,
+      () =>
+        div({ class: 'product-layout' }, [
+          div({ class: 'visual skeleton', 'data-size': 'hero' }),
+          div({ class: 'panel skeleton' }),
+        ]),
+      () =>
+        ifNode(
+          'product-found',
+          function* () {
+            return (yield* product()) !== undefined;
+          },
+          () =>
+            div({ class: 'product-layout' }, [
+              productVisual(product, 'hero'),
+              section({ class: 'product-info' }, [
+                span({ class: 'badge' }, categoryLabel),
+                heading({ class: 'page-title' }, function* () {
+                  return (yield* product())?.name ?? '';
+                }),
+                p({ class: 'lead' }, function* () {
+                  return (yield* product())?.description ?? '';
+                }),
+                div({ class: 'price-row' }, [
+                  priceTag(pricing, product, 'large'),
+                  span(
+                    { class: 'stock-hint', 'data-level': stockLevel },
+                    productStockLabel,
                   ),
-                  addToCartControl(cart, pricing, product, 'large'),
-                  ul({ class: 'reassurance' }, [
-                    li('🕖 Préparé le matin même'),
-                    li('🛍 Retrait offert au comptoir'),
-                    li('🔒 Paiement de démonstration, sans carte'),
-                  ]),
+                ]),
+                ifNode(
+                  'formula-groups',
+                  function* () {
+                    return (yield* product())?.kind === 'formule';
+                  },
+                  () => ul({ class: 'formula-rules' }, formulaGroupsLabel),
+                ),
+                addToCartControl(cart, pricing, product, 'large'),
+                ul({ class: 'reassurance' }, [
+                  li('🕖 Préparé le matin même'),
+                  li('🛍 Retrait offert au comptoir'),
+                  li('🔒 Paiement de démonstration, sans carte'),
                 ]),
               ]),
-            () =>
-              div({ class: 'empty-state' }, [
-                span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🫙'),
-                heading({ level: 2 }, 'Produit introuvable'),
-                p(
-                  { class: 'muted' },
-                  'Il a peut-être quitté la carte. Jetez un œil au reste de la boutique.',
-                ),
-                a('missing-shop', { class: 'button' }, 'Voir la boutique').pipe(
-                  CraftRouterLink({ to: 'catalogue' }),
-                ),
-              ]),
-          ),
-      ),
-      ifNode(
-        'has-related',
-        function* () {
-          return (yield* relatedProducts()).length > 0;
-        },
-        () =>
-          section({ class: 'related' }, [
-            div({ class: 'section-head' }, [
-              heading(
-                { level: 2, class: 'section-title' },
-                'Vous aimerez aussi',
+            ]),
+          () =>
+            div({ class: 'empty-state' }, [
+              span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🫙'),
+              heading({ level: 2 }, 'Produit introuvable'),
+              p(
+                { class: 'muted' },
+                'Il a peut-être quitté la carte. Jetez un œil au reste de la boutique.',
+              ),
+              a('missing-shop', { class: 'button' }, 'Voir la boutique').pipe(
+                CraftRouterLink({ to: 'catalogue' }),
               ),
             ]),
-            div(
-              { class: 'grid' },
-              forNode(relatedProducts, { track: (item) => item.id }, (item) =>
-                productCard(cart, pricing, storeQuery.categories, item),
-              ),
-            ),
+        ),
+    ),
+    ifNode(
+      'has-related',
+      function* () {
+        return (yield* relatedProducts()).length > 0;
+      },
+      () =>
+        section({ class: 'related' }, [
+          div({ class: 'section-head' }, [
+            heading({ level: 2, class: 'section-title' }, 'Vous aimerez aussi'),
           ]),
-      ),
-    ]);
-  },
-);
+          div(
+            { class: 'grid' },
+            forNode(relatedProducts, { track: (item) => item.id }, (item) =>
+              productCard(cart, pricing, storeQuery.categories, item),
+            ),
+          ),
+        ]),
+    ),
+  ]);
+}).pipe(withProviders([provideStorefrontView(), provideProductView()]));
 
 const FormulaComposer = craftComponent(
   'EcommerceFormulaComposer',
-  {},
   function* () {
     const cart = yield* Cart();
     const shopUi = yield* ShopUi();
@@ -1115,29 +1096,25 @@ const FormulaComposer = craftComponent(
   },
 );
 
-const FormulaPage = craftComponent(
-  'EcommerceFormulaPage',
-  { providers: [provideStorefrontView(), provideProductView()] },
-  function* () {
-    const { storeQuery } = yield* StorefrontView();
-    return main([
-      a('formula-back', { class: 'text-link back-link' }, '← La boutique').pipe(
-        CraftRouterLink({ to: 'catalogue' }),
-      ),
-      span({ class: 'eyebrow' }, 'À composer'),
-      heading({ class: 'page-title' }, 'Composez votre formule'),
-      p(
-        { class: 'subtitle' },
-        'Choisissez chaque élément, le récapitulatif se met à jour au fil de vos choix.',
-      ),
-      ifNode(
-        storeQuery.isLoading,
-        () => div({ class: 'panel skeleton tall' }),
-        () => headingSection(FormulaComposer()),
-      ),
-    ]);
-  },
-);
+const FormulaPage = craftComponent('EcommerceFormulaPage', function* () {
+  const { storeQuery } = yield* StorefrontView();
+  return main([
+    a('formula-back', { class: 'text-link back-link' }, '← La boutique').pipe(
+      CraftRouterLink({ to: 'catalogue' }),
+    ),
+    span({ class: 'eyebrow' }, 'À composer'),
+    heading({ class: 'page-title' }, 'Composez votre formule'),
+    p(
+      { class: 'subtitle' },
+      'Choisissez chaque élément, le récapitulatif se met à jour au fil de vos choix.',
+    ),
+    ifNode(
+      storeQuery.isLoading,
+      () => div({ class: 'panel skeleton tall' }),
+      () => headingSection(FormulaComposer()),
+    ),
+  ]);
+}).pipe(withProviders([provideStorefrontView(), provideProductView()]));
 
 function selectionSummary(
   line: CartLine,
@@ -1193,145 +1170,141 @@ export const { CartPageView, provideCartPageView } = craftService(
   },
 );
 
-const CartPage = craftComponent(
-  'EcommerceCartPage',
-  { providers: [provideStorefrontView(), provideCartPageView()] },
-  function* () {
-    const cart = yield* Cart();
-    const cartPage = yield* CartPageView();
-    return main([
-      span({ class: 'eyebrow' }, 'Avant de se régaler'),
-      heading({ class: 'page-title' }, 'Votre panier'),
-      ifNode(
-        'cart-empty',
-        function* () {
-          return (yield* cart.cartCount()) === 0;
-        },
-        () =>
-          div({ class: 'empty-state' }, [
-            span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🧺'),
-            heading({ level: 2 }, 'Votre panier est encore vide'),
-            p(
-              { class: 'muted' },
-              'Un croissant, un flat white ? On vous attend.',
-            ),
-            a('empty-shop', { class: 'button' }, 'Voir la boutique').pipe(
-              CraftRouterLink({ to: 'catalogue' }),
-            ),
-          ]),
-        () =>
-          div({ class: 'cart-layout' }, [
-            div(
-              { class: 'cart-lines' },
-              forNode(
-                cartPage.displayLines,
-                { track: (line) => lineKey(line.line) },
-                (line) =>
-                  article({ class: 'cart-line' }, [
-                    productVisual(function* () {
-                      return (yield* line()).product;
-                    }, 'thumb'),
-                    div({ class: 'cart-line-info' }, [
-                      strong(function* () {
-                        return (
-                          (yield* line()).product?.name ??
-                          'Produit retiré de la carte'
-                        );
-                      }),
-                      span({ class: 'muted' }, function* () {
-                        return (yield* line()).summaryLabel;
-                      }),
-                      div({ class: 'stepper', 'data-size': 'compact' }, [
-                        button(
-                          'line-decrease',
-                          {
-                            type: 'button',
-                            class: 'stepper-button',
-                            'aria-label': 'Retirer un exemplaire',
-                            *click() {
-                              yield* cart.cartLines.shift(
-                                lineKey((yield* line()).line),
-                                -1,
-                              );
-                            },
-                          },
-                          '−',
-                        ),
-                        span({ class: 'stepper-value' }, function* () {
-                          return String((yield* line()).quantity);
-                        }),
-                        button(
-                          'line-increase',
-                          {
-                            type: 'button',
-                            class: 'stepper-button',
-                            'aria-label': 'Ajouter un exemplaire',
-                            disabled: function* () {
-                              return (yield* line()).cannotIncrease;
-                            },
-                            *click() {
-                              yield* cart.cartLines.shift(
-                                lineKey((yield* line()).line),
-                                1,
-                              );
-                            },
-                          },
-                          '+',
-                        ),
-                      ]),
-                    ]),
-                    div({ class: 'cart-line-end' }, [
-                      span({ class: 'price' }, function* () {
-                        return (yield* line()).totalLabel;
-                      }),
+const CartPage = craftComponent('EcommerceCartPage', function* () {
+  const cart = yield* Cart();
+  const cartPage = yield* CartPageView();
+  return main([
+    span({ class: 'eyebrow' }, 'Avant de se régaler'),
+    heading({ class: 'page-title' }, 'Votre panier'),
+    ifNode(
+      'cart-empty',
+      function* () {
+        return (yield* cart.cartCount()) === 0;
+      },
+      () =>
+        div({ class: 'empty-state' }, [
+          span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🧺'),
+          heading({ level: 2 }, 'Votre panier est encore vide'),
+          p(
+            { class: 'muted' },
+            'Un croissant, un flat white ? On vous attend.',
+          ),
+          a('empty-shop', { class: 'button' }, 'Voir la boutique').pipe(
+            CraftRouterLink({ to: 'catalogue' }),
+          ),
+        ]),
+      () =>
+        div({ class: 'cart-layout' }, [
+          div(
+            { class: 'cart-lines' },
+            forNode(
+              cartPage.displayLines,
+              { track: (line) => lineKey(line.line) },
+              (line) =>
+                article({ class: 'cart-line' }, [
+                  productVisual(function* () {
+                    return (yield* line()).product;
+                  }, 'thumb'),
+                  div({ class: 'cart-line-info' }, [
+                    strong(function* () {
+                      return (
+                        (yield* line()).product?.name ??
+                        'Produit retiré de la carte'
+                      );
+                    }),
+                    span({ class: 'muted' }, function* () {
+                      return (yield* line()).summaryLabel;
+                    }),
+                    div({ class: 'stepper', 'data-size': 'compact' }, [
                       button(
-                        'remove-line',
+                        'line-decrease',
                         {
                           type: 'button',
-                          class: 'icon-button',
-                          'aria-label': 'Retirer du panier',
+                          class: 'stepper-button',
+                          'aria-label': 'Retirer un exemplaire',
                           *click() {
-                            yield* cart.cartLines.remove(
+                            yield* cart.cartLines.shift(
                               lineKey((yield* line()).line),
+                              -1,
                             );
                           },
                         },
-                        '✕',
+                        '−',
+                      ),
+                      span({ class: 'stepper-value' }, function* () {
+                        return String((yield* line()).quantity);
+                      }),
+                      button(
+                        'line-increase',
+                        {
+                          type: 'button',
+                          class: 'stepper-button',
+                          'aria-label': 'Ajouter un exemplaire',
+                          disabled: function* () {
+                            return (yield* line()).cannotIncrease;
+                          },
+                          *click() {
+                            yield* cart.cartLines.shift(
+                              lineKey((yield* line()).line),
+                              1,
+                            );
+                          },
+                        },
+                        '+',
                       ),
                     ]),
                   ]),
-              ),
+                  div({ class: 'cart-line-end' }, [
+                    span({ class: 'price' }, function* () {
+                      return (yield* line()).totalLabel;
+                    }),
+                    button(
+                      'remove-line',
+                      {
+                        type: 'button',
+                        class: 'icon-button',
+                        'aria-label': 'Retirer du panier',
+                        *click() {
+                          yield* cart.cartLines.remove(
+                            lineKey((yield* line()).line),
+                          );
+                        },
+                      },
+                      '✕',
+                    ),
+                  ]),
+                ]),
             ),
-            aside({ class: 'summary' }, [
-              heading({ level: 2, class: 'summary-title' }, 'Récapitulatif'),
-              div({ class: 'summary-row' }, [
-                span(cartPage.countLabel),
-                span(cartPage.subtotalLabel),
-              ]),
-              div({ class: 'summary-row' }, [
-                span('Retrait en boutique'),
-                span({ class: 'free' }, 'Offert'),
-              ]),
-              div({ class: 'summary-total' }, [
-                span('Total'),
-                strong(cartPage.subtotalLabel),
-              ]),
-              a(
-                'to-checkout',
-                { class: 'button button-block' },
-                'Passer commande →',
-              ).pipe(CraftRouterLink({ to: 'paiement' })),
-              a(
-                'continue-shopping',
-                { class: 'text-link center' },
-                'Continuer mes achats',
-              ).pipe(CraftRouterLink({ to: 'catalogue' })),
+          ),
+          aside({ class: 'summary' }, [
+            heading({ level: 2, class: 'summary-title' }, 'Récapitulatif'),
+            div({ class: 'summary-row' }, [
+              span(cartPage.countLabel),
+              span(cartPage.subtotalLabel),
             ]),
+            div({ class: 'summary-row' }, [
+              span('Retrait en boutique'),
+              span({ class: 'free' }, 'Offert'),
+            ]),
+            div({ class: 'summary-total' }, [
+              span('Total'),
+              strong(cartPage.subtotalLabel),
+            ]),
+            a(
+              'to-checkout',
+              { class: 'button button-block' },
+              'Passer commande →',
+            ).pipe(CraftRouterLink({ to: 'paiement' })),
+            a(
+              'continue-shopping',
+              { class: 'text-link center' },
+              'Continuer mes achats',
+            ).pipe(CraftRouterLink({ to: 'catalogue' })),
           ]),
-      ),
-    ]);
-  },
-);
+        ]),
+    ),
+  ]);
+}).pipe(withProviders([provideStorefrontView(), provideCartPageView()]));
 
 export const { CheckoutPageView, provideCheckoutPageView } = craftService(
   { name: 'checkoutPageView', providedIn: 'toProvide' },
@@ -1392,103 +1365,99 @@ export const { CheckoutPageView, provideCheckoutPageView } = craftService(
   },
 );
 
-const CheckoutPage = craftComponent(
-  'EcommerceCheckoutPage',
-  { providers: [provideStorefrontView(), provideCheckoutPageView()] },
-  function* () {
-    const { placeOrderProcess } = yield* StorefrontView();
-    const cart = yield* Cart();
-    const checkout = yield* CheckoutPageView();
-    return main([
-      ifNode(
-        'order-placed',
-        function* () {
-          return (yield* checkout.placedOrder()) !== undefined;
-        },
-        () =>
-          div({ class: 'empty-state success' }, [
-            span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🎉'),
-            span({ class: 'eyebrow' }, 'Merci pour votre commande'),
-            heading({ class: 'page-title' }, 'C’est tout bon !'),
-            p({ class: 'lead' }, checkout.confirmationLabel),
-            a(
-              'confirmation-shop',
-              { class: 'button' },
-              'Revenir à la boutique',
-            ).pipe(CraftRouterLink({ to: 'catalogue' })),
-          ]),
-        () =>
-          div([
-            span({ class: 'eyebrow' }, 'Paiement fictif'),
-            heading({ class: 'page-title' }, 'On y est presque'),
-            p(
-              { class: 'subtitle' },
-              'Aucune donnée bancaire n’est demandée. Le stock est revérifié au moment de confirmer.',
-            ),
-            div({ class: 'cart-layout' }, [
-              div({ class: 'panel' }, [
-                heading(
-                  { level: 2, class: 'summary-title' },
-                  'Retrait au comptoir',
-                ),
-                p(
-                  { class: 'muted' },
-                  'atelier. · 12 rue des Lilas · ouvert de 7 h à 19 h. Votre commande est prête en 15 minutes.',
-                ),
-                ul(
-                  { class: 'checkout-lines' },
-                  forNode(
-                    checkout.checkoutLines,
-                    {
-                      track: (line) => lineKey(line.line),
-                      empty: () =>
-                        li({ class: 'muted' }, 'Votre panier est vide.'),
-                    },
-                    (line) =>
-                      li([
-                        span(function* () {
-                          return (yield* line()).nameLabel;
-                        }),
-                        span({ class: 'price' }, function* () {
-                          return (yield* line()).totalLabel;
-                        }),
-                      ]),
-                  ),
-                ),
-              ]),
-              aside({ class: 'summary' }, [
-                div({ class: 'summary-total' }, [
-                  span('À régler au comptoir'),
-                  strong(checkout.totalLabel),
-                ]),
-                button(
-                  'confirm-order',
+const CheckoutPage = craftComponent('EcommerceCheckoutPage', function* () {
+  const { placeOrderProcess } = yield* StorefrontView();
+  const cart = yield* Cart();
+  const checkout = yield* CheckoutPageView();
+  return main([
+    ifNode(
+      'order-placed',
+      function* () {
+        return (yield* checkout.placedOrder()) !== undefined;
+      },
+      () =>
+        div({ class: 'empty-state success' }, [
+          span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🎉'),
+          span({ class: 'eyebrow' }, 'Merci pour votre commande'),
+          heading({ class: 'page-title' }, 'C’est tout bon !'),
+          p({ class: 'lead' }, checkout.confirmationLabel),
+          a(
+            'confirmation-shop',
+            { class: 'button' },
+            'Revenir à la boutique',
+          ).pipe(CraftRouterLink({ to: 'catalogue' })),
+        ]),
+      () =>
+        div([
+          span({ class: 'eyebrow' }, 'Paiement fictif'),
+          heading({ class: 'page-title' }, 'On y est presque'),
+          p(
+            { class: 'subtitle' },
+            'Aucune donnée bancaire n’est demandée. Le stock est revérifié au moment de confirmer.',
+          ),
+          div({ class: 'cart-layout' }, [
+            div({ class: 'panel' }, [
+              heading(
+                { level: 2, class: 'summary-title' },
+                'Retrait au comptoir',
+              ),
+              p(
+                { class: 'muted' },
+                'atelier. · 12 rue des Lilas · ouvert de 7 h à 19 h. Votre commande est prête en 15 minutes.',
+              ),
+              ul(
+                { class: 'checkout-lines' },
+                forNode(
+                  checkout.checkoutLines,
                   {
-                    type: 'button',
-                    class: 'button button-block',
-                    disabled: checkout.confirmDisabled,
-                    *click() {
-                      const lines = yield* cart.cartLines();
-                      if (lines.length) yield* placeOrderProcess.call(lines);
-                    },
+                    track: (line) => lineKey(line.line),
+                    empty: () =>
+                      li({ class: 'muted' }, 'Votre panier est vide.'),
                   },
-                  checkout.confirmLabel,
+                  (line) =>
+                    li([
+                      span(function* () {
+                        return (yield* line()).nameLabel;
+                      }),
+                      span({ class: 'price' }, function* () {
+                        return (yield* line()).totalLabel;
+                      }),
+                    ]),
                 ),
-                ifNode(placeOrderProcess.hasException, () =>
-                  p({ class: 'notice error' }, checkout.failureLabel),
-                ),
-                a(
-                  'cancel-checkout',
-                  { class: 'text-link center' },
-                  '← Retour au panier',
-                ).pipe(CraftRouterLink({ to: 'panier' })),
+              ),
+            ]),
+            aside({ class: 'summary' }, [
+              div({ class: 'summary-total' }, [
+                span('À régler au comptoir'),
+                strong(checkout.totalLabel),
               ]),
+              button(
+                'confirm-order',
+                {
+                  type: 'button',
+                  class: 'button button-block',
+                  disabled: checkout.confirmDisabled,
+                  *click() {
+                    const lines = yield* cart.cartLines();
+                    if (lines.length) yield* placeOrderProcess.call(lines);
+                  },
+                },
+                checkout.confirmLabel,
+              ),
+              ifNode(placeOrderProcess.hasException, () =>
+                p({ class: 'notice error' }, checkout.failureLabel),
+              ),
+              a(
+                'cancel-checkout',
+                { class: 'text-link center' },
+                '← Retour au panier',
+              ).pipe(CraftRouterLink({ to: 'panier' })),
             ]),
           ]),
-      ),
-    ]);
-  },
-);
+        ]),
+    ),
+  ]);
+}).pipe(withProviders([provideStorefrontView(), provideCheckoutPageView()]));
 
 export {
   HomePage,

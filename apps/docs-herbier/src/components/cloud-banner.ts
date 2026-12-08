@@ -1,4 +1,13 @@
-import { a, craftComponent, div, p, span, strong, type Input } from '@craft-ts/component';
+import {
+  a,
+  craftComponent,
+  withProviders,
+  div,
+  p,
+  span,
+  strong,
+  type Input,
+} from '@craft-ts/component';
 import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 import { DocIconButton } from '@craft-ts/ui';
 import { CLOUD_BANNER_STORAGE_KEY } from '../cloud.ts';
@@ -6,7 +15,9 @@ import { cloudBannerUi } from './cloud.style.ts';
 
 const storedDismissal = (): boolean => {
   try {
-    return globalThis.localStorage?.getItem(CLOUD_BANNER_STORAGE_KEY) === 'dismissed';
+    return (
+      globalThis.localStorage?.getItem(CLOUD_BANNER_STORAGE_KEY) === 'dismissed'
+    );
   } catch {
     return false;
   }
@@ -26,7 +37,10 @@ const { CloudBannerView, provideCloudBannerView } = craftService(
       function* ({ update }) {
         yield* craftMethod('dismiss', () => {
           try {
-            globalThis.localStorage?.setItem(CLOUD_BANNER_STORAGE_KEY, 'dismissed');
+            globalThis.localStorage?.setItem(
+              CLOUD_BANNER_STORAGE_KEY,
+              'dismissed',
+            );
           } catch {
             // Refused storage: hidden for this page only.
           }
@@ -46,7 +60,6 @@ export interface CloudBannerInput {
 /** A line above every page that announces CraftTS Cloud and leads to its waitlist. */
 export const CloudBanner = craftComponent(
   'CloudBanner',
-  { providers: [provideCloudBannerView()] },
   function* (input: CloudBannerInput) {
     const view = yield* CloudBannerView();
     return div(
@@ -61,8 +74,14 @@ export const CloudBanner = craftComponent(
       [
         p({ class: cloudBannerUi.text }, [
           strong({ class: cloudBannerUi.tag }, 'Early access'),
-          span('CraftTS Cloud: session replay, E2E tests and product analytics, hosted for you.'),
-          a('cloudBannerLink', { class: cloudBannerUi.link, href: input.href }, 'Join the waitlist →'),
+          span(
+            'CraftTS Cloud: session replay, E2E tests and product analytics, hosted for you.',
+          ),
+          a(
+            'cloudBannerLink',
+            { class: cloudBannerUi.link, href: input.href },
+            'Join the waitlist →',
+          ),
         ]),
         DocIconButton({
           label: function* () {
@@ -79,4 +98,4 @@ export const CloudBanner = craftComponent(
       ],
     );
   },
-);
+).pipe(withProviders([provideCloudBannerView()]));

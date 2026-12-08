@@ -16,7 +16,7 @@ import { ReplayState } from '../../shared/state/replay-state';
 import { eventValue, lit } from '../../shared/util/view-helpers';
 
 /** The sheet where a session is imported from a file or pasted as JSON. */
-export const ImportDialog = craftComponent('ImportDialog', {}, () =>
+export const ImportDialog = craftComponent('ImportDialog', () =>
   DocDialog({
     heading: lit('Importer une session'),
     dialogId: lit('import-session'),
@@ -28,14 +28,11 @@ export const ImportDialog = craftComponent('ImportDialog', {}, () =>
     },
     body: content(() => [
       div({ class: ui.importFields }, [
-        p(
-          { class: ui.lede },
-          i18n.t("copy.copy022"),
-        ),
+        p({ class: ui.lede }, i18n.t('copy.copy022')),
         input('sessionFile', {
           type: 'file',
           accept: 'application/json,.json',
-          'aria-label': i18n.t("copy.copy023"),
+          'aria-label': i18n.t('copy.copy023'),
           change: function* (event: Event) {
             (yield* ReplaySession()).importSelectedFile(event);
           },
@@ -43,7 +40,7 @@ export const ImportDialog = craftComponent('ImportDialog', {}, () =>
         textarea('sessionJson', {
           class: ui.importText,
           rows: 8,
-          placeholder: i18n.t("copy.copy024"),
+          placeholder: i18n.t('copy.copy024'),
           value: function* () {
             return yield* (yield* ReplayState()).sessionText();
           },
@@ -52,7 +49,7 @@ export const ImportDialog = craftComponent('ImportDialog', {}, () =>
               sessionText: eventValue(event),
             });
           },
-          'aria-label': i18n.t("copy.copy025"),
+          'aria-label': i18n.t('copy.copy025'),
         }),
         p(
           {
@@ -60,8 +57,9 @@ export const ImportDialog = craftComponent('ImportDialog', {}, () =>
             role: 'alert',
             hidden: function* () {
               return (
-                yield* (yield* ReplayState()).imperative.loadError()
-              ) === undefined;
+                (yield* (yield* ReplayState()).imperative.loadError()) ===
+                undefined
+              );
             },
           },
           function* () {
@@ -79,7 +77,7 @@ export const ImportDialog = craftComponent('ImportDialog', {}, () =>
                 (yield* ReplaySession()).importPastedSession();
               },
             },
-            i18n.t("copy.copy026"),
+            i18n.t('copy.copy026'),
           ),
         ]),
       ]),

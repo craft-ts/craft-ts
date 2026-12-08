@@ -221,7 +221,6 @@ export const { TemplateReviewGroupState, provideTemplateReviewGroupState } =
 
 export const TemplateReviewGroupView = craftComponent(
   'TemplateReviewGroupView',
-  {},
   (inputs: {
     group: Input<TemplateReviewGroup>;
     selectedIds: Input<readonly string[]>;

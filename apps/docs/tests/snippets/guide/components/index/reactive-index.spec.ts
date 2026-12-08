@@ -12,7 +12,7 @@ const users = craftSignal([
   { id: 1, name: 'Ada' },
   { id: 2, name: 'Lin' },
 ]);
-const NumberedList = craftComponent('NumberedList', {}, () =>
+const NumberedList = craftComponent('NumberedList', () =>
   forNode(users, { track: (user) => user.id }, (user, index) =>
     p(function* () {
       return `${(yield* index()) + 1}. ${(yield* user()).name}`;
@@ -20,7 +20,6 @@ const NumberedList = craftComponent('NumberedList', {}, () =>
   ),
 );
 // #endregion reactive-index
-
 
 it('updates positions and preserves keyed DOM when the users move', async () => {
   const template = await setupCraftComponentTemplateTest(NumberedList, {

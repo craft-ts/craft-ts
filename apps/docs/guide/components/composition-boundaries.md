@@ -27,16 +27,15 @@ Keep the definition plain, and seal the component where it is composed:
 
 ```ts
 // workspace-browser.ts
-import { craftComponent } from '@craft-ts/component';
+import { craftComponent, withProviders } from '@craft-ts/component';
 
 export const WorkspaceBrowser = craftComponent(
   'WorkspaceBrowser',
-  { providers: [provideWorkspace()] },
   function* () {
     const workspace = yield* Workspace();
     return div([Toolbar(), FileTree(), Preview()]);
   },
-);
+).pipe(withProviders([provideWorkspace()]));
 ```
 
 ```ts
@@ -46,7 +45,7 @@ import { WorkspaceBrowser } from './workspace-browser';
 
 const SealedWorkspaceBrowser = sealComponent(WorkspaceBrowser);
 
-export const Shell = craftComponent('Shell', {}, () =>
+export const Shell = craftComponent('Shell', () =>
   div([flag ? SealedWorkspaceBrowser() : Welcome()]),
 );
 ```

@@ -26,7 +26,7 @@ describe('stream trace in a rendered component', () => {
     }> = [];
     const live = subject<number>();
 
-    const Panel = craftComponent('StreamPanel', {}, function* () {
+    const Panel = craftComponent('StreamPanel', function* () {
       const feed = yield* streamSignal(
         'feed',
         fromSubscribable(live).pipe(

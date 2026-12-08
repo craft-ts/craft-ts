@@ -19,7 +19,6 @@ export interface ThemeToggleInput {
 /** A component that consumes a service and has inputs and an output. */
 export const ThemeToggle = craftComponent(
   'ThemeToggle',
-  {},
   function* (props: ThemeToggleInput) {
     const view = yield* ThemeView();
     const label = yield* props.label();
@@ -42,7 +41,7 @@ export const SealedThemeToggle = sealComponent(ThemeToggle);
 
 /** A sealed component without any service. */
 export const Badge = sealComponent(
-  craftComponent('Badge', {}, (props: { readonly text: Input<string> }) =>
+  craftComponent('Badge', (props: { readonly text: Input<string> }) =>
     div([span(props.text)]),
   ),
 );

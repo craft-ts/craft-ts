@@ -55,7 +55,7 @@ binds the sheet's classes:
 ```typescript
 import { panel } from './panel.style';
 
-const Panel = craftComponent('Panel', {}, () =>
+const Panel = craftComponent('Panel', () =>
   div({ class: panel.root }, [
     h2({ class: panel.title }, 'Panel'),
     button('save', { class: panel.action, type: 'button' }, 'Save'),
@@ -131,7 +131,6 @@ const { RestrictedData, provideRestrictedData } = craftService(
 
 const MyRestrictedCraftComponent = craftComponent(
   'MyRestrictedCraftComponent',
-  {},
   function* () {
     const value = yield* RestrictedData();
     return p(`Private data: ${value}`);
@@ -182,8 +181,9 @@ outside the component instance:
 ```ts
 const Profile = craftComponent(
   'Profile',
-  { providers: [provideProfileContext({ profileId: selectedProfileId })] },
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.label),
+).pipe(
+  withProviders([provideProfileContext({ profileId: selectedProfileId })]),
 );
 ```
 
@@ -217,6 +217,43 @@ children then resolve the same `X()` instance without repeating those inputs.
 Use a `function` service for reusable per-call logic composed by other services,
 where each `X(inputs)` call should get a fresh context. See
 [service scopes](/guide/app/service-scopes) for the full choice.
+
+## Providers that depend on a condition
+
+`withDynamicProviders` chooses the providers of a **child scope** from the
+component's inputs. The input readers are the same as in `withProviders`:
+
+```typescript
+const Page = craftComponent('Page', function* (inputs: {
+  userId: Input<string>;
+}) {
+  const stable = yield* StableView();
+  const service = yield* Service();
+  return p(`${stable.label}: ${service.label}`);
+});
+
+const Profile = Page.pipe(withProviders([provideStableView()])).pipe(
+  withDynamicProviders((input) => ({
+    when: function* () {
+      return (yield* input.userId()) === '1';
+    },
+    then: () => [provideService1()],
+    else: () => [provideService2()],
+  })),
+);
+```
+
+- **Scopes.** Providers of `withProviders` live in the stable parent scope.
+  The dynamic scope is a child: when `when` changes, the previous child is
+  destroyed before the next one is built, and the parent's instances are kept.
+- **Typing.** `then` and `else` are checked separately: what the component
+  needs must be provided by each branch. `catchTag` and `catchNode` cover the
+  exceptions of both branches.
+- **Failure.** Only the active branch is resolved. If it fails, the component
+  does not go back to the previous scope, and `when` stays observed.
+- **Lint.** `craft-ts/prefer-stable-dynamic-providers` warns when a provider is
+  declared identically in both branches without reading the inputs; move it to
+  `withProviders`.
 
 ## Choosing an exception utility
 

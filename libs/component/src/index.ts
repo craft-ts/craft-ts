@@ -64,6 +64,7 @@ export {
 // Side-effect only: the router resolves them through the generated services.
 import './lib/craft-defaults';
 export { craftComponent } from './lib/component';
+export { assertContextSatisfied } from './lib/context-obligations';
 export * from './lib/sealed-component';
 export * from './lib/security';
 export * from './lib/composition';
@@ -213,17 +214,13 @@ export type {
   ContentSelectorCondition,
   RequiredContent,
   RenderableContent,
-  ProjectionContractOf,
-  ProjectionOf,
-  ProjectionSlot,
-  ProjectionUnit,
+  KeyedComponentNode,
   CraftTemplate,
   ContentDependencies,
   PropsFromFactory,
   CraftInputExceptionsCarrier,
   ComponentInputExceptionsOf,
 } from './lib/types';
-export { projection } from './lib/types';
 export type {
   TemplateRenderAvailableActionWhen,
   TemplateRendersNamedElementWhen,

@@ -39,7 +39,6 @@ function scrubTarget(
  */
 export const ReplayTimeline = craftComponent(
   'ReplayTimeline',
-  {},
   function* (inputs: { readonly retryThumbnails: Input<() => void> }) {
     const { retryThumbnails } = inputs;
     const share = function* () {

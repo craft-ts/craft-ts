@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "5e6a0cee42f289f7",
+  "graphHash": "b80fbba6f5238da2",
   "routes": [
     "",
     ":recipeId",
@@ -69,6 +69,7 @@ export const architectureCatalog = {
     "AiSendContextLauncher",
     "AiSendDialog",
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
+    "AnonymousComponent@withDynamicProviders/operator/craftDirective(withDynamicProviders)/template",
     "CoveragePage",
     "CraftRouterOutlet",
     "DebugSessionDashboard",
@@ -208,6 +209,8 @@ export const architectureCatalog = {
     "importOpen",
     "installE2eReplaySession",
     "issues",
+    "journalAlert",
+    "journalCount",
     "journalEventsState",
     "journalSummaryText",
     "kept",

@@ -2,6 +2,7 @@ import {
   button,
   catchNode,
   craftComponent,
+  withProviders,
   div,
   li,
   p,
@@ -77,86 +78,82 @@ export const {
         });
       },
     );
-
   },
 );
 
 export const pendingNodeExceptionDemo = craftComponent(
   'pendingNodeExceptionDemo',
-  {
-    providers: [providePendingNodeExceptionDemoView()],
-  },
-  () => section({ class: pendingDemo.page }, [
-        heading('settledValue — the failing path'),
-        p(
-          'The same read suspends to the pendingNode, then fails to the catchNode.',
+  () =>
+    section({ class: pendingDemo.page }, [
+      heading('settledValue — the failing path'),
+      p(
+        'The same read suspends to the pendingNode, then fails to the catchNode.',
+      ),
+      div({ class: pendingDemo.actions }, [
+        button(
+          'issueSuccess',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            *click() {
+              yield* PendingNodeExceptionDemoView.issue.mutate({
+                reference: 'INV-2026-014',
+                reject: false,
+              });
+            },
+          },
+          'Issue (success)',
         ),
-        div({ class: pendingDemo.actions }, [
-          button(
-            'issueSuccess',
-            {
-              type: 'button',
-              class: buttonUi.root, 'data-variant': 'secondary',
-              *click() {
-                yield* PendingNodeExceptionDemoView.issue.mutate({
-                  reference: 'INV-2026-014',
-                  reject: false,
-                });
-              },
+        button(
+          'issueRejected',
+          {
+            type: 'button',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            *click() {
+              yield* PendingNodeExceptionDemoView.issue.mutate({
+                reference: 'INV-2026-015',
+                reject: true,
+              });
             },
-            'Issue (success)',
-          ),
-          button(
-            'issueRejected',
-            {
-              type: 'button',
-              class: buttonUi.root, 'data-variant': 'secondary',
-              *click() {
-                yield* PendingNodeExceptionDemoView.issue.mutate({
-                  reference: 'INV-2026-015',
-                  reject: true,
-                });
-              },
-            },
-            'Issue (rejected)',
-          ),
-        ]),
-        div([
-          ul({ class: pendingDemo.list }, [
-            li(['Invoice: ', strong(PendingNodeExceptionDemoView.issue.summary)]),
-          ]),
-        ])
-          .pipe(
-            pendingNode({
-              fallback: () =>
-                pendingStatusMessage(
-                  pendingDemo.skeleton,
-                  'Waiting for an invoice…',
-                ),
-              reloading: () =>
-                pendingStatusMessage(
-                  pendingDemo.reloading,
-                  'Re-issuing…',
-                ),
-            }),
-          )
-          .pipe(
-            // The mutation exposes this code at runtime, while its current
-            // settled-value type only carries the pending source.
-            catchNode.exhaustive({
-              // A catchNode handler receives the exception as `AnyCraftException`:
-              // its `code` is known, its payload is not. Reach for `matchNode`
-              // when the fallback needs the payload itself.
-              // `showSource: false` replaces the row instead of appending to it —
-              // the summary line has nothing to show once the source failed.
-              INVOICE_REJECTED: () =>
-                p(
-                  { class: pendingDemo.error },
-                  'Invoice rejected (INVOICE_REJECTED)',
-                ),
-            }),
-          ),
+          },
+          'Issue (rejected)',
+        ),
       ]),
-);
+      div([
+        ul({ class: pendingDemo.list }, [
+          li(['Invoice: ', strong(PendingNodeExceptionDemoView.issue.summary)]),
+        ]),
+      ])
+        .pipe(
+          pendingNode({
+            fallback: () =>
+              pendingStatusMessage(
+                pendingDemo.skeleton,
+                'Waiting for an invoice…',
+              ),
+            reloading: () =>
+              pendingStatusMessage(pendingDemo.reloading, 'Re-issuing…'),
+          }),
+        )
+        .pipe(
+          // The mutation exposes this code at runtime, while its current
+          // settled-value type only carries the pending source.
+          catchNode.exhaustive({
+            // A catchNode handler receives the exception as `AnyCraftException`:
+            // its `code` is known, its payload is not. Reach for `matchNode`
+            // when the fallback needs the payload itself.
+            // `showSource: false` replaces the row instead of appending to it —
+            // the summary line has nothing to show once the source failed.
+            INVOICE_REJECTED: () =>
+              p(
+                { class: pendingDemo.error },
+                'Invoice rejected (INVOICE_REJECTED)',
+              ),
+          }),
+        ),
+    ]),
+).pipe(withProviders([providePendingNodeExceptionDemoView()]));
 
 export default pendingNodeExceptionDemo;

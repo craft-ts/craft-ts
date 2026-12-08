@@ -9,7 +9,7 @@ useSnippetHarness();
 import { button, craftComponent } from '@craft-ts/component';
 import { CraftRouter } from '@craft-ts/core';
 
-export const TaskOpener = craftComponent('TaskOpener', {}, () =>
+export const TaskOpener = craftComponent('TaskOpener', () =>
   button(
     'openTask',
     {

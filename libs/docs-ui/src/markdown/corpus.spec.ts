@@ -22,7 +22,10 @@ const pages = (dir: string): string[] =>
     return name.endsWith('.md') && name !== 'README.md' ? [full] : [];
   });
 
-const walk = (blocks: readonly Block[], visit: (block: Block) => void): void => {
+const walk = (
+  blocks: readonly Block[],
+  visit: (block: Block) => void,
+): void => {
   for (const block of blocks) {
     visit(block);
     if (
@@ -47,7 +50,13 @@ afterAll(() => highlighter.dispose());
 describe('apps/docs corpus', () => {
   it('parses every page, and every `:::` and `<<<` of the docs lands on a component', async () => {
     const files = pages(SRC_ROOT);
-    const counts = { callout: new Map<string, number>(), details: 0, code: 0, table: 0, heading: 0 };
+    const counts = {
+      callout: new Map<string, number>(),
+      details: 0,
+      code: 0,
+      table: 0,
+      heading: 0,
+    };
     const diagnostics: (Diagnostic & { file: string })[] = [];
 
     for (const file of files) {
@@ -57,11 +66,17 @@ describe('apps/docs corpus', () => {
         highlighter,
       });
       for (const diagnostic of page.diagnostics) {
-        diagnostics.push({ ...diagnostic, file: path.relative(SRC_ROOT, file) });
+        diagnostics.push({
+          ...diagnostic,
+          file: path.relative(SRC_ROOT, file),
+        });
       }
       walk(page.blocks, (block) => {
         if (block.t === 'callout') {
-          counts.callout.set(block.tone, (counts.callout.get(block.tone) ?? 0) + 1);
+          counts.callout.set(
+            block.tone,
+            (counts.callout.get(block.tone) ?? 0) + 1,
+          );
         } else if (block.t === 'details') counts.details += 1;
         else if (block.t === 'code') counts.code += 1;
         else if (block.t === 'table') counts.table += 1;
@@ -70,21 +85,35 @@ describe('apps/docs corpus', () => {
     }
 
     const byKind: Record<string, number> = {};
-    for (const diagnostic of diagnostics) byKind[diagnostic.kind] = (byKind[diagnostic.kind] ?? 0) + 1;
+    for (const diagnostic of diagnostics)
+      byKind[diagnostic.kind] = (byKind[diagnostic.kind] ?? 0) + 1;
     console.log(
       JSON.stringify(
-        { pages: files.length, callouts: Object.fromEntries(counts.callout), details: counts.details, code: counts.code, tables: counts.table, headings: counts.heading, diagnostics: byKind },
+        {
+          pages: files.length,
+          callouts: Object.fromEntries(counts.callout),
+          details: counts.details,
+          code: counts.code,
+          tables: counts.table,
+          headings: counts.heading,
+          diagnostics: byKind,
+        },
         null,
         2,
       ),
     );
-    console.log(diagnostics.slice(0, 25).map((d) => `${d.kind}  ${d.file}:${d.line ?? ''}  ${d.message}`).join('\n'));
+    console.log(
+      diagnostics
+        .slice(0, 25)
+        .map((d) => `${d.kind}  ${d.file}:${d.line ?? ''}  ${d.message}`)
+        .join('\n'),
+    );
 
     expect(files.length).toBeGreaterThan(100);
     // What `git grep '^:::'` finds in the tracked pages, before parsing anything.
     expect(counts.callout.get('tip')).toBe(43);
     expect(counts.callout.get('warning')).toBe(38);
-    expect(counts.details).toBe(26);
+    expect(counts.details).toBe(25);
     expect(counts.callout.get('info')).toBe(4);
     expect(counts.callout.get('danger')).toBe(2);
     expect(counts.code).toBeGreaterThan(1000);

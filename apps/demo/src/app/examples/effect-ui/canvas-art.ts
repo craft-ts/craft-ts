@@ -13,6 +13,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   heading,
@@ -57,117 +58,108 @@ const ballValues = (ball: Ball) => {
   };
 };
 
-export const { EffectCanvasArtView, provideEffectCanvasArtView } =
-  craftService(
-    { name: 'effectCanvasArtView', providedIn: 'toProvide' },
-    function* () {
-      const random = yield* CraftRandomRuntime();
-      const next = () => random.next();
+export const { EffectCanvasArtView, provideEffectCanvasArtView } = craftService(
+  { name: 'effectCanvasArtView', providedIn: 'toProvide' },
+  function* () {
+    const random = yield* CraftRandomRuntime();
+    const next = () => random.next();
 
-      const running = yield* state('running', true, function* ({ update }) {
-        yield* craftMethod('toggle', () => update((isRunning) => !isRunning));
+    const running = yield* state('running', true, function* ({ update }) {
+      yield* craftMethod('toggle', () => update((isRunning) => !isRunning));
+    });
+
+    yield* state('balls', NO_BALLS, function* ({ set, update, state: balls }) {
+      yield* craftMethod('spawn', (event: PointerEvent) => {
+        const at = canvasPosition(event);
+        if (at === undefined) return;
+        update((current) => [
+          ...current,
+          spawnBall(random.uuid(), at.x, at.y, next),
+        ]);
       });
-
-      yield* state(
-        'balls',
-        NO_BALLS,
-        function* ({ set, update, state: balls }) {
-          yield* craftMethod('spawn', (event: PointerEvent) => {
-            const at = canvasPosition(event);
-            if (at === undefined) return;
-            update((current) => [
-              ...current,
-              spawnBall(random.uuid(), at.x, at.y, next),
-            ]);
-          });
-          yield* craftMethod('clear', () => set(NO_BALLS));
-          // The animation: one step per frame while the board is running.
-          yield* on$(
-            toStream(running).pipe(
-              switchMap((isRunning) =>
-                isRunning ? interval(FRAME_MS) : never(),
-              ),
-            ),
-            () =>
-              update((current) =>
-                current.map((ball) => advance(ball, FRAME_MS)),
-              ),
-          );
-          yield* craftComputed('shapes', function* () {
-            return (yield* balls()).map(ballValues);
-          });
-          yield* craftComputed('count', function* () {
-            return (yield* balls()).length;
-          });
-        },
+      yield* craftMethod('clear', () => set(NO_BALLS));
+      // The animation: one step per frame while the board is running.
+      yield* on$(
+        toStream(running).pipe(
+          switchMap((isRunning) => (isRunning ? interval(FRAME_MS) : never())),
+        ),
+        () =>
+          update((current) => current.map((ball) => advance(ball, FRAME_MS))),
       );
-    },
-  );
+      yield* craftComputed('shapes', function* () {
+        return (yield* balls()).map(ballValues);
+      });
+      yield* craftComputed('count', function* () {
+        return (yield* balls()).length;
+      });
+    });
+  },
+);
 
-const EffectCanvasArt = craftComponent(
-  'EffectCanvasArt',
-  { providers: [provideEffectCanvasArtView()] },
-  () =>
-    section({ class: example.page, 'data-testid': 'effect-canvas-art' }, [
-      heading({ class: example.title }, 'Canvas art'),
-      p(
-        { class: example.text, 'data-exampleText': 'muted' },
-        'Click the board to spawn a ball. Each one gets its own direction, speed, size and colour.',
+const EffectCanvasArt = craftComponent('EffectCanvasArt', () =>
+  section({ class: example.page, 'data-testid': 'effect-canvas-art' }, [
+    heading({ class: example.title }, 'Canvas art'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'Click the board to spawn a ball. Each one gets its own direction, speed, size and colour.',
+    ),
+    button(
+      'canvas-board',
+      {
+        type: 'button',
+        class: canvasArt.board,
+        'aria-label': 'Canvas art: click to spawn a ball',
+        pointerdown: EffectCanvasArtView.balls.spawn,
+      },
+      forNode(
+        EffectCanvasArtView.balls.shapes,
+        { track: (shape) => shape.id },
+        (shape) =>
+          span({
+            class: canvasArt.ball,
+            style: function* () {
+              const { left, top, size, color } = yield* shape();
+              return {
+                ...assign(ballVars.left, left),
+                ...assign(ballVars.top, top),
+                ...assign(ballVars.size, size),
+                ...assign(ballVars.color, color),
+              };
+            },
+          }),
       ),
-      button('canvas-board',
+    ),
+    div({ class: example.row }, [
+      button(
+        'toggle-play',
         {
           type: 'button',
-          class: canvasArt.board,
-          'aria-label': 'Canvas art: click to spawn a ball',
-          pointerdown: EffectCanvasArtView.balls.spawn,
+          class: buttonUi.root,
+          'data-variant': 'primary',
+          click: EffectCanvasArtView.running.toggle,
         },
-        forNode(
-          EffectCanvasArtView.balls.shapes,
-          { track: (shape) => shape.id },
-          (shape) =>
-            span({
-              class: canvasArt.ball,
-              style: function* () {
-                const { left, top, size, color } = yield* shape();
-                return {
-                  ...assign(ballVars.left, left),
-                  ...assign(ballVars.top, top),
-                  ...assign(ballVars.size, size),
-                  ...assign(ballVars.color, color),
-                };
-              },
-            }),
+        ifNode(
+          EffectCanvasArtView.running,
+          () => 'Pause',
+          () => 'Play',
         ),
       ),
-      div({ class: example.row }, [
-        button('toggle-play',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'primary',
-            click: EffectCanvasArtView.running.toggle,
-          },
-          ifNode(
-            EffectCanvasArtView.running,
-            () => 'Pause',
-            () => 'Play',
-          ),
-        ),
-        button('clear-balls',
-          {
-            type: 'button',
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            click: EffectCanvasArtView.balls.clear,
-          },
-          'Clear',
-        ),
-        span({ class: example.hint }, [
-          EffectCanvasArtView.balls.count,
-          ' balls',
-        ]),
+      button(
+        'clear-balls',
+        {
+          type: 'button',
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          click: EffectCanvasArtView.balls.clear,
+        },
+        'Clear',
+      ),
+      span({ class: example.hint }, [
+        EffectCanvasArtView.balls.count,
+        ' balls',
       ]),
     ]),
-);
+  ]),
+).pipe(withProviders([provideEffectCanvasArtView()]));
 
 export default EffectCanvasArt;

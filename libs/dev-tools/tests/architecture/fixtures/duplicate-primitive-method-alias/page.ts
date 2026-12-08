@@ -1,6 +1,12 @@
-import { button, craftComponent, craftMethod, div, state } from '../craft-runtime';
+import {
+  button,
+  craftComponent,
+  craftMethod,
+  div,
+  state,
+} from '../craft-runtime';
 
-export const Page = craftComponent('Page', {}, function* () {
+export const Page = craftComponent('Page', function* () {
   const counter = yield* state('counter', 0, function* ({ update }) {
     yield* craftMethod('increment', () => update((value) => value + 1));
   });

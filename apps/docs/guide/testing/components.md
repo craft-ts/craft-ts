@@ -74,9 +74,7 @@ DOM element type, while `class`, `data-*`, and `aria-*` criteria are matched
 against the rendered element. Prefer `data-*` and `aria-*`: a class comes from a
 sheet and is a list of atoms, not a name a test should depend on.
 
-
 <<< @/tests/snippets/guide/testing/components/editor.spec.ts#editor
-
 
 The notation `tag('name', props, children)` is generic: `tag` means the HTML
 helper for the element you want. There is no separate `tag` function. For a
@@ -111,7 +109,7 @@ this also works for non-text values and remains independent of formatting:
 import { span, craftComponent } from '@craft-ts/component';
 import { state } from '@craft-ts/core';
 
-const Status = craftComponent('Status', {}, function* () {
+const Status = craftComponent('Status', function* () {
   const brandedStatus = yield* state('brandedStatus', 'ready');
   return span(brandedStatus);
 });
@@ -127,8 +125,6 @@ const brandedStatusElement = test.locator('span', {
 expect(brandedStatusElement.textContent).toBe('ready');
 test.destroy();
 ```
-
-
 
 This template has no `ifNode`, `forNode`, or `deferNode`, so
 `brandedStatusElement` is an `HTMLSpanElement`, never `undefined`; optional
@@ -166,14 +162,13 @@ contract assertion next to the template test:
 
 <<< @/tests/snippets/guide/testing/components/counter.spec.ts#counter
 
-
 TypeScript performs this check. It fails if the branded `counter.disabled` read
 is no longer exposed by the rendered template. It does not replace the
 rendering test; it verifies the template contract without a DOM.
 
 ## Inputs and service dependencies
 
-`inputs` are what the call site passes; everything the component *takes* goes
+`inputs` are what the call site passes; everything the component _takes_ goes
 through `register` — including its own service:
 
 ```ts

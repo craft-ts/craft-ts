@@ -99,7 +99,7 @@ function* sessionOverview(): Generator<unknown, SessionsOverview, unknown> {
  * person made; the sessions the resume tooling recorded from them sit in their
  * own view, and each recording says what came out of it.
  */
-export const SessionsPage = craftComponent('SessionsPage', {}, function* () {
+export const SessionsPage = craftComponent('SessionsPage', function* () {
   const head = div({ class: ui.listHead }, [
     div([
       heading({ class: ui.title }, i18n.t('copy.copy168')),

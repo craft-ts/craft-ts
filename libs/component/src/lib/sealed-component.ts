@@ -18,10 +18,7 @@ import type {
  * component already sealed, its channels, its heading need and the exception
  * codes it handles.
  */
-type SealedOutputOf<
-  Template,
-  TemplateDependencies extends object,
-> =
+type SealedOutputOf<Template, TemplateDependencies extends object> =
   ComponentTemplateChannels<Template> extends infer Channels extends
     CraftChannels
     ? SealedTemplateOutput<
@@ -195,7 +192,7 @@ export type SealedCraftComponent<
  * definition plain so its own tests keep typed content locators:
  *
  *   // workspace-browser.ts
- *   export const WorkspaceBrowser = craftComponent('WorkspaceBrowser', { … }, function* () { … });
+ *   export const WorkspaceBrowser = craftComponent('WorkspaceBrowser', function* () { … });
  *   // shell.ts
  *   const SealedWorkspaceBrowser = sealComponent(WorkspaceBrowser);
  */

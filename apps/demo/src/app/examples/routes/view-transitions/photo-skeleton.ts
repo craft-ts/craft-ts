@@ -71,7 +71,6 @@ const { PhotoSkeletonView, providePhotoSkeletonView } = craftService(
 
 const ViewTransitionsSkeletonComponent = craftComponent(
   'ViewTransitionsSkeletonComponent',
-  {},
   (_inputs: { readonly photoId: Input<string> }) => [
     span('← Back to gallery'),
     article({ class: vt.detail }, [
@@ -102,8 +101,7 @@ const ViewTransitionsSkeletonComponent = craftComponent(
                 },
                 alt: '',
               }),
-            () =>
-              span({ class: vt.heroEmoji }, PhotoSkeletonView.heroEmoji),
+            () => span({ class: vt.heroEmoji }, PhotoSkeletonView.heroEmoji),
           ),
         ],
       ),

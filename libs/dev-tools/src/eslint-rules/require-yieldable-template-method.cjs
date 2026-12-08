@@ -42,13 +42,13 @@ module.exports = {
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        const wrappers = collectLocalWrappers(node.arguments[2]);
-        for (const region of templateRegions(node.arguments[2])) {
+        const wrappers = collectLocalWrappers(node.arguments[1]);
+        for (const region of templateRegions(node.arguments[1])) {
           inspectTemplate(region, wrappers);
         }
       },

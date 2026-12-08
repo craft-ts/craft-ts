@@ -1,4 +1,4 @@
-import { craftComponent, div, main } from '@craft-ts/component';
+import { craftComponent, withProviders, div, main } from '@craft-ts/component';
 import { CraftInjector } from '@craft-ts/core';
 import { ɵinject } from '@craft-ts/core/internal';
 import { cx } from '../page-common.js';
@@ -15,7 +15,7 @@ import { TabsPanel } from './board.js';
 /** Where the benchmark's hidden controls reach the page's own injector. */
 export const page: { injector?: CraftInjector } = {};
 
-const MainArea = craftComponent('MainArea', {}, () =>
+const MainArea = craftComponent('MainArea', () =>
   main({ class: 'main' }, [
     PageTitle({}),
     StatsRow({}),
@@ -31,26 +31,22 @@ const MainArea = craftComponent('MainArea', {}, () =>
   ]),
 );
 
-export const App = craftComponent(
-  'App',
-  { providers: [providePage(), provideCurrentUser()] },
-  () => {
-    page.injector = ɵinject(CraftInjector);
-    return div(
-      {
-        class: function* () {
-          return cx('app', (yield* Page.isDark()) && 'is-dark');
-        },
-        'data-page-root': '',
-        'data-revision': Page.revision,
+export const App = craftComponent('App', () => {
+  page.injector = ɵinject(CraftInjector);
+  return div(
+    {
+      class: function* () {
+        return cx('app', (yield* Page.isDark()) && 'is-dark');
       },
-      [
-        Header({}),
-        div({ class: 'layout' }, [Sidebar({}), MainArea({})]),
-        Footer({}),
-      ],
-    );
-  },
-);
+      'data-page-root': '',
+      'data-revision': Page.revision,
+    },
+    [
+      Header({}),
+      div({ class: 'layout' }, [Sidebar({}), MainArea({})]),
+      Footer({}),
+    ],
+  );
+}).pipe(withProviders([providePage(), provideCurrentUser()]));
 
 void CurrentUser;

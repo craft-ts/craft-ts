@@ -34,7 +34,7 @@ describe('require-primitive-context', () => {
         state,
       } from '@craft-ts/core';
 
-      const component = craftComponent('Component', {}, function* () {
+      const component = craftComponent('Component', function* () {
         yield* state('value', 0);
         return [];
       });

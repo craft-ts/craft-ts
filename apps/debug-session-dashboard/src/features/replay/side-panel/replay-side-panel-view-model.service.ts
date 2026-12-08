@@ -6,6 +6,7 @@ import {
   type SessionSummary,
 } from '../../../shared/data-access/session-archive.service';
 import {
+  errorCount,
   eventTimelinePage,
   eventTimelinePageCount,
   isReplayErrorNote,
@@ -52,6 +53,8 @@ export const { ReplaySidePanelViewModel } = craftService(
 
     yield* craftComputed('panelClosed', () => !sidePanelOpen());
     yield* craftComputed('panelTitle', () => TAB_TITLES[sideTab()]);
+    yield* craftComputed('journalCount', () => errorCount());
+    yield* craftComputed('journalAlert', () => errorCount() > 0);
     yield* craftComputed(
       'reviewCount',
       () => replayDifferences().length + replayWarnings().length,

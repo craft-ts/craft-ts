@@ -4,6 +4,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   heading,
   ifNode,
@@ -67,7 +68,6 @@ export const { EffectStreamInteropView, provideEffectStreamInteropView } =
 
 const EffectStreamInteropComponent = craftComponent(
   'EffectStreamInteropComponent',
-  { providers: [provideEffectStreamInteropView()] },
   function* () {
     const view = EffectStreamInteropView;
     return div({ class: example.card, 'data-exampleTint': 'violet' }, [
@@ -129,6 +129,6 @@ const EffectStreamInteropComponent = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideEffectStreamInteropView()]));
 
 export default EffectStreamInteropComponent;

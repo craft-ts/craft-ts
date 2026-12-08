@@ -324,7 +324,7 @@ describe('code slices', () => {
           return { count };
         });
 
-        export const Widget = craftComponent('Widget', {}, function* () {
+        export const Widget = craftComponent('Widget', function* () {
           const { count } = counter();
           return div({}, [button({ name: 'go' })]);
         });
@@ -348,7 +348,7 @@ describe('code slices', () => {
   it('resolves a portable node id to the same slice in another worktree', async () => {
     const root = await fixture({
       'app.ts': `
-        export const Widget = craftComponent('Widget', {}, () => div());
+        export const Widget = craftComponent('Widget', () => div());
       `,
     });
     const graph = analyze(root);

@@ -14,7 +14,6 @@ import { viewTabs } from './view-tabs.style';
 /** The tabs that switch which devtool view is on screen. */
 export const ViewTabs = craftComponent(
   'ViewTabs',
-  {},
   function* ({
     devtoolView,
     chooseDevtoolView,

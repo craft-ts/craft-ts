@@ -189,7 +189,7 @@ describe('no-template-elements-in-craft-service', () => {
         function domainAction() { return 'saved'; }
         domainAction();
       });
-      craftComponent('Demo', {}, () => button());
+      craftComponent('Demo', () => button());
       outside();
     `);
 

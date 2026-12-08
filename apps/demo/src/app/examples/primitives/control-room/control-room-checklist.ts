@@ -1,5 +1,18 @@
-import { button, craftComponent, div, small, span, type Input } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  small,
+  span,
+  type Input,
+} from '@craft-ts/component';
+import {
+  craftComputed,
+  craftMethod,
+  craftService,
+  state,
+} from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
@@ -23,7 +36,8 @@ export const { ControlRoomChecklistView, provideControlRoomChecklistView } =
               current.includes(task)
                 ? current.filter((entry) => entry !== task)
                 : [...current, task],
-            ));
+            ),
+          );
           yield* craftComputed('summary', function* () {
             return `${(yield* read()).length} / ${TASKS.length} checked`;
           });
@@ -50,16 +64,67 @@ export const { ControlRoomChecklistView, provideControlRoomChecklistView } =
 
 export const Checklist = craftComponent(
   'Checklist',
-  { providers: [provideControlRoomChecklistView()] },
   (inputs: { readonly name: Input<string> }) =>
     div({ class: controlRoom.widget }, [
       span({ class: example.hint }, inputs.name),
       div({ class: controlRoom.actions }, [
-        button('checklistValves', { type: 'button', role: 'checkbox', class: buttonUi.root, 'data-variant': 'secondary', 'aria-checked': ControlRoomChecklistView.done.valvesChecked, click: function* () { yield* ControlRoomChecklistView['toggleTask']('Valves'); } }, 'Valves'),
-        button('checklistFilters', { type: 'button', role: 'checkbox', class: buttonUi.root, 'data-variant': 'secondary', 'aria-checked': ControlRoomChecklistView.done.filtersChecked, click: function* () { yield* ControlRoomChecklistView['toggleTask']('Filters'); } }, 'Filters'),
-        button('checklistSensors', { type: 'button', role: 'checkbox', class: buttonUi.root, 'data-variant': 'secondary', 'aria-checked': ControlRoomChecklistView.done.sensorsChecked, click: function* () { yield* ControlRoomChecklistView['toggleTask']('Sensors'); } }, 'Sensors'),
-        button('checklistLogbook', { type: 'button', role: 'checkbox', class: buttonUi.root, 'data-variant': 'secondary', 'aria-checked': ControlRoomChecklistView.done.logbookChecked, click: function* () { yield* ControlRoomChecklistView['toggleTask']('Logbook'); } }, 'Logbook'),
+        button(
+          'checklistValves',
+          {
+            type: 'button',
+            role: 'checkbox',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            'aria-checked': ControlRoomChecklistView.done.valvesChecked,
+            click: function* () {
+              yield* ControlRoomChecklistView['toggleTask']('Valves');
+            },
+          },
+          'Valves',
+        ),
+        button(
+          'checklistFilters',
+          {
+            type: 'button',
+            role: 'checkbox',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            'aria-checked': ControlRoomChecklistView.done.filtersChecked,
+            click: function* () {
+              yield* ControlRoomChecklistView['toggleTask']('Filters');
+            },
+          },
+          'Filters',
+        ),
+        button(
+          'checklistSensors',
+          {
+            type: 'button',
+            role: 'checkbox',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            'aria-checked': ControlRoomChecklistView.done.sensorsChecked,
+            click: function* () {
+              yield* ControlRoomChecklistView['toggleTask']('Sensors');
+            },
+          },
+          'Sensors',
+        ),
+        button(
+          'checklistLogbook',
+          {
+            type: 'button',
+            role: 'checkbox',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            'aria-checked': ControlRoomChecklistView.done.logbookChecked,
+            click: function* () {
+              yield* ControlRoomChecklistView['toggleTask']('Logbook');
+            },
+          },
+          'Logbook',
+        ),
       ]),
       small({ class: example.hint }, ControlRoomChecklistView.done.summary),
     ]),
-);
+).pipe(withProviders([provideControlRoomChecklistView()]));

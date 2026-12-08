@@ -3,7 +3,7 @@ import { CraftRouterLink } from '@craft-ts/core';
 import { page } from './page-layout';
 import { page as pageStyle } from '../ssr-lab.style';
 
-export const NotFoundPage = craftComponent('SsrNotFoundPage', {}, () =>
+export const NotFoundPage = craftComponent('SsrNotFoundPage', () =>
   page(
     'Rendu serveur · 404',
     'Page non trouvée',

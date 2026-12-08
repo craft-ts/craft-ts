@@ -2186,7 +2186,7 @@ function collectComponents(
         bindings: new Map(),
       };
       builder.components.push(component);
-      collectProvides(builder, component.node.id, call.getArguments()[1]);
+      collectComponentProviders(builder, component.node.id, call);
       const declaration = call.getFirstAncestorByKind(
         SyntaxKind.VariableDeclaration,
       );
@@ -2889,12 +2889,8 @@ function analyzePrimitiveStateWrites(
 function analyzeComponents(builder: GraphBuilder): void {
   for (const component of builder.components) {
     const call = component.call;
-    const setup = call.getArguments()[2];
-    // Older components took separate setup and template callbacks. Keep both
-    // parts in the graph so architecture rules can still see their event
-    // bindings and the services those bindings call.
-    const template =
-      call.getArguments().length >= 4 ? call.getArguments()[3] : setup;
+    const setup = call.getArguments()[1];
+    const template = setup;
     const setupPartsForMetadata = componentImplementationParts(setup);
     const templatePartsForMetadata = templateImplementationParts(template);
     component.node.details = {
@@ -3145,7 +3141,7 @@ export type ParsedHyperscript = {
 
 function collectInteractiveTemplateElements(builder: GraphBuilder): void {
   for (const component of builder.components) {
-    const template = component.call.getArguments()[2];
+    const template = component.call.getArguments()[1];
     for (const templatePart of templateImplementationParts(template))
       walkTemplate(templatePart, (node) => {
         if (!Node.isCallExpression(node)) return;
@@ -3690,7 +3686,7 @@ const branchPathText = (path: readonly BranchSegment[]): string =>
  */
 function collectStyledElements(builder: GraphBuilder): void {
   for (const component of builder.components) {
-    const template = component.call.getArguments()[2];
+    const template = component.call.getArguments()[1];
     for (const part of templateImplementationParts(template)) {
       walkStyledElements(builder, component, part, undefined, [], 0);
     }
@@ -3912,7 +3908,7 @@ function analyzePrimitiveInsertionMetadata(builder: GraphBuilder): void {
     if (factory) scopes.push({ node: factory, ownerId: service.node.id });
   }
   for (const component of builder.components) {
-    const setup = component.call.getArguments()[2];
+    const setup = component.call.getArguments()[1];
     for (const node of componentImplementationParts(setup)) {
       scopes.push({ node, ownerId: component.node.id });
     }
@@ -3973,7 +3969,7 @@ function analyzeInsertions(builder: GraphBuilder): void {
     if (factory) scopes.push({ node: factory, ownerId: service.node.id });
   }
   for (const component of builder.components) {
-    const setup = component.call.getArguments()[2];
+    const setup = component.call.getArguments()[1];
     for (const node of componentImplementationParts(setup)) {
       scopes.push({ node, ownerId: component.node.id });
     }
@@ -4549,12 +4545,56 @@ function collectProvides(
   if (!object || !Node.isObjectLiteralExpression(object)) return;
   const property = object.getProperty('providers');
   if (!property || !Node.isPropertyAssignment(property)) return;
-  for (const call of property.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  collectProviderCalls(builder, ownerId, property);
+}
+
+function collectProviderCalls(
+  builder: GraphBuilder,
+  ownerId: string,
+  container: Node,
+): void {
+  for (const call of container.getDescendantsOfKind(
+    SyntaxKind.CallExpression,
+  )) {
     const helper = findServiceForCall(builder, call);
     if (!helper) continue;
     addEdge(builder, ownerId, helper.node.id, 'provides', 'type', {
       helper: call.getExpression().getText(),
     });
+  }
+}
+
+const COMPONENT_PROVIDER_OPERATORS = new Set([
+  'withProviders',
+  'withComponentProviders',
+  'withDynamicProviders',
+]);
+
+/**
+ * A component declares its own providers with `.pipe(withProviders([...]))`
+ * chained on the `craftComponent(...)` call, so they are read from that chain.
+ */
+function collectComponentProviders(
+  builder: GraphBuilder,
+  ownerId: string,
+  componentCall: CallExpression,
+): void {
+  let current: Node = componentCall;
+  for (;;) {
+    const access = current.getParentIfKind(SyntaxKind.PropertyAccessExpression);
+    if (!access || access.getExpression() !== current) return;
+    if (access.getName() !== 'pipe') return;
+    const pipeCall = access.getParentIfKind(SyntaxKind.CallExpression);
+    if (!pipeCall || pipeCall.getExpression() !== access) return;
+    for (const operator of pipeCall.getArguments()) {
+      if (
+        Node.isCallExpression(operator) &&
+        COMPONENT_PROVIDER_OPERATORS.has(operator.getExpression().getText())
+      ) {
+        collectProviderCalls(builder, ownerId, operator);
+      }
+    }
+    current = pipeCall;
   }
 }
 
@@ -4601,11 +4641,7 @@ function collectServicePropertyUses(
   component: ComponentInfo,
 ): void {
   // One function: what it reads, it reads from the template.
-  const componentArguments = component.call.getArguments();
-  const template =
-    componentArguments.length >= 4
-      ? componentArguments[3]
-      : componentArguments[2];
+  const template = component.call.getArguments()[1];
   const parts = [[template, 'template']] as const;
   for (const [part, usage] of parts) {
     if (!part) continue;
@@ -5487,7 +5523,7 @@ export function collectPrimitiveMethodAliases(
   const aliases = new Map<string | undefined, PrimitiveMethodAlias>();
   const aliasesByName = new Map<string, PrimitiveMethodAlias>();
   const contextProperties = new Map<string, PrimitiveMethodAlias>();
-  const setup = component.call.getArguments()[2];
+  const setup = component.call.getArguments()[1];
   if (!setup || !isFunctionNode(setup) || !isFunctionNode(template)) {
     return aliases;
   }

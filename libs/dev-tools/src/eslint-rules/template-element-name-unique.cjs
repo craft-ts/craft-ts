@@ -24,12 +24,12 @@ module.exports = {
         if (
           node.callee.type !== 'Identifier' ||
           node.callee.name !== 'craftComponent' ||
-          node.arguments.length < 3
+          node.arguments.length < 2
         ) {
           return;
         }
 
-        const template = node.arguments[2];
+        const template = node.arguments[1];
         const seen = new Map();
 
         walk(template, (candidate) => {

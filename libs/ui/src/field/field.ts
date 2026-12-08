@@ -37,38 +37,38 @@ export interface FieldInput {
  * is bound by reader, not read once: typing does not replace the control, so
  * focus and the caret stay where they are.
  */
-export const DocField = craftComponent('DocField', {}, function* (
-  props: FieldInput,
-) {
-  const text = yield* props.label();
-  const id = yield* props.fieldId();
-  const hint = yield* props.hint();
-  const invalid = yield* props.invalid();
-  const focusOnOpen = yield* props.focusOnOpen();
-  const control = fieldControl(id, { invalid });
+export const DocField = craftComponent(
+  'DocField',
+  function* (props: FieldInput) {
+    const text = yield* props.label();
+    const id = yield* props.fieldId();
+    const hint = yield* props.hint();
+    const invalid = yield* props.invalid();
+    const focusOnOpen = yield* props.focusOnOpen();
+    const control = fieldControl(id, { invalid });
 
-  const parts: CraftNodeChild[] = [
-    label(
-      { class: fieldUi.label, htmlFor: control.label.htmlFor },
-      text,
-    ),
-    input('docFieldInput', {
-      class: fieldUi.input,
-      id: control.input.id,
-      type: 'text',
-      value: props.value,
-      placeholder: props.placeholder,
-      disabled: function* () {
-        return yield* props.disabled();
-      },
-      ...(hint ? { 'aria-describedby': control.input['aria-describedby'] } : {}),
-      ...(invalid ? { 'aria-invalid': 'true' as const } : {}),
-      ...(focusOnOpen ? { autofocus: true } : {}),
-      input: (event) => props.edit(event.target.value),
-    }),
-  ];
-  if (hint) {
-    parts.push(p({ class: fieldUi.hint, ...control.description }, hint));
-  }
-  return div({ class: fieldUi.root }, parts);
-});
+    const parts: CraftNodeChild[] = [
+      label({ class: fieldUi.label, htmlFor: control.label.htmlFor }, text),
+      input('docFieldInput', {
+        class: fieldUi.input,
+        id: control.input.id,
+        type: 'text',
+        value: props.value,
+        placeholder: props.placeholder,
+        disabled: function* () {
+          return yield* props.disabled();
+        },
+        ...(hint
+          ? { 'aria-describedby': control.input['aria-describedby'] }
+          : {}),
+        ...(invalid ? { 'aria-invalid': 'true' as const } : {}),
+        ...(focusOnOpen ? { autofocus: true } : {}),
+        input: (event) => props.edit(event.target.value),
+      }),
+    ];
+    if (hint) {
+      parts.push(p({ class: fieldUi.hint, ...control.description }, hint));
+    }
+    return div({ class: fieldUi.root }, parts);
+  },
+);

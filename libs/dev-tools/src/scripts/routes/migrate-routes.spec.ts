@@ -37,7 +37,7 @@ describe('routes migration', () => {
     const project = createProject({
       '/src/profile-page.ts': `
         import { craftComponent, p } from '@craft-ts/component';
-        export const ProfilePage = craftComponent('ProfilePage', {}, () => p('profile'));
+        export const ProfilePage = craftComponent('ProfilePage', () => p('profile'));
       `,
       '/src/profile.routes.ts': `
         import type { Routes } from '@angular/router';
@@ -92,7 +92,7 @@ describe('routes migration', () => {
     const project = createProject({
       '/src/page.ts': `
         import { craftComponent, p } from '@craft-ts/component';
-        export const Page = craftComponent('Page', {}, () => p('page'));
+        export const Page = craftComponent('Page', () => p('page'));
       `,
       '/src/app.routes.ts': `
         import type { Routes } from '@angular/router';
@@ -125,7 +125,7 @@ describe('routes migration', () => {
     const project = createProject({
       '/src/admin.ts': `
         import { craftComponent, p } from '@craft-ts/component';
-        export default craftComponent('AdminPage', {}, () => p('admin'));
+        export default craftComponent('AdminPage', () => p('admin'));
       `,
       '/src/admin.routes.ts': `
         import type { Routes } from '@angular/router';
@@ -177,7 +177,7 @@ describe('routes migration', () => {
     const routesFile = join(rootDir, 'app.routes.ts');
     await writeFile(
       join(rootDir, 'page.ts'),
-      "import { craftComponent, p } from '@craft-ts/component';\nexport const Page = craftComponent('Page', {}, () => p('page'));\n",
+      "import { craftComponent, p } from '@craft-ts/component';\nexport const Page = craftComponent('Page', () => p('page'));\n",
       'utf8',
     );
     await writeFile(

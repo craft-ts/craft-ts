@@ -2,6 +2,7 @@
 import {
   a,
   craftComponent,
+  withProviders,
   heading,
   p,
   section,
@@ -22,19 +23,16 @@ export const { EffectAuthDashboardView, provideEffectAuthDashboardView } =
     },
   );
 
-const EffectAuthDashboard = craftComponent(
-  'EffectAuthDashboard',
-  { providers: [provideEffectAuthDashboardView()] },
-  () =>
-    section({ class: example.card, 'data-testid': 'effect-auth-dashboard' }, [
-      heading({ class: example.title }, 'Dashboard'),
-      p({ class: example.text }, EffectAuthDashboardView.greeting),
-      a('go-settings', { href: '/effect-ui/auth/settings' }, 'Settings').pipe(
-        CraftRouterLink(function* () {
-          return { to: 'effect-ui/auth/settings' };
-        }),
-      ),
-    ]),
-);
+const EffectAuthDashboard = craftComponent('EffectAuthDashboard', () =>
+  section({ class: example.card, 'data-testid': 'effect-auth-dashboard' }, [
+    heading({ class: example.title }, 'Dashboard'),
+    p({ class: example.text }, EffectAuthDashboardView.greeting),
+    a('go-settings', { href: '/effect-ui/auth/settings' }, 'Settings').pipe(
+      CraftRouterLink(function* () {
+        return { to: 'effect-ui/auth/settings' };
+      }),
+    ),
+  ]),
+).pipe(withProviders([provideEffectAuthDashboardView()]));
 
 export default EffectAuthDashboard;

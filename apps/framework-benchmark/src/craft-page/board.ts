@@ -45,7 +45,7 @@ import {
 
 type TaskInputs = { readonly task: Input<Task> };
 
-const TaskToggle = craftComponent('TaskToggle', {}, (inputs: TaskInputs) =>
+const TaskToggle = craftComponent('TaskToggle', (inputs: TaskInputs) =>
   label({ class: 'task-toggle' }, [
     input('taskToggle', {
       type: 'checkbox',
@@ -61,7 +61,7 @@ const TaskToggle = craftComponent('TaskToggle', {}, (inputs: TaskInputs) =>
   ]),
 );
 
-const Card = craftComponent('Card', {}, (inputs: TaskInputs) =>
+const Card = craftComponent('Card', (inputs: TaskInputs) =>
   article(
     {
       class: function* () {
@@ -117,31 +117,38 @@ const Card = craftComponent('Card', {}, (inputs: TaskInputs) =>
   ),
 );
 
-type BoardColumn = { readonly id: 'todo' | 'doing' | 'review' | 'done'; readonly title: string };
+type BoardColumn = {
+  readonly id: 'todo' | 'doing' | 'review' | 'done';
+  readonly title: string;
+};
 
-const Board = craftComponent('Board', {}, () =>
+const Board = craftComponent('Board', () =>
   div(
     { class: 'board' },
-    forNode(BOARD_COLUMNS as readonly BoardColumn[], { track: (column) => column.id }, (column) => {
-      const id = pluck(column, 'id');
-      const tasks = function* () {
-        return columnTasks(yield* Page.tasksByColumn(), yield* id());
-      };
-      return section({ class: 'board-column' }, [
-        h4({ class: 'board-column__title' }, [
-          pluck(column, 'title'),
-          span({ class: 'board-column__count' }, function* () {
-            return String((yield* tasks()).length);
-          }),
-        ]),
-        div(
-          { class: 'board-column__cards' },
-          forNode(tasks, { track: (task) => task.id }, (task) =>
-            Card({ task }),
+    forNode(
+      BOARD_COLUMNS as readonly BoardColumn[],
+      { track: (column) => column.id },
+      (column) => {
+        const id = pluck(column, 'id');
+        const tasks = function* () {
+          return columnTasks(yield* Page.tasksByColumn(), yield* id());
+        };
+        return section({ class: 'board-column' }, [
+          h4({ class: 'board-column__title' }, [
+            pluck(column, 'title'),
+            span({ class: 'board-column__count' }, function* () {
+              return String((yield* tasks()).length);
+            }),
+          ]),
+          div(
+            { class: 'board-column__cards' },
+            forNode(tasks, { track: (task) => task.id }, (task) =>
+              Card({ task }),
+            ),
           ),
-        ),
-      ]);
-    }),
+        ]);
+      },
+    ),
   ),
 );
 
@@ -149,7 +156,6 @@ const Board = craftComponent('Board', {}, () =>
 
 const FileRow = craftComponent(
   'FileRow',
-  {},
   (inputs: { readonly file: Input<FileEntry> }) =>
     li(
       {
@@ -163,8 +169,12 @@ const FileRow = craftComponent(
         span({ class: 'file-row__size' }, pluck(inputs.file, 'size')),
         Avatar({ name: pluck(inputs.file, 'owner'), size: fixed('sm') }),
         Badge({
-          tone: derive(inputs.file, (file) => (file.shared ? 'info' : 'neutral')),
-          text: derive(inputs.file, (file) => (file.shared ? 'Shared' : 'Private')),
+          tone: derive(inputs.file, (file) =>
+            file.shared ? 'info' : 'neutral',
+          ),
+          text: derive(inputs.file, (file) =>
+            file.shared ? 'Shared' : 'Private',
+          ),
         }),
         IconButton({
           icon: fixed('download'),
@@ -176,7 +186,7 @@ const FileRow = craftComponent(
     ),
 );
 
-const FilesTab = craftComponent('FilesTab', {}, () =>
+const FilesTab = craftComponent('FilesTab', () =>
   div(
     { class: 'files' },
     ul(
@@ -188,7 +198,7 @@ const FilesTab = craftComponent('FilesTab', {}, () =>
   ),
 );
 
-const NotesTab = craftComponent('NotesTab', {}, () =>
+const NotesTab = craftComponent('NotesTab', () =>
   div(
     { class: 'notes' },
     forNode(NOTES, { track: (_note, index) => index }, (note) =>
@@ -201,8 +211,9 @@ const NotesTab = craftComponent('NotesTab', {}, () =>
 
 const TabButton = craftComponent(
   'TabButton',
-  {},
-  (inputs: { readonly tab: Input<{ readonly id: string; readonly label: string }> }) =>
+  (inputs: {
+    readonly tab: Input<{ readonly id: string; readonly label: string }>;
+  }) =>
     button(
       'tab',
       {
@@ -228,7 +239,7 @@ const TabButton = craftComponent(
     ),
 );
 
-export const TabsPanel = craftComponent('TabsPanel', {}, () =>
+export const TabsPanel = craftComponent('TabsPanel', () =>
   section({ class: 'tabs' }, [
     div(
       { class: 'tabs__list', role: 'tablist' },

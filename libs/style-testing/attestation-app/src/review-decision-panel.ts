@@ -123,7 +123,6 @@ export const { ReviewDecisionPanelView, provideReviewDecisionPanelView } =
 
 export const ReviewDecisionPanel = craftComponent(
   'ReviewDecisionPanel',
-  {},
   function* (inputs: Inputs) {
     const {
       t,

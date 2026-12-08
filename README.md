@@ -64,7 +64,7 @@ A component's state lives in a named service that the component provides;
 the template reads it and calls its methods directly:
 
 ```ts
-import { button, craftComponent, p } from '@craft-ts/component';
+import { button, craftComponent, p, withProviders } from '@craft-ts/component';
 import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 
 const { CounterView, provideCounterView } = craftService(
@@ -82,7 +82,6 @@ const { CounterView, provideCounterView } = craftService(
 
 export const Counter = craftComponent(
   'Counter',
-  { providers: [provideCounterView()] },
   () => [
     p(function* () {
       const { counter } = CounterView;
@@ -94,7 +93,7 @@ export const Counter = craftComponent(
       'Increment',
     ),
   ],
-);
+).pipe(withProviders([provideCounterView()]));
 ```
 
 An app-wide service is `providedIn: 'global'`; another service consumes it by

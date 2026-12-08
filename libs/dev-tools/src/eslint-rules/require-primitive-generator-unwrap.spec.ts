@@ -118,7 +118,6 @@ describe('require-primitive-generator-unwrap', () => {
 
         export const Counter = craftComponent(
           'Counter',
-          {},
           function* () {
             const counter = state('counter', 0);
             return counter();
@@ -140,7 +139,6 @@ describe('require-primitive-generator-unwrap', () => {
 
         export const Counter = craftComponent(
           'Counter',
-          {},
           () => state('counter', 0),
         );
       `,
@@ -228,7 +226,8 @@ export class Page {
     );
 
     expect(messages).toEqual([]);
-    expect(output).toBe(`import { craftComputed, craftEffect, craftMethod, craftService, craftUse } from '@craft-ts/core';
+    expect(output)
+      .toBe(`import { craftComputed, craftEffect, craftMethod, craftService, craftUse } from '@craft-ts/core';
 
 export const todo = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
   yield* craftComputed('count', () => 1);

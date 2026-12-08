@@ -1,6 +1,7 @@
 import {
   article,
   craftComponent,
+  withProviders,
   div,
   h2,
   p,
@@ -29,17 +30,19 @@ type SsrData = Readonly<{
 export const { SsrDataPageView, provideSsrDataPageView } = craftService(
   { name: 'ssrDataPageView', providedIn: 'toProvide' },
   function* () {
-    const data = yield* craftPrivate(query('ssrData', {
-      params: () => true,
-      loader: function* () {
-        yield* craftSleep(160);
-        return {
-          visitors: 1284,
-          region: 'Europe / Paris',
-          generatedAt: new Date().toLocaleTimeString('fr-FR'),
-        } satisfies SsrData;
-      },
-    }));
+    const data = yield* craftPrivate(
+      query('ssrData', {
+        params: () => true,
+        loader: function* () {
+          yield* craftSleep(160);
+          return {
+            visitors: 1284,
+            region: 'Europe / Paris',
+            generatedAt: new Date().toLocaleTimeString('fr-FR'),
+          } satisfies SsrData;
+        },
+      }),
+    );
     yield* craftComputed('resolvedPagesDataPage', function* () {
       return yield* settled(data);
     });
@@ -52,53 +55,51 @@ export const { SsrDataPageView, provideSsrDataPageView } = craftService(
   },
 );
 
-export const DataPage = craftComponent(
-  'SsrDataPage',
-  { providers: [provideSsrDataPageView()] },
-  () =>
-    page(
-      'Route SSR : `block`',
-      'Query résolue avant la réponse',
-      'La route déclare explicitement qu’elle attend ses données. Le HTML initial contient déjà la valeur résolue et le snapshot la transfère à hydrateCraft.',
-      section({ class: pageStyle.grid }, [
-        article({ class: pageStyle.card, 'data-ssrCard': 'accent' }, [
-          span({ class: pageStyle.badge }, 'SSR fetch'),
-          h2({ class: pageStyle.cardTitle }, 'Données prêtes'),
-          div({ class: pageStyle.metric }, [
-            strong(SsrDataPageView.visitorsLabel),
-            span({ class: pageStyle.muted }, 'visiteurs servis aujourd’hui'),
-          ]),
-          p(
-            { class: pageStyle.text },
-            'La query a été exécutée une fois côté serveur puis réutilisée côté client.',
-          ),
+export const DataPage = craftComponent('SsrDataPage', () =>
+  page(
+    'Route SSR : `block`',
+    'Query résolue avant la réponse',
+    'La route déclare explicitement qu’elle attend ses données. Le HTML initial contient déjà la valeur résolue et le snapshot la transfère à hydrateCraft.',
+    section({ class: pageStyle.grid }, [
+      article({ class: pageStyle.card, 'data-ssrCard': 'accent' }, [
+        span({ class: pageStyle.badge }, 'SSR fetch'),
+        h2({ class: pageStyle.cardTitle }, 'Données prêtes'),
+        div({ class: pageStyle.metric }, [
+          strong(SsrDataPageView.visitorsLabel),
+          span({ class: pageStyle.muted }, 'visiteurs servis aujourd’hui'),
         ]),
-        article({ class: pageStyle.card }, [
-          h2({ class: pageStyle.cardTitle }, 'Payload rendu'),
-          div({ class: pageStyle.dataList }, [
-            p({ class: pageStyle.dataRow }, [
-              strong('Région · '),
-              function* () {
-                return (yield* SsrDataPageView.resolvedPagesDataPage()).region;
-              },
-            ]),
-            p({ class: pageStyle.dataRow }, [
-              strong('Généré à · '),
-              function* () {
-                return (yield* SsrDataPageView.resolvedPagesDataPage()).generatedAt;
-              },
-            ]),
+        p(
+          { class: pageStyle.text },
+          'La query a été exécutée une fois côté serveur puis réutilisée côté client.',
+        ),
+      ]),
+      article({ class: pageStyle.card }, [
+        h2({ class: pageStyle.cardTitle }, 'Payload rendu'),
+        div({ class: pageStyle.dataList }, [
+          p({ class: pageStyle.dataRow }, [
+            strong('Région · '),
+            function* () {
+              return (yield* SsrDataPageView.resolvedPagesDataPage()).region;
+            },
+          ]),
+          p({ class: pageStyle.dataRow }, [
+            strong('Généré à · '),
+            function* () {
+              return (yield* SsrDataPageView.resolvedPagesDataPage())
+                .generatedAt;
+            },
           ]),
         ]),
-      ]).pipe(
-        pendingNode({
-          ssr: 'block',
-          fallback: () =>
-            div({ class: pageStyle.pendingBox }, [
-              span('Le serveur résout la query…'),
-              div({ class: pageStyle.skeleton }),
-            ]),
-        }),
-      ),
+      ]),
+    ]).pipe(
+      pendingNode({
+        ssr: 'block',
+        fallback: () =>
+          div({ class: pageStyle.pendingBox }, [
+            span('Le serveur résout la query…'),
+            div({ class: pageStyle.skeleton }),
+          ]),
+      }),
     ),
-);
+  ),
+).pipe(withProviders([provideSsrDataPageView()]));

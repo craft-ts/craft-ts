@@ -24,7 +24,6 @@ type Group = {
 
 const SidebarItem = craftComponent(
   'SidebarItem',
-  {},
   (inputs: { readonly item: Input<NavItem> }) =>
     li(
       {
@@ -62,7 +61,6 @@ const SidebarItem = craftComponent(
 
 const SidebarGroup = craftComponent(
   'SidebarGroup',
-  {},
   (inputs: { readonly group: Input<Group> }) =>
     section({ class: 'sidebar-group' }, [
       h3({ class: 'sidebar-group__title' }, pluck(inputs.group, 'title')),
@@ -77,7 +75,7 @@ const SidebarGroup = craftComponent(
     ]),
 );
 
-export const Sidebar = craftComponent('Sidebar', {}, () =>
+export const Sidebar = craftComponent('Sidebar', () =>
   aside(
     {
       class: function* () {

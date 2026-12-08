@@ -66,12 +66,13 @@ module.exports = {
 
     return {
       CallExpression(node) {
-        if (!isTemplateHostCall(node) || node.arguments.length < 3) {
-          return;
-        }
+        if (!isTemplateHostCall(node)) return;
+        // `craftComponent(name, template)`; `craftDirective(name, meta, transforms)`.
+        const index = node.callee.name === 'craftDirective' ? 2 : 1;
+        if (node.arguments.length <= index) return;
 
         const template = resolveTemplateFunction(
-          templateArgument(node.arguments[2]),
+          templateArgument(node.arguments[index]),
         );
         if (!template) return;
 
@@ -215,7 +216,8 @@ module.exports = {
       let current = node.parent;
       while (current) {
         if (
-          (current.type === 'Property' || current.type === 'MethodDefinition') &&
+          (current.type === 'Property' ||
+            current.type === 'MethodDefinition') &&
           current.key?.type === 'Identifier' &&
           DOM_EVENT_NAMES.has(current.key.name)
         ) {

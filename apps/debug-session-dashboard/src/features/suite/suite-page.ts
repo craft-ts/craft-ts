@@ -37,7 +37,7 @@ import {
  * The last base-against-head check (`npm run sessions:check`) is shown too,
  * and a change it found, when it is wanted, is approved from here.
  */
-export const SuitePage = craftComponent('SuitePage', {}, function* () {
+export const SuitePage = craftComponent('SuitePage', function* () {
   const originPicker = div(
     {
       class: ui.segments,
@@ -48,44 +48,54 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
         return (yield* (yield* GoldenSuiteArchive()).suite.originsCount()) < 2;
       },
     },
-    forNode(function* () {
-      return yield* (yield* GoldenSuiteArchive()).suite.origins();
-    }, { track: (item) => item }, (item) =>
-      button(
-        'chooseSuiteOrigin',
-        {
-          type: 'button',
-          class: ui.segment,
-          'aria-pressed': function* () {
-            const _origin = yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
-            return _origin === (yield* item()) ? 'true' : 'false';
+    forNode(
+      function* () {
+        return yield* (yield* GoldenSuiteArchive()).suite.origins();
+      },
+      { track: (item) => item },
+      (item) =>
+        button(
+          'chooseSuiteOrigin',
+          {
+            type: 'button',
+            class: ui.segment,
+            'aria-pressed': function* () {
+              const _origin =
+                yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
+              return _origin === (yield* item()) ? 'true' : 'false';
+            },
+            'data-segment-on': function* () {
+              const _origin =
+                yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
+              return _origin === (yield* item()) ? 'true' : undefined;
+            },
+            click: function* () {
+              yield* (yield* GoldenSuiteArchive()).chosenOrigin.choose(
+                yield* item(),
+              );
+            },
           },
-          'data-segment-on': function* () {
-            const _origin = yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
-            return _origin === (yield* item()) ? 'true' : undefined;
-          },
-          click: function* () {
-            yield* (yield* GoldenSuiteArchive()).chosenOrigin.choose(yield* item());
-          },
-        },
-        item,
-      ),
+          item,
+        ),
     ),
   );
 
   const factList = ul(
     { class: ui.rowChips, 'data-lab': 'suite-facts' },
-    forNode(function* () {
-      return yield* (yield* GoldenSuiteArchive()).suite.facts();
-    }, { track: (fact) => fact.label }, (fact) =>
-      li({ class: ui.fact }, [
-        span({ class: ui.factLabel }, function* () {
-          return (yield* fact()).label;
-        }),
-        span({ class: ui.factValue }, function* () {
-          return (yield* fact()).value;
-        }),
-      ]),
+    forNode(
+      function* () {
+        return yield* (yield* GoldenSuiteArchive()).suite.facts();
+      },
+      { track: (fact) => fact.label },
+      (fact) =>
+        li({ class: ui.fact }, [
+          span({ class: ui.factLabel }, function* () {
+            return (yield* fact()).label;
+          }),
+          span({ class: ui.factValue }, function* () {
+            return (yield* fact()).value;
+          }),
+        ]),
     ),
   );
 
@@ -97,12 +107,18 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
       'data-variant': 'primary',
       'data-lab': 'suite-replay-all',
       disabled: function* () {
-        const _replaying = yield* (yield* GoldenSuiteArchive()).suiteRun.replaying();
-        return _replaying || (yield* (yield* GoldenSuiteArchive()).suite.keptCount()) === 0;
+        const _replaying =
+          yield* (yield* GoldenSuiteArchive()).suiteRun.replaying();
+        return (
+          _replaying ||
+          (yield* (yield* GoldenSuiteArchive()).suite.keptCount()) === 0
+        );
       },
       click: function* () {
         yield* (yield* GoldenSuiteArchive()).suiteRun.call(
-          (yield* (yield* GoldenSuiteArchive()).suite.kept()).map((row) => row.sessionId),
+          (yield* (yield* GoldenSuiteArchive()).suite.kept()).map(
+            (row) => row.sessionId,
+          ),
         );
       },
     },
@@ -115,12 +131,18 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
       'data-lab': 'suite-replay-status',
       hidden: function* () {
         const archive = yield* GoldenSuiteArchive();
-        return !(yield* archive.suiteRun.replaying()) && !(yield* archive.suiteRun.replayUnreachable());
+        return (
+          !(yield* archive.suiteRun.replaying()) &&
+          !(yield* archive.suiteRun.replayUnreachable())
+        );
       },
     },
     function* () {
       const archive = yield* GoldenSuiteArchive();
-      return replayStatusLine(yield* archive.suiteRun.replaying(), yield* archive.suiteRun.replayUnreachable());
+      return replayStatusLine(
+        yield* archive.suiteRun.replaying(),
+        yield* archive.suiteRun.replayUnreachable(),
+      );
     },
   );
 
@@ -129,111 +151,127 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
       class: badgeUi.root,
       'data-lab': 'suite-run-summary',
       'data-tone': function* () {
-        return suiteRunLine(yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun()).tone;
+        return suiteRunLine(
+          yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun(),
+        ).tone;
       },
       hidden: function* () {
         const archive = yield* GoldenSuiteArchive();
-        return (yield* archive.suiteRun.replaying()) || suiteRunLine(yield* archive.suiteRun.lastRun()).hidden;
+        return (
+          (yield* archive.suiteRun.replaying()) ||
+          suiteRunLine(yield* archive.suiteRun.lastRun()).hidden
+        );
       },
     },
     function* () {
-      return suiteRunLine(yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun()).text;
+      return suiteRunLine(
+        yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun(),
+      ).text;
     },
   );
 
   const keptList = ul(
     { class: ui.sessions, 'data-lab': 'suite-sessions' },
-    forNode(function* () {
-      return yield* (yield* GoldenSuiteArchive()).suite.kept();
-    }, { track: (row) => row.sessionId }, (row) =>
-      li({ class: ui.row, 'data-lab': 'suite-session' }, [
-        span({ class: ui.rowBody }, [
-          span({ class: ui.rowTitle }, [
-            span(function* () {
-              return (yield* row()).recorded;
+    forNode(
+      function* () {
+        return yield* (yield* GoldenSuiteArchive()).suite.kept();
+      },
+      { track: (row) => row.sessionId },
+      (row) =>
+        li({ class: ui.row, 'data-lab': 'suite-session' }, [
+          span({ class: ui.rowBody }, [
+            span({ class: ui.rowTitle }, [
+              span(function* () {
+                return (yield* row()).recorded;
+              }),
+              span(
+                {
+                  class: badgeUi.root,
+                  'data-tone': 'warning',
+                  hidden: function* () {
+                    return !(yield* row()).unverified;
+                  },
+                },
+                i18n.t('suiteSessionUnverified'),
+              ),
+            ]),
+            span({ class: ui.rowMeta }, function* () {
+              return (yield* row()).meta;
             }),
+            span(
+              { class: ui.rowChips },
+              forNode(
+                function* () {
+                  return (yield* row()).uniqueUnits;
+                },
+                { track: (unit) => unit },
+                (unit) =>
+                  span(
+                    { class: ui.unitTag, 'data-lab': 'suite-unique-unit' },
+                    unit,
+                  ),
+              ),
+            ),
             span(
               {
                 class: badgeUi.root,
-                'data-tone': 'warning',
+                'data-lab': 'suite-replay-result',
+                'data-tone': function* () {
+                  const _lastRun =
+                    yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun();
+                  return replayLineFor(_lastRun, (yield* row()).sessionId).tone;
+                },
                 hidden: function* () {
-                  return !(yield* row()).unverified;
+                  const _lastRun =
+                    yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun();
+                  return replayLineFor(_lastRun, (yield* row()).sessionId)
+                    .hidden;
                 },
               },
-              i18n.t('suiteSessionUnverified'),
+              function* () {
+                const _lastRun =
+                  yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun();
+                return replayLineFor(_lastRun, (yield* row()).sessionId).text;
+              },
             ),
           ]),
-          span({ class: ui.rowMeta }, function* () {
-            return (yield* row()).meta;
-          }),
-          span(
-            { class: ui.rowChips },
-            forNode(
-              function* () {
-                return (yield* row()).uniqueUnits;
+          span({ class: ui.rowActions }, [
+            button(
+              'openSuiteSession',
+              {
+                type: 'button',
+                class: [buttonUi.root, ui.inlineAction],
+                'data-variant': 'link',
+                'data-lab': 'suite-open-session',
+                click: function* () {
+                  yield* CraftRouter.navigate({
+                    to: 'sessions/:sessionId',
+                    params: { sessionId: (yield* row()).sessionId },
+                  });
+                },
               },
-              { track: (unit) => unit },
-              (unit) =>
-                span(
-                  { class: ui.unitTag, 'data-lab': 'suite-unique-unit' },
-                  unit,
-                ),
+              i18n.t('suiteOpenSession'),
             ),
-          ),
-          span(
-            {
-              class: badgeUi.root,
-              'data-lab': 'suite-replay-result',
-              'data-tone': function* () {
-                const _lastRun = yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun();
-                return replayLineFor(_lastRun, (yield* row()).sessionId).tone;
+            button(
+              'replaySuiteSession',
+              {
+                type: 'button',
+                class: [buttonUi.root, ui.inlineAction],
+                'data-variant': 'secondary',
+                'data-lab': 'suite-replay-session',
+                disabled: function* () {
+                  return yield* (yield* GoldenSuiteArchive()).suiteRun.replaying();
+                },
+                click: function* () {
+                  yield* (yield* GoldenSuiteArchive()).suiteRun.call([
+                    (yield* row()).sessionId,
+                  ]);
+                },
               },
-              hidden: function* () {
-                const _lastRun = yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun();
-                return replayLineFor(_lastRun, (yield* row()).sessionId).hidden;
-              },
-            },
-            function* () {
-              const _lastRun = yield* (yield* GoldenSuiteArchive()).suiteRun.lastRun();
-              return replayLineFor(_lastRun, (yield* row()).sessionId).text;
-            },
-          ),
+              i18n.t('suiteReplay'),
+            ),
+          ]),
         ]),
-        span({ class: ui.rowActions }, [
-          button(
-            'openSuiteSession',
-            {
-              type: 'button',
-              class: [buttonUi.root, ui.inlineAction],
-              'data-variant': 'link',
-              'data-lab': 'suite-open-session',
-              click: function* () {
-                yield* CraftRouter.navigate({
-                  to: 'sessions/:sessionId',
-                  params: { sessionId: (yield* row()).sessionId },
-                });
-              },
-            },
-            i18n.t('suiteOpenSession'),
-          ),
-          button(
-            'replaySuiteSession',
-            {
-              type: 'button',
-              class: [buttonUi.root, ui.inlineAction],
-              'data-variant': 'secondary',
-              'data-lab': 'suite-replay-session',
-              disabled: function* () {
-                return yield* (yield* GoldenSuiteArchive()).suiteRun.replaying();
-              },
-              click: function* () {
-                yield* (yield* GoldenSuiteArchive()).suiteRun.call([(yield* row()).sessionId]);
-              },
-            },
-            i18n.t('suiteReplay'),
-          ),
-        ]),
-      ]),
     ),
   );
 
@@ -260,8 +298,10 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
           alt: label,
           src: function* () {
             const id = yield* sessionId();
-            const _origin = yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
-            const _openedCheck = yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
+            const _origin =
+              yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
+            const _openedCheck =
+              yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
             const url =
               _openedCheck === id
                 ? checkPictureUrl(
@@ -289,7 +329,8 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
         class: ui.checkMoments,
         'data-lab': 'suite-check-moments',
         hidden: function* () {
-          const _openedCheck = yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
+          const _openedCheck =
+            yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
           return _openedCheck !== (yield* row()).sessionId;
         },
       },
@@ -360,11 +401,13 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
             class: badgeUi.root,
             'data-lab': 'suite-check-builds',
             hidden: function* () {
-              return (yield* (yield* GoldenSuiteArchive()).lastCheck.view()).none;
+              return (yield* (yield* GoldenSuiteArchive()).lastCheck.view())
+                .none;
             },
           },
           function* () {
-            return (yield* (yield* GoldenSuiteArchive()).lastCheck.view()).builds;
+            return (yield* (yield* GoldenSuiteArchive()).lastCheck.view())
+              .builds;
           },
         ),
       ]),
@@ -373,7 +416,8 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
           class: ui.lede,
           'data-lab': 'suite-check-none',
           hidden: function* () {
-            return !(yield* (yield* GoldenSuiteArchive()).lastCheck.view()).none;
+            return !(yield* (yield* GoldenSuiteArchive()).lastCheck.view())
+              .none;
           },
         },
         i18n.t('suiteCheckNone'),
@@ -390,7 +434,8 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
           },
         },
         function* () {
-          return (yield* (yield* GoldenSuiteArchive()).lastCheck.view()).verdictLine;
+          return (yield* (yield* GoldenSuiteArchive()).lastCheck.view())
+            .verdictLine;
         },
       ),
       p(
@@ -408,119 +453,131 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
           'data-lab': 'suite-approve-failed',
           hidden: function* () {
             const archive = yield* GoldenSuiteArchive();
-            return (yield* archive.approveChange.approving()) || !(yield* archive.approveChange.approveFailed());
+            return (
+              (yield* archive.approveChange.approving()) ||
+              !(yield* archive.approveChange.approveFailed())
+            );
           },
         },
         i18n.t('suiteApproveFailed'),
       ),
       ul(
         { class: ui.sessions },
-        forNode(function* () {
-          return yield* (yield* GoldenSuiteArchive()).lastCheck.rows();
-        }, { track: (row) => row.sessionId }, (row) =>
-          li(
-            { class: [ui.row, ui.checkRow], 'data-lab': 'suite-check-session' },
-            [
-              span({ class: ui.rowBody }, [
-                span({ class: ui.rowTitle }, [
-                  span(function* () {
-                    return (yield* row()).title;
+        forNode(
+          function* () {
+            return yield* (yield* GoldenSuiteArchive()).lastCheck.rows();
+          },
+          { track: (row) => row.sessionId },
+          (row) =>
+            li(
+              {
+                class: [ui.row, ui.checkRow],
+                'data-lab': 'suite-check-session',
+              },
+              [
+                span({ class: ui.rowBody }, [
+                  span({ class: ui.rowTitle }, [
+                    span(function* () {
+                      return (yield* row()).title;
+                    }),
+                    span(
+                      {
+                        class: badgeUi.root,
+                        'data-lab': 'suite-check-session-verdict',
+                        'data-tone': function* () {
+                          return (yield* row()).tone;
+                        },
+                      },
+                      function* () {
+                        return (yield* row()).label;
+                      },
+                    ),
+                  ]),
+                  span({ class: ui.rowMeta }, function* () {
+                    return (yield* row()).reason;
                   }),
-                  span(
+                ]),
+                span({ class: ui.rowActions }, [
+                  button(
+                    'toggleCheckedMoments',
                     {
-                      class: badgeUi.root,
-                      'data-lab': 'suite-check-session-verdict',
-                      'data-tone': function* () {
-                        return (yield* row()).tone;
+                      type: 'button',
+                      class: [buttonUi.root, ui.inlineAction],
+                      'data-variant': 'secondary',
+                      'data-lab': 'suite-check-toggle',
+                      'aria-expanded': function* () {
+                        const _openedCheck =
+                          yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
+                        return _openedCheck === (yield* row()).sessionId
+                          ? 'true'
+                          : 'false';
+                      },
+                      hidden: function* () {
+                        return (yield* row()).moments.length === 0;
+                      },
+                      click: function* () {
+                        yield* (yield* GoldenSuiteArchive()).openedCheckSession.toggle(
+                          (yield* row()).sessionId,
+                        );
                       },
                     },
                     function* () {
-                      return (yield* row()).label;
+                      const _openedCheck =
+                        yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
+                      return _openedCheck === (yield* row()).sessionId
+                        ? i18n.t('suiteCheckHide')
+                        : i18n.t('suiteCheckShow');
+                    },
+                  ),
+                  button(
+                    'openCheckedSession',
+                    {
+                      type: 'button',
+                      class: [buttonUi.root, ui.inlineAction],
+                      'data-variant': 'link',
+                      click: function* () {
+                        yield* CraftRouter.navigate({
+                          to: 'sessions/:sessionId',
+                          params: { sessionId: (yield* row()).sessionId },
+                        });
+                      },
+                    },
+                    i18n.t('suiteOpenSession'),
+                  ),
+                  button(
+                    'approveCheckedChange',
+                    {
+                      type: 'button',
+                      class: [buttonUi.root, ui.inlineAction],
+                      'data-variant': 'primary',
+                      'data-lab': 'suite-approve-change',
+                      hidden: function* () {
+                        return !(yield* row()).approvable;
+                      },
+                      disabled: function* () {
+                        return yield* (yield* GoldenSuiteArchive()).approveChange.approving();
+                      },
+                      click: function* () {
+                        const _origin =
+                          yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
+                        yield* (yield* GoldenSuiteArchive()).approveCheckedChange(
+                          _origin,
+                          (yield* row()).sessionId,
+                        );
+                      },
+                    },
+                    function* () {
+                      const approving =
+                        yield* (yield* GoldenSuiteArchive()).approveChange.approving();
+                      return approving
+                        ? i18n.t('suiteApproving')
+                        : i18n.t('suiteApprove');
                     },
                   ),
                 ]),
-                span({ class: ui.rowMeta }, function* () {
-                  return (yield* row()).reason;
-                }),
-              ]),
-              span({ class: ui.rowActions }, [
-                button(
-                  'toggleCheckedMoments',
-                  {
-                    type: 'button',
-                    class: [buttonUi.root, ui.inlineAction],
-                    'data-variant': 'secondary',
-                    'data-lab': 'suite-check-toggle',
-                    'aria-expanded': function* () {
-                      const _openedCheck = yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
-                      return _openedCheck === (yield* row()).sessionId
-                        ? 'true'
-                        : 'false';
-                    },
-                    hidden: function* () {
-                      return (yield* row()).moments.length === 0;
-                    },
-                    click: function* () {
-                      yield* (yield* GoldenSuiteArchive()).openedCheckSession.toggle(
-                        (yield* row()).sessionId,
-                      );
-                    },
-                  },
-                  function* () {
-                    const _openedCheck = yield* (yield* GoldenSuiteArchive()).openedCheckSession.current();
-                    return _openedCheck === (yield* row()).sessionId
-                      ? i18n.t('suiteCheckHide')
-                      : i18n.t('suiteCheckShow');
-                  },
-                ),
-                button(
-                  'openCheckedSession',
-                  {
-                    type: 'button',
-                    class: [buttonUi.root, ui.inlineAction],
-                    'data-variant': 'link',
-                    click: function* () {
-                      yield* CraftRouter.navigate({
-                        to: 'sessions/:sessionId',
-                        params: { sessionId: (yield* row()).sessionId },
-                      });
-                    },
-                  },
-                  i18n.t('suiteOpenSession'),
-                ),
-                button(
-                  'approveCheckedChange',
-                  {
-                    type: 'button',
-                    class: [buttonUi.root, ui.inlineAction],
-                    'data-variant': 'primary',
-                    'data-lab': 'suite-approve-change',
-                    hidden: function* () {
-                      return !(yield* row()).approvable;
-                    },
-                    disabled: function* () {
-                      return yield* (yield* GoldenSuiteArchive()).approveChange.approving();
-                    },
-                    click: function* () {
-                      const _origin = yield* (yield* GoldenSuiteArchive()).chosenOrigin.effective();
-                      yield* (yield* GoldenSuiteArchive()).approveCheckedChange(
-                        _origin,
-                        (yield* row()).sessionId,
-                      );
-                    },
-                  },
-                  function* () {
-                    const approving = yield* (yield* GoldenSuiteArchive())
-                      .approveChange.approving();
-                    return approving
-                      ? i18n.t('suiteApproving')
-                      : i18n.t('suiteApprove');
-                  },
-                ),
-              ]),
-              checkMoments(row),
-            ],
-          ),
+                checkMoments(row),
+              ],
+            ),
         ),
       ),
     ],
@@ -560,13 +617,15 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
         p({ class: ui.lede }, hint),
         span(
           { class: ui.rowChips },
-          forNode(function* () {
-            const archive = yield* GoldenSuiteArchive();
-            return collection === 'toRecapture'
-              ? yield* archive.suite.toRecapture()
-              : yield* archive.suite.uncovered();
-          }, { track: (unit) => unit }, (unit) =>
-            span({ class: ui.unitTag }, unit),
+          forNode(
+            function* () {
+              const archive = yield* GoldenSuiteArchive();
+              return collection === 'toRecapture'
+                ? yield* archive.suite.toRecapture()
+                : yield* archive.suite.uncovered();
+            },
+            { track: (unit) => unit },
+            (unit) => span({ class: ui.unitTag }, unit),
           ),
         ),
       ],
@@ -577,31 +636,38 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
       class: ui.sideSection,
       'data-lab': 'suite-rejected',
       hidden: function* () {
-        return (yield* (yield* GoldenSuiteArchive()).suite.rejectedCount()) === 0;
+        return (
+          (yield* (yield* GoldenSuiteArchive()).suite.rejectedCount()) === 0
+        );
       },
     },
     [
       p({ class: ui.sideSectionTitle }, [
         span(i18n.t('suiteRejectedTitle')),
         span({ class: badgeUi.root }, function* () {
-          return String(yield* (yield* GoldenSuiteArchive()).suite.rejectedCount());
+          return String(
+            yield* (yield* GoldenSuiteArchive()).suite.rejectedCount(),
+          );
         }),
       ]),
       ul(
         { class: ui.sessions },
-        forNode(function* () {
-          return yield* (yield* GoldenSuiteArchive()).suite.rejected();
-        }, { track: (row) => row.sessionId }, (row) =>
-          li({ class: ui.row, 'data-lab': 'suite-rejected-session' }, [
-            span({ class: ui.rowBody }, [
-              span({ class: ui.rowTitle }, function* () {
-                return (yield* row()).shortId;
-              }),
-              span({ class: ui.rowMeta }, function* () {
-                return (yield* row()).reason;
-              }),
+        forNode(
+          function* () {
+            return yield* (yield* GoldenSuiteArchive()).suite.rejected();
+          },
+          { track: (row) => row.sessionId },
+          (row) =>
+            li({ class: ui.row, 'data-lab': 'suite-rejected-session' }, [
+              span({ class: ui.rowBody }, [
+                span({ class: ui.rowTitle }, function* () {
+                  return (yield* row()).shortId;
+                }),
+                span({ class: ui.rowMeta }, function* () {
+                  return (yield* row()).reason;
+                }),
+              ]),
             ]),
-          ]),
         ),
       ),
     ],
@@ -615,7 +681,9 @@ export const SuitePage = craftComponent('SuitePage', {}, function* () {
         const archive = yield* GoldenSuiteArchive();
         const _unreachable = yield* archive.suite.suiteUnreachable();
         const _loading = yield* archive.suite.suiteLoading();
-        return _loading || _unreachable || (yield* archive.suite.keptCount()) > 0;
+        return (
+          _loading || _unreachable || (yield* archive.suite.keptCount()) > 0
+        );
       },
     },
     i18n.t('suiteEmpty'),

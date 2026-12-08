@@ -23,7 +23,6 @@ type Stat = {
 
 const Trend = craftComponent(
   'Trend',
-  {},
   (inputs: { readonly delta: Input<number> }) =>
     span(
       {
@@ -32,7 +31,9 @@ const Trend = craftComponent(
         ),
       },
       [
-        Icon({ name: derive(inputs.delta, (delta) => (delta >= 0 ? 'up' : 'down')) }),
+        Icon({
+          name: derive(inputs.delta, (delta) => (delta >= 0 ? 'up' : 'down')),
+        }),
         derive(inputs.delta, (delta) => `${Math.abs(delta)}%`),
       ],
     ),
@@ -40,7 +41,6 @@ const Trend = craftComponent(
 
 const StatCard = craftComponent(
   'StatCard',
-  {},
   (inputs: { readonly stat: Input<Stat> }) =>
     article(
       {
@@ -61,7 +61,7 @@ const StatCard = craftComponent(
     ),
 );
 
-export const StatsRow = craftComponent('StatsRow', {}, () =>
+export const StatsRow = craftComponent('StatsRow', () =>
   section(
     { class: 'stats' },
     forNode(STAT_DEFS, { track: (stat) => stat.id }, (stat) =>
@@ -70,7 +70,7 @@ export const StatsRow = craftComponent('StatsRow', {}, () =>
   ),
 );
 
-export const PageTitle = craftComponent('PageTitle', {}, () =>
+export const PageTitle = craftComponent('PageTitle', () =>
   div({ class: 'page-title' }, [
     h1('Dashboard'),
     p({ class: 'page-title__meta' }, Page.summary),

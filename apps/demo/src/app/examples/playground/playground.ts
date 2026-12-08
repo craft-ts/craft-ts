@@ -1,6 +1,7 @@
 import {
   button,
   craftComponent,
+  withProviders,
   div,
   forNode,
   ifNode,
@@ -30,7 +31,6 @@ import { todoServer } from './playground-server';
 
 // -- Types --
 
-
 /** `data-exampleText` of a todo title: struck through once it is done. */
 const TODO_STATE: Readonly<Record<string, 'done' | null>> = {
   false: null,
@@ -47,58 +47,75 @@ const TODO_ICONS: Readonly<Record<string, string>> = {
 const { ApiServicePlaygroundPlayground: ApiService } = craftService(
   { name: 'ApiServicePlaygroundPlayground', providedIn: 'global' },
   function* () {
-    const nextId = yield* craftPrivate(state('nextId', 4, function* ({ state, update }) {
-      yield* craftMethod('take', function* () {
-        const _state = yield* state();
-        const id = _state;
-        yield* update((value) => value + 1);
-        return id;
-      });
-    }));
+    const nextId = yield* craftPrivate(
+      state('nextId', 4, function* ({ state, update }) {
+        yield* craftMethod('take', function* () {
+          const _state = yield* state();
+          const id = _state;
+          yield* update((value) => value + 1);
+          return id;
+        });
+      }),
+    );
 
-    yield* craftExpose('getTodos', craftGen(function* () {
-      yield* craftSleep(500);
-      return todoServer.list();
-    }));
-    yield* craftExpose('getTodo', craftGen(function* (id: number) {
-      const todo = todoServer.find(id);
-      if (!todo)
-        return craftException(
-          { _tag: 'UNEXPECTED_ERROR' },
-          { error: new Error(`Todo ${id} not found`) },
-        );
-      yield* craftSleep(500);
-      return todo;
-    }));
-    yield* craftExpose('addTodo', craftGen(function* (title: string) {
-      const todo = todoServer.insert({
-        id: yield* nextId.take(),
-        title,
-        completed: false,
-      });
-      yield* craftSleep(500);
-      return todo;
-    }));
-    yield* craftExpose('toggleTodo', craftGen(function* (id: number) {
-      const todo = todoServer.toggle(id);
-      if (!todo)
-        return craftException(
-          { _tag: 'UNEXPECTED_ERROR' },
-          { error: new Error(`Todo ${id} not found`) },
-        );
-      yield* craftSleep(500);
-      return todo;
-    }));
-    yield* craftExpose('deleteTodo', craftGen(function* (id: number) {
-      const removed = todoServer.remove(id);
-      if (!removed)
-        return craftException(
-          { _tag: 'UNEXPECTED_ERROR' },
-          { error: new Error(`Todo ${id} not found`) },
-        );
-      yield* craftSleep(500);
-      return removed;
-    }));
+    yield* craftExpose(
+      'getTodos',
+      craftGen(function* () {
+        yield* craftSleep(500);
+        return todoServer.list();
+      }),
+    );
+    yield* craftExpose(
+      'getTodo',
+      craftGen(function* (id: number) {
+        const todo = todoServer.find(id);
+        if (!todo)
+          return craftException(
+            { _tag: 'UNEXPECTED_ERROR' },
+            { error: new Error(`Todo ${id} not found`) },
+          );
+        yield* craftSleep(500);
+        return todo;
+      }),
+    );
+    yield* craftExpose(
+      'addTodo',
+      craftGen(function* (title: string) {
+        const todo = todoServer.insert({
+          id: yield* nextId.take(),
+          title,
+          completed: false,
+        });
+        yield* craftSleep(500);
+        return todo;
+      }),
+    );
+    yield* craftExpose(
+      'toggleTodo',
+      craftGen(function* (id: number) {
+        const todo = todoServer.toggle(id);
+        if (!todo)
+          return craftException(
+            { _tag: 'UNEXPECTED_ERROR' },
+            { error: new Error(`Todo ${id} not found`) },
+          );
+        yield* craftSleep(500);
+        return todo;
+      }),
+    );
+    yield* craftExpose(
+      'deleteTodo',
+      craftGen(function* (id: number) {
+        const removed = todoServer.remove(id);
+        if (!removed)
+          return craftException(
+            { _tag: 'UNEXPECTED_ERROR' },
+            { error: new Error(`Todo ${id} not found`) },
+          );
+        yield* craftSleep(500);
+        return removed;
+      }),
+    );
   },
 );
 
@@ -149,7 +166,6 @@ const { Playground } = craftService(
         }),
       ),
     );
-
   },
 );
 
@@ -182,96 +198,97 @@ export const { PlaygroundView, providePlaygroundView } = craftService(
   },
 );
 
-const PlaygroundComponent = craftComponent(
-  'PlaygroundComponent',
-  {
-    providers: [providePlaygroundView()],
-  },
-  () => div({ class: example.card }, [
-        heading({ class: example.title }, 'Playground'),
-        p(
-          { class: example.text, 'data-exampleText': 'muted' },
-          'Sandbox for testing @craft-ts — ready to share on StackBlitz',
+const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
+  div({ class: example.card }, [
+    heading({ class: example.title }, 'Playground'),
+    p(
+      { class: example.text, 'data-exampleText': 'muted' },
+      'Sandbox for testing @craft-ts — ready to share on StackBlitz',
+    ),
+    div({ class: example.row }, [
+      input('title', {
+        class: example.input,
+        type: 'text',
+        placeholder: 'New todo title…',
+        value: PlaygroundView.titleInput,
+        *input(event) {
+          yield* PlaygroundView.titleInput.setTitle(event.target.value);
+        },
+        *keydown(event) {
+          if (event.key === 'Enter') yield* PlaygroundView.add();
+        },
+      }),
+      button(
+        'add',
+        {
+          class: buttonUi.root,
+          'data-variant': 'secondary',
+          type: 'button',
+          disabled: PlaygroundView.pg.addTodo.isLoading,
+          click: PlaygroundView.add,
+        },
+        ifNode(
+          PlaygroundView.isAdding,
+          () => 'Adding…',
+          () => 'Add',
         ),
-        div({ class: example.row }, [
-          input('title', {
-            class: example.input,
-            type: 'text',
-            placeholder: 'New todo title…',
-            value: PlaygroundView.titleInput,
-            *input(event) {
-              yield* PlaygroundView.titleInput.setTitle(event.target.value);
-            },
-            *keydown(event) {
-              if (event.key === 'Enter') yield* PlaygroundView.add();
-            },
-          }),
-          button(
-            'add',
-            {
-              class: buttonUi.root, 'data-variant': 'secondary',
-              type: 'button',
-              disabled: PlaygroundView.pg.addTodo.isLoading,
-              click: PlaygroundView.add,
-            },
-            ifNode(
-              PlaygroundView.isAdding,
-              () => 'Adding…',
-              () => 'Add',
+      ),
+    ]),
+    div(
+      { class: example.list },
+      forNode(
+        PlaygroundView.todos,
+        { track: (todo) => todo.id, empty: () => p('No todos yet.') },
+        (todo) =>
+          div({ class: example.item }, [
+            button(
+              'toggle',
+              {
+                class: buttonUi.root,
+                'data-variant': 'link',
+                type: 'button',
+                *click() {
+                  yield* PlaygroundView.pg.toggleTodo.mutate(
+                    (yield* todo()).id,
+                  );
+                },
+              },
+              function* () {
+                return TODO_ICONS[String((yield* todo()).completed)];
+              },
             ),
-          ),
-        ]),
-        div(
-          { class: example.list },
-          forNode(
-            PlaygroundView.todos,
-            { track: (todo) => todo.id, empty: () => p('No todos yet.') },
-            (todo) =>
-              div({ class: example.item }, [
-                button(
-                  'toggle',
-                  {
-                    class: buttonUi.root,
-                    'data-variant': 'link',
-                    type: 'button',
-                    *click() {
-                      yield* PlaygroundView.pg.toggleTodo.mutate((yield* todo()).id);
-                    },
-                  },
-                  function* () {
-                    return TODO_ICONS[String((yield* todo()).completed)];
-                  },
-                ),
-                span(
-                  {
-                    class: example.itemTitle,
-                    'data-exampleText': function* () {
-                      return TODO_STATE[String((yield* todo()).completed)];
-                    },
-                  },
-                  function* () {
-                    return (yield* todo()).title;
-                  },
-                ),
-                button(
-                  'delete',
-                  {
-                    class: buttonUi.root,
-                    'data-variant': 'link',
-                    type: 'button',
-                    'aria-label': function* () {
-                      return `Delete ${(yield* todo()).title}`;
-                    },
-                    *click() {
-                      yield* PlaygroundView.pg.deleteTodo.mutate((yield* todo()).id);
-                    },
-                  },
-                  '🗑️',
-                ),
-              ]),
-          ),
-        ),
-      ]),
-);
+            span(
+              {
+                class: example.itemTitle,
+                'data-exampleText': function* () {
+                  return TODO_STATE[String((yield* todo()).completed)];
+                },
+              },
+              function* () {
+                return (yield* todo()).title;
+              },
+            ),
+            button(
+              'delete',
+              {
+                class: buttonUi.root,
+                'data-variant': 'link',
+                type: 'button',
+                'aria-label': function* () {
+                  return `Delete ${(yield* todo()).title}`;
+                },
+                *click() {
+                  yield* PlaygroundView.pg.deleteTodo.mutate(
+                    (yield* todo()).id,
+                  );
+                },
+              },
+              '🗑️',
+            ),
+          ]),
+      ),
+    ),
+  ]),
+).pipe(withProviders([providePlaygroundView()]));
 
 export default PlaygroundComponent;
