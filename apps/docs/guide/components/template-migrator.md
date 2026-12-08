@@ -12,8 +12,8 @@ by hand.
 
 ## What it produces
 
-By default the result is a callback to paste as the third argument of
-`craftComponent(...)`. Fill in a name to generate a complete component instead.
+By default the result is a callback to paste as the second argument of
+`craftComponent(name, template)`. Fill in a name to generate a complete component instead.
 
 Native HTML tags become the matching helpers (`div`, `button`, `section`, …);
 custom tags become `customElement('my-element', ...)`.

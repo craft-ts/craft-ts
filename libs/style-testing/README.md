@@ -21,6 +21,14 @@ The review application (`./review`, `./visual-app/*`) serves the queue of
 decisions to take. The register that stores those judgements is
 `@craft-ts/attest`, which knows nothing about styles.
 
+`craft-ts attest review` runs a CraftTS application, so it also needs
+`@craft-ts/core`, `@craft-ts/component` and `@craft-ts/ai`. They are optional
+peers; the rest of the package works without them.
+
+```bash
+npm install -D @craft-ts/core @craft-ts/component @craft-ts/ai
+```
+
 Documentation: [Visual attestation](https://craft-ts.github.io/craft/guide/style/attestation).
 
 ## License

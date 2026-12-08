@@ -168,7 +168,7 @@ function provideCraftLogForwarding(): Provider {
 
 /**
  * The query marker of a page the replay dashboard opened to replay a recording
- * (`CRAFT_DEBUG_REPLAY_QUERY_PARAM` of `@craft-ts/component`, which this
+ * (`CRAFT_DEBUG_REPLAY_QUERY_PARAM` of `@craft-ts/ai`, which this
  * package cannot import).
  */
 const REPLAY_LAUNCH_QUERY_PARAM = 'craft-debug-replay';

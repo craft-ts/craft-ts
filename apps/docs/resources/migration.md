@@ -1,13 +1,17 @@
 # Migrating an existing application
 
+Already using CraftTS 0.12? Go to [Upgrading to 0.13](#upgrading-to-0-13).
+
 `craft-migrate` runs the CraftTS codemods in a safe, explicit order:
 
 1. primitive migration points
 2. service composition
-3. typed route collections and dependency checks
-4. legacy `component(...)` factories to `craftComponent(name, template)`,
+3. `craftService` exposure
+4. [primitive insertions](/guide/migration/insertions-yield)
+5. typed route collections and dependency checks
+6. legacy `component(...)` factories to `craftComponent(name, template)`,
    folding a logic factory into the template generator
-5. baseline architecture tests
+7. baseline architecture tests
 
 The migration is intentionally conservative. Deterministic transformations are
 written automatically; code requiring a business or lifecycle decision is
@@ -75,6 +79,7 @@ debugged one stage at a time:
 npx craft-migrate-primitives --project tsconfig.app.json --root src --write
 npx craft-migrate-services --project tsconfig.app.json --root src --write
 npx craft-migrate-streams --project tsconfig.app.json --root src --write
+npx craft-migrate-insertions --project tsconfig.app.json --root src --write
 npx craft-migrate-routes --project tsconfig.app.json --root src --write
 npx craft-migrate-components --project tsconfig.app.json --root src --write
 npx craft-migrate-architecture --project tsconfig.app.json --root src --write
@@ -91,31 +96,9 @@ converter:
 printf '<section><h2>Hello</h2></section>' | npx craft-migrate-template
 ```
 
-The generated callback can be pasted as the third argument of
-`craftComponent(...)`. The interactive [template converter](/guide/components/template-migrator)
+The generated callback can be pasted as the second argument of
+`craftComponent(name, template)`. The interactive [template converter](/guide/components/template-migrator)
 uses the same converter.
-
-## Upgrading `craftComponent` code
-
-`craftComponent(name, template)` takes no configuration. Applications written
-against the earlier API need these changes:
-
-| Before                                         | After                                                                                          |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `craftComponent(name, {}, template)`           | `craftComponent(name, template)`                                                               |
-| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(list))`                                            |
-| `seals`, `seal()`                              | [`assertContextSatisfied(node)`](/guide/style/obligations) around the subtree, in the template |
-| `projection<Contract>()` and its types         | [`RequiredContent` or `KeyedComponentNode`](/guide/components/content-projection)              |
-
-`craft-migrate-components` rewrites the first row, and the second when
-`providers` is the only option, written as `providers: ...` rather than as a
-shorthand. It reports any
-other configuration object as `COMPONENT_CONFIG_MANUAL`. The last two rows are
-manual.
-
-Context requirements are also directional: only an ancestor element satisfies a
-`requires(...)`. A provider on a sibling or in another branch that used to
-answer it must move up to a common ancestor.
 
 ## Work remaining after the codemod
 
@@ -165,3 +148,131 @@ Use the workspace-specific lint, test, and build commands when they differ.
 Finally, exercise forms, navigation, pending/error UI, and write operations in
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
+
+## Upgrading to 0.13
+
+Upgrade every `@craft-ts/*` package together, then work through the entries
+that apply to your application.
+
+### Insertions yield what they expose
+
+An insertion is now a generator function that yields what it exposes. One that
+returns an object is a type error and throws when the primitive is created.
+
+```shell
+npx craft-migrate-insertions --project tsconfig.app.json --write
+```
+
+[Migrating insertions to yields](/guide/migration/insertions-yield) lists what
+the codemod leaves to you.
+
+### Components
+
+`craftComponent(name, template)` takes no configuration.
+
+| Before                                         | After                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `craftComponent(name, {}, template)`           | `craftComponent(name, template)`                                                               |
+| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(list))`                                            |
+| `seals`, `seal()`                              | [`assertContextSatisfied(node)`](/guide/style/obligations) around the subtree, in the template |
+| `projection<Contract>()` and its types         | [`RequiredContent` or `KeyedComponentNode`](/guide/components/content-projection)              |
+
+`craft-migrate-components` rewrites the first row, and the second when
+`providers` is the only option, written as `providers: ...` rather than as a
+shorthand. It reports any other configuration object as
+`COMPONENT_CONFIG_MANUAL`. The last two rows are manual.
+
+Context requirements are also directional: only an ancestor element satisfies a
+`requires(...)`. A provider on a sibling or in another branch that used to
+answer it must move up to a common ancestor.
+
+### AI tooling lives in `@craft-ts/ai`
+
+`@craft-ts/core` and `@craft-ts/component` no longer export any AI symbol.
+Install `@craft-ts/ai` and import `provideSendContextToAi`,
+`provideCraftDebugSessionCapture`, `provideCraftDebugReplayBridge`,
+`provideCraftGuidedResume` and `provideCraftGuidedResumeChat` from it, and
+`craftAiLauncherPosition` from `@craft-ts/ai/style`. The package exports only
+part of the former surface: the chat, renderer and replay-controller
+customization APIs are gone.
+
+`@craft-ts/ai` is also an optional peer of `@craft-ts/style-testing`: add it to
+a project that runs `craft-ts attest review`.
+
+### Core entry points
+
+| What                                                                                                                               | Import from                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `CraftTestBed`, `setupCraftServiceTest`, `setupCraftServiceTestingByRegister`, `mock`, `flushCraftTest`, `mockHttpRequestForRoute` | `@craft-ts/core/testing`                     |
+| `provideCraftDevTools` and the page actor                                                                                          | `@craft-ts/core/devtools` (was `/dev-tools`) |
+| Server functions, middlewares, request contexts, server layers, HTTP, Lambda and Worker adapters                                   | `@craft-ts/core/server`                      |
+| `ɵ` hooks, for libraries built on CraftTS only; no stability guarantee                                                             | `@craft-ts/core/internal`                    |
+
+Augment `CraftRouteHttpDepsRegistry` in `@craft-ts/core/testing` too. `effect`
+is now an optional peer of `@craft-ts/core`: install it if you use
+`@craft-ts/core/server` or an Effect integration.
+
+### Renamed and removed APIs
+
+| Before                                         | After                                          |
+| ---------------------------------------------- | ---------------------------------------------- |
+| `provideAppInitializer`, `APP_INITIALIZER`     | `provideAppStart`                              |
+| `EnvironmentProviders`                         | `CraftProviders`                               |
+| `ɵInjector`, `ɵEnvironmentInjector`            | `CraftInjector`                                |
+| `ɵrunInInjectionContext`                       | `runInCraftContext`                            |
+| `ɵisCraftDevMode`                              | `isCraftDevMode`                               |
+| `ɵcreateEnvironmentInjector`                   | `ɵcreateCraftChildInjector` (`/internal`)      |
+| `ɵElementRef`                                  | `ɵHostElementRef` (`/internal`)                |
+| `collectActivatedRouteProps`                   | `collectMatchProps`                            |
+| `source$().preserveLastValue()`                | `source$(name, { replay: 1 })`                 |
+| `CRAFT_REPLAY_HOVER_ATTRIBUTE`                 | `CRAFT_REPLAY_STATE_ATTRIBUTES.hover`          |
+| `componentDeps` on routes and exception views  | delete it: components carry their dependencies |
+| `setupTestingService`                          | removed                                        |
+| `scrollAxisLock`, `windowDrag` (style helpers) | removed with the regenerated CSS property list |
+
+### `source$` and `on$`
+
+The names are unchanged; the behaviour is not.
+
+- `emit` updates `value()` before it notifies subscribers.
+- A subscriber that throws no longer stops the next ones. The error is rethrown
+  once all of them ran (an `AggregateError` when several threw).
+- Destroying the owner of a source completes its subscribers, and later calls to
+  `emit` do nothing.
+- An `on$` callback on a source runs in the host's Craft context, and a
+  generator it returns is driven.
+- A stream failure inside `on$` goes to Craft's error handler instead of being
+  thrown into the producer.
+
+### Style
+
+- `@craft-ts/style` no longer has a peer dependency on `@craft-ts/core`.
+- `CRAFT_CHANNELS` and `CRAFT_REQUIREMENT` are string keys instead of unique
+  symbols.
+- In `defineVisualAppConfig`, every page declares `scenarios`: the page-level
+  `mocks` and `visualAppScenarios` are gone. The captures of a page that used
+  `mocks` get new identifiers, so review them again.
+- The `template` flag of the `review-attest` configuration is gone: delete it.
+
+### Server-side rendering
+
+- `registerCraftSyncTemplateFlush` registers into one application. Call it
+  inside an injection context, or pass the injector as second argument.
+- Boundary and field-exception identifiers restart at 0 for every application.
+
+### Libraries and tooling
+
+- Several public types are now named interfaces or aliases, so that libraries
+  can emit their declarations. Code that relied on their exact shape may need an
+  update; the `ɵ` type names are not a public API.
+- `@craft-ts/dev-tools` has no Angular peer dependency and no longer brings
+  `ts-node`. It expects `typescript` 6 or later as a peer.
+
+### Registry MCP tools
+
+The 16 `registry.<kind>.<op>` tools are replaced by
+[`registry.resource`](/guide/ai/mcp-tools#registry-surface):
+`registry.query.update { key, source }` becomes
+`registry.resource { kind: 'query', op: 'update', key, source }`. For an older
+client, set `CRAFT_REGISTRY_LEGACY_TOOLS=1` on the registry server to keep the
+old names as deprecated aliases.

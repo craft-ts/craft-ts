@@ -37,7 +37,8 @@ const aliases = {
 
 export default defineConfig({
   root,
-  cacheDir: '../../../node_modules/.vite/libs/review-attestation-app-test',
+  cacheDir:
+    '../../../node_modules/.vite/libs/style-testing-attestation-app-test',
   resolve: { alias: aliases },
   test: {
     name: 'craft-ts-review-app',

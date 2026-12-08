@@ -64,8 +64,9 @@ built from the repo on start. `LOG_SERVER_URL` and `REGISTRY_BRIDGE_PORT`
 override their defaults. Several AI sessions can run them at once: the first
 registry server holds the bridge port, the next ones relay to it.
 
-The skill `.agents/skills/craft-ts-guided-resume` gives the AI the method, and
-the prompt `reprise-guidee` of the logs MCP says the same:
+The prompt `reprise-guidee` of the logs MCP gives the AI the method. In the
+CraftTS repository, the skill `.agents/skills/craft-ts-guided-resume` says the
+same in more detail (`@craft-ts/mcp` does not ship it):
 
 1. run `resume.doctor({ requestId })` to select the marked app tab, then read
    `resume.request({ requestId })` and the point without acting in the app;

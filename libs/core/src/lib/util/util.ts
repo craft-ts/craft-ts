@@ -28,8 +28,8 @@ export function isSource(value: any): boolean {
  * `afterRecomputation`, `signalSource`, `computedSource`, `linkedSource`,
  * `toSource`.
  *
- * The `source$` family (`source$`, `asReadonly()`, `preserveLastValue()`,
- * `fromEventToSource$`) carries the runtime brand but not the type brand: an
+ * The `source$` family (`source$`, `asReadonly()`, `fromEventToSource$`)
+ * carries the runtime brand but not the type brand: an
  * insertion that exposes one exposes it, with the shape its type gives.
  */
 export function isHiddenSourceExposure(value: unknown): boolean {

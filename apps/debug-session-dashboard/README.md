@@ -159,16 +159,14 @@ Events carry monotonic elapsed offsets. Clicks on links retain the
 redacted absolute `href` in the DOM event, in addition to router events. This
 helps identify the intended destination even if navigation did not occur.
 
-The component package compiles a v1 replay plan before the controller starts.
+`@craft-ts/ai` compiles a v1 replay plan before the controller starts.
 `compileReplayPlan(session)` returns executable commands, causal dependencies,
 expected observations, and preflight issues. The controller exposes its plan
-through `plan()`. `executeReplayPlan` accepts application-owned command
-adapters and waits for terminal observations with a bounded timeout. The
-dashboard shows this plan beside the existing timeline.
+through `plan()` and waits for the terminal observations of each command with a
+bounded timeout. The dashboard shows this plan beside the existing timeline.
 
 Stable restart points use the versioned `craft-debug-replay-snapshot` v1
-contract. Applications can call `recordReplaySnapshot(session, input)` at a
-known stable boundary, or opt into automatic capture with
+contract. Applications opt into automatic capture with
 `captureReplaySnapshots: { appVersion }` in
 `provideCraftDebugSessionCapture`. Automatic capture coalesces session and
 primitive notifications, then records route, primitive registry state, and
