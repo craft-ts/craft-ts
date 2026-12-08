@@ -8,3 +8,5 @@
 # Written by the architecture suites, and compared to what they write next.
 **/architecture/catalog.ts
 **/architecture/behaviors.catalog.ts
+# Dumped by the style plugin when the attestation app builds.
+/.craft/review-app-style-graph.json
