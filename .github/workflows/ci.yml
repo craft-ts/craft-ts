@@ -2,7 +2,8 @@
 #
 # - checks: lint, typecheck, unit tests and builds of every project the change
 #   affects, on the Node version of .nvmrc; plus the release-group invariants
-#   (one version, every published dependency released with its dependents).
+#   (one version, every published dependency released with its dependents),
+#   and the ceiling on unsafe casts in the published libraries.
 # - node-compat: the published packages declare `engines.node >=20.19.0`; their
 #   built entry points are loaded with the oldest supported Node of each LTS
 #   line (tools/smoke-published-packages.mjs).
@@ -47,6 +48,10 @@ jobs:
       - run: npm run build --prefix packages/session-trace
 
       - run: node --test tools/release.test.mjs tools/release-local.test.mjs
+      # Ceiling on `any`, `as unknown as` and @ts-ignore/@ts-expect-error in the
+      # published libraries: a count above tools/unsafe-casts-baseline.json fails.
+      - run: node --test tools/check-unsafe-casts.test.mjs
+      - run: npm run unsafe-casts
       - run: npx nx format:check --base="$NX_BASE" --head="$NX_HEAD"
       - run: npx nx affected -t lint typecheck typecheck-spec test build --parallel=2 --outputStyle=stream
 

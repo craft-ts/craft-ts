@@ -536,6 +536,11 @@ function escapeAttribute(value: string): string {
   return escapeText(value).replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
+/**
+ * Comment data must not close its comment early: every `--` is broken (a
+ * single pass of `replaceAll('--', …)` leaves `---` as `- --`, which still
+ * closes on `>`), and a leading `>` or `->` would close `<!--` abruptly.
+ */
 function escapeComment(value: string): string {
-  return value.replaceAll('--', '- -');
+  return value.replace(/-(?=-)/g, '- ').replace(/^(-?)>/, '$1 >');
 }

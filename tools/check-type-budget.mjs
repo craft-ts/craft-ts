@@ -14,6 +14,12 @@
  *   loading the libraries and of the machine;
  * - the total instantiation count of a fixture exceeds its budget.
  *
+ * Beyond component chains, it also budgets the other type-heavy shapes of the
+ * API: a `query` whose typed pipe stacks five insertions, a `craftService`
+ * with thirty members, and `craftRoutes` nested four levels deep with a
+ * provider and a guard at each level. Their budgets are the measured cost plus
+ * about 15 %.
+ *
  * Usage:
  *   node tools/check-type-budget.mjs            # check every scenario
  *   node tools/check-type-budget.mjs --json     # machine-readable report
@@ -52,7 +58,8 @@ const MISSING_COUNTER = `['The Counter service is not provided in this component
 
 /** A chain of `depth` components; the leaf yields `Counter`. */
 function chain(depth, { sealed, prefix = 'C' }) {
-  const wrap = (expression) => (sealed ? `sealComponent(${expression})` : expression);
+  const wrap = (expression) =>
+    sealed ? `sealComponent(${expression})` : expression;
   const lines = [
     `const ${prefix}${depth} = ${wrap(
       `craftComponent('${prefix}${depth}', {}, function* () { const counter = yield* Counter(); return p(counter.label); })`,
@@ -65,6 +72,128 @@ function chain(depth, { sealed, prefix = 'C' }) {
       )};`,
     );
   }
+  return lines.join('\n');
+}
+
+/** Typed constant that only compiles while `Actual` is exactly `Expected`. */
+const EXACT = `type Exact<Actual, Expected> = [Actual] extends [Expected] ? ([Expected] extends [Actual] ? true : false) : false;`;
+
+/**
+ * A query whose typed pipe stacks five insertions: a persister, a placeholder,
+ * two reactions to a mutation and a plain generator member. Every insertion
+ * output must survive the pipe, and the params exception keeps its literal tag.
+ */
+function queryPipe() {
+  return `import { craftException, craftPipe, craftUnique, craftUse, insertPaginationPlaceholderData, insertReactOnMutation, insertStoragePersister, mutation, query } from '@craft-ts/core';
+${EXACT}
+type User = { id: string; name: string };
+declare const shouldFail: () => boolean;
+const remove = craftUse(mutation('remove', {
+  method: (id: string) => id,
+  identifier: (id) => id,
+  loader: async ({ params }) => ({ id: params, name: 'x' }) satisfies User,
+}));
+const users = craftUse(query('users', {
+  params: () => shouldFail() ? craftException({ _tag: 'INVALID_PAGE' }, { reason: 'missing' as const }) : { page: 1 },
+  identifier: (params) => \`\${params.page}\`,
+  loader: async () => [] as User[],
+}, function* (context) {
+  yield* craftPipe(
+    context,
+    insertStoragePersister(craftUnique({ storeName: 'budget', key: 'users' })),
+    insertPaginationPlaceholderData({ initialValue: [] as User[] }),
+    insertReactOnMutation(remove, {
+      filter: ({ mutationIdentifier, queryResource }) => !!queryResource.value()?.some((user) => user.id === mutationIdentifier),
+    }),
+    insertReactOnMutation(remove, {
+      filter: ({ queryResource }) => queryResource.value()?.length === 0,
+      reload: { onMutationResolved: true },
+    }),
+    function* () {
+      yield* craftComputed('pipeLabel', () => 'users');
+    },
+  );
+}));
+const pageValue = craftUse(users.currentPageData());
+const placeholderValue = craftUse(users.isPlaceHolderData());
+const labelValue = craftUse(users.pipeLabel());
+type ParamsException = NonNullable<ReturnType<typeof users.exceptions>['params']>;
+export const page: Exact<typeof pageValue, User[]> = true;
+export const placeholder: Exact<typeof placeholderValue, boolean> = true;
+export const member: Exact<typeof labelValue, string> = true;
+export const paramsTag: Exact<ParamsException['_tag'], 'INVALID_PAGE'> = true;`;
+}
+
+/** A service exposing `count` members: states, computeds and methods. */
+function wideService(count) {
+  const members = [];
+  for (let index = 0; index < count; index += 1) {
+    const kind = index % 3;
+    if (kind === 0)
+      members.push(
+        `  const value${index} = yield* state('value${index}', ${index});`,
+      );
+    if (kind === 1)
+      members.push(
+        `  yield* craftComputed('label${index}', function* () { return \`\${yield* value${index - 1}()}\`; });`,
+      );
+    if (kind === 2)
+      members.push(
+        `  yield* craftMethod('reset${index}', (next: number) => next + ${index});`,
+      );
+  }
+  // The last computed and the last method: both ends of the member list.
+  const lastLabel = count - 1 - ((count - 2 + 3) % 3);
+  const lastReset = count - 1 - ((count - 3 + 3) % 3);
+  return `import { craftMethod } from '@craft-ts/core';
+const { Wide, provideWide } = craftService({ name: 'Wide', providedIn: 'toProvide' }, function* () {
+${members.join('\n')}
+});
+const UsesWide = craftComponent('UsesWide', { providers: [provideWide()] }, function* () {
+  const wide = yield* Wide();
+  const reset: (next: number) => unknown = wide.reset${lastReset};
+  void reset;
+  return div([p(wide.label${lastLabel}), p(wide.label1)]);
+});
+export const proven: RouteCheckedDI<ComponentDepsOf<typeof UsesWide>, never> = true;`;
+}
+
+/**
+ * Route collections nested `depth` levels deep through `loadChildren`, each
+ * level with its own provided service, a generator guard that yields it and a
+ * lazy component whose DI proof depends on the provider of its route.
+ */
+function nestedRoutes(depth) {
+  const lines = [
+    `import { craftExpose, craftRoutes } from '@craft-ts/core';
+import { loadCraftComponent } from '../../libs/component/src/index';`,
+  ];
+  for (let level = depth; level >= 1; level -= 1) {
+    const child =
+      level < depth
+        ? `\n    loadChildren: () => level${level + 1}.level${level + 1}Routes,`
+        : '';
+    lines.push(`const { Guard${level}, provideGuard${level} } = craftService({ name: 'Guard${level}', providedIn: 'toProvide' }, function* () {
+  yield* craftExpose('allowed', () => true);
+});
+const Page${level} = craftComponent('Page${level}', {}, function* () {
+  const guard = yield* Guard${level}();
+  return section([p(guard.allowed() ? 'ok' : 'no')]);
+});
+export const proven${level}: RouteCheckedDI<ComponentDepsOf<typeof Page${level}>, 'Guard${level}'> = true;
+const level${level} = craftRoutes('level${level}', [
+  {
+    path: 'l${level}/:id${level}',
+    canActivate: function* () {
+      const guard = yield* Guard${level}();
+      return guard.allowed();
+    },
+    ...loadCraftComponent(async () => Page${level}, [provideGuard${level}()] as const),${child}
+  },
+]);`);
+  }
+  lines.push(`export const root = level1.level1Routes.toRoutes();
+export const innermostParams = level${depth}.Level${depth}Id${depth}Params;`);
   return lines.join('\n');
 }
 
@@ -103,7 +232,8 @@ ${proof('Choice')}`,
   },
   {
     name: 'sealed-for-rows',
-    description: 'keyed forNode rows mounting a sealed component sixteen levels deep',
+    description:
+      'keyed forNode rows mounting a sealed component sixteen levels deep',
     depths: [16],
     totalBudget: 3_250_000,
     source: (depth) => `${chain(depth, { sealed: true })}
@@ -114,13 +244,36 @@ ${proof('List')}`,
   },
   {
     name: 'sealed-declaration',
-    description: 'emitting the declaration of an exported sealed component (no TS7056)',
+    description:
+      'emitting the declaration of an exported sealed component (no TS7056)',
     depths: [16],
     emitDeclarations: true,
     totalBudget: 3_250_000,
     source: (depth) => `${chain(depth, { sealed: true, prefix: 'D' })}
 export const Exported = sealComponent(craftComponent('Exported', {}, () => div([D1()])));
 ${proof('Exported')}`,
+  },
+  {
+    name: 'query-pipe',
+    description: 'a query whose typed pipe stacks five insertions',
+    depths: [5],
+    totalBudget: 3_270_000,
+    source: () => queryPipe(),
+  },
+  {
+    name: 'wide-service',
+    description: 'a craftService exposing thirty members to a component',
+    depths: [30],
+    totalBudget: 3_200_000,
+    source: (depth) => wideService(depth),
+  },
+  {
+    name: 'nested-routes',
+    description:
+      'craftRoutes four levels deep with providers and guards at each level',
+    depths: [4],
+    totalBudget: 3_115_000,
+    source: (depth) => nestedRoutes(depth),
   },
 ];
 
@@ -147,7 +300,11 @@ function compile(name, depth, source, emitDeclarations) {
     JSON.stringify(
       {
         extends: join(repoRoot, 'libs/component/tsconfig.spec.json'),
-        compilerOptions: { ...compilerOptions, composite: false, incremental: false },
+        compilerOptions: {
+          ...compilerOptions,
+          composite: false,
+          incremental: false,
+        },
         files: [fixture],
         include: [],
       },
@@ -184,12 +341,19 @@ let failed = false;
 for (const scenario of scenarios) {
   if (only && scenario.name !== only) continue;
   const runs = scenario.depths.map((depth) =>
-    compile(scenario.name, depth, scenario.source(depth), scenario.emitDeclarations),
+    compile(
+      scenario.name,
+      depth,
+      scenario.source(depth),
+      scenario.emitDeclarations,
+    ),
   );
   const failures = [];
   for (const run of runs) {
     if (run.errors.length > 0) {
-      failures.push(`depth ${run.depth}: ${run.errors.length} error(s)\n    ${run.errors.slice(0, 5).join('\n    ')}`);
+      failures.push(
+        `depth ${run.depth}: ${run.errors.length} error(s)\n    ${run.errors.slice(0, 5).join('\n    ')}`,
+      );
     }
     if (Number.isNaN(run.instantiations)) {
       failures.push(`depth ${run.depth}: no instantiation count reported`);
@@ -234,8 +398,11 @@ if (asJson) {
     const runs = entry.runs
       .map((run) => `depth ${run.depth}: ${run.instantiations} inst`)
       .join(', ');
-    const slope = entry.perLevel === undefined ? '' : `, ${entry.perLevel}/level`;
-    console.log(`${status} ${entry.name} — ${entry.description}\n     ${runs}${slope}`);
+    const slope =
+      entry.perLevel === undefined ? '' : `, ${entry.perLevel}/level`;
+    console.log(
+      `${status} ${entry.name} — ${entry.description}\n     ${runs}${slope}`,
+    );
     for (const failure of entry.failures) console.log(`     ✗ ${failure}`);
   }
 }

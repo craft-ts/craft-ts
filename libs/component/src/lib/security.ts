@@ -117,9 +117,21 @@ function sanitizeUrl(
   } catch {
     throw new CraftDomSecurityError('CRAFT_DOM_URL_INVALID', 'Invalid URL.');
   }
-  const relative =
-    parsed.origin === PLACEHOLDER_ORIGIN &&
-    !/^[a-z][a-z0-9+.-]*:/i.test(normalized);
+  const explicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(normalized);
+  // Browsers read `\` as `/` and drop tabs and newlines, so `/\host`, `\\host`
+  // or `/<tab>/host` are protocol-relative too: without a scheme, an URL that
+  // still leaves the placeholder origin is a network-path reference.
+  if (
+    !explicitScheme &&
+    parsed.protocol === 'https:' &&
+    parsed.origin !== PLACEHOLDER_ORIGIN
+  ) {
+    throw new CraftDomSecurityError(
+      'CRAFT_DOM_URL_BLOCKED',
+      'Protocol-relative URLs are not allowed; use an absolute https URL.',
+    );
+  }
+  const relative = parsed.origin === PLACEHOLDER_ORIGIN && !explicitScheme;
   const allowedSchemes = resource
     ? ['http:', 'https:']
     : (options.allowedSchemes ?? DEFAULT_NAVIGATION_SCHEMES);
@@ -446,6 +458,9 @@ function renderAttributes(
     ) {
       continue;
     }
+    // `data-*`/`aria-*` accept any suffix: a quote or `<` in it would produce
+    // markup whose attribute name breaks the serializer's own invariant.
+    if (!ATTRIBUTE_NAME.test(name)) continue;
     // Entities are decoded before validation: a browser reads
     // `jav&#x09;ascript:` as `javascript:`, and so must the check.
     const value = decodeHtmlEntities(rawValue);

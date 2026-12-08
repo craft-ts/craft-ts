@@ -54,6 +54,7 @@
     "release:check-imports": "node tools/check-package-imports.mjs --build",
     "tests:check": "node tools/check-project-tests.mjs",
     "type-budget": "node tools/check-type-budget.mjs",
+    "unsafe-casts": "node tools/check-unsafe-casts.mjs",
     "release:check": "npm run release:preflight && node --test tools/release.test.mjs tools/release-local.test.mjs tools/generated-starters-matrix.test.mjs tools/check-project-tests.test.mjs",
     "generated-starters:check": "CRAFT_RELEASE_VERSION=0.0.0-check node tools/test-generated-starters.mjs --profile=smoke",
     "generated-starters:static": "node tools/test-generated-starters.mjs --profile=static",

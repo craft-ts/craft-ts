@@ -1646,6 +1646,8 @@ function patchRenderedChildren(
   // The children of a component's root element are no longer at the root of
   // the component's scope: their contexts are created without it.
   clearRootScope = false,
+  // The comment that opens the range, when the children live in one.
+  rangeStart?: NativeNode,
 ): RenderedNode[] {
   const nextNodes = normalizeChildren(children);
   const sharedLength = Math.min(rendered.length, nextNodes.length);
@@ -1681,13 +1683,45 @@ function patchRenderedChildren(
       mountNode(
         nextNodes[index],
         parent,
-        before,
+        isHydrating(context)
+          ? hydrationInsertionPoint(
+              parent,
+              rendered[index - 1],
+              before,
+              rangeStart,
+              context.renderer,
+            )
+          : before,
         childNodeContext(context, nextNodes[index], index, clearRootScope),
       ),
     );
   }
 
   return rendered;
+}
+
+/**
+ * While hydrating, the server nodes are claimed where they are instead of being
+ * inserted at `before`, so a node the server did not render must not be
+ * appended at the end of the range either: it goes right after its previous
+ * sibling, or first in its range, ahead of the server nodes that follow it.
+ */
+function hydrationInsertionPoint(
+  parent: NativeParent,
+  previous: RenderedNode | undefined,
+  before: NativeNode | null,
+  rangeStart: NativeNode | undefined,
+  renderer: Renderer,
+): NativeNode | null {
+  const next = previous
+    ? renderer.nextOf(previous.lastNode())
+    : rangeStart
+      ? renderer.nextOf(rangeStart)
+      : before === null
+        ? renderer.firstChildOf(parent)
+        : before;
+  if (next === null || renderer.parentOf(next) !== parent) return before;
+  return next;
 }
 
 class TextRenderedNode implements RenderedNode {
@@ -1740,7 +1774,11 @@ class ReactiveTextRenderedNode implements RenderedNode {
   private readonly node: NativeText;
   private readonly context: RenderContext;
 
-  constructor(node: NativeText, binding: CraftTextBinding, context: RenderContext) {
+  constructor(
+    node: NativeText,
+    binding: CraftTextBinding,
+    context: RenderContext,
+  ) {
     this.node = node;
     this.context = context;
     this.binding = binding;
@@ -2914,7 +2952,9 @@ class FragmentRenderedNode implements RenderedNode {
    */
   private get liveParent(): NativeParent {
     const first = this.start ?? this.children[0]?.firstNode();
-    return (first ? this.context.renderer.parentOf(first) : null) ?? this.parent;
+    return (
+      (first ? this.context.renderer.parentOf(first) : null) ?? this.parent
+    );
   }
 
   private readonly parent: NativeParent;
@@ -2952,6 +2992,8 @@ class FragmentRenderedNode implements RenderedNode {
       initialChildren,
       end ?? null,
       context,
+      false,
+      start,
     );
   }
 
@@ -2967,7 +3009,10 @@ class FragmentRenderedNode implements RenderedNode {
    * The two boundaries, created around the current content the first time
    * the fragment needs them: its content is no longer one element.
    */
-  private bounded(): { readonly start: NativeAnchor; readonly end: NativeAnchor } {
+  private bounded(): {
+    readonly start: NativeAnchor;
+    readonly end: NativeAnchor;
+  } {
     if (this.start !== undefined && this.end !== undefined) {
       return { start: this.start, end: this.end };
     }
@@ -3040,6 +3085,8 @@ class FragmentRenderedNode implements RenderedNode {
       children,
       this.end ?? this.bounded().end,
       this.context,
+      false,
+      this.start,
     );
   }
 
@@ -4907,8 +4954,7 @@ class PendingRenderedNode implements RenderedNode {
 
   private detachSource(): void {
     if (this.detached) return;
-    const active =
-      this.context.renderer.activeElementOf?.(this.parent) ?? null;
+    const active = this.context.renderer.activeElementOf?.(this.parent) ?? null;
     if (active && this.sourceContains(active)) {
       this.focused = active;
     }
@@ -5006,8 +5052,7 @@ class FieldErrorRenderedNode implements RenderedNode {
   private boundaryContext(): RenderContext {
     return childContext(this.context, {
       fieldExceptionBoundary: {
-        register: (source, element) =>
-          this.register(source, hostNode(element)),
+        register: (source, element) => this.register(source, hostNode(element)),
       },
     });
   }

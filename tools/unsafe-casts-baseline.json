@@ -1,0 +1,122 @@
+{
+  "@craft-ts/attest": {
+    "any": 0,
+    "asUnknownAs": 1,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/cli": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/component": {
+    "any": 753,
+    "asUnknownAs": 106,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/core": {
+    "any": 1255,
+    "asUnknownAs": 268,
+    "tsIgnore": 0,
+    "tsExpectError": 22
+  },
+  "@craft-ts/deploy": {
+    "any": 0,
+    "asUnknownAs": 1,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/deploy-alchemy": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/dev-tools": {
+    "any": 9,
+    "asUnknownAs": 2,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/effect": {
+    "any": 10,
+    "asUnknownAs": 9,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/function-registry-mcp": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/graph-mcp": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/i18n": {
+    "any": 39,
+    "asUnknownAs": 7,
+    "tsIgnore": 0,
+    "tsExpectError": 5
+  },
+  "@craft-ts/i18n-effect": {
+    "any": 0,
+    "asUnknownAs": 2,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/log-mcp": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/log-server": {
+    "any": 0,
+    "asUnknownAs": 8,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/mcp": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/session-trace": {
+    "any": 0,
+    "asUnknownAs": 0,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/stream": {
+    "any": 33,
+    "asUnknownAs": 6,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/stream-effect": {
+    "any": 0,
+    "asUnknownAs": 1,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/style": {
+    "any": 6,
+    "asUnknownAs": 4,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
+  "@craft-ts/style-testing": {
+    "any": 0,
+    "asUnknownAs": 2,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  }
+}
