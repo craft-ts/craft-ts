@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/graph-mcp/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["type:lib", "publish:public"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

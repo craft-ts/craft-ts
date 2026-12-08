@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertHttpEndpointUnique } from '@craft-ts/dev-tools';
+import { assertHttpEndpointUnique } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertHttpEndpointUnique', () => {

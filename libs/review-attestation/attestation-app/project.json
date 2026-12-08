@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/review-attestation/attestation-app/src",
   "projectType": "application",
-  "tags": ["type:app", "scope:style-testing"],
+  "tags": ["type:app", "publish:private", "scope:style-testing"],
   "targets": {
     "typecheck": {
       "executor": "nx:run-commands",

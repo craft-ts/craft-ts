@@ -12,7 +12,6 @@ import {
   type ProjectConfiguration,
   type Tree,
 } from '@nx/devkit';
-import { Project } from 'ts-morph';
 import {
   captureRouteEslintBaseline,
   listRouteCollections,

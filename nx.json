@@ -38,7 +38,7 @@
       "plugin": "@nx/eslint/plugin",
       "exclude": [".references/**"],
       "options": {
-        "targetName": "eslint:lint"
+        "targetName": "lint"
       }
     },
     {

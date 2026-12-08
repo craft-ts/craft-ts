@@ -4,7 +4,7 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/demo/src",
-  "tags": [],
+  "tags": ["type:app", "publish:private"],
   "targets": {
     "typecheck": {
       "executor": "nx:run-commands",

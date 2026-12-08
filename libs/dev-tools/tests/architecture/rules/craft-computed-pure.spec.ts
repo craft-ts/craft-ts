@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertCraftComputedPure } from '@craft-ts/dev-tools';
+import { assertCraftComputedPure } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertCraftComputedPure', () => {

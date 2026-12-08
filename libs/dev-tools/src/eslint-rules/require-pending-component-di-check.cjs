@@ -72,7 +72,7 @@ module.exports = {
           text,
         );
 
-        const collections = collectCollections(sourceFile, filePath);
+        const collections = collectCollections(sourceFile);
         const pendingRoutes = collections.flatMap((c) => c.pendingRoutes);
         if (pendingRoutes.length === 0) {
           return;
@@ -126,7 +126,7 @@ module.exports = {
   },
 };
 
-function collectCollections(sourceFile, filePath) {
+function collectCollections(sourceFile) {
   const collections = [];
 
   for (const call of sourceFile.getDescendantsOfKind(

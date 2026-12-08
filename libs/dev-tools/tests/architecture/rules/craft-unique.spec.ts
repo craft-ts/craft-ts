@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  assertCraftUnique,
-  craftUniqueViolations,
-} from '@craft-ts/dev-tools';
+import { assertCraftUnique, craftUniqueViolations } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertCraftUnique', () => {
@@ -31,7 +28,9 @@ describe('assertCraftUnique', () => {
   it('rejects the same identity used by two entities, even with swapped keys', () => {
     const graph = loadArchitectureFixture('duplicate-unique');
 
-    expect(graph.catalog.uniques).toEqual(['{"key":"user","storeName":"shop"}']);
+    expect(graph.catalog.uniques).toEqual([
+      '{"key":"user","storeName":"shop"}',
+    ]);
     expect(
       graph.unique('{"key":"user","storeName":"shop"}').details?.['callSites'],
     ).toHaveLength(2);
@@ -40,9 +39,9 @@ describe('assertCraftUnique', () => {
     expect(violations).toHaveLength(1);
     expect(violations[0]?.kind).toBe('duplicate');
     expect(violations[0]?.label).toBe('{"key":"user","storeName":"shop"}');
-    expect(violations[0]?.callSites.map((site) => site.filePath).sort()).toEqual(
-      ['user-detail.ts', 'user-list.ts'],
-    );
+    expect(
+      violations[0]?.callSites.map((site) => site.filePath).sort(),
+    ).toEqual(['user-detail.ts', 'user-list.ts']);
 
     expect(() => assertCraftUnique(graph.graph)).toThrow(
       /Duplicate craftUnique \{"key":"user","storeName":"shop"\} used twice/,

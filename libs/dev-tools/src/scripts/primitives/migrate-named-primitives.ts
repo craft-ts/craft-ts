@@ -271,11 +271,7 @@ type BindingTarget =
       appendPropertyRead: (recordKey: string) => void;
     };
 
-const HOST_FACTORIES = new Set([
-  'craftService',
-  'craftComponent',
-  'craftGen',
-]);
+const HOST_FACTORIES = new Set(['craftService', 'craftComponent', 'craftGen']);
 
 /**
  * Walks up from the creation call through the consumption wrappers (`yield*`,
@@ -392,7 +388,6 @@ function findBindingTarget(
     const hostName =
       findEnclosingHostName(parent) ?? readOwningPropertyName(parent);
     if (!hostName) return undefined;
-    const arrow = parent;
     return {
       kind: 'property',
       name: hostName,

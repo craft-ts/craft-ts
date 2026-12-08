@@ -1,4 +1,4 @@
-# Behaviour tests (behavior-tests-plan.md).
+# Behaviour tests (docs/plans/root/behavior-tests-plan.md).
 #
 # - Every PR and every push to main: every app and lib with code has tests,
 #   and the architecture suites ask each behaviour for its proof (no

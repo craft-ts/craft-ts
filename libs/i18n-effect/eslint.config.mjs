@@ -1,3 +1,3 @@
-import baseConfig from '../../eslint.config.mjs';
+import publishedConfig from '../../eslint.published.config.mjs';
 
-export default baseConfig;
+export default publishedConfig;

@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/dev-tools/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["type:lib", "publish:public"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",
@@ -41,7 +41,7 @@
             "input": "libs/dev-tools/src/generators",
             "glob": "**/*.json",
             "output": "src/generators"
-          },
+          }
         ]
       }
     },

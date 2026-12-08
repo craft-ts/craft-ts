@@ -168,9 +168,10 @@ packages/
 ├── mcp/                    @craft-ts/mcp — docs and skills for coding agents
 ├── log-mcp/                @craft-ts/log-mcp — reads the local log store
 ├── function-registry-mcp/  @craft-ts/function-registry-mcp — the page surface
-├── session-trace/          @craft-ts/session-trace — debug sessions as traces
-└── post-devto/             a dev.to article (not a package)
+└── session-trace/          @craft-ts/session-trace — debug sessions as traces
 tools/                      release, checks and generators of this repository
+docs/                       design plans, benchmark reports and marketing drafts
+                            (not the documentation site: see apps/docs)
 ```
 
 ### Local source references

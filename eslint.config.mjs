@@ -5,11 +5,7 @@ export default [
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: [
-      '**/dist',
-      '**/out-tsc',
-      '**/vitest.config.*.timestamp*',
-    ],
+    ignores: ['**/dist', '**/out-tsc', '**/vitest.config.*.timestamp*'],
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
@@ -19,7 +15,18 @@ export default [
         {
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          // Every project carries `type:lib|app` and `publish:public|private`.
+          // A published package installs only published packages; the
+          // compile-time test helpers (`kind:test-utility`) are spec-only.
           depConstraints: [
+            {
+              sourceTag: 'publish:public',
+              onlyDependOnLibsWithTags: ['publish:public', 'kind:test-utility'],
+            },
+            {
+              sourceTag: 'type:lib',
+              notDependOnLibsWithTags: ['type:app'],
+            },
             {
               sourceTag: '*',
               onlyDependOnLibsWithTags: ['*'],

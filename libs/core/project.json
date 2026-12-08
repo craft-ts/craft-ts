@@ -4,7 +4,7 @@
   "sourceRoot": "libs/core/src",
   "prefix": "lib",
   "projectType": "library",
-  "tags": [],
+  "tags": ["type:lib", "publish:public"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

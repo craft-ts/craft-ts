@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertInteractiveElementNamed,
   interactiveElementNamedViolations,
-} from '@craft-ts/dev-tools';
+} from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertInteractiveElementNamed', () => {

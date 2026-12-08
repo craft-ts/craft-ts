@@ -813,10 +813,7 @@ export function runtimeEntityNameViolations(
     RuntimeEntityNameViolation['entities'][number][]
   >();
   for (const node of graph.nodes) {
-    if (
-      node.kind !== 'service' &&
-      node.kind !== 'primitive'
-    ) {
+    if (node.kind !== 'service' && node.kind !== 'primitive') {
       continue;
     }
     const name =
@@ -2321,7 +2318,8 @@ export function primitiveMethodUsageViolations(
             (edge) =>
               edge.kind === 'contains' &&
               edge.from === primitive.id &&
-              nodesById.get(edge.to)?.details?.['primitive'] === 'craftMethod' &&
+              nodesById.get(edge.to)?.details?.['primitive'] ===
+                'craftMethod' &&
               nodesById.get(edge.to)?.details?.['name'] === method,
           )
           .map((edge) => edge.to),
@@ -4450,51 +4448,76 @@ export function serverFunctionScenarioCatalogViolations(
   const boundaryIds = boundaries.flatMap((node) => {
     const id = node.details?.['serverFunctionId'];
     if (typeof id === 'string') return [id];
-    violations.push(`client server-function boundary at ${relativeGraphPath(graph, node.filePath)} has no stable id.`);
+    violations.push(
+      `client server-function boundary at ${relativeGraphPath(graph, node.filePath)} has no stable id.`,
+    );
     return [];
   });
   for (const [id, count] of countBy(boundaryIds, (value) => value)) {
     if (count > 1)
-      violations.push(`server-function id "${id}" is declared by ${count} boundaries.`);
+      violations.push(
+        `server-function id "${id}" is declared by ${count} boundaries.`,
+      );
   }
-  const operationCounts = countBy(catalog.operations, (item) => item.operationId);
+  const operationCounts = countBy(
+    catalog.operations,
+    (item) => item.operationId,
+  );
   const operations = new Map(
     catalog.operations.map((operation) => [operation.operationId, operation]),
   );
   for (const [id, count] of operationCounts) {
-    if (count > 1) violations.push(`operationId "${id}" is declared ${count} times.`);
+    if (count > 1)
+      violations.push(`operationId "${id}" is declared ${count} times.`);
   }
   for (const id of new Set(boundaryIds)) {
     if (!operations.has(id))
-      violations.push(`server function "${id}" has no scenario-catalog operation.`);
+      violations.push(
+        `server function "${id}" has no scenario-catalog operation.`,
+      );
   }
-  for (const [id, operation] of operations) {
+  for (const id of operations.keys()) {
     if (!boundaryIds.includes(id))
-      violations.push(`catalog operation "${id}" has no server-function boundary.`);
+      violations.push(
+        `catalog operation "${id}" has no server-function boundary.`,
+      );
   }
   for (const operation of catalog.operations) {
     if (!catalog.codecNames.includes(operation.codec))
-      violations.push(`operation "${operation.operationId}" references missing codec "${operation.codec}".`);
+      violations.push(
+        `operation "${operation.operationId}" references missing codec "${operation.codec}".`,
+      );
   }
   const scenarioCounts = countBy(
     catalog.scenarios,
     (item) => `${item.operationId}#${item.scenarioId}`,
   );
   for (const [key, count] of scenarioCounts) {
-    if (count > 1) violations.push(`scenario "${key}" is declared ${count} times.`);
+    if (count > 1)
+      violations.push(`scenario "${key}" is declared ${count} times.`);
   }
   for (const scenario of catalog.scenarios) {
     const operation = operations.get(scenario.operationId);
     if (!operation) {
-      violations.push(`scenario "${scenario.scenarioId}" refers to unknown operation "${scenario.operationId}".`);
+      violations.push(
+        `scenario "${scenario.scenarioId}" refers to unknown operation "${scenario.operationId}".`,
+      );
       continue;
     }
     if (scenario.codec !== operation.codec)
-      violations.push(`scenario "${scenario.scenarioId}" uses codec "${scenario.codec}", but "${scenario.operationId}" declares "${operation.codec}".`);
+      violations.push(
+        `scenario "${scenario.scenarioId}" uses codec "${scenario.codec}", but "${scenario.operationId}" declares "${operation.codec}".`,
+      );
   }
   for (const operation of catalog.operations) {
-    if (!catalog.scenarios.some((scenario) => scenario.operationId === operation.operationId))
-      violations.push(`operation "${operation.operationId}" has no declared scenarios.`);
+    if (
+      !catalog.scenarios.some(
+        (scenario) => scenario.operationId === operation.operationId,
+      )
+    )
+      violations.push(
+        `operation "${operation.operationId}" has no declared scenarios.`,
+      );
   }
   return violations.sort();
 }
@@ -5181,10 +5204,11 @@ export function architectureReport(
   // narrowly reviewed exception. Report each writer so its waiver cannot
   // disable event ownership for the rest of the application.
   for (const violation of sourceTriggerOwnershipViolations(graph)) {
-    const writer = graph.nodes.find(node => node.id === violation.writerId);
-    const target = writer?.kind === 'primitive'
-      ? primitiveWaiverTarget(graph, writer)
-      : `service:${violation.writerLabel}`;
+    const writer = graph.nodes.find((node) => node.id === violation.writerId);
+    const target =
+      writer?.kind === 'primitive'
+        ? primitiveWaiverTarget(graph, writer)
+        : `service:${violation.writerLabel}`;
     const at = [violation.filePath, violation.line].filter(Boolean).join(':');
     findings.push({
       rule: 'source-trigger-ownership',

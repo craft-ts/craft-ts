@@ -1,7 +1,5 @@
 'use strict';
 
-const ts = require('typescript');
-
 const SERVICE_NAME = /(?:Service|Provider)$/;
 
 module.exports = {
@@ -32,7 +30,7 @@ module.exports = {
           const availableNames = aliases[0];
           const names = stringLiteralUnion(availableNames);
           if (names.some((name) => SERVICE_NAME.test(name))) {
-            report(node, availableNames);
+            report(node);
           }
         }
 
@@ -47,12 +45,12 @@ module.exports = {
                   availableNames.typeName.name === node.id.name,
               ),
           );
-          if (usedByRouteCheck) report(node, node.typeAnnotation);
+          if (usedByRouteCheck) report(node);
         }
       },
     };
 
-    function report(node, providerType) {
+    function report(node) {
       context.report({
         node,
         message:

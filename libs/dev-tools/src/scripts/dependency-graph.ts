@@ -1985,7 +1985,10 @@ function linkServiceReferences(builder: GraphBuilder): void {
       if (!builder.edges.has(`${owner.id}:uses-property:${property.id}`)) {
         const templateRole = templateRoleOf(identifier);
         const templateHandlerId = templateHandlerIdOf(identifier);
-        const templateEventHandlerId = templateEventHandlerIdOf(builder, identifier);
+        const templateEventHandlerId = templateEventHandlerIdOf(
+          builder,
+          identifier,
+        );
         const templateContexts = templateContextsOf(identifier);
         addEdge(builder, owner.id, property.id, 'uses-property', 'ast', {
           property: name,
@@ -2836,7 +2839,11 @@ function analyzePrimitiveStateWrites(
 ): void {
   const states = new Map<
     string,
-    { node: DependencyGraphNode; methods: ReadonlySet<string>; bindingKey?: string }
+    {
+      node: DependencyGraphNode;
+      methods: ReadonlySet<string>;
+      bindingKey?: string;
+    }
   >();
   for (const call of factory.getDescendantsOfKind(SyntaxKind.CallExpression)) {
     if (primitiveFactoryName(call) !== 'state') continue;
@@ -2888,9 +2895,8 @@ function analyzeComponents(builder: GraphBuilder): void {
     // Older components took separate setup and template callbacks. Keep both
     // parts in the graph so architecture rules can still see their event
     // bindings and the services those bindings call.
-    const template = call.getArguments().length >= 4
-      ? call.getArguments()[3]
-      : setup;
+    const template =
+      call.getArguments().length >= 4 ? call.getArguments()[3] : setup;
     const setupPartsForMetadata = componentImplementationParts(setup);
     const templatePartsForMetadata = templateImplementationParts(template);
     component.node.details = {
@@ -2905,7 +2911,10 @@ function analyzeComponents(builder: GraphBuilder): void {
     const implementations =
       template === setup
         ? ([[template, 'template']] as const)
-        : ([[setup, 'setup'], [template, 'template']] as const);
+        : ([
+            [setup, 'setup'],
+            [template, 'template'],
+          ] as const);
     for (const [implementation, usage] of implementations) {
       for (const part of componentImplementationParts(implementation)) {
         if (!part) continue;
@@ -3313,18 +3322,6 @@ type StyleClassResolution =
     };
 
 const STYLE_MODULE_FILE = /\.style\.[cm]?[jt]s$/;
-
-/**
- * `button.root` → `dsButton-root`.
- *
- * Follows the identifier back to its `craftStyles(prefix, …)` declaration and
- * joins the prefix with the property name, which is exactly the key the sheet
- * registered. The alternative — matching the emitted class string against the
- * dump — cannot work here: the AST sees `button.root`, never the atoms.
- */
-function craftStylesPrefix(identifier: Node): string | undefined {
-  return craftStylesSheet(identifier)?.prefix;
-}
 
 function craftStylesSheet(
   identifier: Node,
@@ -4186,7 +4183,10 @@ function collectInsertionMethods(node: Node, methods: Set<string>): void {
       if (callee === 'craftMethod') methods.add(name);
       if (callee === 'craftExpose') {
         const value = unwrapExpression(yielded.call.getArguments()[1]);
-        if (value && (Node.isArrowFunction(value) || Node.isFunctionExpression(value))) {
+        if (
+          value &&
+          (Node.isArrowFunction(value) || Node.isFunctionExpression(value))
+        ) {
           methods.add(name);
         }
       }
@@ -4221,9 +4221,9 @@ function insertionYieldedCalls(
     )
       ? [statement.getExpression()]
       : Node.isVariableStatement(statement)
-        ? statement.getDeclarations().map((declaration) =>
-            declaration.getInitializer(),
-          )
+        ? statement
+            .getDeclarations()
+            .map((declaration) => declaration.getInitializer())
         : [];
     for (const expression of expressions) {
       const yielded = unwrapExpression(expression);
@@ -4581,12 +4581,12 @@ function collectServicePropertyUses(
   component: ComponentInfo,
 ): void {
   // One function: what it reads, it reads from the template.
-    const componentArguments = component.call.getArguments();
-    const template =
-      componentArguments.length >= 4
-        ? componentArguments[3]
-        : componentArguments[2];
-    const parts = [[template, 'template']] as const;
+  const componentArguments = component.call.getArguments();
+  const template =
+    componentArguments.length >= 4
+      ? componentArguments[3]
+      : componentArguments[2];
+  const parts = [[template, 'template']] as const;
   for (const [part, usage] of parts) {
     if (!part) continue;
     for (const access of part.getDescendantsOfKind(
@@ -4667,7 +4667,9 @@ function addSourceInteractions(
           const templateHandlerId =
             usage === 'template' ? templateHandlerIdOf(access) : undefined;
           const templateEventHandlerId =
-            usage === 'template' ? templateEventHandlerIdOf(builder, access) : undefined;
+            usage === 'template'
+              ? templateEventHandlerIdOf(builder, access)
+              : undefined;
           addEdge(builder, owner.id, source.node.id, 'writes', 'ast', {
             operation: text.split('.').pop(),
             callSite: {
@@ -5206,7 +5208,10 @@ function analyzeTemplateDependencies(
       if (alias) {
         const templateRole = templateRoleOf(expression);
         const templateHandlerId = templateHandlerIdOf(expression);
-        const templateEventHandlerId = templateEventHandlerIdOf(builder, expression);
+        const templateEventHandlerId = templateEventHandlerIdOf(
+          builder,
+          expression,
+        );
         const templateContexts = templateContextsOf(expression);
         addEdge(builder, component.node.id, alias.propertyId, 'calls', 'ast', {
           path: alias.method,
@@ -5235,7 +5240,10 @@ function analyzeTemplateDependencies(
     const kind = target.kind === 'calls' ? 'calls' : 'uses-property';
     const templateRole = templateRoleOf(expression);
     const templateHandlerId = templateHandlerIdOf(expression);
-    const templateEventHandlerId = templateEventHandlerIdOf(builder, expression);
+    const templateEventHandlerId = templateEventHandlerIdOf(
+      builder,
+      expression,
+    );
     const templateContexts = templateContextsOf(expression);
     addEdge(builder, component.node.id, target.id, kind, 'ast', {
       ...target.details,
@@ -5299,7 +5307,7 @@ function templateHandlerIdOf(node: Node): string | undefined {
   let current: Node | undefined = node;
   while (current) {
     if (Node.isPropertyAssignment(current)) {
-      const propertyName = current.getNameNode().getText().replace(/['\"]/g, '');
+      const propertyName = current.getNameNode().getText().replace(/['"]/g, '');
       const options = current.getParentIfKind(
         SyntaxKind.ObjectLiteralExpression,
       );
@@ -5386,12 +5394,7 @@ function templateEventHandlerIdOf(
         owner &&
         options &&
         (TEMPLATE_EVENT_HANDLER_NAMES.has(propertyName) ||
-          isComponentOutputBinding(
-            builder,
-            owner,
-            propertyName,
-            current,
-          ))
+          isComponentOutputBinding(builder, owner, propertyName, current))
       ) {
         return `${current.getSourceFile().getFilePath()}:${current.getStart()}`;
       }
@@ -5401,14 +5404,14 @@ function templateEventHandlerIdOf(
   return undefined;
 }
 
-function templateContextsOf(
-  node: Node,
-): readonly {
-  role: string;
-  handlerId?: string;
-  filePath: string;
-  offset: number;
-}[] | undefined {
+function templateContextsOf(node: Node):
+  | readonly {
+      role: string;
+      handlerId?: string;
+      filePath: string;
+      offset: number;
+    }[]
+  | undefined {
   const role = templateRoleOf(node);
   if (!role) return undefined;
   const handlerId = templateHandlerIdOf(node);
@@ -5716,17 +5719,29 @@ export function resolveReactiveTarget(
 function resolvePrimitiveSymbolTarget(
   builder: GraphBuilder,
   expression: Node,
-): { id: string; kind: 'depends-on' | 'calls'; details?: Record<string, unknown> } | undefined {
+):
+  | {
+      id: string;
+      kind: 'depends-on' | 'calls';
+      details?: Record<string, unknown>;
+    }
+  | undefined {
   const candidates: Node[] = [];
   if (Node.isCallExpression(expression)) {
     const callee = expression.getExpression();
     if (Node.isPropertyAccessExpression(callee)) {
-      candidates.push(callee, ...callee.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression));
+      candidates.push(
+        callee,
+        ...callee.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression),
+      );
     } else {
       candidates.push(callee);
     }
   } else if (Node.isPropertyAccessExpression(expression)) {
-    candidates.push(expression, ...expression.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression));
+    candidates.push(
+      expression,
+      ...expression.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression),
+    );
   } else {
     candidates.push(expression);
   }
@@ -5736,9 +5751,9 @@ function resolvePrimitiveSymbolTarget(
     const name = symbol?.getName();
     if (!symbol || !name) continue;
     const files = new Set<string>(
-      symbol.getDeclarations().map((declaration) =>
-        declaration.getSourceFile().getFilePath(),
-      ),
+      symbol
+        .getDeclarations()
+        .map((declaration) => declaration.getSourceFile().getFilePath()),
     );
     // The name only narrows the search: the symbol must designate the
     // primitive, so that `(yield* draft()).text` (a field of a state's value)
@@ -5753,10 +5768,16 @@ function resolvePrimitiveSymbolTarget(
     if (matches.length !== 1) continue;
     return {
       id: matches[0].id,
-      kind: Node.isCallExpression(expression) && !(
-        Node.isIdentifier(expression.getExpression()) &&
-        ['state', 'craftComputed'].includes(String(matches[0].details?.['primitive']))
-      ) ? 'calls' : 'depends-on',
+      kind:
+        Node.isCallExpression(expression) &&
+        !(
+          Node.isIdentifier(expression.getExpression()) &&
+          ['state', 'craftComputed'].includes(
+            String(matches[0].details?.['primitive']),
+          )
+        )
+          ? 'calls'
+          : 'depends-on',
       details: { path: name, symbolResolved: true },
     };
   }
@@ -5843,7 +5864,10 @@ function bindingDesignatesPrimitive(
   const property =
     element.getPropertyNameNode()?.getText() ?? element.getName();
   const owner = pattern.getParent();
-  if (Node.isParameterDeclaration(owner) && INSERTION_CONTEXT_NAMES.has(property)) {
+  if (
+    Node.isParameterDeclaration(owner) &&
+    INSERTION_CONTEXT_NAMES.has(property)
+  ) {
     const host = insertionContextHost(owner);
     if (host) return isPrimitiveCall(builder, primitive, host);
   }
@@ -5903,7 +5927,9 @@ function serviceMemberDesignatesPrimitive(
     return false;
   }
   const service = serviceInstanceOf(builder, receiver);
-  return service !== undefined && isOwnedBy(builder, primitive, service.node.id);
+  return (
+    service !== undefined && isOwnedBy(builder, primitive, service.node.id)
+  );
 }
 
 /** Whether `call` is the factory call `primitive` was recorded from. */
@@ -6076,13 +6102,21 @@ function resolveReactiveChain(
     }
   }
   const binding = bindings.get(root);
-  const reference = rootIdentifier(Node.isCallExpression(node) ? node.getExpression() : node);
+  const reference = rootIdentifier(
+    Node.isCallExpression(node) ? node.getExpression() : node,
+  );
   const referenceKey = reference ? symbolKey(reference.getSymbol()) : undefined;
-  if (binding?.bindingKey && referenceKey && binding.bindingKey !== referenceKey) {
+  if (
+    binding?.bindingKey &&
+    referenceKey &&
+    binding.bindingKey !== referenceKey
+  ) {
     // A local value can shadow a primitive declared in the enclosing service.
     return undefined;
   }
-  const service = binding?.service ?? component?.bindings.get(root) ??
+  const service =
+    binding?.service ??
+    component?.bindings.get(root) ??
     (referenceKey ? builder.serviceByHelperKey.get(referenceKey) : undefined);
   const method = isLikelyMethod(rest, node, builder, binding?.primitiveId);
 
@@ -6703,7 +6737,8 @@ function serverFunctionFamilyForCall(
         : [];
     for (const expression of expressions) {
       const identifier = rootIdentifier(expression);
-      const resolved = identifier?.getSymbol()?.getAliasedSymbol() ?? identifier?.getSymbol();
+      const resolved =
+        identifier?.getSymbol()?.getAliasedSymbol() ?? identifier?.getSymbol();
       for (const declaration of resolved?.getDeclarations() ?? []) {
         if (visited.has(declaration)) continue;
         visited.add(declaration);
@@ -7328,7 +7363,11 @@ function findServiceForCall(
 function primitiveFactoryOf(node: Node): CallExpression | undefined {
   let current: Node = node;
   for (;;) {
-    if (Node.isYieldExpression(current) || Node.isAwaitExpression(current) || Node.isParenthesizedExpression(current)) {
+    if (
+      Node.isYieldExpression(current) ||
+      Node.isAwaitExpression(current) ||
+      Node.isParenthesizedExpression(current)
+    ) {
       const inner = current.getExpression();
       if (!inner) return undefined;
       current = inner;
@@ -7336,7 +7375,9 @@ function primitiveFactoryOf(node: Node): CallExpression | undefined {
     }
     break;
   }
-  return Node.isCallExpression(current) && primitiveFactoryName(current) ? current : undefined;
+  return Node.isCallExpression(current) && primitiveFactoryName(current)
+    ? current
+    : undefined;
 }
 
 /** `add` for `cartLines.add(...)`; undefined for `cartLines()`. */
@@ -7351,10 +7392,17 @@ function firstMemberName(expression: Node): string | undefined {
 }
 
 /** The body of a method a primitive exposes (`add: function* (...) {}`), searched in its factory. */
-function primitiveMemberDefinition(primitive: CallExpression, member: string): Node | undefined {
+function primitiveMemberDefinition(
+  primitive: CallExpression,
+  member: string,
+): Node | undefined {
   for (const candidate of primitive.getDescendants()) {
-    if (Node.isMethodDeclaration(candidate) && candidate.getName() === member) return candidate;
-    if (Node.isPropertyAssignment(candidate) && candidate.getName() === member) {
+    if (Node.isMethodDeclaration(candidate) && candidate.getName() === member)
+      return candidate;
+    if (
+      Node.isPropertyAssignment(candidate) &&
+      candidate.getName() === member
+    ) {
       return candidate.getInitializer();
     }
   }
@@ -8241,7 +8289,8 @@ function collectServerFunctions(
         return name === 'serverFunction' || name === 'portableServerFunction';
       });
     const found = declarations.map((call) => {
-      const id = call.getArguments()[0]
+      const id = call
+        .getArguments()[0]
         ?.asKind(SyntaxKind.StringLiteral)
         ?.getLiteralValue();
       const options = call
@@ -8255,22 +8304,28 @@ function collectServerFunctions(
     });
     if (found.length === 0) {
       const single = findServerFunction(sourceFile, byPath);
-      if (single) found.push({
-        id: single.id,
-        exposure: single.exposure ?? 'server',
-        line: sourceFile.getLineAndColumnAtPos(0).line,
-      });
+      if (single)
+        found.push({
+          id: single.id,
+          exposure: single.exposure ?? 'server',
+          line: sourceFile.getLineAndColumnAtPos(0).line,
+        });
     }
     for (const [index, boundary] of found.entries()) {
       addNode(builder, {
         id: `server-function-misnamed:${sourceFile.getFilePath()}:${boundary.line}:${index}`,
         kind: 'server-function-misnamed',
-        label: boundary.id ?? relative(builder.rootDir, sourceFile.getFilePath()),
+        label:
+          boundary.id ?? relative(builder.rootDir, sourceFile.getFilePath()),
         filePath: sourceFile.getFilePath(),
         line: boundary.line,
         details: {
-          ...(boundary.id === undefined ? {} : { serverFunctionId: boundary.id }),
-          ...(boundary.exposure === undefined ? {} : { exposure: boundary.exposure }),
+          ...(boundary.id === undefined
+            ? {}
+            : { serverFunctionId: boundary.id }),
+          ...(boundary.exposure === undefined
+            ? {}
+            : { exposure: boundary.exposure }),
         },
       });
     }
@@ -8563,24 +8618,31 @@ function collectServerFunctionMiddlewares(
       if (call.getExpression().getText() !== 'serverFunction') continue;
       const id = getStringArgument(call, 0);
       if (!id) continue;
-      if ([...builder.nodes.values()].some(
-        (node) =>
-          node.kind === 'server-function-family' &&
-          node.details?.['serverFunctionId'] === id,
-      )) continue;
+      if (
+        [...builder.nodes.values()].some(
+          (node) =>
+            node.kind === 'server-function-family' &&
+            node.details?.['serverFunctionId'] === id,
+        )
+      )
+        continue;
       const family = `${sourceFile.getFilePath()}#${id}`;
-      addNode(builder, {
-        id: `server-function-family:${family}`,
-        kind: 'server-function-family',
-        label: id,
-        filePath: sourceFile.getFilePath(),
-        line: call.getStartLineNumber(),
-        details: {
-          family: relative(builder.rootDir, sourceFile.getFilePath()),
-          serverFunctionId: id,
-          declarationStyle: 'inline',
+      addNode(
+        builder,
+        {
+          id: `server-function-family:${family}`,
+          kind: 'server-function-family',
+          label: id,
+          filePath: sourceFile.getFilePath(),
+          line: call.getStartLineNumber(),
+          details: {
+            family: relative(builder.rootDir, sourceFile.getFilePath()),
+            serverFunctionId: id,
+            declarationStyle: 'inline',
+          },
         },
-      }, call);
+        call,
+      );
     }
   }
 }
@@ -9538,13 +9600,11 @@ function addEdge(
       const addedContexts = Array.isArray(details['templateContexts'])
         ? (details['templateContexts'] as unknown[])
         : [];
-      const templateContexts = [
-        ...previousContexts,
-        ...addedContexts,
-      ].filter(
+      const templateContexts = [...previousContexts, ...addedContexts].filter(
         (context, index, contexts) =>
           contexts.findIndex(
-            (candidate) => JSON.stringify(candidate) === JSON.stringify(context),
+            (candidate) =>
+              JSON.stringify(candidate) === JSON.stringify(context),
           ) === index,
       );
       existing.details = { ...(existing.details ?? {}), ...details };

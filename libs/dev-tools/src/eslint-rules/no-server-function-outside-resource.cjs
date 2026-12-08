@@ -30,7 +30,6 @@ module.exports = {
   create(context) {
     if (isExemptFile(context.filename ?? '')) return {};
 
-    const sourceCode = context.sourceCode ?? context.getSourceCode();
     const serverFunctionBindings = new Set();
     const serverFunctionNamespaces = new Set();
     const resourceBindings = new Set();

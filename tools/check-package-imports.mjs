@@ -15,10 +15,9 @@ import {
 const root = resolve(import.meta.dirname, '..');
 
 // A package without a `project.json` is built by Nx through its own
-// `package.json` script, i.e. through `pnpm run`. pnpm then reinstalls the
-// whole workspace and turns `node_modules` into its own layout (different
-// versions than the npm lockfile), which breaks the tests that run after this
-// step. Those packages are still checked when the release packs them.
+// `package.json` script, which builds outside this check's control (and, while
+// a pnpm lockfile still sat next to the npm one, reinstalled the workspace in
+// pnpm's layout). Those packages are still checked when the release packs them.
 const hasNxBuildTarget = (pkg) =>
   existsSync(
     join(root, pkg.sourceManifest.replace(/package\.json$/, 'project.json')),

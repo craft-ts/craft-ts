@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -9,7 +9,6 @@ import {
   join,
   relative,
   resolve,
-  sep,
 } from 'node:path';
 import { promisify } from 'node:util';
 import {
@@ -191,7 +190,8 @@ export async function runRouteAdd(
     const componentSource =
       project.getSourceFile(componentTarget.filePath) ??
       addSourceFileFromWorkspace(project, componentTarget.filePath, fileSystem);
-    const decorated = componentSource && findAngularDecoratedClass(componentSource);
+    const decorated =
+      componentSource && findAngularDecoratedClass(componentSource);
     if (decorated?.className === componentTarget.className) {
       return failed(
         'COMPONENT_NOT_FOUND',
@@ -270,7 +270,11 @@ export async function runRouteAdd(
       })`,
     );
     ensureImport(targetCollection.sourceFile, 'craftRoute');
-    ensureImport(targetCollection.sourceFile, 'loadCraftComponent', '@craft-ts/component');
+    ensureImport(
+      targetCollection.sourceFile,
+      'loadCraftComponent',
+      '@craft-ts/component',
+    );
     ensureTypeImport(targetCollection.sourceFile, 'CraftRouteLazyLoadHelpers');
   }
 
@@ -928,10 +932,7 @@ function routeMatchesRequest(
     routesFilePath,
     component.filePath,
   );
-  return (
-    text.includes('loadCraftComponent') &&
-    text.includes(moduleSpecifier)
-  );
+  return text.includes('loadCraftComponent') && text.includes(moduleSpecifier);
 }
 
 function readRoutePath(node: Node): string | undefined {
@@ -1521,17 +1522,6 @@ function listFilesOnDisk(rootDir: string): string[] {
   };
   visit(rootDir);
   return result;
-}
-
-async function findFiles(rootDir: string, fileName: string): Promise<string[]> {
-  const entries = await readdir(rootDir, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  return entries
-    .filter((entry) => entry.isFile() && entry.name === fileName)
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !path.includes(`${sep}node_modules${sep}`));
 }
 
 function printPlan(

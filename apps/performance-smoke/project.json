@@ -1,5 +1,6 @@
 {
   "name": "performance-smoke",
+  "tags": ["type:app", "publish:private"],
   "projectType": "application",
   "sourceRoot": "apps/performance-smoke/src",
   "targets": {

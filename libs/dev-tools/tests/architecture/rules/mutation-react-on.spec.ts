@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertMutationHasReactOn } from '@craft-ts/dev-tools';
+import { assertMutationHasReactOn } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertMutationHasReactOn', () => {

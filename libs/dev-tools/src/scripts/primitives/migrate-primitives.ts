@@ -115,10 +115,10 @@ export async function runPrimitivesMigration(
       sourceFile,
       diagnostics,
     );
-    const changedPrimitiveGenerators = migratePrimitiveGeneratorsInFile(
-      sourceFile,
-    );
-    const changedYieldableReads = migrateYieldableReactiveReads(sourceFile).changed;
+    const changedPrimitiveGenerators =
+      migratePrimitiveGeneratorsInFile(sourceFile);
+    const changedYieldableReads =
+      migrateYieldableReactiveReads(sourceFile).changed;
     diagnoseSignalForms(sourceFile, diagnostics);
     if (
       changedSignals ||
@@ -213,9 +213,7 @@ function migrateSignalsToState(sourceFile: SourceFile): boolean {
     const stateCall = bindingName
       ? `state('${bindingName}', ${value}, ${insertion})`
       : `state(${value}, ${insertion})`;
-    call.replaceWithText(
-      stateCall,
-    );
+    call.replaceWithText(stateCall);
     changed = true;
   }
   for (const declaration of [...declarationsToAnnotate].sort(
@@ -372,7 +370,11 @@ function migrateSingleEmissionRxResources(
     sourceFile,
     alreadyFromRxjs ? ['query'] : ['query', 'firstValueFrom'],
   );
-  removeNamedImportIfUnused(sourceFile, '@angular/core/rxjs-interop', 'rxResource');
+  removeNamedImportIfUnused(
+    sourceFile,
+    '@angular/core/rxjs-interop',
+    'rxResource',
+  );
   removeNamedImportIfUnused(sourceFile, 'rxjs', 'from');
   removeNamedImportIfUnused(sourceFile, 'rxjs', 'of');
   removeNamedImportIfUnused(sourceFile, 'rxjs/operators', 'switchMap');
@@ -388,9 +390,7 @@ function migrateSingleEmissionRxResources(
 }
 
 function convertSingleEmissionStream(initializer: string): string | undefined {
-  const match = initializer.match(
-    /^\s*\(([^)]*)\)\s*=>\s*\{([\s\S]*)\}\s*$/,
-  );
+  const match = initializer.match(/^\s*\(([^)]*)\)\s*=>\s*\{([\s\S]*)\}\s*$/);
   if (!match) return undefined;
   let body = match[2];
   const bridge = body.match(
@@ -410,22 +410,6 @@ function stripReceiver(expression: string, receiver: string): string {
   const trimmed = expression.trim();
   const prefix = `${receiver}.`;
   return trimmed.startsWith(prefix) ? trimmed.slice(prefix.length) : trimmed;
-}
-
-function ensureNamedImport(
-  sourceFile: SourceFile,
-  moduleSpecifier: string,
-  name: string,
-): void {
-  let declaration = sourceFile.getImportDeclaration(moduleSpecifier);
-  if (!declaration)
-    declaration = sourceFile.addImportDeclaration({ moduleSpecifier });
-  if (
-    !declaration
-      .getNamedImports()
-      .some((namedImport) => namedImport.getName() === name)
-  )
-    declaration.addNamedImport(name);
 }
 
 function removeNamedImportIfUnused(
@@ -530,7 +514,9 @@ function diagnoseSignalForms(
 ): void {
   const formsImport = sourceFile.getImportDeclaration('@angular/forms/signals');
   if (!formsImport) return;
-  const names = new Set(formsImport.getNamedImports().map((item) => item.getName()));
+  const names = new Set(
+    formsImport.getNamedImports().map((item) => item.getName()),
+  );
   if (names.has('form')) {
     diagnose(
       diagnostics,
@@ -540,7 +526,9 @@ function diagnoseSignalForms(
     );
   }
   if (names.has('validateAsync')) {
-    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    for (const call of sourceFile.getDescendantsOfKind(
+      SyntaxKind.CallExpression,
+    )) {
       if (!isValidateAsyncRxResourceCall(call)) continue;
       diagnose(
         diagnostics,
@@ -550,7 +538,12 @@ function diagnoseSignalForms(
       );
     }
   }
-  if (sourceFile.getImportDeclaration('@angular/core/rxjs-interop')?.getNamedImports().some((item) => item.getName() === 'rxResource')) {
+  if (
+    sourceFile
+      .getImportDeclaration('@angular/core/rxjs-interop')
+      ?.getNamedImports()
+      .some((item) => item.getName() === 'rxResource')
+  ) {
     diagnose(
       diagnostics,
       'RX_RESOURCE_REQUIRES_QUERY',
@@ -587,7 +580,8 @@ function diagnose(
 ): void {
   if (
     diagnostics.some(
-      (item) => item.code === code && item.filePath === sourceFile.getFilePath(),
+      (item) =>
+        item.code === code && item.filePath === sourceFile.getFilePath(),
     )
   )
     return;
@@ -615,8 +609,9 @@ function countSignalFormImports(project: Project, rootDir: string): number {
   return project
     .getSourceFiles()
     .filter((file) => isInside(resolve(file.getFilePath()), rootDir))
-    .filter((file) => Boolean(file.getImportDeclaration('@angular/forms/signals')))
-    .length;
+    .filter((file) =>
+      Boolean(file.getImportDeclaration('@angular/forms/signals')),
+    ).length;
 }
 
 function getFileReport(

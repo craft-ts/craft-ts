@@ -48,6 +48,45 @@ function isSafeExpression(node, visitorKeys = {}) {
   }
 }
 
+/**
+ * Element helpers whose URL attributes reach the DOM. A schema builder
+ * (`z.object({ action })`) or any other call taking an object is data, not a
+ * template, and must not be reported.
+ */
+const URL_ELEMENTS = new Set([
+  'a',
+  'area',
+  'audio',
+  'base',
+  'button',
+  'embed',
+  'form',
+  'iframe',
+  'image',
+  'img',
+  'input',
+  'link',
+  'object',
+  'script',
+  'source',
+  'track',
+  'use',
+  'video',
+]);
+/** Generic element factories: `h('a', { href })`. */
+const ELEMENT_FACTORIES = new Set(['h', 'createElement', 'element']);
+
+function isElementCall(call) {
+  const callee = call.callee;
+  if (callee.type !== 'Identifier') return false;
+  if (URL_ELEMENTS.has(callee.name)) return true;
+  return (
+    ELEMENT_FACTORIES.has(callee.name) &&
+    call.arguments[0]?.type === 'Literal' &&
+    typeof call.arguments[0].value === 'string'
+  );
+}
+
 function isTemplateAttributeObject(property, sourceCode) {
   const ancestors = sourceCode.getAncestors
     ? sourceCode.getAncestors(property)
@@ -59,7 +98,8 @@ function isTemplateAttributeObject(property, sourceCode) {
       object.type === 'ObjectExpression' &&
       parent &&
       parent.type === 'CallExpression' &&
-      parent.arguments.includes(object),
+      parent.arguments.includes(object) &&
+      isElementCall(parent),
   );
 }
 

@@ -68,6 +68,23 @@ describe('craft-ts security rules', () => {
       ).toEqual([]);
     });
 
+    it('only checks element helpers, not every call taking an object', async () => {
+      expect(
+        await lint(
+          `z.object({ action: pageAction, href: input });
+           register({ src: userProvided });`,
+          'no-raw-user-url',
+        ),
+      ).toEqual([]);
+      expect(
+        await lint(
+          `form('f', { action: userProvided });
+           h('a', { href: userProvided });`,
+          'no-raw-user-url',
+        ),
+      ).toHaveLength(2);
+    });
+
     it('accepts a sanitized URL and a literal', async () => {
       expect(
         await lint(

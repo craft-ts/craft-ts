@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noExclusiveLink } from '@craft-ts/dev-tools';
+import { noExclusiveLink } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('noExclusiveLink', () => {

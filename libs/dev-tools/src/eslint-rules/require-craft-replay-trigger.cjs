@@ -39,7 +39,7 @@ module.exports = {
   },
   create(context) {
     const replayTriggerNames = new Set(['runCraftReplayTrigger']);
-    let reported = new Set();
+    const reported = new Set();
 
     return {
       ImportDeclaration(node) {

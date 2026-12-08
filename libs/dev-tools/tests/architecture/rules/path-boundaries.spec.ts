@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertPathBoundaries } from '@craft-ts/dev-tools';
+import { assertPathBoundaries } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertPathBoundaries', () => {
@@ -11,11 +11,7 @@ describe('assertPathBoundaries', () => {
         constraints: [
           {
             source: 'features/:feature/**',
-            onlyDependOn: [
-              'features/:feature/**',
-              'shared/**',
-              'ui/**',
-            ],
+            onlyDependOn: ['features/:feature/**', 'shared/**', 'ui/**'],
           },
         ],
       }),

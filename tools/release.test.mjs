@@ -17,6 +17,7 @@ import {
   missingNpmPackDocuments,
   readWorkspaceManifests,
   releaseGroupProblems,
+  requiredPublishedFields,
   bumpReleaseVersion,
   compareReleaseVersions,
   extractChangelogEntry,
@@ -488,8 +489,15 @@ test('flags a published dependency left out of the release group', () => {
   const projects = releasePackages.map(({ project }) => project);
   const manifests = releasePackages.map(({ sourceManifest, name }) => ({
     path: sourceManifest,
-    manifest: { name, version: '0.12.0' },
+    manifest: {
+      name,
+      version: '0.12.0',
+      ...Object.fromEntries(
+        requiredPublishedFields.map((field) => [field, 'set']),
+      ),
+    },
   }));
+  manifests[0].manifest.license = undefined;
   const cli = manifests.find(
     ({ manifest }) => manifest.name === '@craft-ts/cli',
   );
@@ -516,6 +524,7 @@ test('flags a published dependency left out of the release group', () => {
     releaseGroupProblems({ nxReleaseProjects: projects.slice(1), manifests }),
     [
       `nx.json release.projects must list the releasePackages projects in the same order: ${projects.join(', ')}.`,
+      'libs/core/package.json is published without license.',
       'libs/cli/package.json (dependencies) depends on @craft-ts/unknown, which is not released with it.',
       'libs/orphan/package.json publishes @craft-ts/orphan but is not in releasePackages; add it or mark it private.',
       "libs/ui/package.json (peerDependencies) asks @craft-ts/core@^0.9.3; expected ^0.12.0 or '*'.",

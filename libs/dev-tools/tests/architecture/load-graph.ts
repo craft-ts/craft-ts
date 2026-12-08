@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   analyzeDependencyGraph,
   createArchitectureGraph,
-} from '@craft-ts/dev-tools';
+} from '../../src/index';
 
 const fixturesRoot = fileURLToPath(new URL('./fixtures', import.meta.url));
 

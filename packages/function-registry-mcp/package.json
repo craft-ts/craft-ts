@@ -2,6 +2,26 @@
   "name": "@craft-ts/function-registry-mcp",
   "version": "0.12.0",
   "description": "MCP bridge for CraftTS browser pages and runtime registry",
+  "author": "Romain Geffrault",
+  "license": "MIT",
+  "homepage": "https://craft-ts.github.io/craft/",
+  "bugs": {
+    "url": "https://github.com/craft-ts/craft-ts/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/craft-ts/craft-ts.git",
+    "directory": "packages/function-registry-mcp"
+  },
+  "keywords": [
+    "craft-ts",
+    "mcp",
+    "devtools"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "sideEffects": true,
   "type": "module",
   "files": [
     "dist",
@@ -31,5 +51,11 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "nx": {
+    "tags": [
+      "type:lib",
+      "publish:public"
+    ]
   }
 }

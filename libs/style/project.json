@@ -4,7 +4,7 @@
   "sourceRoot": "libs/style/src",
   "prefix": "craft",
   "projectType": "library",
-  "tags": [],
+  "tags": ["type:lib", "publish:public"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

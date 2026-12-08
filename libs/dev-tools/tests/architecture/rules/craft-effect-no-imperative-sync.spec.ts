@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertCraftEffectNoImperativeSync } from '@craft-ts/dev-tools';
+import { assertCraftEffectNoImperativeSync } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertCraftEffectNoImperativeSync', () => {

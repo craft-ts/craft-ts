@@ -102,7 +102,10 @@ module.exports = {
           if (specifier.type === 'ImportNamespaceSpecifier') {
             temporalNamespaceNames.add(specifier.local.name);
           }
-          if (specifier.type === 'ImportSpecifier' && node.source.value === CORE_PACKAGE) {
+          if (
+            specifier.type === 'ImportSpecifier' &&
+            node.source.value === CORE_PACKAGE
+          ) {
             const importedName = getIdentifierName(specifier.imported);
             if (importedName === 'craftMethod') {
               craftMethodNames.add(specifier.local.name);
@@ -158,7 +161,8 @@ module.exports = {
               temporalApiNames,
               temporalNamespaceNames,
             );
-            if (temporalApi) temporalCalls.push({ node: child, api: temporalApi });
+            if (temporalApi)
+              temporalCalls.push({ node: child, api: temporalApi });
           });
 
           for (const temporalCall of temporalCalls) {
@@ -197,7 +201,6 @@ module.exports = {
             const write = getStateWrite(child, context.sourceCode);
             if (!write) return;
 
-            const state = resolveStateBinding(write.node, context.sourceCode);
             const block = nearestBlock(child, callback.body);
             const writes = writesByBlock.get(block) ?? [];
             writes.push({
@@ -226,7 +229,8 @@ module.exports = {
             }
             const writesByBranchAndState = new Map();
             for (const write of writes) {
-              const statesByBranch = writesByBranchAndState.get(write.branch) ?? new Map();
+              const statesByBranch =
+                writesByBranchAndState.get(write.branch) ?? new Map();
               const sites = statesByBranch.get(write.state) ?? [];
               sites.push(write);
               statesByBranch.set(write.state, sites);
@@ -235,11 +239,11 @@ module.exports = {
             for (const statesByBranch of writesByBranchAndState.values()) {
               for (const [state, sites] of statesByBranch) {
                 for (const repeated of sites.slice(1)) {
-                context.report({
-                  node: repeated.node,
-                  messageId: 'repeatedStateWrite',
-                  data: { state },
-                });
+                  context.report({
+                    node: repeated.node,
+                    messageId: 'repeatedStateWrite',
+                    data: { state },
+                  });
                 }
               }
             }
@@ -286,8 +290,10 @@ function getImperativeAction(node) {
 function getTemporalApi(node, importedNames, namespaceNames) {
   const callee = node.callee;
   if (callee.type === 'Identifier') {
-    return importedNames.get(callee.name) ??
-      (DIRECT_TIMER_APIS.has(callee.name) ? callee.name : undefined);
+    return (
+      importedNames.get(callee.name) ??
+      (DIRECT_TIMER_APIS.has(callee.name) ? callee.name : undefined)
+    );
   }
   if (
     callee.type === 'MemberExpression' &&
@@ -301,7 +307,9 @@ function getTemporalApi(node, importedNames, namespaceNames) {
       : callee.property.type === 'Identifier'
         ? callee.property.name
         : undefined;
-    return property && TEMPORAL_STREAM_APIS.has(property) ? property : undefined;
+    return property && TEMPORAL_STREAM_APIS.has(property)
+      ? property
+      : undefined;
   }
   return undefined;
 }
@@ -329,7 +337,11 @@ function getStateWrite(node, sourceCode) {
 }
 
 function isCollectionBinding(identifier, sourceCode) {
-  if (/(?:timers|connections|launches|maps?|sets|queues|caches|indexes)$/i.test(identifier.name))
+  if (
+    /(?:timers|connections|launches|maps?|sets|queues|caches|indexes)$/i.test(
+      identifier.name,
+    )
+  )
     return true;
   let scope = sourceCode.getScope(identifier);
   while (scope) {
@@ -340,23 +352,16 @@ function isCollectionBinding(identifier, sourceCode) {
       if (
         initializer?.type === 'NewExpression' &&
         initializer.callee.type === 'Identifier' &&
-        ['Map', 'Set', 'URL', 'URLSearchParams'].includes(initializer.callee.name)
-      ) return true;
+        ['Map', 'Set', 'URL', 'URLSearchParams'].includes(
+          initializer.callee.name,
+        )
+      )
+        return true;
       break;
     }
     scope = scope.upper;
   }
   return false;
-}
-
-function resolveStateBinding(identifier, sourceCode) {
-  let scope = sourceCode.getScope(identifier);
-  while (scope) {
-    const variable = scope.set?.get(identifier.name);
-    if (variable) return variable;
-    scope = scope.upper;
-  }
-  return identifier.name;
 }
 
 function walkExposedMethod(node, visitor, isRoot = true) {

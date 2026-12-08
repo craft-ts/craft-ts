@@ -74,3 +74,10 @@ libs/review-attestation/test-results/
 
 # Magasin de la démo : créé depuis initialStore au premier démarrage.
 apps/demo-ecommerce/data/store.json
+
+# Build and run outputs that were committed by accident.
+*.tsbuildinfo
+/test-results
+/artifacts
+# Written by `npm run graph:update` and `craft graph`; regenerate locally.
+/craft-dependency-graph.*

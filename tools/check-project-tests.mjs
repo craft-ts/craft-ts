@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Every app and lib that has code has tests: a project never starts without
-// them (behavior-tests-plan.md). An app's architecture suite then asks a proof
+// them (docs/plans/root/behavior-tests-plan.md). An app's architecture suite then asks a proof
 // for each behaviour; this check covers the libs, which have no behaviour
 // catalog, and catches a project that has no test at all.
 
@@ -33,7 +33,8 @@ const CODE = /\.(?:[cm]?[jt]sx?)$/;
 const TEST = /\.(?:spec|test)\.(?:[cm]?[jt]sx?)$/;
 
 const isProject = (dir) =>
-  existsSync(join(dir, 'project.json')) || existsSync(join(dir, 'package.json'));
+  existsSync(join(dir, 'project.json')) ||
+  existsSync(join(dir, 'package.json'));
 
 /** The project directories under `apps`, `libs` and `packages`, nested ones included. */
 export function findProjects(root) {
@@ -69,7 +70,8 @@ export function projectFiles(root, project) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (SKIPPED_DIRECTORIES.has(entry.name) || entry.name.startsWith('.')) continue;
+        if (SKIPPED_DIRECTORIES.has(entry.name) || entry.name.startsWith('.'))
+          continue;
         if (top && entry.name === 'architecture') continue;
         visit(path, false);
       } else if (CODE.test(entry.name) && !entry.name.endsWith('.d.ts')) {

@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/style/example",
   "projectType": "library",
-  "tags": [],
+  "tags": ["type:lib", "publish:private"],
   "targets": {
     "test": {
       "executor": "nx:run-commands",

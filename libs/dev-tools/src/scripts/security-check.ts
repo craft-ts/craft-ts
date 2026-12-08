@@ -33,12 +33,31 @@ export type SecurityCheckConfig = Readonly<{
   allow?: Readonly<Record<string, string>>;
 }>;
 
-const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
+const SOURCE_EXTENSIONS = new Set([
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+]);
 // `.references/` holds the CraftTS/EffectTS sources vendored with `git subtree`
 // as read-only context for coding agents. It is third-party code tracked in the
 // parent repository, and every generated starter carries it — scanning it reports
 // findings nobody in the project can act on.
-const IGNORED = new Set(['node_modules', '.git', 'dist', '.nx', '.angular', '.scratch', 'coverage', 'test-results', 'tmp', 'temp', '.references']);
+const IGNORED = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  '.nx',
+  '.angular',
+  '.scratch',
+  'coverage',
+  'test-results',
+  'tmp',
+  'temp',
+  '.references',
+]);
 const CONFIG_FILE = 'craft-security.json';
 /** Commentaire d'exemption ligne à ligne : `// craft-security-ignore <code>`. */
 const IGNORE_COMMENT = /craft-security-ignore(?:\s+([A-Z_]+))?/;
@@ -57,13 +76,76 @@ export function runSecurityCheck(
     // analyser produirait un bruit qui ferait désactiver l'outil.
     const raw = readFileSync(file, 'utf8');
     const text = stripComments(raw);
-    hasPolicy ||= /(?:provideCraftSecurityPolicy|CRAFT_SECURITY_POLICY|securityPolicy)/.test(text);
-    checkPattern(diagnostics, rootDir, file, text, /\b(?:localStorage|sessionStorage)\.setItem\s*\(\s*['"][^'"]*(?:token|jwt|password|auth|session)/gi, 'CRAFT_SECURITY_AUTH_STORAGE', 'Authentication material must not be stored in browser storage.', 'error', raw);
-    checkPattern(diagnostics, rootDir, file, text, /\.(?:innerHTML|outerHTML|srcdoc)\s*=\s*(?!=)/g, 'CRAFT_SECURITY_RAW_HTML', 'Raw HTML assignment requires sanitizedHtml or an audited exception.', 'error', raw);
-    checkPattern(diagnostics, rootDir, file, text, /\b(?:eval\s*\(|new\s+Function\s*\(|document\.write(?:ln)?\s*\()/g, 'CRAFT_SECURITY_DYNAMIC_CODE', 'Dynamic code evaluation and document.write are forbidden.', 'error', raw);
-    checkPattern(diagnostics, rootDir, file, text, /\b(?:x-forwarded-for|x-forwarded-host|x-forwarded-proto)\b/gi, 'CRAFT_SECURITY_FORWARDED_HEADER', 'Forwarded headers must be validated at a trusted proxy boundary.', 'error', raw);
-    checkPattern(diagnostics, rootDir, file, text, /\bunsafe-inline\b/g, 'CRAFT_SECURITY_CSP_UNSAFE_INLINE', "A production CSP must not rely on 'unsafe-inline'; use the request nonce.", 'error', raw);
-    checkPattern(diagnostics, rootDir, file, text, /mode\s*:\s*['"]legacy['"]/g, 'CRAFT_SECURITY_TRANSFER_LEGACY', 'The legacy transfer mode ships every serializable primitive; move to an allowlist.', 'warning', raw);
+    hasPolicy ||=
+      /(?:provideCraftSecurityPolicy|CRAFT_SECURITY_POLICY|securityPolicy)/.test(
+        text,
+      );
+    checkPattern(
+      diagnostics,
+      rootDir,
+      file,
+      text,
+      /\b(?:localStorage|sessionStorage)\.setItem\s*\(\s*['"][^'"]*(?:token|jwt|password|auth|session)/gi,
+      'CRAFT_SECURITY_AUTH_STORAGE',
+      'Authentication material must not be stored in browser storage.',
+      'error',
+      raw,
+    );
+    checkPattern(
+      diagnostics,
+      rootDir,
+      file,
+      text,
+      /\.(?:innerHTML|outerHTML|srcdoc)\s*=\s*(?!=)/g,
+      'CRAFT_SECURITY_RAW_HTML',
+      'Raw HTML assignment requires sanitizedHtml or an audited exception.',
+      'error',
+      raw,
+    );
+    checkPattern(
+      diagnostics,
+      rootDir,
+      file,
+      text,
+      /\b(?:eval\s*\(|new\s+Function\s*\(|document\.write(?:ln)?\s*\()/g,
+      'CRAFT_SECURITY_DYNAMIC_CODE',
+      'Dynamic code evaluation and document.write are forbidden.',
+      'error',
+      raw,
+    );
+    checkPattern(
+      diagnostics,
+      rootDir,
+      file,
+      text,
+      /\b(?:x-forwarded-for|x-forwarded-host|x-forwarded-proto)\b/gi,
+      'CRAFT_SECURITY_FORWARDED_HEADER',
+      'Forwarded headers must be validated at a trusted proxy boundary.',
+      'error',
+      raw,
+    );
+    checkPattern(
+      diagnostics,
+      rootDir,
+      file,
+      text,
+      /\bunsafe-inline\b/g,
+      'CRAFT_SECURITY_CSP_UNSAFE_INLINE',
+      "A production CSP must not rely on 'unsafe-inline'; use the request nonce.",
+      'error',
+      raw,
+    );
+    checkPattern(
+      diagnostics,
+      rootDir,
+      file,
+      text,
+      /mode\s*:\s*['"]legacy['"]/g,
+      'CRAFT_SECURITY_TRANSFER_LEGACY',
+      'The legacy transfer mode ships every serializable primitive; move to an allowlist.',
+      'warning',
+      raw,
+    );
     checkBlankTargets(diagnostics, rootDir, file, text, raw);
     checkTransferSnapshot(diagnostics, rootDir, file, text, raw);
     checkServerOptions(diagnostics, rootDir, file, text, raw);
@@ -98,7 +180,8 @@ export function runSecurityCheck(
 export function stripComments(text: string): string {
   let result = '';
   let index = 0;
-  let state: 'code' | 'line' | 'block' | 'single' | 'double' | 'template' = 'code';
+  let state: 'code' | 'line' | 'block' | 'single' | 'double' | 'template' =
+    'code';
   while (index < text.length) {
     const character = text[index];
     const next = text[index + 1];
@@ -170,7 +253,10 @@ function readConfig(rootDir: string): SecurityCheckConfig {
   }
 }
 
-function collectFiles(directory: string, config: SecurityCheckConfig): string[] {
+function collectFiles(
+  directory: string,
+  config: SecurityCheckConfig,
+): string[] {
   const result: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory() && IGNORED.has(entry.name)) continue;
@@ -183,7 +269,8 @@ function collectFiles(directory: string, config: SecurityCheckConfig): string[] 
       SOURCE_EXTENSIONS.has(entry.name.slice(entry.name.lastIndexOf('.'))) &&
       !/(?:\.spec|\.test)\.[^.]+$/.test(entry.name) &&
       !/(?:dependency-graph|security-check)\.[^.]+$/.test(entry.name)
-    ) result.push(file);
+    )
+      result.push(file);
   }
   return result;
 }
@@ -200,7 +287,16 @@ function checkPattern(
   raw: string = text,
 ): void {
   for (const match of text.matchAll(pattern)) {
-    push(diagnostics, rootDir, file, raw, match.index ?? 0, code, message, severity);
+    push(
+      diagnostics,
+      rootDir,
+      file,
+      raw,
+      match.index ?? 0,
+      code,
+      message,
+      severity,
+    );
   }
 }
 
@@ -248,8 +344,18 @@ function checkBlankTargets(
   for (const match of text.matchAll(/\btarget\s*[:=]\s*['"]_blank['"]/g)) {
     const index = match.index ?? 0;
     const around = text.slice(Math.max(0, index - 200), index + 200);
-    if (/\brel\s*[:=]\s*['"][^'"]*(?:noopener|noreferrer)/.test(around)) continue;
-    push(diagnostics, rootDir, file, raw, index, 'CRAFT_SECURITY_BLANK_TARGET', 'A _blank target needs rel="noopener noreferrer".', 'warning');
+    if (/\brel\s*[:=]\s*['"][^'"]*(?:noopener|noreferrer)/.test(around))
+      continue;
+    push(
+      diagnostics,
+      rootDir,
+      file,
+      raw,
+      index,
+      'CRAFT_SECURITY_BLANK_TARGET',
+      'A _blank target needs rel="noopener noreferrer".',
+      'warning',
+    );
   }
 }
 
@@ -263,13 +369,30 @@ function checkTransferSnapshot(
   for (const match of text.matchAll(/\bcaptureCraftTransferSnapshot\s*\(/g)) {
     const call = text.slice(match.index ?? 0, (match.index ?? 0) + 400);
     if (!/policy/.test(call)) {
-      push(diagnostics, rootDir, file, raw, match.index ?? 0, 'CRAFT_SECURITY_TRANSFER_IMPLICIT', 'SSR transfer requires an explicit policy.');
+      push(
+        diagnostics,
+        rootDir,
+        file,
+        raw,
+        match.index ?? 0,
+        'CRAFT_SECURITY_TRANSFER_IMPLICIT',
+        'SSR transfer requires an explicit policy.',
+      );
     }
   }
   for (const match of text.matchAll(/\brenderCraft\s*\(\s*\{/g)) {
     const call = text.slice(match.index ?? 0, (match.index ?? 0) + 600);
     if (!/securityPolicy/.test(call)) {
-      push(diagnostics, rootDir, file, raw, match.index ?? 0, 'CRAFT_SECURITY_RENDER_POLICY_MISSING', 'renderCraft requires an explicit securityPolicy.', 'warning');
+      push(
+        diagnostics,
+        rootDir,
+        file,
+        raw,
+        match.index ?? 0,
+        'CRAFT_SECURITY_RENDER_POLICY_MISSING',
+        'renderCraft requires an explicit securityPolicy.',
+        'warning',
+      );
     }
   }
 }
@@ -279,7 +402,7 @@ function checkServerOptions(
   rootDir: string,
   file: string,
   text: string,
-  raw: string,
+  _raw: string,
 ): void {
   for (const match of text.matchAll(/\bcreateServer\s*\(\s*\{/g)) {
     const start = match.index ?? 0;
@@ -288,7 +411,15 @@ function checkServerOptions(
     // `createServer` de node:http ne prend pas de registre de fonctions.
     if (!/functions\s*:/.test(fragment)) continue;
     if (!/timeoutMs/.test(fragment) || !/maxBodyBytes/.test(fragment)) {
-      push(diagnostics, rootDir, file, text, start, 'CRAFT_SECURITY_SERVER_LIMITS_MISSING', 'Server functions require timeoutMs and maxBodyBytes limits.');
+      push(
+        diagnostics,
+        rootDir,
+        file,
+        text,
+        start,
+        'CRAFT_SECURITY_SERVER_LIMITS_MISSING',
+        'Server functions require timeoutMs and maxBodyBytes limits.',
+      );
     }
   }
 }
@@ -301,9 +432,19 @@ function checkExpiredExceptions(
   raw: string,
 ): void {
   const today = new Date().toISOString().slice(0, 10);
-  for (const match of text.matchAll(/expires\s*:\s*['"](\d{4}-\d{2}-\d{2})['"]/g)) {
+  for (const match of text.matchAll(
+    /expires\s*:\s*['"](\d{4}-\d{2}-\d{2})['"]/g,
+  )) {
     if (match[1] < today) {
-      push(diagnostics, rootDir, file, raw, match.index ?? 0, 'CRAFT_SECURITY_EXCEPTION_EXPIRED', `Security exception expired on ${match[1]}.`);
+      push(
+        diagnostics,
+        rootDir,
+        file,
+        raw,
+        match.index ?? 0,
+        'CRAFT_SECURITY_EXCEPTION_EXPIRED',
+        `Security exception expired on ${match[1]}.`,
+      );
     }
   }
 }

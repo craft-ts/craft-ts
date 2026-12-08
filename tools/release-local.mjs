@@ -760,7 +760,8 @@ async function main(args) {
   assertGitWorkspace(effectDemoRepo, 'main', 'Effect StackBlitz demo');
 
   refreshLockfile();
-  run('pnpm', ['install', '--frozen-lockfile']);
+  // Install exactly what the (refreshed) lockfile says, as CI does.
+  run('npm', ['ci', '--no-audit', '--no-fund']);
   const release = resolveRelease(argument);
   const releaseIsPrepared = releaseIsAlreadyPrepared(release.version);
   run('node', [

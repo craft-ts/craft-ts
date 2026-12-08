@@ -4,7 +4,7 @@
   "projectType": "application",
   "prefix": "craft",
   "sourceRoot": "apps/debug-session-dashboard/src",
-  "tags": ["scope:debug-session", "type:app"],
+  "tags": ["type:app", "publish:private", "scope:debug-session"],
   "targets": {
     "build-local-types": {
       "executor": "nx:run-commands",

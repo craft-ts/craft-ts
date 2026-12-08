@@ -4,7 +4,7 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/demo-stream/src",
-  "tags": ["scope:demo", "type:app"],
+  "tags": ["type:app", "publish:private", "scope:demo"],
   "targets": {
     "build-local-types": {
       "executor": "nx:run-commands",

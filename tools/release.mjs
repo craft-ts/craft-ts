@@ -210,6 +210,14 @@ export function releaseGroupProblems({ nxReleaseProjects, manifests }) {
   for (const { path, manifest } of manifests) {
     const name = manifest.name ?? '';
     const released = releasedManifests.has(path);
+    if (released) {
+      const missing = requiredPublishedFields.filter(
+        (field) => manifest[field] === undefined,
+      );
+      if (missing.length > 0) {
+        problems.push(`${path} is published without ${missing.join(', ')}.`);
+      }
+    }
     if (name.startsWith('@craft-ts/') && !manifest.private && !released) {
       problems.push(
         `${path} publishes ${name} but is not in releasePackages; add it or mark it private.`,
@@ -236,6 +244,20 @@ export function releaseGroupProblems({ nxReleaseProjects, manifests }) {
 
   return problems;
 }
+
+/**
+ * What npm shows on a package page, and what a bundler reads to tree-shake it.
+ * Several 0.12.0 manifests shipped without a licence or a repository link.
+ */
+export const requiredPublishedFields = [
+  'description',
+  'license',
+  'repository',
+  'homepage',
+  'bugs',
+  'engines',
+  'sideEffects',
+];
 
 /** The range a package of the group uses for another one, at `version`. */
 export function releaseDependencyRange(version) {

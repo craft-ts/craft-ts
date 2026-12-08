@@ -43,9 +43,7 @@ import {
   organizeProject,
   type OrganizerConfig,
 } from '../scripts/folder-layout.js';
-import {
-  applyFolderLayoutProposal,
-} from '../scripts/apply-folder-layout.js';
+import { applyFolderLayoutProposal } from '../scripts/apply-folder-layout.js';
 import {
   BEHAVIOR_MUTANT_E2E_CACHE,
   changedBehaviorObligations,
@@ -192,10 +190,7 @@ async function main(argv: string[]): Promise<number> {
         redirectTo: parsed.values['redirect-to'],
         confirm,
       };
-      if (
-        !options.component &&
-        !options.redirectTo
-      ) {
+      if (!options.component && !options.redirectTo) {
         const kind = (
           await readline.question(
             'Target: [e]xisting Craft component, [r]edirect? ',
@@ -255,8 +250,10 @@ async function runMutants(argv: string[]): Promise<number> {
     const argument = argv[index];
     if (argument === '--root') rootDir = argv[++index] ?? rootDir;
     else if (argument === '--config') config = argv[++index] ?? config;
-    else if (argument === '--catalog') catalogPath = argv[++index] ?? catalogPath;
-    else if (argument === '--sessions') sessionsDir = argv[++index] ?? sessionsDir;
+    else if (argument === '--catalog')
+      catalogPath = argv[++index] ?? catalogPath;
+    else if (argument === '--sessions')
+      sessionsDir = argv[++index] ?? sessionsDir;
     else if (argument === '--source') sourceRoots.push(argv[++index] ?? 'src');
     else if (argument === '--changed') changed = true;
     else if (argument === '--e2e') e2e = true;
@@ -272,7 +269,10 @@ async function runMutants(argv: string[]): Promise<number> {
   const catalog = parseBehaviorCatalogSource(
     readFileSync(resolve(rootDir, catalogPath), 'utf8'),
   );
-  if (!catalog) throw new Error(`craft mutants: ${catalogPath} is not a behaviour catalog.`);
+  if (!catalog)
+    throw new Error(
+      `craft mutants: ${catalogPath} is not a behaviour catalog.`,
+    );
   const traces = e2e
     ? await readE2eReferences(rootDir, sessionsDir)
     : readBehaviorProofIndex(rootDir);
@@ -291,13 +291,20 @@ async function runMutants(argv: string[]): Promise<number> {
       ...(e2e ? { testOf: e2eReferenceTestOf } : {}),
     }),
     // The e2e tests live outside `src`: a changed test must rerun its mutant.
-    sourceRoots: sourceRoots.length > 0 ? sourceRoots : e2e ? ['src', 'e2e'] : ['src'],
+    sourceRoots:
+      sourceRoots.length > 0 ? sourceRoots : e2e ? ['src', 'e2e'] : ['src'],
     runner: e2e
-      ? playwrightMutantRunner({ rootDir, config: config ?? 'playwright.config.ts', cwd: process.cwd() })
+      ? playwrightMutantRunner({
+          rootDir,
+          config: config ?? 'playwright.config.ts',
+          cwd: process.cwd(),
+        })
       : vitestMutantRunner({ rootDir, config: config ?? 'vitest.config.ts' }),
     ...(e2e ? { cacheFile: BEHAVIOR_MUTANT_E2E_CACHE } : {}),
   });
-  console.log(json ? JSON.stringify(run, null, 2) : formatBehaviorMutantRun(run));
+  console.log(
+    json ? JSON.stringify(run, null, 2) : formatBehaviorMutantRun(run),
+  );
   return run.baseline === 'red' ||
     run.results.some((result) => result.outcome === 'survived')
     ? 1
@@ -315,6 +322,7 @@ async function readE2eReferences(
 ): Promise<Record<string, BehaviorTraceLike>> {
   const require = createRequire(join(rootDir, 'package.json'));
   const history = (await import(
+    // eslint-disable-next-line @nx/enforce-module-boundaries -- Resolved from the app's own install at run time, never bundled into dev-tools.
     pathToFileURL(require.resolve('@craft-ts/playwright-sessions/history')).href
   )) as {
     readReferenceTraces(dir: string): Record<string, BehaviorTraceLike>;
@@ -407,7 +415,8 @@ function runOrganizeApply(argv: string[]): number {
         'Usage: craft organize apply --proposal <folder-layout-proposal.json> --project <tsconfig> [--root <directory>]',
       );
       return 0;
-    } else throw new Error(`craft organize apply: unknown argument ${argument}`);
+    } else
+      throw new Error(`craft organize apply: unknown argument ${argument}`);
   }
   if (!proposalPath)
     throw new Error('craft organize apply: --proposal is required.');
@@ -1109,9 +1118,7 @@ async function runCreate(argv: string[]): Promise<number> {
     if (parsed.flags.has('json')) {
       console.log(JSON.stringify(result, null, 2));
     } else {
-      console.log(
-        `Created CraftTS app at ${result.directory}`,
-      );
+      console.log(`Created CraftTS app at ${result.directory}`);
       console.log(
         `Frontend: ${result.frontendRuntime === 'effect' ? 'Effect v4 with CraftTS frontend adapter' : 'plain CraftTS (no Effect frontend adapter)'}`,
       );

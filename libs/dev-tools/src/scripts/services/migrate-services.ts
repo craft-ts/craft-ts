@@ -1,13 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import {
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-} from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import {
   CallExpression,
@@ -16,7 +10,6 @@ import {
   MethodDeclaration,
   Node,
   Project,
-  PropertyAssignment,
   QuoteKind,
   SourceFile,
   SyntaxKind,
@@ -163,7 +156,12 @@ export async function runServicesMigration(
   }
 
   rewriteConsumers(sourceFiles, descriptors, diagnostics, touched);
-  rewriteHttpOperationSubscribers(sourceFiles, descriptors, diagnostics, touched);
+  rewriteHttpOperationSubscribers(
+    sourceFiles,
+    descriptors,
+    diagnostics,
+    touched,
+  );
   annotateRemainingExplicitSubscribes(sourceFiles, diagnostics, touched);
   rewriteProviders(sourceFiles, descriptors, diagnostics, touched);
   const eslintConfig = migrateEslintConfig(project, dirname(tsConfigFilePath));
@@ -309,16 +307,12 @@ function collectInjectionSites(
       componentOwned: Boolean(owner && isComponentOwnedClass(owner)),
     });
   }
-  for (const parameter of file.getDescendantsOfKind(
-    SyntaxKind.Parameter,
-  )) {
+  for (const parameter of file.getDescendantsOfKind(SyntaxKind.Parameter)) {
     if (parameter.getTypeNode()?.getText() !== symbol) continue;
     const constructorDeclaration = parameter.getFirstAncestorByKind(
       SyntaxKind.Constructor,
     );
-    const owner = parameter.getFirstAncestorByKind(
-      SyntaxKind.ClassDeclaration,
-    );
+    const owner = parameter.getFirstAncestorByKind(SyntaxKind.ClassDeclaration);
     if (constructorDeclaration)
       sites.push({
         node: parameter,
@@ -442,12 +436,12 @@ function getUnsupportedExternalDependency(
         }
       }
       const hasUnmigratedUsage = injectedNames.some((name) =>
-          hasHttpClientUsageOutsideMigratedMethods(
-            descriptor.classDeclaration,
-            name,
-            operations,
-          ),
-        );
+        hasHttpClientUsageOutsideMigratedMethods(
+          descriptor.classDeclaration,
+          name,
+          operations,
+        ),
+      );
       if (!hasUnmigratedUsage) continue;
       return {
         code: 'HTTP_CLIENT_REWRITE_REQUIRED',
@@ -491,7 +485,9 @@ function migrateSimpleClass(
   migrateHttpResources(descriptor, diagnostics);
   const httpOperations = collectHttpOperations(descriptor);
   descriptor.httpOperations = httpOperations;
-  const propertyNames = new Set(value.getProperties().map((property) => property.getName()));
+  const propertyNames = new Set(
+    value.getProperties().map((property) => property.getName()),
+  );
   for (const parameter of value
     .getConstructors()
     .flatMap((ctor) => ctor.getParameters())) {
@@ -533,8 +529,7 @@ function migrateSimpleClass(
         !hasHttpClientUsageOutsideMigratedMethods(value, name, httpOperations)
       )
         continue;
-      if (token)
-        yields.push(makeYield(internalName, token, descriptor, all));
+      if (token) yields.push(makeYield(internalName, token, descriptor, all));
     } else {
       const shouldYield = isPrimitiveCreation(initializer);
       if (shouldYield) {
@@ -558,7 +553,9 @@ function migrateSimpleClass(
   for (const constructorStatement of value
     .getConstructors()
     .flatMap((ctor) => ctor.getStatements())) {
-    declarations.push(`${rewriteThis(constructorStatement.getText(), propertyNames)}`);
+    declarations.push(
+      `${rewriteThis(constructorStatement.getText(), propertyNames)}`,
+    );
   }
   for (const method of value.getMethods()) {
     const name = method.getName();
@@ -574,14 +571,20 @@ function migrateSimpleClass(
     }
     const asyncKeyword = method.isAsync() ? 'async ' : '';
     const star = method.isGenerator() ? '*' : '';
-    const typeParameters = method.getTypeParameters().map((parameter) => parameter.getText()).join(', ');
+    const typeParameters = method
+      .getTypeParameters()
+      .map((parameter) => parameter.getText())
+      .join(', ');
     const params = method
       .getParameters()
       .map((parameter) => parameter.getText())
       .join(', ');
-    const containsMigratedQuery = method.getDescendantsOfKind(SyntaxKind.CallExpression)
+    const containsMigratedQuery = method
+      .getDescendantsOfKind(SyntaxKind.CallExpression)
       .some((call) => call.getExpression().getText() === 'query');
-    const returnType = containsMigratedQuery ? undefined : method.getReturnTypeNode()?.getText();
+    const returnType = containsMigratedQuery
+      ? undefined
+      : method.getReturnTypeNode()?.getText();
     const body = method.getBodyText() ?? '';
     const imperativeWorkflowComment = getImperativeWorkflowComment(method);
     if (imperativeWorkflowComment) {
@@ -666,8 +669,7 @@ function getImperativeWorkflowComment(
       ['navigate', 'navigateByUrl'].includes(expression.getName())
     );
   });
-  if (stateWrites < 2 && !(stateWrites >= 1 && hasNavigation))
-    return undefined;
+  if (stateWrites < 2 && !(stateWrites >= 1 && hasNavigation)) return undefined;
 
   return '// CRAFT_REACTIVE_WORKFLOW_RECOMMENDED: workflow impératif détecté...';
 }
@@ -731,8 +733,9 @@ function migrateHttpResources(
         ? `...${optionsNode.getText()}`
         : '';
     const method =
-      /\bmethod\s*:\s*['"]([A-Za-z]+)['"]/.exec(paramsText)?.[1]?.toUpperCase() ??
-      'GET';
+      /\bmethod\s*:\s*['"]([A-Za-z]+)['"]/
+        .exec(paramsText)?.[1]
+        ?.toUpperCase() ?? 'GET';
     call.replaceWithText(`query({
   params: ${paramsText},
   ${options ? `${options},` : ''}
@@ -818,7 +821,9 @@ function looksLikeHttpClientReceiver(value: string): boolean {
   return /(^|\.|_)http(Client)?$/i.test(value);
 }
 
-function printHttpOperationGenerator(operation: HttpOperationDescriptor): string {
+function printHttpOperationGenerator(
+  operation: HttpOperationDescriptor,
+): string {
   const payload =
     operation.payloadText === undefined
       ? ''
@@ -865,11 +870,7 @@ function makeYield(
       `Migration guard failed: unsupported dependency ${token} in ${owner.symbol}.`,
     );
   }
-  ensureRelativeImport(
-    owner.sourceFile,
-    dependency,
-    dependency.name,
-  );
+  ensureRelativeImport(owner.sourceFile, dependency, dependency.name);
   return `const ${localName} = yield* ${dependency.name}();`;
 }
 
@@ -1016,10 +1017,9 @@ function collectInjectedCraftServices(
   descriptors: readonly ServiceDescriptor[],
 ): Map<string, ServiceDescriptor> {
   const byInjectHelper: Map<string, ServiceDescriptor> = new Map(
-    descriptors.filter((descriptor) => descriptor.strategy !== 'ignore').map((descriptor) => [
-      `inject${descriptor.name}`,
-      descriptor,
-    ] as const),
+    descriptors
+      .filter((descriptor) => descriptor.strategy !== 'ignore')
+      .map((descriptor) => [`inject${descriptor.name}`, descriptor] as const),
   );
   const result = new Map<string, ServiceDescriptor>();
   for (const property of classDeclaration.getProperties()) {
@@ -1147,11 +1147,7 @@ function rewriteProviders(
 function isProviderCapableScope(
   scope: ServiceMigrationScope,
 ): scope is 'toProvide' | 'manuallyProvidedAtRoot' | 'abstract' {
-  return [
-    'toProvide',
-    'manuallyProvidedAtRoot',
-    'abstract',
-  ].includes(scope);
+  return ['toProvide', 'manuallyProvidedAtRoot', 'abstract'].includes(scope);
 }
 
 function diagnoseCycles(

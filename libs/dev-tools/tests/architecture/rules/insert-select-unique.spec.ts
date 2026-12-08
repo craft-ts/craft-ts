@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertInsertSelectUnique } from '@craft-ts/dev-tools';
+import { assertInsertSelectUnique } from '../../../src/index';
 import { loadArchitectureFixture } from '../load-graph';
 
 describe('assertInsertSelectUnique', () => {

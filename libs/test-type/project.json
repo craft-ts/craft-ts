@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/test-type/src",
   "projectType": "library",
-  "tags": [],
+  "tags": ["type:lib", "publish:private", "kind:test-utility"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

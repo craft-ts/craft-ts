@@ -8,7 +8,7 @@
  * internal helpers are not obligations: proving them one by one is the
  * function-by-function testing this catalog exists to avoid.
  *
- * Three properties the rest of the plan depends on (`behavior-tests-plan.md`):
+ * Three properties the rest of the plan depends on (`docs/plans/root/behavior-tests-plan.md`):
  *
  * - **deterministic**: the catalog is read from the graph alone and sorted, so
  *   the same sources give the same file, byte for byte;
@@ -40,7 +40,10 @@ export * from './behavior-proofs.ts';
 export * from './behavior-proof-index.ts';
 export * from './behavior-mutants.ts';
 export * from './behavior-coverage.ts';
-import type { DependencyGraph, DependencyGraphNode } from './dependency-graph.js';
+import type {
+  DependencyGraph,
+  DependencyGraphNode,
+} from './dependency-graph.js';
 
 export const BEHAVIOR_KINDS = [
   'route',
@@ -120,9 +123,7 @@ export function buildBehaviorCatalog(
   options: BehaviorCatalogOptions,
 ): { catalog: BehaviorCatalog; problems: BehaviorCatalogProblem[] } {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const roots = options.sourceRoots.map((root) =>
-    resolve(graph.rootDir, root),
-  );
+  const roots = options.sourceRoots.map((root) => resolve(graph.rootDir, root));
   const owned = (filePath: string | undefined): boolean =>
     filePath !== undefined &&
     roots.some(
@@ -152,7 +153,8 @@ export function buildBehaviorCatalog(
     }
     if (node.kind === 'route-hook') {
       const hook = node.label.slice(node.label.lastIndexOf('.') + 1);
-      if (GUARD_HOOKS.has(hook)) add(`guard:${node.label}`, 'guard', file(node));
+      if (GUARD_HOOKS.has(hook))
+        add(`guard:${node.label}`, 'guard', file(node));
     }
     if (node.kind === 'primitive') {
       const primitive =
@@ -280,7 +282,9 @@ function callerName(
   if (!Array.isArray(callSites)) return undefined;
   const names = new Set(
     callSites.map((site) => {
-      const owner = nodesById.get(String((site as { ownerId?: unknown }).ownerId));
+      const owner = nodesById.get(
+        String((site as { ownerId?: unknown }).ownerId),
+      );
       return owner ? String(owner.details?.['name'] ?? owner.label) : undefined;
     }),
   );
@@ -559,10 +563,7 @@ function registerMapOf(
   call: ts.CallExpression,
 ): ts.ObjectLiteralExpression | undefined {
   const callee = call.expression;
-  if (
-    ts.isIdentifier(callee) &&
-    REGISTER_AS_SECOND_ARGUMENT.has(callee.text)
-  ) {
+  if (ts.isIdentifier(callee) && REGISTER_AS_SECOND_ARGUMENT.has(callee.text)) {
     const register = call.arguments[1];
     return register && ts.isObjectLiteralExpression(register)
       ? register
@@ -571,7 +572,9 @@ function registerMapOf(
   return undefined;
 }
 
-function propertyKey(property: ts.ObjectLiteralElementLike): string | undefined {
+function propertyKey(
+  property: ts.ObjectLiteralElementLike,
+): string | undefined {
   if (ts.isShorthandPropertyAssignment(property)) return property.name.text;
   if (!ts.isPropertyAssignment(property)) return undefined;
   const name = property.name;
@@ -786,7 +789,9 @@ export function behaviorObligationsReport(
     const label = `waiver ${waiver.rule} → ${waiver.target}`;
     if (!waiver.reason?.trim())
       violations.push(`${label}: the reason is empty.`);
-    else if (!mockViolations.some((violation) => violation.target === waiver.target))
+    else if (
+      !mockViolations.some((violation) => violation.target === waiver.target)
+    )
       violations.push(
         `${label} is stale: nothing mocks it any more. Remove it from architecture/behavior-waivers.ts.`,
       );

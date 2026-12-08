@@ -3,9 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/docs-herbier/src",
-  "tags": [
-    "scope:docs-ui"
-  ],
+  "tags": ["type:app", "publish:private", "scope:docs-ui"],
   "targets": {
     "serve": {
       "continuous": true,
@@ -45,9 +43,7 @@
     "preview": {
       "continuous": true,
       "executor": "nx:run-commands",
-      "dependsOn": [
-        "build"
-      ],
+      "dependsOn": ["build"],
       "options": {
         "command": "node apps/docs-herbier/preview.mjs"
       }
