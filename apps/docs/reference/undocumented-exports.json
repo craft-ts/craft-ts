@@ -1547,16 +1547,23 @@
     "yieldableInvocation"
   ],
   "@craft-ts/core/devtools": [
+    "CRAFT_DEVTOOLS_HOOK_KEY",
+    "CraftDevToolsHook",
+    "CraftDevToolsInspection",
     "CraftDevToolsOptions",
+    "CraftDevToolsPrimitive",
+    "CraftDevToolsPrimitiveKind",
     "CraftMcpBridgeMethod",
     "CraftPageAction",
     "CraftPageControl",
     "CraftPageMatch",
     "applyCraftPageActions",
     "collectCraftPageControls",
+    "craftDevToolsHook",
     "isCraftPageAction",
     "isSensitiveControl",
-    "provideCraftDevTools"
+    "provideCraftDevTools",
+    "provideCraftDevToolsHook"
   ],
   "@craft-ts/core/server": [
     "AnyCraftMiddleware",

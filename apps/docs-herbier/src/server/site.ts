@@ -400,6 +400,7 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'Program operators', link: '/guide/advanced/program-operators' },
       { text: 'Pattern matching', link: '/guide/advanced/pattern-matching' },
       { text: 'Observability', link: '/guide/advanced/observability' },
+      { text: 'Browser DevTools', link: '/guide/advanced/devtools-extension' },
       { text: 'AI agents', link: '/guide/ai/' },
       { text: 'Temporal runtime', link: '/guide/advanced/temporal-runtime' },
     ],

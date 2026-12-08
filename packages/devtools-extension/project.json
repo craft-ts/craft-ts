@@ -1,0 +1,55 @@
+{
+  "name": "devtools-extension",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "packages/devtools-extension/src",
+  "tags": ["type:app", "publish:private"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/packages/devtools-extension"],
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/public/**/*",
+        "{projectRoot}/*.html",
+        "{projectRoot}/vite.config.ts",
+        "{projectRoot}/scripts/build.mjs"
+      ],
+      "cache": true,
+      "options": {
+        "command": "node packages/devtools-extension/scripts/build.mjs"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/run-lib-vitest.mjs packages/devtools-extension/vitest.config.ts",
+        "forwardAllArgs": true
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "npx playwright test --config packages/devtools-extension/playwright.config.ts",
+        "forwardAllArgs": true
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -p packages/devtools-extension/tsconfig.json --noEmit --pretty false"
+      },
+      "inputs": [
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/libs/core/src/**/*.ts",
+        "{projectRoot}/tsconfig.json",
+        "{projectRoot}/**/*.ts"
+      ],
+      "cache": true
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    }
+  }
+}

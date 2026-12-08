@@ -8,15 +8,15 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 
 ## Entry points
 
-| Import                    | What it holds                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------- |
-| `@craft-ts/core`          | The application API: primitives, services, DI, routing, forms, the client of server functions |
-| `@craft-ts/core/server`   | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters              |
-| `@craft-ts/core/testing`  | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`         |
-| `@craft-ts/core/devtools` | `provideCraftDevTools`, the MCP bridge methods and the page actor — development builds only   |
-| `@craft-ts/core/internal` | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code       |
-| `@craft-ts/ai`            | The AI overlay, debug-session recording, replay and guided resume — never loaded by core      |
-| `@craft-ts/ai/style`      | The AI launcher's style tokens, importable from a `*.style.ts`                                |
+| Import                    | What it holds                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@craft-ts/core`          | The application API: primitives, services, DI, routing, forms, the client of server functions                          |
+| `@craft-ts/core/server`   | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters                                       |
+| `@craft-ts/core/testing`  | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`                                  |
+| `@craft-ts/core/devtools` | `provideCraftDevTools`, the MCP bridge methods, the page actor and the browser DevTools hook — development builds only |
+| `@craft-ts/core/internal` | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code                                |
+| `@craft-ts/ai`            | The AI overlay, debug-session recording, replay and guided resume — never loaded by core                               |
+| `@craft-ts/ai/style`      | The AI launcher's style tokens, importable from a `*.style.ts`                                                         |
 
 ## Primitives
 
@@ -284,17 +284,19 @@ parameter with a Standard Schema. The package imports core for types only.
 
 ## Tooling
 
-| Command / rule                                     | What it does                                           | Page                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `npx craft route add`                              | Scaffolds a typed route                                | [Automation](/guide/routing/automation)                                                                   |
-| `npx craft route split`                            | Splits a flat collection                               | [Scaling routes](/guide/routing/scaling)                                                                  |
-| `npx craft route verify`                           | Optional compiler-fixture suite for the type machinery | [Automation](/guide/routing/automation#compiler-fixture-suite-optional)                                   |
-| `provideCraftDevTools` (`@craft-ts/core/devtools`) | Connects the running app to the Craft dev tools        | [Live page MCP](/guide/ai/dev-page)                                                                       |
-| `@craft-ts/dev-tools/eslint-rules`                 | The ESLint rule set                                    | [ESLint rules](/guide/routing/eslint-rules) · [Accessibility](/guide/components/accessibility)            |
-| `npx craft-graph`                                  | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
-| `npx nx architecture <app>`                        | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
-| Live page MCP `page`                               | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
-| Template migrator                                  | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
+| Command / rule                                         | What it does                                           | Page                                                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `npx craft route add`                                  | Scaffolds a typed route                                | [Automation](/guide/routing/automation)                                                                   |
+| `npx craft route split`                                | Splits a flat collection                               | [Scaling routes](/guide/routing/scaling)                                                                  |
+| `npx craft route verify`                               | Optional compiler-fixture suite for the type machinery | [Automation](/guide/routing/automation#compiler-fixture-suite-optional)                                   |
+| `provideCraftDevTools` (`@craft-ts/core/devtools`)     | Connects the running app to the Craft dev tools        | [Live page MCP](/guide/ai/dev-page)                                                                       |
+| `provideCraftDevToolsHook` (`@craft-ts/core/devtools`) | Installs the hook the browser DevTools extension reads | [Browser DevTools](/guide/advanced/devtools-extension)                                                    |
+| `npx nx build devtools-extension`                      | Builds the CraftTS DevTools browser extension          | [Browser DevTools](/guide/advanced/devtools-extension)                                                    |
+| `@craft-ts/dev-tools/eslint-rules`                     | The ESLint rule set                                    | [ESLint rules](/guide/routing/eslint-rules) · [Accessibility](/guide/components/accessibility)            |
+| `npx craft-graph`                                      | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
+| `npx nx architecture <app>`                            | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
+| Live page MCP `page`                                   | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
+| Template migrator                                      | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
 
 ## AI tooling
 

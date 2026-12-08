@@ -9,6 +9,7 @@ import type { ConsoleServiceApi } from './browser-boundaries';
 import { ɵprovidePageBehaviorMutant } from './behavior-mutant';
 import { ɵanswerCraftBridgeRequest } from './dev-tools-bridge-methods';
 import { collectCraftPageControls } from './dev-tools-page-actor';
+import { provideCraftDevToolsHook } from './dev-tools-hook';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { ɵcraftRandomUUID } from './craft-random-runtime';
 import {
@@ -46,7 +47,10 @@ const { CraftLogServerUrl, provideCraftLogServerUrl } = craftService(
   abstract<string>(),
 );
 
-/** Install the standard development logs and browser MCP surface. */
+/**
+ * Install the standard development logs, the browser MCP surface and the page
+ * hook the CraftTS browser DevTools extension reads.
+ */
 export function provideCraftDevTools(
   options: CraftDevToolsOptions = {},
 ): readonly Provider[] {
@@ -56,6 +60,8 @@ export function provideCraftDevTools(
     ),
     provideCraftLogForwarding(),
     provideCraftMcpPageBridge(options.mcpBridgeUrl ?? DEFAULT_MCP_BRIDGE_URL),
+    // What the CraftTS browser DevTools extension reads; inert without it.
+    provideCraftDevToolsHook(),
     // Inert unless an end-to-end mutant run asked this page for one.
     ...ɵprovidePageBehaviorMutant(),
   ];

@@ -1,0 +1,291 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #6e7781;
+  --border: #d0d7de;
+  --hover: #f3f4f6;
+  --selected: #e8e0fb;
+  --accent: #6d28d9;
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --danger: #cf222e;
+  font:
+    12px/1.4 system-ui,
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202124;
+    --fg: #e8eaed;
+    --muted: #9aa0a6;
+    --border: #3c4043;
+    --hover: #2a2b2e;
+    --selected: #3b2a63;
+    --accent: #b392f0;
+    --ok: #57ab5a;
+    --warn: #c69026;
+    --danger: #f47067;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bar strong {
+  color: var(--accent);
+}
+
+.url {
+  flex: 1;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.status {
+  margin: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--warn);
+}
+
+.layout {
+  display: grid;
+  flex: 1;
+  grid-template:
+    'tree detail' 1fr
+    'timeline timeline' minmax(120px, 35%)
+    / minmax(260px, 45%) 1fr;
+  min-height: 0;
+}
+
+.tree-pane,
+.detail,
+.timeline-pane {
+  overflow: auto;
+  min-height: 0;
+}
+
+.tree-pane {
+  grid-area: tree;
+  border-right: 1px solid var(--border);
+}
+
+.detail {
+  grid-area: detail;
+  padding: 0 8px 8px;
+}
+
+.timeline-pane {
+  grid-area: timeline;
+  border-top: 1px solid var(--border);
+}
+
+h2,
+h3 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+
+h3 {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.timeline-pane h2 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--bg);
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree ul {
+  padding-left: 14px;
+}
+
+.row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 1px 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.row:hover,
+.event.selectable:hover {
+  background: var(--hover);
+}
+
+.row.selected {
+  background: var(--selected);
+}
+
+.toggle,
+.toggle-space {
+  width: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.badge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.kind-state,
+.kind-computed {
+  color: var(--accent);
+}
+
+.kind-query,
+.kind-mutation,
+.kind-asyncProcess {
+  color: var(--ok);
+}
+
+.pill {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.status-loading,
+.status-reloading {
+  color: var(--warn);
+}
+
+.status-resolved,
+.status-local {
+  color: var(--ok);
+}
+
+.status-error,
+.error {
+  color: var(--danger);
+}
+
+.preview {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  text-overflow: ellipsis;
+}
+
+.value {
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font:
+    11px/1.4 ui-monospace,
+    monospace;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 8px;
+  margin: 4px 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+}
+
+.owners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.owners li + li::before {
+  content: '›';
+  margin-right: 4px;
+  color: var(--muted);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.event {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.event.selectable {
+  cursor: pointer;
+}
+
+.event time {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+}
+
+.type-registered .event-type {
+  color: var(--ok);
+}
+
+.type-released .event-type {
+  color: var(--muted);
+}
+
+.hint {
+  color: var(--muted);
+}
