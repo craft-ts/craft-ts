@@ -15,6 +15,7 @@ import {
 import {
   captureStreamContext,
   createCraftStream,
+  isCraftStream,
   observerToSink,
   STREAM_RUN,
   type AnyCraftStream,
@@ -116,13 +117,21 @@ export function toStream<Ref extends YieldableReactiveValue<unknown, string>>(
 }
 
 /**
- * Lifts a `source$` (or its `asReadonly()` view) into a stream. The source's
- * service-dependency metadata travels in the stream's type, so consuming it
- * from a service keeps that dependency tracked.
+ * Lifts a callback-style source into a stream. A `source$` (or its
+ * `asReadonly()` view) already *is* a craft stream — pipe it directly
+ * (`reset$.pipe(...)`), give it to any operator, `on$` or a resource `method`;
+ * `fromSource(source$)` returns it unchanged. The source's service-dependency
+ * metadata travels in the stream's type either way.
  */
 export function fromSource<Ref extends SourceRef>(
   source: Ref,
 ): CraftStream<SourceValueOf<Ref>, PrimitiveYielded<Ref>> {
+  if (isCraftStream(source)) {
+    return source as unknown as CraftStream<
+      SourceValueOf<Ref>,
+      PrimitiveYielded<Ref>
+    >;
+  }
   return createCraftStream((_context, sink) => {
     const subscription = source.subscribe((value: unknown) =>
       sink.next(value as SourceValueOf<Ref>),

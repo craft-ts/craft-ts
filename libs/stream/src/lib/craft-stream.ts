@@ -6,93 +6,76 @@ import {
   type CraftTemporalRuntime,
   type ExtractCraftGenExceptions,
   type StreamObserver,
-  type Subscribable,
   type Unsubscribable,
 } from '@craft-ts/core';
 import {
-  ɵrunCraftCleanups,
   ɵinject as inject,
   ɵinjectCraftTemporalRuntime,
+  ɵisCraftStream as isCraftStream,
+  ɵpipeCraftStream,
+  ɵrunCraftCleanups,
+  ɵSTREAM_RUN as STREAM_RUN,
+  ɵTeardown as Teardown,
+  type ɵAnyCraftStream,
+  type ɵCraftStream,
+  type ɵStreamContext,
+  type ɵStreamOperator,
+  type ɵStreamRun,
+  type ɵStreamSink,
 } from '@craft-ts/core/internal';
-import type { CraftStreamPipe } from './craft-stream-pipe.generated';
-import { traceStreamRoot, type StreamTraceEvent } from './stream-trace';
+import { traceStreamRoot } from './stream-trace';
 
 // ---------------------------------------------------------------------------
 // The CraftStream carrier.
 //
-// `CraftStream<A, Y>` is a COLD push stream of `A`. `Y` is the same `Yielded`
+// `CraftStream<A, Y>` is a push stream of `A`. `Y` is the same `Yielded`
 // union a `craftGen` program carries: service-dependency requests the stream's
 // handlers `yield*`, and `CraftGenExceptionMarker<E>` markers advertising the
 // typed exceptions it may terminate with. Operators only ever grow or rewrite
 // `Y`, so everything a pipeline needs — and everything that may go wrong — is
 // readable off its type at the terminal.
 //
+// The carrier contract (`CraftStream`, `StreamSink`, `StreamRun`,
+// `StreamContext`, `STREAM_RUN`, `Teardown`) lives in `@craft-ts/core`, which
+// implements it on `source$` too: a `source$` is a hot `CraftStream`, so every
+// operator below accepts it as is. This package re-exports the contract under
+// its historical names and owns everything built on it — cold sources,
+// operators, terminals, traces.
+//
 // At runtime the exception channel is a dedicated terminal notification
 // (`exception`), distinct from `error` (defects: unexpected throws, which are
 // never catchable by `catchTag`).
 // ---------------------------------------------------------------------------
 
-declare const STREAM_TYPES: unique symbol;
-
-/** Runtime brand + entry point of every craft stream. */
-export const STREAM_RUN = Symbol('craft-stream-run');
+// Runtime brand + entry point of every craft stream (`source$` included);
+// `isCraftStream` recognises both; `Teardown` is the one-shot cleanup bag that
+// makes synchronous sources safe (a `take(1)` can finish inside `subscribe`).
+export { isCraftStream, STREAM_RUN, Teardown };
 
 /** The execution context a stream runs in; captured at subscription. */
-export type StreamContext = {
-  /** Resolves service dependencies yielded by handlers. */
-  readonly injector: CraftInjector | undefined;
-  /** Ends the stream's work when its owner is destroyed. */
-  readonly destroyRef: DestroyRef | undefined;
-  /** Clock for the temporal operators (virtual in tests). */
-  readonly temporal: CraftTemporalRuntime;
-  /** Label shown in stream traces. */
-  readonly name?: string;
-  /** Set by a traced root subscription: receives the events of `traceStage` markers. */
-  readonly trace?: (event: StreamTraceEvent) => void;
-};
+export type StreamContext = ɵStreamContext;
 
 /** Receiving end of a running stream. Terminal notifications are exclusive. */
-export interface StreamSink<A> {
-  /**
-   * `true` once this sink — or anything downstream of it — has terminated or
-   * unsubscribed. A synchronous source polls it to stop producing early.
-   */
-  readonly closed: boolean;
-  next(value: A): void;
-  /** Typed, terminal: an `{ _tag }` exception advertised in the stream's `Y`. */
-  exception(exception: unknown): void;
-  /** Untyped, terminal: a defect. */
-  error(error: unknown): void;
-  complete(): void;
-}
+export type StreamSink<A> = ɵStreamSink<A>;
 
-export type StreamRun<A> = (
-  context: StreamContext,
-  sink: StreamSink<A>,
-) => Unsubscribable;
+export type StreamRun<A> = ɵStreamRun<A>;
 
-export interface CraftStream<out A, out Y = never> extends Subscribable<A> {
-  /** Runtime marker for use as a resource method stream. */
-  readonly __craftResourceMethodStream: true;
-  /** Phantom carrier for the value and yielded types — never present at runtime. */
-  readonly [STREAM_TYPES]?: { readonly a: A; readonly y: Y };
-  /** Structural carrier consumed by core's resource method-stream overloads. */
-  readonly __craftResourceMethodStreamTypes?: {
-    readonly params: A;
-    readonly yielded: Y;
-  };
-  readonly [STREAM_RUN]: StreamRun<A>;
-  readonly pipe: CraftStreamPipe<A, Y>;
-  subscribe(observer: Partial<StreamObserver<A>>): Unsubscribable;
-}
+/**
+ * A push stream of `A` whose `Y` carries its service dependencies and typed
+ * exceptions. Cold when built by this package; a `source$` is a hot one.
+ */
+export type CraftStream<A, Y = never> = ɵCraftStream<A, Y>;
 
 /** A stream-to-stream function: what `.pipe(...)` composes. */
-export type StreamOperator<AIn, YIn, AOut, YOut> = (
-  stream: CraftStream<AIn, YIn>,
-) => CraftStream<AOut, YOut>;
+export type StreamOperator<AIn, YIn, AOut, YOut> = ɵStreamOperator<
+  AIn,
+  YIn,
+  AOut,
+  YOut
+>;
 
 /** Any craft stream, whatever its value and yielded types. */
-export type AnyCraftStream = CraftStream<any, any>;
+export type AnyCraftStream = ɵAnyCraftStream;
 
 /** The value type of a stream. */
 export type StreamValue<S> = S extends CraftStream<infer A, any> ? A : never;
@@ -105,48 +88,6 @@ export type StreamExceptions<Y> = Extract<
   ExtractCraftGenExceptions<Y>,
   AnyCraftException
 >;
-
-export function isCraftStream(value: unknown): value is AnyCraftStream {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { [STREAM_RUN]?: unknown })[STREAM_RUN] === 'function'
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Teardown: a one-shot bag of cleanups. Adding to an already-closed bag runs
-// the cleanup at once, which is what makes synchronous sources safe — a
-// `take(1)` can finish while `subscribe` has not returned yet.
-// ---------------------------------------------------------------------------
-
-export class Teardown implements Unsubscribable {
-  private cleanups: Array<() => void> = [];
-  private done = false;
-
-  get closed(): boolean {
-    return this.done;
-  }
-
-  add(cleanup: (() => void) | Unsubscribable | void | undefined): void {
-    if (!cleanup) return;
-    const run =
-      typeof cleanup === 'function' ? cleanup : () => cleanup.unsubscribe();
-    if (this.done) {
-      run();
-    } else {
-      this.cleanups.push(run);
-    }
-  }
-
-  unsubscribe(): void {
-    if (this.done) return;
-    this.done = true;
-    const cleanups = this.cleanups;
-    this.cleanups = [];
-    ɵrunCraftCleanups(cleanups.reverse());
-  }
-}
 
 /**
  * Builds a stream from a setup function. The sink it hands over is guarded —
@@ -216,10 +157,7 @@ function attachStreamApi<A, Y>(run: StreamRun<A>): CraftStream<A, Y> {
       );
     },
     pipe: ((...operators: Array<(stream: AnyCraftStream) => AnyCraftStream>) =>
-      operators.reduce<AnyCraftStream>(
-        (current, operator) => operator(current),
-        stream,
-      )) as CraftStreamPipe<A, Y>,
+      ɵpipeCraftStream(stream, operators)) as CraftStream<A, Y>['pipe'],
   };
   return stream;
 }

@@ -1,7 +1,6 @@
 import {
   assertInCraftContext,
   DestroyRef,
-  EventEmitter,
   inject,
   CraftInjector,
   Signal,
@@ -18,6 +17,7 @@ import type {
 import {
   createNamedPrimitiveGen,
   type NamedCraftPrimitiveGen,
+  type ServiceTrackedDepsRequest,
 } from './craft-primitive-gen';
 import { yieldableInvocation } from './yieldable';
 import { SourceBranded } from './util/util';
@@ -28,6 +28,18 @@ import {
   ɵstableReplaySelector,
   ɵwasReplayDomEventCaptured,
 } from './replay-dom-selector';
+import {
+  pipeCraftStream,
+  STREAM_RUN,
+  type AnyCraftStream,
+  type CraftStream,
+  type StreamRun,
+} from './stream-kernel/craft-stream-carrier';
+import { HotSubject } from './stream-kernel/hot-subject';
+import type {
+  StreamObserver,
+  Unsubscribable,
+} from './stream-kernel/subscribable';
 
 export type SourceDependency<Name extends string> = {
   [K in Name]: ServiceDependencies<'function', {}>;
@@ -38,22 +50,45 @@ type SourceDependencyCarrier<Name extends string> = {
 };
 
 export type SourceSubscribe<T> = {
-  subscribe: (
-    callback: (value: T) => void,
-  ) => ReturnType<EventEmitter<T>['subscribe']>;
+  subscribe: SourceSubscribeFn<T>;
 };
+
+/**
+ * `subscribe` of a source: a plain callback (`(value) => void`) or a stream
+ * observer (`{ next, complete }`). Both share the replay buffer, and both are
+ * released when the source's owner is destroyed (`complete` is then sent).
+ */
+export type SourceSubscribeFn<T> = {
+  (callback: (value: T) => void): Unsubscribable;
+  (observer: Partial<StreamObserver<T>>): Unsubscribable;
+};
+
+/**
+ * What a source contributes to the `Yielded` union of a stream pipeline or of
+ * a resource trigger built on it: its dependency on the service declaring it
+ * (the same map `on$(source, ...)` folds into its host).
+ */
+export type SourceStreamYielded<Name extends string> =
+  ServiceTrackedDepsRequest<SourceDependency<Name>>;
+
+/**
+ * The stream face of a source: a `source$` *is* a hot `CraftStream`, so every
+ * `@craft-ts/stream` operator, `on$`, and the `method` of a query, mutation or
+ * asyncProcess consume it directly — no adapter.
+ */
+type SourceStream<T, Name extends string> = {
+  subscribe: SourceSubscribeFn<T>;
+} & CraftStream<T, SourceStreamYielded<Name>>;
 
 export type SourceInstance<
   T,
   Name extends string = string,
-> = SourceDependencyCarrier<Name> & {
-  emit: (value: T) => void;
-  subscribe: (
-    callback: (value: T) => void,
-  ) => ReturnType<EventEmitter<T>['subscribe']>;
-  asReadonly: () => ReadonlySource$<T, Name>;
-  value: Signal<T | undefined>;
-};
+> = SourceDependencyCarrier<Name> &
+  SourceStream<T, Name> & {
+    emit: (value: T) => void;
+    asReadonly: () => ReadonlySource$<T, Name>;
+    value: Signal<T | undefined>;
+  };
 
 /**
  * Memory of a source, for late subscribers.
@@ -80,12 +115,10 @@ export type Source$<T, Name extends string = string> = SourceInstance<T, Name> &
 export type ReadonlySource$<
   T,
   Name extends string = string,
-> = SourceDependencyCarrier<Name> & {
-  subscribe: (
-    callback: (value: T) => void,
-  ) => ReturnType<EventEmitter<T>['subscribe']>;
-  value: Signal<T | undefined>;
-};
+> = SourceDependencyCarrier<Name> &
+  SourceStream<T, Name> & {
+    value: Signal<T | undefined>;
+  };
 
 /**
  * Creates an event emitter with automatic cleanup and signal-based value tracking.
@@ -105,10 +138,15 @@ export type ReadonlySource$<
  * @returns {Source$<T>} A source object that is also a named primitive
  * generator. Use it directly with `emit()`/`subscribe()`, or consume it with
  * `yield*` to obtain `{ [name]: source }` and propagate its dependency metadata.
- * - `emit(value: T)` - Emits a value to all subscribers and updates the internal signal
- * - `subscribe(callback: (value: T) => void)` - Subscribes to emissions with automatic cleanup
+ * - `emit(value: T)` - Updates `value()`, then notifies every subscriber synchronously
+ *   (ignored once the owner is destroyed)
+ * - `subscribe(callback | observer)` - Subscribes to emissions; the source's owner
+ *   destruction completes every subscriber
  * - `value: Signal<T | undefined>` - A read-only signal containing the last emitted value
- * - `asReadonly()` - Returns a read-only version (only `subscribe` and `value`)
+ * - `asReadonly()` - Returns a read-only version (no `emit`)
+ * - `pipe(...operators)` - A source is a hot `CraftStream`: `@craft-ts/stream`
+ *   operators, `on$` and the `method` of a query/mutation/asyncProcess take it
+ *   as is
  *
  * @example
  * Yieldable source service
@@ -189,7 +227,6 @@ export function source$<T, Name extends string = string>(
   const injector = inject(CraftInjector);
   const sourceInjector = ɵcreateHostTaggedInjector(injector, `source:${name}`);
 
-  const sourceRef$ = new EventEmitter<T>();
   const destroyRef = inject(DestroyRef);
   const replayAddress = sourceInjector.get(ɵHOST_TAG_LIST, []).join(' / ');
 
@@ -198,9 +235,17 @@ export function source$<T, Name extends string = string>(
     Math.floor(options.replay ?? 0),
     hasInitial ? 1 : 0,
   );
-  const history: T[] = hasInitial ? [options.initial as T] : [];
+  // The hot kernel shared with `subject`/`replaySubject`: synchronous
+  // delivery in subscription order, snapshot of the subscribers at each
+  // emission, every subscriber notified even when one throws.
+  const hub = new HotSubject<T>(replayCapacity);
+  if (hasInitial) hub.record(options.initial as T);
   const sourceAsSignal = signal<T | undefined>(options.initial);
   const sendContextSession = ɵinjectDebugSessionRecorder();
+  // The source lives as long as its owner: destroying it completes every
+  // subscriber (stream pipelines built on it complete too) and later
+  // emissions are ignored.
+  destroyRef.onDestroy(() => hub.complete());
 
   const registry = ɵinjectAppSnapshotRegistry();
   if (registry) {
@@ -223,12 +268,24 @@ export function source$<T, Name extends string = string>(
     );
   }
 
-  const subscribeWithReplay = (callback: (value: T) => void) => {
-    for (const value of history.slice()) callback(value);
-    return sourceRef$.subscribe(callback);
-  };
+  const subscribe = ((
+    target: ((value: T) => void) | Partial<StreamObserver<T>>,
+  ): Unsubscribable =>
+    hub.subscribe(
+      typeof target === 'function' ? { next: target } : target,
+    )) as SourceSubscribeFn<T>;
+
+  const run: StreamRun<T> = (_context, sink) =>
+    hub.subscribe({
+      // A synchronous consumer (`take(1)`) may close during the replay.
+      next: (value) => {
+        if (!sink.closed) sink.next(value);
+      },
+      complete: () => sink.complete(),
+    });
 
   const emit = (value: T) => {
+    if (hub.closed) return yieldableInvocation<never, void>(undefined);
     if (sendContextSession) {
       if (value instanceof Event && ɵwasReplayDomEventCaptured(value)) {
         // The Craft DOM hook already recorded this exact native event.
@@ -252,25 +309,26 @@ export function source$<T, Name extends string = string>(
         });
       }
     }
-    if (replayCapacity > 0) {
-      history.push(value);
-      if (history.length > replayCapacity) history.shift();
-    }
-    sourceRef$.emit(value);
+    // `value()` already holds the emitted value when subscribers run.
     sourceAsSignal.set(value);
+    hub.next(value);
     return yieldableInvocation<never, void>(undefined);
   };
 
-  const source = {
+  const readonlySource = {
     ...SourceBranded,
-    emit,
-    subscribe: subscribeWithReplay,
+    __craftResourceMethodStream: true as const,
+    [STREAM_RUN]: run,
+    subscribe,
     value: sourceAsSignal.asReadonly(),
-    asReadonly: () => ({
-      ...SourceBranded,
-      subscribe: subscribeWithReplay,
-      value: sourceAsSignal.asReadonly(),
-    }),
+    pipe: (...operators: Array<(stream: AnyCraftStream) => AnyCraftStream>) =>
+      pipeCraftStream(readonlySource as unknown as AnyCraftStream, operators),
+  };
+
+  const source = {
+    ...readonlySource,
+    emit,
+    asReadonly: () => readonlySource,
   } as unknown as SourceInstance<T, Name>;
 
   ɵregisterCraftReplayMethod(sourceInjector, (_receiver, args) =>

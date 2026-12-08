@@ -27,7 +27,7 @@ export {
   type StreamTraceObserver,
   type StreamTraceRoot,
 } from './lib/stream-trace';
-export type { CraftStreamPipe } from './lib/craft-stream-pipe.generated';
+export type { ɵCraftStreamPipe as CraftStreamPipe } from '@craft-ts/core/internal';
 export {
   fromEvent,
   interval,

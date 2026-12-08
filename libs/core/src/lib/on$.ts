@@ -1,11 +1,12 @@
 import {
+  CraftErrorHandler,
   DestroyRef,
   EventEmitter,
   inject,
   CraftInjector,
   runInCraftContext,
 } from './host/craft-compat';
-import { isGenerator, isGeneratorFunction } from './craft-generator-runtime';
+import { isGenerator } from './craft-generator-runtime';
 import { craftUse } from './craft-use';
 import type {
   CompleteServiceDependencyMapFromYielded,
@@ -39,6 +40,7 @@ type CraftStreamSource<SourceType, Yielded> = {
   readonly __craftResourceMethodStreamTypes?: { readonly yielded: Yielded };
   subscribe(observer: {
     next(value: SourceType): void;
+    exception?(exception: unknown): void;
     error(error: unknown): void;
   }): { unsubscribe(): void };
 };
@@ -189,21 +191,17 @@ export function on$<State, SourceType>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   if (ɵactiveMachineScope()) {
-    if (
-      typeof source === 'object' &&
-      source !== null &&
-      '__craftResourceMethodStream' in source
-    ) {
+    if (isCraftStreamLike(source)) {
       const stream = source as CraftStreamSource<SourceType, unknown>;
+      const injector = inject(CraftInjector);
+      const report = (failure: unknown) =>
+        runInCraftContext(injector, () =>
+          injector.get(CraftErrorHandler).handleError(failure),
+        );
       return ɵregisterMachineSource(
         {
           subscribe: (next) =>
-            stream.subscribe({
-              next,
-              error: (error) => {
-                throw error;
-              },
-            }),
+            stream.subscribe({ next, exception: report, error: report }),
         },
         callback as (value: never) => unknown,
       );
@@ -220,51 +218,58 @@ export function on$<State, SourceType>(
       : source
   ) as SourceSubscription<SourceType>;
 
-  if ('__craftResourceMethodStream' in resolvedSource) {
-    const stream = resolvedSource as unknown as CraftStreamSource<
-      SourceType,
-      unknown
-    >;
-    if (isGeneratorFunction(callback)) {
-      return (function* () {
-        subscribeToStream(stream, callback);
-      })();
-    }
-    subscribeToStream(stream, callback);
-    // Plain callbacks may also return an invocation, which selects the
-    // generator overload. This registration has already subscribed.
-    return Object.assign(yieldableInvocation(undefined), SourceBranded);
-  }
-
-  const destroyRef = inject(DestroyRef);
-  const sub = resolvedSource.subscribe((value) => {
-    callback(value);
-  });
-  destroyRef.onDestroy(() => sub.unsubscribe());
-
+  subscribeListener(resolvedSource, callback);
   // Already subscribed: `yield*` only hands the listener to its host, which
-  // never exposes it.
+  // never exposes it. Plain callbacks may also return an invocation, which
+  // selects the generator overload — same registration.
   return Object.assign(yieldableInvocation(undefined), SourceBranded);
 }
 
-function subscribeToStream<SourceType>(
-  stream: CraftStreamSource<SourceType, unknown>,
+/**
+ * One runtime for every `on$` listener — a `source$`, a `@craft-ts/stream`
+ * stream, a "source service" or any external subscribable:
+ * - it subscribes at once and unsubscribes when its host is destroyed;
+ * - the callback runs synchronously, at each emission, inside the host's
+ *   craft context (so it can `inject`), and a generator it returns is driven
+ *   (`yield*` services, `set(...)`, nested programs);
+ * - a stream ending with a defect or a typed exception reports it to the
+ *   host's `CraftErrorHandler` (as a query/mutation method stream does): the
+ *   producer, possibly a timer, never receives it back;
+ * - a callback that throws propagates to the emitter (`emit(...)` rethrows
+ *   after every other subscriber has been notified).
+ */
+function subscribeListener<SourceType>(
+  source: SourceSubscription<SourceType>,
   callback: (value: SourceType) => unknown,
 ): void {
   const injector = inject(CraftInjector);
   const destroyRef = inject(DestroyRef);
-  const subscription = stream.subscribe({
-    next(value) {
-      runInCraftContext(injector, () => {
-        const result = callback(value);
-        if (isGenerator(result)) craftUse(result);
-      });
-    },
-    error(error) {
-      throw error;
-    },
-  });
+  const deliver = (value: SourceType) =>
+    runInCraftContext(injector, () => {
+      const result = callback(value);
+      if (isGenerator(result)) craftUse(result);
+    });
+  const report = (failure: unknown) =>
+    runInCraftContext(injector, () =>
+      injector.get(CraftErrorHandler).handleError(failure),
+    );
+  const subscription = isCraftStreamLike(source)
+    ? (source as unknown as CraftStreamSource<SourceType, unknown>).subscribe({
+        next: deliver,
+        exception: report,
+        error: report,
+      })
+    : source.subscribe(deliver);
   destroyRef.onDestroy(() => subscription.unsubscribe());
+}
+
+/** A craft stream or a `source$`: subscribed with an observer. */
+function isCraftStreamLike(value: unknown): boolean {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    '__craftResourceMethodStream' in value
+  );
 }
 
 function isSubscribable(value: unknown): boolean {

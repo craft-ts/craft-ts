@@ -1261,8 +1261,12 @@ function createAsyncProcessRef<
   const hasParamsFn =
     'params' in AsyncProcessConfig &&
     typeof AsyncProcessConfig.params === 'function';
+  // A reactive source read as a signal (`signalSource`, `computedSource`…).
+  // A `source$` is a stream: it goes through `methodStream` below.
   const isConnectedToSource =
-    !hasParamsFn && isSource(AsyncProcessConfig.method);
+    !hasParamsFn &&
+    isSource(AsyncProcessConfig.method) &&
+    typeof AsyncProcessConfig.method === 'function';
   const hasMethodFn =
     !hasParamsFn &&
     typeof AsyncProcessConfig.method === 'function' &&

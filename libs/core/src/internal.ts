@@ -8,6 +8,22 @@ export {
   destroyCraftOwner as ɵdestroyCraftOwner,
   createCraftCleanup as ɵcreateCraftCleanup,
 } from './lib/lifecycle';
+export {
+  STREAM_RUN as ɵSTREAM_RUN,
+  Teardown as ɵTeardown,
+  isCraftStream as ɵisCraftStream,
+  pipeCraftStream as ɵpipeCraftStream,
+} from './lib/stream-kernel/craft-stream-carrier';
+export type {
+  AnyCraftStream as ɵAnyCraftStream,
+  CraftStream as ɵCraftStream,
+  StreamContext as ɵStreamContext,
+  StreamOperator as ɵStreamOperator,
+  StreamRun as ɵStreamRun,
+  StreamSink as ɵStreamSink,
+  StreamTraceEvent as ɵStreamTraceEvent,
+} from './lib/stream-kernel/craft-stream-carrier';
+export type { CraftStreamPipe as ɵCraftStreamPipe } from './lib/stream-kernel/craft-stream-pipe.generated';
 export { ɵinjectCraftSecurityPolicy } from './lib/craft-security';
 export { ɵcreateCraftProgram } from './lib/craft-gen';
 export { ɵretrySchedule } from './lib/craft-program-operators';

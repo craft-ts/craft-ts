@@ -18,7 +18,6 @@ import {
   craftExpose,
 } from '@craft-ts/core';
 import {
-  fromSource,
   interval,
   map,
   never,
@@ -45,14 +44,14 @@ const { CounterView, provideCounterView } = craftService(
 
     const resetCompletion = yield* streamSignal(
       'resetCompletion',
-      fromSource(resetRequested$).pipe(
+      resetRequested$.pipe(
         switchMap(() => timer(1000)),
         map(() => ({})),
       ),
     );
     const autoTicks = yield* streamSignal(
       'autoTicks',
-      fromSource(autoCountToggled$).pipe(
+      autoCountToggled$.pipe(
         switchMap(function* () {
           return (yield* isAutoCounting()) ? interval(1000) : never();
         }),

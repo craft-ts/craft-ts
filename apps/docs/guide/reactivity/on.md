@@ -88,6 +88,21 @@ myState.increment(); // ✅ Available as a yieldable method (`yield*` / pass the
 // the on$ listener adds no member to myState
 ```
 
+## Sources and streams
+
+`on$` accepts a `source$`, a source service, any subscribable and any
+`@craft-ts/stream` stream — a piped source included:
+
+```typescript
+yield* on$(query$.pipe(debounce(300)), (text) => set(text));
+```
+
+Every listener runs the same way: subscribed at once, callback run inside the
+host's craft context (a returned generator is driven), released with the host.
+A stream ending with a defect or a typed exception is reported to the
+`CraftErrorHandler`; a callback that throws propagates to the emitter. See
+[source$ and @craft-ts/stream](/guide/reactivity/streams#source-and-craft-ts-stream).
+
 ## Automatic Cleanup
 
 `on$` automatically unsubscribes from the source when the injection context is
@@ -244,8 +259,6 @@ filters.resetFilters();
 console.log(filters.search()); // ''
 console.log(filters.category()); // 'all'
 ```
-
-
 
 ### Conditional state updates
 

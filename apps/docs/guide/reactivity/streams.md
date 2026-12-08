@@ -57,7 +57,7 @@ empty(); // completes immediately
 fail(craftException({ _tag: 'NotFound' }, { id: 1 })); // typed exception
 
 fromSubscribable(subject); // a core subject, an RxJS Observable, ...
-fromSource(reset$); // a source$ — its service dependency stays tracked
+reset$.pipe(map(() => 0)); // a source$ is already a stream (see below)
 
 concat(a$, b$); // one after the other
 defer(() => of(Date.now())); // built afresh for each subscriber
@@ -78,6 +78,66 @@ fromEvent(button, 'click'); // DOM events; the listener is removed on unsubscrib
 
 A core `subject<T, E>()` declares its failure set `E`; `fromSubscribable` turns
 it into the stream's exception type.
+
+## `source$` and `@craft-ts/stream`
+
+A `source$` **is** a hot `CraftStream`: both implement the same carrier,
+defined in `@craft-ts/core`. No adapter is needed in either direction.
+
+```typescript
+const query$ = yield* source$<string>('query$');
+
+// A source pipes like any stream; its service dependency travels in `Y`.
+const results = yield* streamSignal(
+  'results',
+  query$.pipe(
+    debounce(300),
+    filter((text) => text.length > 1),
+    switchMap((text) => searchApi(text)),
+  ),
+);
+
+combineLatest([query$, of(1)]); // operators and combinators take it as is
+query('search', { method: query$, loader }); // a resource trigger too
+
+// And any stream goes wherever a source is accepted:
+yield* on$(query$.pipe(filter(Boolean)), (text) => set(text));
+```
+
+`fromSource(source$)` still exists and returns the source unchanged.
+
+|               | `source$`                                           | `@craft-ts/stream`                                           |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------ |
+| Temperature   | hot, multicast: every subscriber shares each `emit` | cold: one run per subscription (hot with `share`, `subject`) |
+| Identity      | named: devtools, snapshot, session replay           | anonymous (traces name the root)                             |
+| Current value | `value()` signal, `replay`, `initial`               | none — use `streamSignal`                                    |
+| Failure       | none: a source never ends with an exception         | `exception` (typed) and `error` (defect) channels            |
+| End           | completes when its owner is destroyed               | `complete`, or unsubscribed with its owner                   |
+
+**When to use which.** Declare an _event_ — a click, a reset, a reload — with
+`source$`, react to it with `on$`. Reach for the stream operators when the
+reaction needs _time or composition_ (debounce, switch to the latest request,
+combine several sources), then hand the pipeline to `on$`, `streamSignal` or a
+resource `method`.
+
+### Shared semantics
+
+Every hot craft source — `source$`, `subject`, `replaySubject`,
+`behaviorSubject` — follows the same delivery rules:
+
+- **synchronous**, in subscription order, no microtask;
+- `value()` of a `source$` already holds the new value when subscribers run;
+- the subscribers are snapshotted per emission: one added while an emission is
+  delivered waits for the next one (or gets it through `replay`);
+- a throwing subscriber **never deprives the others**: all are notified, then
+  the error is rethrown to the emitter (an `AggregateError` for several);
+- once the owner is destroyed, subscribers receive `complete` and `emit` is
+  ignored.
+
+`on$` runs every listener the same way: it subscribes at once, the callback
+runs inside the host's craft context (a returned generator is driven), and a
+stream that ends with a defect or a typed exception is reported to the
+`CraftErrorHandler` — the same path a resource `method` stream uses.
 
 ## Operators
 

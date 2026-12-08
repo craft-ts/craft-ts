@@ -56,35 +56,46 @@ const reset$ = yield* source$<void>('reset$');
 
 The yielded value is the source instance. Its source API is unchanged:
 
-- **`emit(value: T)`** - Emits a value to all subscribers and updates the internal signal
-- **`subscribe(callback: (value: T) => void)`** - Subscribes to emissions with a callback
+- **`emit(value: T)`** - Updates `value()`, then notifies every subscriber synchronously (ignored once the owner is destroyed)
+- **`subscribe(callback | observer)`** - Subscribes with a callback or a `{ next, complete }` observer
 - **`value: Signal<T | undefined>`** - A read-only signal containing the last emitted value (or `undefined` if no value has been emitted)
-- **`asReadonly()`** - Returns a read-only version of the source (only `subscribe` and `value`)
+- **`asReadonly()`** - Returns a read-only version of the source (no `emit`)
+- **`pipe(...operators)`** - A source is a hot `CraftStream`: `@craft-ts/stream` operators apply directly
 
 ## Types
 
 ### Source$
 
 ```typescript
-type Source$<T> = SourceInstance<T> &
-  NamedCraftPrimitiveGen<string, SourceInstance<T>>;
+type Source$<T, Name extends string> = SourceInstance<T, Name> &
+  NamedCraftPrimitiveGen<Name, SourceInstance<T, Name>>;
 
-type SourceInstance<T> = {
+type SourceInstance<T, Name extends string> = CraftStream<
+  T,
+  SourceStreamYielded<Name>
+> & {
   emit: (value: T) => void;
-  subscribe: (callback: (value: T) => void) => Subscription;
+  subscribe: {
+    (callback: (value: T) => void): Unsubscribable;
+    (observer: Partial<StreamObserver<T>>): Unsubscribable;
+  };
   value: Signal<T | undefined>;
-  asReadonly: () => ReadonlySource$<T>;
+  asReadonly: () => ReadonlySource$<T, Name>;
 };
 ```
 
 The generator side yields `{ [name]: SourceInstance<T> }`. The source side
-keeps the existing `emit`, `subscribe`, `value` and `asReadonly` API.
+is a hot `CraftStream` whose `Y` records the dependency on the service that
+declares it (`SourceStreamYielded<Name>`).
 
 ### ReadonlySource$
 
 ```typescript
-type ReadonlySource$<T> = {
-  subscribe: (callback: (value: T) => void) => Subscription;
+type ReadonlySource$<T, Name extends string> = CraftStream<
+  T,
+  SourceStreamYielded<Name>
+> & {
+  subscribe: SourceInstance<T, Name>['subscribe'];
   value: Signal<T | undefined>;
 };
 ```
@@ -105,12 +116,13 @@ dependency graph.
 
 ### Automatic Cleanup
 
-Subscriptions are automatically cleaned up when the injection context is destroyed, preventing memory leaks:
+A source lives as long as the injection context that created it. Destroying
+that context completes every subscriber and releases it:
 
 ```typescript
 const userAction$ = source$<string>('userAction$');
 
-// Subscription is automatically unsubscribed on component destruction
+// Completed and released when the owner is destroyed
 userAction$.subscribe((action) => console.log(action));
 ```
 
@@ -149,6 +161,24 @@ theme$.value(); // 'light'
 ```
 
 `replay` keeps the last `n` values; `initial` implies `replay >= 1`.
+
+### A source is a stream
+
+A `source$` is a hot `CraftStream`: `@craft-ts/stream` operators, `on$` and
+the `method` of a query, mutation or asyncProcess take it as is.
+
+```typescript
+const results = yield* streamSignal(
+  'results',
+  query$.pipe(debounce(300), switchMap((text) => searchApi(text))),
+);
+```
+
+`emit` updates `value()` first, then notifies every subscriber synchronously;
+a throwing subscriber does not stop the others (the error is rethrown to the
+emitter afterwards). When the source's owner is destroyed, subscribers receive
+`complete` and later emissions are ignored. See
+[source$ and @craft-ts/stream](/guide/reactivity/streams#source-and-craft-ts-stream).
 
 ## Common Patterns
 

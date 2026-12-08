@@ -1,15 +1,15 @@
 import { craftSignal, type CraftSignal } from '../host/craft-signal';
-import { runCraftCleanups } from '../lifecycle';
-import {
-  notifyException,
-  type Observer,
-  type StreamObserver,
-  type Subscribable,
-  type Unsubscribable,
+import { HotSubject } from './hot-subject';
+import type {
+  StreamObserver,
+  Subscribable,
+  Unsubscribable,
 } from './subscribable';
 
 /**
- * A hot, multicast push source. `T` is the value type and `E` the **declared
+ * A hot, multicast push source. Delivery is synchronous, in subscription
+ * order, and a throwing subscriber never deprives the others: all of them are
+ * notified, then the failure is rethrown to the producer. `T` is the value type and `E` the **declared
  * set of typed failures** the producer may raise through {@link Subject.exception}
  * (a union of `{ _tag: ... }` shapes, `never` by default). Defects go through
  * {@link Subject.error} and are never typed.
@@ -41,118 +41,7 @@ export interface ReplaySubjectOptions {
   now?: () => number;
 }
 
-type Terminal =
-  | { readonly kind: 'complete' }
-  | { readonly kind: 'exception'; readonly exception: unknown }
-  | { readonly kind: 'error'; readonly error: unknown };
-
-type Entry<T> = { readonly at: number; readonly value: T };
-
-class SubjectImpl<T, E> implements Subject<T, E> {
-  private observers: Array<Partial<StreamObserver<T, E>>> = [];
-  private terminal: Terminal | undefined;
-  private readonly buffer: Array<Entry<T>> = [];
-  private readonly capacity: number;
-  private readonly options: ReplaySubjectOptions;
-
-  constructor(capacity: number, options: ReplaySubjectOptions = {}) {
-    this.capacity = capacity;
-    this.options = options;
-  }
-
-  get closed(): boolean {
-    return this.terminal !== undefined;
-  }
-
-  subscribe(observer: Partial<StreamObserver<T, E>>): Unsubscribable {
-    for (const entry of this.replayable()) {
-      observer.next?.(entry.value);
-    }
-
-    if (this.terminal) {
-      this.deliverTerminal(observer, this.terminal);
-      return { unsubscribe: () => undefined };
-    }
-
-    this.observers.push(observer);
-
-    return {
-      unsubscribe: () => {
-        this.observers = this.observers.filter((item) => item !== observer);
-      },
-    };
-  }
-
-  next(value: T): void {
-    if (this.terminal) return;
-    this.record(value);
-    for (const observer of this.observers.slice()) {
-      observer.next?.(value);
-    }
-  }
-
-  exception(exception: E): void {
-    this.close({ kind: 'exception', exception });
-  }
-
-  error(error: unknown): void {
-    this.close({ kind: 'error', error });
-  }
-
-  complete(): void {
-    this.close({ kind: 'complete' });
-  }
-
-  asSubscribable(): Subscribable<T> {
-    return {
-      subscribe: (observer: Partial<Observer<T>>) => this.subscribe(observer),
-    };
-  }
-
-  protected record(value: T): void {
-    if (this.capacity <= 0) return;
-    this.buffer.push({ at: this.now(), value });
-    if (this.buffer.length > this.capacity) {
-      this.buffer.shift();
-    }
-  }
-
-  private now(): number {
-    return (this.options.now ?? Date.now)();
-  }
-
-  private replayable(): readonly Entry<T>[] {
-    const windowMs = this.options.windowMs;
-    if (windowMs === undefined) return this.buffer.slice();
-    const threshold = this.now() - windowMs;
-    return this.buffer.filter((entry) => entry.at >= threshold);
-  }
-
-  private close(terminal: Terminal): void {
-    if (this.terminal) return;
-    this.terminal = terminal;
-    const observers = this.observers;
-    this.observers = [];
-    runCraftCleanups(
-      observers.map(
-        (observer) => () => this.deliverTerminal(observer, terminal),
-      ),
-    );
-  }
-
-  private deliverTerminal(
-    observer: Partial<StreamObserver<T, E>>,
-    terminal: Terminal,
-  ): void {
-    if (terminal.kind === 'complete') {
-      observer.complete?.();
-    } else if (terminal.kind === 'exception') {
-      notifyException(observer, terminal.exception as E);
-    } else {
-      observer.error?.(terminal.error);
-    }
-  }
-}
+class SubjectImpl<T, E> extends HotSubject<T, E> implements Subject<T, E> {}
 
 class BehaviorSubjectImpl<T, E>
   extends SubjectImpl<T, E>
