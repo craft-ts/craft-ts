@@ -37,9 +37,13 @@ export default [
     },
   },
   {
-    // Architecture graph loaders execute as Node build tooling and intentionally
-    // import the Vite plugin from source, as the workspace's Vite configs do.
-    files: ['**/architecture/load-graph.ts'],
+    // Node loads these before any alias exists, so they import the Vite plugin
+    // and the shared build options from source by path.
+    files: [
+      '**/architecture/load-graph.ts',
+      '**/vite.config.{ts,mts}',
+      '**/vitest.config.{ts,mts}',
+    ],
     rules: {
       '@nx/enforce-module-boundaries': 'off',
     },

@@ -202,7 +202,7 @@ export async function runCreationPlanContracts(recorded?: any) {
   second.destroy();
   secondHost.remove();
   // An observer forces the original template/factory path instead of bypassing it.
-  const observed: Function[] = [];
+  const observed: unknown[] = [];
   const ObserverRoot = craftComponent('CreationObserverRoot', {}, () =>
     Value({
       value: function* () {

@@ -11,10 +11,9 @@ import { resolve, join } from 'node:path';
 import { build, preview } from './node_modules/vite/dist/node/index.js';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
-const workspace = process.cwd(),
-  output = resolve(
-    process.env.CRAFT_PROFILE_OUTPUT ?? 'tmp/mount-more/profile',
-  );
+const output = resolve(
+  process.env.CRAFT_PROFILE_OUTPUT ?? 'tmp/mount-more/profile',
+);
 await mkdir(output, { recursive: true });
 const scratch = await mkdtemp(resolve('tmp/remaining-profile-'));
 for (const path of [

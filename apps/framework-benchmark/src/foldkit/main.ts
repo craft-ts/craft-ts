@@ -49,7 +49,7 @@ const subscriptions = Subscription.make<Model, Message>()(() => ({
             Queue.offerUnsafe(queue, Message.ClickedAction({ action })),
           ),
         ),
-        () => Effect.sync(() => installActionHandler(() => {})),
+        () => Effect.sync(() => installActionHandler(() => undefined)),
       ),
     ),
   ),

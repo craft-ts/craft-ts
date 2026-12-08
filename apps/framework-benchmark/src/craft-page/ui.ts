@@ -1,10 +1,4 @@
-import {
-  button,
-  craftComponent,
-  div,
-  span,
-  type Input,
-} from '@craft-ts/component';
+import { button, craftComponent, span, type Input } from '@craft-ts/component';
 import { cx, glyph, initials, type Action } from '../page-common.js';
 import { CurrentUser, Page } from './store.js';
 

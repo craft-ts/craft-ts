@@ -189,7 +189,7 @@ try {
                       itemBindings: window.__smoke.itemBindings,
                       indexBindings: window.__smoke.indexBindings,
                     });
-                    let expected = Array.from({ length: rows }, (_, id) => ({
+                    const expected = Array.from({ length: rows }, (_, id) => ({
                       id,
                       label: `Row ${id}`,
                     }));

@@ -104,7 +104,7 @@ for (const stage of ['screen', 'confirm']) {
   const report = reports[stage];
   summary.provenance[stage] = {
     settings: report.settings,
-    variants: report.variants.map(({ url, ...v }) => v),
+    variants: report.variants.map(({ _url, ...v }) => v),
     navigations: report.samples.length,
   };
   summary.contracts.push(

@@ -96,11 +96,14 @@ const paths = {
   coreIndex: 'libs/core/src/index.ts',
   use: 'libs/core/src/lib/craft-use.ts',
   reactive: 'libs/core/src/lib/reactive-read.ts',
-  syncFixture: 'apps/framework-benchmark/src/craft/sync-lowering.contracts.prototype.ts',
+  syncFixture:
+    'apps/framework-benchmark/src/craft/sync-lowering.contracts.prototype.ts',
   targetRuntime: 'libs/core/src/lib/craft-target-runtime.ts',
   componentIndex: 'libs/component/src/index.ts',
-  creationFixture: 'apps/framework-benchmark/src/craft/creation-plan-fixtures.prototype.ts',
-  creationContracts: 'apps/framework-benchmark/src/craft/creation-plan.contracts.prototype.ts',
+  creationFixture:
+    'apps/framework-benchmark/src/craft/creation-plan-fixtures.prototype.ts',
+  creationContracts:
+    'apps/framework-benchmark/src/craft/creation-plan.contracts.prototype.ts',
   render: 'libs/component/src/lib/render/interpreter.ts',
   snapshot: 'libs/core/src/lib/take-app-snapshot.ts',
 };
@@ -146,8 +149,12 @@ async function injectFunction(path, name, code, { className } = {}) {
 const bump = (expression) =>
   `{ const p = (globalThis as any).__craftDiag; if (p) { const k = ${expression}; p.counts[k] = (p.counts[k] ?? 0) + 1; } }`;
 async function instrument() {
-  if(process.env.CRAFT_SYNC_STACKS==='true')
-    await injectFunction(paths.generator,'runCraftGenerator',`const p=(globalThis as any).__craftDiag;if(p){p.stacks??={};const key=new Error().stack?.split('\\n').slice(2,8).join('\\n')??'unknown';p.stacks[key]=(p.stacks[key]??0)+1;}`);
+  if (process.env.CRAFT_SYNC_STACKS === 'true')
+    await injectFunction(
+      paths.generator,
+      'runCraftGenerator',
+      `const p=(globalThis as any).__craftDiag;if(p){p.stacks??={};const key=new Error().stack?.split('\\n').slice(2,8).join('\\n')??'unknown';p.stacks[key]=(p.stacks[key]??0)+1;}`,
+    );
   for (const [path, name, key] of [
     [
       paths.compat,
@@ -199,10 +206,12 @@ async function instrument() {
         p.counts['cleanup.shifted'] = (p.counts['cleanup.shifted'] ?? 0) + (index < 0 ? 0 : state.callbacks.length - index - 1);
       }`,
   );
-  await patch(paths.generator,
+  await patch(
+    paths.generator,
     '  const wrappedFactory = craftInjector.run(() => injectFnWrapper()(factory));',
     `  const wrappedFactory = craftInjector.run(() => injectFnWrapper()(factory));
-    ${bump("'factory.gen=' + isGeneratorFunction(factory) + '.adapted=' + (wrappedFactory !== factory)")}`);
+    ${bump("'factory.gen=' + isGeneratorFunction(factory) + '.adapted=' + (wrappedFactory !== factory)")}`,
+  );
   for (const className of [
     'ComponentRenderedNode',
     'ElementRenderedNode',
@@ -215,41 +224,93 @@ async function instrument() {
 }
 async function mutate(name) {
   if (name === 'baseline') return;
-  if(name.startsWith('counts-plan-')){
-    await mutate(name.slice(7));await instrument();
-    await injectFunction(paths.render,null,bump('"component.generated-record"'),{className:'PrototypeFinePlannedComponent'});
-    await injectFunction(paths.render,null,bump('"component.generated-slots"'),{className:'PrototypeSlotPlannedComponent'});
-    await injectFunction(paths.render,'prototypeGetSlotLayout',bump('"component.layout.get"'));
-    await patch(paths.render,'    layout={plan,name:',`${bump('"component.layout.create"')}\n    layout={plan,name:`);return;
+  if (name.startsWith('counts-plan-')) {
+    await mutate(name.slice(7));
+    await instrument();
+    await injectFunction(
+      paths.render,
+      null,
+      bump('"component.generated-record"'),
+      { className: 'PrototypeFinePlannedComponent' },
+    );
+    await injectFunction(
+      paths.render,
+      null,
+      bump('"component.generated-slots"'),
+      { className: 'PrototypeSlotPlannedComponent' },
+    );
+    await injectFunction(
+      paths.render,
+      'prototypeGetSlotLayout',
+      bump('"component.layout.get"'),
+    );
+    await patch(
+      paths.render,
+      '    layout={plan,name:',
+      `${bump('"component.layout.create"')}\n    layout={plan,name:`,
+    );
+    return;
   }
-  if(name==='plan-auto'||name==='plan-slots'){
+  if (name === 'plan-auto' || name === 'plan-slots') {
     await mutate('fine-grouped');
-    await applyCreationPlanPrototype(name==='plan-auto'?'record':'slots',{paths,patch,scratch,original});return;
+    await applyCreationPlanPrototype(
+      name === 'plan-auto' ? 'record' : 'slots',
+      { paths, patch, scratch, original },
+    );
+    return;
   }
-  if(name==='counts-target-fast'){await mutate('target-fast');await instrument();return;}
-  if(name==='target-fast'||name==='lower-target'){
-    await mutate(name==='target-fast'?'fine-grouped':'lower-fine');
-    await patch(paths.targetRuntime,
+  if (name === 'counts-target-fast') {
+    await mutate('target-fast');
+    await instrument();
+    return;
+  }
+  if (name === 'target-fast' || name === 'lower-target') {
+    await mutate(name === 'target-fast' ? 'fine-grouped' : 'lower-fine');
+    await patch(
+      paths.targetRuntime,
       '  let next: CraftTargetWrapperRunner = function* () {',
       `  if(wrappers.length===0){
     if(autoCleanup)injector.get(DestroyRef,null)?.onDestroy(EMPTY_RELEASE);
     return EMPTY_RELEASE;
   }
-  let next: CraftTargetWrapperRunner = function* () {`);
+  let next: CraftTargetWrapperRunner = function* () {`,
+    );
     return;
   }
-  if(name.startsWith('counts-lower-')){
-    await mutate(name.slice(7));await instrument();
-    await injectFunction(paths.generator,'prototypeRunSync',bump('"compiler.run"'));
-    await injectFunction(paths.generator,'prototypeDelegateCall',bump('"compiler.delegate"'));
-    await injectFunction(paths.generator,'prototypeYieldService',bump('"compiler.service"'));
-    await injectFunction(paths.generator,'prototypeYieldReactive',bump('"compiler.reactive"'));
+  if (name.startsWith('counts-lower-')) {
+    await mutate(name.slice(7));
+    await instrument();
+    await injectFunction(
+      paths.generator,
+      'prototypeRunSync',
+      bump('"compiler.run"'),
+    );
+    await injectFunction(
+      paths.generator,
+      'prototypeDelegateCall',
+      bump('"compiler.delegate"'),
+    );
+    await injectFunction(
+      paths.generator,
+      'prototypeYieldService',
+      bump('"compiler.service"'),
+    );
+    await injectFunction(
+      paths.generator,
+      'prototypeYieldReactive',
+      bump('"compiler.reactive"'),
+    );
     return;
   }
-  if(name==='lower-fine'||name==='lower-generic'){
-    await mutate(name==='lower-fine'?'fine-grouped':'fine-reference');
-    await patch(paths.main,'begin();',"import {runSyncLoweringContracts,measureSyncLowering} from './sync-lowering.contracts.prototype';\n(globalThis as any).__runSyncLoweringContracts=runSyncLoweringContracts;\n(globalThis as any).__measureSyncLowering=measureSyncLowering;\nbegin();");
-    await applySyncLoweringPrototype({paths,patch,scratch});return;
+  if (name === 'lower-fine' || name === 'lower-generic') {
+    await mutate(name === 'lower-fine' ? 'fine-grouped' : 'fine-reference');
+    await patch(
+      paths.main,
+      'begin();',
+      "import {runSyncLoweringContracts,measureSyncLowering} from './sync-lowering.contracts.prototype';\n(globalThis as any).__runSyncLoweringContracts=runSyncLoweringContracts;\n(globalThis as any).__measureSyncLowering=measureSyncLowering;\nbegin();",
+    );
+    await applySyncLoweringPrototype({ paths, patch, scratch });
+    return;
   }
   if (name.startsWith('counts-fine-')) {
     await mutate(name.slice(7));
@@ -808,15 +869,35 @@ try {
     }
     await contractsBridge();
     await mutate(name);
-    if(process.env.CRAFT_CREATION_PLAN==='true'){
-      await patch(paths.common,'  return {\n    rows:', '  return Object.freeze({\n    rows:');
-      await patch(paths.common,"indexes: p.get('indexes') === 'true',\n  };", "indexes: p.get('indexes') === 'true',\n  });");
-      if(!name.includes('plan-'))
-        await patch(paths.main,'begin();',"import {runCreationPlanContracts} from './creation-plan.contracts.prototype';\n(globalThis as any).__runCreationPlanContracts=runCreationPlanContracts;\nbegin();");
-      await patch(paths.fanout,'const Fields = craftComponent(',"import {createCreationFields} from './creation-plan-fixtures.prototype';\nconst Fields = !coarse&&fieldCount===128?createCreationFields(readField):craftComponent(");
+    if (process.env.CRAFT_CREATION_PLAN === 'true') {
+      await patch(
+        paths.common,
+        '  return {\n    rows:',
+        '  return Object.freeze({\n    rows:',
+      );
+      await patch(
+        paths.common,
+        "indexes: p.get('indexes') === 'true',\n  };",
+        "indexes: p.get('indexes') === 'true',\n  });",
+      );
+      if (!name.includes('plan-'))
+        await patch(
+          paths.main,
+          'begin();',
+          "import {runCreationPlanContracts} from './creation-plan.contracts.prototype';\n(globalThis as any).__runCreationPlanContracts=runCreationPlanContracts;\nbegin();",
+        );
+      await patch(
+        paths.fanout,
+        'const Fields = craftComponent(',
+        "import {createCreationFields} from './creation-plan-fixtures.prototype';\nconst Fields = !coarse&&fieldCount===128?createCreationFields(readField):craftComponent(",
+      );
     }
-    if(process.env.CRAFT_SYNC_LOWERING === 'true'&&!name.includes('lower-'))
-      await patch(paths.main,'begin();',"import {runSyncLoweringContracts,measureSyncLowering} from './sync-lowering.contracts.prototype';\n(globalThis as any).__runSyncLoweringContracts=runSyncLoweringContracts;\n(globalThis as any).__measureSyncLowering=measureSyncLowering;\nbegin();");
+    if (process.env.CRAFT_SYNC_LOWERING === 'true' && !name.includes('lower-'))
+      await patch(
+        paths.main,
+        'begin();',
+        "import {runSyncLoweringContracts,measureSyncLowering} from './sync-lowering.contracts.prototype';\n(globalThis as any).__runSyncLoweringContracts=runSyncLoweringContracts;\n(globalThis as any).__measureSyncLowering=measureSyncLowering;\nbegin();",
+      );
     if (process.env.CRAFT_FINE_FANOUT === 'true') {
       const configText = await readFile(join(scratch, paths.config), 'utf8');
       await writeFile(
@@ -858,7 +939,10 @@ try {
         modified.push(path);
       }
     }
-    if ((name.includes('fine-') && !name.endsWith('reference')) || /(?:lower-fine|lower-target|target-fast)$/.test(name)) {
+    if (
+      (name.includes('fine-') && !name.endsWith('reference')) ||
+      /(?:lower-fine|lower-target|target-fast)$/.test(name)
+    ) {
       const planPath =
         'apps/framework-benchmark/src/craft/fine-plan.prototype.ts';
       await mkdir(dirname(join(prototype, planPath)), { recursive: true });
@@ -868,22 +952,39 @@ try {
       );
       modified.push(planPath);
     }
-    if(name.includes('lower-')){
-      for(const path of ['apps/framework-benchmark/src/craft/sync-lowering.manifest.json','libs/core/src/lib/sync-lowering.registry.ts']){
-        await mkdir(dirname(join(prototype,path)),{recursive:true});
-        await cp(join(scratch,path),join(prototype,path));modified.push(path);
+    if (name.includes('lower-')) {
+      for (const path of [
+        'apps/framework-benchmark/src/craft/sync-lowering.manifest.json',
+        'libs/core/src/lib/sync-lowering.registry.ts',
+      ]) {
+        await mkdir(dirname(join(prototype, path)), { recursive: true });
+        await cp(join(scratch, path), join(prototype, path));
+        modified.push(path);
       }
     }
-    if(name.includes('plan-')){
-      const path='apps/framework-benchmark/src/craft/creation-plan.manifest.json';
-      await mkdir(dirname(join(prototype,path)),{recursive:true});await cp(join(scratch,path),join(prototype,path));modified.push(path);
+    if (name.includes('plan-')) {
+      const path =
+        'apps/framework-benchmark/src/craft/creation-plan.manifest.json';
+      await mkdir(dirname(join(prototype, path)), { recursive: true });
+      await cp(join(scratch, path), join(prototype, path));
+      modified.push(path);
     }
-    if(process.env.CRAFT_CREATION_PLAN==='true')for(const path of [paths.creationFixture,paths.creationContracts]){
-      if(!modified.includes(path)){await mkdir(dirname(join(prototype,path)),{recursive:true});await cp(join(scratch,path),join(prototype,path));modified.push(path);}
-    }
+    if (process.env.CRAFT_CREATION_PLAN === 'true')
+      for (const path of [paths.creationFixture, paths.creationContracts]) {
+        if (!modified.includes(path)) {
+          await mkdir(dirname(join(prototype, path)), { recursive: true });
+          await cp(join(scratch, path), join(prototype, path));
+          modified.push(path);
+        }
+      }
     if (/fine-(records|manager)$/.test(name)) {
-      await mkdir(dirname(join(prototype, managedKernelPath)), { recursive: true });
-      await cp(join(scratch, managedKernelPath), join(prototype, managedKernelPath));
+      await mkdir(dirname(join(prototype, managedKernelPath)), {
+        recursive: true,
+      });
+      await cp(
+        join(scratch, managedKernelPath),
+        join(prototype, managedKernelPath),
+      );
       modified.push(managedKernelPath);
     }
     const dist = join(scratch, `dist-${name}`),
@@ -893,7 +994,9 @@ try {
       logLevel: 'error',
       build: {
         outDir: dist,
-        ...(process.env.CRAFT_SYNC_DEBUG === 'true' ? {minify:false,sourcemap:true}:{}),
+        ...(process.env.CRAFT_SYNC_DEBUG === 'true'
+          ? { minify: false, sourcemap: true }
+          : {}),
         rolldownOptions: {
           input:
             process.env.CRAFT_FLOOR_CONTRACTS === 'true' ||
@@ -931,10 +1034,18 @@ try {
       sourceSha256: hash,
       modified,
       url: `http://127.0.0.1:${server.httpServer.address().port}`,
-      bundle: await (async()=>{
-        const files=(await readdir(join(dist,'assets'))).filter(p=>p.endsWith('.js'));
-        const data=await Promise.all(files.map(p=>readFile(join(dist,'assets',p))));
-        return {jsBytes:data.reduce((n,b)=>n+b.length,0),gzipBytes:data.reduce((n,b)=>n+gzipSync(b).length,0),files:files.length};
+      bundle: await (async () => {
+        const files = (await readdir(join(dist, 'assets'))).filter((p) =>
+          p.endsWith('.js'),
+        );
+        const data = await Promise.all(
+          files.map((p) => readFile(join(dist, 'assets', p))),
+        );
+        return {
+          jsBytes: data.reduce((n, b) => n + b.length, 0),
+          gzipBytes: data.reduce((n, b) => n + gzipSync(b).length, 0),
+          files: files.length,
+        };
       })(),
     });
     console.log(`Built ${name}: ${hash}`);
@@ -956,41 +1067,88 @@ try {
           { rows: 5000, indexes: true },
         ];
   report.settings.cases = cases;
-  if(process.env.CRAFT_CREATION_PLAN==='true'){
-    report.creationContracts=[];
-    for(const variant of report.variants){
-      const context=await browser.newContext();
-      try{
-        const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack??e.message));
-        await page.goto(`${variant.url}/craft/?rows=10&indexes=true&stableIds=true`);
-        try{await page.waitForFunction(()=>Number.isFinite(window.__bench?.bootstrapMs),undefined,{timeout:10000});}
-        catch(e){throw Error(`${variant.name}: ${errors.join(' | ')}; ${e.message}`);}
-        const recorded=report.creationContracts[0]?.result;
-        const result=await page.evaluate(recorded=>window.__runCreationPlanContracts(recorded),recorded);
-        assert.deepEqual(errors,[]);if(variant.name.includes('plan-'))assert.equal(result.version,variant.name.endsWith('slots')?2:1,'Generated fixture did not activate');
-        report.creationContracts.push({variant:variant.name,result});console.log(`Creation contracts ${variant.name}: passed`);
-      }finally{await context.close();}
+  if (process.env.CRAFT_CREATION_PLAN === 'true') {
+    report.creationContracts = [];
+    for (const variant of report.variants) {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage(),
+          errors = [];
+        page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+        await page.goto(
+          `${variant.url}/craft/?rows=10&indexes=true&stableIds=true`,
+        );
+        try {
+          await page.waitForFunction(
+            () => Number.isFinite(window.__bench?.bootstrapMs),
+            undefined,
+            { timeout: 10000 },
+          );
+        } catch (e) {
+          throw Error(`${variant.name}: ${errors.join(' | ')}; ${e.message}`);
+        }
+        const recorded = report.creationContracts[0]?.result;
+        const result = await page.evaluate(
+          (recorded) => window.__runCreationPlanContracts(recorded),
+          recorded,
+        );
+        assert.deepEqual(errors, []);
+        if (variant.name.includes('plan-'))
+          assert.equal(
+            result.version,
+            variant.name.endsWith('slots') ? 2 : 1,
+            'Generated fixture did not activate',
+          );
+        report.creationContracts.push({ variant: variant.name, result });
+        console.log(`Creation contracts ${variant.name}: passed`);
+      } finally {
+        await context.close();
+      }
     }
   }
-  if(report.variants.some(v=>v.name.includes('lower-'))){
-    report.loweringContracts=[];
-    for(const variant of report.variants.filter(v=>v.name.includes('lower-')||process.env.CRAFT_SYNC_LOWERING==='true')){
-      const context=await browser.newContext();
-      try{
-        const page=await context.newPage(),errors=[];
-        page.on('pageerror',error=>errors.push(error.stack??error.message));
-        await page.goto(`${variant.url}/craft/?rows=10&indexes=true&stableIds=true`);
-        try{await page.waitForFunction(()=>Number.isFinite(window.__bench?.bootstrapMs),undefined,{timeout:10000});}
-        catch(error){throw new Error(`Lowered startup ${variant.name}: ${errors.join(' | ')}; ${error.message}`);}
-        const result=await page.evaluate(()=>window.__runSyncLoweringContracts());
-        assert.deepEqual(errors,[]);
-        report.loweringContracts.push({variant:variant.name,result});
-        if(process.env.CRAFT_SYNC_MICRO==='true'){
-          report.micro??=[];
-          report.micro.push({variant:variant.name,result:await page.evaluate(()=>window.__measureSyncLowering())});
+  if (report.variants.some((v) => v.name.includes('lower-'))) {
+    report.loweringContracts = [];
+    for (const variant of report.variants.filter(
+      (v) =>
+        v.name.includes('lower-') || process.env.CRAFT_SYNC_LOWERING === 'true',
+    )) {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage(),
+          errors = [];
+        page.on('pageerror', (error) =>
+          errors.push(error.stack ?? error.message),
+        );
+        await page.goto(
+          `${variant.url}/craft/?rows=10&indexes=true&stableIds=true`,
+        );
+        try {
+          await page.waitForFunction(
+            () => Number.isFinite(window.__bench?.bootstrapMs),
+            undefined,
+            { timeout: 10000 },
+          );
+        } catch (error) {
+          throw new Error(
+            `Lowered startup ${variant.name}: ${errors.join(' | ')}; ${error.message}`,
+          );
+        }
+        const result = await page.evaluate(() =>
+          window.__runSyncLoweringContracts(),
+        );
+        assert.deepEqual(errors, []);
+        report.loweringContracts.push({ variant: variant.name, result });
+        if (process.env.CRAFT_SYNC_MICRO === 'true') {
+          report.micro ??= [];
+          report.micro.push({
+            variant: variant.name,
+            result: await page.evaluate(() => window.__measureSyncLowering()),
+          });
         }
         console.log(`Lowering contracts ${variant.name}: passed`);
-      }finally{await context.close();}
+      } finally {
+        await context.close();
+      }
     }
   }
   if (process.env.CRAFT_FLOOR_CONTRACTS === 'true')
@@ -1118,7 +1276,7 @@ try {
     const v = [...values];
     for (let i = v.length - 1; i > 0; i--) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      let j = seed % (i + 1);
+      const j = seed % (i + 1);
       [v[i], v[j]] = [v[j], v[i]];
     }
     return v;
@@ -1388,7 +1546,11 @@ try {
           assert.equal(destroyed.rows, 0);
           assert.equal(destroyed.contracts.reports, 0);
           if (destroyed.manager)
-            assert.deepEqual(destroyed.manager, { live: 0, queued: 0, scheduled: false });
+            assert.deepEqual(destroyed.manager, {
+              live: 0,
+              queued: 0,
+              scheduled: false,
+            });
           assert.deepEqual(errors, []);
           if (variant.name !== 'no-replay-registration')
             assert.equal(contracts.replay, 'resolved');

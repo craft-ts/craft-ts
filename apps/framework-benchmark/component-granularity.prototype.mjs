@@ -72,7 +72,7 @@ const summary = {
   commit: timing.commit,
   environment: timing.environment,
   settings: timing.settings,
-  variants: timing.variants.map(({ url, ...variant }) => variant),
+  variants: timing.variants.map(({ _url, ...variant }) => variant),
   listNavigations: timing.samples.length,
   listInteractions: timing.samples.reduce((n, s) => n + s.actions.length, 0),
   countsNavigations: counts.samples.length,

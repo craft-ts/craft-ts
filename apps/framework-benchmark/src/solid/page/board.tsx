@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch } from 'solid-js';
+import { For, Show } from 'solid-js';
 import {
   BOARD_COLUMNS,
   NOTES,
@@ -86,12 +86,15 @@ function Board() {
     <div class="board">
       <For each={BOARD_COLUMNS}>
         {(column) => {
-          const tasks = () => columnTasks(page.tasksByColumn(), column.id as 'todo');
+          const tasks = () =>
+            columnTasks(page.tasksByColumn(), column.id as 'todo');
           return (
             <section class="board-column">
               <h4 class="board-column__title">
                 {column.title}
-                <span class="board-column__count">{String(tasks().length)}</span>
+                <span class="board-column__count">
+                  {String(tasks().length)}
+                </span>
               </h4>
               <div class="board-column__cards">
                 <For each={tasks()}>{(task) => <Card task={task} />}</For>
@@ -156,7 +159,9 @@ function TabButton(props: { tab: { id: string; label: string } }) {
       type="button"
       class={cx('tab', page.model.tab === props.tab.id && 'is-active')}
       role="tab"
-      aria-selected={String(page.model.tab === props.tab.id) as 'true' | 'false'}
+      aria-selected={
+        String(page.model.tab === props.tab.id) as 'true' | 'false'
+      }
       onClick={() => page.dispatch({ type: 'set-tab', tab: props.tab.id })}
     >
       {props.tab.label}

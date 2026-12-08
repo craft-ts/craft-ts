@@ -91,7 +91,7 @@ for (const stage of ['screen', 'confirm', 'counts']) {
   summary.provenance[stage] = {
     navigations: report.samples.length,
     settings: report.settings,
-    variants: report.variants.map(({ url, ...v }) => v),
+    variants: report.variants.map(({ _url, ...v }) => v),
   };
   summary.validation[stage] = {
     fallbackContracts: report.prototypeContracts?.length ?? 0,
