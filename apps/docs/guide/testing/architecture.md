@@ -76,7 +76,7 @@ start work imperatively.
 Before — setup triggers a source without a template action:
 
 ```ts
-const refresh$ = yield* source$<void>('refresh$');
+const refresh$ = yield* source$('refresh$');
 refresh$.emit();
 ```
 
@@ -84,7 +84,7 @@ After — bind the source trigger to an action, and let the source's subscribers
 react declaratively:
 
 ```ts
-const refresh$ = yield* source$<void>('refresh$');
+const refresh$ = yield* source$('refresh$');
 yield* craftMethod('refresh', function* () {
   refresh$.emit();
 });

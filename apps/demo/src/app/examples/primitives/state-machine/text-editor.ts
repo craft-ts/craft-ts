@@ -37,9 +37,9 @@ export const { TextEditorStateMachineView, provideTextEditorStateMachineView } =
         // The context reacts declaratively to sources. There are no state
         // mutations in the transition declarations below.
         function* () {
-          const edit$ = yield* source$<void>('edit$');
-          const commit$ = yield* source$<void>('commit$');
-          const cancel$ = yield* source$<void>('cancel$');
+          const edit$ = yield* source$('edit$');
+          const commit$ = yield* source$('commit$');
+          const cancel$ = yield* source$('cancel$');
 
           const text = yield* state(
             'text',

@@ -68,9 +68,9 @@ export const { TaskRowView, provideTaskRowView } = craftService(
         const note = yield* state('note', '', function* ({ set }) {
           yield* craftMethod('to', (value: string) => set(value));
         });
-        const start$ = yield* source$<void>('start$');
-        const finish$ = yield* source$<void>('finish$');
-        const reopen$ = yield* source$<void>('reopen$');
+        const start$ = yield* source$('start$');
+        const finish$ = yield* source$('finish$');
+        const reopen$ = yield* source$('reopen$');
 
         return { note, start$, finish$, reopen$ };
       },

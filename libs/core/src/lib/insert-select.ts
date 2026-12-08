@@ -626,7 +626,7 @@ function createInsertSelectPropertyRuntime(
       if (sourceValue) {
         return sourceValue;
       }
-      const newSource = source$<unknown>(key);
+      const newSource = source$<unknown, string>(key);
       crossLayerSourcesByKey.set(key, newSource);
       return newSource;
     };

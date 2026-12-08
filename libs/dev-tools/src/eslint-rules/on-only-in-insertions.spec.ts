@@ -73,7 +73,7 @@ describe('on-only-in-insertions', () => {
       await lint(`
         import { craftService, on$, source$ } from '@craft-ts/core';
         const Service = craftService({ name: 'Service' }, function* () {
-          const reset$ = yield* source$<void>('reset$');
+          const reset$ = yield* source$('reset$');
           yield* on$(reset$, () => undefined);
         });
         void Service;

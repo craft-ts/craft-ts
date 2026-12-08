@@ -120,12 +120,26 @@ export type ReadonlySource$<
   };
 
 /**
+ * Default of `Name` in `source$`: a call that writes `T` but not `Name`
+ * (`source$<string>('query$')`) gets no name inference — TypeScript infers no
+ * type argument once one is written — so the name would widen to `string` and
+ * a service would drop the source from its API. The default turns that into a
+ * type error on the name argument instead.
+ */
+export type SourceNameNotInferred =
+  "source$<T>(name) cannot infer the name: write source$<T, 'name'>('name'), or source$('name') for a source without payload";
+
+/**
  * Creates an event emitter with automatic cleanup and signal-based value tracking.
  *
  * `source$` provides a lightweight event streaming solution that combines event emission,
  * automatic subscription cleanup via `DestroyRef`, and signal-based reactive value tracking.
  *
- * @template T - The type of values emitted by the source
+ * @template T - The type of values emitted by the source (`void` when omitted)
+ * @template Name - The literal name. Inferred when no type argument is written
+ * (`source$('reset$')`); written next to `T` otherwise
+ * (`source$<string, 'query$'>('query$')`) — TypeScript does not infer it once
+ * `T` is explicit, and a service only exposes a source with a literal name.
  *
  * @param name - Name matching the variable/property this source is assigned to (used for host
  * tagging and dev-tools snapshot reporting, consistent with `craftComputed`/`craftEffect`)
@@ -153,7 +167,7 @@ export type ReadonlySource$<
  * const { Reset } = craftService(
  *   { name: 'Reset', providedIn: 'global' },
  *   function* () {
- *     yield* source$<void>('reset$');
+ *     yield* source$('reset$');
  *   },
  * );
  *
@@ -167,7 +181,7 @@ export type ReadonlySource$<
  * ```typescript
  * import { craftMethod, craftUse, on$, source$, state } from '@craft-ts/core';
  *
- * const reset$ = source$<void>('reset$');
+ * const reset$ = source$('reset$');
  *
  * // The insertion is a `function*`: it reads `reset$` from the enclosing
  * // scope (`this` is not bound inside it).
@@ -184,7 +198,9 @@ export type ReadonlySource$<
  * @example
  * Late subscriber with the last value replayed
  * ```typescript
- * const notifications$ = source$<string>('notifications$', { replay: 1 });
+ * const notifications$ = source$<string, 'notifications$'>('notifications$', {
+ *   replay: 1,
+ * });
  *
  * notifications$.emit('Server started');
  * notifications$.emit('Database connected');
@@ -199,7 +215,7 @@ export type ReadonlySource$<
  * Read-only access pattern
  * ```typescript
  * class DataService {
- *   private dataUpdated$ = source$<Data>('dataUpdated$');
+ *   private dataUpdated$ = source$<Data, 'dataUpdated$'>('dataUpdated$');
  *   readonly dataUpdated = this.dataUpdated$.asReadonly();
  *
  *   updateData(data: Data) {
@@ -210,15 +226,15 @@ export type ReadonlySource$<
  *
  * @see {@link https://craft-ts.dev/utils/source$ | source$ documentation}
  */
-export function source$<T, Name extends string = string>(
+export function source$<T = void, Name extends string = SourceNameNotInferred>(
   name: Name,
   options: SourceOptions<T> & { initial: T },
 ): SourceWithInitial$<T, Name>;
-export function source$<T, Name extends string = string>(
+export function source$<T = void, Name extends string = SourceNameNotInferred>(
   name: Name,
   options?: SourceOptions<T>,
 ): Source$<T, Name>;
-export function source$<T, Name extends string = string>(
+export function source$<T, Name extends string>(
   name: Name,
   options: SourceOptions<T> = {},
 ): Source$<T, Name> {

@@ -9,6 +9,10 @@ function createNameMatchRule({
   // `state('')`: a lone argument is the initial value, not a name (the
   // runtime tells them apart the same way).
   unnamedWhenSingleArgument = false,
+  // `source$<T, 'name'>('name')`: the position of the type argument that
+  // repeats the name. TypeScript infers no type argument once one is written,
+  // so a call that writes the earlier ones must write the name there too.
+  nameTypeArgumentIndex = undefined,
 }) {
   return {
     meta: {
@@ -21,6 +25,10 @@ function createNameMatchRule({
           "{{calleeName}} must be called with a string literal name matching '{{declaredName}}' as the first argument.",
         mismatchedName:
           "{{calleeName}} first argument '{{actual}}' must match the declared name '{{declaredName}}'.",
+        missingNameTypeArgument:
+          "{{calleeName}}<{{typeArguments}}>('{{name}}') does not infer its name once a type argument is written: write {{calleeName}}<{{typeArguments}}, '{{name}}'>('{{name}}').",
+        mismatchedNameTypeArgument:
+          "{{calleeName}} type argument '{{actual}}' must match its name '{{name}}'.",
       },
     },
     create(originalContext) {
@@ -38,6 +46,61 @@ function createNameMatchRule({
         },
       };
 
+      const typeArgumentsOf = (node) =>
+        nameTypeArgumentIndex === undefined
+          ? undefined
+          : (node.typeArguments ?? node.typeParameters)?.params;
+
+      // Writes `name` into the type argument that repeats it, when the call
+      // writes the type arguments before it (none written: all are inferred).
+      const nameTypeArgumentFixes = (fixer, node, name) => {
+        const params = typeArgumentsOf(node);
+        if (!params || params.length < nameTypeArgumentIndex) return [];
+        const current = params[nameTypeArgumentIndex];
+        return current
+          ? [fixer.replaceText(current, `'${name}'`)]
+          : [fixer.insertTextAfter(params[params.length - 1], `, '${name}'`)];
+      };
+
+      // Keeping the type argument in line with the name renames nothing at
+      // runtime, so it is fixed even on an exposed primitive.
+      const checkNameTypeArgument = (node, name) => {
+        const params = typeArgumentsOf(node);
+        if (!params || params.length < nameTypeArgumentIndex) return;
+        const current = params[nameTypeArgumentIndex];
+        if (!current) {
+          originalContext.report({
+            node: params[params.length - 1],
+            messageId: 'missingNameTypeArgument',
+            data: {
+              calleeName,
+              name,
+              typeArguments: params
+                .map((param) => sourceCode.getText(param))
+                .join(', '),
+            },
+            fix: (fixer) => nameTypeArgumentFixes(fixer, node, name),
+          });
+          return;
+        }
+        if (
+          current.type === 'TSLiteralType' &&
+          isStringLiteral(current.literal) &&
+          getStringLiteralValue(current.literal) !== name
+        ) {
+          originalContext.report({
+            node: current,
+            messageId: 'mismatchedNameTypeArgument',
+            data: {
+              calleeName,
+              name,
+              actual: getStringLiteralValue(current.literal),
+            },
+            fix: (fixer) => nameTypeArgumentFixes(fixer, node, name),
+          });
+        }
+      };
+
       return {
         CallExpression(node) {
           if (
@@ -52,11 +115,13 @@ function createNameMatchRule({
           exposure = isServiceExposure(node) || isInsertionExposure(node);
 
           const declaredName = getDeclaredName(node);
+          const firstArg = node.arguments[0];
           if (!declaredName) {
+            if (firstArg && isStringLiteral(firstArg)) {
+              checkNameTypeArgument(node, getStringLiteralValue(firstArg));
+            }
             return;
           }
-
-          const firstArg = node.arguments[0];
 
           if (
             unnamedWhenSingleArgument &&
@@ -81,11 +146,14 @@ function createNameMatchRule({
               data: { calleeName, declaredName },
               fix(fixer) {
                 const openParen = sourceCode.getTokenAfter(
-                  node.callee,
+                  node.typeArguments ?? node.typeParameters ?? node.callee,
                   (token) => token.type === 'Punctuator' && token.value === '(',
                 );
                 if (!openParen) return null;
-                return fixer.insertTextAfter(openParen, `'${declaredName}'`);
+                return [
+                  fixer.insertTextAfter(openParen, `'${declaredName}'`),
+                  ...nameTypeArgumentFixes(fixer, node, declaredName),
+                ];
               },
             });
             return;
@@ -141,6 +209,7 @@ function createNameMatchRule({
           if (isStringLiteral(firstArg)) {
             const actual = getStringLiteralValue(firstArg);
             if (actual === declaredName) {
+              checkNameTypeArgument(node, declaredName);
               return;
             }
             context.report({
@@ -148,7 +217,10 @@ function createNameMatchRule({
               messageId: 'mismatchedName',
               data: { calleeName, declaredName, actual },
               fix(fixer) {
-                return fixer.replaceText(firstArg, `'${declaredName}'`);
+                return [
+                  fixer.replaceText(firstArg, `'${declaredName}'`),
+                  ...nameTypeArgumentFixes(fixer, node, declaredName),
+                ];
               },
             });
             return;
@@ -159,7 +231,10 @@ function createNameMatchRule({
             messageId: 'missingName',
             data: { calleeName, declaredName },
             fix(fixer) {
-              return fixer.insertTextBefore(firstArg, `'${declaredName}', `);
+              return [
+                fixer.insertTextBefore(firstArg, `'${declaredName}', `),
+                ...nameTypeArgumentFixes(fixer, node, declaredName),
+              ];
             },
           });
         },

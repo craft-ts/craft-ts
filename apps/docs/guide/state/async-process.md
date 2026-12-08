@@ -74,7 +74,7 @@ event rather than on a call — which is also where debouncing belongs:
 ```typescript
 import { on$, source$ } from '@craft-ts/core';
 
-const searchSource = source$<string>('searchSource');
+const searchSource = source$<string, 'searchSource'>('searchSource');
 
 const { delayedSearch } =
   yield* asyncProcess('delayedSearch', {

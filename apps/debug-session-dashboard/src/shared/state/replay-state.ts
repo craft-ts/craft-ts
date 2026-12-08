@@ -50,7 +50,9 @@ type ReadBridge<T> = {
   bind(read: () => T): void;
 };
 
-type ReplayStateBatch$ = ReturnType<typeof source$<StateBatch>>;
+type ReplayStateBatch$ = ReturnType<
+  typeof source$<StateBatch, 'replayStateBatch$'>
+>;
 
 // A source needs an injection context, so ReplayDashboardState creates it and
 // binds it here; the module-level writers below emit through it. Every writer
@@ -371,7 +373,9 @@ function createStateWriter<Key extends keyof ReplayStateValues>(
 export const { ReplayDashboardState: ReplayState } = craftService(
   { name: 'replayDashboardState', providedIn: 'global' },
   function* () {
-    const replayStateBatch$ = source$<StateBatch>('replayStateBatch$');
+    const replayStateBatch$ = source$<StateBatch, 'replayStateBatch$'>(
+      'replayStateBatch$',
+    );
     // The bridge described at its declaration: module-level writers emit here.
     // eslint-disable-next-line craft-ts/no-implicit-craft-state
     boundReplayStateBatch$ = replayStateBatch$;

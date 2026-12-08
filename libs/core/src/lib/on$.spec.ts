@@ -21,7 +21,7 @@ describe('on$', () => {
 
   it('should call the callback when the source emits a value', () => {
     CraftTestBed.runInCraftContext(() => {
-      const mySource = source$<string>('mySource');
+      const mySource = source$<string, 'mySource'>('mySource');
       const callbackResults: string[] = [];
 
       on$(mySource, (value) => {
@@ -41,7 +41,7 @@ describe('on$', () => {
 
   it('should return a branded source', () => {
     CraftTestBed.runInCraftContext(() => {
-      const mySource = source$<number>('mySource');
+      const mySource = source$<number, 'mySource'>('mySource');
 
       const brandedSource = on$(mySource, (value) => value * 2);
 
@@ -54,7 +54,7 @@ describe('on$', () => {
 
   it('should unsubscribe when the injection context is destroyed', () => {
     const callbackResults: string[] = [];
-    let mySource: ReturnType<typeof source$<string>>;
+    let mySource: ReturnType<typeof source$<string, 'mySource'>>;
 
     // Was an @Component destroyed through a CraftTestBed fixture. What the test is
     // actually about is the injection context's lifetime, so own one directly.
@@ -63,7 +63,7 @@ describe('on$', () => {
       CraftTestBed.inject(CraftInjector),
     );
     runInCraftContext(injector, () => {
-      mySource = source$<string>('mySource');
+      mySource = source$<string, 'mySource'>('mySource');
       on$(mySource, (value) => {
         callbackResults.push(value);
         return value;
@@ -87,7 +87,7 @@ describe('on$', () => {
         name: string;
       }
 
-      const userSource = source$<User>('userSource');
+      const userSource = source$<User, 'userSource'>('userSource');
       const receivedUsers: User[] = [];
 
       on$(userSource, (user) => {
@@ -107,7 +107,7 @@ describe('on$', () => {
 
   it('should allow the callback to perform side effects', () => {
     CraftTestBed.runInCraftContext(() => {
-      const mySource = source$<number>('mySource');
+      const mySource = source$<number, 'mySource'>('mySource');
       let total = 0;
 
       on$(mySource, (value) => {

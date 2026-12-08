@@ -64,7 +64,7 @@ describe('insertions expose what they yield', () => {
 
   it('never exposes a listener, nor a private primitive', () => {
     CraftTestBed.runInCraftContext(() => {
-      const reset$ = source$<void>('reset$');
+      const reset$ = source$('reset$');
       const counter = craftUse(
         state('counter', 3, function* ({ set }) {
           yield* on$(reset$, () => set(0));
@@ -244,7 +244,7 @@ describe('insertions expose what they yield', () => {
 
     it('state: a readonly source$ given to craftExpose is exposed as is', () => {
       CraftTestBed.runInCraftContext(() => {
-        const changes$ = source$<number>('changes$');
+        const changes$ = source$<number, 'changes$'>('changes$');
         const ref = craftUse(
           state('example', 0, function* () {
             yield* craftExpose('changes', changes$.asReadonly());
@@ -277,7 +277,7 @@ describe('insertions expose what they yield', () => {
 
     it('state: a listener or a derived source given to craftExpose stays hidden', () => {
       CraftTestBed.runInCraftContext(() => {
-        const reset$ = source$<void>('reset$');
+        const reset$ = source$('reset$');
         const trigger = signalSource<number>('trigger');
         const ref = craftUse(
           state('example', 1, function* ({ set }) {

@@ -7,7 +7,7 @@ method — pulls in with `yield*` what it does not own, so the compiler can see
 that entity's dependencies. Everything else — validity, loading flags, form
 trees, error unions — is derived rather than restated.
 
-This page is the *why*. If you want the *how*, the [Learn
+This page is the _why_. If you want the _how_, the [Learn
 path](/learn/) walks the same ideas through a working app.
 
 ## Declare
@@ -55,7 +55,7 @@ const doneCount = craftUse(craftComputed('doneCount', function* () {
 value and skip the graph. Everything downstream — the route DI check, the
 testing register, the dependency snapshot — reads the type of **that** entity.
 
-And because you can yield *part* of a service — `yield* TaskApi.fetchAll()` —
+And because you can yield _part_ of a service — `yield* TaskApi.fetchAll()` —
 the graph records only what you actually used, which is what keeps test setups
 small.
 
@@ -119,7 +119,7 @@ A method can be called directly, or bound to a source and driven by an event.
 Both coexist in the same declaration:
 
 ```typescript
-const resetSource$ = source$<void>('resetSource$');
+const resetSource$ = source$('resetSource$');
 
 const counter = yield* state('counter', 0, function* ({ set, update }) {
   yield* craftMethod('increment', () => update((v) => v + 1)); // called
@@ -220,11 +220,11 @@ providers makes the codebase tractable to something that isn't you.
 
 ### Exceptions are values, errors are surprises
 
-A craft *exception* is a failure you declared and expect to handle; an *error*
+A craft _exception_ is a failure you declared and expect to handle; an _error_
 is the unexpected kind. Keeping them apart is what allows the compiler to check
 that you handled every declared case.
 
-This is **error-as-value**: a declared failure is *returned*, not thrown, so it
+This is **error-as-value**: a declared failure is _returned_, not thrown, so it
 propagates through types rather than escaping through the stack. A `try/catch`
 tells you nothing about what it might catch; a returned `craftException` carries
 its code and payload all the way to whoever handles it — and the compiler knows

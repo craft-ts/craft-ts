@@ -1352,7 +1352,9 @@ describe('insertions migration — review regressions', () => {
         queryEffect('q', config, () => ({ v: 1, f: () => 1 }));
         craftUse(x);
       `).text,
-    ).toContain("import { craftUse, craftExpose, craftMethod } from '@craft-ts/core';");
+    ).toContain(
+      "import { craftUse, craftExpose, craftMethod } from '@craft-ts/core';",
+    );
   });
 
   // Before, an insertion with a return exposed ONLY the returned object:
@@ -1561,8 +1563,18 @@ describe('insertions migration — review regressions', () => {
     );
     const [before] = insertionApis(input);
     const [after] = insertionApis(result.text);
-    expect(Object.keys(before!).sort()).toEqual(['kept', 'label', 'run', 'total']);
-    expect(Object.keys(after!).sort()).toEqual(['kept', 'label', 'run', 'total']);
+    expect(Object.keys(before!).sort()).toEqual([
+      'kept',
+      'label',
+      'run',
+      'total',
+    ]);
+    expect(Object.keys(after!).sort()).toEqual([
+      'kept',
+      'label',
+      'run',
+      'total',
+    ]);
 
     // A `@craft-ts/core` namespace import: `craft.craftPrivate(...)`.
     expect(

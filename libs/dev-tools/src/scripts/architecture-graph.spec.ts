@@ -251,7 +251,7 @@ describe('source trigger ownership', () => {
         declare function CraftTemporalRuntime(): any;
         const { View } = craftService({ name: 'View' }, function* () {
           const temporal = yield* CraftTemporalRuntime();
-          const refreshRequested$ = yield* source$<number>('refreshRequested$');
+          const refreshRequested$ = yield* source$<number, 'refreshRequested$'>('refreshRequested$');
           let refreshCount = 0;
           const refreshAgain = () => {
             refreshRequested$.emit(++refreshCount);
@@ -277,7 +277,7 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const { View } = craftService({ name: 'View' }, function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           const refresh = yield* craftMethod('refresh', function* () {
             refresh$.emit();
           });
@@ -298,7 +298,7 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const { View } = craftService({ name: 'View' }, function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           yield* craftMethod('refresh', function* () { refresh$.emit(); });
         });
         const Page = craftComponent('Page', function* () {
@@ -321,7 +321,7 @@ describe('source trigger ownership', () => {
           return null;
         });
         const { Actions } = craftService({ name: 'Actions' }, function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           yield* craftMethod('refresh', function* () { refresh$.emit(); });
         });
         const { View } = craftService({ name: 'View' }, function* () {
@@ -341,7 +341,7 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const { View } = craftService({ name: 'View' }, function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           const publish = yield* craftMethod('publish', function* () { refresh$.emit(); });
           yield* craftMethod('refresh', function* () { yield* publish(); });
         });
@@ -359,7 +359,7 @@ describe('source trigger ownership', () => {
         ${STUBS}
         declare function widget(options: { render: unknown }): unknown;
         const { View } = craftService({ name: 'View' }, function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           yield* craftMethod('refresh', function* () { refresh$.emit(); });
         });
         const Page = craftComponent('Page', function* () {
@@ -376,8 +376,8 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const { View } = craftService({ name: 'View' }, function* () {
-          const native$ = yield* source$<void>('native$');
-          const background$ = yield* source$<void>('background$');
+          const native$ = yield* source$('native$');
+          const background$ = yield* source$('background$');
           yield* craftMethod('nativePick', function* () { native$.emit(); });
           yield* craftMethod('background', function* () { background$.emit(); });
         });
@@ -422,7 +422,7 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const { View } = craftService({ name: 'View' }, function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           const refresh = yield* craftMethod('refresh', function* () {
             refresh$.emit();
           });
@@ -439,7 +439,7 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const Page = craftComponent('Page', function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           return button({ click: () => refresh$.emit() }, 'Refresh');
         });
       `,
@@ -453,7 +453,7 @@ describe('source trigger ownership', () => {
       'app.ts': `
         ${STUBS}
         const Page = craftComponent('Page', function* () {
-          const refresh$ = yield* source$<void>('refresh$');
+          const refresh$ = yield* source$('refresh$');
           return input({ input: () => refresh$.emit() });
         });
       `,
@@ -2041,7 +2041,7 @@ describe('declarative architecture rules', () => {
       'app.ts': `
         ${STUBS}
 
-        const reset$ = source$<void>('reset$');
+        const reset$ = source$('reset$');
 
         const { Counter } = craftService(
           { name: 'Counter', providedIn: 'global' },
@@ -3596,7 +3596,7 @@ describe('assertCraftEffectNoImperativeSync', () => {
       'app.ts': `
         ${STUBS}
 
-        const reset$ = source$<void>('reset$');
+        const reset$ = source$('reset$');
 
         const { Sync } = craftService(
           { name: 'Sync', providedIn: 'global' },

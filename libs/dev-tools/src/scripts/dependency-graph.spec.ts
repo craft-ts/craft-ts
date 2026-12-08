@@ -1355,7 +1355,7 @@ describe('analyzeDependencyGraph insertions', () => {
             const machine = yield* craftStateMachine(
               'editor',
               function* () {
-                const change$ = yield* source$<string>('change$');
+                const change$ = yield* source$<string, 'change$'>('change$');
                 return { change$ };
               },
               function* (_context, transit) {

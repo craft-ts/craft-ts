@@ -1365,7 +1365,7 @@ const count = events.pipe(scan((value, delta) => value + delta, 0));
 function add(delta: number) { total += delta; }
 
 // ✅ state owns its initial value and event-driven transitions
-const increment$ = yield* source$<number>('increment$');
+const increment$ = yield* source$<number, 'increment$'>('increment$');
 yield* state('count', 0, function* ({ update }) {
   yield* on$(increment$, (delta) => update((value) => value + delta));
 });
@@ -1385,7 +1385,7 @@ function clearImportedSession() {
 }
 
 // After: one event carries the intent; each state reacts to it.
-const clearImportedSession$ = source$<void>('clearImportedSession');
+const clearImportedSession$ = source$('clearImportedSession');
 
 const session = state('session', initialSession, function* ({ set }) {
   yield* on$(clearImportedSession$, () => set(undefined));

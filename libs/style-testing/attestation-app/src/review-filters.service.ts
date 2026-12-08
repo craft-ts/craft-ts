@@ -30,7 +30,7 @@ import {
 export const { ReviewFilters } = craftService(
   { name: 'ReviewFilters', providedIn: 'global' },
   function* () {
-    const clearFilters$ = source$<void>('clearFilters$');
+    const clearFilters$ = source$('clearFilters$');
 
     const componentFilter = yield* state(
       'componentFilter',

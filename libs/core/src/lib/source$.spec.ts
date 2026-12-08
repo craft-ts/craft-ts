@@ -12,7 +12,7 @@ describe('source$', () => {
   });
   it('should generate a source that enable to emit a value, and the listener to receive it', () => {
     CraftTestBed.runInCraftContext(() => {
-      const mySource = source$<string>('mySource');
+      const mySource = source$<string, 'mySource'>('mySource');
 
       //expectTypeOf(mySource).toEqualTypeOf<Source<string>>();
 
@@ -32,7 +32,7 @@ describe('source$', () => {
 
   it('A listener at n+1 should not get the value when listened and get data for the first time', () => {
     CraftTestBed.runInCraftContext(() => {
-      const mySource = source$<string>('mySource');
+      const mySource = source$<string, 'mySource'>('mySource');
 
       mySource.emit('Hello World');
 
@@ -47,7 +47,7 @@ describe('source$', () => {
   describe('replay', () => {
     it('replays the last n values to a late subscriber, oldest first', () => {
       CraftTestBed.runInCraftContext(() => {
-        const mySource = source$<number>('mySource', { replay: 2 });
+        const mySource = source$<number, 'mySource'>('mySource', { replay: 2 });
         mySource.emit(1);
         mySource.emit(2);
         mySource.emit(3);
@@ -62,8 +62,8 @@ describe('source$', () => {
 
     it('replays through asReadonly and does not replay without the option', () => {
       CraftTestBed.runInCraftContext(() => {
-        const replayed = source$<number>('replayed', { replay: 1 });
-        const plain = source$<number>('plain');
+        const replayed = source$<number, 'replayed'>('replayed', { replay: 1 });
+        const plain = source$<number, 'plain'>('plain');
         replayed.emit(1);
         plain.emit(1);
 
@@ -81,7 +81,9 @@ describe('source$', () => {
   describe('initial', () => {
     it('holds the initial value and replays it to the first subscriber', () => {
       CraftTestBed.runInCraftContext(() => {
-        const mySource = source$<number>('mySource', { initial: 10 });
+        const mySource = source$<number, 'mySource'>('mySource', {
+          initial: 10,
+        });
         expectTypeOf(mySource.value()).toEqualTypeOf<number>();
 
         const values: number[] = [];
@@ -95,7 +97,9 @@ describe('source$', () => {
 
     it('replays only the latest value once emissions followed the initial one', () => {
       CraftTestBed.runInCraftContext(() => {
-        const mySource = source$<number>('mySource', { initial: 0 });
+        const mySource = source$<number, 'mySource'>('mySource', {
+          initial: 0,
+        });
         mySource.emit(1);
         mySource.emit(2);
 
@@ -108,7 +112,7 @@ describe('source$', () => {
 
     it('keeps value() undefined-typed without an initial value', () => {
       CraftTestBed.runInCraftContext(() => {
-        const mySource = source$<number>('mySource');
+        const mySource = source$<number, 'mySource'>('mySource');
 
         expectTypeOf(mySource.value()).toEqualTypeOf<number | undefined>();
         expect(mySource.value()).toBeUndefined();

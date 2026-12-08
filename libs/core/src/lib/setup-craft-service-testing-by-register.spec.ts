@@ -1,6 +1,4 @@
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { craftUse } from './craft-use';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
@@ -23,16 +21,20 @@ describe('setupCraftServiceTestingByRegister', () => {
         yield* state('count', 0);
       },
     );
-    const result = await setupCraftServiceTestingByRegister(Bump, { Bump: provideBump() });
+    const result = await setupCraftServiceTestingByRegister(Bump, {
+      Bump: provideBump(),
+    });
     expect(result.injector.run(() => craftUse(result.sut.count()))).toBe(0);
     const { Wide, provideWide } = craftService(
       { name: 'Wide', providedIn: 'toProvide' },
       function* () {
-        yield* source$<void>('wide$');
+        yield* source$('wide$');
         yield* state('count', 1);
       },
     );
-    const wide = await setupCraftServiceTestingByRegister(Wide, { Wide: provideWide() });
+    const wide = await setupCraftServiceTestingByRegister(Wide, {
+      Wide: provideWide(),
+    });
     expect(wide.injector.run(() => craftUse(wide.sut.count()))).toBe(1);
   });
 
@@ -58,7 +60,7 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { RootCounter, provideRootCounter } = craftService(
       { name: 'RootCounter', providedIn: 'toProvide' },
       function* () {
-        yield* source$<void>('rootLocal$');
+        yield* source$('rootLocal$');
         const { incrementParent } = yield* ParentCounter(
           undefined,
           ({ incrementParent }) => ({ incrementParent }),
@@ -108,8 +110,9 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { CounterConsumer, provideCounterConsumer } = craftService(
       { name: 'CounterConsumer', providedIn: 'toProvide' },
       function* () {
-        const counter = (yield* Counter(undefined, ({ counter }) => ({ counter })))
-          .counter;
+        const counter = (yield* Counter(undefined, ({ counter }) => ({
+          counter,
+        }))).counter;
 
         yield* craftExpose('read', () => craftUse(counter()));
         yield* craftExpose('increment', () => counter.increment());
@@ -143,8 +146,9 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { CounterConsumer, provideCounterConsumer } = craftService(
       { name: 'CounterConsumer', providedIn: 'toProvide' },
       function* () {
-        const counter = (yield* Counter(undefined, ({ counter }) => ({ counter })))
-          .counter;
+        const counter = (yield* Counter(undefined, ({ counter }) => ({
+          counter,
+        }))).counter;
 
         yield* craftExpose('read', () => craftUse(counter()));
         yield* craftExpose('increment', () => counter.increment());
@@ -335,14 +339,14 @@ describe('setupCraftServiceTestingByRegister', () => {
 
     const { sut, mocks } = await setupCraftServiceTestingByRegister(
       CounterConsumer,
-      ({
+      {
         CounterConsumer: provideCounterConsumer(),
         Counter: {
           counter: rootCallable,
           increment,
           decrement,
         },
-      } as never),
+      } as never,
     );
 
     expect(sut.read()).toBe(41);
@@ -409,22 +413,19 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { SharedCounter, provideSharedCounter } = craftService(
       { name: 'SharedCounter', providedIn: 'toProvide' },
       function* () {
-        yield* state(
-          'sharedCounter',
-          0,
-          function* ({ update }) {
-            yield* craftMethod('increment', () => update((value) => value + 1));
-          },
-        );
+        yield* state('sharedCounter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
     const { LeftCounter } = craftService(
       { name: 'LeftCounter', providedIn: 'toProvide' },
       function* () {
-        const shared = (
-          yield* SharedCounter(undefined, ({ sharedCounter }) => ({ sharedCounter }))
-        ).sharedCounter;
+        const shared = (yield* SharedCounter(
+          undefined,
+          ({ sharedCounter }) => ({ sharedCounter }),
+        )).sharedCounter;
 
         yield* craftExpose('incrementLeft', () => shared.increment());
       },
@@ -433,9 +434,10 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { RightCounter, provideRightCounter } = craftService(
       { name: 'RightCounter', providedIn: 'toProvide' },
       function* () {
-        const shared = (
-          yield* SharedCounter(undefined, ({ sharedCounter }) => ({ sharedCounter }))
-        ).sharedCounter;
+        const shared = (yield* SharedCounter(
+          undefined,
+          ({ sharedCounter }) => ({ sharedCounter }),
+        )).sharedCounter;
 
         yield* craftExpose('incrementRight', () => shared.increment());
         yield* craftExpose('readSharedFromRight', () => craftUse(shared()));
@@ -493,9 +495,9 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { MidCounter } = craftService(
       { name: 'MidCounter', providedIn: 'toProvide' },
       function* () {
-        const child = (
-          yield* ChildCounter(undefined, ({ childCounter }) => ({ childCounter }))
-        ).childCounter;
+        const child = (yield* ChildCounter(undefined, ({ childCounter }) => ({
+          childCounter,
+        }))).childCounter;
 
         yield* craftExpose('incrementMid', () => child.increment());
       },
@@ -520,9 +522,9 @@ describe('setupCraftServiceTestingByRegister', () => {
           undefined,
           ({ incrementParent }) => ({ incrementParent }),
         );
-        const child = (
-          yield* ChildCounter(undefined, ({ childCounter }) => ({ childCounter }))
-        ).childCounter;
+        const child = (yield* ChildCounter(undefined, ({ childCounter }) => ({
+          childCounter,
+        }))).childCounter;
 
         yield* craftExpose('incrementRoot', () => {
           incrementParent();
@@ -557,22 +559,19 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { SharedCounter } = craftService(
       { name: 'SharedCounter', providedIn: 'toProvide' },
       function* () {
-        yield* state(
-          'sharedCounter',
-          0,
-          function* ({ update }) {
-            yield* craftMethod('increment', () => update((value) => value + 1));
-          },
-        );
+        yield* state('sharedCounter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((value) => value + 1));
+        });
       },
     );
 
     const { LeftCounter } = craftService(
       { name: 'LeftCounter', providedIn: 'toProvide' },
       function* () {
-        const shared = (
-          yield* SharedCounter(undefined, ({ sharedCounter }) => ({ sharedCounter }))
-        ).sharedCounter;
+        const shared = (yield* SharedCounter(
+          undefined,
+          ({ sharedCounter }) => ({ sharedCounter }),
+        )).sharedCounter;
 
         yield* craftExpose('incrementLeft', () => shared.increment());
       },
@@ -640,7 +639,6 @@ describe('setupCraftServiceTestingByRegister', () => {
           calls.push('started');
           return undefined;
         });
-
       },
     );
 
@@ -695,7 +693,6 @@ describe('setupCraftServiceTestingByRegister', () => {
               });
             }),
         );
-
       },
     );
 
@@ -735,7 +732,6 @@ describe('setupCraftServiceTestingByRegister', () => {
           calls.push('started');
           return undefined;
         });
-
       },
     );
 
@@ -819,7 +815,6 @@ describe('setupCraftServiceTestingByRegister', () => {
           calls.push('started');
           return undefined;
         });
-
       },
     );
 
@@ -840,11 +835,11 @@ describe('setupCraftServiceTestingByRegister', () => {
         },
       );
 
-    await setupCraftServiceTestingByRegister(NotReachedRegisterHost, ({
+    await setupCraftServiceTestingByRegister(NotReachedRegisterHost, {
       NotReachedRegisterHost: provideNotReachedRegisterHost(),
       NotReachedRegisterParent: { read: () => 41 } as never,
       NotReachedRegisterStartup: 'notReached',
-    } as never));
+    } as never);
 
     expect(calls).toEqual([]);
   });
@@ -862,9 +857,9 @@ describe('setupCraftServiceTestingByRegister', () => {
     const { ParentCounter } = craftService(
       { name: 'ParentCounter', providedIn: 'toProvide' },
       function* () {
-        const child = (
-          yield* ChildCounter(undefined, ({ childCounter }) => ({ childCounter }))
-        ).childCounter;
+        const child = (yield* ChildCounter(undefined, ({ childCounter }) => ({
+          childCounter,
+        }))).childCounter;
 
         yield* craftExpose('incrementParent', () => child.increment());
       },
@@ -877,9 +872,9 @@ describe('setupCraftServiceTestingByRegister', () => {
           undefined,
           ({ incrementParent }) => ({ incrementParent }),
         );
-        const child = (
-          yield* ChildCounter(undefined, ({ childCounter }) => ({ childCounter }))
-        ).childCounter;
+        const child = (yield* ChildCounter(undefined, ({ childCounter }) => ({
+          childCounter,
+        }))).childCounter;
 
         yield* craftExpose('incrementRoot', () => {
           incrementParent();
@@ -1015,10 +1010,9 @@ describe('setupCraftServiceTestingByRegister.boundaryOnly', () => {
     const { BoundaryOnlyDomain } = craftService(
       { name: 'BoundaryOnlyDomain', providedIn: 'global' },
       function* () {
-        const { read } = yield* BoundaryOnlyStorage(
-          undefined,
-          ({ read }) => ({ read }),
-        );
+        const { read } = yield* BoundaryOnlyStorage(undefined, ({ read }) => ({
+          read,
+        }));
 
         yield* craftExpose('read', () => `domain:${read()}`);
       },
