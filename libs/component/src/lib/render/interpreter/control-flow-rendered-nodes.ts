@@ -1,0 +1,684 @@
+/**
+ * Control-flow rendered nodes: keyed `for` lists, `if` and `match`.
+ */
+
+import {
+  ɵrunCraftCleanups,
+  ɵdestroyCraftOwner,
+  ɵsettledReader,
+  ɵsettledValueReader,
+  ɵinjectCraftTemporalRuntime,
+  ɵchildCraftRenderIdentity,
+  ɵcraftBatch,
+  ɵcraftPrivateCell,
+  type ɵCraftPrivateCell,
+} from '@craft-ts/core/internal';
+import {
+  executeTemplateTrace,
+  isDeepYieldable,
+  deepYieldable,
+  markYieldableValue,
+  type AnyCraftException,
+  runInCraftContext,
+} from '@craft-ts/core';
+import { signal, type EffectRef } from '../../host-runtime';
+import type { InputValue } from '../../types';
+import type {
+  CraftNode,
+  CraftNodeChildren,
+  ForNode,
+  IfNode,
+  MatchNode,
+} from '../vnode';
+import { CraftUnhandledExceptionError } from '../../catch-node';
+import {
+  ɵinjectForSchedulerIn,
+  createForScheduler,
+  SyncForScheduler,
+  type CancelHandle,
+  type ForSchedulePolicy,
+  type ForScheduler,
+} from '../../for-scheduling';
+import {
+  type NativeNode,
+  type NativeParent,
+  type NativeAnchor,
+  removeNode,
+} from './host-nodes';
+import {
+  type RenderContext,
+  type TemplateTraceState,
+  childContext,
+  tracePhase,
+  traceContext,
+  isHydrating,
+} from './render-context';
+import {
+  renderBlockChildren,
+  createRenderEffect,
+  resolveTemplateValue,
+} from './template-bindings';
+import {
+  type RenderedNode,
+  keepCleanupError,
+  throwCleanupErrors,
+} from './rendered-children';
+import {
+  type FragmentRenderedNode,
+  createFragment,
+} from './fragment-rendered-nodes';
+
+// Keep the reader's closure outside reconciliation: a surviving sibling must
+// not retain the previous/next entry maps and the removed rows they contained.
+function createForIndexReader(read: () => number): InputValue<number> {
+  return ɵsettledReader(read) as InputValue<number>;
+}
+
+const MAX_FOR_SOURCE_PASSES = 8;
+
+/** Same rows in the same order: a derived source may rebuild its array. */
+function sameForItems(
+  next: readonly unknown[] | null | undefined,
+  previous: readonly unknown[] | null | undefined,
+): boolean {
+  if (Object.is(next, previous)) return true;
+  const nextItems = next ?? [];
+  const previousItems = previous ?? [];
+  return (
+    nextItems.length === previousItems.length &&
+    nextItems.every((item, index) => Object.is(item, previousItems[index]))
+  );
+}
+
+interface ForRenderedEntry {
+  readonly key: unknown;
+  item: unknown;
+  index: number;
+  // Read only through `indexReader`: a renderer-private cell.
+  readonly indexSignal: ɵCraftPrivateCell<number>;
+  readonly indexReader: InputValue<number>;
+  view: FragmentRenderedNode;
+  /** Context of a view the ordering pass has yet to create. */
+  pendingContext: RenderContext | undefined;
+  readonly traceState: TemplateTraceState;
+  renderEffect?: EffectRef;
+  rendered: boolean;
+}
+
+const NO_FOR_SOURCE = Symbol('no-for-source');
+
+export class ForRenderedNode implements RenderedNode {
+  readonly kind = 'for';
+  private entries = new Map<unknown, ForRenderedEntry>();
+  private emptyView: FragmentRenderedNode | undefined;
+  private readonly descriptor;
+  private readonly effectRef: EffectRef;
+
+  private node: ForNode<unknown, unknown>;
+  private readonly parent: NativeParent;
+  private readonly start: NativeAnchor;
+  private readonly end: NativeAnchor;
+  private readonly context: RenderContext;
+  private scheduler: ForScheduler & { destroy?(): void };
+  private ownsScheduler = false;
+  private schedulePolicy: ForSchedulePolicy | undefined;
+  private schedulerConfigured = false;
+  private readonly pendingTasks = new Set<CancelHandle>();
+  private reconcileVersion = 0;
+  private deepSourceOf: unknown = NO_FOR_SOURCE;
+  private deepSource = false;
+
+  constructor(
+    node: ForNode<unknown, unknown>,
+    parent: NativeParent,
+    start: NativeAnchor,
+    end: NativeAnchor,
+    context: RenderContext,
+  ) {
+    this.node = node;
+    this.parent = parent;
+    this.start = start;
+    this.end = end;
+    this.context = context;
+    this.scheduler = createForScheduler({
+      enabled: false,
+      strategy: 'sync',
+      frameBudgetMs: 4,
+    });
+    this.configureScheduler(node.schedule);
+    this.descriptor = signal(node);
+    this.effectRef = createRenderEffect(context, 'for-node', () => {
+      const previousItemTemplate = this.node.itemTemplate;
+      this.node = this.descriptor();
+      this.configureScheduler(this.node.schedule);
+      let itemTemplateChanged = this.node.itemTemplate !== previousItemTemplate;
+      let items = this.readSource();
+      // Publish positions and commit DOM order before dependent effects flush.
+      // The batch closes inside this effect, so it flushes the effects already
+      // queued; one of them may publish a new source (a service shortcut's
+      // reader) while this effect still runs, and that change does not run it
+      // again. Read the source once more and reconcile until it holds still.
+      for (let pass = 0; pass < MAX_FOR_SOURCE_PASSES; pass++) {
+        const current = items;
+        const templateChanged = itemTemplateChanged;
+        ɵcraftBatch(() => this.reconcile(current, templateChanged));
+        const next = this.readSource();
+        if (sameForItems(next, current)) break;
+        items = next;
+        itemTemplateChanged = false;
+      }
+    });
+  }
+
+  firstNode(): NativeNode {
+    return this.start;
+  }
+
+  lastNode(): NativeNode {
+    return this.end;
+  }
+
+  patch(node: CraftNode): boolean {
+    if (node.kind !== 'for') {
+      return false;
+    }
+    this.descriptor.set(node);
+    return true;
+  }
+
+  private readSource(): readonly unknown[] | null | undefined {
+    return resolveTemplateValue(this.node.source, this.context) as
+      | readonly unknown[]
+      | null
+      | undefined;
+  }
+
+  private reconcile(
+    items: readonly unknown[] | null | undefined,
+    itemTemplateChanged = false,
+  ): void {
+    const collection = items ?? [];
+
+    const keys = collection.map((item, index) => this.node.track(item, index));
+    const seenKeys = new Set<unknown>();
+    keys.forEach((key) => {
+      if (seenKeys.has(key)) {
+        throw new Error(
+          `forNode() received the duplicate key "${String(key)}".`,
+        );
+      }
+      seenKeys.add(key);
+    });
+
+    this.reconcileVersion += 1;
+    this.cancelPendingTasks();
+
+    if (collection.length === 0) {
+      this.entries.forEach((entry) => {
+        entry.renderEffect?.destroy();
+        entry.view.destroy();
+      });
+      this.entries.clear();
+
+      if (this.node.empty) {
+        const emptyContext = childContext(this.context, {
+          identity: ɵchildCraftRenderIdentity(this.context.identity, 'empty'),
+        });
+        if (this.emptyView) {
+          this.emptyView.patchChildren(
+            renderBlockChildren(emptyContext, 'empty', this.node.empty),
+          );
+        } else {
+          this.emptyView = createFragment(
+            this.parent,
+            this.end,
+            emptyContext,
+            renderBlockChildren(emptyContext, 'empty', this.node.empty),
+            'craft-empty',
+          );
+        }
+      } else {
+        this.emptyView?.destroy();
+        this.emptyView = undefined;
+      }
+      return;
+    }
+
+    this.emptyView?.destroy();
+    this.emptyView = undefined;
+
+    const previous = this.entries;
+    const next = new Map<unknown, ForRenderedEntry>();
+    const nextOrdered: ForRenderedEntry[] = [];
+    // A new entry is created where it belongs, by the ordering pass below: a
+    // row inserted between two rows is one insertion, not a move of every row
+    // around it. While server HTML is being claimed, boundaries are claimed
+    // in document order, so entries are created here, in that order.
+    const createInPlace = !isHydrating(this.context);
+
+    const entriesToRender: ForRenderedEntry[] = [];
+    collection.forEach((item, index) => {
+      const key = keys[index];
+      let entry = previous.get(key);
+      if (entry) {
+        if (
+          itemTemplateChanged ||
+          !Object.is(entry.item, item) ||
+          !entry.rendered
+        ) {
+          entry.item = item;
+          entriesToRender.push(entry);
+        }
+        if (entry.index !== index) {
+          entry.index = index;
+          entry.indexSignal.set(index);
+        }
+      } else {
+        const traceState = { renderCount: 0 };
+        const indexSignal = ɵcraftPrivateCell(index);
+        const indexReader = createForIndexReader(indexSignal);
+        const entryContext = childContext(this.context, {
+          identity: ɵchildCraftRenderIdentity(
+            this.context.identity,
+            `item:${String(key)}`,
+          ),
+          replayTargetStable:
+            this.context.replayTargetStable !== false &&
+            String(key) !== String(index),
+        });
+        entry = {
+          key,
+          item,
+          index,
+          indexSignal,
+          indexReader,
+          traceState,
+          rendered: false,
+          pendingContext: createInPlace ? entryContext : undefined,
+          view: createInPlace
+            ? (undefined as unknown as FragmentRenderedNode)
+            : createFragment(
+                this.parent,
+                this.end,
+                entryContext,
+                [],
+                `craft-for:${String(key)}`,
+              ),
+        };
+        entriesToRender.push(entry);
+      }
+
+      next.set(key, entry);
+      nextOrdered.push(entry);
+    });
+
+    previous.forEach((entry, key) => {
+      if (!next.has(key)) {
+        entry.renderEffect?.destroy();
+        entry.view.destroy();
+      }
+    });
+
+    let before: NativeNode = this.end;
+    for (let index = nextOrdered.length - 1; index >= 0; index -= 1) {
+      const entry = nextOrdered[index];
+      const entryContext = entry.pendingContext;
+      if (entryContext !== undefined) {
+        entry.pendingContext = undefined;
+        entry.view = createFragment(
+          this.parent,
+          before,
+          entryContext,
+          [],
+          `craft-for:${String(entry.key)}`,
+        );
+      } else if (
+        this.context.renderer.nextOf(entry.view.lastNode()) !== before
+      ) {
+        entry.view.moveBefore(before);
+      }
+      before = entry.view.firstNode();
+    }
+
+    this.entries = next;
+
+    entriesToRender.forEach((entry) => this.scheduleEntryRender(entry));
+  }
+
+  private configureScheduler(policy: ForSchedulePolicy | undefined): void {
+    if (this.schedulerConfigured && this.schedulePolicy === policy) return;
+
+    if (this.ownsScheduler) this.scheduler.destroy?.();
+    this.schedulePolicy = policy;
+    this.schedulerConfigured = true;
+    this.cancelPendingTasks();
+
+    const injected = ɵinjectForSchedulerIn(this.context.injector);
+    if (injected) {
+      this.scheduler = injected;
+      this.ownsScheduler = false;
+      return;
+    }
+
+    this.scheduler = createForScheduler(
+      policy ?? { enabled: false, strategy: 'sync', frameBudgetMs: 4 },
+      () =>
+        runInCraftContext(this.context.injector, () =>
+          ɵinjectCraftTemporalRuntime(),
+        ),
+    );
+    this.ownsScheduler = true;
+  }
+
+  private scheduleEntryRender(entry: ForRenderedEntry): void {
+    // Cancelled pending updates must be scheduled again on the next reconcile.
+    entry.rendered = false;
+    // Retire its template subscription before publishing a moved index can
+    // flush it, otherwise a deferred item update could render once now and
+    // once again when its scheduled task runs. Descendant bindings stay live.
+    entry.renderEffect?.destroy();
+    entry.renderEffect = undefined;
+    // The synchronous scheduler runs its task at once and has nothing to
+    // cancel: the entry is rendered here, without a task to hand over.
+    if (this.scheduler.constructor === SyncForScheduler) {
+      this.renderEntry(entry);
+      return;
+    }
+    const version = this.reconcileVersion;
+    const scheduled = {
+      completed: false,
+      handle: undefined as CancelHandle | undefined,
+    };
+    const handle = this.scheduler.schedule(() => {
+      scheduled.completed = true;
+      if (scheduled.handle) this.pendingTasks.delete(scheduled.handle);
+      if (version !== this.reconcileVersion || !this.entries.has(entry.key)) {
+        return;
+      }
+      this.renderEntry(entry);
+    });
+    scheduled.handle = handle;
+    if (!scheduled.completed) this.pendingTasks.add(handle);
+  }
+
+  private renderEntry(entry: ForRenderedEntry): void {
+    entry.renderEffect = createRenderEffect(this.context, 'for-item', () =>
+      entry.view.patchChildren(
+        this.renderItem(
+          entry.traceState,
+          entry.item,
+          entry.indexReader,
+          entry.key,
+        ),
+      ),
+    );
+    entry.rendered = true;
+  }
+
+  private cancelPendingTasks(): void {
+    const pending = [...this.pendingTasks];
+    this.pendingTasks.clear();
+    ɵrunCraftCleanups(
+      pending.map((handle) => () => {
+        handle.cancel();
+      }),
+    );
+  }
+
+  private renderItem(
+    traceState: TemplateTraceState,
+    item: unknown,
+    index: InputValue<number>,
+    key: unknown,
+  ): CraftNodeChildren {
+    traceState.renderCount += 1;
+    // The item is known: reading it hands the value back, without a
+    // generator object at each read.
+    const itemReader = ɵsettledValueReader(item);
+    const source = this.node.source;
+    if (source !== this.deepSourceOf) {
+      // Asked once for a source: it does not change with the row.
+      this.deepSourceOf = source;
+      this.deepSource = isDeepYieldable(source);
+    }
+    const itemInput = this.deepSource
+      ? deepYieldable(
+          markYieldableValue(
+            itemReader,
+            `${this.node.sourceName ?? 'forNode'}.item`,
+          ),
+        )
+      : itemReader;
+
+    return renderBlockChildren(
+      childContext(this.context, {
+        traceState,
+        identity: ɵchildCraftRenderIdentity(
+          this.context.identity,
+          `item:${String(key)}`,
+        ),
+      }),
+      'for',
+      this.node.itemTemplate,
+      [itemInput, index],
+    );
+  }
+
+  destroy(detached?: boolean): void {
+    ɵdestroyCraftOwner(this, [
+      () => {
+        this.effectRef.destroy();
+      },
+      () => {
+        this.reconcileVersion += 1;
+      },
+      () => {
+        this.cancelPendingTasks();
+      },
+      () => {
+        if (this.ownsScheduler) this.scheduler.destroy?.();
+      },
+      () => {
+        let errors: unknown[] | undefined;
+        for (const entry of this.entries.values()) {
+          try {
+            entry.renderEffect?.destroy();
+          } catch (error) {
+            errors = keepCleanupError(errors, error);
+          }
+          try {
+            entry.view.destroy(detached);
+          } catch (error) {
+            errors = keepCleanupError(errors, error);
+          }
+        }
+        throwCleanupErrors(errors);
+      },
+      () => {
+        this.emptyView?.destroy(detached);
+      },
+      () => {
+        if (!detached) removeNode(this.context.renderer, this.start);
+      },
+      () => {
+        if (!detached) removeNode(this.context.renderer, this.end);
+      },
+    ]);
+  }
+}
+
+export class IfRenderedNode implements RenderedNode {
+  readonly kind = 'if';
+  private readonly view: FragmentRenderedNode;
+  private active: boolean | undefined;
+  private readonly descriptor;
+  private readonly effectRef: EffectRef;
+
+  private node: IfNode;
+  private readonly context: RenderContext;
+
+  constructor(
+    node: IfNode,
+    parent: NativeParent,
+    before: NativeNode | null,
+    context: RenderContext,
+  ) {
+    this.node = node;
+    this.context = context;
+    this.descriptor = signal(node);
+    this.view = createFragment(
+      parent,
+      before,
+      context,
+      [],
+      `craft-if:${node.conditionName}`,
+    );
+    this.effectRef = createRenderEffect(context, 'if-node', () => {
+      this.node = this.descriptor();
+      this.active = this.isTrue();
+      this.view.patchChildren(this.children());
+    });
+  }
+
+  firstNode(): NativeNode {
+    return this.view.firstNode();
+  }
+
+  lastNode(): NativeNode {
+    return this.view.lastNode();
+  }
+
+  patch(node: CraftNode): boolean {
+    if (node.kind !== 'if' || node.conditionName !== this.node.conditionName) {
+      return false;
+    }
+    this.descriptor.set(node);
+    return true;
+  }
+
+  private isTrue(): boolean {
+    return Boolean(resolveTemplateValue(this.node.condition, this.context));
+  }
+
+  private children(): CraftNodeChildren {
+    return this.active
+      ? renderBlockChildren(
+          this.context,
+          this.node.conditionName,
+          this.node.whenTrue,
+        )
+      : this.node.whenFalse
+        ? renderBlockChildren(
+            this.context,
+            this.node.conditionName,
+            this.node.whenFalse,
+          )
+        : [];
+  }
+
+  destroy(detached?: boolean): void {
+    ɵdestroyCraftOwner(this, [
+      () => {
+        this.effectRef.destroy();
+      },
+      () => {
+        this.view.destroy(detached);
+      },
+    ]);
+  }
+}
+
+export class MatchRenderedNode implements RenderedNode {
+  readonly kind = 'match';
+  private readonly view: FragmentRenderedNode;
+  private handledExceptionCode: string | undefined;
+  private readonly descriptor;
+  private readonly effectRef: EffectRef;
+
+  private node: MatchNode;
+  private readonly context: RenderContext;
+
+  constructor(
+    node: MatchNode,
+    parent: NativeParent,
+    before: NativeNode | null,
+    context: RenderContext,
+  ) {
+    this.node = node;
+    this.context = context;
+    this.descriptor = signal(node);
+    this.view = createFragment(parent, before, context, [], 'craft-match-node');
+    this.effectRef = createRenderEffect(context, 'match-node', () => {
+      this.node = this.descriptor();
+      this.view.patchChildren(this.children());
+    });
+  }
+
+  firstNode(): NativeNode {
+    return this.view.firstNode();
+  }
+
+  lastNode(): NativeNode {
+    return this.view.lastNode();
+  }
+
+  patch(node: CraftNode): boolean {
+    if (node.kind !== 'match' || node.key !== this.node.key) {
+      return false;
+    }
+    this.descriptor.set(node);
+    return true;
+  }
+
+  private children(): CraftNodeChildren {
+    if (this.handledExceptionCode) {
+      this.context.handledResourceExceptionCodes?.delete(
+        this.handledExceptionCode,
+      );
+      this.handledExceptionCode = undefined;
+    }
+    const exception = resolveTemplateValue(this.node.source, this.context) as
+      | AnyCraftException
+      | undefined;
+    if (!exception) return [];
+    const code = (exception as Record<PropertyKey, unknown>)[this.node.key];
+    // Resource exception buckets use an empty object when no exception is
+    // present. Do not turn that implementation detail into an exception with
+    // an `undefined` discriminator during a later component rerender.
+    if (code === undefined || code === null) return [];
+    const handler = this.node.handlers[String(code)];
+    if (!handler) {
+      throw new CraftUnhandledExceptionError(exception as AnyCraftException);
+    }
+    this.handledExceptionCode = String(code);
+    this.context.handledResourceExceptionCodes?.add(this.handledExceptionCode);
+    return executeTemplateTrace(
+      this.context.injector,
+      traceContext(
+        this.context,
+        'block',
+        tracePhase(this.context),
+        String(this.node.key),
+      ),
+      () => handler(exception as AnyCraftException),
+    );
+  }
+
+  destroy(detached?: boolean): void {
+    ɵdestroyCraftOwner(this, [
+      () => {
+        this.effectRef.destroy();
+      },
+      () => {
+        if (this.handledExceptionCode) {
+          this.context.handledResourceExceptionCodes?.delete(
+            this.handledExceptionCode,
+          );
+        }
+      },
+      () => {
+        this.view.destroy(detached);
+      },
+    ]);
+  }
+}
