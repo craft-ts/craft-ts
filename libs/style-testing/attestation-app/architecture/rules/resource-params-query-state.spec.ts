@@ -19,7 +19,7 @@ describe('assertResourceParamsPreferQueryParams', () => {
         'directionFilter',
       ].map((name) => ({
         name,
-        file: 'libs/review-attestation/attestation-app/src/review-filters.service.ts',
+        file: 'libs/style-testing/attestation-app/src/review-filters.service.ts',
       })),
     });
   });

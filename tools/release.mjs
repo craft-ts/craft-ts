@@ -102,8 +102,8 @@ export const releasePackages = [
     key: 'style_testing',
     name: '@craft-ts/style-testing',
     project: 'craft-ts-style-testing',
-    sourceManifest: 'libs/review-attestation/package.json',
-    distRoot: 'dist/libs/review-attestation',
+    sourceManifest: 'libs/style-testing/package.json',
+    distRoot: 'dist/libs/style-testing',
   },
   {
     key: 'ui',

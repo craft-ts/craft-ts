@@ -160,7 +160,7 @@ libs/
 ├── stream-effect/       @craft-ts/stream-effect — streams ⇄ Effect adapters
 ├── effect/              @craft-ts/effect — the Effect v4 bridge and adapters
 ├── style/               @craft-ts/style — the typed design system
-├── review-attestation/  @craft-ts/style-testing — the visual scenario matrix
+├── style-testing/       @craft-ts/style-testing — the visual scenario matrix
 │                        and the review application
 ├── attest/              @craft-ts/attest — the attestation ledger
 ├── i18n/                @craft-ts/i18n — type-safe, framework-independent i18n
@@ -399,7 +399,7 @@ npm run attest:review-app:status
 npm run attest:review-app:review
 ```
 
-See [the attestation application workflow](libs/review-attestation/attestation-app/README.md)
+See [the attestation application workflow](libs/style-testing/attestation-app/README.md)
 for the captured states, artefacts, custom report path, and the confirmed
 **Regenerate all evidence** action available inside the DevTool.
 

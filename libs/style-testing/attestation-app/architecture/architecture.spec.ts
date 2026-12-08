@@ -37,15 +37,15 @@ describe('architecture', () => {
 
   it('lists what a user can trigger, and lets no new behaviour arrive without its test', async () => {
     const rootDir = graph.graph.rootDir;
-    const appDir = `${rootDir}/libs/review-attestation/attestation-app`;
+    const appDir = `${rootDir}/libs/style-testing/attestation-app`;
     const report = behaviorObligationsReport(graph.graph, {
-      sourceRoots: ['libs/review-attestation/attestation-app/src'],
+      sourceRoots: ['libs/style-testing/attestation-app/src'],
       base: readBehaviorCatalogAtBase({
         rootDir,
-        catalogPath: 'libs/review-attestation/attestation-app/architecture/behaviors.catalog.ts',
+        catalogPath: 'libs/style-testing/attestation-app/architecture/behaviors.catalog.ts',
       }),
       waivers: behaviorWaiverList,
-      testFiles: findBehaviorTestFiles(rootDir, ['libs/review-attestation/attestation-app/src']),
+      testFiles: findBehaviorTestFiles(rootDir, ['libs/style-testing/attestation-app/src']),
       // The unit tests leave their proofs in an index out of git (`nx test`
       // runs first); at the base, the index main's last CI run published.
       traces: readBehaviorProofIndex(appDir),

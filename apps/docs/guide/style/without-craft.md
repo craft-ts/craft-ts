@@ -28,7 +28,7 @@ npm install --save-dev @craft-ts/style-testing @craft-ts/attest @craft-ts/dev-to
 | `@craft-ts/attest`        | Node                              | the ledger and the attestation state |
 
 Each line is a test, not a promise: `libs/style/src/entry-without-renderer.spec.ts`
-and its siblings in `libs/review-attestation` and `libs/attest` fail on the
+and its siblings in `libs/style-testing` and `libs/attest` fail on the
 import that would pull the renderer in, and name the file it sits in.
 
 ## Wire the plugin

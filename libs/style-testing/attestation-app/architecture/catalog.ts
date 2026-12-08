@@ -612,92 +612,92 @@ export const architectureCatalog = {
       {
         "kind": "component",
         "name": "ApplicationOverview",
-        "file": "libs/review-attestation/attestation-app/src/application-overview.ts"
+        "file": "libs/style-testing/attestation-app/src/application-overview.ts"
       }
     ],
     "bypassCardEvidenceView": [
       {
         "kind": "component",
         "name": "BypassCardEvidence",
-        "file": "libs/review-attestation/attestation-app/src/bypasses-view.ts"
+        "file": "libs/style-testing/attestation-app/src/bypasses-view.ts"
       }
     ],
     "bypassesViewModel": [
       {
         "kind": "component",
         "name": "BypassesView",
-        "file": "libs/review-attestation/attestation-app/src/bypasses-view.ts"
+        "file": "libs/style-testing/attestation-app/src/bypasses-view.ts"
       }
     ],
     "folderLayoutViewState": [
       {
         "kind": "component",
         "name": "FolderLayoutView",
-        "file": "libs/review-attestation/attestation-app/src/folder-layout-view.ts"
+        "file": "libs/style-testing/attestation-app/src/folder-layout-view.ts"
       }
     ],
     "reviewActionDialogsView": [
       {
         "kind": "component",
         "name": "ReviewActionDialogs",
-        "file": "libs/review-attestation/attestation-app/src/review-action-dialogs.ts"
+        "file": "libs/style-testing/attestation-app/src/review-action-dialogs.ts"
       }
     ],
     "reviewDecisionPanelView": [
       {
         "kind": "component",
         "name": "ReviewDecisionPanel",
-        "file": "libs/review-attestation/attestation-app/src/review-decision-panel.ts"
+        "file": "libs/style-testing/attestation-app/src/review-decision-panel.ts"
       }
     ],
     "reviewInventoryPanelsView": [
       {
         "kind": "component",
         "name": "ReviewInventoryPanels",
-        "file": "libs/review-attestation/attestation-app/src/review-inventory-panels.ts"
+        "file": "libs/style-testing/attestation-app/src/review-inventory-panels.ts"
       }
     ],
     "reviewLiveEvidenceView": [
       {
         "kind": "component",
         "name": "ReviewLiveEvidence",
-        "file": "libs/review-attestation/attestation-app/src/review-live-evidence.ts"
+        "file": "libs/style-testing/attestation-app/src/review-live-evidence.ts"
       }
     ],
     "reviewQueuePanelView": [
       {
         "kind": "component",
         "name": "ReviewQueuePanel",
-        "file": "libs/review-attestation/attestation-app/src/review-queue-panel.ts"
+        "file": "libs/style-testing/attestation-app/src/review-queue-panel.ts"
       }
     ],
     "reviewTemplateEvidenceView": [
       {
         "kind": "component",
         "name": "ReviewTemplateEvidence",
-        "file": "libs/review-attestation/attestation-app/src/review-template-evidence.ts"
+        "file": "libs/style-testing/attestation-app/src/review-template-evidence.ts"
       }
     ],
     "templateReviewGroupState": [
       {
         "kind": "component",
         "name": "TemplateReviewGroupView",
-        "file": "libs/review-attestation/attestation-app/src/template-review-group.ts"
+        "file": "libs/style-testing/attestation-app/src/template-review-group.ts"
       }
     ],
     "tierLegendView": [
       {
         "kind": "component",
         "name": "TierLegend",
-        "file": "libs/review-attestation/attestation-app/src/tier-legend.ts"
+        "file": "libs/style-testing/attestation-app/src/tier-legend.ts"
       }
     ]
   },
   "collisions": {
     "services": {
       "CloseReview": [
-        "libs/review-attestation/attestation-app/src/close-review.service.ts",
-        "libs/review-attestation/attestation-app/src/review-action-dialogs.ts"
+        "libs/style-testing/attestation-app/src/close-review.service.ts",
+        "libs/style-testing/attestation-app/src/review-action-dialogs.ts"
       ],
       "MiddlewareExecutionScope": [
         "libs/core/src/lib/server-function-middleware.ts",

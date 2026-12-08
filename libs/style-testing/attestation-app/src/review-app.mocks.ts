@@ -18,7 +18,7 @@ export function createReviewAppMocks(
   digest: unknown,
 ) {
   const happyPath = defineHappyPathHttpMocks(
-    'libs/review-attestation/attestation-app/src/review-app.mocks.ts',
+    'libs/style-testing/attestation-app/src/review-app.mocks.ts',
     {
       'GET /@vite/client': {
         response: viteClient,
@@ -39,7 +39,7 @@ export function createReviewAppMocks(
     },
   );
   return defineVisualHttpMocks(
-    'libs/review-attestation/attestation-app/src/review-app.mocks.ts',
+    'libs/style-testing/attestation-app/src/review-app.mocks.ts',
     [
       {
         endpoint: 'POST /api/folder-layout/apply',

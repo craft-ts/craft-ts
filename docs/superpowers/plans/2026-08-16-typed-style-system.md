@@ -29,30 +29,30 @@
 
 ## File map
 
-| File | Responsibility |
-|---|---|
-| Modify `libs/core/src/lib/render/vnode.ts` | Deux canaux opaques `accumulate` / `obligations` + leur fusion générique |
-| Create `libs/core/src/lib/render/channels.ts` | `CraftChannels`, `MergeChannels`, `DischargedBy`, `ViolatedBy` — zéro sémantique |
-| Modify `libs/component/src/lib/css-vars.type.ts` | Migration de `CssVars` sur le mécanisme générique (validation de l'abstraction) |
-| Create `libs/style/src/lib/tokens/` | `palette`, `space`, `radii`, `text`, unités (`rem`, `px`, `ms`) |
-| Create `libs/style/src/lib/kinds.ts` | `CssVarKind` calqué sur la grammaire `syntax` (`<color>`, `<length>`, `<length-percentage>`, `+`, `#`) + treillis d'assignabilité |
-| Create `libs/style/src/lib/css-vars.ts` | `cssVars()` : jetons brandés, rôles, émission `@property`, `inherits: false` par défaut |
-| Create `libs/style/src/lib/props/` | Table des propriétés CSS typées (`p`, `bg`, `gridCols`, `prop.opacity`, `lineStyle.solid`…) — générée, pas écrite à la main |
-| Create `libs/style/src/lib/styles.ts` | `craftStyles()`, `when()`, `assign()`, contrat de variantes inféré |
-| Create `libs/style/src/lib/axes/standard.ts` | `colorScheme`, `motion`, `forcedColors`, `scrollState`, `descendant` — tables fermées |
-| Create `libs/style/src/lib/axes/define.ts` | `defineBreakpoints`, `defineAxis`, `defineStateAxis`, `defineContainer` |
-| Create `libs/style/src/lib/obligations.ts` | `scrollPort`, `noClipping`, `containerType`, `requires()`, `provides()`, `declares()`, `clipOverflow` |
-| Create `libs/style/src/lib/errors.ts` | `ContextError<Message>` + rendu des messages situés |
-| Create `libs/style/src/plugin/vite.ts` | Évaluation en Node, dédup atomique, `@layer`, émission du dump graphe |
-| Create `libs/style/src/eslint/` | `no-raw-class`, `no-raw-css-value`, `no-free-has`, `style-file-boundary` |
-| Create `libs/review-attestation/src/lib/matrix.ts` | `visualMatrix()`, cellules, identifiants stables |
-| Create `libs/review-attestation/src/lib/drivers.ts` | `applyScenario()` : resize, colorScheme, scroll, état DOM |
-| Create `libs/review-attestation/src/lib/exhaustive.ts` | `assertExhaustiveVisualMatrix()` post-inférence + `contentCases()` |
-| Modify `libs/dev-tools/src/scripts/dependency-graph.ts` | Fusion du dump style, nouveaux `kind` de nœuds et d'arêtes |
-| Modify `libs/dev-tools/src/scripts/architecture-graph.ts` | Prédicats `matrixSize`, `undischargedObligations`, `varsWrittenBy`, `impactedScenarios`, `unproven` |
-| Create `libs/dev-tools/tests/architecture/style-architecture.spec.ts` | Règles d'architecture de style |
-| Modify `apps/demo/src/app/ui/*` | Migration de 3 composants témoins |
-| Create `apps/docs/guide/style/*.md` | Documentation des trois niveaux de garantie |
+| File                                                                  | Responsibility                                                                                                                    |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Modify `libs/core/src/lib/render/vnode.ts`                            | Deux canaux opaques `accumulate` / `obligations` + leur fusion générique                                                          |
+| Create `libs/core/src/lib/render/channels.ts`                         | `CraftChannels`, `MergeChannels`, `DischargedBy`, `ViolatedBy` — zéro sémantique                                                  |
+| Modify `libs/component/src/lib/css-vars.type.ts`                      | Migration de `CssVars` sur le mécanisme générique (validation de l'abstraction)                                                   |
+| Create `libs/style/src/lib/tokens/`                                   | `palette`, `space`, `radii`, `text`, unités (`rem`, `px`, `ms`)                                                                   |
+| Create `libs/style/src/lib/kinds.ts`                                  | `CssVarKind` calqué sur la grammaire `syntax` (`<color>`, `<length>`, `<length-percentage>`, `+`, `#`) + treillis d'assignabilité |
+| Create `libs/style/src/lib/css-vars.ts`                               | `cssVars()` : jetons brandés, rôles, émission `@property`, `inherits: false` par défaut                                           |
+| Create `libs/style/src/lib/props/`                                    | Table des propriétés CSS typées (`p`, `bg`, `gridCols`, `prop.opacity`, `lineStyle.solid`…) — générée, pas écrite à la main       |
+| Create `libs/style/src/lib/styles.ts`                                 | `craftStyles()`, `when()`, `assign()`, contrat de variantes inféré                                                                |
+| Create `libs/style/src/lib/axes/standard.ts`                          | `colorScheme`, `motion`, `forcedColors`, `scrollState`, `descendant` — tables fermées                                             |
+| Create `libs/style/src/lib/axes/define.ts`                            | `defineBreakpoints`, `defineAxis`, `defineStateAxis`, `defineContainer`                                                           |
+| Create `libs/style/src/lib/obligations.ts`                            | `scrollPort`, `noClipping`, `containerType`, `requires()`, `provides()`, `declares()`, `clipOverflow`                             |
+| Create `libs/style/src/lib/errors.ts`                                 | `ContextError<Message>` + rendu des messages situés                                                                               |
+| Create `libs/style/src/plugin/vite.ts`                                | Évaluation en Node, dédup atomique, `@layer`, émission du dump graphe                                                             |
+| Create `libs/style/src/eslint/`                                       | `no-raw-class`, `no-raw-css-value`, `no-free-has`, `style-file-boundary`                                                          |
+| Create `libs/style-testing/src/lib/matrix.ts`                         | `visualMatrix()`, cellules, identifiants stables                                                                                  |
+| Create `libs/style-testing/src/lib/drivers.ts`                        | `applyScenario()` : resize, colorScheme, scroll, état DOM                                                                         |
+| Create `libs/style-testing/src/lib/exhaustive.ts`                     | `assertExhaustiveVisualMatrix()` post-inférence + `contentCases()`                                                                |
+| Modify `libs/dev-tools/src/scripts/dependency-graph.ts`               | Fusion du dump style, nouveaux `kind` de nœuds et d'arêtes                                                                        |
+| Modify `libs/dev-tools/src/scripts/architecture-graph.ts`             | Prédicats `matrixSize`, `undischargedObligations`, `varsWrittenBy`, `impactedScenarios`, `unproven`                               |
+| Create `libs/dev-tools/tests/architecture/style-architecture.spec.ts` | Règles d'architecture de style                                                                                                    |
+| Modify `apps/demo/src/app/ui/*`                                       | Migration de 3 composants témoins                                                                                                 |
+| Create `apps/docs/guide/style/*.md`                                   | Documentation des trois niveaux de garantie                                                                                       |
 
 Hors périmètre : réduction de matrice par analyse d'interaction (vague 5, conditionnelle), SSR/critical CSS, thèmes utilisateur runtime, migration de l'ensemble de la demo.
 
@@ -124,7 +124,7 @@ export interface VariantContract {
 ```
 
 ```ts
-// libs/review-attestation/src/lib/matrix.ts
+// libs/style-testing/src/lib/matrix.ts
 export interface VisualScenario {
   /** 'md|dark|selected|footer:true' — stable, sert de nom de baseline. */
   readonly id: string;
@@ -144,10 +144,12 @@ export interface VisualScenario {
 ### Task 1: Canaux opaques dans le core
 
 **Files:**
+
 - Create: `libs/core/src/lib/render/channels.ts`
 - Create: `libs/core/src/lib/render/channels.spec.ts`
 
 **Interfaces:**
+
 - Produces: `CraftChannels`, `EmptyChannels`, `MergeChannels`, `PathViolations`.
 
 **Notes:** aucune importation depuis `@craft-ng/style`, aucun nom CSS. Le core ne sait pas ce qu'il transporte.
@@ -161,11 +163,13 @@ export interface VisualScenario {
 ### Task 2: Branchement sur le vnode
 
 **Files:**
+
 - Modify: `libs/core/src/lib/render/vnode.ts`
 - Modify: `libs/component/src/lib/hyperscript.ts` (props `provides`)
 - Create: `libs/component/src/lib/channels.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `MergeChannels`, `PathViolations`.
 - Produces: `ElementNode` et `ComponentNode` portent un paramètre `Channels extends CraftChannels = EmptyChannels`.
 
@@ -180,11 +184,13 @@ export interface VisualScenario {
 ### Task 3: Migration de `CssVars` et mesure — POINT DE DÉCISION
 
 **Files:**
+
 - Modify: `libs/component/src/lib/css-vars.type.ts`
 - Modify: `libs/component/src/lib/css-vars.spec.ts`
 - Create: `tools/measure-typecheck.mjs`
 
 **Interfaces:**
+
 - Produces: `CssVarContract` porté par le canal `accumulate` au lieu d'un paramètre dédié ; `tools/measure-typecheck.mjs` sort `{ ms, instantiations }` via `tsc --extendedDiagnostics`.
 
 **Notes:** validation de l'abstraction sur du code déjà en production. Les specs existantes de `css-vars` doivent passer **sans modification** — si elles doivent changer, l'abstraction n'est pas la bonne. C'est le seul critère qui compte ici, et il ne demande aucun test nouveau.
@@ -201,6 +207,7 @@ export interface VisualScenario {
 > Déclenchée uniquement par la mesure de la tâche 3. Repli **préféré** à l'affaiblissement du mécanisme : il déplace le coût au lieu de réduire la vérification.
 
 **Files:**
+
 - Create: `libs/style/src/types-light/` (stubs générés)
 - Create: `tsconfig.style.json` (racine) — programme strict
 - Create: `tools/generate-light-types.mjs`
@@ -209,15 +216,16 @@ export interface VisualScenario {
 - Create: `libs/style/src/types-light/coverage.spec.ts`
 
 **Interfaces:**
+
 - Produces: deux résolutions du même code source via `paths`. Passe applicative → canaux résolus en `unknown`, coût nul. Passe `tsconfig.style.json` → canaux réels, contrats complets.
 
 **Notes:** le découpage suit les **niveaux de garantie**, pas une frontière technique arbitraire :
 
-| niveau | passe | pourquoi |
-|---|---|---|
+| niveau                             | passe           | pourquoi                                                                                   |
+| ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------ |
 | 1 — valeurs typées (`p('blabla')`) | **applicative** | surcharge simple, coût négligeable, et c'est le retour immédiat qui rend le DSL utilisable |
-| 2 — variantes et matrice | dédiée | vit déjà dans `*.visual.spec.ts`, hors du programme applicatif |
-| 3 — obligations | dédiée | c'est la propagation par canal, donc exactement le coût mesuré |
+| 2 — variantes et matrice           | dédiée          | vit déjà dans `*.visual.spec.ts`, hors du programme applicatif                             |
+| 3 — obligations                    | dédiée          | c'est la propagation par canal, donc exactement le coût mesuré                             |
 
 Deux règles non négociables, sinon le déport devient un trou :
 
@@ -241,11 +249,13 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 4: Kinds et treillis d'assignabilité
 
 **Files:**
+
 - Create: `libs/style/src/lib/kinds.ts`
 - Create: `libs/style/src/lib/kinds.spec.ts`
 - Create: `libs/style/project.json`, `package.json`, `tsconfig*.json`
 
 **Interfaces:**
+
 - Produces: `color`, `length`, `lenPct`, `num`, `angle`, `time`, `many()`, `csv()`, `oneOf()`, `Assignable<From, To>`.
 
 **Notes:** ne pas inventer de kind que CSS ne sait pas enregistrer via `@property` — sinon la garantie runtime saute. `<length>` → `<length-percentage>` et `<integer>` → `<number>` sont assignables ; l'inverse non.
@@ -259,10 +269,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 5: Tokens de design
 
 **Files:**
+
 - Create: `libs/style/src/lib/tokens/palette.ts`, `space.ts`, `radii.ts`, `text.ts`, `units.ts`
 - Create: `libs/style/src/lib/tokens/tokens.spec.ts`
 
 **Interfaces:**
+
 - Produces: `definePalette()` (paires light/dark), `space(n)`, `radii.*`, `text.*`, `rem()`, `px()`, `ms()`, `unsafeLength()`.
 
 **Notes:** un token de palette porte ses deux valeurs et son rôle. `palette.surface.dark` est une valeur, pas une string. Les échelles sont finies : `space(4.5)` ne compile pas.
@@ -280,10 +292,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 6: `cssVars()` et émission `@property`
 
 **Files:**
+
 - Create: `libs/style/src/lib/css-vars.ts`
 - Create: `libs/style/src/lib/css-vars.spec.ts`
 
 **Interfaces:**
+
 - Produces: `cssVars(prefix, declaration)` → jetons `CssVarToken`, plus le bloc `@property` correspondant.
 
 **Notes:** `inherits: false` par défaut (borne l'invalidation quand on réécrit au runtime). Le nom `--{prefix}-{key}` est dérivé, jamais retapé. `v.bg.or(fallback)` type le fallback contre le même kind.
@@ -297,17 +311,20 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 7: Table des propriétés CSS, générée
 
 **Files:**
+
 - Create: `tools/generate-css-props.mjs`
 - Create: `libs/style/src/lib/props/generated.ts` (généré, commité)
 - Create: `libs/style/src/lib/props/index.ts`
 - Create: `libs/style/src/lib/props/props.spec.ts`
 
 **Interfaces:**
+
 - Produces: `p`, `px`, `py`, `bg`, `color`, `border`, `radius`, `gap`, `display.*`, `position.*`, `lineStyle.*`, `prop.*`, `global.*`, `ident()`, `cssString()`, `url()`.
 
 **Notes:** **générée depuis les données MDN/webref**, pas écrite à la main — c'est ce qui garantit qu'aucun mot-clé n'est inventé. `overflow` est **explicitement exclu** de la génération : il n'existe que via `provides(scrollPort.*)` et `clipOverflow.*` (vague 3). La liste d'exclusions est un fichier de données, testé.
 
 **Aucune signature générée ne contient `string`.** Trois sources de fuite à fermer explicitement dans le générateur :
+
 1. Les **mots-clés globaux** (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) sont des jetons (`global.inherit`), jamais des littéraux acceptés par le helper.
 2. Les types CSS que le générateur ne sait pas modéliser (`<custom-ident>`, `<string>`, `<url>`) produisent un helper qui prend un **jeton dédié**, pas un `string` nu.
 3. Un helper dont le générateur ne sait pas fermer la grammaire n'est **pas exporté** — il part dans la liste des non-couverts, testée, plutôt que d'être exporté avec un `string` par défaut.
@@ -322,10 +339,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 8: `craftStyles()` sans axes
 
 **Files:**
+
 - Create: `libs/style/src/lib/styles.ts`
 - Create: `libs/style/src/lib/styles.spec.ts`
 
 **Interfaces:**
+
 - Produces: `craftStyles(prefix, sheet)` → objet de classes brandées `CraftClass<VariantContract>`.
 
 **Notes:** à ce stade `VariantContract` est toujours vide — volontaire, la vague 2 le remplit. Le contrat `cssVars` de chaque classe est déjà réel.
@@ -338,11 +357,13 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 9: Plugin d'émission
 
 **Files:**
+
 - Create: `libs/style/src/plugin/vite.ts`
 - Create: `libs/style/src/plugin/emit.ts`
 - Create: `libs/style/src/plugin/emit.spec.ts`
 
 **Interfaces:**
+
 - Consumes: modules `*.style.ts` évalués en Node.
 - Produces: CSS atomique dédupliqué, ordre de couches `@layer reset, tokens, components, variants, overrides`, map `{ classKey → className }`, dump JSON pour le graphe (vague 4).
 
@@ -357,6 +378,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 10: Étanchéité niveau 1 (lint)
 
 **Files:**
+
 - Create: `libs/style/src/eslint/no-raw-css-value.ts`, `style-file-boundary.ts` + specs
 - Modify: `libs/dev-tools/src/eslint-rules/index.cjs` (réexport)
 
@@ -370,6 +392,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 11: Composant témoin — la preuve du niveau 1
 
 **Files:**
+
 - Modify: `apps/demo/src/app/ui/status.component.ts`
 - Create: `apps/demo/src/app/ui/status.style.ts`
 - Create: `apps/demo/src/app/ui/status.component.spec.ts`
@@ -389,9 +412,11 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 12: Axes standard livrés
 
 **Files:**
+
 - Create: `libs/style/src/lib/axes/standard.ts` + spec
 
 **Interfaces:**
+
 - Produces: `colorScheme`, `motion`, `forcedColors`, `scrollState.{stuck,snapped,scrollable}.*`, `descendant.{userInvalid,focusVisible,checked}`.
 
 **Notes:** **accès par propriété exclusivement**. `scrollState.stuck.blockEnd`, jamais `scrollState.stuck('block-end')`. Table générée depuis la spec. `descendant.*` est l'unique porte d'entrée vers `:has()` ; chaque entrée porte son driver de test.
@@ -404,9 +429,11 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 13: Axes définis par l'utilisateur
 
 **Files:**
+
 - Create: `libs/style/src/lib/axes/define.ts` + spec
 
 **Interfaces:**
+
 - Produces: `defineBreakpoints({ sm: minInlineSize(rem(40)) })`, `defineAxis(name, values, { writes })`, `defineStateAxis(prefix, states)`, `defineContainer({ type })`.
 
 **Notes:** `defineBreakpoints` prend des **conditions construites**, jamais des strings. `'base'` est implicite. `writes: onlyVarsOfKind(color)` contraint l'axe à la construction — c'est ce qui rendra l'orthogonalité de `colorScheme` vraie par typage plutôt que par analyse.
@@ -420,10 +447,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 14: `when()` et contrat de variantes
 
 **Files:**
+
 - Modify: `libs/style/src/lib/styles.ts`
 - Create: `libs/style/src/lib/when.spec.ts`
 
 **Interfaces:**
+
 - Produces: `when(condition, declarations | { vars })`, contrat `VariantContract` inféré, `assign()`.
 
 **Notes:** seuls les **points de coupure réellement utilisés** entrent dans le contrat. Conjonction par imbrication uniquement. La forme `{ vars }` est la seule autorisée pour un axe contraint par `writes`. Intersection d'intervalles vide sur un même axe ⇒ erreur de compilation (règle morte).
@@ -437,10 +466,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 15: Budget d'axes par composant
 
 **Files:**
+
 - Modify: `libs/component/src/lib/component.ts`
 - Create: `libs/component/src/lib/axes-budget.spec.ts`
 
 **Interfaces:**
+
 - Produces: `axes: [bp, colorScheme]` dans le meta ; utiliser un axe non déclaré est une erreur.
 
 **Notes:** sans ce garde-fou, un composant peut faire exploser la matrice de tous ses parents sans que personne ne le décide.
@@ -453,10 +484,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 16: Tag de branche sur `ifNode` — somme, pas produit
 
 **Files:**
+
 - Modify: `libs/component/src/lib/if-node.ts`, `match-node.ts`
 - Create: `libs/component/src/lib/branch-variants.spec.ts`
 
 **Interfaces:**
+
 - Produces: contrat de la branche vraie tagué `{ [Name]: true }`, fausse `{ [Name]: false }` ; le contrat du nœud `if` est leur **somme**.
 
 **Notes:** `ifNode` porte déjà le nom de sa condition dans son type (`Condition<Name>`) — le mécanisme s'accroche là, sans changer la signature publique. Meilleur ratio valeur/coût du plan : elle divise le nombre de captures.
@@ -470,10 +503,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 17: Matrice et identifiants stables
 
 **Files:**
-- Create: `libs/review-attestation/src/lib/matrix.ts` + spec
-- Create: `libs/review-attestation/project.json`, `package.json`, `tsconfig*.json`
+
+- Create: `libs/style-testing/src/lib/matrix.ts` + spec
+- Create: `libs/style-testing/project.json`, `package.json`, `tsconfig*.json`
 
 **Interfaces:**
+
 - Produces: `visualMatrix(Component): readonly VisualScenario[]`.
 
 **Notes:** calcul **au runtime** à partir des métadonnées portées par les valeurs de style. Le type ne vérifie que le cardinal et les identifiants (tâche 19). Réduction par intervalles sur les axes ordonnés ; **aucune** réduction inter-axes. Les identifiants doivent survivre à l'ajout d'un axe non lié, sinon toutes les baselines sont invalidées à chaque changement.
@@ -486,9 +521,11 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 18: Drivers de scénario
 
 **Files:**
-- Create: `libs/review-attestation/src/lib/drivers.ts` + spec
+
+- Create: `libs/style-testing/src/lib/drivers.ts` + spec
 
 **Interfaces:**
+
 - Produces: `applyScenario(page, scenario)`.
 
 **Notes:** un axe sans driver est une erreur de configuration, pas un axe ignoré — sinon la matrice énumère des scénarios inatteignables et rend des captures identiques qui donnent une fausse couverture. Drivers : `resize`, `emulateMedia`, `scrollToEnd`, `fillInvalid`, `focus`, `setState`.
@@ -501,9 +538,11 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 19: Assertion d'exhaustivité post-inférence
 
 **Files:**
-- Create: `libs/review-attestation/src/lib/exhaustive.ts` + spec
+
+- Create: `libs/style-testing/src/lib/exhaustive.ts` + spec
 
 **Interfaces:**
+
 - Produces: `assertExhaustiveVisualMatrix(Component, baselines)`, `baselinesIn(dir)`.
 
 **Notes:** **post-inférence obligatoirement** — une contrainte auto-référentielle sur la déclaration du composant résout l'union en `never`, exactement comme pour `assertExhaustiveRouteExceptions`. Le type ne compare que le cardinal et les identifiants.
@@ -517,13 +556,15 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 20: Cas de contenu
 
 **Files:**
-- Modify: `libs/review-attestation/src/lib/exhaustive.ts`
-- Create: `libs/review-attestation/src/lib/content-cases.spec.ts`
+
+- Modify: `libs/style-testing/src/lib/exhaustive.ts`
+- Create: `libs/style-testing/src/lib/content-cases.spec.ts`
 
 **Interfaces:**
+
 - Produces: `contentCases(Component, cases)` et son croisement avec la matrice.
 
-**Notes:** la matrice couvre les *conditions*, pas les *données* — or le titre de 80 caractères, la liste vide et le prix à 7 chiffres cassent le plus souvent. Aucun type ne peut les dériver : ils se déclarent. Règle de croisement : un cas de contenu se teste sur **un seul point** de chaque axe, **sauf** sur les axes qui changent l'espace disponible (viewport, container) où le croisement est complet.
+**Notes:** la matrice couvre les _conditions_, pas les _données_ — or le titre de 80 caractères, la liste vide et le prix à 7 chiffres cassent le plus souvent. Aucun type ne peut les dériver : ils se déclarent. Règle de croisement : un cas de contenu se teste sur **un seul point** de chaque axe, **sauf** sur les axes qui changent l'espace disponible (viewport, container) où le croisement est complet.
 
 - [ ] **Step 1: Implémenter**
 - [ ] **Step 2: Écrire les tests** — le croisement respecte la règle ; un composant avec des `Input` obligatoires et sans `contentCases` est une erreur ; les identifiants incluent le nom du cas.
@@ -533,6 +574,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 21: Étanchéité niveau 2
 
 **Files:**
+
 - Create: `libs/style/src/eslint/no-raw-class.ts`, `no-free-has.ts` + specs
 
 **Notes:** `no-raw-class` interdit `class:` avec une string ou une fonction retournant une string — sans elle, la matrice est une fiction. `no-free-has` sert de filet sur le CSS brut et renvoie vers `descendant.*`.
@@ -545,6 +587,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 22: Composant témoin niveau 2
 
 **Files:**
+
 - Create: `apps/demo/src/app/ui/card.style.ts`, `card.component.ts`, `card.visual.spec.ts`
 - Create: `apps/demo/e2e/card-visual.spec.ts`
 
@@ -563,9 +606,11 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 23: Vocabulaire d'obligations
 
 **Files:**
+
 - Create: `libs/style/src/lib/obligations.ts` + spec
 
 **Interfaces:**
+
 - Produces: `scrollPort.{block,inline}`, `noClipping.{block,inline}`, `containerType.{inlineSize,size,scrollState}`, `requires()`, `provides()`, `declares()`, `clipOverflow.{block,inline}`, `unsafeAssume()`.
 
 **Notes:** **`provides(scrollPort.block)` émet l'effet CSS et la décharge dans le même objet** — c'est le cœur du dispositif. `overflow` n'existant pas dans la table de propriétés (tâche 7), c'est l'unique chemin. `requires()` s'attache à la **classe** qui en dépend, pas à la feuille entière.
@@ -579,13 +624,15 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 24: Propagation, violations de chemin, scellage
 
 **Files:**
+
 - Modify: `libs/component/src/lib/component.ts` (`seals`)
 - Create: `libs/style/src/lib/errors.ts`, `seal.spec.ts`
 
 **Interfaces:**
+
 - Produces: `seals: [scrollPort, noClipping]`, `ContextError<Message>`, messages situés incluant le nom du composant demandeur.
 
-**Notes:** le message d'erreur **est l'API** ici. Il doit dire *où* déclarer (« sur le composant de layout »), pourquoi pas ailleurs (« un overflow sur le parent direct créerait un second scroll port »), et nommer le demandeur. Verbeux pour un humain, exploitable par un agent.
+**Notes:** le message d'erreur **est l'API** ici. Il doit dire _où_ déclarer (« sur le composant de layout »), pourquoi pas ailleurs (« un overflow sur le parent direct créerait un second scroll port »), et nommer le demandeur. Verbeux pour un humain, exploitable par un agent.
 
 - [ ] **Step 1: Implémenter**
 - [ ] **Step 2: Relire les messages produits** — copier trois erreurs réelles depuis la sortie `tsc` et vérifier qu'elles contiennent le nom du demandeur, l'instruction, et la contre-indication. Si l'une des trois ne suffit pas à corriger sans autre contexte, la réécrire avant de tester.
@@ -596,10 +643,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 25: Axes de conteneur et élagage prouvé
 
 **Files:**
-- Modify: `libs/review-attestation/src/lib/matrix.ts`
-- Create: `libs/review-attestation/src/lib/container-axis.spec.ts`
+
+- Modify: `libs/style-testing/src/lib/matrix.ts`
+- Create: `libs/style-testing/src/lib/container-axis.spec.ts`
 
 **Interfaces:**
+
 - Produces: fermeture de l'axe container au composant qui le déclare ; élagage des branches inatteignables.
 
 **Notes:** l'axe container ne propage pas au-dessus du `container-type` qui le résout. Une décharge `scrollPort.none` rend la branche `stuck` **inatteignable** : elle sort de la matrice. C'est la promesse « prouver que certaines branches n'ont pas besoin d'être testées », tenue par le parent.
@@ -613,6 +662,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 26: Composant témoin niveau 3
 
 **Files:**
+
 - Create: `apps/demo/src/app/ui/back-to-top.{style,component}.ts`
 - Create: `apps/demo/src/app/layout/app-shell.{style,component}.ts` + specs
 
@@ -631,11 +681,13 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 27: Nœuds de style dans le graphe
 
 **Files:**
+
 - Modify: `libs/style/src/plugin/emit.ts` (dump JSON)
 - Modify: `libs/dev-tools/src/scripts/dependency-graph.ts`
 - Create: `libs/dev-tools/src/scripts/style-graph.spec.ts`
 
 **Interfaces:**
+
 - Produces: nœuds `style-class`, `css-var`, `token`, `axis`, `obligation`, `branch` ; arêtes `styled-by`, `varies-on`, `declares-var`, `reads-var`, `uses-token`, `requires`, `discharges`, `gates` ; attributs `matrixSize`, `axes`, `unproven`, `unknownCss` sur les nœuds `component`.
 
 **Notes:** **un seul graphe**, pas deux — les requêtes qui ont de la valeur sont transverses (token → classe → composant → route). Deux producteurs écrivent dedans : `craft graph` (AST + tsc) et le plugin de style (évaluation) ; jointure sur l'identité de composant. Ne pas réimplémenter une évaluation approximative du DSL dans l'extracteur AST.
@@ -649,10 +701,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 28: Prédicats d'architecture
 
 **Files:**
+
 - Modify: `libs/dev-tools/src/scripts/architecture-graph.ts`
 - Create: `libs/dev-tools/tests/architecture/style-architecture.spec.ts`
 
 **Interfaces:**
+
 - Produces: `matrixSize(node)`, `undischargedObligations()`, `dischargers()`, `varsWrittenBy(axis)`, `tokens({unused})`, `styleClasses({neverRendered})`, `baselines({withoutScenario})`, `unproven()`, `definers(kind)`, `impactedScenarios({changed})`.
 
 **Notes:** la **première** règle à écrire est celle qui vérifie la complétude de l'extraction (tout composant a un `styled-by`, ou figure dans une liste explicite de non-couverts). Une règle verte sur un graphe incomplet donne la même fausse confiance qu'une matrice non étanche.
@@ -666,10 +720,12 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 29: Analyse d'impact et exposition MCP
 
 **Files:**
+
 - Modify: `libs/dev-tools/src/scripts/architecture-graph.ts`
 - Modify: `packages/mcp/src/mcp-server.ts` (outils read-only) + specs
 
 **Interfaces:**
+
 - Produces: `craft graph --impacted <paths>` et les outils MCP `style_impact`, `style_matrix`, `style_debt`.
 
 **Notes:** c'est le gain qui paie la CI : changer `palette.accent` ne doit recapturer que les scénarios atteignables depuis ce token. Reste read-only côté `@craft-ng/mcp`, conformément à la frontière existante.
@@ -682,6 +738,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 30: Documentation des trois niveaux
 
 **Files:**
+
 - Create: `apps/docs/guide/style/index.md`, `tokens.md`, `variants.md`, `obligations.md`, `testing.md`
 - Modify: `apps/docs/.vitepress/config.mts`
 - Create: `apps/docs/tests/style-docs.spec.ts`
@@ -702,7 +759,8 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 ### Task 31: Orthogonalité par construction
 
 **Files:**
-- Modify: `libs/style/src/lib/axes/define.ts`, `libs/review-attestation/src/lib/matrix.ts`
+
+- Modify: `libs/style/src/lib/axes/define.ts`, `libs/style-testing/src/lib/matrix.ts`
 
 **Notes:** la seule réduction inter-axes autorisée, parce qu'elle est vraie **par typage de l'axe** et non par analyse : un axe déclaré `writes: onlyVarsOfKind(color)` ne peut pas modifier le layout, donc il se croise additivement avec les axes d'espace. Zéro faux négatif possible. À faire avant toute autre réduction, et éventuellement à la place de toutes les autres.
 
@@ -727,7 +785,7 @@ Le gate `style-contract` dans `craft check` est **obligatoire**, pas optionnel :
 
 ```sh
 npx vitest run libs/core/src/lib/render
-npx vitest run libs/style libs/review-attestation
+npx vitest run libs/style libs/style-testing
 npx nx test component && npx nx test dev-tools
 npx nx build demo && npx nx lint demo
 npx vitest run libs/dev-tools/tests/architecture

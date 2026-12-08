@@ -1,7 +1,7 @@
 {
   "name": "craft-ts-style-testing",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/review-attestation/src",
+  "sourceRoot": "libs/style-testing/src",
   "prefix": "craft",
   "projectType": "library",
   "tags": ["type:lib", "publish:public"],
@@ -10,19 +10,19 @@
       "executor": "@nx/js:tsc",
       "outputs": ["{options.outputPath}"],
       "options": {
-        "outputPath": "dist/libs/review-attestation",
-        "main": "libs/review-attestation/src/index.ts",
-        "tsConfig": "libs/review-attestation/tsconfig.lib.json",
+        "outputPath": "dist/libs/style-testing",
+        "main": "libs/style-testing/src/index.ts",
+        "tsConfig": "libs/style-testing/tsconfig.lib.json",
         "assets": [
-          "libs/review-attestation/README.md",
-          "libs/review-attestation/LICENSE",
+          "libs/style-testing/README.md",
+          "libs/style-testing/LICENSE",
           {
-            "input": "libs/review-attestation/attestation-app",
+            "input": "libs/style-testing/attestation-app",
             "glob": "index.html",
             "output": "attestation-app"
           },
           {
-            "input": "libs/review-attestation/attestation-app/src",
+            "input": "libs/style-testing/attestation-app/src",
             "glob": "**/*",
             "ignore": ["**/*.spec.*", "**/*.test.*"],
             "output": "attestation-app/src"
@@ -38,14 +38,14 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/run-lib-vitest.mjs libs/review-attestation/vitest.config.mts",
+        "command": "node tools/run-lib-vitest.mjs libs/style-testing/vitest.config.mts",
         "forwardAllArgs": true
       }
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p libs/review-attestation/tsconfig.spec.json --noEmit --pretty false"
+        "command": "tsc -p libs/style-testing/tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -57,10 +57,10 @@
     "lint": {
       "executor": "@nx/eslint:lint",
       "options": {
-        "eslintConfig": "libs/review-attestation/attestation-app/eslint.config.mjs",
+        "eslintConfig": "libs/style-testing/attestation-app/eslint.config.mjs",
         "lintFilePatterns": [
-          "libs/review-attestation/attestation-app/src/**/*.ts",
-          "libs/review-attestation/e2e/**/*.ts"
+          "libs/style-testing/attestation-app/src/**/*.ts",
+          "libs/style-testing/e2e/**/*.ts"
         ],
         "maxWarnings": -1
       }
@@ -68,7 +68,7 @@
     "e2e": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx playwright test --config libs/review-attestation/playwright.config.ts",
+        "command": "npx playwright test --config libs/style-testing/playwright.config.ts",
         "forwardAllArgs": true
       }
     }

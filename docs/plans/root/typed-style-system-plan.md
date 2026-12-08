@@ -982,7 +982,7 @@ Migration des projets, dans l'ordre du plan.
   - `template-review-group.ts` n'est importé nulle part, et ses erreurs tsc existent déjà
     sur `HEAD`. Ses classes sans CSS sont retirées, et les `data-testid` sont posés là où
     l'e2e visait une classe.
-  - Les e2e (`attestation-app/e2e`, `review-attestation/e2e`) visent maintenant des
+  - Les e2e (`attestation-app/e2e`, `style-testing/e2e`) visent maintenant des
     `data-testid` et des attributs d'état. Sont exclues les classes de la page
     rejouée (`.title`, `.body`…), qui appartiennent à la fixture.
   - Écarts assumés avec le rendu de `HEAD` : dans `HEAD`, la feuille hors couche écrasait

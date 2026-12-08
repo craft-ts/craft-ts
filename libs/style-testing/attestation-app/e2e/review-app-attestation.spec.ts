@@ -213,8 +213,7 @@ test('writes self-attestation evidence for every scenario and viewport', async (
       baseURL: running.url,
       reportPath: reportPathFor(testInfo),
       rootDir: resolve('../../..'),
-      tsconfigPath:
-        'libs/review-attestation/attestation-app/tsconfig.graph.json',
+      tsconfigPath: 'libs/style-testing/attestation-app/tsconfig.graph.json',
     });
     expect(report.captures).toHaveLength(40);
     expect(report.captures.every((c) => c.evidenceMode === 'screenshot')).toBe(

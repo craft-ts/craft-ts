@@ -14,7 +14,7 @@ import {
 import type { ReviewApiQueue } from '@craft-ts/style-testing/review';
 
 export const REVIEW_APP_COMPONENT =
-  'component:libs/review-attestation/attestation-app/src/review-app.ts:ReviewApp';
+  'component:libs/style-testing/attestation-app/src/review-app.ts:ReviewApp';
 
 const previousEvidence: TemplateEvidence = {
   direction: 'command',
@@ -256,9 +256,7 @@ export const reviewAppHappyPathMocks = createReviewAppMocks(
 );
 
 export const reviewAppVisualTestConfig = defineVisualAppConfig({
-  sourceFiles: [
-    'libs/review-attestation/attestation-app/src/review-app.style.ts',
-  ],
+  sourceFiles: ['libs/style-testing/attestation-app/src/review-app.style.ts'],
   pages: [
     {
       id: 'review-app',

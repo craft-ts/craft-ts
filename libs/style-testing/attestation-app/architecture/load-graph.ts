@@ -38,8 +38,7 @@ export async function loadArchitectureGraph() {
   if (cached) return cached;
   const graph = analyzeDependencyGraph({
     rootDir: workspaceRoot,
-    tsConfigFilePath:
-      'libs/review-attestation/attestation-app/tsconfig.graph.json',
+    tsConfigFilePath: 'libs/style-testing/attestation-app/tsconfig.graph.json',
   });
   writeFileSync(
     catalogPath,
@@ -48,7 +47,7 @@ export async function loadArchitectureGraph() {
   // The catalog stays built from the code graph alone: its hash must not move
   // with the style dump, which the build regenerates.
   const styleDump = await loadStyleDump(
-    join(workspaceRoot, 'libs/review-attestation/attestation-app/src'),
+    join(workspaceRoot, 'libs/style-testing/attestation-app/src'),
     {
       alias: styleAlias,
       include: [

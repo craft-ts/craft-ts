@@ -70,7 +70,7 @@ vitest.config.*.timestamp*
 .craft/craft-dependency-graph.architecture.ts
 apps/demo-ecommerce/.craft/craft-dependency-graph.json
 apps/demo-ecommerce/.craft/craft-dependency-graph.architecture.ts
-libs/review-attestation/test-results/
+libs/style-testing/test-results/
 
 # Magasin de la démo : créé depuis initialStore au premier démarrage.
 apps/demo-ecommerce/data/store.json

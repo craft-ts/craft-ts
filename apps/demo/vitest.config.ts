@@ -48,7 +48,7 @@ export default defineConfig({
 
       '@craft-ts/style-testing': path.join(
         workspaceRoot,
-        'libs/review-attestation/src/index.ts',
+        'libs/style-testing/src/index.ts',
       ),
       // More specific first: a bare '@craft-ts/style' alias matches this
       // specifier as a prefix and would swallow it.

@@ -17,7 +17,7 @@ export default defineConfig({
     // would fail to resolve, which is part of the proof.
     alias: {
       '@craft-ts/style/vite': lib('style', 'src/plugin/vite.ts'),
-      '@craft-ts/style-testing': lib('review-attestation'),
+      '@craft-ts/style-testing': lib('style-testing'),
       '@craft-ts/style': lib('style'),
       '@craft-ts/attest': lib('attest'),
       '@craft-ts/dev-tools/contrast': lib(

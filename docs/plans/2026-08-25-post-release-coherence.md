@@ -37,7 +37,7 @@ une fois pour toutes.
 
 ### Le style se documente par son activation, pas par son vocabulaire
 
-Les 5 pages existantes décrivent bien le *pourquoi* de chaque mécanisme. Ce qui
+Les 5 pages existantes décrivent bien le _pourquoi_ de chaque mécanisme. Ce qui
 manque n'est pas de la prose supplémentaire sur `when`/`set` : c'est la page qui dit
 quoi installer, quel plugin brancher, et où `bp`, `scheme`, `palette` sont définis.
 Sans elle, les pages actuelles ne sont pas exécutables.
@@ -45,7 +45,7 @@ Sans elle, les pages actuelles ne sont pas exécutables.
 ### L'i18n obtient une page de guide, pas seulement un SKILL.md
 
 Le plan i18n (`docs/plans/2026-08-23-type-safe-i18n.md`, section « Documentation et
-règles agent ») ne scopait la doc qu'aux fichiers *générés*. C'était cohérent à
+règles agent ») ne scopait la doc qu'aux fichiers _générés_. C'était cohérent à
 l'époque ; ça ne l'est plus : l'i18n est la seule feature du dépôt sans page de
 guide, sans entrée de référence et sans mention dans les skills MCP.
 
@@ -58,13 +58,13 @@ les deux sont légitimes. On rend la distinction explicite dans les deux pages.
 
 ## État
 
-| Vague                            | Tâches  | Bloque quoi                         |
-| -------------------------------- | ------- | ----------------------------------- |
-| 0 — packaging de release         | 1 → 6   | **la prochaine publication npm**    |
-| 1 — rendre le style activable    | 7 → 13  | l'adoption du design system         |
-| 2 — rendre l'i18n découvrable    | 14 → 20 | l'adoption de l'i18n                |
-| 3 — preuves                      | 21 → 25 | la crédibilité des garanties typées |
-| 4 — cohérence de surface         | 26 → 32 | rien, mais s'accumule               |
+| Vague                         | Tâches  | Bloque quoi                         |
+| ----------------------------- | ------- | ----------------------------------- |
+| 0 — packaging de release      | 1 → 6   | **la prochaine publication npm**    |
+| 1 — rendre le style activable | 7 → 13  | l'adoption du design system         |
+| 2 — rendre l'i18n découvrable | 14 → 20 | l'adoption de l'i18n                |
+| 3 — preuves                   | 21 → 25 | la crédibilité des garanties typées |
+| 4 — cohérence de surface      | 26 → 32 | rien, mais s'accumule               |
 
 ---
 
@@ -74,12 +74,12 @@ les deux sont légitimes. On rend la distinction explicite dans les deux pages.
 
 `tools/release.mjs:9`. Quatre entrées, sur le modèle de `craft-ts-effect` :
 
-| key              | name                       | project                  | sourceManifest                    | distRoot                     |
-| ---------------- | -------------------------- | ------------------------ | --------------------------------- | ---------------------------- |
-| `style`          | `@craft-ts/style`          | `craft-ts-style`         | `libs/style/package.json`         | `dist/libs/style`            |
-| `style_testing`  | `@craft-ts/style-testing`  | `craft-ts-style-testing` | `libs/review-attestation/package.json` | `dist/libs/review-attestation` |
-| `i18n`           | `@craft-ts/i18n`           | `craft-ts-i18n`          | `libs/i18n/package.json`          | `dist/libs/i18n`             |
-| `i18n_effect`    | `@craft-ts/i18n-effect`    | `craft-ts-i18n-effect`   | `libs/i18n-effect/package.json`   | `dist/libs/i18n-effect`      |
+| key             | name                      | project                  | sourceManifest                    | distRoot                  |
+| --------------- | ------------------------- | ------------------------ | --------------------------------- | ------------------------- |
+| `style`         | `@craft-ts/style`         | `craft-ts-style`         | `libs/style/package.json`         | `dist/libs/style`         |
+| `style_testing` | `@craft-ts/style-testing` | `craft-ts-style-testing` | `libs/style-testing/package.json` | `dist/libs/style-testing` |
+| `i18n`          | `@craft-ts/i18n`          | `craft-ts-i18n`          | `libs/i18n/package.json`          | `dist/libs/i18n`          |
+| `i18n_effect`   | `@craft-ts/i18n-effect`   | `craft-ts-i18n-effect`   | `libs/i18n-effect/package.json`   | `dist/libs/i18n-effect`   |
 
 Attention : `releaseTrackedFiles` est dérivé de `releasePackages`, donc les quatre
 manifestes entrent automatiquement dans le commit de release. Vérifier que
@@ -102,7 +102,7 @@ sur les 15 de `release.mjs`.
 
 ### Tâche 4 — donner `nx-release-publish` aux projets i18n
 
-`libs/style/project.json` et `libs/review-attestation/project.json` ont déjà la cible
+`libs/style/project.json` et `libs/style-testing/project.json` ont déjà la cible
 (configurée pour rien tant que la tâche 3 n'est pas faite). `libs/i18n` et
 `libs/i18n-effect` ne l'ont pas. Copier le bloc :
 
@@ -113,7 +113,7 @@ sur les 15 de `release.mjs`.
 ### Tâche 5 — uniformiser le tsconfig de build
 
 `libs/i18n` et `libs/i18n-effect` buildent sur `tsconfig.lib.prod.json` ;
-`libs/style` et `libs/review-attestation` sur `tsconfig.lib.json`. Choisir la convention
+`libs/style` et `libs/style-testing` sur `tsconfig.lib.json`. Choisir la convention
 majoritaire du dépôt et aligner les quatre, sinon le prochain package neuf tirera à
 pile ou face.
 

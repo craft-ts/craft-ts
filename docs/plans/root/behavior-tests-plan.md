@@ -215,11 +215,11 @@ Code : `libs/dev-tools/src/scripts/behavior-catalog.ts` (+ spec), exporté par
 - [x] Règle ESLint `craft-ts/e2e-user-facing-locators` (dans `configs.e2e`) :
       pas de sélecteur de classe ou d'id. `demo-ecommerce` corrigé : rôles
       `list`/`listitem` sur la liste des produits de l'admin, e2e `admin` vérifié.
-- [x] `debug-session-dashboard` et `review-attestation` corrigés : rôles,
+- [x] `debug-session-dashboard` et `style-testing` corrigés : rôles,
       libellés et textes ; la mécanique du replay (cadre, viewport, marqueur de
       clic) par son `data-lab`. Règle seule branchée (pas `e2e-session-contract` :
       ces e2e n'enregistrent pas de session) ; le lint de la lib couvre désormais
-      `libs/review-attestation/e2e`. Une exception commentée :
+      `libs/style-testing/e2e`. Une exception commentée :
       `#craft-replay-frame`, l'id étant le contrat testé. Assertion creuse
       trouvée : `.folder-layout-view` n'existait plus, remplacée par
       `[data-folder-layout="view"]`. Non couvert par la règle : `frameLocator`.
