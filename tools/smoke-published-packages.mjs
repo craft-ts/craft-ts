@@ -11,8 +11,14 @@
  * Usage: node tools/smoke-published-packages.mjs [--list]
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
@@ -41,6 +47,25 @@ export function smokeEntries(packages = releasePackages, root = '.') {
   });
 }
 
+/**
+ * A built package imports its siblings by name (`@craft-ts/core`), as a
+ * consumer's install would provide them. `dist/node_modules` links every built
+ * package so Node resolves them from `dist/libs/*` the same way.
+ */
+export function linkBuiltPackages(packages = releasePackages, root = '.') {
+  const modules = resolve(root, 'dist/node_modules');
+  rmSync(modules, { recursive: true, force: true });
+  for (const pkg of packages) {
+    if (!pkg.distRoot.startsWith('dist/')) continue;
+    const target = resolve(root, pkg.distRoot);
+    if (!existsSync(join(target, 'package.json'))) continue;
+    const link = join(modules, pkg.name);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link, 'dir');
+  }
+  return modules;
+}
+
 function main(args) {
   const entries = smokeEntries();
   if (args.includes('--list')) {
@@ -55,6 +80,7 @@ function main(args) {
   for (const distRoot of new Set(entries.map((entry) => entry.distRoot))) {
     appendJsExtensions(resolve(distRoot));
   }
+  linkBuiltPackages();
 
   const failures = [];
   for (const entry of entries) {
