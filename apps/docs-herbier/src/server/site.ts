@@ -176,6 +176,7 @@ const guideSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'Components', link: '/guide/components/' },
       { text: 'Activating the style system', link: '/guide/style/setup' },
+      { text: 'Style without CraftTS', link: '/guide/style/without-craft' },
       { text: 'Typed styles', link: '/guide/style/' },
       { text: 'Defining a design system', link: '/guide/style/define' },
       { text: 'Tokens and variables', link: '/guide/style/tokens' },

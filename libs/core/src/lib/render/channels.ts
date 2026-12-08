@@ -133,7 +133,19 @@ export type PathViolations<C extends CraftChannels> = Extract<
 /** Obligations that reach a sealing boundary without ever being answered. */
 export type UndischargedObligations<C extends CraftChannels> = C['obligations'];
 
-export declare const CRAFT_REQUIREMENT: unique symbol;
+/**
+ * The key a requirement payload is stored under.
+ *
+ * A string literal rather than a `unique symbol`, on purpose: a symbol is
+ * nominal to the declaration that created it, so a vocabulary could only build
+ * a payload the core recognises by importing the core's declaration. A string
+ * key is structural — `@craft-ts/style` restates `{ '~craftRequirement': … }`
+ * without importing anything, and still lands on the exact type the core
+ * reads. That is what lets the style package run in an application that has no
+ * CraftTS renderer at all. The `~` prefix keeps it at the bottom of editor
+ * completions, the same convention as Standard Schema's `~standard`.
+ */
+export declare const CRAFT_REQUIREMENT: '~craftRequirement';
 
 /**
  * The shape a channel payload takes when it wants to explain itself.
@@ -198,7 +210,13 @@ type HasChannels<Value> = Value extends object
     : never
   : never;
 
-export declare const CRAFT_CHANNELS: unique symbol;
+/**
+ * The key the channel carrier is stored under. A string literal for the same
+ * reason as {@link CRAFT_REQUIREMENT}: a class built by `@craft-ts/style`
+ * carries channels the render tree reads, without the style package importing
+ * the core.
+ */
+export declare const CRAFT_CHANNELS: '~craftChannels';
 
 /**
  * Type-only carrier. Optional, so an untouched node stays structurally

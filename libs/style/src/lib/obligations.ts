@@ -7,19 +7,23 @@
  * `overflow: auto`. Le mauvais correctif — poser un `overflow` au hasard sur le
  * parent le plus proche — n'est pas découragé, il est inexprimable.
  */
-import type { CraftRequirement } from '@craft-ts/core';
+import type { StyleRequirement } from './channels.ts';
 import type { Declaration } from './props/factory.ts';
 
 /**
  * The payload the channel carries. An obligation and its discharge share the
  * **same** type — that is what makes `Exclude` cancel them in the core.
  *
- * It is a `CraftRequirement`, so the id and the explanation travel with it and
- * the sealing error can quote both. The core reads two opaque strings; every
- * word of CSS meaning in them is written here.
+ * It has the shape of the core's `CraftRequirement`, so the id and the
+ * explanation travel with it and the sealing error can quote both. The core
+ * reads two opaque strings; every word of CSS meaning in them is written here.
+ * The shape is restated in `channels.ts` rather than imported, so this package
+ * stays usable without the CraftTS renderer.
  */
-export type Obligation<Id extends string, Explain extends string = string> =
-  CraftRequirement<Id, Explain>;
+export type Obligation<
+  Id extends string,
+  Explain extends string = string,
+> = StyleRequirement<Id, Explain>;
 
 export interface ObligationSpec<
   Id extends string,

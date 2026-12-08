@@ -1,7 +1,7 @@
 {
   "name": "@craft-ts/style",
   "version": "0.12.0",
-  "description": "Typed design tokens, CSS custom properties and build-time style emission for CraftTS",
+  "description": "Typed design tokens, CSS custom properties and build-time style emission, with or without the CraftTS renderer",
   "keywords": [
     "craft-ts",
     "design system",
@@ -20,8 +20,13 @@
     "url": "https://github.com/craft-ts/craft-ts.git"
   },
   "peerDependencies": {
-    "@craft-ts/core": "^0.12.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "vite": "^8.2.2"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=20.19.0"

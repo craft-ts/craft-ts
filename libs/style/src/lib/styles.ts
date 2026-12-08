@@ -17,11 +17,11 @@
  * contracts.
  */
 import type {
-  ChannelsOf,
-  CraftChannels,
-  CraftChannelsCarrier,
-  MergeChannelUnion,
-} from '@craft-ts/core';
+  MergeStyleChannels,
+  StyleChannels,
+  StyleChannelsCarrier,
+  StyleChannelsOf,
+} from './channels.ts';
 import type { AnyAxisPoint, AxisPoint, WritesSyntaxOf } from './axes/index.ts';
 import type { VarWrite } from './css-vars.ts';
 import type { ColorProvenance } from './tokens/units.ts';
@@ -176,9 +176,10 @@ type EntriesIn<Item, Kind extends string> =
 /**
  * The channel a class lays on the node carrying it. The core does not know what
  * it transports: to it, `Obligation<'scrollPort.block'>` is an opaque payload
- * that an `Exclude` cancels.
+ * that an `Exclude` cancels. Written against the structural restatement in
+ * `channels.ts`, so a class carries it without this package importing the core.
  */
-export type ChannelsOfSheet<Item> = MergeChannelUnion<{
+export type ChannelsOfSheet<Item> = MergeStyleChannels<{
   readonly accumulate: never;
   readonly obligations: EntriesIn<Item, 'requires'>;
   readonly discharges: EntriesIn<Item, 'provides'>;
@@ -194,9 +195,9 @@ export type ChannelsOfSheet<Item> = MergeChannelUnion<{
  */
 export type CraftClass<
   Points extends AnyAxisPoint = never,
-  Channels extends CraftChannels = never,
+  Channels extends StyleChannels = never,
 > = string &
-  CraftChannelsCarrier<Channels> & {
+  StyleChannelsCarrier<Channels> & {
     readonly [VARIANTS]?: Points;
   };
 
@@ -726,7 +727,7 @@ export type ContextError<Message extends string> = {
 /**
  * The bare parameter `Payload` is not a flourish: a conditional distributes
  * only over a bare parameter. Written straight onto
- * `ChannelsOf<Node>['obligations']`, the test does not distribute, and
+ * `StyleChannelsOf<Node>['obligations']`, the test does not distribute, and
  * `never extends Obligation<infer Id>` is **true** — `Id` then falls back to its
  * constraint and is `string`. A tree with no open obligation would fail to
  * seal, complaining about an obligation named `string`.
@@ -734,7 +735,7 @@ export type ContextError<Message extends string> = {
 type IdOf<Payload> =
   Payload extends Obligation<infer Id extends string> ? Id : never;
 
-type UndischargedIds<Node> = IdOf<ChannelsOf<Node>['obligations']>;
+type UndischargedIds<Node> = IdOf<StyleChannelsOf<Node>['obligations']>;
 
 export type SealCheck<Node> = [UndischargedIds<Node>] extends [never]
   ? unknown
