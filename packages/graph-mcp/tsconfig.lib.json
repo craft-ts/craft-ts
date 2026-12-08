@@ -12,7 +12,7 @@
   "exclude": ["**/*.spec.ts", "vitest.config.ts"],
   "references": [
     {
-      "path": "../dev-tools/tsconfig.lib.json"
+      "path": "../../libs/dev-tools/tsconfig.lib.json"
     }
   ]
 }

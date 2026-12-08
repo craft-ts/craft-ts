@@ -165,8 +165,8 @@ export const releasePackages = [
     key: 'graph_mcp',
     name: '@craft-ts/graph-mcp',
     project: 'graph-mcp',
-    sourceManifest: 'libs/graph-mcp/package.json',
-    distRoot: 'dist/libs/graph-mcp',
+    sourceManifest: 'packages/graph-mcp/package.json',
+    distRoot: 'dist/packages/graph-mcp',
   },
 ];
 

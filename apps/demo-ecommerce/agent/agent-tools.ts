@@ -11,7 +11,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   GraphStore,
   createGraphMcpServer,
-} from '../../../libs/graph-mcp/src/index';
+} from '../../../packages/graph-mcp/src/index';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { LogReader } from '../../../packages/log-mcp/src/log-reader';
 // eslint-disable-next-line @nx/enforce-module-boundaries

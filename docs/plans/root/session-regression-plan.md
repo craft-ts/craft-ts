@@ -39,7 +39,7 @@ session, pas vers une **suite** rejouée sur un changement de code.
 | Couverture de comportements | `behavior-coverage.ts`, `@craft-ts/dev-tools`                                   | Catalogue d'obligations par app, et **quelles sessions montrent un comportement qu'aucun test ne prouve**.                                                                                                               |
 | Contrat de scénario         | `debug-session-scenario.ts`                                                     | `ReplayScenario` : checkpoints, assertions d'événements, assertions visuelles (rôle, nom accessible), tolérances, cycle de vie `active / needs-review / recapture-required / incomplete-or-not-replayable`. Peu branché. |
 | Jugement humain             | `libs/attest`                                                                   | Registre `current / renewed / review / missing` : un jugement **survit** à un changement de code si la preuve ne bouge pas.                                                                                              |
-| Graphe                      | `libs/graph-mcp`, rapports de graphe de dépendances                             | Fichier → primitives, routes, services.                                                                                                                                                                                  |
+| Graphe                      | `packages/graph-mcp`, rapports de graphe de dépendances                         | Fichier → primitives, routes, services.                                                                                                                                                                                  |
 | Recettes                    | `resume-recipes.ts`, export Playwright                                          | Parcours rejouables, export en échafaudage (TODO à la main).                                                                                                                                                             |
 
 **L'avantage de fond** : là où Meticulous devine le sens à partir des pixels et du JS
@@ -468,7 +468,7 @@ lieu de 5. Trois corrections de l'impact :
 
 Fait :
 
-- `libs/graph-mcp/src/relevant-sessions.ts` : lignes modifiées (`git diff -U0`,
+- `packages/graph-mcp/src/relevant-sessions.ts` : lignes modifiées (`git diff -U0`,
   fichiers nouveaux compris) → nœuds du graphe qui les couvrent → leur impact
   (`impactOf`, relations de `DEPENDENCY_FORWARD`) → unités qu'ils nomment
   (service → `invocation:cart.…` ; méthode d'une primitive →

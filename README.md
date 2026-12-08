@@ -167,7 +167,6 @@ libs/
 ├── i18n-effect/         @craft-ts/i18n-effect — the Effect adapter for i18n
 ├── dev-tools/           @craft-ts/dev-tools — codemods, ESLint rules, the graph,
 │                        the `craft` binary
-├── graph-mcp/           @craft-ts/graph-mcp — the dependency graph for agents
 ├── cli/                 @craft-ts/cli — the `craft-ts` binary
 ├── deploy/              @craft-ts/deploy — the deployment manifest and checks
 ├── deploy-alchemy/      @craft-ts/deploy-alchemy — the Alchemy provider
@@ -179,6 +178,7 @@ packages/
 ├── mcp/                    @craft-ts/mcp — docs and skills for coding agents
 ├── log-mcp/                @craft-ts/log-mcp — reads the local log store
 ├── function-registry-mcp/  @craft-ts/function-registry-mcp — the page surface
+├── graph-mcp/              @craft-ts/graph-mcp — the dependency graph for agents
 └── session-trace/          @craft-ts/session-trace — debug sessions as traces
 tools/                      release, checks and generators of this repository
 docs/                       design plans, benchmark reports and marketing drafts

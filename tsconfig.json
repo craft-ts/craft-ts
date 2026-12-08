@@ -52,7 +52,7 @@
       "path": "./libs/style"
     },
     {
-      "path": "./libs/graph-mcp"
+      "path": "./packages/graph-mcp"
     },
     {
       "path": "./libs/docs-ui"

@@ -143,7 +143,7 @@ Register them in `.mcp.json` at the repository root:
     "craft-graph": {
       "type": "stdio",
       "command": "npx",
-      "args": ["tsx", "libs/graph-mcp/src/main.ts"],
+      "args": ["tsx", "packages/graph-mcp/src/main.ts"],
       "env": {
         "CRAFT_GRAPH_ROOT": "apps/demo-ecommerce",
         "CRAFT_GRAPH_FILE": ".craft/craft-dependency-graph.json"

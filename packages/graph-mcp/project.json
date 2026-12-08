@@ -1,7 +1,7 @@
 {
   "name": "graph-mcp",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/graph-mcp/src",
+  "sourceRoot": "packages/graph-mcp/src",
   "projectType": "library",
   "tags": ["type:lib", "publish:public"],
   "targets": {
@@ -9,23 +9,23 @@
       "executor": "@nx/js:tsc",
       "outputs": ["{options.outputPath}"],
       "options": {
-        "outputPath": "dist/libs/graph-mcp",
-        "main": "libs/graph-mcp/src/index.ts",
-        "tsConfig": "libs/graph-mcp/tsconfig.lib.json",
-        "assets": ["libs/graph-mcp/LICENSE", "libs/graph-mcp/README.md"]
+        "outputPath": "dist/packages/graph-mcp",
+        "main": "packages/graph-mcp/src/index.ts",
+        "tsConfig": "packages/graph-mcp/tsconfig.lib.json",
+        "assets": ["packages/graph-mcp/LICENSE", "packages/graph-mcp/README.md"]
       }
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/run-lib-vitest.mjs libs/graph-mcp/vitest.config.ts",
+        "command": "node tools/run-lib-vitest.mjs packages/graph-mcp/vitest.config.ts",
         "forwardAllArgs": true
       }
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p libs/graph-mcp/tsconfig.spec.json --noEmit --pretty false"
+        "command": "tsc -p packages/graph-mcp/tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",

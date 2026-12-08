@@ -5,7 +5,7 @@ description: Query the static CraftTS dependency graph of a project through the 
 
 # CraftTS Graph MCP
 
-Answer architecture questions from the graph the static analysis built, instead of reading files one by one. The tool surface is documented in [libs/graph-mcp/README.md](../../../libs/graph-mcp/README.md); the node and relation vocabulary in the "Extensible architecture graph" guide.
+Answer architecture questions from the graph the static analysis built, instead of reading files one by one. The tool surface is documented in [packages/graph-mcp/README.md](../../../packages/graph-mcp/README.md); the node and relation vocabulary in the "Extensible architecture graph" guide.
 
 ## Always start with graph.status
 
