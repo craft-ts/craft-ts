@@ -74,10 +74,17 @@
         "{workspaceRoot}/eslint.config.mjs"
       ]
     },
-    "@nx/js:tsc": {
+    "./tools/tsc7:build": {
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tools/tsc7/*",
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/tsconfig.built-packages.json",
+        { "runtime": "node node_modules/@typescript/native/bin/tsc -v" }
+      ]
     }
   },
   "release": {

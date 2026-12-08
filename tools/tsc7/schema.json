@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "title": "TypeScript 7 library build",
+  "type": "object",
+  "properties": {
+    "main": {
+      "type": "string",
+      "description": "Entry file, relative to the workspace root."
+    },
+    "outputPath": {
+      "type": "string",
+      "description": "Output directory, relative to the workspace root. Deleted before each build."
+    },
+    "tsConfig": {
+      "type": "string",
+      "description": "tsconfig of the library, relative to the workspace root."
+    },
+    "assets": {
+      "type": "array",
+      "default": [],
+      "description": "Files copied next to the compiled output.",
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "properties": {
+              "glob": { "type": "string" },
+              "input": { "type": "string" },
+              "output": { "type": "string" },
+              "ignore": { "type": "array", "items": { "type": "string" } }
+            },
+            "required": ["glob", "input", "output"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["main", "outputPath", "tsConfig"],
+  "additionalProperties": false
+}

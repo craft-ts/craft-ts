@@ -7,7 +7,7 @@
   "tags": ["type:lib", "publish:public"],
   "targets": {
     "build": {
-      "executor": "@nx/js:tsc",
+      "executor": "./tools/tsc7:build",
       "outputs": ["{options.outputPath}"],
       "options": {
         "outputPath": "dist/libs/attest",

@@ -26,8 +26,8 @@ const fixture = 'libs/component/declaration-emit';
  * expanded TypeScript refuses to serialize it (TS7056), never a path into
  * another package's sources (TS2742, TS2883).
  *
- * Both compilers run: `tsc` 7 is the one of the workspace, `typescript` 6 the
- * one `@nx/js:tsc` builds the packages with.
+ * Both compilers run: `tsc` 7 is the one of the workspace and of the package
+ * builds, `typescript` 6 the one a consumer's `@nx/js:tsc` still builds with.
  */
 const compilers = {
   'tsc 7': {

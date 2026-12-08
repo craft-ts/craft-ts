@@ -12,7 +12,10 @@
     "sourceMap": true,
     "noEmit": false,
     "strict": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    // TypeScript 7 imports helpers from `tslib`, which this package does not
+    // depend on.
+    "importHelpers": false
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.spec.ts"]

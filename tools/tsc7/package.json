@@ -1,0 +1,6 @@
+{
+  "name": "@craft-ts/tsc7",
+  "private": true,
+  "type": "commonjs",
+  "executors": "./executors.json"
+}
