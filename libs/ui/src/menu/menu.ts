@@ -3,6 +3,7 @@ import {
   button,
   craftComponent,
   div,
+  safeUrl,
   span,
   type CraftNodeChild,
   type Input,
@@ -108,7 +109,7 @@ export const DocMenu = craftComponent(
           {
             class: menuUi.item,
             role: 'menuitem',
-            href: item.href,
+            href: safeUrl(item.href),
             click: () => view.close(),
             keydown: (event) =>
               handleMenuItemKeydown(event, () => view.close()),

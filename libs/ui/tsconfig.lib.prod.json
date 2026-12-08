@@ -1,5 +1,5 @@
 {
-  "extends": "./tsconfig.lib.json",
+  "extends": ["./tsconfig.lib.json", "../../tsconfig.built-packages.json"],
   "compilerOptions": {
     "composite": true,
     "declaration": true,

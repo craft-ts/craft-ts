@@ -2,6 +2,7 @@ import {
   a,
   button,
   craftComponent,
+  safeUrl,
   span,
   type Input,
   type Output,
@@ -31,34 +32,31 @@ export interface ButtonInput {
  * the native `disabled`. The sheet answers each one; nothing here builds a
  * class name.
  */
-export const DocButton = craftComponent(
-  'DocButton',
-  {},
-  (input: ButtonInput) =>
-    button(
-      'docButton',
-      {
-        type: 'button', // button-has-type
-        class: buttonUi.root,
-        'data-variant': input.variant,
-        'data-fit': 'fixed',
-        'data-loading': function* () {
-          return (yield* input.loading()) ? 'true' : 'false';
-        },
-        'aria-busy': function* () {
-          return (yield* input.loading()) ? 'true' : 'false';
-        },
-        // A busy button is not pressable either, without leaving the tab order
-        // for the user who is waiting on it.
-        disabled: function* () {
-          return yield* input.disabled();
-        },
-        click: function* () {
-          if (!(yield* input.loading())) input.press();
-        },
+export const DocButton = craftComponent('DocButton', {}, (input: ButtonInput) =>
+  button(
+    'docButton',
+    {
+      type: 'button', // button-has-type
+      class: buttonUi.root,
+      'data-variant': input.variant,
+      'data-fit': 'fixed',
+      'data-loading': function* () {
+        return (yield* input.loading()) ? 'true' : 'false';
       },
-      [span(input.label)],
-    ),
+      'aria-busy': function* () {
+        return (yield* input.loading()) ? 'true' : 'false';
+      },
+      // A busy button is not pressable either, without leaving the tab order
+      // for the user who is waiting on it.
+      disabled: function* () {
+        return yield* input.disabled();
+      },
+      click: function* () {
+        if (!(yield* input.loading())) input.press();
+      },
+    },
+    [span(input.label)],
+  ),
 );
 
 export interface IconButtonInput {
@@ -116,7 +114,9 @@ export const DocLinkButton = craftComponent(
       'docLinkButton',
       {
         class: buttonUi.root,
-        href: input.href,
+        href: function* () {
+          return safeUrl(yield* input.href());
+        },
         'data-variant': input.variant,
         'data-fit': 'fixed',
       },

@@ -7,11 +7,6 @@ import { craftDemoRules } from './craft-eslint-rules.mjs';
 
 export default defineConfig([
   {
-    // The design system is copied here from the monorepo's `libs/ui`, where it is
-    // linted with its own presets; this config is the examples'.
-    ignores: ['libs/**'],
-  },
-  {
     files: ['**/*.ts'],
     extends: [
       eslint.configs.recommended,
@@ -85,8 +80,7 @@ export default defineConfig([
   },
   {
     files: ['**/src/app/template-trace-demo.ts'],
-    rules: {
-    },
+    rules: {},
   },
   {
     files: [
@@ -99,8 +93,7 @@ export default defineConfig([
   },
   {
     files: ['**/*.html'],
-    extends: [
-    ],
+    extends: [],
   },
   {
     files: ['**/*.spec.ts', '**/*.test.ts'],

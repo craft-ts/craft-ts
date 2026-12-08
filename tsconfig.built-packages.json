@@ -1,0 +1,29 @@
+{
+  // A published library built on other Craft packages (`@craft-ts/ui`)
+  // compiles against their build, not their sources: Nx maps
+  // each `@craft-ts/*` dependency to its `dist/libs/*` folder. When a
+  // declaration has to name a type that no import of the file names,
+  // TypeScript writes the specifier from `paths`; a folder does not match the
+  // file the type lives in, so it fell back to `../../../../dist/libs/...`,
+  // which does not exist once the package is installed. Mapping every entry
+  // file of the packages' `exports` gives it the package specifier instead.
+  // The paths live at the root because Nx resolves the `dist` folders it adds
+  // against the directory of the file that defines `paths`.
+  "compilerOptions": {
+    "paths": {
+      "@craft-ts/*": ["./dist/libs/*/src/index.d.ts"],
+      "@craft-ts/core/testing": ["./dist/libs/core/src/testing.d.ts"],
+      "@craft-ts/core/devtools": ["./dist/libs/core/src/devtools.d.ts"],
+      "@craft-ts/core/internal": ["./dist/libs/core/src/internal.d.ts"],
+      "@craft-ts/core/server": ["./dist/libs/core/src/server.d.ts"],
+      "@craft-ts/component/style": ["./dist/libs/component/src/style.d.ts"],
+      "@craft-ts/component/testing": [
+        "./dist/libs/component/testing/public-api.d.ts"
+      ],
+      "@craft-ts/component/internal": [
+        "./dist/libs/component/src/internal.d.ts"
+      ],
+      "@craft-ts/style/vite": ["./dist/libs/style/src/plugin/vite.d.ts"]
+    }
+  }
+}

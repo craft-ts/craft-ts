@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/ui/src",
   "projectType": "library",
-  "tags": ["type:lib", "publish:private", "scope:ui", "integration:craft"],
+  "tags": ["type:lib", "publish:public", "scope:ui", "integration:craft"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",
@@ -12,7 +12,12 @@
         "outputPath": "dist/libs/ui",
         "main": "libs/ui/src/index.ts",
         "tsConfig": "libs/ui/tsconfig.lib.prod.json",
-        "assets": ["libs/ui/README.md"]
+        "assets": ["libs/ui/README.md", "libs/ui/LICENSE"]
+      }
+    },
+    "nx-release-publish": {
+      "options": {
+        "packageRoot": "dist/{projectRoot}"
       }
     },
     "typecheck": {

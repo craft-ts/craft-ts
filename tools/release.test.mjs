@@ -12,7 +12,9 @@ import test from 'node:test';
 
 import {
   appendJsExtensions,
+  assertDeclarationsStayInPackage,
   assertNpmPackExcludesTests,
+  declarationsLeavingPackage,
   assertRelativeImportsResolve,
   missingNpmPackDocuments,
   readWorkspaceManifests,
@@ -169,6 +171,7 @@ test('release PRs are limited to manifests and changelog', () => {
     'libs/stream-effect/package.json',
     'libs/stream/package.json',
     'libs/style/package.json',
+    'libs/ui/package.json',
     'package-lock.json',
     'packages/function-registry-mcp/package.json',
     'packages/log-mcp/package.json',
@@ -343,6 +346,7 @@ test('releases all public CraftTS packages as one fixed group', () => {
       '@craft-ts/deploy-alchemy',
       '@craft-ts/style',
       '@craft-ts/style-testing',
+      '@craft-ts/ui',
       '@craft-ts/i18n',
       '@craft-ts/i18n-effect',
       '@craft-ts/mcp',
@@ -461,6 +465,45 @@ test('flags runtime imports that point nowhere, ignoring strings and comments', 
   }
 });
 
+test('flags declarations that point outside the package or at a dist folder', () => {
+  const root = mkdtempSync(join(tmpdir(), 'declarations-'));
+  try {
+    mkdirSync(join(root, 'src/button'), { recursive: true });
+    writeFileSync(join(root, 'src/index.d.ts'), '');
+    writeFileSync(
+      join(root, 'src/button/button.d.ts'),
+      [
+        "import type { Input } from '@craft-ts/component';",
+        "export * from '../index.js';",
+        "export declare const a: import('@craft-ts/style').Token;",
+        "export declare const b: import('../../../../dist/libs/style/src/index').Token;",
+        "export declare const c: import('../../../core/src/index').Service;",
+        "/** import type { App } from '../../../app.config'; */",
+        "// export * from '../../../commented';",
+        '/// <reference path="../../../../global.d.ts" />',
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(join(root, 'src/button/button.js'), "import '../../../x';\n");
+
+    assert.deepEqual(declarationsLeavingPackage(root), [
+      join('src/button/button.d.ts') +
+        ': ../../../../dist/libs/style/src/index',
+      join('src/button/button.d.ts') + ': ../../../core/src/index',
+      join('src/button/button.d.ts') + ': ../../../../global.d.ts',
+    ]);
+    assert.throws(
+      () => assertDeclarationsStayInPackage(root, '@craft-ts/ui'),
+      /@craft-ts\/ui has declarations that point outside the package[\s\S]*dist\/libs\/style/,
+    );
+
+    rmSync(join(root, 'src/button/button.d.ts'));
+    assertDeclarationsStayInPackage(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('release preflight checks that packed imports resolve', () => {
   const packageJson = JSON.parse(
     readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
@@ -510,9 +553,9 @@ test('flags a published dependency left out of the release group', () => {
       manifest: { name: '@craft-ts/orphan', version: '0.8.3' },
     },
     {
-      path: 'libs/ui/package.json',
+      path: 'libs/docs-ui/package.json',
       manifest: {
-        name: '@craft-ts/ui',
+        name: '@craft-ts/docs-ui',
         private: true,
         peerDependencies: {
           '@craft-ts/core': '^0.9.3',
@@ -529,7 +572,7 @@ test('flags a published dependency left out of the release group', () => {
       'libs/core/package.json is published without license.',
       'libs/cli/package.json (dependencies) depends on @craft-ts/unknown, which is not released with it.',
       'libs/orphan/package.json publishes @craft-ts/orphan but is not in releasePackages; add it or mark it private.',
-      "libs/ui/package.json (peerDependencies) asks @craft-ts/core@^0.9.3; expected ^0.12.0 or '*'.",
+      "libs/docs-ui/package.json (peerDependencies) asks @craft-ts/core@^0.9.3; expected ^0.12.0 or '*'.",
     ],
   );
 });

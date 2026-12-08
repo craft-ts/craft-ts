@@ -1,21 +1,46 @@
 # @craft-ts/ui
 
-The Herbier design system, as a library: a theme (palette, fonts, motion, the
-four seasons, light and dark) and the components built on it — buttons, badges,
-callouts, fields, switches, tabs, code blocks, toasts, dialogs, menus and the
-appearance controls.
+Herbier, the CraftTS design system: a theme (palette, fonts, motion, the four
+seasons, light and dark) and the accessible components built on it — buttons,
+badges, callouts, fields, switches, tabs, code blocks, toasts, dialogs, menus,
+tooltips and the appearance controls.
 
-This is the one copy. It is not published to npm:
+```sh
+npm install @craft-ts/ui @craft-ts/core @craft-ts/component @craft-ts/style
+```
 
-- the docs site (`libs/docs-ui`, `apps/docs-herbier`) reads it from the
-  workspace;
-- the demo (`apps/demo`) reads it from the workspace, and the release **copies
-  `libs/ui/src` next to the demo** when it exports the demo to the StackBlitz
-  repository (`syncDemoWorkspace` in `tools/release-local.mjs`), with the
-  specifiers `@craft-ts/ui` and `@craft-ts/ui/style` mapped to that copy. The
-  components are therefore in the StackBlitz project, readable and editable.
+`@craft-ts/core`, `@craft-ts/component` and `@craft-ts/style` are peer
+dependencies: the application owns one copy of each.
 
 ## Using it
+
+A component of Herbier is a `craftComponent` like any other. Render it from a
+template and pass its inputs — readers, as for any Craft component — and its
+content slots:
+
+```ts
+import { content, craftComponent, div, p } from '@craft-ts/component';
+import { DocBadge, DocCallout } from '@craft-ts/ui';
+
+const read =
+  <T>(value: T) =>
+  function* () {
+    return value;
+  };
+
+export const ReleaseNote = craftComponent('ReleaseNote', {}, () =>
+  div([
+    DocBadge({ tone: read('tip'), label: read('NEW') }),
+    DocCallout({
+      tone: read('info'),
+      caption: read('Herbier'),
+      body: content(() => p('Ships with four seasons.')),
+    }),
+  ]),
+);
+```
+
+An element of your own takes the look of a Herbier component through its sheet:
 
 ```ts
 import { button } from '@craft-ts/component';
@@ -40,18 +65,36 @@ import { theme } from '@craft-ts/ui/style';
 | `@craft-ts/ui`       | the components, their sheets (`buttonUi`, `badgeUi`, …) and the theme variables |
 | `@craft-ts/ui/style` | the theme and the sheets a `*.style.ts` may import, with no component           |
 
+The sheets ship as `*.style.js` files: the `@craft-ts/style` Vite plugin turns
+them into CSS at build time. It walks the application's own sources, not
+`node_modules`, so name the package in `include`:
+
+```ts
+// vite.config.ts
+import { craftStyle } from '@craft-ts/style/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [craftStyle({ include: ['@craft-ts/ui'] })],
+});
+```
+
 ## Appearance
 
 `data-mode` (`light` | `dark`) and `data-season` on the document root drive every
 colour and drawing. `bootScript()` returns the few lines to put inline in the
 `<head>` so they are written before the first paint, and `DocModeToggle` /
 `DocSeasonPicker` change them afterwards. The choice is kept in `localStorage`
-under `craft-mode` and `craft-season`.
+under `craft-mode` and `craft-season`. Provide `provideDocModeView()` and
+`provideDocSeasonView()` once, at the root of the application; a page that
+shows toasts provides `provideDocToastQueue()` and renders `DocToastRegion`.
 
-## Keeping the export working
+## In this repository
 
-The export copies the sources and nothing else, so everything under `src`
-imports only `@craft-ts/core`, `@craft-ts/component`, `@craft-ts/style` (all
-three are dependencies of the exported project) and its own files — never
-another library of the workspace, never a path outside `libs/ui/src`. A spec of
-`tools/release-local.test.mjs` copies the sources and checks it.
+The docs site (`libs/docs-ui`, `apps/docs-herbier`) and the demo (`apps/demo`)
+read it from the workspace; the demo exported to StackBlitz installs it from npm
+like any application. Everything under `src` imports only its peers
+(`@craft-ts/core`, `@craft-ts/component`, `@craft-ts/style`) and its own files:
+`tools/release-local.test.mjs` checks it, and
+`src/publishable-declarations.spec.ts` checks that every public export has a
+declaration file.

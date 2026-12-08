@@ -9,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -104,6 +104,13 @@ export const releasePackages = [
     project: 'craft-ts-style-testing',
     sourceManifest: 'libs/review-attestation/package.json',
     distRoot: 'dist/libs/review-attestation',
+  },
+  {
+    key: 'ui',
+    name: '@craft-ts/ui',
+    project: 'craft-ts-ui',
+    sourceManifest: 'libs/ui/package.json',
+    distRoot: 'dist/libs/ui',
   },
   {
     key: 'i18n',
@@ -680,6 +687,64 @@ export function unresolvedRelativeImports(root) {
   return unresolved;
 }
 
+const declarationSpecifierPattern =
+  /(?:\bfrom\s+|\bimport\s+|\bimport\s*\(\s*|<reference\s+path\s*=\s*)(['"])([^'"]+)\1/g;
+
+/**
+ * Lists every specifier of a packed package's declaration files (`.d.ts`) that
+ * only works inside this workspace: one naming a `dist/` folder, an absolute
+ * path, or a relative path that leaves the package. Nx compiles a library
+ * against the `dist` folders of its dependencies, and TypeScript once wrote
+ * `import("../../../../dist/libs/style/src/index")` into `@craft-ts/ui` for the
+ * types no import of the file named: they resolve here and nowhere else.
+ */
+export function declarationsLeavingPackage(root) {
+  const packageRoot = resolve(root);
+  const leaving = [];
+  const walk = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules') walk(path);
+        continue;
+      }
+      if (!/\.d\.[cm]?ts$/.test(entry.name)) continue;
+      // Examples in JSDoc are not imports; triple-slash references are.
+      const source = readFileSync(path, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/(?!\/\s*<reference).*$/gm, '');
+      for (const [, , specifier] of source.matchAll(
+        declarationSpecifierPattern,
+      )) {
+        const outside =
+          isAbsolute(specifier) ||
+          (/^\.\.?\//.test(specifier) &&
+            relative(packageRoot, resolve(dirname(path), specifier)).startsWith(
+              '..',
+            ));
+        if (outside || /(^|\/)dist\//.test(specifier)) {
+          leaving.push(`${relative(packageRoot, path)}: ${specifier}`);
+        }
+      }
+    }
+  };
+  walk(packageRoot);
+  return [...new Set(leaving)];
+}
+
+export function assertDeclarationsStayInPackage(root, label = root) {
+  const leaving = declarationsLeavingPackage(root);
+  if (leaving.length > 0) {
+    throw new Error(
+      `${label} has declarations that point outside the package:\n${leaving
+        .slice(0, 20)
+        .join(
+          '\n',
+        )}${leaving.length > 20 ? `\n... ${leaving.length - 20} more` : ''}`,
+    );
+  }
+}
+
 export function assertRelativeImportsResolve(root, label = root) {
   const unresolved = unresolvedRelativeImports(root);
   if (unresolved.length > 0) {
@@ -709,6 +774,7 @@ function packRelease(version, outputDirectory) {
     }
     appendJsExtensions(packRoot);
     assertRelativeImportsResolve(packRoot, pkg.name);
+    assertDeclarationsStayInPackage(packRoot, pkg.name);
 
     const output = run(
       'npm',

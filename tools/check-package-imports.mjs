@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 
 import {
   appendJsExtensions,
+  assertDeclarationsStayInPackage,
   assertRelativeImportsResolve,
   releasePackages,
 } from './release.mjs';
@@ -64,7 +65,10 @@ try {
     appendJsExtensions(copy);
     try {
       assertRelativeImportsResolve(copy, pkg.name);
-      console.log(`${pkg.name}: relative imports resolve.`);
+      assertDeclarationsStayInPackage(copy, pkg.name);
+      console.log(
+        `${pkg.name}: relative imports resolve, declarations stay in the package.`,
+      );
     } catch (error) {
       console.error(error.message);
       failed = true;

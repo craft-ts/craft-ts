@@ -26,7 +26,6 @@ import {
   syncBuiltDocumentation,
   syncDemoWorkspace,
   syncEffectDemoWorkspace,
-  syncUiLibrary,
   untrackGeneratedReleaseFiles,
 } from './release-local.mjs';
 
@@ -250,13 +249,6 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     write(join(source, 'src/app/app.routes.ts'), 'export const routes = [];\n');
     write(join(source, 'public/favicon.ico'), 'new-icon');
     write(join(source, 'index.html'), '<craft-root></craft-root>\n');
-    const uiRoot = join(temporaryRoot, 'ui');
-    write(
-      join(uiRoot, 'src/index.ts'),
-      "export * from './button/button.ts';\n",
-    );
-    write(join(uiRoot, 'src/button/button.ts'), 'export const button = 1;\n');
-    write(join(uiRoot, 'src/button/button.spec.ts'), 'throw new Error();\n');
     write(join(target, 'libs/ui/src/stale.ts'), 'obsolete\n');
     write(
       join(source, 'eslint.config.standalone.mjs'),
@@ -292,19 +284,12 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
       }),
     );
 
-    syncDemoWorkspace(source, target, '0.6.0', { uiRoot });
-    syncDemoWorkspace(source, target, '0.6.0', { uiRoot });
+    syncDemoWorkspace(source, target, '0.6.0');
+    syncDemoWorkspace(source, target, '0.6.0');
 
-    // The design system travels with the examples, sources only.
-    assert.equal(
-      readFileSync(join(target, 'libs/ui/src/button/button.ts'), 'utf8'),
-      'export const button = 1;\n',
-    );
-    assert.equal(
-      existsSync(join(target, 'libs/ui/src/button/button.spec.ts')),
-      false,
-    );
-    assert.equal(existsSync(join(target, 'libs/ui/src/stale.ts')), false);
+    // The design system is installed from npm; the copy of its sources an
+    // earlier export left is gone.
+    assert.equal(existsSync(join(target, 'libs/ui')), false);
     assert.equal(
       readFileSync(join(target, 'index.html'), 'utf8'),
       '<craft-root></craft-root>\n',
@@ -363,6 +348,7 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     assert.equal(manifest.dependencies['@craft-ts/dev-tools'], '0.6.0');
     assert.equal(manifest.dependencies['@craft-ts/i18n'], '0.6.0');
     assert.equal(manifest.dependencies['@craft-ts/style'], '0.6.0');
+    assert.equal(manifest.dependencies['@craft-ts/ui'], '0.6.0');
     assert.equal(manifest.devDependencies['@craft-ts/style-testing'], '0.6.0');
     for (const dependency of ['@eslint/js', 'eslint', 'typescript-eslint']) {
       assert.equal(typeof manifest.devDependencies?.[dependency], 'string');
@@ -538,42 +524,25 @@ test('release-local refreshes the npm lockfile before npm ci and restores it on 
   assert.match(source, /'restore', '--worktree', '--', 'package-lock\.json'/);
 });
 
-test('copies the UI library sources without their specs', () => {
-  const temporaryRoot = mkdtempSync(join(tmpdir(), 'craft-ui-sync-'));
-  try {
-    const uiRoot = join(temporaryRoot, 'ui');
-    const target = join(temporaryRoot, 'target');
-    write(join(uiRoot, 'src/style.ts'), 'export const theme = 1;\n');
-    write(join(uiRoot, 'src/a/a.spec.ts'), 'bad\n');
-    write(join(uiRoot, 'src/a/a.test.ts'), 'bad\n');
-    write(join(uiRoot, 'src/a/a.ts'), 'good\n');
-    write(join(uiRoot, 'package.json'), '{}\n');
-
-    syncUiLibrary(uiRoot, target);
-
-    assert.equal(existsSync(join(target, 'libs/ui/src/style.ts')), true);
-    assert.equal(existsSync(join(target, 'libs/ui/src/a/a.ts')), true);
-    assert.equal(existsSync(join(target, 'libs/ui/src/a/a.spec.ts')), false);
-    assert.equal(existsSync(join(target, 'libs/ui/src/a/a.test.ts')), false);
-    assert.equal(existsSync(join(target, 'libs/ui/package.json')), false);
-    assert.throws(
-      () => syncUiLibrary(join(temporaryRoot, 'missing'), target),
-      /Missing UI library source directory/,
-    );
-  } finally {
-    rmSync(temporaryRoot, { recursive: true, force: true });
-  }
-});
-
-test('keeps libs/ui exportable: it only imports what the exported project has', () => {
-  // The export copies `libs/ui/src` next to the examples; the exported project
-  // installs core, component and style from npm and nothing else of this
-  // workspace. A file that reached for another library, or for a path outside
-  // `libs/ui/src`, would work here and break there.
+test('keeps @craft-ts/ui installable: it only imports its peer dependencies', () => {
+  // The exported demo installs `@craft-ts/ui` from npm, with the packages it
+  // declares as peers. A file that reached for another library of this
+  // workspace, or for a path outside `libs/ui/src`, would work here and break
+  // there.
   const sourceRoot = join(workspaceRootForTests, 'libs/ui/src');
-  const installed = new Set([
-    '@craft-ts/core',
+  const installed = new Set(
+    Object.keys(
+      JSON.parse(
+        readFileSync(
+          join(workspaceRootForTests, 'libs/ui/package.json'),
+          'utf8',
+        ),
+      ).peerDependencies,
+    ),
+  );
+  assert.deepEqual([...installed].sort(), [
     '@craft-ts/component',
+    '@craft-ts/core',
     '@craft-ts/style',
   ]);
   const files = [];

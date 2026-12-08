@@ -252,6 +252,10 @@ export type {
 } from './lib/form/insert-form-internals';
 export type { ValueWithLengthOrSize as ɵValueWithLengthOrSize } from './lib/form/validator';
 export type { CraftSignal as ɵCraftSignal } from './lib/host/craft-signal';
+// The interface behind the public `CraftInjector` alias: a declaration that
+// infers an injector (`renderCraftComponent` in `@craft-ts/component`) needs
+// an entry that exports it, or TypeScript names it by a path into core's build.
+export type { CraftInjector as ɵCraftInjectorApi } from './lib/host/craft-injector';
 export type { ArraySelectedOutput as ɵArraySelectedOutput } from './lib/insert-select';
 export type {
   DeepYieldableBrand as ɵDeepYieldableBrand,

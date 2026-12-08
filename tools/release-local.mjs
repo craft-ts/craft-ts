@@ -203,35 +203,7 @@ export function parseReleaseArgument(argument) {
     : { bump: '', version: argument };
 }
 
-/**
- * The design system the demo is written with is a library of this workspace
- * (`libs/ui`), not a published package: the export puts its sources next to the
- * examples, at the same `libs/ui/src` path, and the specifiers `@craft-ts/ui` and
- * `@craft-ts/ui/style` are mapped to them (`tsconfig.standalone.json`,
- * `vite.config.standalone.ts`). There is one copy in the repository; the StackBlitz
- * project gets the components, readable and editable, from it.
- *
- * Specs stay behind: they run against the workspace.
- */
-export function syncUiLibrary(uiRoot, targetRoot) {
-  const source = join(uiRoot, 'src');
-  if (!existsSync(source)) {
-    throw new Error(`Missing UI library source directory: ${source}`);
-  }
-  const target = join(targetRoot, 'libs/ui/src');
-  rmSync(join(targetRoot, 'libs/ui'), { recursive: true, force: true });
-  cpSync(source, target, {
-    recursive: true,
-    filter: (path) => !/\.(spec|test)\.ts$/.test(path),
-  });
-}
-
-export function syncDemoWorkspace(
-  sourceDemoRoot,
-  targetDemoRoot,
-  version,
-  { uiRoot = join(workspaceRoot, 'libs/ui') } = {},
-) {
+export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   const targetManifestPath = join(targetDemoRoot, 'package.json');
   const targetManifest = readJson(targetManifestPath);
   if (targetManifest.name !== 'craft-ts-demo') {
@@ -250,7 +222,9 @@ export function syncDemoWorkspace(
     cpSync(source, target, { recursive: true });
   }
 
-  syncUiLibrary(uiRoot, targetDemoRoot);
+  // The design system the examples are written with is installed from npm
+  // (`@craft-ts/ui`, below); earlier exports copied its sources here.
+  rmSync(join(targetDemoRoot, 'libs/ui'), { recursive: true, force: true });
   syncDemoEslint(sourceDemoRoot, targetDemoRoot, targetManifest);
   disableTargetLogForwarding(targetDemoRoot);
 
@@ -286,6 +260,7 @@ export function syncDemoWorkspace(
   targetManifest.dependencies['@craft-ts/dev-tools'] = version;
   targetManifest.dependencies['@craft-ts/i18n'] = version;
   targetManifest.dependencies['@craft-ts/style'] = version;
+  targetManifest.dependencies['@craft-ts/ui'] = version;
   targetManifest.devDependencies ??= {};
   targetManifest.devDependencies['@craft-ts/style-testing'] = version;
   writeJson(targetManifestPath, targetManifest);

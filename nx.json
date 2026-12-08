@@ -95,6 +95,7 @@
       "craft-ts-deploy-alchemy",
       "craft-ts-style",
       "craft-ts-style-testing",
+      "craft-ts-ui",
       "craft-ts-i18n",
       "craft-ts-i18n-effect",
       "mcp",

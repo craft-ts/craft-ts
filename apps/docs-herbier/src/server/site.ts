@@ -190,6 +190,7 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'Testing visual states', link: '/guide/style/testing' },
       { text: 'Text contrast', link: '/guide/style/contrast' },
       { text: 'Visual attestation', link: '/guide/style/attestation' },
+      { text: 'Herbier components (@craft-ts/ui)', link: '/guide/style/ui' },
       {
         text: 'Template obligations',
         link: '/guide/style/template-obligations',
