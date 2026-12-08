@@ -1,8 +1,17 @@
 import type { Browser, Frame } from '@playwright/test';
-import { collectLayoutDigest, type LayoutDigest } from '@craft-ts/style-testing/digest';
+import {
+  collectLayoutDigest,
+  type LayoutDigest,
+} from '@craft-ts/style-testing/digest';
 import { expect } from './fixtures';
 
-type ArchivedSession = { id: string; startUrl: string; createdAt: string; status: string; test?: unknown };
+type ArchivedSession = {
+  id: string;
+  startUrl: string;
+  createdAt: string;
+  status: string;
+  test?: unknown;
+};
 
 /** What the suite measures at each moment: the layout, and the text a person reads. */
 export type Measured = { digest: LayoutDigest; text: string };
@@ -16,10 +25,15 @@ export async function measurePage(frame: Frame): Promise<Measured> {
 }
 
 /** The e2e harness's addresses (see `playwright.config.ts`). */
-export function harness(baseURL: string | undefined): { server: string; dashboard: string; app: string } {
+export function harness(baseURL: string | undefined): {
+  server: string;
+  dashboard: string;
+  app: string;
+} {
   const server = process.env['CRAFT_E2E_SESSION_SERVER_ORIGIN'];
   const dashboard = process.env['CRAFT_E2E_SESSION_DASHBOARD_ORIGIN'];
-  if (!server || !dashboard || !baseURL) throw new Error('Les origines du harnais e2e ne sont pas définies.');
+  if (!server || !dashboard || !baseURL)
+    throw new Error('Les origines du harnais e2e ne sont pas définies.');
   return { server, dashboard: `${dashboard}/`, app: baseURL };
 }
 
@@ -29,7 +43,11 @@ export function harness(baseURL: string | undefined): { server: string; dashboar
  * closed in the middle of a request leaves a recording no replay can finish),
  * then the tab closed. Returns the id of the archived session.
  */
-export async function recordPurchaseByHand(browser: Browser, baseURL: string, server: string): Promise<string> {
+export async function recordPurchaseByHand(
+  browser: Browser,
+  baseURL: string,
+  server: string,
+): Promise<string> {
   const startedAt = new Date().toISOString();
   const person = await browser.newContext({ baseURL });
   const page = await person.newPage();
@@ -54,7 +72,11 @@ export async function recordPurchaseByHand(browser: Browser, baseURL: string, se
  * typo corrected, a sign-in typed with its password and sent with Enter,
  * then the purchase. Returns the id of the archived session.
  */
-export async function recordVisitByHand(browser: Browser, baseURL: string, server: string): Promise<string> {
+export async function recordVisitByHand(
+  browser: Browser,
+  baseURL: string,
+  server: string,
+): Promise<string> {
   const startedAt = new Date().toISOString();
   const person = await browser.newContext({ baseURL });
   const page = await person.newPage();
@@ -64,7 +86,9 @@ export async function recordVisitByHand(browser: Browser, baseURL: string, serve
   await page.getByLabel('Mot de passe').click();
   await page.keyboard.type('atelier-produit', { delay: 30 });
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: /Bonjour Inès/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Bonjour Inès/ }),
+  ).toBeVisible();
   await page.getByRole('link', { name: 'Aller à la boutique' }).click();
   const products = page.getByRole('button', { name: '+ Ajouter' });
   await expect(products.first()).toBeVisible();
@@ -99,20 +123,31 @@ export async function recordVisitByHand(browser: Browser, baseURL: string, serve
  * never comes (the server function is held back), and the tab is closed. The
  * recording ends on a request with no result. Returns the archived session id.
  */
-export async function recordAbandonedPurchase(browser: Browser, baseURL: string, server: string): Promise<string> {
+export async function recordAbandonedPurchase(
+  browser: Browser,
+  baseURL: string,
+  server: string,
+): Promise<string> {
   const startedAt = new Date().toISOString();
   const person = await browser.newContext({ baseURL });
   const page = await person.newPage();
   // Held, never answered: the order is still on its way when the tab closes.
   await page.route('**/__server-functions*', (route) =>
-    route.request().postData()?.includes('ecommerce.checkout') ? undefined : route.continue());
+    route.request().postData()?.includes('ecommerce.checkout')
+      ? undefined
+      : route.continue(),
+  );
   await page.goto('/catalogue');
   await page.getByRole('button', { name: '+ Ajouter' }).first().click();
   await page.getByRole('link', { name: /Panier/ }).click();
   await page.getByRole('link', { name: /Passer commande/ }).click();
-  await expect(page.getByRole('button', { name: 'Confirmer la commande' })).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: 'Confirmer la commande' }),
+  ).toBeEnabled();
   await page.waitForLoadState('networkidle');
-  const order = page.waitForRequest((request) => request.postData()?.includes('ecommerce.checkout') ?? false);
+  const order = page.waitForRequest(
+    (request) => request.postData()?.includes('ecommerce.checkout') ?? false,
+  );
   await page.getByRole('button', { name: 'Confirmer la commande' }).click();
   await order;
   await page.waitForTimeout(300);
@@ -127,17 +162,25 @@ export async function recordAbandonedPurchase(browser: Browser, baseURL: string,
  * added, the page loaded again (the cart is kept by the browser storage),
  * then the cart, the checkout and the confirmation. Returns the session id.
  */
-export async function recordPurchaseWithReload(browser: Browser, baseURL: string, server: string): Promise<string> {
+export async function recordPurchaseWithReload(
+  browser: Browser,
+  baseURL: string,
+  server: string,
+): Promise<string> {
   const startedAt = new Date().toISOString();
   const person = await browser.newContext({ baseURL });
   const page = await person.newPage();
   await page.goto('/catalogue');
   await page.getByRole('button', { name: '+ Ajouter' }).first().click();
-  await expect(page.getByRole('link', { name: /Panier, 1 article/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Panier, 1 article/ }),
+  ).toBeVisible();
   await page.waitForLoadState('networkidle');
   await archiveSettled(server, baseURL, startedAt);
   await page.reload();
-  await expect(page.getByRole('link', { name: /Panier, 1 article/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Panier, 1 article/ }),
+  ).toBeVisible();
   await page.getByRole('link', { name: /Panier/ }).click();
   await page.getByRole('link', { name: /Passer commande/ }).click();
   await page.getByRole('button', { name: 'Confirmer la commande' }).click();
@@ -158,42 +201,79 @@ export async function recordPurchaseWithReload(browser: Browser, baseURL: string
  * promotion counting down, which writes its clock every second for as long as
  * the page is open: the recording never stops growing with it.
  */
-async function archiveSettled(server: string, baseURL: string, startedAt: string): Promise<void> {
+async function archiveSettled(
+  server: string,
+  baseURL: string,
+  startedAt: string,
+): Promise<void> {
   let last = -1;
   let stableSince = Date.now();
-  await expect.poll(async () => {
-    const response = await fetch(`${server}/sessions`);
-    const body = await response.json() as { sessions?: ArchivedSession[] };
-    const recording = (body.sessions ?? []).find((session) =>
-      session.createdAt >= startedAt && !session.test && new URL(session.startUrl).origin === new URL(baseURL).origin);
-    const count = recording ? await eventsBesidesTheCountdown(server, recording.id) : -1;
-    if (count !== last) {
-      last = count;
-      stableSince = Date.now();
-    }
-    return count >= 0 && Date.now() - stableSince >= 600;
-  }, { timeout: 10_000, intervals: [150] }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(`${server}/sessions`);
+        const body = (await response.json()) as {
+          sessions?: ArchivedSession[];
+        };
+        const recording = (body.sessions ?? []).find(
+          (session) =>
+            session.createdAt >= startedAt &&
+            !session.test &&
+            new URL(session.startUrl).origin === new URL(baseURL).origin,
+        );
+        const count = recording
+          ? await eventsBesidesTheCountdown(server, recording.id)
+          : -1;
+        if (count !== last) {
+          last = count;
+          stableSince = Date.now();
+        }
+        return count >= 0 && Date.now() - stableSince >= 600;
+      },
+      { timeout: 10_000, intervals: [150] },
+    )
+    .toBe(true);
 }
 
 /** The promotion's clock: its state, the method that moves it, the task that calls it. */
 const COUNTDOWN = /promoClock|promo-countdown/;
 
-async function eventsBesidesTheCountdown(server: string, id: string): Promise<number> {
+async function eventsBesidesTheCountdown(
+  server: string,
+  id: string,
+): Promise<number> {
   const response = await fetch(`${server}/sessions/${id}`);
   if (!response.ok) return -1;
-  const session = await response.json() as { events?: unknown[] };
-  return (session.events ?? []).filter((event) => !COUNTDOWN.test(JSON.stringify(event))).length;
+  const session = (await response.json()) as { events?: unknown[] };
+  return (session.events ?? []).filter(
+    (event) => !COUNTDOWN.test(JSON.stringify(event)),
+  ).length;
 }
 
-async function archivedSince(server: string, baseURL: string, startedAt: string): Promise<string> {
+async function archivedSince(
+  server: string,
+  baseURL: string,
+  startedAt: string,
+): Promise<string> {
   let found: ArchivedSession | undefined;
-  await expect.poll(async () => {
-    const response = await fetch(`${server}/sessions`);
-    const body = await response.json() as { sessions?: ArchivedSession[] };
-    found = (body.sessions ?? []).find((session) =>
-      session.createdAt >= startedAt && !session.test && new URL(session.startUrl).origin === new URL(baseURL).origin);
-    return found?.status;
-  }, { timeout: 20_000 }).toBe('completed');
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(`${server}/sessions`);
+        const body = (await response.json()) as {
+          sessions?: ArchivedSession[];
+        };
+        found = (body.sessions ?? []).find(
+          (session) =>
+            session.createdAt >= startedAt &&
+            !session.test &&
+            new URL(session.startUrl).origin === new URL(baseURL).origin,
+        );
+        return found?.status;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe('completed');
   return found!.id;
 }
 
