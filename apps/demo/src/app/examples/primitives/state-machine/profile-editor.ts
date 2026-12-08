@@ -75,10 +75,12 @@ export const {
 
       // 1. The machine's context: every primitive its steps and workflows use.
       function* () {
-        const edit$ = yield* source$<void>('edit$');
-        const cancel$ = yield* source$<void>('cancel$');
-        const saveRequest$ = yield* source$<Profile>('saveRequest$');
-        const restore$ = yield* source$<Profile>('restore$');
+        const edit$ = yield* source$('edit$');
+        const cancel$ = yield* source$('cancel$');
+        const saveRequest$ = yield* source$<Profile, 'saveRequest$'>(
+          'saveRequest$',
+        );
+        const restore$ = yield* source$<Profile, 'restore$'>('restore$');
 
         const saveProfile = yield* mutation('saveProfile', {
           method: afterRecomputation(

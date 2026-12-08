@@ -25,7 +25,8 @@ describe('craft-source-name-match', () => {
       'src/app/demo.ts': `
         import { source$ } from '@craft-ts/core';
 
-        const reset$ = source$<void>('reset$');
+        const reset$ = source$('reset$');
+        const query$ = source$<string, 'query$'>('query$');
       `,
     });
 
@@ -38,7 +39,7 @@ describe('craft-source-name-match', () => {
         import { source$ } from '@craft-ts/core';
 
         export class DemoComponent {
-          readonly reset$ = source$<void>('reset$');
+          readonly reset$ = source$('reset$');
         }
       `,
     });
@@ -67,6 +68,47 @@ state('counter', 0, function* () {
     expect(output).toContain("source$<void, 'wrong'>('wrong')");
   });
 
+  it('writes the name next to T once T is written, even on an exposed source', async () => {
+    const files = {
+      'src/app/demo.ts': `
+import { source$, state } from '@craft-ts/core';
+
+const query$ = source$<string>('query$');
+state('counter', 0, function* () {
+  const resetAll$ = yield* source$<void>('resetAll$');
+});
+`,
+    };
+    const { messages } = await lintFixture(files);
+    const { output } = await lintFixture(files, { fix: true });
+
+    expect(messages).toEqual([
+      "source$<string>('query$') does not infer its name once a type argument is written: write source$<string, 'query$'>('query$').",
+      "source$<void>('resetAll$') does not infer its name once a type argument is written: write source$<void, 'resetAll$'>('resetAll$').",
+    ]);
+    expect(output).toContain("source$<string, 'query$'>('query$')");
+    expect(output).toContain("source$<void, 'resetAll$'>('resetAll$')");
+  });
+
+  it('aligns a mismatched name type argument with the name', async () => {
+    const files = {
+      'src/app/demo.ts': `
+import { source$ } from '@craft-ts/core';
+
+export function* service() {
+  yield* source$<string, 'other$'>('query$');
+}
+`,
+    };
+    const { messages } = await lintFixture(files);
+    const { output } = await lintFixture(files, { fix: true });
+
+    expect(messages).toEqual([
+      "source$ type argument 'other$' must match its name 'query$'.",
+    ]);
+    expect(output).toContain("source$<string, 'query$'>('query$')");
+  });
+
   it('reports a missing first arg on a const', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
@@ -87,13 +129,15 @@ state('counter', 0, function* () {
         'src/app/demo.ts': `
           import { source$ } from '@craft-ts/core';
 
-          const reset$ = source$<void>('wrong');
+          const reset$ = source$('wrong');
+          const query$ = source$<string, 'wrong'>('wrong');
         `,
       },
       { fix: true },
     );
 
-    expect(output).toContain("source$<void>('reset$')");
+    expect(output).toContain("source$('reset$')");
+    expect(output).toContain("source$<string, 'query$'>('query$')");
   });
 
   it('auto-fixes a missing first arg', async () => {
@@ -108,7 +152,7 @@ state('counter', 0, function* () {
       { fix: true },
     );
 
-    expect(output).toContain("source$<void>('reset$'");
+    expect(output).toContain("source$<void, 'reset$'>('reset$')");
   });
 
   it('ignores source$ calls not assigned to a known name', async () => {
@@ -117,7 +161,7 @@ state('counter', 0, function* () {
         import { source$ } from '@craft-ts/core';
 
         export function createSource() {
-          return source$<void>('reset$');
+          return source$('reset$');
         }
       `,
     });

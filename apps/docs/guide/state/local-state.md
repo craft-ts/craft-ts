@@ -143,8 +143,8 @@ Bind a method to a [`source$`](/guide/reactivity/source) with
 [`on$`](/guide/reactivity/on) when the trigger is an event rather than a call:
 
 ```typescript
-const increment = source$<void>('increment');
-const reset = source$<void>('reset');
+const increment = source$('increment');
+const reset = source$('reset');
 
 const myState =
   yield* state('myState', 0, function* ({ update, set }) {

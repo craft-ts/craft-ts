@@ -428,8 +428,8 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  *
  * @example
  * // State with source binding (Event-based)
- * const increment = source$<void>('increment');
- * const reset = source$<void>('reset');
+ * const increment = source$('increment');
+ * const reset = source$('reset');
  * const myState = craftUse(state('myState', 0, function* ({ update, set }) {
  *   yield* on$(increment, () => update((value) => value + 1));
  *   yield* on$(reset, () => set(0));

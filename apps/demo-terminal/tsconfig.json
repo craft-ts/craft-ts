@@ -21,5 +21,16 @@
       "@craft-ts/style": ["../../libs/style/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../libs/core"
+    },
+    {
+      "path": "../../libs/component"
+    },
+    {
+      "path": "../../libs/dev-tools"
+    }
+  ]
 }

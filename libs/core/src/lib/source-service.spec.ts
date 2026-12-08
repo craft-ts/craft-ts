@@ -14,7 +14,7 @@ import { craftMethod } from './craft-method';
 describe('yieldable source services', () => {
   it('keeps the direct source API while resolving through yield*', () => {
     CraftTestBed.runInCraftContext(() => {
-      const reset$ = source$<void>('reset$');
+      const reset$ = source$('reset$');
       const resolved = craftUse(reset$);
 
       expect(resolved).not.toBe(reset$);

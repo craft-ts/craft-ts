@@ -10,9 +10,7 @@ const plugin = require('./index.cjs');
 describe('no-imperative-stream-actions', () => {
   it('is enabled in the recommended config', () => {
     expect(
-      plugin.configs.recommended.rules[
-        'craft-ts/no-imperative-stream-actions'
-      ],
+      plugin.configs.recommended.rules['craft-ts/no-imperative-stream-actions'],
     ).toBe('error');
   });
 
@@ -53,7 +51,7 @@ describe('no-imperative-stream-actions', () => {
       import { map, tap } from '@craft-ts/stream';
       declare const stream: { pipe(...operators: unknown[]): unknown };
       const count = yield* state('count', 0);
-      const tick$ = yield* source$<void>('tick$');
+      const tick$ = yield* source$('tick$');
       stream.pipe(map((value: number) => value + 1), tap((value) => console.log(value)));
       tick$.emit();
       count.update((value) => value + 1);

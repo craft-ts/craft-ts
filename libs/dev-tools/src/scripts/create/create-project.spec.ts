@@ -1,8 +1,16 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
+import ts from 'typescript';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
@@ -73,7 +81,101 @@ async function localEslint(directory: string): Promise<ESLint> {
   return new ESLint({ cwd: directory, overrideConfigFile: configPath });
 }
 
+/** Every `createI18nRuntime(...)` call of a source file that no function encloses. */
+function moduleLevelI18nRuntimes(fileName: string, source: string): string[] {
+  const file = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const found: string[] = [];
+  const visit = (node: ts.Node, insideFunction: boolean): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'createI18nRuntime' &&
+      !insideFunction
+    ) {
+      found.push(
+        `${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
+      );
+    }
+    ts.forEachChild(node, (child) =>
+      visit(child, insideFunction || ts.isFunctionLike(node)),
+    );
+  };
+  visit(file, false);
+  return found;
+}
+
+async function generatedTypeScriptSources(
+  directory: string,
+): Promise<Array<readonly [string, string]>> {
+  const entries = await readdir(join(directory, 'src'), {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return Promise.all(
+    entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
+      .map(async (entry) => {
+        const path = join(entry.parentPath, entry.name);
+        return [
+          path.slice(directory.length + 1),
+          await readFile(path, 'utf8'),
+        ] as const;
+      }),
+  );
+}
+
 describe('createCraftProject', () => {
+  it.each([
+    { frontendRuntime: 'plain', backendRuntime: 'none' },
+    { frontendRuntime: 'effect', backendRuntime: 'none' },
+    { frontendRuntime: 'plain', backendRuntime: 'effect' },
+  ] as const)(
+    'creates the i18n runtime per application, never per process ($frontendRuntime frontend, $backendRuntime backend)',
+    async ({ frontendRuntime, backendRuntime }) => {
+      const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-i18n-scope-'));
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: [],
+        frontendRuntime,
+        backendRuntime,
+        i18n: 'strict',
+      });
+      const sources = await generatedTypeScriptSources(result.directory);
+
+      // A server render runs every request of the process through the same
+      // modules: a runtime built when a module loads would share one active
+      // locale between concurrent requests.
+      expect(
+        sources.flatMap(([file, source]) =>
+          moduleLevelI18nRuntimes(file, source),
+        ),
+      ).toEqual([]);
+      const runtime = await readFile(
+        join(result.directory, 'src/i18n/runtime.ts'),
+        'utf8',
+      );
+      expect(runtime).toContain(
+        "craftService(\n  { name: 'I18n', providedIn: 'global' }",
+      );
+      expect(
+        sources
+          .filter(([, source]) =>
+            /import \{[^}]*\bi18n\b[^}]*\} from '[^']*(?:i18n|runtime)'/.test(
+              source,
+            ),
+          )
+          .map(([file]) => file),
+      ).toEqual([]);
+    },
+  );
+
   it('normalizes legacy aliases and independent runtime axes', () => {
     expect(
       normalizeCreateOptions({ directory: 'starter', mode: 'effect' }),
@@ -454,10 +556,10 @@ describe('createCraftProject', () => {
     ).toContain('home: msg`Accueil`');
     expect(
       await readFile(join(result.directory, 'src/app/app.ts'), 'utf8'),
-    ).toContain("i18n.t('ui.nav.home')");
+    ).toContain("I18n.translate('ui.nav.home')");
     expect(
       await readFile(join(result.directory, 'src/app/home-page.ts'), 'utf8'),
-    ).toContain("i18n.t('ui.home.title')");
+    ).toContain("I18n.translate('ui.home.title')");
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).toContain('craftRules.configs.i18n.rules');
@@ -622,7 +724,7 @@ describe('createCraftProject', () => {
     // The label now comes from the catalogue; the class and the named id are
     // what this assertion is about.
     expect(components).toContain(
-      "button('continue', { class: surface.card, type: 'button', 'aria-label': i18n.t('ui.components.continue') }, i18n.t('ui.components.continue'))",
+      "button('continue', { class: surface.card, type: 'button', 'aria-label': I18n.translate('ui.components.continue') }, I18n.translate('ui.components.continue'))",
     );
 
     // The variant travels as an attribute; the class stays constant. A starter
@@ -862,7 +964,7 @@ describe('createCraftProject', () => {
     ).toContain('translateEffectRaw<AppLocales, Key>');
     expect(
       await readFile(join(result.directory, 'src/app/home-page.ts'), 'utf8'),
-    ).toContain("i18n.t('order.summary'");
+    ).toContain("I18n.translate('order.summary'");
     const homePage = await readFile(
       join(result.directory, 'src/app/home-page.ts'),
       'utf8',

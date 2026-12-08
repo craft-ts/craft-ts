@@ -35,15 +35,15 @@ counter.isOdd();
 
 What the insertion yields decides what the primitive exposes:
 
-| Yielded                                     | Exposed as                                   |
-| ------------------------------------------- | -------------------------------------------- |
-| `craftMethod('name', fn)`                   | `primitive.name(...)`, consumed with `yield*` |
-| `craftComputed('name', …)`                  | `primitive.name`, a reactive reader           |
-| `source$<T, 'name$'>('name$')`              | `primitive.name$(value)`, an emit method      |
-| `craftExpose('name', value)`                | `primitive.name`, any other value             |
+| Yielded                                      | Exposed as                                    |
+| -------------------------------------------- | --------------------------------------------- |
+| `craftMethod('name', fn)`                    | `primitive.name(...)`, consumed with `yield*` |
+| `craftComputed('name', …)`                   | `primitive.name`, a reactive reader           |
+| `source$<T, 'name$'>('name$')`               | `primitive.name$(value)`, an emit method      |
+| `craftExpose('name', value)`                 | `primitive.name`, any other value             |
 | `state('name', …)`, `craftEffect('name', …)` | `primitive.name`                              |
-| `on$(source, callback)`                     | nothing: a listener is never exposed          |
-| `craftPrivate(…)`                           | nothing: created, kept internal               |
+| `on$(source, callback)`                      | nothing: a listener is never exposed          |
+| `craftPrivate(…)`                            | nothing: created, kept internal               |
 
 A name can be exposed only once per insertion. A value yielded later in the
 same insertion can use an earlier one directly, without going through
@@ -67,7 +67,7 @@ must yield every reader it does not own — including this primitive's
 `state()` / `update()`.
 
 ::: tip Name your sources
-`source$<T>('name$')` cannot infer its name once `T` is given explicitly, so its
+`source$<T, 'name$'>('name$')` cannot infer its name once `T` is given explicitly, so its
 exposure would be untyped. Write `source$<T, 'name$'>('name$')`.
 :::
 
@@ -315,7 +315,7 @@ they don't collide.
 
 ::: details Why the context is explicit
 It is what makes one universal pipe possible for all five primitives. The outer
-`function* (context) { … }` insertion is contextually typed *by the primitive*,
+`function* (context) { … }` insertion is contextually typed _by the primitive_,
 so TypeScript knows the exact context shape before it resolves the `craftPipe`
 call. Inline generators keep full contextual typing, higher-order factories
 like `insertReactOnMutation(...)` match as before, and the primitive's

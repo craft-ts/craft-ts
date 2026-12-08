@@ -9,6 +9,7 @@ import {
   type CraftNodeChild,
   type Input,
   type Output,
+  sealComponent,
 } from '@craft-ts/component';
 import { DocBadge } from '@craft-ts/ui';
 import { DocIcon } from '@craft-ts/ui';
@@ -66,9 +67,10 @@ const glyph = (name: 'search' | 'menu') =>
  * because that is what it stands for, and it is a button because pressing it
  * opens something else.
  */
-export const DocNavbar = craftComponent(
-  'DocNavbar',
-  function* (props: NavbarInput) {
+// Sealed: its type keeps its inputs and contracts, not the tree it renders,
+// which outgrows what a declaration file serializes (TS7056).
+export const DocNavbar = sealComponent(
+  craftComponent('DocNavbar', function* (props: NavbarInput) {
     const brand = yield* props.brand();
     const links = yield* props.links();
     const path = yield* props.path();
@@ -180,5 +182,5 @@ export const DocNavbar = craftComponent(
         ),
       ]),
     ]);
-  },
+  }),
 );

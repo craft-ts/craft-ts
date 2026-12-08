@@ -61,8 +61,10 @@ const contextFactory = function* () {
       yield* craftMethod('to', (status: SaveStatus) => set(status));
     },
   );
-  const touchEvent = yield* source$<TouchEvent>('touchEvent');
-  const validateEvent = yield* source$<ValidateEvent>('validateEvent');
+  const touchEvent = yield* source$<TouchEvent, 'touchEvent'>('touchEvent');
+  const validateEvent = yield* source$<ValidateEvent, 'validateEvent'>(
+    'validateEvent',
+  );
 
   return { formValid, locked, saveStatus, touchEvent, validateEvent };
 };

@@ -66,7 +66,7 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
         },
       );
     });
-    const replaySource = yield* source$<void>('replaySource');
+    const replaySource = yield* source$('replaySource');
     yield* state('sourceCount', 0, function* ({ update }) {
       yield* on$(replaySource, () => update((count) => count + 1));
     });

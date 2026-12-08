@@ -34,6 +34,9 @@ describe('publishable declarations', () => {
         JSON.stringify({
           extends: join(libraryRoot, 'tsconfig.lib.json'),
           compilerOptions: {
+            // The library config is composite; this program also holds the
+            // sources of core, component and style, which it does not list.
+            composite: false,
             declaration: true,
             emitDeclarationOnly: true,
             outDir,

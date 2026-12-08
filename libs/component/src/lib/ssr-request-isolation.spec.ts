@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import {
   craftComputed,
+  CraftFieldDirective,
   craftPrivate,
   craftService,
   cRequired,
   insertForm,
   insertFormAttributes,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
   query,
   settled,
   state,
@@ -15,6 +18,7 @@ import {
   craftComponent,
   div,
   fieldErrorNode,
+  input,
   p,
   pendingNode,
   provideCraftRootComponent,
@@ -41,32 +45,32 @@ describe('SSR request isolation', () => {
   }
 
   it('renders the same field exception ids for every request', async () => {
-    // The string DOM of a server render cannot host CraftFieldDirective, so
-    // no field is bound: the boundary reads the form from the component's
-    // services, which the component type does not track (hence the cast).
     const { SsrIsolationLogin, provideSsrIsolationLogin } = craftService(
       { name: 'SsrIsolationLogin', providedIn: 'toProvide' },
       function* () {
         yield* state(
-          'email',
-          '',
+          'login',
+          { email: '' },
           insertForm(
-            insertFormAttributes(() => ({ validators: [cRequired()] })),
+            insertSelectFormTree(
+              'email',
+              insertNoopTypingAnchor,
+              insertFormAttributes(() => ({ validators: [cRequired()] })),
+            ),
           ),
         );
       },
     );
-    const LoginForm = craftComponent('SsrIsolationLoginForm', function* () {
-      yield* SsrIsolationLogin();
-      return p('Email');
-    })
-      .pipe(withProviders([provideSsrIsolationLogin()]))
-      .pipe(
-        fieldErrorNode.partial(
-          { required: () => p('Required.') },
-          { visibility: 'always' },
-        ) as never,
-      );
+    const LoginForm = craftComponent('SsrIsolationLoginForm', () =>
+      input('SsrIsolationEmail', {})
+        .pipe(CraftFieldDirective(SsrIsolationLogin.login.form.selectEmail))
+        .pipe(
+          fieldErrorNode.exhaustive(
+            { required: () => p('Required.') },
+            { visibility: 'always' },
+          ),
+        ),
+    ).pipe(withProviders([provideSsrIsolationLogin()]));
     const config = configFor(LoginForm);
 
     const [first, second] = await Promise.all([
@@ -75,7 +79,24 @@ describe('SSR request isolation', () => {
     ]);
     const third = await renderCraft({ config });
 
-    expect(idsOf(first.rootHtml)).toEqual(['craft-field-exception-0-0']);
+    // The message's id, and the control's aria-describedby pointing at it.
+    expect(idsOf(first.rootHtml)).toEqual([
+      'craft-field-exception-0-0',
+      'craft-field-exception-0-0',
+    ]);
+    // The field is bound on the server: its state classes are in the HTML
+    // the browser hydrates.
+    const classes = /<input[^>]* class="([^"]*)"/.exec(first.rootHtml)?.[1];
+    expect(classes?.split(' ')).toEqual(
+      expect.arrayContaining([
+        'craft-required',
+        'craft-invalid',
+        'craft-pristine',
+        'craft-untouched',
+      ]),
+    );
+    expect(first.rootHtml).toMatch(/<input[^>]* required[ >]/);
+    expect(first.rootHtml).toContain('Required.');
     expect(second.rootHtml).toBe(first.rootHtml);
     expect(third.rootHtml).toBe(first.rootHtml);
   });

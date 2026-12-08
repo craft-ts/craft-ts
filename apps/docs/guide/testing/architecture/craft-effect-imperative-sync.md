@@ -88,7 +88,7 @@ mutation-to-query relationship belongs in `insertReactOnMutation`, not beside
 the mutation call site:
 
 ```typescript
-const signOut$ = source$<void>('signOut$');
+const signOut$ = source$('signOut$');
 
 button({ click: () => signOut$.emit() }, 'Sign out');
 

@@ -16,7 +16,7 @@ const counter = yield* state('counter', 0, ({ state, update, set }) => ({
   isOdd: craftUse(craftComputed('isOdd', function* () {
     return (yield* state()) % 2 === 1;
   })),
-  bump$: source$<number>('bump$'),
+  bump$: source$<number, 'bump$'>('bump$'),
   label: 'counter',
   reset: on$(resetAll$, () => set(0)),
 }));
@@ -36,14 +36,14 @@ const counter = yield* state('counter', 0, function* ({ state, update, set }) {
 });
 ```
 
-| Before (object member)                         | After (yield)                                 |
-| ---------------------------------------------- | --------------------------------------------- |
-| `name: (…) => …` / `name: function* (…) { … }` | `yield* craftMethod('name', …)`               |
-| `name: craftUse(craftComputed('name', …))`     | `yield* craftComputed('name', …)`             |
-| `name: source$<T>('name')`                     | `yield* source$<T, 'name'>('name')`           |
-| `name: on$(source, callback)`                  | `yield* on$(source, callback)` — not exposed  |
-| `name: value` (anything else)                  | `yield* craftExpose('name', value)`           |
-| `function* (ctx) { …; return { … }; }`         | `function* (ctx) { …; yield* …; }`            |
+| Before (object member)                         | After (yield)                                   |
+| ---------------------------------------------- | ----------------------------------------------- |
+| `name: (…) => …` / `name: function* (…) { … }` | `yield* craftMethod('name', …)`                 |
+| `name: craftUse(craftComputed('name', …))`     | `yield* craftComputed('name', …)`               |
+| `name: source$<T, 'name'>('name')`             | `yield* source$<T, 'name'>('name')`             |
+| `name: on$(source, callback)`                  | `yield* on$(source, callback)` — not exposed    |
+| `name: value` (anything else)                  | `yield* craftExpose('name', value)`             |
+| `function* (ctx) { …; return { … }; }`         | `function* (ctx) { …; yield* …; }`              |
 | `(ctx) => craftPipe(ctx, …)`                   | `function* (ctx) { yield* craftPipe(ctx, …); }` |
 
 The exposure rules are unchanged: listeners (`on$`) and plain `source`s are
@@ -61,7 +61,7 @@ insertions of `state`, `query`, `mutation`, `asyncProcess`, `queryParams`,
 `insertSelect`, the form and state-machine primitives, and the members of every
 typed pipe and of `craftPipe`:
 
-```sh
+````sh
 # preview
 npx craft-migrate-insertions --project tsconfig.json
 # rewrite the sources
@@ -70,7 +70,7 @@ npx craft-migrate-insertions --project tsconfig.json --write
 npx craft-migrate-insertions --project tsconfig.json --write --markdown
 # or only the Markdown files you name
 npx craft-migrate-insertions --project tsconfig.json --write docs/guide/*.md
-```
+````
 
 A fence that does not parse as TypeScript (elided `…` or `/* … */` code) is
 left alone and reported for review.

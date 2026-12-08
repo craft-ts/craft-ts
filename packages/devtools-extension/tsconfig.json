@@ -20,5 +20,10 @@
     "vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts"
+  ],
+  "references": [
+    {
+      "path": "../../libs/core"
+    }
   ]
 }

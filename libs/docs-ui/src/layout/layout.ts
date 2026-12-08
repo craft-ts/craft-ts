@@ -9,6 +9,7 @@ import {
   type ContentSlot,
   type CraftNodeChild,
   type Input,
+  sealComponent,
 } from '@craft-ts/component';
 import {
   craftExpose,
@@ -156,9 +157,10 @@ export interface LayoutInput {
  * where the trail leads, what comes next — it derives from the site and the path
  * with the pure functions of `site.ts`.
  */
-export const DocLayout = craftComponent(
-  'DocLayout',
-  function* (props: LayoutInput) {
+// Sealed: its type keeps its inputs and contracts, not the tree it renders,
+// which outgrows what a declaration file serializes (TS7056).
+export const DocLayout = sealComponent(
+  craftComponent('DocLayout', function* (props: LayoutInput) {
     const view = yield* DocLayoutView();
     const site = yield* props.site();
     const path = yield* props.path();
@@ -349,7 +351,7 @@ export const DocLayout = craftComponent(
         DocToastRegion({}),
       ],
     );
-  },
+  }),
 ).pipe(
   withProviders([
     provideDocLayoutView(),

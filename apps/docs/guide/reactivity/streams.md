@@ -85,7 +85,7 @@ A `source$` **is** a hot `CraftStream`: both implement the same carrier,
 defined in `@craft-ts/core`. No adapter is needed in either direction.
 
 ```typescript
-const query$ = yield* source$<string>('query$');
+const query$ = yield* source$<string, 'query$'>('query$');
 
 // A source pipes like any stream; its service dependency travels in `Y`.
 const results = yield* streamSignal(

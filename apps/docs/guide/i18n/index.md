@@ -10,14 +10,14 @@ translator so its dependencies are checked like component dependencies.
 
 Six things are guaranteed, and all six are checked before the app runs.
 
-| guarantee                                                   | what it costs you to break                                          |
-| ----------------------------------------------------------- | ------------------------------------------------------------------- |
-| the key set is a **closed union**                           | an unknown key does not compile — no silent `order.totl`            |
-| every locale has the **same keys with the same parameters** | a translation you forgot is a compile error, not a fallback         |
-| parameters are **typed by their token**                     | a date cannot be passed where a currency amount belongs             |
+| guarantee                                                   | what it costs you to break                                                 |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| the key set is a **closed union**                           | an unknown key does not compile — no silent `order.totl`                   |
+| every locale has the **same keys with the same parameters** | a translation you forgot is a compile error, not a fallback                |
+| parameters are **typed by their token**                     | a date cannot be passed where a currency amount belongs                    |
 | a plural carries **every category the locale requires**     | Polish needs `one`/`few`/`many`/`other`; French needs `one`/`many`/`other` |
-| a DI-aware token declares its **CraftTS services**           | a missing provider is a compile error at the component/route boundary |
-| a token declared with a **schema** types its own input       | the call site passes what the schema parses, not what the formatter wants |
+| a DI-aware token declares its **CraftTS services**          | a missing provider is a compile error at the component/route boundary      |
+| a token declared with a **schema** types its own input      | the call site passes what the schema parses, not what the formatter wants  |
 
 The usual failure mode of a translation layer is that all of these are
 runtime concerns: a missing key renders its own name, a wrong parameter renders
@@ -32,7 +32,7 @@ src/i18n/
   catalog.ts          the reference locale — defineCatalog + msg + plural
   locales/fr-FR.ts    every other locale — defineLocaleLike
   project-tokens.ts   business tokens: defineToken / defineTokenFactory
-  runtime.ts          createI18nRuntime, and the reactive binding
+  runtime.ts          the I18n service: createI18nRuntime per application, and the reactive binding
 ```
 
 A key is its dotted path: `order.total` reaches
@@ -74,8 +74,8 @@ export default [
 
 `craft-ts/require-i18n-text` reports static text in visible headings,
 paragraphs, labels, buttons, links and options, plus visible `placeholder`,
-`aria-label` and `title` attributes — and it looks *inside* the visible
-position, so `p('Total: ' + t('cart.total'))`, `` span(`Total: ${amount}`) ``,
+`aria-label` and `title` attributes — and it looks _inside_ the visible
+position, so `p('Total: ' + t('cart.total'))`, ``span(`Total: ${amount}`)``,
 `label(isNew ? 'New' : 'Returning')`, `p(name || 'Anonymous')` and a literal in
 a children array are reported too. It also follows local helpers and label
 tables when their results feed presentation fields such as `label`, `kind`,

@@ -57,7 +57,7 @@ export const { ContentProjectionDemoView, provideContentProjectionDemoView } =
       yield* state('showToolbar', true, function* ({ update }) {
         yield* craftMethod('toggle', () => update((visible) => !visible));
       });
-      const confirmed$ = yield* source$<void>('confirmed$');
+      const confirmed$ = yield* source$('confirmed$');
       yield* state('dialogOpen', false, function* ({ set }) {
         yield* craftMethod('open', () => set(true));
         yield* craftMethod('closeFromToolbar', () => set(false));

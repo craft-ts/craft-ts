@@ -92,7 +92,7 @@ type IsUnion<Value, Whole = Value> = Value extends unknown
 /**
  * The source a "source service" exposes: a craftService exposes its named
  * primitives, so the service `on$` subscribes to is one exposing exactly one
- * source (`yield* source$<void>('reset$')`) — `never` otherwise.
+ * source (`yield* source$('reset$')`) — `never` otherwise.
  */
 type ExposedSource<Output> = {
   [Key in keyof Output]: Output[Key] extends ReadonlySource$<any, any>

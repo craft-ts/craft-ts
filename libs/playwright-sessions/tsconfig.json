@@ -13,5 +13,13 @@
       "@craft-ts/attest": ["../attest/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../attest"
+    },
+    {
+      "path": "../../packages/session-trace"
+    }
+  ]
 }

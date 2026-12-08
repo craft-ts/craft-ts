@@ -206,7 +206,7 @@ export function fromEventToSource$(
 ): FromEventToSource$<unknown> {
   assertInCraftContext(fromEventToSource$);
 
-  const eventSource$ = source$<unknown>(eventName);
+  const eventSource$ = source$<unknown, string>(eventName);
 
   const listener = (event: Event) => {
     if (options?.computedValue) {

@@ -162,46 +162,54 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
   { name: 'ReviewAppModel', providedIn: 'toProvide' },
   function* () {
     const { navigateToView } = yield* ReviewNavigation();
-    const navigation$ = source$<number>('navigation$');
+    const navigation$ = source$<number, 'navigation$'>('navigation$');
     const decisionSubmitted$ = source$<
-      ReviewDecisionRequest | readonly ReviewDecisionRequest[]
+      ReviewDecisionRequest | readonly ReviewDecisionRequest[],
+      'decisionSubmitted$'
     >('decisionSubmitted$');
-    const decisionReopened$ =
-      source$<ReviewDecisionReopenRequest>('decisionReopened$');
-    const regenerationDialogRequested$ = source$<void>(
+    const decisionReopened$ = source$<
+      ReviewDecisionReopenRequest,
+      'decisionReopened$'
+    >('decisionReopened$');
+    const regenerationDialogRequested$ = source$(
       'regenerationDialogRequested$',
     );
-    const regenerationDialogClosed$ = source$<void>(
-      'regenerationDialogClosed$',
-    );
-    const regenerationConfirmed$ = source$<'regenerate'>(
-      'regenerationConfirmed$',
-    );
-    const templateAgentRequested$ = source$<{
-      readonly cards: readonly {
-        readonly id: string;
-        readonly revision: string;
-      }[];
-    }>('templateAgentRequested$');
-    const iterationDialogRequested$ = source$<void>(
-      'iterationDialogRequested$',
-    );
-    const iterationDialogClosed$ = source$<void>('iterationDialogClosed$');
+    const regenerationDialogClosed$ = source$('regenerationDialogClosed$');
+    const regenerationConfirmed$ = source$<
+      'regenerate',
+      'regenerationConfirmed$'
+    >('regenerationConfirmed$');
+    const templateAgentRequested$ = source$<
+      {
+        readonly cards: readonly {
+          readonly id: string;
+          readonly revision: string;
+        }[];
+      },
+      'templateAgentRequested$'
+    >('templateAgentRequested$');
+    const iterationDialogRequested$ = source$('iterationDialogRequested$');
+    const iterationDialogClosed$ = source$('iterationDialogClosed$');
     // A source-backed mutation only starts when its source value changes. A
     // void/undefined event would be indistinguishable from the initial value,
     // so use a monotonically increasing request token for each click.
     let iterationHandoffRequest = 0;
-    const iterationHandoffRequested$ = source$<number>(
-      'iterationHandoffRequested$',
-    );
+    const iterationHandoffRequested$ = source$<
+      number,
+      'iterationHandoffRequested$'
+    >('iterationHandoffRequested$');
     let folderLayoutApplyRequest = 0;
-    const folderLayoutApplyRequested$ = source$<number>(
-      'folderLayoutApplyRequested$',
-    );
-    const mentionEdited$ = source$<{
-      readonly mentions: readonly Mention[];
-      readonly note: string;
-    }>('mentionEdited$');
+    const folderLayoutApplyRequested$ = source$<
+      number,
+      'folderLayoutApplyRequested$'
+    >('folderLayoutApplyRequested$');
+    const mentionEdited$ = source$<
+      {
+        readonly mentions: readonly Mention[];
+        readonly note: string;
+      },
+      'mentionEdited$'
+    >('mentionEdited$');
 
     const navigationParams = yield* craftPrivate(
       queryParams(

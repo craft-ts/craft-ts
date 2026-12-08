@@ -237,7 +237,7 @@ export class CraftFieldBinding<T> {
     if (tag === 'TEXTAREA') return 'text';
     if (tag === 'SELECT') return 'select';
     if (tag === 'INPUT') {
-      const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+      const type = this.inputType(el);
       if (type === 'checkbox') return 'checkbox';
       if (type === 'radio') return 'radio';
       if (NUMERIC_TYPES.has(type)) return 'numeric';
@@ -245,6 +245,16 @@ export class CraftFieldBinding<T> {
       return 'text';
     }
     return 'unsupported';
+  }
+
+  /**
+   * The control's state goes through the renderer, never the element's own
+   * DOM properties: a server render's element has none (no `type`, no
+   * `required`...), and the renderer is what reflects a property into the
+   * HTML the browser hydrates.
+   */
+  private inputType(el: HTMLElement): string {
+    return (this.renderer.attributeOf(el, 'type') || 'text').toLowerCase();
   }
 
   // ---------------------- Common state attributes ----------------------
@@ -259,22 +269,19 @@ export class CraftFieldBinding<T> {
 
       // Disabled
       if (isInput) {
-        (
-          el as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-        ).disabled = field.disabled();
+        this.renderer.setProperty(el, 'disabled', field.disabled());
       } else {
         this.toggleAttribute(el, 'aria-disabled', field.disabled());
       }
 
       // Readonly (not on select)
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-        (el as HTMLInputElement | HTMLTextAreaElement).readOnly =
-          field.readonly();
+        this.renderer.setProperty(el, 'readOnly', field.readonly());
       }
 
       // Required
       if (isInput) {
-        (el as HTMLInputElement).required = field.required();
+        this.renderer.setProperty(el, 'required', field.required());
       }
 
       // Pattern
@@ -289,8 +296,7 @@ export class CraftFieldBinding<T> {
 
       // min/max — applies to numeric and temporal native inputs
       if (el.tagName === 'INPUT') {
-        const inputEl = el as HTMLInputElement;
-        const inputType = (inputEl.type || 'text').toLowerCase();
+        const inputType = this.inputType(el);
         const supportsMinMax =
           NUMERIC_TYPES.has(inputType) || TEMPORAL_TYPES.has(inputType);
         if (supportsMinMax) {
@@ -309,7 +315,7 @@ export class CraftFieldBinding<T> {
       if (
         (el.tagName === 'INPUT' &&
           ['text', 'email', 'password', 'tel', 'url', 'search'].includes(
-            ((el as HTMLInputElement).type || 'text').toLowerCase(),
+            this.inputType(el),
           )) ||
         el.tagName === 'TEXTAREA'
       ) {
@@ -335,16 +341,18 @@ export class CraftFieldBinding<T> {
       }
 
       // Status CSS classes
-      this.toggleClass(el, 'craft-disabled', field.disabled());
-      this.toggleClass(el, 'craft-readonly', field.readonly());
-      this.toggleClass(el, 'craft-required', field.required());
-      this.toggleClass(el, 'craft-invalid', field.invalid());
-      this.toggleClass(el, 'craft-valid', field.valid());
-      this.toggleClass(el, 'craft-pending', field.pending());
-      this.toggleClass(el, 'craft-dirty', field.dirty());
-      this.toggleClass(el, 'craft-pristine', !field.dirty());
-      this.toggleClass(el, 'craft-touched', field.touched());
-      this.toggleClass(el, 'craft-untouched', !field.touched());
+      this.toggleClasses(el, {
+        'craft-disabled': field.disabled(),
+        'craft-readonly': field.readonly(),
+        'craft-required': field.required(),
+        'craft-invalid': field.invalid(),
+        'craft-valid': field.valid(),
+        'craft-pending': field.pending(),
+        'craft-dirty': field.dirty(),
+        'craft-pristine': !field.dirty(),
+        'craft-touched': field.touched(),
+        'craft-untouched': !field.touched(),
+      });
     });
 
     this.cleanupFns.push(() => ref.destroy());
@@ -355,8 +363,25 @@ export class CraftFieldBinding<T> {
     else this.renderer.removeAttribute(el, name);
   }
 
-  private toggleClass(el: HTMLElement, cls: string, on: boolean): void {
-    el.classList.toggle(cls, on);
+  /**
+   * Adds or removes each class through the renderer, as `classList.toggle`
+   * would: a server render's element has no `classList`, and writing the
+   * `class` attribute through the same host API on both sides gives the
+   * server HTML the classes the browser computes when it hydrates.
+   */
+  private toggleClasses(
+    el: HTMLElement,
+    classes: Readonly<Record<string, boolean>>,
+  ): void {
+    const current = this.renderer.attributeOf(el, 'class');
+    let tokens = current?.split(/\s+/).filter(Boolean) ?? [];
+    let changed = false;
+    for (const [cls, on] of Object.entries(classes)) {
+      if (tokens.includes(cls) === on) continue;
+      tokens = on ? [...tokens, cls] : tokens.filter((token) => token !== cls);
+      changed = true;
+    }
+    if (changed) this.renderer.setAttribute(el, 'class', tokens.join(' '));
   }
 
   // ---------------------- Strategy: text ----------------------
@@ -366,7 +391,7 @@ export class CraftFieldBinding<T> {
 
     const writeValue = (next: unknown) => {
       const str = next === null || next === undefined ? '' : String(next);
-      if (el.value !== str) el.value = str;
+      if (el.value !== str) this.renderer.setProperty(el, 'value', str);
     };
 
     const syncer: ControlSyncer<unknown> = {
@@ -410,7 +435,7 @@ export class CraftFieldBinding<T> {
               ? ''
               : String(next)
             : String(next);
-      if (el.value !== str) el.value = str;
+      if (el.value !== str) this.renderer.setProperty(el, 'value', str);
     };
 
     const syncer: ControlSyncer<unknown> = {
@@ -455,13 +480,13 @@ export class CraftFieldBinding<T> {
     const writeValue = (next: unknown) => {
       let str = '';
       if (next instanceof Date) {
-        str = formatDateForInput(next, el.type);
+        str = formatDateForInput(next, this.inputType(el));
       } else if (typeof next === 'number') {
-        str = formatDateForInput(new Date(next), el.type);
+        str = formatDateForInput(new Date(next), this.inputType(el));
       } else if (typeof next === 'string') {
         str = next;
       }
-      if (el.value !== str) el.value = str;
+      if (el.value !== str) this.renderer.setProperty(el, 'value', str);
     };
 
     const syncer: ControlSyncer<unknown> = {
@@ -502,7 +527,7 @@ export class CraftFieldBinding<T> {
     const field = this.craftField as () => CraftField<boolean>;
 
     const writeValue = (next: unknown) => {
-      el.checked = !!next;
+      this.renderer.setProperty(el, 'checked', !!next);
     };
 
     const syncer: ControlSyncer<unknown> = {
@@ -536,8 +561,11 @@ export class CraftFieldBinding<T> {
     const field = this.craftField as () => CraftField<unknown>;
 
     const writeValue = (next: unknown) => {
-      el.checked =
-        next !== null && next !== undefined && el.value === String(next);
+      this.renderer.setProperty(
+        el,
+        'checked',
+        next !== null && next !== undefined && el.value === String(next),
+      );
     };
 
     const syncer: ControlSyncer<unknown> = {
@@ -548,8 +576,8 @@ export class CraftFieldBinding<T> {
 
     // Set the radio name from the field path so radios bound to the same field group naturally
     const path = field().ɵpath;
-    if (path.length > 0 && !el.name) {
-      el.name = path.join('.');
+    if (path.length > 0 && !this.renderer.attributeOf(el, 'name')) {
+      this.renderer.setAttribute(el, 'name', path.join('.'));
     }
 
     const ref = this.createEffect('radio-field-model-to-dom', () => {
@@ -578,7 +606,7 @@ export class CraftFieldBinding<T> {
 
     const writeValue = (next: unknown) => {
       const str = next === null || next === undefined ? '' : String(next);
-      if (el.value !== str) el.value = str;
+      if (el.value !== str) this.renderer.setProperty(el, 'value', str);
     };
 
     const syncer: ControlSyncer<unknown> = {

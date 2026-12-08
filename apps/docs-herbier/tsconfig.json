@@ -9,16 +9,22 @@
   "include": ["src/**/*.ts", "vite.config.ts", "vite.ssr.config.ts"],
   "references": [
     {
+      "path": "../../libs/ui"
+    },
+    {
+      "path": "../../libs/docs-ui"
+    },
+    {
       "path": "../../libs/style"
+    },
+    {
+      "path": "../../libs/ai"
     },
     {
       "path": "../../libs/core"
     },
     {
       "path": "../../libs/component"
-    },
-    {
-      "path": "../../libs/ai"
     },
     {
       "path": "../../libs/dev-tools"

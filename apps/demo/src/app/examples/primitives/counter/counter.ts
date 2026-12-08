@@ -32,8 +32,8 @@ import { example } from '../../shared/example.style';
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    const resetRequested$ = yield* source$<void>('resetRequested$');
-    const autoCountToggled$ = yield* source$<void>('autoCountToggled$');
+    const resetRequested$ = yield* source$('resetRequested$');
+    const autoCountToggled$ = yield* source$('autoCountToggled$');
 
     const isAutoCounting = yield* state(
       'isAutoCounting',

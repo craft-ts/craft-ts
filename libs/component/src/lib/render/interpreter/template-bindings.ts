@@ -122,12 +122,19 @@ export function createRenderEffect(
  * completion. The effect stays subscribed across the suspension — the settled
  * read registered its source's `status` before throwing — so the boundary is
  * released without any polling.
+ *
+ * A binding whose first evaluation throws never becomes live: the kernel only
+ * hands back its stop handle once that first run returns, so the failure is
+ * held until the effect exists, the effect is stopped, and the failure is
+ * rethrown to the node being created. Later failures propagate as they occur.
  */
 class RenderBindingEffect implements EffectRef {
   // A binding that short-circuited must tell its boundary when it recovers —
   // but only that binding, so a sibling still in exception keeps its fallback.
   private shortCircuited = false;
   private destroyed = false;
+  private initializing = true;
+  private initialFailure: { readonly error: unknown } | undefined = undefined;
   private readonly effect: ɵCraftRenderEffect;
   private readonly context: RenderContext;
   private readonly effectFn: () => void;
@@ -142,9 +149,28 @@ class RenderBindingEffect implements EffectRef {
       context.injector,
       ambient,
     );
+    this.initializing = false;
+    const failure = this.initialFailure;
+    if (failure === undefined) return;
+    this.initialFailure = undefined;
+    this.destroyed = true;
+    this.effect.destroy();
+    throw failure.error;
   }
 
   private run(): void {
+    if (!this.initializing) {
+      this.evaluate();
+      return;
+    }
+    try {
+      this.evaluate();
+    } catch (error) {
+      this.initialFailure = { error };
+    }
+  }
+
+  private evaluate(): void {
     const context = this.context;
     try {
       // A settled read reports its source while it evaluates — that is how the

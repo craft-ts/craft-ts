@@ -433,7 +433,7 @@ describe('state', () => {
 
   it('methods can be bind to a source$, but not exposed', async () => {
     await runInCraftContext(async () => {
-      const sourceSignal = source$<number>('sourceSignal');
+      const sourceSignal = source$<number, 'sourceSignal'>('sourceSignal');
       const myState = craftUse(
         state('myState', 0, function* ({ set }) {
           yield* on$(sourceSignal, (value) => {

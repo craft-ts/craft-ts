@@ -60,7 +60,7 @@ Use a [`source$`](/guide/reactivity/source) as the trigger instead of calling
 `.mutate(...)`:
 
 ```typescript
-const deleteUserSource = source$<{ name: string; email: string; id: string }>();
+const deleteUserSource = source$<{ name: string; email: string; id: string }, 'deleteUserSource'>('deleteUserSource');
 
 const { deleteUser } =
   yield* mutation('deleteUser', {

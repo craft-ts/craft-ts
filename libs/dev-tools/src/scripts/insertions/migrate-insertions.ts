@@ -2150,9 +2150,8 @@ function literalRanges(text: string): Array<[number, number]> | undefined {
     false,
     ts.ScriptKind.TS,
   );
-  const parseDiagnostics = (
-    file as unknown as { parseDiagnostics?: unknown[] }
-  ).parseDiagnostics;
+  const parseDiagnostics = (file as unknown as { parseDiagnostics?: unknown[] })
+    .parseDiagnostics;
   if ((parseDiagnostics?.length ?? 0) > 0) return undefined;
   const ranges: Array<[number, number]> = [];
   const visit = (node: ts.Node): void => {

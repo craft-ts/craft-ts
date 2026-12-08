@@ -123,7 +123,7 @@ destroyed, preventing memory leaks.
 import { state, source$, craftMethod } from '@craft-ts/core';
 import { on$ } from '@craft-ts/core';
 
-const resetSource = source$<void>('resetSource');
+const resetSource = source$('resetSource');
 
 const { counter } = state('counter', 0, function* ({ set, update }) {
   // Exposed methods
@@ -154,7 +154,7 @@ interface User {
   name: string;
 }
 
-const userUpdateSource = source$<User>('userUpdateSource');
+const userUpdateSource = source$<User, 'userUpdateSource'>('userUpdateSource');
 
 const { currentUser } = state(
   'currentUser',
@@ -182,7 +182,7 @@ console.log(currentUser()); // { id: '2', name: 'Bob' }
 import { state, source$, craftExpose, craftMethod } from '@craft-ts/core';
 import { on$ } from '@craft-ts/core';
 
-const resetAllSource = source$<void>('resetAllSource');
+const resetAllSource = source$('resetAllSource');
 
 const { search } = state('search', '', function* ({ set, update }) {
   yield* craftExpose('set', set);
@@ -230,7 +230,7 @@ import { craftPrivate, craftService, state, source$, craftExpose } from '@craft-
 import { on$ } from '@craft-ts/core';
 
 const { Filters } = craftService({ name: 'Filters', providedIn: 'global' }, function* () {
-  const reset = yield* craftPrivate(source$<void>('reset'));
+  const reset = yield* craftPrivate(source$('reset'));
   yield* state('search', '', function* ({ set }) {
     yield* craftExpose('set', set);
     // Internal: reset on source emission
@@ -271,7 +271,7 @@ interface DataUpdate {
   force?: boolean;
 }
 
-const dataSource = source$<DataUpdate>('dataSource');
+const dataSource = source$<DataUpdate, 'dataSource'>('dataSource');
 
 const { data } = state('data', 0, function* ({ state, set }) {
   // Exposed methods
@@ -312,7 +312,7 @@ interface ApiResponse {
   };
 }
 
-const apiResponseSource = source$<ApiResponse>('apiResponseSource');
+const apiResponseSource = source$<ApiResponse, 'apiResponseSource'>('apiResponseSource');
 
 const { items } = state(
   'items',

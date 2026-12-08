@@ -1,6 +1,6 @@
 import { craftComputed, craftService, source$ } from '../craft-runtime';
 
-const reset$ = source$<void>('reset$');
+const reset$ = source$('reset$');
 
 export const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },

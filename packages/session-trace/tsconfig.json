@@ -10,6 +10,7 @@
     "types": [],
     "rootDir": "src",
     "outDir": "dist",
+    "composite": true,
     "declaration": true,
     "sourceMap": true,
     "noEmit": false,

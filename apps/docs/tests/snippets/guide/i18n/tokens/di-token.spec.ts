@@ -54,11 +54,12 @@ const en = defineLocale(
   'en-US',
   defineCatalog({ order: { line: msg`Shipping ${weight}.` } }),
 );
-const runtime = createI18nRuntime({ locales: [en] });
-
 const { ShippingLineView, provideShippingLineView } = craftService(
   { name: 'shippingLineView', providedIn: 'toProvide' },
   function* () {
+    // Created by the service, not when the module loads: its active locale
+    // belongs to this injector, never to every request of a server.
+    const runtime = createI18nRuntime({ locales: [en] });
     const units = yield* Units();
     yield* craftExpose('translate', runtime.bind(units.system));
   },

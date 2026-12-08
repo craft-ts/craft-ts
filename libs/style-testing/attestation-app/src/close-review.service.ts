@@ -20,7 +20,9 @@ export const { CloseReview } = craftService(
   { name: 'CloseReview', providedIn: 'global' },
   function* () {
     let closeReviewRequest = 0;
-    const closeReviewRequested$ = source$<number>('closeReviewRequested$');
+    const closeReviewRequested$ = source$<number, 'closeReviewRequested$'>(
+      'closeReviewRequested$',
+    );
 
     yield* mutation(
       'closeReview',

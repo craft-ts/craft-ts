@@ -45,16 +45,22 @@
       "path": "../../libs/effect"
     },
     {
+      "path": "../../libs/ai"
+    },
+    {
       "path": "../../libs/core"
     },
     {
       "path": "../../libs/component"
     },
     {
-      "path": "../../libs/ai"
+      "path": "../../libs/style-testing"
     },
     {
       "path": "../../libs/dev-tools"
+    },
+    {
+      "path": "../../packages/graph-mcp"
     }
   ]
 }

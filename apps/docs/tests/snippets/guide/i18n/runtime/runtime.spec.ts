@@ -4,19 +4,26 @@ import { en, fr, locales } from '../catalog/order-catalog';
 // #region create
 import { createI18nRuntime } from '@craft-ts/i18n';
 
-export const i18n = createI18nRuntime({
-  locales,
-  defaultLocale: 'en-US',
-  // The time zone belongs here, once, rather than on every call site.
-  timeZone: 'UTC',
-});
+// A factory, called by the service that owns the locale (see below) — never a
+// module-level constant: a server renders every request through the same
+// modules, and they would all share its one active locale.
+export const createOrderI18n = () =>
+  createI18nRuntime({
+    locales,
+    defaultLocale: 'en-US',
+    // The time zone belongs here, once, rather than on every call site.
+    timeZone: 'UTC',
+  });
 // #endregion create
 
-// #region translate
-i18n.t('order.total', { amount: 1234.5 }); // 'Order total €1,234.50.'
-i18n.setLocale('fr-FR');
-i18n.t('order.items', { count: 2 }); // '2 articles sont dans la commande.'
-// #endregion translate
+export function translateOrder(): void {
+  // #region translate
+  const i18n = createOrderI18n();
+  i18n.t('order.total', { amount: 1234.5 }); // 'Order total €1,234.50.'
+  i18n.setLocale('fr-FR');
+  i18n.t('order.items', { count: 2 }); // '2 articles sont dans la commande.'
+  // #endregion translate
+}
 
 // #region loader
 import { createI18nLoader } from '@craft-ts/i18n';
@@ -28,11 +35,14 @@ export const loader = createI18nLoader((id: string) =>
   import(`./locales/${id}.ts`).then((module) => module.locale),
 );
 
-export const runtime = createI18nRuntime({
-  locales,
-  defaultLocale: 'en-US',
-  loader,
-});
+// The cache holds catalogues, which every request may share; the runtime
+// built over it still belongs to one application.
+export const createLazyOrderI18n = () =>
+  createI18nRuntime({
+    locales,
+    defaultLocale: 'en-US',
+    loader,
+  });
 // #endregion loader
 
 // #region reactive
@@ -42,17 +52,23 @@ type Locale = 'en-US' | 'fr-FR';
 
 // One service owns the active locale, and `bind` turns the runtime into a
 // translator that re-reads whenever that state changes. Components consume the
-// service; nothing builds a local binding.
+// service; nothing builds a local binding. `providedIn: 'global'` lives on the
+// root injector of one application — one request, on a server — so the runtime
+// it creates is never shared between requests.
 export const { I18n } = craftService(
   { name: 'I18n', providedIn: 'global' },
   function* () {
     const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
-    const language = yield* state('language', 'en-US' as Locale, function* ({ set }) {
-      yield* craftMethod('setLocale', function* (next: Locale) {
-        runtime.setLocale(next);
-        yield* set(next);
-      });
-    });
+    const language = yield* state(
+      'language',
+      'en-US' as Locale,
+      function* ({ set }) {
+        yield* craftMethod('setLocale', function* (next: Locale) {
+          runtime.setLocale(next);
+          yield* set(next);
+        });
+      },
+    );
 
     // Consumers use the scoped method at `I18n.language.setLocale`.
     yield* craftExpose('translate', runtime.bind(language));
@@ -75,7 +91,10 @@ describe('guide/i18n/runtime.md', () => {
   });
 
   it('refuses a locale that was never loaded', () => {
-    const runtime = createI18nRuntime({ locales: [en], defaultLocale: 'en-US' });
+    const runtime = createI18nRuntime({
+      locales: [en],
+      defaultLocale: 'en-US',
+    });
     expect(() => runtime.setLocale('en-US')).not.toThrow();
     expect(fr.id).toBe('fr-FR');
   });

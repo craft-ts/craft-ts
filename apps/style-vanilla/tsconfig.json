@@ -18,8 +18,18 @@
   "include": [
     "src/**/*.ts",
     "e2e/**/*.ts",
-    "vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts"
+  ],
+  "references": [
+    {
+      "path": "../../libs/style"
+    },
+    {
+      "path": "../../libs/style-testing"
+    },
+    {
+      "path": "../../libs/attest"
+    }
   ]
 }

@@ -32,7 +32,7 @@ describe('source$ is a hot CraftStream', () => {
   it('carries the stream carrier, so stream operators and resources take it as is', () => {
     const injector = owner();
     runInCraftContext(injector, () => {
-      const reset$ = source$<number>('reset$');
+      const reset$ = source$<number, 'reset$'>('reset$');
       expect(isCraftStream(reset$)).toBe(true);
       expect(isCraftStream(reset$.asReadonly())).toBe(true);
       expectTypeOf(reset$).toExtend<CraftStream<number, unknown>>();
@@ -60,7 +60,7 @@ describe('source$ is a hot CraftStream', () => {
 
   it('pipes from its read-only view: no operator downstream can emit', () => {
     runInCraftContext(owner(), () => {
-      const reset$ = source$<number>('reset$');
+      const reset$ = source$<number, 'reset$'>('reset$');
       const piped = reset$.pipe((stream) => stream);
       expect(piped).toBe(reset$.asReadonly());
       expect(piped).not.toHaveProperty('emit');
@@ -69,7 +69,7 @@ describe('source$ is a hot CraftStream', () => {
 
   it('accepts an observer as well as a callback, both replayed', () => {
     runInCraftContext(owner(), () => {
-      const last$ = source$<number>('last$', { replay: 1 });
+      const last$ = source$<number, 'last$'>('last$', { replay: 1 });
       last$.emit(1);
       const viaCallback: number[] = [];
       const viaObserver: number[] = [];
@@ -87,7 +87,7 @@ describe('aligned hot-source semantics (source$ and subject)', () => {
 
   it('updates value() before notifying subscribers', () => {
     runInCraftContext(owner(), () => {
-      const count$ = source$<number>('count$');
+      const count$ = source$<number, 'count$'>('count$');
       const seen: Array<number | undefined> = [];
       count$.subscribe(() => seen.push(count$.value()));
       count$.emit(3);
@@ -97,7 +97,7 @@ describe('aligned hot-source semantics (source$ and subject)', () => {
 
   it('notifies every subscriber when one throws, then rethrows to the emitter', () => {
     runInCraftContext(owner(), () => {
-      const count$ = source$<number>('count$');
+      const count$ = source$<number, 'count$'>('count$');
       const hub = subject<number>();
       for (const target of [count$, hub]) {
         const after: number[] = [];
@@ -117,7 +117,7 @@ describe('aligned hot-source semantics (source$ and subject)', () => {
 
   it('delivers an emission only to the subscribers present when it started', () => {
     runInCraftContext(owner(), () => {
-      const count$ = source$<number>('count$');
+      const count$ = source$<number, 'count$'>('count$');
       const late: number[] = [];
       let added = false;
       count$.subscribe(() => {
@@ -135,7 +135,9 @@ describe('aligned hot-source semantics (source$ and subject)', () => {
     const injector = owner();
     const complete = vi.fn();
     const next = vi.fn();
-    const count$ = runInCraftContext(injector, () => source$<number>('count$'));
+    const count$ = runInCraftContext(injector, () =>
+      source$<number, 'count$'>('count$'),
+    );
     count$.subscribe({ next, complete });
     injector.destroy();
     count$.emit(1);
@@ -150,7 +152,7 @@ describe('on$ runs every source through one runtime', () => {
 
   it('drives a generator callback on a source$ inside its host context', () => {
     runInCraftContext(owner(), () => {
-      const reset$ = source$<number>('reset$');
+      const reset$ = source$<number, 'reset$'>('reset$');
       const counter = craftUse(
         state('counter', 0, function* ({ set }) {
           yield* on$(reset$, function* (value) {
@@ -188,7 +190,7 @@ describe('source$ as a resource trigger', () => {
   it('triggers a query, a mutation and an asyncProcess with each emission', async () => {
     const loaded: string[] = [];
     const trigger$ = runInCraftContext(owner(), () => {
-      const trigger$ = source$<number>('trigger$');
+      const trigger$ = source$<number, 'trigger$'>('trigger$');
       craftUse(
         query('fromSourceQuery', {
           method: trigger$,

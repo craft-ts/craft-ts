@@ -51,9 +51,9 @@ const contextFactory = function* () {
   const draft = yield* state('draft', 'initial', function* ({ set }) {
     yield* craftMethod('to', (value: string) => set(value));
   });
-  const edit$ = yield* source$<void>('edit$');
-  const submit$ = yield* source$<void>('submit$');
-  const cancel$ = yield* source$<void>('cancel$');
+  const edit$ = yield* source$('edit$');
+  const submit$ = yield* source$('submit$');
+  const cancel$ = yield* source$('cancel$');
 
   return { draft, edit$, submit$, cancel$ };
 };
@@ -455,8 +455,8 @@ describe('machine history with an async resource', () => {
         return { id: params as string };
       },
     });
-    const go$ = yield* source$<void>('go$');
-    const done$ = yield* source$<void>('done$');
+    const go$ = yield* source$('go$');
+    const done$ = yield* source$('done$');
 
     return { selectedId, details, go$, done$ };
   };

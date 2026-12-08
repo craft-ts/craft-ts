@@ -80,47 +80,11 @@ Sources des choix d'implémentation :
 [Svelte $state.raw](https://svelte.dev/docs/svelte/$state#state.raw),
 [Solid reconcile](https://docs.solidjs.com/reference/store-utilities/reconcile).
 
-## Diagnostic du coût de montage
-
-`diagnose.mjs` copie le runtime et les fixtures dans un snapshot temporaire, puis
-applique des sondes séparées. Les sources Core/Component/Style du worktree ne sont
-pas modifiées. Les builds de production sont préparés avant la mesure ; les
-variantes sont mélangées à chaque navigation, avec la graine 535.
+## Contrôle des interactions
 
 ```sh
-CRAFT_MOUNT_DIAG_MODE=counts CRAFT_MOUNT_DIAG_VARIANTS=counts,counts-inline,counts-plain CRAFT_MOUNT_DIAG_OUTPUT=tmp/mount-diagnosis-allocations node apps/framework-benchmark/diagnose.mjs
-CRAFT_MOUNT_DIAG_VARIANTS=baseline,plain-effect-scope,prefix-hydration-key,scopes-and-prefix CRAFT_MOUNT_DIAG_RUNS=5 CRAFT_MOUNT_DIAG_OUTPUT=tmp/mount-diagnosis-recheck node apps/framework-benchmark/diagnose.mjs
 node apps/framework-benchmark/interaction-check.mjs
 ```
-
-Les compteurs recensent scopes, providers, signaux, observateurs, identités,
-générateurs et travail des tableaux de nettoyage. Ces variantes instrumentées
-ne servent pas à comparer les durées. L'interception d'`Error` couvre l'appel et
-la construction et contient un contrôle positif pour les deux formes.
-
-Les variantes de temps ont trois navigations et quatre interactions mesurées
-par action après deux de préchauffage par défaut. `CRAFT_MOUNT_DIAG_RUNS`,
-`CRAFT_MOUNT_DIAG_ITERATIONS` et `CRAFT_MOUNT_DIAG_OUTPUT` ajustent le protocole.
-`CRAFT_MOUNT_DIAG_CASES` accepte une liste JSON, par exemple
-`[{"rows":1000,"indexes":false},{"rows":5000,"indexes":false}]`.
-
-Les sondes disponibles incluent :
-
-- `baseline`, `plain-effect-scope`, `prefix-hydration-key`, `scopes-and-prefix` ;
-- `indexed-cleanups`, `inline-rows`, `inline-indexed-cleanups`,
-  `inline-plain-scopes`, `inline-scopes-prefix` ;
-- `static-key-attribute`, `shared-injector-providers` ;
-- `no-effect-reports`, `no-replay-registration`, `lazy-hydration-key` et les
-  combinaisons expérimentales : elles retirent une capacité ou peuvent changer
-  un contrat et servent uniquement au diagnostic.
-
-Les contrôles vérifient données, positions, nœuds conservés, rapports d'effets,
-tags complets, descripteur de replay de la racine et destruction finale. Les
-comparaisons de rapports des variantes inline utilisent leur référence inline.
-Les fichiers modifiés et leurs empreintes restent sous le dossier de rapport
-pour revue ; les snapshots de serveurs sont supprimés en fin de campagne.
-Les remplacements de source sont vérifiés et échouent si le runtime ne correspond
-plus aux sondes : adapter le runner avant d'utiliser un autre commit.
 
 `interaction-check.mjs` complète la mesure DOM par des clics natifs Playwright,
 avec `isTrusted` vérifié et observation Event Timing au seuil de 16 ms. Les
@@ -197,56 +161,13 @@ connexion au document. Aucun changement runtime n'en est proposé automatiquemen
 
 [Analyse des chemins de montage](../../docs/benchmarks/2026-11-05-foldkit-craft-mount-analysis.md).
 
-## Prototype de granularité par composant
+## Prototypes retirés
 
-L'expérience `row-by-component.prototype.ts` utilise l'API existante : son template
-lit les inputs et retourne des valeurs ordinaires. Les dépendances sont suivies
-par `component-render`, et les nouvelles descriptions de nœuds sont réconciliées.
-Aucune nouvelle option de stratégie n'est ajoutée au runtime.
-
-```sh
-npm --prefix apps/framework-benchmark run bench:component-prototype
-```
-
-La commande compare les bindings fins au style composant, avec/sans allègement
-des scopes dans des snapshots. Elle vérifie aussi le surcroît de lectures sur
-32/128 champs indépendants. Les compteurs, mesures de liste et champs indépendants
-s'exécutent successivement. Par défaut : cinq navigations par cellule de liste,
-quatre interactions mesurées après deux de préchauffage.
-
-`COMPONENT_PROTOTYPE_RUNS`, `COMPONENT_PROTOTYPE_ITERATIONS` et
-`COMPONENT_PROTOTYPE_OUTPUT` ajustent le protocole. `COMPONENT_PROTOTYPE_SUMMARIZE_ONLY=true`
-reconstruit uniquement le résumé d'une campagne existante.
-
-Le graphe et les rapports d'effets changent avec la stratégie composant. Les
-contrôles de cibles DOM ne certifient pas le replay d'archives complètes, ni les
-contrats async/pending/SSR. Le prototype ne modifie pas le renderer normal.
-
-[Résultats et limites](../../docs/benchmarks/2026-11-05-component-granularity-prototype.md).
-
-## Prototypes du coût minimal d'une ligne
-
-```sh
-npm --prefix apps/framework-benchmark run bench:mount-floor-prototypes
-```
-
-`mount-floor-prototypes.mjs` applique cinq sondes isolées au-dessus du template
-par composant et des effets sans injecteur dédié : callback de liste déclaré pur,
-propriétaire compact, inputs paresseux, plage à racine unique et fabrique DOM
-préparée. Le propriétaire et les inputs sont deux sous-prototypes de la même piste.
-Les combinaisons complète et sélectionnée sont mesurées séparément.
-
-Les bibliothèques du worktree et les dépendances installées restent inchangées.
-Le runner archive les sources modifiées des copies sous le dossier de sortie.
-Les contrats incluent les repli multi-providers, les transitions vide/multiple,
-les lectures tardives et des cibles DOM enregistrées dans la référence. Ils ne
-certifient pas le replay de sessions complètes ni tous les modes async/SSR.
-
-`MOUNT_FLOOR_OUTPUT`, `MOUNT_FLOOR_SCREEN_RUNS` et `MOUNT_FLOOR_RUNS` ajustent la
-campagne. `MOUNT_FLOOR_SUMMARIZE_ONLY=true` agrège les rapports existants.
-Les mesures vont jusqu'au DOM, avant peinture, et ne sont pas des scores INP.
-
-[Résultats et limites des quatre pistes](../../docs/benchmarks/2026-11-05-mount-floor-prototypes.md).
+Les prototypes de novembre 2026 (sondes de diagnostic du montage, granularité par
+composant, coût minimal d'une ligne, plans de création, bindings fins, sync
+lowering) modifiaient des internes du renderer qui n'existent plus. Ils ont été
+retirés ; leurs rapports restent dans `docs/benchmarks/`, et leurs sources au
+commit `c9a3c8f579bc` (`git show c9a3c8f579bc:apps/framework-benchmark/<fichier>`).
 
 ## Campagne « runtime seul »
 
