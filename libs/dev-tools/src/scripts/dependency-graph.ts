@@ -4368,14 +4368,36 @@ function findOwnedPrimitive(
   name: string,
   primitive?: string,
 ): DependencyGraphNode | undefined {
-  return [...builder.nodes.values()].find(
-    (node) =>
-      node.kind === 'primitive' &&
-      node.details?.['ownerId'] === ownerId &&
-      (primitive === undefined || node.details?.['primitive'] === primitive) &&
-      (node.details?.['usage'] === name || node.details?.['name'] === name),
+  return preferOwnerLevelPrimitive(
+    builder,
+    [...builder.nodes.values()].filter(
+      (node) =>
+        node.kind === 'primitive' &&
+        node.details?.['ownerId'] === ownerId &&
+        (primitive === undefined ||
+          node.details?.['primitive'] === primitive) &&
+        (node.details?.['usage'] === name || node.details?.['name'] === name),
+    ),
   );
 }
+
+/**
+ * The owner's own primitive, when one of its primitives' insertions yields a
+ * member of the same name: `Service.decrement` designates the service's
+ * `craftMethod('decrement')`, not the `decrement` of a state it wraps — both
+ * carry the service as their owner.
+ */
+function preferOwnerLevelPrimitive(
+  builder: GraphBuilder,
+  matches: readonly DependencyGraphNode[],
+): DependencyGraphNode | undefined {
+  if (matches.length < 2) return matches[0];
+  const members = primitiveMembers.get(builder);
+  return matches.find((node) => !members?.has(node.id)) ?? matches[0];
+}
+
+/** The primitives declared inside another primitive (an insertion's yields). */
+const primitiveMembers = new WeakMap<GraphBuilder, Set<string>>();
 
 function identifierText(node: Node | undefined): string | undefined {
   const current = unwrapExpression(node);
@@ -4797,6 +4819,11 @@ function addOwnedPrimitive(
     enclosing && enclosingName
       ? addPrimitiveNode(builder, enclosing, enclosingName, aggregateOwnerId).id
       : aggregateOwnerId;
+  if (parentId !== aggregateOwnerId) {
+    let members = primitiveMembers.get(builder);
+    if (!members) primitiveMembers.set(builder, (members = new Set()));
+    members.add(primitiveNode.id);
+  }
   addEdge(builder, parentId, primitiveNode.id, 'contains', 'ast', details);
   return primitiveNode;
 }
@@ -6355,11 +6382,14 @@ function findPrimitiveByName(
   ownerId: string,
   name: string,
 ): DependencyGraphNode | undefined {
-  return [...builder.nodes.values()].find(
-    (node) =>
-      node.kind === 'primitive' &&
-      node.details?.['ownerId'] === ownerId &&
-      node.details?.['name'] === name,
+  return preferOwnerLevelPrimitive(
+    builder,
+    [...builder.nodes.values()].filter(
+      (node) =>
+        node.kind === 'primitive' &&
+        node.details?.['ownerId'] === ownerId &&
+        node.details?.['name'] === name,
+    ),
   );
 }
 

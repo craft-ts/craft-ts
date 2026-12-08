@@ -26,17 +26,25 @@ describe('e-commerce operation codecs and scenario catalog', () => {
   });
 
   it('covers each declared server-function id once and links scenarios to known operations', () => {
-    const operationIds = ecommerceOperations.map(({ operationId }) => operationId);
+    const operationIds = ecommerceOperations.map(
+      ({ operationId }) => operationId,
+    );
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds).toHaveLength(15);
     expect(
-      ecommerceScenarios.every((scenario) => operationIds.includes(scenario.operationId as never)),
+      ecommerceScenarios.every((scenario) =>
+        operationIds.includes(scenario.operationId as never),
+      ),
     ).toBe(true);
   });
 
   it('keeps the inventory in sync with every serverFunction declaration', () => {
-    const source = readFileSync(new URL('../server/functions.ts', import.meta.url), 'utf8');
-    const declaredIds = [...source.matchAll(/serverFunction\('([^']+)'/g)]
+    const source = readFileSync(
+      new URL('../server/functions.ts', import.meta.url),
+      'utf8',
+    );
+    // The id may sit on the next line, as the formatter breaks a long call.
+    const declaredIds = [...source.matchAll(/serverFunction\(\s*'([^']+)'/g)]
       .map(([, id]) => id)
       .sort();
     const catalogIds = ecommerceOperations
@@ -59,12 +67,16 @@ describe('e-commerce operation codecs and scenario catalog', () => {
       'staff-cannot-save-product',
     );
     expect(denied.category).toBe('craft-exception');
-    expect('failure' in denied ? denied.failure : undefined).toMatchObject({ code: 'FORBIDDEN' });
+    expect('failure' in denied ? denied.failure : undefined).toMatchObject({
+      code: 'FORBIDDEN',
+    });
     expect(denied).not.toHaveProperty('response');
   });
 
   it('validates every success builder against the codec it declares', () => {
-    for (const scenario of ecommerceScenarios.filter((item) => item.category === 'success')) {
+    for (const scenario of ecommerceScenarios.filter(
+      (item) => item.category === 'success',
+    )) {
       const businessValue = scenario.build();
       const codec = ecommerceCodecs[scenario.codec];
       const transport = codec.encode(businessValue as never);

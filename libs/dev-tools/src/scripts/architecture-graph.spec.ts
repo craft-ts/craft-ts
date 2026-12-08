@@ -59,6 +59,8 @@ import {
   serverFunctionScenarioCatalogViolations,
   assertVisualHappyPathArchitecture,
   visualHappyPathArchitectureViolations,
+  runtimeEntityNameViolations,
+  primitiveMethodUsageViolations,
 } from './architecture-graph';
 
 const temporaryDirectories: string[] = [];
@@ -79,11 +81,15 @@ describe('server function scenario catalog architecture', () => {
         serverFunction('catalog.list', {}, { exposure: 'client', output: {} });
       `,
     });
-    expect(serverFunctionScenarioCatalogViolations(graph.graph, {
-      operations: [{ operationId: 'catalog.list', codec: 'json' }],
-      scenarios: [{ operationId: 'catalog.list', scenarioId: 'empty', codec: 'json' }],
-      codecNames: ['json'],
-    })).toEqual([]);
+    expect(
+      serverFunctionScenarioCatalogViolations(graph.graph, {
+        operations: [{ operationId: 'catalog.list', codec: 'json' }],
+        scenarios: [
+          { operationId: 'catalog.list', scenarioId: 'empty', codec: 'json' },
+        ],
+        codecNames: ['json'],
+      }),
+    ).toEqual([]);
   });
 
   it('reports missing and duplicate operation ownership and orphan scenarios', async () => {
@@ -101,15 +107,29 @@ describe('server function scenario catalog architecture', () => {
       ],
       scenarios: [
         { operationId: 'unknown', scenarioId: 'orphan', codec: 'json' },
-        { operationId: 'catalog.list', scenarioId: 'wrong-codec', codec: 'other' },
+        {
+          operationId: 'catalog.list',
+          scenarioId: 'wrong-codec',
+          codec: 'other',
+        },
       ],
       codecNames: ['json'],
     });
-    expect(violations).toContain('operationId "catalog.list" is declared 2 times.');
-    expect(violations).toContain('operation "catalog.list" references missing codec "missing".');
-    expect(violations).toContain('catalog operation "catalog.orphan" has no server-function boundary.');
-    expect(violations).toContain('scenario "orphan" refers to unknown operation "unknown".');
-    expect(violations).toContain('scenario "wrong-codec" uses codec "other", but "catalog.list" declares "json".');
+    expect(violations).toContain(
+      'operationId "catalog.list" is declared 2 times.',
+    );
+    expect(violations).toContain(
+      'operation "catalog.list" references missing codec "missing".',
+    );
+    expect(violations).toContain(
+      'catalog operation "catalog.orphan" has no server-function boundary.',
+    );
+    expect(violations).toContain(
+      'scenario "orphan" refers to unknown operation "unknown".',
+    );
+    expect(violations).toContain(
+      'scenario "wrong-codec" uses codec "other", but "catalog.list" declares "json".',
+    );
   });
 
   it('rejects a duplicate boundary id even when the catalog has one operation', async () => {
@@ -120,11 +140,15 @@ describe('server function scenario catalog architecture', () => {
         serverFunction('catalog.list', {}, { exposure: 'client', output: {} });
       `,
     });
-    expect(serverFunctionScenarioCatalogViolations(graph.graph, {
-      operations: [{ operationId: 'catalog.list', codec: 'json' }],
-      scenarios: [],
-      codecNames: ['json'],
-    })).toContain('server-function id "catalog.list" is declared by 2 boundaries.');
+    expect(
+      serverFunctionScenarioCatalogViolations(graph.graph, {
+        operations: [{ operationId: 'catalog.list', codec: 'json' }],
+        scenarios: [],
+        codecNames: ['json'],
+      }),
+    ).toContain(
+      'server-function id "catalog.list" is declared by 2 boundaries.',
+    );
   });
 
   it('rejects an operation with no declared scenarios', async () => {
@@ -134,11 +158,13 @@ describe('server function scenario catalog architecture', () => {
         serverFunction('catalog.list', {}, { exposure: 'client', output: {} });
       `,
     });
-    expect(serverFunctionScenarioCatalogViolations(graph.graph, {
-      operations: [{ operationId: 'catalog.list', codec: 'json' }],
-      scenarios: [],
-      codecNames: ['json'],
-    })).toContain('operation "catalog.list" has no declared scenarios.');
+    expect(
+      serverFunctionScenarioCatalogViolations(graph.graph, {
+        operations: [{ operationId: 'catalog.list', codec: 'json' }],
+        scenarios: [],
+        codecNames: ['json'],
+      }),
+    ).toContain('operation "catalog.list" has no declared scenarios.');
   });
 });
 
@@ -360,19 +386,35 @@ describe('source trigger ownership', () => {
     const waiver = {
       rule: 'source-trigger-ownership' as const,
       target: 'primitive:View.nativePick' as const,
-      reason: 'Native iframe pointer events invoke this bridge outside the Craft template tree.',
+      reason:
+        'Native iframe pointer events invoke this bridge outside the Craft template tree.',
     };
     const report = architectureReport(graph.graph, { waivers: [waiver] });
-    expect(report.waived).toEqual([expect.objectContaining({ target: waiver.target })]);
-    expect(report.violations.find(finding => finding.rule === waiver.rule)?.messages)
-      .toEqual([expect.stringContaining('background$')]);
-    const cleanGraph = { ...graph.graph, edges: graph.graph.edges.filter(edge =>
-      !(edge.kind === 'writes' && edge.from.endsWith('craftMethod:nativePick/0')),
-    ) };
-    expect(architectureReport(cleanGraph, { waivers: [waiver] }).violations)
-      .toContainEqual(expect.objectContaining({ rule: 'architecture-waivers',
+    expect(report.waived).toEqual([
+      expect.objectContaining({ target: waiver.target }),
+    ]);
+    expect(
+      report.violations.find((finding) => finding.rule === waiver.rule)
+        ?.messages,
+    ).toEqual([expect.stringContaining('background$')]);
+    const cleanGraph = {
+      ...graph.graph,
+      edges: graph.graph.edges.filter(
+        (edge) =>
+          !(
+            edge.kind === 'writes' &&
+            edge.from.endsWith('craftMethod:nativePick/0')
+          ),
+      ),
+    };
+    expect(
+      architectureReport(cleanGraph, { waivers: [waiver] }).violations,
+    ).toContainEqual(
+      expect.objectContaining({
+        rule: 'architecture-waivers',
         messages: [expect.stringContaining('is stale')],
-      }));
+      }),
+    );
   });
 
   it('rejects a craftMethod that is not bound to a template event', async () => {
@@ -443,7 +485,9 @@ describe('unused primitive methods', () => {
       `,
     });
     expect(
-      unusedPrimitiveMethodViolations(graph.graph).map((violation) => violation.method),
+      unusedPrimitiveMethodViolations(graph.graph).map(
+        (violation) => violation.method,
+      ),
     ).not.toContain('changeClient');
   });
 });
@@ -3100,6 +3144,80 @@ describe('app config DI proofs', () => {
 });
 
 describe('insertion architecture rules', () => {
+  it('tells a service method from the insertion method it wraps under the same name', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+
+        const { GaugeView } = craftService(
+          { name: 'GaugeView', providedIn: 'global' },
+          function* () {
+            const offset = yield* state('offset', 0, function* ({ update }: any) {
+              yield* craftMethod('decrement', () => update((value: number) => value - 1));
+            });
+            yield* craftMethod('decrement', function* () {
+              yield* offset.decrement();
+            });
+          },
+        );
+        const Gauge = craftComponent('Gauge', {}, () =>
+          button('gaugeDecrement', { click: GaugeView.decrement }, '-'),
+        );
+      `,
+    });
+
+    // The template calls the service's \`decrement\`; only that method calls
+    // \`offset.decrement\`.
+    expect(primitiveMethodUsageViolations(graph.graph)).toEqual([]);
+  });
+
+  it('names an insertion member through its primitive, a primitive project-wide', async () => {
+    const graph = await graphOf({
+      'a.ts': `
+        ${STUBS}
+        declare function craftPrivate<T>(generator: T): T;
+
+        const { First } = craftService(
+          { name: 'First', providedIn: 'global' },
+          function* () {
+            yield* state('firstCount', 0, function* ({ set }: any) {
+              yield* craftMethod('reset', () => set(0));
+            });
+            yield* craftPrivate(
+              state('firstLabel', '', function* ({ set }: any) {
+                yield* craftMethod('reset', () => set(''));
+              }),
+            );
+            yield* craftMethod('shared', () => undefined);
+          },
+        );
+      `,
+      'b.ts': `
+        ${STUBS}
+
+        const { Second } = craftService(
+          { name: 'Second', providedIn: 'global' },
+          function* () {
+            yield* query('secondQuery', {}, function* () {
+              yield* craftComputed('isEmpty', function* () {
+                return true;
+              });
+            });
+            yield* state('secondCount', 0, function* ({ set }: any) {
+              yield* craftMethod('reset', () => set(0));
+            });
+            yield* craftMethod('shared', () => undefined);
+          },
+        );
+      `,
+    });
+
+    // Three `reset` members of three states: each is `state:….reset`.
+    expect(
+      runtimeEntityNameViolations(graph.graph).map(({ name }) => name),
+    ).toEqual(['shared']);
+  });
+
   it('rejects a mutation that no query reacts to', async () => {
     const graph = await graphOf({
       'app.ts': `

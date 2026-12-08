@@ -219,6 +219,9 @@ describe('queryParams', () => {
     queryParamsRuntimeContextObserver = (context) => {
       runtimeContext = context;
     };
+    // The wrapper reads the context: building that context must not run the
+    // wrapper again (a provider resolving itself, logged by the injector).
+    const consoleError = vi.spyOn(console, 'error');
 
     CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
@@ -250,6 +253,8 @@ describe('queryParams', () => {
       runtimeContext?.patch(() => ({ page: 10 }));
       expect(craftUse(myQueryParams.page())).toBe(10);
     });
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('typing: tracks dependencies used by generator insertions', () => {

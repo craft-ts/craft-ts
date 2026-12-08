@@ -46,7 +46,14 @@ describe('the navigation of the site, on the pages of apps/docs', () => {
       'Resources',
     ]);
     expect(Object.keys(site.sidebar).sort()).toEqual(
-      ['/guide/', '/guide/ai/', '/learn-effect/', '/learn/', '/reference/', '/resources/'].sort(),
+      [
+        '/guide/',
+        '/guide/ai/',
+        '/learn-effect/',
+        '/learn/',
+        '/reference/',
+        '/resources/',
+      ].sort(),
     );
   });
 
@@ -54,7 +61,9 @@ describe('the navigation of the site, on the pages of apps/docs', () => {
     const dangling: string[] = [];
     for (const entries of Object.values(site.sidebar)) {
       for (const page of sidebarPages(entries)) {
-        const exists = filesOfRoute(page.link).some((file) => existsSync(path.join(SRC_ROOT, file)));
+        const exists = filesOfRoute(page.link).some((file) =>
+          existsSync(path.join(SRC_ROOT, file)),
+        );
         if (!exists) dangling.push(page.link);
       }
     }
@@ -64,7 +73,9 @@ describe('the navigation of the site, on the pages of apps/docs', () => {
   it('routes a file to the path it is served at, and back', () => {
     expect(routeOfFile('index.md')).toBe('/');
     expect(routeOfFile('guide/index.md')).toBe('/guide/');
-    expect(routeOfFile('guide/state/local-state.md')).toBe('/guide/state/local-state');
+    expect(routeOfFile('guide/state/local-state.md')).toBe(
+      '/guide/state/local-state',
+    );
     expect(filesOfRoute('/guide/')).toEqual(['guide/index.md']);
     expect(filesOfRoute('/guide/state/local-state')).toEqual([
       'guide/state/local-state.md',
@@ -87,6 +98,8 @@ describe('the pages of apps/docs, as the site model sees them', () => {
   // fixed so a new orphan fails this test; the way to shrink it is to add the page to
   // `src/server/site.ts`.
   const KNOWN_ORPHANS = [
+    // The migration notes sit in the Resources sidebar, not under /guide.
+    '/guide/migration/insertions-yield',
     '/guide/migration/wave-1-tag-and-provided-in',
     '/guide/reactivity/streams',
     '/guide/routing/hash-location',
@@ -101,7 +114,9 @@ describe('the pages of apps/docs, as the site model sees them', () => {
       .filter((page) => page.route !== '/')
       .filter((page) => {
         const sidebar = sidebarFor(site, page.route);
-        return !sidebarPages(sidebar).some((entry) => isCurrent(entry.link, page.route));
+        return !sidebarPages(sidebar).some((entry) =>
+          isCurrent(entry.link, page.route),
+        );
       })
       .map((page) => page.route);
     expect(orphans).toEqual(KNOWN_ORPHANS);
@@ -115,17 +130,24 @@ describe('the pages of apps/docs, as the site model sees them', () => {
         // the AI sidebar) is read inside the sidebar of its own prefix.
         if (sidebarFor(site, page.link) !== entries) return;
         const pager = pagerFor(site, page.link);
-        expect(pager.next?.link, `after ${page.link}`).toBe(list[index + 1]?.link);
-        expect(pager.previous?.link, `before ${page.link}`).toBe(list[index - 1]?.link);
-        expect(trailFor(site, page.link).at(-1)?.label, `trail of ${page.link}`).toBe(page.text);
+        expect(pager.next?.link, `after ${page.link}`).toBe(
+          list[index + 1]?.link,
+        );
+        expect(pager.previous?.link, `before ${page.link}`).toBe(
+          list[index - 1]?.link,
+        );
+        expect(
+          trailFor(site, page.link).at(-1)?.label,
+          `trail of ${page.link}`,
+        ).toBe(page.text);
       });
     }
   });
 
   it('lights exactly one section of the bar for a page of the guide', () => {
-    expect(normalizePath('/craft/guide/state/local-state.html', site.base)).toBe(
-      '/guide/state/local-state',
-    );
+    expect(
+      normalizePath('/craft/guide/state/local-state.html', site.base),
+    ).toBe('/guide/state/local-state');
   });
 });
 
@@ -146,7 +168,9 @@ describe('the data a build derives from the pages', () => {
   it('parses every page with no unresolved import and no HTML left over', () => {
     const kinds = data.diagnostics.map((diagnostic) => diagnostic.kind);
     expect(kinds.filter((kind) => kind === 'snippet-missing')).toEqual([]);
-    expect(kinds.filter((kind) => kind === 'snippet-region-missing')).toEqual([]);
+    expect(kinds.filter((kind) => kind === 'snippet-region-missing')).toEqual(
+      [],
+    );
     expect(kinds.filter((kind) => kind === 'html-block')).toEqual([]);
   });
 
@@ -166,9 +190,12 @@ describe('the data a build derives from the pages', () => {
   it('writes an llms.txt with one section per group of the sidebars and a link per page', () => {
     expect(data.llms.startsWith('# @craft-ts\n')).toBe(true);
     expect(data.llms).toContain('## Core concepts');
-    expect(data.llms).toContain('(https://craft-ts.github.io/craft/guide/state/local-state)');
+    expect(data.llms).toContain(
+      '(https://craft-ts.github.io/craft/guide/state/local-state)',
+    );
     // Each page is listed once.
-    const links = data.llms.match(/\]\(https:\/\/craft-ts\.github\.io[^)]*\)/g) ?? [];
+    const links =
+      data.llms.match(/\]\(https:\/\/craft-ts\.github\.io[^)]*\)/g) ?? [];
     expect(new Set(links).size).toBe(links.length);
     expect(links.length).toBe(data.pages.length);
   });

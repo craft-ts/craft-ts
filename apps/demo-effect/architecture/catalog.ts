@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "9896667ada48b594",
+  "graphHash": "3909100063638a31",
   "routes": [
     "",
     "access",
@@ -70,8 +70,10 @@ export const architectureCatalog = {
     "captureError",
     "captureInProgress",
     "clearAllCache",
+    "clearTitle",
     "collected",
     "dataQuery",
+    "decrement",
     "englishPressed",
     "error",
     "formattedPreview",
@@ -81,7 +83,8 @@ export const architectureCatalog = {
     "hasProfile",
     "heading",
     "headingText",
-    "linesEffectEffectI18n",
+    "increment",
+    "lines",
     "linesEffectEffectSyncMembers",
     "locale",
     "memberNames",
@@ -104,9 +107,15 @@ export const architectureCatalog = {
     "setCaptureInProgress",
     "setCopied",
     "setError",
+    "setExpanded",
+    "setInstruction",
+    "setOptions",
     "setPanelOffset",
+    "setPreview",
+    "setPromptOptions",
     "setStatus",
     "setTimelineExpanded",
+    "setTitle",
     "shippingQuery",
     "showUnknown",
     "status",
@@ -133,7 +142,7 @@ export const architectureCatalog = {
   "httpEndpoints": [
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:255>"
+      "url": "<unresolved:ai-send-context-chat.ts:259>"
     }
   ],
   "uniques": [],

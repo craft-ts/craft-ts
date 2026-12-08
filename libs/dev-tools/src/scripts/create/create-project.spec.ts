@@ -6,7 +6,7 @@ import { ESLint } from 'eslint';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createCraftProject,
   normalizeCreateOptions,
@@ -17,7 +17,18 @@ import type { CreateAgent } from './create-project';
 const temporaryDirectories: string[] = [];
 const require = createRequire(import.meta.url);
 
+// Vendoring a reference commits in the fixture repository: give Git an
+// identity, so the suite does not depend on the machine's configuration (a CI
+// runner has none).
+beforeEach(() => {
+  vi.stubEnv('GIT_AUTHOR_NAME', 'CraftTS test');
+  vi.stubEnv('GIT_AUTHOR_EMAIL', 'test@craft-ts.invalid');
+  vi.stubEnv('GIT_COMMITTER_NAME', 'CraftTS test');
+  vi.stubEnv('GIT_COMMITTER_EMAIL', 'test@craft-ts.invalid');
+});
+
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(
     temporaryDirectories
       .splice(0)
@@ -29,7 +40,9 @@ async function createFixture(
   mode: 'plain' | 'effect',
   agents: readonly CreateAgent[] = ['codex', 'cursor', 'cloud-code'],
 ) {
-  const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-'));
+  // The real path: on macOS the temporary directory sits behind a symlink,
+  // which the type-aware lint of a generated app does not follow.
+  const root = realpathSync(await mkdtemp(join(tmpdir(), 'craft-ts-create-')));
   temporaryDirectories.push(root);
   return createCraftProject({
     directory: 'starter',
@@ -281,12 +294,8 @@ describe('createCraftProject', () => {
     expect(api).not.toContain('CraftHttpClient');
     expect(api).toContain('craftSleep');
     expect(api).toContain('title:');
-    expect(homePage).toContain(
-      "String((yield* welcomeQuery.value())?.title)",
-    );
-    expect(homePage).toContain(
-      "String((yield* welcomeQuery.value())?.body)",
-    );
+    expect(homePage).toContain('String((yield* welcomeQuery.value())?.title)');
+    expect(homePage).toContain('String((yield* welcomeQuery.value())?.body)');
 
     const effectResult = await createCraftProject({
       directory: 'effect-starter',
@@ -349,7 +358,9 @@ describe('createCraftProject', () => {
     expect(packageJson.dependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies?.['typescript']).toBe('^6.0.3');
-    expect(packageJson.devDependencies['@vitest/browser-playwright']).toBe('^4.0.0');
+    expect(packageJson.devDependencies['@vitest/browser-playwright']).toBe(
+      '^4.0.0',
+    );
     expect(packageJson.scripts).toMatchObject({
       lint: 'eslint .',
       architecture: expect.stringContaining('vitest'),
@@ -988,11 +999,11 @@ describe('createCraftProject', () => {
       'utf8',
     );
 
-    expect(homePage).toContain("import { HomePageViewModel } from './home-page.service';");
-    expect(homePage).not.toContain("import { query } from '@craft-ts/core';");
     expect(homePage).toContain(
-      'yield* welcomeQuery.value()',
+      "import { HomePageViewModel } from './home-page.service';",
     );
+    expect(homePage).not.toContain("import { query } from '@craft-ts/core';");
+    expect(homePage).toContain('yield* welcomeQuery.value()');
     const homePageService = await readFile(
       join(result.directory, 'src/app/home-page.service.ts'),
       'utf8',
@@ -1044,7 +1055,9 @@ describe('createCraftProject', () => {
       join(result.directory, 'src/app/home-page.ts'),
       'utf8',
     );
-    expect(homePage).toContain("import { HomePageViewModel } from './home-page.service';");
+    expect(homePage).toContain(
+      "import { HomePageViewModel } from './home-page.service';",
+    );
     const homePageService = await readFile(
       join(result.directory, 'src/app/home-page.service.ts'),
       'utf8',
@@ -1105,9 +1118,14 @@ describe('createCraftProject', () => {
         'utf8',
       ),
     ).toContain('defineLocaleLike');
-    const frenchSource = await readFile(join(result.directory, 'src/i18n/locales/fr-FR.ts'), 'utf8');
+    const frenchSource = await readFile(
+      join(result.directory, 'src/i18n/locales/fr-FR.ts'),
+      'utf8',
+    );
     expect(frenchSource).toContain('many: msg`');
-    expect(await readFile(join(result.directory, 'src/i18n/catalog.ts'), 'utf8')).not.toContain('many: msg`');
+    expect(
+      await readFile(join(result.directory, 'src/i18n/catalog.ts'), 'utf8'),
+    ).not.toContain('many: msg`');
     expect(
       await readFile(join(result.directory, 'src/i18n/runtime.ts'), 'utf8'),
     ).toContain(
@@ -1545,15 +1563,19 @@ it.each(['plain', 'effect'] as const)(
   },
 );
 
-
 it.each(['plain', 'effect'] as const)(
   'enables explicit Craft state checks in generated %s apps',
   async (mode) => {
     const result = await createFixture(mode);
-    const config = await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8');
+    const config = await readFile(
+      join(result.directory, 'eslint.config.mjs'),
+      'utf8',
+    );
     const preset = mode === 'effect' ? 'effect' : 'recommended';
     expect(config).toContain(`craftRules.configs.${preset}.rules`);
     const rules = require('../../eslint-rules/index.cjs');
-    expect(rules.configs[preset].rules['craft-ts/no-implicit-craft-state']).toBe('error');
+    expect(
+      rules.configs[preset].rules['craft-ts/no-implicit-craft-state'],
+    ).toBe('error');
   },
 );

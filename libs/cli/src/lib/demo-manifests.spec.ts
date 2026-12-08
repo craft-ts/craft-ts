@@ -10,6 +10,21 @@ const workspaceRoot = resolve(
 );
 
 /**
+ * What `check` reports beyond the build outputs, which exist only once the
+ * demo has been built: the test must not depend on what ran before it.
+ */
+function problemsBeyondTheBuild(output: string): string[] {
+  const lines = output.split('\n');
+  return lines.filter(
+    (line, index) =>
+      (/^(warning|error) /.test(line) &&
+        !line.includes('CRAFT_DEPLOY_PATH_MISSING')) ||
+      (line.trim().startsWith('fix:') &&
+        !lines[index - 1]?.includes('CRAFT_DEPLOY_PATH_MISSING')),
+  );
+}
+
+/**
  * The demonstrators are the proof that the contract describes a real
  * application: they run through the same CLI a user would run, from the
  * workspace root the manifest paths are relative to.
@@ -57,7 +72,7 @@ describe('workspace demonstrators', () => {
       io,
     );
 
-    expect(io.all()).not.toContain('fix:');
+    expect(problemsBeyondTheBuild(io.all())).toEqual([]);
     expect(code).toBe(0);
   });
 
@@ -75,7 +90,7 @@ describe('workspace demonstrators', () => {
       io,
     );
 
-    expect(io.all()).not.toContain('fix:');
+    expect(problemsBeyondTheBuild(io.all())).toEqual([]);
     expect(code).toBe(0);
   });
 

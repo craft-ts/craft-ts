@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { craftExpose, craftMethod, craftService, state } from '@craft-ts/core';
+import {
+  craftExpose,
+  craftMethod,
+  craftService,
+  state,
+  type YieldableReactiveValue,
+} from '@craft-ts/core';
 import { button, div, span } from './hyperscript';
 import { craftComponent } from './component';
 import { renderCraftComponent } from './testing';
@@ -8,15 +14,17 @@ import { renderCraftComponent } from './testing';
 const { PeopleStore, providePeopleStore } = craftService(
   { name: 'PeopleStore', providedIn: 'toProvide' },
   function* () {
-    const people = yield* state(
-      'people',
-      ['a', 'b'] as readonly string[],
-      function* ({ update }) {
-        yield* craftMethod('remove', (id: string) =>
-          update((list) => list.filter((person) => person !== id)),
-        );
-      },
-    );
+    // A text, not a list: a template renders it as a text node as it is.
+    const people = yield* state('people', 'a,b', function* ({ update }) {
+      yield* craftMethod('remove', (id: string) =>
+        update((list) =>
+          list
+            .split(',')
+            .filter((person) => person !== id)
+            .join(','),
+        ),
+      );
+    });
     yield* craftExpose('remove', people.remove);
   },
 );
@@ -24,7 +32,7 @@ const { PeopleStore, providePeopleStore } = craftService(
 let viewerId = 0;
 
 type Store = {
-  readonly people: (() => unknown) & object;
+  readonly people: YieldableReactiveValue<string>;
   readonly remove: (id: string) => unknown;
 };
 
@@ -64,7 +72,7 @@ describe('un gabarit générateur qui atteint son service par yield*', () => {
       'un générateur qui lit le membre',
       (store: Store) =>
         function* () {
-          return ((yield* store.people() as never) as string[]).join(',');
+          return yield* store.people();
         },
     ],
   ])(

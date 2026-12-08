@@ -4414,7 +4414,13 @@ function buildConcreteServiceInstance(
         omitInputs,
         definition.name,
       );
-      const wrappedFactory = injectFnWrapper()(definition.factory);
+      // A wrapper wraps what an app declares, not Craft's own value services:
+      // a wrapper reading the method runtime context would otherwise wrap the
+      // construction of that very context, and resolve it again inside it.
+      const wrappedFactory =
+        definition.exposure === 'value'
+          ? definition.factory
+          : injectFnWrapper()(definition.factory);
       const result =
         definition.factory.length > 0
           ? wrappedFactory(inputs)

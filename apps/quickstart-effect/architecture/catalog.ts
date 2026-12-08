@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "018c1fc50e79a8b7",
+  "graphHash": "6914572091e6be51",
   "routes": [],
   "services": [
     "CraftFieldCheckboxControl",
@@ -51,7 +51,11 @@ export const architectureCatalog = {
     "setCaptureInProgress",
     "setCopied",
     "setError",
+    "setExpanded",
+    "setInstruction",
+    "setOptions",
     "setPanelOffset",
+    "setPromptOptions",
     "setStatus",
     "setTimelineExpanded",
     "status",
@@ -68,7 +72,7 @@ export const architectureCatalog = {
   "httpEndpoints": [
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:255>"
+      "url": "<unresolved:ai-send-context-chat.ts:259>"
     }
   ],
   "uniques": [],

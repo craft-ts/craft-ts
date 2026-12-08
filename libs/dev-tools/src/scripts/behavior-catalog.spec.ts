@@ -50,12 +50,18 @@ const primitive = (
   filePath: string,
   details: Record<string, unknown> = {},
 ) =>
-  node(`primitive:${owner}/${name}`, 'primitive', `${primitiveKind}:${name}`, filePath, {
-    primitive: primitiveKind,
-    name,
-    ownerId: `service:${owner}`,
-    ...details,
-  });
+  node(
+    `primitive:${owner}/${name}`,
+    'primitive',
+    `${primitiveKind}:${name}`,
+    filePath,
+    {
+      primitive: primitiveKind,
+      name,
+      ownerId: `service:${owner}`,
+      ...details,
+    },
+  );
 
 const graphOf = (
   nodes: DependencyGraphNode[],
@@ -175,6 +181,29 @@ describe('buildBehaviorCatalog', () => {
     ]);
   });
 
+  it('leaves out the methods an insertion yields: their primitive is the behaviour', () => {
+    // `state('count', 0, function* ({ set }) { yield* craftMethod('reset', …) })`
+    // next to the service's own `craftMethod('clear', …)`.
+    const counter = graphOf(
+      [
+        node('service:counter', 'service', 'counter', app('counter.ts')),
+        primitive('state', 'count', 'counter', app('counter.ts')),
+        primitive('craftMethod', 'reset', 'counter', app('counter.ts')),
+        primitive('craftMethod', 'clear', 'counter', app('counter.ts')),
+      ],
+      [
+        contains('service:counter', 'primitive:counter/count'),
+        contains('primitive:counter/count', 'primitive:counter/reset'),
+        contains('service:counter', 'primitive:counter/clear'),
+      ],
+    );
+    expect(
+      buildBehaviorCatalog(counter, { sourceRoots }).catalog.behaviors.map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(['method:counter.clear']);
+  });
+
   it('builds ids on names: moving a file keeps them, the file is metadata', () => {
     const moved = graphOf(
       shop.nodes.map((entry) =>
@@ -191,7 +220,9 @@ describe('buildBehaviorCatalog', () => {
       removed: [],
     });
     expect(
-      after.behaviors.find((entry) => entry.id === 'mutation:cart.addLine#success'),
+      after.behaviors.find(
+        (entry) => entry.id === 'mutation:cart.addLine#success',
+      ),
     ).toEqual({
       id: 'mutation:cart.addLine#success',
       kind: 'mutation',
@@ -202,8 +233,14 @@ describe('buildBehaviorCatalog', () => {
   it('is deterministic whatever the order the graph lists its nodes in', () => {
     const reversed = graphOf([...shop.nodes].reverse(), shop.edges);
     expect(
-      behaviorCatalogToTypeScript(buildBehaviorCatalog(reversed, { sourceRoots }).catalog),
-    ).toBe(behaviorCatalogToTypeScript(buildBehaviorCatalog(shop, { sourceRoots }).catalog));
+      behaviorCatalogToTypeScript(
+        buildBehaviorCatalog(reversed, { sourceRoots }).catalog,
+      ),
+    ).toBe(
+      behaviorCatalogToTypeScript(
+        buildBehaviorCatalog(shop, { sourceRoots }).catalog,
+      ),
+    );
   });
 
   it('refuses to guess an HTTP call it cannot read, until a contract names it', () => {
@@ -253,19 +290,33 @@ describe('buildBehaviorCatalog', () => {
           method: 'POST',
           url: '<unresolved:orders.ts:40>',
           unresolved: 'dynamic URL requires an explicit HTTP contract',
-          callSites: [{ ownerId: 'primitive:orders/place', filePath: 'app/src/orders.ts', line: 40 }],
+          callSites: [
+            {
+              ownerId: 'primitive:orders/place',
+              filePath: 'app/src/orders.ts',
+              line: 40,
+            },
+          ],
         },
         40,
       ),
     ]);
     expect(buildBehaviorCatalog(graph, { sourceRoots }).problems).toEqual([
-      expect.objectContaining({ message: expect.stringContaining("httpContracts['app/src/orders.ts#place']") }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "httpContracts['app/src/orders.ts#place']",
+        ),
+      }),
     ]);
     expect(
       buildBehaviorCatalog(graph, {
         sourceRoots,
         httpContracts: {
-          'app/src/orders.ts#place': { method: 'POST', url: '/api/orders', exceptions: [] },
+          'app/src/orders.ts#place': {
+            method: 'POST',
+            url: '/api/orders',
+            exceptions: [],
+          },
         },
       }).problems,
     ).toEqual([]);
@@ -274,7 +325,10 @@ describe('buildBehaviorCatalog', () => {
   it('reports two owners with the same name instead of merging them', () => {
     const graph = graphOf([
       primitive('craftMethod', 'open', 'menu', app('a/menu.ts')),
-      { ...primitive('craftMethod', 'open', 'menu', app('b/menu.ts')), id: 'other' },
+      {
+        ...primitive('craftMethod', 'open', 'menu', app('b/menu.ts')),
+        id: 'other',
+      },
     ]);
     expect(buildBehaviorCatalog(graph, { sourceRoots }).problems).toEqual([
       expect.objectContaining({ kind: 'duplicate-behavior' }),
@@ -285,21 +339,31 @@ describe('buildBehaviorCatalog', () => {
     const { catalog, problems } = buildBehaviorCatalog(graphOf([]), {
       sourceRoots,
       declared: [
-        { id: 'pricing.bulk-discount', reason: 'pure function', file: 'app/src/pricing.ts' },
+        {
+          id: 'pricing.bulk-discount',
+          reason: 'pure function',
+          file: 'app/src/pricing.ts',
+        },
         { id: 'empty-reason', reason: ' ' },
       ],
     });
     expect(catalog.behaviors).toEqual([
-      { id: 'declared:pricing.bulk-discount', kind: 'declared', file: 'app/src/pricing.ts' },
+      {
+        id: 'declared:pricing.bulk-discount',
+        kind: 'declared',
+        file: 'app/src/pricing.ts',
+      },
     ]);
-    expect(problems).toEqual([expect.objectContaining({ kind: 'invalid-declared' })]);
+    expect(problems).toEqual([
+      expect.objectContaining({ kind: 'invalid-declared' }),
+    ]);
   });
 
   it('reads back the TypeScript it writes', () => {
     const { catalog } = buildBehaviorCatalog(shop, { sourceRoots });
-    expect(parseBehaviorCatalogSource(behaviorCatalogToTypeScript(catalog))).toEqual(
-      catalog,
-    );
+    expect(
+      parseBehaviorCatalogSource(behaviorCatalogToTypeScript(catalog)),
+    ).toEqual(catalog);
     expect(parseBehaviorCatalogSource('export const x = 1;')).toBeUndefined();
   });
 });
@@ -332,7 +396,11 @@ describe('behaviorRatchet', () => {
         next,
         proven: new Set(['method:a.proven']),
         waivers: [
-          { rule: 'behavior-unproven', target: 'method:a.waived', reason: 'spike' },
+          {
+            rule: 'behavior-unproven',
+            target: 'method:a.waived',
+            reason: 'spike',
+          },
         ],
       }),
     ).toMatchObject({ unproven: [], waiverProblems: [] });
@@ -375,7 +443,11 @@ describe('behaviorRatchet', () => {
   it('keeps a waiver valid across the merge', () => {
     const next = catalog('method:a.new');
     const waivers = [
-      { rule: 'behavior-unproven' as const, target: 'method:a.new', reason: 'spike' },
+      {
+        rule: 'behavior-unproven' as const,
+        target: 'method:a.new',
+        reason: 'spike',
+      },
     ];
     expect(behaviorRatchet({ base: undefined, next, waivers })).toMatchObject({
       unproven: [],
@@ -383,7 +455,9 @@ describe('behaviorRatchet', () => {
     });
     // Once merged, the obligation exists on the base: the waiver still names a
     // gap, so it is not stale.
-    expect(behaviorRatchet({ base: next, next, waivers }).waiverProblems).toEqual([]);
+    expect(
+      behaviorRatchet({ base: next, next, waivers }).waiverProblems,
+    ).toEqual([]);
   });
 });
 
@@ -411,7 +485,10 @@ describe('readBehaviorCatalogAtBase', () => {
         version: 1,
         behaviors: [{ id: 'method:a.keep', kind: 'method' }],
       };
-      writeFileSync(join(repo, 'app', options.catalogPath), behaviorCatalogToTypeScript(onMain));
+      writeFileSync(
+        join(repo, 'app', options.catalogPath),
+        behaviorCatalogToTypeScript(onMain),
+      );
       git('add', '.');
       git('commit', '-q', '-m', 'catalog');
       git('checkout', '-q', '-b', 'feature');
@@ -419,12 +496,17 @@ describe('readBehaviorCatalogAtBase', () => {
         join(repo, 'app', options.catalogPath),
         behaviorCatalogToTypeScript({
           version: 1,
-          behaviors: [...onMain.behaviors, { id: 'method:a.new', kind: 'method' }],
+          behaviors: [
+            ...onMain.behaviors,
+            { id: 'method:a.new', kind: 'method' },
+          ],
         }),
       );
       git('commit', '-q', '-am', 'feature');
       expect(readBehaviorCatalogAtBase(options)).toEqual(onMain);
-      expect(readBehaviorCatalogAtBase({ ...options, baseRef: ['nope', 'main'] })).toEqual(onMain);
+      expect(
+        readBehaviorCatalogAtBase({ ...options, baseRef: ['nope', 'main'] }),
+      ).toEqual(onMain);
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
@@ -446,9 +528,19 @@ describe('mocks only at the boundaries', () => {
       node('service:clock', 'service', 'clock', app('clock.ts'), {
         browserBoundary: true,
       }),
-      node('service:StoragePersister', 'service', 'StoragePersister', lib('storage.ts')),
+      node(
+        'service:StoragePersister',
+        'service',
+        'StoragePersister',
+        lib('storage.ts'),
+      ),
       primitive('mutation', 'addLine', 'cart', app('cart.ts')),
-      node('server-function-family:add', 'server-function-family', 'shop.add', app('server.ts')),
+      node(
+        'server-function-family:add',
+        'server-function-family',
+        'shop.add',
+        app('server.ts'),
+      ),
     ],
     [
       contains('service:cart', 'primitive:cart/addLine'),
@@ -510,7 +602,9 @@ describe('mocks only at the boundaries', () => {
     const mocks = (violations: readonly string[]) =>
       violations.filter((violation) => !violation.includes('has no proof'));
     expect(mocks(report.violations)).toEqual([
-      expect.stringContaining("'cartView' is mocked, but it is the app's own code"),
+      expect.stringContaining(
+        "'cartView' is mocked, but it is the app's own code",
+      ),
     ]);
     const waived = behaviorObligationsReport(services, {
       sourceRoots,
@@ -529,7 +623,9 @@ describe('mocks only at the boundaries', () => {
         },
       ],
     });
-    expect(mocks(waived.violations)).toEqual([expect.stringContaining('is stale')]);
+    expect(mocks(waived.violations)).toEqual([
+      expect.stringContaining('is stale'),
+    ]);
   });
 
   it('finds the spec files, skipping dependencies and recorded sessions', () => {
@@ -551,7 +647,10 @@ describe('a query called through its method', () => {
     try {
       writeFileSync(
         join(dir, 'tsconfig.json'),
-        JSON.stringify({ compilerOptions: { strict: true }, files: ['orders.ts'] }),
+        JSON.stringify({
+          compilerOptions: { strict: true },
+          files: ['orders.ts'],
+        }),
       );
       writeFileSync(
         join(dir, 'orders.ts'),
@@ -568,11 +667,19 @@ describe('a query called through its method', () => {
         });
         `,
       );
-      const graph = analyzeDependencyGraph({ rootDir: dir, tsConfigFilePath: 'tsconfig.json' });
-      const queries = graph.nodes.filter((entry) => entry.details?.['primitive'] === 'query');
+      const graph = analyzeDependencyGraph({
+        rootDir: dir,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+      const queries = graph.nodes.filter(
+        (entry) => entry.details?.['primitive'] === 'query',
+      );
       expect(
         Object.fromEntries(
-          queries.map((entry) => [entry.details?.['name'], entry.details?.['triggeredByMethod'] ?? false]),
+          queries.map((entry) => [
+            entry.details?.['name'],
+            entry.details?.['triggeredByMethod'] ?? false,
+          ]),
         ),
       ).toEqual({ list: false, place: true });
     } finally {

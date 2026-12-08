@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "cf9ff20708a264db",
+  "graphHash": "6304cddf6946c24d",
   "routes": [
     "",
     ":recipeId",
@@ -146,8 +146,10 @@ export const architectureCatalog = {
     "checkpointCount",
     "checkpoints",
     "choice",
+    "choose",
     "chosenOrigin",
     "clearAllCache",
+    "close",
     "closeRemovedSession",
     "commands",
     "comparison",
@@ -177,6 +179,7 @@ export const architectureCatalog = {
     "differenceNoticeDismissed",
     "differenceTitle",
     "differencesHidden",
+    "dismiss",
     "dismissedWarnings",
     "effective",
     "environmentWarningHidden",
@@ -194,6 +197,7 @@ export const architectureCatalog = {
     "findings",
     "firstDivergenceLabel",
     "firstDivergenceText",
+    "flash",
     "followRoute",
     "forceRecoveryHidden",
     "fullscreenDisabled",
@@ -255,6 +259,7 @@ export const architectureCatalog = {
     "problemHidden",
     "problemMessage",
     "pruneSessions",
+    "push",
     "reachable",
     "recipeCatalog",
     "recipeCount",
@@ -302,6 +307,7 @@ export const architectureCatalog = {
     "seekProgress",
     "seekRequestedEvent",
     "seekTarget",
+    "select",
     "selected",
     "selectedParticipantId",
     "sendContextInstruction",
@@ -319,12 +325,19 @@ export const architectureCatalog = {
     "setBusy",
     "setCaptureError",
     "setCaptureInProgress",
+    "setChat",
     "setCopied",
     "setError",
+    "setExpanded",
+    "setInstruction",
+    "setOpen",
+    "setOptions",
     "setPanelOffset",
+    "setPromptOptions",
     "setStatus",
     "setTimelineExpanded",
     "severalApps",
+    "show",
     "showAllEvents",
     "showPreparedThumbnails",
     "showThumbnailManifest",
@@ -336,9 +349,13 @@ export const architectureCatalog = {
     "sourceId",
     "sourceKnown",
     "sourceSession",
+    "start",
+    "startForRequest",
+    "startForSession",
     "startMode",
     "stateMessage",
     "status",
+    "stop",
     "storageBytes",
     "submitDisabled",
     "suite",
@@ -365,6 +382,7 @@ export const architectureCatalog = {
     "toastBarHidden",
     "toastMessage",
     "toasts",
+    "toggle",
     "toleranceHidden",
     "toleranceMessage",
     "uncovered",
@@ -432,7 +450,7 @@ export const architectureCatalog = {
     },
     {
       "method": "GET",
-      "url": "<unresolved:resume-thread.service.ts:83>"
+      "url": "<unresolved:resume-thread.service.ts:84>"
     },
     {
       "method": "POST",
@@ -464,7 +482,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:255>"
+      "url": "<unresolved:ai-send-context-chat.ts:259>"
     }
   ],
   "uniques": [],

@@ -145,6 +145,26 @@ export function buildBehaviorCatalog(
   const problems: BehaviorCatalogProblem[] = [];
   const add = (id: string, kind: BehaviorKind, filePath?: string) =>
     entries.push({ id, kind, ...(filePath ? { file: filePath } : {}) });
+  // A method an insertion yields (`yield* craftMethod('increment', …)`) is a
+  // member of its primitive, not a behaviour of its own: it is proved through
+  // the primitive that owns it, or the service method that calls it. Listed,
+  // it would be named after the service alone (`method:Counter.reset` for
+  // the `reset` of any of its states).
+  const primitiveIds = new Set(
+    graph.nodes
+      .filter((node) => node.kind === 'primitive')
+      .map((node) => node.id),
+  );
+  const insertionMethods = new Set(
+    graph.edges
+      .filter(
+        (edge) =>
+          edge.kind === 'contains' &&
+          primitiveIds.has(edge.from) &&
+          nodesById.get(edge.to)?.details?.['primitive'] === 'craftMethod',
+      )
+      .map((edge) => edge.to),
+  );
 
   for (const node of graph.nodes) {
     if (!owned(node.filePath)) continue;
@@ -156,7 +176,7 @@ export function buildBehaviorCatalog(
       if (GUARD_HOOKS.has(hook))
         add(`guard:${node.label}`, 'guard', file(node));
     }
-    if (node.kind === 'primitive') {
+    if (node.kind === 'primitive' && !insertionMethods.has(node.id)) {
       const primitive =
         PRIMITIVE_KINDS[String(node.details?.['primitive'])] ??
         (node.details?.['triggeredByMethod'] === true

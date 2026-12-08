@@ -812,10 +812,29 @@ export function runtimeEntityNameViolations(
     string,
     RuntimeEntityNameViolation['entities'][number][]
   >();
+  // What an insertion yields (`yield* craftMethod('increment', …)`) is a
+  // member of its primitive, named through it (`state:counter.increment`), as
+  // an object key is: two states may each have their `increment`.
+  const primitiveIds = new Set(
+    graph.nodes
+      .filter((node) => node.kind === 'primitive')
+      .map((node) => node.id),
+  );
+  const insertionMembers = new Set(
+    graph.edges
+      .filter(
+        (edge) =>
+          edge.kind === 'contains' &&
+          primitiveIds.has(edge.from) &&
+          primitiveIds.has(edge.to),
+      )
+      .map((edge) => edge.to),
+  );
   for (const node of graph.nodes) {
     if (node.kind !== 'service' && node.kind !== 'primitive') {
       continue;
     }
+    if (insertionMembers.has(node.id)) continue;
     const name =
       node.kind === 'service'
         ? node.label
