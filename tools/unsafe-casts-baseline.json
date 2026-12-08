@@ -1,4 +1,10 @@
 {
+  "@craft-ts/ai": {
+    "any": 7,
+    "asUnknownAs": 36,
+    "tsIgnore": 0,
+    "tsExpectError": 0
+  },
   "@craft-ts/attest": {
     "any": 0,
     "asUnknownAs": 1,
@@ -12,14 +18,14 @@
     "tsExpectError": 0
   },
   "@craft-ts/component": {
-    "any": 753,
-    "asUnknownAs": 106,
+    "any": 746,
+    "asUnknownAs": 75,
     "tsIgnore": 0,
     "tsExpectError": 0
   },
   "@craft-ts/core": {
-    "any": 1255,
-    "asUnknownAs": 268,
+    "any": 1257,
+    "asUnknownAs": 264,
     "tsIgnore": 0,
     "tsExpectError": 22
   },
@@ -96,8 +102,8 @@
     "tsExpectError": 0
   },
   "@craft-ts/stream": {
-    "any": 33,
-    "asUnknownAs": 6,
+    "any": 31,
+    "asUnknownAs": 7,
     "tsIgnore": 0,
     "tsExpectError": 0
   },
