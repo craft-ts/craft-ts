@@ -1,10 +1,10 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   DestroyRef,
   effect,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type CreateEffectOptions,
   type EffectCleanupRegisterFn,
   type EffectRef,
@@ -111,7 +111,7 @@ export function ɵcraftEffectRef(
  * depend on the injector, so a host that creates many effects in the same
  * injector asks once.
  */
-export function ɵeffectOwnerTags(injector: Injector): readonly string[] {
+export function ɵeffectOwnerTags(injector: CraftInjector): readonly string[] {
   return ɵhostOwnerTags(injector);
 }
 
@@ -125,7 +125,7 @@ export interface ɵCraftEffectOwner {
 
 /** The effect registry of `injector`, for {@link ɵCraftRenderEffect}. */
 export function ɵeffectRegistry(
-  injector: Injector,
+  injector: CraftInjector,
 ): AppSnapshotRegistry | null {
   return ɵinjectAppSnapshotRegistryIn(injector) ?? null;
 }
@@ -164,7 +164,7 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
   constructor(
     name: string,
     body: () => void,
-    injector: Injector,
+    injector: CraftInjector,
     owner: ɵCraftEffectOwner,
   ) {
     this.name = name;
@@ -215,8 +215,8 @@ function createCraftEffect(
     | CreateEffectOptions
     | undefined;
 
-  assertInInjectionContext(craftEffect);
-  const parentInjector = inject(Injector);
+  assertInCraftContext(craftEffect);
+  const parentInjector = inject(CraftInjector);
   const ownerInjector = options?.injector ?? parentInjector;
   const ownerDestroyRef = ownerInjector.get(DestroyRef);
   const source = `effect:${name}`;
@@ -237,7 +237,7 @@ function createCraftEffect(
   let effectBody: CraftEffectFn;
 
   if (generatorFactory) {
-    effectBody = runInInjectionContext(effectInjector, () => {
+    effectBody = runInCraftContext(effectInjector, () => {
       const iterator = (
         fnOrFactory as CraftEffectGenerator<unknown, unknown>
       ).call(host);

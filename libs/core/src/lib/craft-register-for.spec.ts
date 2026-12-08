@@ -1,7 +1,7 @@
 import {
   DestroyRef,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from './host/craft-compat';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -77,7 +77,7 @@ describe('craftRegisterFor runtime', () => {
 
   it('wraps each service yield with its service metadata', () => {
     const seen: string[] = [];
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideServiceYieldWrapper(
           'test service yield wrapper',
@@ -139,7 +139,7 @@ describe('craftRegisterFor runtime', () => {
     });
 
     const seen: string[] = [];
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftTargetWrapper(
           'Warning: dependency injection here is not type-safe and may fail at runtime',
@@ -213,7 +213,7 @@ describe('craftRegisterFor runtime', () => {
         total: () => Child()?.length ?? 0,
       }),
     );
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [provideRegisterForChild()],
     });
     const child = {};
@@ -225,7 +225,7 @@ describe('craftRegisterFor runtime', () => {
       false,
     );
 
-    const exposed = runInInjectionContext(
+    const exposed = runInCraftContext(
       injector,
       () =>
         runCraftGenerator({
@@ -244,7 +244,7 @@ describe('craftRegisterFor runtime', () => {
     expect(exposed).toEqual({ total: expect.any(Function) });
     expect((exposed as { total: () => number }).total()).toBe(1);
 
-    const direct = runInInjectionContext(
+    const direct = runInCraftContext(
       injector,
       () =>
         runCraftGenerator({
@@ -261,7 +261,7 @@ describe('craftRegisterFor runtime', () => {
     expect(direct()).toHaveLength(1);
     expect(direct.total()).toBe(1);
 
-    const derived = runInInjectionContext(
+    const derived = runInCraftContext(
       injector,
       () =>
         runCraftGenerator({
@@ -297,7 +297,7 @@ describe('craftRegisterFor runtime', () => {
 
     const first = craftRegisterFor('First', [target]);
     const second = craftRegisterFor('Second', [target]);
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         first.provideRegisterForFirst(),
         second.provideRegisterForSecond(),
@@ -331,7 +331,7 @@ describe('craft target registration without wrappers', () => {
   }
 
   it('returns the same no-op release and inscribes nothing in the DestroyRef', () => {
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
     const destroyRef = injector.get(DestroyRef);
     const onDestroy = vi.spyOn(destroyRef, 'onDestroy');
 

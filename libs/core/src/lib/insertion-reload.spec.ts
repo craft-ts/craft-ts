@@ -19,7 +19,7 @@ describe('insertion reload', () => {
   });
 
   it('query: is not part of the public type unless an insertion publishes it', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const users = craftUse(
         query('users', {
           params: () => 'x',
@@ -35,16 +35,12 @@ describe('insertion reload', () => {
   });
 
   it('query: an insertion can publish reload, which re-runs the loader', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => ({ id: 'x' }));
       const users = craftUse(
-        query(
-          'users',
-          { params: () => 'x', loader },
-          function* ({ reload }) {
-            yield* craftMethod('reload', () => reload());
-          },
-        ),
+        query('users', { params: () => 'x', loader }, function* ({ reload }) {
+          yield* craftMethod('reload', () => reload());
+        }),
       );
 
       await vi.runAllTimersAsync();
@@ -57,7 +53,7 @@ describe('insertion reload', () => {
   });
 
   it('query: reload keeps the value while it reloads', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query(
           'users',
@@ -83,7 +79,7 @@ describe('insertion reload', () => {
   });
 
   it('query: reload resolves to false when no request has been made yet', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => ({ id: 'x' }));
       const users = craftUse(
         query(
@@ -102,7 +98,7 @@ describe('insertion reload', () => {
   });
 
   it('query: reload re-runs a method-based query after its first call', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => ({ id: 'x' }));
       const users = craftUse(
         query(
@@ -125,7 +121,7 @@ describe('insertion reload', () => {
   });
 
   it('mutation: an insertion can publish reload', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => undefined);
       const save = craftUse(
         mutation(
@@ -148,7 +144,7 @@ describe('insertion reload', () => {
   });
 
   it('mutation: is not part of the public type unless an insertion publishes it', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const save = craftUse(
         mutation('save', {
           method: (_: undefined) => undefined,

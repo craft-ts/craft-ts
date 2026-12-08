@@ -38,7 +38,7 @@ import { craftSignal } from './host/craft-signal';
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
 
-const runInInjectionContext = <T>(fn: () => T): T =>
+const runInCraftContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
 
 type User = {
@@ -55,7 +55,7 @@ describe('query', () => {
     vi.resetAllMocks();
   });
   it('1- should accept signal param as source', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => '5',
@@ -76,7 +76,7 @@ describe('query', () => {
   });
 
   it('preserves the previous value while a new query is loading by default', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const currentId = signal('first');
       const queryRef = craftUse(
         query('queryRef', {
@@ -101,7 +101,7 @@ describe('query', () => {
   });
 
   it('can clear the previous query value while loading', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const currentId = signal('first');
       const queryRef = craftUse(
         query('queryRef', {
@@ -122,7 +122,7 @@ describe('query', () => {
   });
 
   it('should return undefined with value when status is error', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'error',
@@ -150,7 +150,7 @@ describe('query', () => {
   });
 
   it('settles a synchronous loader exception without Angular resource()', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'invalid',
@@ -172,7 +172,7 @@ describe('query', () => {
   });
 
   it('invalidates an Angular computed settledValue after a successful load', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'ready',
@@ -195,7 +195,7 @@ describe('query', () => {
   });
 
   it('reloads automatically when Craft signal params change', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const currentId = craftSignal('first');
       const loaded: string[] = [];
 
@@ -231,7 +231,7 @@ describe('query', () => {
     let readParamsSrc: (() => unknown) | undefined;
 
     // Construct inside an injection context (the normal case).
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'user-1',
@@ -258,12 +258,15 @@ describe('query', () => {
     const { UserApiService } = craftService(
       { name: 'UserApiService', providedIn: 'global' },
       function* () {
-        yield* craftExpose('get', (userId: string): Promise<User> =>
-          Promise.resolve({
-            id: userId,
-            name: 'John Doe',
-            email: 'john@doe.com',
-          }));
+        yield* craftExpose(
+          'get',
+          (userId: string): Promise<User> =>
+            Promise.resolve({
+              id: userId,
+              name: 'John Doe',
+              email: 'john@doe.com',
+            }),
+        );
       },
     );
     const { QueryTools } = craftService(
@@ -273,7 +276,7 @@ describe('query', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query(
           'queryRef',
@@ -343,15 +346,18 @@ describe('query', () => {
     const { UserApiRuntime } = craftService(
       { name: 'UserApiRuntime', providedIn: 'global' },
       function* () {
-        yield* craftExpose('get', async (userId: string): Promise<User> => ({
-          id: userId,
-          name: 'Jane Doe',
-          email: 'jane@doe.com',
-        }));
+        yield* craftExpose(
+          'get',
+          async (userId: string): Promise<User> => ({
+            id: userId,
+            name: 'Jane Doe',
+            email: 'jane@doe.com',
+          }),
+        );
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const autoQuery = craftUse(
         query(
           'autoQuery',
@@ -401,7 +407,7 @@ describe('query', () => {
   });
 
   it('does not load a method query with the previous params during call', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const loaded: string[] = [];
       const queryRef = craftUse(
         query('manualQuery', {
@@ -423,7 +429,7 @@ describe('query', () => {
 
 describe('query with identifier>', () => {
   it('adds identifier insertions only to selected resources in either pipe order', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const perIdentifier = insertByIdentifierQuery(function* ({
         id,
         params,
@@ -529,7 +535,7 @@ describe('query with identifier>', () => {
   });
 
   it('cancels only the selected identifier and restores its prior value', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const params = signal({ id: 'A' });
       const requests: Array<{
         id: string;
@@ -611,7 +617,7 @@ describe('query with identifier>', () => {
   });
 
   it('rejects identifier-only insertions on ungrouped queries', () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       query(
         'ungroupedIdentifierInsertion',
         // @ts-expect-error this insertion requires an identifier query
@@ -643,7 +649,7 @@ describe('query with identifier>', () => {
   });
 
   it('runs an identifier insertion delegated with yield* (directly, in craftPipe, in a typed pipe)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const perId = insertByIdentifierQuery(function* ({ id }) {
         yield* craftExpose('label', id);
       });
@@ -653,30 +659,36 @@ describe('query with identifier>', () => {
         loader: () => ({}),
       };
       const delegated = craftUse(
-        query('delegatedIdentifier', config, function* (
-          ctx: Parameters<typeof perId>[0],
-        ) {
-          yield* perId(ctx);
-        }),
+        query(
+          'delegatedIdentifier',
+          config,
+          function* (ctx: Parameters<typeof perId>[0]) {
+            yield* perId(ctx);
+          },
+        ),
       );
       const viaCraftPipe = craftUse(
-        query('craftPipeIdentifier', config, function* (
-          ctx: Parameters<typeof perId>[0],
-        ) {
-          yield* craftPipe(ctx, perId, function* () {
-            yield* craftExpose('globalMarker', true);
-          });
-        }),
+        query(
+          'craftPipeIdentifier',
+          config,
+          function* (ctx: Parameters<typeof perId>[0]) {
+            yield* craftPipe(ctx, perId, function* () {
+              yield* craftExpose('globalMarker', true);
+            });
+          },
+        ),
       );
       const typedPipe = insertQueryPipe(perId, function* () {
         yield* craftExpose('globalMarker', true);
       });
       const viaNestedTypedPipe = craftUse(
-        query('nestedTypedPipeIdentifier', config, function* (
-          ctx: Parameters<typeof perId>[0],
-        ) {
-          yield* typedPipe(ctx as never);
-        }),
+        query(
+          'nestedTypedPipeIdentifier',
+          config,
+          function* (ctx: Parameters<typeof perId>[0]) {
+            yield* typedPipe(ctx as never);
+          },
+        ),
       );
 
       expectTypeOf(delegated.selectOrCreate('b').label).toEqualTypeOf<string>();
@@ -684,7 +696,9 @@ describe('query with identifier>', () => {
       expect(delegated.select('a')?.label).toBe('a');
       expect('label' in delegated).toBe(false);
 
-      expectTypeOf(viaCraftPipe.selectOrCreate('b').label).toEqualTypeOf<string>();
+      expectTypeOf(
+        viaCraftPipe.selectOrCreate('b').label,
+      ).toEqualTypeOf<string>();
       expect(viaCraftPipe.selectOrCreate('b').label).toBe('b');
       expect(viaCraftPipe.globalMarker).toBe(true);
       expect('label' in viaCraftPipe).toBe(false);
@@ -695,7 +709,7 @@ describe('query with identifier>', () => {
   });
 
   it('deepens the resolved value for a regular query', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query(
           'deepValueQuery',
@@ -723,7 +737,7 @@ describe('query with identifier>', () => {
   });
 
   it('deepens the value returned by select for an identified query', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query(
           'deepIdentifiedValueQuery',
@@ -754,7 +768,7 @@ describe('query with identifier>', () => {
   });
 
   it('selectOrCreate returns an idle resource without changing select', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
           method: (id: string) => id,
@@ -773,7 +787,7 @@ describe('query with identifier>', () => {
   });
 
   it('Retrieve returned types of queryByIdFn', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryByIdFn = craftUse(
         query('queryByIdFn', {
           params: () => '5',
@@ -831,7 +845,7 @@ describe('craftService using query', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
 
       expect(store.user).toBeDefined();
@@ -864,7 +878,7 @@ describe('query Insertions output', () => {
         );
       },
     );
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
       expect(store.user.pagination).toEqual({ page: 1 });
       expect(store.user.pagination).toBeDefined();
@@ -915,7 +929,7 @@ describe('query Insertions output', () => {
         );
       },
     );
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
       expect(store.user.pagination).toEqual({ page: 1 });
       expect(store.user.pagination).toBeDefined();
@@ -961,7 +975,7 @@ describe('query Insertions output', () => {
         );
       },
     );
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
       expect(store.user.pagination).toEqual({ page: 1 });
       expect(store.user.pagination).toBeDefined();
@@ -993,7 +1007,7 @@ describe('query Insertions output', () => {
         );
       },
     );
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
       expectTypeOf(store.user.pagination).toEqualTypeOf<{
         page: number;
@@ -1040,7 +1054,7 @@ describe('query Insertions output', () => {
         );
       },
     );
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
       //insert 1
       expectTypeOf(store.user.pagination).toEqualTypeOf<{
@@ -1105,7 +1119,7 @@ describe('query Insertions output', () => {
         );
       },
     );
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const store = craftUse(QueryStore());
       expectTypeOf(store.user.ext1).toEqualTypeOf<number>();
       expectTypeOf(store.user.ext2).toEqualTypeOf<number>();
@@ -1134,7 +1148,7 @@ describe('query exceptions', () => {
   });
 
   it('typing: exposes exceptions in insertions context', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const shouldFail = signal(true);
 
       craftUse(
@@ -1233,7 +1247,7 @@ describe('query exceptions', () => {
   });
 
   it('typing: captures exception returned by params and loader ', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFail = signal(true);
       const queryRef = craftUse(
         query('queryRef', {
@@ -1285,7 +1299,7 @@ describe('query exceptions', () => {
     });
   });
   it('typing with identifier: captures exception returned by params and loader ', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFail = signal(true);
       const queryRef = craftUse(
         query('queryRef', {
@@ -1370,7 +1384,7 @@ describe('query exceptions', () => {
     });
   });
   it('typing with identifier: return a select exceptions for an identifier ', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFail = signal(true);
       const queryRef = craftUse(
         query('queryRef', {
@@ -1469,7 +1483,7 @@ describe('query exceptions', () => {
   });
 
   it('captures exception returned by params and prevents loader execution', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFail = signal(true);
       const loader = vi.fn(async ({ params }: { params: string }) => ({
         id: params,
@@ -1512,7 +1526,7 @@ describe('query exceptions', () => {
   });
 
   it('captures exception returned by loader without exposing a value', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'user-1',
@@ -1542,7 +1556,7 @@ describe('query exceptions', () => {
   });
 
   it('captures exception returned by method and does not trigger loader', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const loader = vi.fn(async ({ params }: { params: string }) => ({
         id: params,
       }));
@@ -1572,7 +1586,7 @@ describe('query exceptions', () => {
   });
 
   it.todo('captures and auto-clears computedInsertion exceptions', () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const shouldFail = signal(true);
       const queryRef = craftUse(
         query(
@@ -1610,7 +1624,7 @@ describe('query exceptions', () => {
   });
 
   it.todo('captures and auto-clears methodInsertion exceptions', () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const shouldFail = signal(true);
       const queryRef = craftUse(
         query(
@@ -1647,7 +1661,7 @@ describe('query exceptions', () => {
   });
 
   it('maps loader exceptions by identifier only when identifier is provided on the exception', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const current = signal<'A' | 'B'>('A');
       const queryRef = craftUse(
         query('queryRef', {
@@ -1683,7 +1697,7 @@ describe('query exceptions', () => {
   });
 
   it('keeps params exceptions global in parallel query', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const current = signal<'A' | 'B'>('A');
       const queryRef = craftUse(
         query('queryRef', {
@@ -1707,7 +1721,7 @@ describe('query exceptions', () => {
   });
 
   it('exposes typed exception accessors from params and insertions', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const current = signal<'A' | 'B'>('A');
       const queryRef = craftUse(
         query(
@@ -1768,7 +1782,7 @@ describe('query — providers', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query(
           'queryRef',
@@ -1803,7 +1817,7 @@ describe('query — providers', () => {
   it('exposes the root query resource context to runtime observers', async () => {
     let resourceContext: PrimitiveResourceRuntimeContext | undefined;
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
           providers: [
@@ -1828,7 +1842,7 @@ describe('query — providers', () => {
   it('exposes selected query resource instances to runtime observers', async () => {
     let resourceContext: PrimitiveResourceRuntimeContext | undefined;
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
           providers: [
@@ -1865,7 +1879,7 @@ describe('query — providers', () => {
   it('requires update rather than patch for an array query value', async () => {
     let resourceContext: PrimitiveResourceRuntimeContext | undefined;
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       craftUse(
         query('user', {
           providers: [
@@ -1898,8 +1912,8 @@ describe('query — providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    await runInInjectionContext(async () => {
-      runInInjectionContext(() =>
+    await runInCraftContext(async () => {
+      runInCraftContext(() =>
         craftUse(
           query('user', {
             providers: [
@@ -1928,7 +1942,7 @@ describe('query — providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       // Create withoutProvider first — its load should NOT call trackingWrapper
       craftUse(
         query('user', {
@@ -1940,7 +1954,7 @@ describe('query — providers', () => {
       expect(callLog).toEqual([]);
 
       // Now create withProvider — its load SHOULD call trackingWrapper
-      runInInjectionContext(() =>
+      runInCraftContext(() =>
         craftUse(
           query('user', {
             providers: [
@@ -1967,7 +1981,7 @@ describe('query — providers', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const withoutProviders = craftUse(
         query('withoutProviders', {
           params: () => 'user-1',
@@ -2008,7 +2022,7 @@ describe('query — loader programs (async pump)', () => {
   });
 
   it('resolves a generator loader suspended on an craftUntilSettled promise await', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'user-1',
@@ -2035,7 +2049,7 @@ describe('query — loader programs (async pump)', () => {
   });
 
   it('surfaces an uncaught program short-circuit as the loader exception', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'user-1',
@@ -2060,7 +2074,7 @@ describe('query — loader programs (async pump)', () => {
   });
 
   it('recovers through .pipe(catchTag(...)) inside a generator loader', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'user-1',
@@ -2090,7 +2104,7 @@ describe('query — loader programs (async pump)', () => {
       return { id: userId, name: 'Jane Doe', email: 'jane@doe.com' };
     });
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query('queryRef', {
           params: () => 'user-1',

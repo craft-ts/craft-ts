@@ -1,8 +1,8 @@
 import {
   computed,
-  EnvironmentInjector,
+  CraftInjector,
   inject,
-  runInInjectionContext,
+  runInCraftContext,
   signal,
   type Signal,
   type Type,
@@ -119,7 +119,7 @@ export const ɵinjectCraftRouteLoadErrorConfig =
 
 interface ActiveRouteLoadError {
   readonly exception: CraftRouteLoadError;
-  readonly injector: EnvironmentInjector;
+  readonly injector: CraftInjector;
 }
 
 const craftActiveRouteLoadErrorService = ɵcraftValueService(
@@ -208,9 +208,9 @@ export const ɵinjectCraftRouteLoadRecovery = (): CraftRouteLoadRecovery =>
 
 export function setActiveCraftRouteLoadError(
   exception: CraftRouteLoadError,
-  injector: EnvironmentInjector,
+  injector: CraftInjector,
 ): void {
-  runInInjectionContext(injector, () =>
+  runInCraftContext(injector, () =>
     ɵinjectActiveCraftRouteLoadError().set({ exception, injector }),
   );
 }
@@ -301,7 +301,7 @@ export function loadRouteWithRetry<T>(
 ): Promise<T> {
   let dependencies:
     | {
-        injector: EnvironmentInjector;
+        injector: CraftInjector;
         router: { readonly url: string };
         retry: CraftRouteLoadRetry;
         dynamicImport: (url: string) => Promise<unknown>;
@@ -309,7 +309,7 @@ export function loadRouteWithRetry<T>(
     | undefined;
   try {
     dependencies = {
-      injector: inject(EnvironmentInjector),
+      injector: inject(CraftInjector),
       router: ɵinjectCraftRouterRuntime() ?? { url: '' },
       retry: ɵinjectCraftRouteLoadRetry(),
       dynamicImport: ɵinjectCraftDynamicImport(),
@@ -321,7 +321,7 @@ export function loadRouteWithRetry<T>(
 
   return (async () => {
     const captureContext = dependencies
-      ? runInInjectionContext(dependencies.injector, () => {
+      ? runInCraftContext(dependencies.injector, () => {
           const session = ɵinjectSendContextSession();
           return {
             session: session?.activeClip ? session : null,

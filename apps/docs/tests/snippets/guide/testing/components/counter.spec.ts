@@ -11,10 +11,10 @@ import {
   craftComputed,
   craftService,
   craftUse,
-  setupCraftServiceTestingByRegister,
   state,
   craftMethod,
 } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { craftComponent, button } from '@craft-ts/component';
 import type {
   ComponentTemplateOf,

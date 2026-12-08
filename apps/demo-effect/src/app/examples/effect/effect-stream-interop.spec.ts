@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  CraftTestBed,
   VirtualCraftTemporalRuntime,
   activateCraftTemporalRuntime,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { craftTemporalClock } from '@craft-ts/stream-effect';
 import { Layer } from 'effect';

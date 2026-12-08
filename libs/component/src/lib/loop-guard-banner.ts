@@ -77,10 +77,12 @@ export function showLoopGuardBanner(suspicion: LoopSuspicion): void {
  * The loop guard with its page alert, for development:
  *
  * ```ts
- * providers: [...(isDevMode() ? provideCraftLoopGuard({ tripBreaker: true }) : [])]
+ * providers: [...(isCraftDevMode() ? provideCraftLoopGuard({ tripBreaker: true }) : [])]
  * ```
  */
-export function provideCraftLoopGuard(options: LoopGuardOptions = {}): Provider[] {
+export function provideCraftLoopGuard(
+  options: LoopGuardOptions = {},
+): Provider[] {
   return provideLoopGuard({
     ...options,
     onSuspected: (suspicion) => {

@@ -4,21 +4,20 @@ import {
   markYieldableValue,
   provideCraftHost,
   state,
-  ɵcraftTestProviders,
   type CraftHost,
   craftMethod,
 } from '@craft-ts/core';
+import { ɵcraftTestProviders } from '@craft-ts/core/internal';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftComponent } from '../component';
 import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
 import {
-  createEnvironmentInjector,
-  EnvironmentInjector,
-  Injector,
+  createCraftChildInjector,
+  CraftInjector,
   signal,
   ɵEffectScheduler,
-  ɵINJECTOR_SCOPE,
+  ɵCRAFT_INJECTOR_SCOPE,
 } from '../host-runtime';
 import { button, dialog, div, li, p, span, ul } from '../hyperscript';
 import { ifNode } from '../if-node';
@@ -394,13 +393,13 @@ describe('test host', () => {
 
   it('finds a template locator by walking the host tree', () => {
     const host = createCraftTestHost();
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [
-        { provide: ɵINJECTOR_SCOPE, useValue: 'root' },
+        { provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' },
         ...ɵcraftTestProviders(),
         provideCraftHost(host),
       ],
-      Injector.NULL as EnvironmentInjector,
+      CraftInjector.NULL as CraftInjector,
       'TestHostLocator',
     );
     const toolbar = craftComponent('LocatorToolbar', {}, () =>

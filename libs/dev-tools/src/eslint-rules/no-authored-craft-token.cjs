@@ -1,6 +1,7 @@
+// The removed authored token API. `CraftToken` is not listed: it is now the
+// class core declares its own non-class dependency keys with.
 const FORBIDDEN = new Set([
   'craftToken',
-  'CraftToken',
   'asAngularToken',
   'ɵregisterCraftTokenHostToken',
 ]);

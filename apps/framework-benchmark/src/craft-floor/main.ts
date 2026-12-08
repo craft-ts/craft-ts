@@ -13,11 +13,11 @@ import {
   state,
   craftComputed,
   craftUse,
-  ɵinject,
-  ɵInjector,
-  ɵrunInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   craftMethod,
 } from '@craft-ts/core';
+import { ɵinject } from '@craft-ts/core/internal';
 import {
   initialModel,
   visibleRows,
@@ -71,11 +71,9 @@ const App = craftComponent(
   'FrameworkBenchApp',
   { providers: [provideBench()] },
   () => {
-    const injector = ɵinject(ɵInjector);
+    const injector = ɵinject(CraftInjector);
     installActionHandler((action) =>
-      ɵrunInInjectionContext(injector, () =>
-        craftUse(Bench.model.action(action)),
-      ),
+      runInCraftContext(injector, () => craftUse(Bench.model.action(action))),
     );
     return div(
       { id: 'rows', 'data-revision': Bench.revision },

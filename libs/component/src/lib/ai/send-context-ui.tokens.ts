@@ -1,4 +1,5 @@
-import { type Provider, ɵcraftValueService } from '@craft-ts/core';
+import { type Provider } from '@craft-ts/core';
+import { ɵcraftValueService } from '@craft-ts/core/internal';
 import type { CraftComponent } from '../types';
 import type {
   SendContextClip,
@@ -90,34 +91,50 @@ function asUiService<T>(
 
 const uiRendererService = ɵcraftValueService(
   { name: 'SendContextUiRenderer', providedIn: 'toProvide' },
-  (inputs: { $provided: SendContextUiRenderer | (() => SendContextUiRenderer) }) =>
+  (inputs: {
+    $provided: SendContextUiRenderer | (() => SendContextUiRenderer);
+  }) =>
     typeof inputs.$provided === 'function'
       ? inputs.$provided()
       : inputs.$provided,
 );
 const chatComponentService = ɵcraftValueService(
   { name: 'SendContextChatComponent', providedIn: 'toProvide' },
-  (inputs: { $provided: SendContextChatComponent | (() => SendContextChatComponent) }) =>
+  (inputs: {
+    $provided: SendContextChatComponent | (() => SendContextChatComponent);
+  }) =>
     typeof inputs.$provided === 'function'
       ? inputs.$provided()
       : inputs.$provided,
 );
 const launcherComponentService = ɵcraftValueService(
   { name: 'SendContextLauncherComponent', providedIn: 'toProvide' },
-  (inputs: { $provided: SendContextLauncherComponent | (() => SendContextLauncherComponent) }) =>
+  (inputs: {
+    $provided:
+      | SendContextLauncherComponent
+      | (() => SendContextLauncherComponent);
+  }) =>
     typeof inputs.$provided === 'function'
       ? inputs.$provided()
       : inputs.$provided,
 );
 const contextMenuComponentService = ɵcraftValueService(
   { name: 'SendContextContextMenuComponent', providedIn: 'toProvide' },
-  (inputs: { $provided: SendContextContextMenuComponent | (() => SendContextContextMenuComponent) }) =>
+  (inputs: {
+    $provided:
+      | SendContextContextMenuComponent
+      | (() => SendContextContextMenuComponent);
+  }) =>
     typeof inputs.$provided === 'function'
       ? inputs.$provided()
       : inputs.$provided,
 );
 const chatSectionService = ɵcraftValueService(
-  { name: 'SendContextChatSections', providedIn: 'toProvide', collection: true },
+  {
+    name: 'SendContextChatSections',
+    providedIn: 'toProvide',
+    collection: true,
+  },
   (inputs: { $provided?: SendContextChatSection }) =>
     inputs.$provided ? [inputs.$provided] : [],
 );
@@ -127,7 +144,11 @@ const chatActionService = ɵcraftValueService(
     inputs.$provided ? [inputs.$provided] : [],
 );
 const exportSectionService = ɵcraftValueService(
-  { name: 'SendContextExportSections', providedIn: 'toProvide', collection: true },
+  {
+    name: 'SendContextExportSections',
+    providedIn: 'toProvide',
+    collection: true,
+  },
   (inputs: { $provided?: SendContextExportSection }) =>
     inputs.$provided ? [inputs.$provided] : [],
 );
@@ -183,27 +204,62 @@ export const SendContextChatSections = chatSections.helper;
 export const SendContextChatActions = chatActions.helper;
 export const SendContextExportSections = exportSections.helper;
 
-export const ɵinjectSendContextUiRenderer = (): SendContextUiRenderer | null => {
-  try { return uiRenderer.metadata.inject(); } catch { return null; }
-};
-export const ɵinjectSendContextChatComponent = (): SendContextChatComponent | null => {
-  try { return chatComponent.metadata.inject(); } catch { return null; }
-};
-export const ɵinjectSendContextLauncherComponent = (): SendContextLauncherComponent | null => {
-  try { return launcherComponent.metadata.inject(); } catch { return null; }
-};
-export const ɵinjectSendContextContextMenuComponent = (): SendContextContextMenuComponent | null => {
-  try { return contextMenuComponent.metadata.inject(); } catch { return null; }
-};
-export const ɵinjectSendContextChatSections = (): readonly SendContextChatSection[] => {
-  try { return chatSections.metadata.inject(); } catch { return []; }
-};
-export const ɵinjectSendContextChatActions = (): readonly SendContextChatAction[] => {
-  try { return chatActions.metadata.inject(); } catch { return []; }
-};
-export const ɵinjectSendContextExportSections = (): readonly SendContextExportSection[] => {
-  try { return exportSections.metadata.inject(); } catch { return []; }
-};
+export const ɵinjectSendContextUiRenderer =
+  (): SendContextUiRenderer | null => {
+    try {
+      return uiRenderer.metadata.inject();
+    } catch {
+      return null;
+    }
+  };
+export const ɵinjectSendContextChatComponent =
+  (): SendContextChatComponent | null => {
+    try {
+      return chatComponent.metadata.inject();
+    } catch {
+      return null;
+    }
+  };
+export const ɵinjectSendContextLauncherComponent =
+  (): SendContextLauncherComponent | null => {
+    try {
+      return launcherComponent.metadata.inject();
+    } catch {
+      return null;
+    }
+  };
+export const ɵinjectSendContextContextMenuComponent =
+  (): SendContextContextMenuComponent | null => {
+    try {
+      return contextMenuComponent.metadata.inject();
+    } catch {
+      return null;
+    }
+  };
+export const ɵinjectSendContextChatSections =
+  (): readonly SendContextChatSection[] => {
+    try {
+      return chatSections.metadata.inject();
+    } catch {
+      return [];
+    }
+  };
+export const ɵinjectSendContextChatActions =
+  (): readonly SendContextChatAction[] => {
+    try {
+      return chatActions.metadata.inject();
+    } catch {
+      return [];
+    }
+  };
+export const ɵinjectSendContextExportSections =
+  (): readonly SendContextExportSection[] => {
+    try {
+      return exportSections.metadata.inject();
+    } catch {
+      return [];
+    }
+  };
 
 export function provideSendContextUiRenderer<
   Renderer extends SendContextUiRenderer,
@@ -232,25 +288,29 @@ export function provideSendContextContextMenuComponent<
 export function provideSendContextChatSection(
   section: SendContextChatSection,
 ): Provider {
-  return (chatSections.provide as unknown as (
-    value: SendContextChatSection,
-  ) => unknown)(section) as Provider;
+  return (
+    chatSections.provide as unknown as (
+      value: SendContextChatSection,
+    ) => unknown
+  )(section) as Provider;
 }
 
 export function provideSendContextChatAction(
   action: SendContextChatAction,
 ): Provider {
-  return (chatActions.provide as unknown as (
-    value: SendContextChatAction,
-  ) => unknown)(action) as Provider;
+  return (
+    chatActions.provide as unknown as (value: SendContextChatAction) => unknown
+  )(action) as Provider;
 }
 
 export function provideSendContextExportSection(
   section: SendContextExportSection,
 ): Provider {
-  return (exportSections.provide as unknown as (
-    value: SendContextExportSection,
-  ) => unknown)(section) as Provider;
+  return (
+    exportSections.provide as unknown as (
+      value: SendContextExportSection,
+    ) => unknown
+  )(section) as Provider;
 }
 
 export function provideSendContextChatSectionsDefault(): Provider {

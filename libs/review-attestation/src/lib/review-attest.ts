@@ -35,8 +35,6 @@ export type ReviewAttestConfigInput = {
     readonly app?: VisualAppConfigInput | VisualAppConfig;
     readonly matrices?: readonly ReviewAttestMatrixInput[];
   };
-  /** @deprecated Accepted for compatibility; template generation is disabled. */
-  readonly template?: boolean;
   /**
    * Deliberate bypasses — `eslint-disable` directives and architecture waivers
    * — listed for a decision. On by default: a bypass is allowed, never silent.
@@ -56,8 +54,6 @@ export type ReviewAttestConfigInput = {
 
 export type ReviewAttestConfig = {
   readonly visual?: ReviewAttestVisualConfig;
-  /** @deprecated Always normalized to false; template generation is disabled. */
-  readonly template: false;
   /**
    * Deliberate bypasses — `eslint-disable` directives and architecture waivers
    * — listed for a decision. On by default: a bypass is allowed, never silent.
@@ -102,13 +98,17 @@ const validateTemplateReview = (value: unknown): TemplateReviewConfig => {
     : invalid('templateReview must be an object.');
   const validPolicy = (policy: unknown): policy is TemplateReviewPolicy =>
     policy === 'human-required' || policy === 'agent-allowed';
-  if (config['defaultPolicy'] !== undefined && !validPolicy(config['defaultPolicy']))
+  if (
+    config['defaultPolicy'] !== undefined &&
+    !validPolicy(config['defaultPolicy'])
+  )
     invalid('templateReview.defaultPolicy is invalid.');
   if (
     config['contextFiles'] !== undefined &&
     (!Array.isArray(config['contextFiles']) ||
       !config['contextFiles'].every((path) => typeof path === 'string'))
-  ) invalid('templateReview.contextFiles must be an array of paths.');
+  )
+    invalid('templateReview.contextFiles must be an array of paths.');
   if (config['rules'] !== undefined) {
     const rules = Array.isArray(config['rules'])
       ? config['rules']
@@ -130,7 +130,8 @@ const validateTemplateReview = (value: unknown): TemplateReviewConfig => {
       !Array.isArray(agent['command']) ||
       agent['command'].length === 0 ||
       !agent['command'].every((part) => typeof part === 'string')
-    ) invalid('templateReview.agent needs a name and a non-empty command.');
+    )
+      invalid('templateReview.agent needs a name and a non-empty command.');
   }
   return config as TemplateReviewConfig;
 };
@@ -187,11 +188,10 @@ export function defineReviewAttestConfig<
   const Input extends ReviewAttestConfigInput,
 >(input: Input): ReviewAttestConfig {
   if (!isRecord(input)) invalid('the root value must be an object.');
-  if (input.template !== undefined && typeof input.template !== 'boolean')
-    invalid('template must be a boolean.');
-  const templateReview = input.templateReview === undefined
-    ? undefined
-    : validateTemplateReview(input.templateReview);
+  const templateReview =
+    input.templateReview === undefined
+      ? undefined
+      : validateTemplateReview(input.templateReview);
   const folderLayout = input.folderLayout;
   if (
     folderLayout !== undefined &&
@@ -229,7 +229,6 @@ export function defineReviewAttestConfig<
         ...(app ? { app } : {}),
         matrices,
       },
-      template: false,
       ...bypassesOption,
       ...(templateReview ? { templateReview } : {}),
       ...(normalizedFolderLayout
@@ -237,11 +236,7 @@ export function defineReviewAttestConfig<
         : {}),
     };
   }
-  if (input.template !== undefined && typeof input.template !== 'boolean') {
-    invalid('template must be a boolean.');
-  }
   return {
-    template: false,
     ...bypassesOption,
     ...(templateReview ? { templateReview } : {}),
     ...(normalizedFolderLayout ? { folderLayout: normalizedFolderLayout } : {}),

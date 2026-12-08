@@ -20,17 +20,31 @@ describe('visual application happy paths', () => {
           route: '',
           url: '/',
           component: 'component:src/app/home-page.ts:HomePage',
-          mocks,
+          scenarios: [
+            {
+              id: 'happy-path',
+              label: 'Happy path',
+              category: 'happy-path',
+              mocks,
+              steps: [
+                {
+                  action: 'capture',
+                  id: 'page',
+                  expect: [{ kind: 'url', url: '/' }],
+                },
+              ],
+            },
+          ],
         },
       ],
     });
 
     expect(config.viewports).toEqual(DEFAULT_VISUAL_APP_VIEWPORTS);
     expect(visualAppHappyPaths(config).map((scenario) => scenario.id)).toEqual([
-      'home--happy-path--mobile',
-      'home--happy-path--tablet',
-      'home--happy-path--desktop',
-      'home--happy-path--wide',
+      'app--home--happy%2Dpath--page--mobile',
+      'app--home--happy%2Dpath--page--tablet',
+      'app--home--happy%2Dpath--page--desktop',
+      'app--home--happy%2Dpath--page--wide',
     ]);
   });
 

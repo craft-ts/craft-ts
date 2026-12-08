@@ -1,4 +1,4 @@
-import { assertInInjectionContext, DestroyRef, inject } from './host/craft-compat';
+import { assertInCraftContext, DestroyRef, inject } from './host/craft-compat';
 import { source$ } from './source$';
 import {
   createNamedPrimitiveGen,
@@ -58,7 +58,7 @@ export type FromEventToSource$<
  * **Injection Context:**
  * - Must be called within a Craft injection context
  * - Typically called in component constructor or class fields
- * - Uses `assertInInjectionContext()` for safety
+ * - Uses `assertInCraftContext()` for safety
  *
  * @template T - The type of the event object
  * @template ComputedValue - The type after optional transformation
@@ -95,33 +95,25 @@ export type FromEventToSource$<
  * @example
  * Window scroll event with transformation
  * ```ts
- * @Component({
- *   selector: 'app-infinite-scroll',
- *   template: '...',
- * })
- * export class InfiniteScrollComponent {
- *   scroll$ = fromEventToSource$(window, 'scroll', {
- *     computedValue: () => ({
- *       scrollY: window.scrollY,
- *       scrollHeight: document.documentElement.scrollHeight,
- *       clientHeight: window.innerHeight,
- *     }),
- *     event: { passive: true },
- *   });
+ * const scroll$ = fromEventToSource$(window, 'scroll', {
+ *   computedValue: () => ({
+ *     scrollY: window.scrollY,
+ *     scrollHeight: document.documentElement.scrollHeight,
+ *     clientHeight: window.innerHeight,
+ *   }),
+ *   event: { passive: true },
+ * });
  *
- *   // Access scroll position via signal
- *   scrollPosition = this.scroll$.value;
+ * // Scroll position as a signal
+ * const scrollPosition = scroll$.value;
  *
- *   // Subscribe to scroll events
- *   subscribeToScroll() {
- *     this.scroll$.subscribe((data) => {
- *       const nearBottom = data.scrollY + data.clientHeight >= data.scrollHeight - 100;
- *       if (nearBottom) {
- *         // Load more data
- *       }
- *     });
+ * // React to scroll events
+ * scroll$.subscribe((data) => {
+ *   const nearBottom = data.scrollY + data.clientHeight >= data.scrollHeight - 100;
+ *   if (nearBottom) {
+ *     // Load more data
  *   }
- * }
+ * });
  * ```
  *
  * @example
@@ -154,45 +146,31 @@ export type FromEventToSource$<
  * @example
  * Window resize event
  * ```ts
- * @Component({
- *   selector: 'app-responsive',
- *   template: '...',
- * })
- * export class ResponsiveComponent {
- *   resize$ = fromEventToSource$(window, 'resize', {
- *     computedValue: () => ({
- *       width: window.innerWidth,
- *       height: window.innerHeight,
- *     }),
- *   });
+ * const resize$ = fromEventToSource$(window, 'resize', {
+ *   computedValue: () => ({
+ *     width: window.innerWidth,
+ *     height: window.innerHeight,
+ *   }),
+ * });
  *
- *   dimensions = this.resize$.value;
- * }
+ * const dimensions = resize$.value;
  * ```
  *
  * @example
  * Manual disposal for dynamic elements
  * ```ts
- * @Component({
- *   selector: 'app-dynamic',
- *   template: '...',
- * })
- * export class DynamicComponent {
- *   private click$?: FromEventToSource$<MouseEvent>;
+ * let click$: FromEventToSource$<MouseEvent> | undefined;
  *
- *   attachListener(element: HTMLElement) {
- *     // Remove previous listener if exists
- *     this.click$?.dispose();
+ * function attachListener(element: HTMLElement) {
+ *   // Remove the previous listener, if any, then attach to the new element.
+ *   click$?.dispose();
+ *   click$ = fromEventToSource$<MouseEvent>(element, 'click');
+ * }
  *
- *     // Attach to new element
- *     this.click$ = fromEventToSource$<MouseEvent>(element, 'click');
- *   }
- *
- *   detachListener() {
- *     // Manually remove listener before component destruction
- *     this.click$?.dispose();
- *     this.click$ = undefined;
- *   }
+ * function detachListener() {
+ *   // Remove the listener before its owner is destroyed.
+ *   click$?.dispose();
+ *   click$ = undefined;
  * }
  * ```
  *
@@ -226,7 +204,7 @@ export function fromEventToSource$(
     computedValue?: (event: Event) => unknown;
   },
 ): FromEventToSource$<unknown> {
-  assertInInjectionContext(fromEventToSource$);
+  assertInCraftContext(fromEventToSource$);
 
   const eventSource$ = source$<unknown>(eventName);
 

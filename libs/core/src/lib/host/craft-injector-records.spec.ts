@@ -1,49 +1,44 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ApplicationInitStatus,
-  createEnvironmentInjector,
+  AppStartStatus,
+  createCraftChildInjector,
   DestroyRef,
-  EnvironmentInjector,
+  CraftInjector,
   inject,
-  InjectionToken,
-  Injector,
+  CraftToken,
 } from './craft-compat';
 import { createCraftInjector, type CraftProvider } from './craft-injector';
 
 // Contracts of the provider records and declarations an injector keeps for
 // itself: shared declarations never share values, caches or lifetimes.
 describe('CraftInjector records', () => {
-  it('gives every environment injector its own Injector, EnvironmentInjector, DestroyRef and ApplicationInitStatus', () => {
+  it('gives every environment injector its own CraftInjector, CraftInjector, DestroyRef and AppStartStatus', () => {
     const root = createCraftInjector([]);
-    const first = createEnvironmentInjector([], root);
-    const second = createEnvironmentInjector([], root);
+    const first = createCraftChildInjector([], root);
+    const second = createCraftChildInjector([], root);
 
-    expect(first.get(Injector)).toBe(first);
-    expect(first.get(EnvironmentInjector)).toBe(first);
-    expect(second.get(Injector)).toBe(second);
-    expect(second.get(EnvironmentInjector)).toBe(second);
+    expect(first.get(CraftInjector)).toBe(first);
+    expect(first.get(CraftInjector)).toBe(first);
+    expect(second.get(CraftInjector)).toBe(second);
+    expect(second.get(CraftInjector)).toBe(second);
     expect(first.get(DestroyRef)).not.toBe(second.get(DestroyRef));
-    expect(first.get(ApplicationInitStatus)).not.toBe(
-      second.get(ApplicationInitStatus),
-    );
-    expect(first.get(ApplicationInitStatus)).toBe(
-      first.get(ApplicationInitStatus),
-    );
+    expect(first.get(AppStartStatus)).not.toBe(second.get(AppStartStatus));
+    expect(first.get(AppStartStatus)).toBe(first.get(AppStartStatus));
     first.destroy();
     expect(second.destroyed).toBe(false);
-    expect(second.get(Injector)).toBe(second);
+    expect(second.get(CraftInjector)).toBe(second);
   });
 
   it('runs a nested environment injector in its own context', () => {
     const root = createCraftInjector([]);
-    const parent = createEnvironmentInjector([], root);
-    const child = createEnvironmentInjector([], parent);
-    expect(child.run(() => inject(Injector))).toBe(child);
-    expect(parent.run(() => inject(Injector))).toBe(parent);
+    const parent = createCraftChildInjector([], root);
+    const child = createCraftChildInjector([], parent);
+    expect(child.run(() => inject(CraftInjector))).toBe(child);
+    expect(parent.run(() => inject(CraftInjector))).toBe(parent);
   });
 
   it('keeps value providers live, null and undefined included, per injector', () => {
-    const token = new InjectionToken<unknown>('value');
+    const token = new CraftToken<unknown>('value');
     const provider: { token: object; useValue: unknown } = {
       token,
       useValue: null,
@@ -63,8 +58,8 @@ describe('CraftInjector records', () => {
   });
 
   it('composes multi and collection providers in order, mixing values and factories', () => {
-    const multi = new InjectionToken<unknown[]>('multi');
-    const collection = new InjectionToken<unknown[]>('collection');
+    const multi = new CraftToken<unknown[]>('multi');
+    const collection = new CraftToken<unknown[]>('collection');
     const factory = vi.fn(() => 'built');
     const providers: CraftProvider[] = [
       { token: multi, useValue: 'a', multi: true },
@@ -91,7 +86,7 @@ describe('CraftInjector records', () => {
   });
 
   it('keeps factory results per injector when the same declarations are reused', () => {
-    const token = new InjectionToken<object>('instance');
+    const token = new CraftToken<object>('instance');
     const declarations: CraftProvider[] = [{ token, useFactory: () => ({}) }];
     const first = createCraftInjector(declarations);
     const second = createCraftInjector(declarations);
@@ -101,18 +96,18 @@ describe('CraftInjector records', () => {
 
   it('builds defaults and children on demand and still cleans them up', () => {
     let built = 0;
-    const token = new InjectionToken<object>('default', {
+    const token = new CraftToken<object>('default', {
       factory: () => ({ built: ++built }),
     });
     const parent = createCraftInjector([]);
     expect(parent.get(token)).toBe(parent.get(token));
     expect(built).toBe(1);
 
-    const owner = createEnvironmentInjector([], createCraftInjector([]));
+    const owner = createCraftChildInjector([], createCraftInjector([]));
     const destroyed: string[] = [];
-    const child = createEnvironmentInjector([], owner);
+    const child = createCraftChildInjector([], owner);
     child.get(DestroyRef).onDestroy(() => destroyed.push('child'));
-    const removed = createEnvironmentInjector([], owner);
+    const removed = createCraftChildInjector([], owner);
     removed.get(DestroyRef).onDestroy(() => destroyed.push('removed'));
     removed.destroy();
     owner.get(DestroyRef).onDestroy(() => destroyed.push('owner'));

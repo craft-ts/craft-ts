@@ -8,10 +8,10 @@ all pass while the loop runs underneath.
 
 Three tools make that visible, from development to CI:
 
-| Tool                                                       | Catches it…                    |
-| ---------------------------------------------------------- | ------------------------------ |
-| [the loop guard](#the-loop-guard-in-development)           | while you use the app          |
-| [`expectRouteToSettle`](#testing-that-a-page-settles)      | in a unit or end-to-end test   |
+| Tool                                                              | Catches it…                           |
+| ----------------------------------------------------------------- | ------------------------------------- |
+| [the loop guard](#the-loop-guard-in-development)                  | while you use the app                 |
+| [`expectRouteToSettle`](#testing-that-a-page-settles)             | in a unit or end-to-end test          |
 | [the rules](#rules-that-require-the-tests) (architecture, ESLint) | when the test or the sleep is missing |
 
 ## The loop guard, in development
@@ -24,10 +24,11 @@ and on `window.__CRAFT_LOOP_GUARD__`.
 
 ```typescript
 import { provideCraftLoopGuard } from '@craft-ts/component';
+import { craftAppConfig, isCraftDevMode } from '@craft-ts/core';
 
 export const appConfig = craftAppConfig({
   providers: [
-    ...(isDevMode()
+    ...(isCraftDevMode()
       ? provideCraftLoopGuard({
           tripBreaker: true,
           exempt: { 'GET /api/ticker': { httpRequests: 60 } },
@@ -43,11 +44,11 @@ boolean check per primitive.
 
 ### What it detects
 
-| Kind              | A suspicion when, within the window…                                     | Default |
-| ----------------- | ------------------------------------------------------------------------ | ------- |
-| `instantiation`   | the same primitive is created again (render waves, not rows of a list)   | 20      |
-| `loader-restart`  | one `query` / `mutation` / `asyncProcess` loader starts again            | 20      |
-| `http-burst`      | one method + URL is requested (the query string is ignored)              | 20      |
+| Kind              | A suspicion when, within the window…                                      | Default |
+| ----------------- | ------------------------------------------------------------------------- | ------- |
+| `instantiation`   | the same primitive is created again (render waves, not rows of a list)    | 20      |
+| `loader-restart`  | one `query` / `mutation` / `asyncProcess` loader starts again             | 20      |
+| `http-burst`      | one method + URL is requested (the query string is ignored)               | 20      |
 | `leaked-instance` | instances of one primitive are alive together, each created in the window | 10      |
 
 The window is 10 seconds. A poll every 5 seconds makes 2 requests in it, so a

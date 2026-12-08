@@ -2152,7 +2152,7 @@ function typecheckIndicatorTs(context: TemplateContext): string {
     i18nEnabled ? `i18n.t('ui.typecheck.${key}')` : `'${literal}'`;
   return `/// <reference types="vite/client" />
 import { typecheckIndicator } from './dev-typecheck-indicator.style';
-${i18nImport}import { ɵinjectCraftTemporalRuntime } from '@craft-ts/core';
+${i18nImport}import { ɵinjectCraftTemporalRuntime } from '@craft-ts/core/internal';
 
 /* eslint-disable craft-ts/prefer-browser-boundaries, craft-ts/prefer-craft-http-transport, craft-ts/no-async-await -- Dev-server bootstrap adapter, intentionally outside the Craft component tree. */
 export function startCraftTypecheckIndicator(): void {
@@ -2409,10 +2409,10 @@ function plainAppConfig(context: TemplateContext): string {
   return `import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   craftAppConfig,
-  provideCraftDevTools,
   provideCraftRouter,
 ${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}
 } from '@craft-ts/core';
+import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { App } from './app';
 import { appRoutes } from './app.routes';
 
@@ -3545,11 +3545,11 @@ function effectAppConfig(context: TemplateContext): string {
   return `import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   craftAppConfig,
-  provideAppInitializer,
-  provideCraftDevTools,
+  provideAppStart,
   provideCraftRouter,
 ${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}
 } from '@craft-ts/core';
+import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import {
   installCraftEffectBridge,
   provideLayer,
@@ -3570,7 +3570,7 @@ export const appConfig = craftAppConfig({
     provideCraftRouter(appRoutes.toRoutes()),
 ${context.config.backendRuntime !== 'none' ? '    provideDefaultServerFunctionTransport(),\n' : ''}
     ...(effectProviders ? [effectProviders] : []),
-    provideAppInitializer(() => installCraftEffectBridge()),
+    provideAppStart(() => installCraftEffectBridge()),
   ],
 });
 
@@ -3598,7 +3598,8 @@ function unitTestTs(context: TemplateContext): string {
     : '';
   return `// @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 ${effect ? `import { installCraftEffectBridge${localEffectRepository ? ', provideLayer' : ''} } from '@craft-ts/effect';\n` : ''}${localEffectRepository ? "import { WelcomeRepositoryLive } from './domain';\n" : ''}
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 ${serverMock}import { HomePage } from './home-page';
@@ -3621,7 +3622,7 @@ describe('HomePage', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const injector = ${localEffectRepository ? 'CraftTestBed.rootInjector.createChild([provideLayer(WelcomeRepositoryLive)])' : 'CraftTestBed.rootInjector'};
-    const mounted = mountCraftComponent(HomePage, host, injector as unknown as Injector);
+    const mounted = mountCraftComponent(HomePage, host, injector as unknown as CraftInjector);
     CraftTestBed.tick();
     await vi.waitFor(() => expect(host.textContent).toContain('${expectedTitle}'));
     mounted.destroy();
@@ -3968,7 +3969,21 @@ function reviewAttestConfigTs(context: TemplateContext): string {
       route: ${JSON.stringify(route)},
       url: ${JSON.stringify(url)},
       component: ${JSON.stringify(component)},
-      mocks: defineHappyPathHttpMocks('e2e/attestation.spec.ts', {}),
+      scenarios: [
+        {
+          id: 'happy-path',
+          label: 'Happy path',
+          category: 'happy-path',
+          mocks: defineHappyPathHttpMocks('e2e/attestation.spec.ts', {}),
+          steps: [
+            {
+              action: 'capture',
+              id: 'page',
+              expect: [{ kind: 'url', url: ${JSON.stringify(url)} }],
+            },
+          ],
+        },
+      ],
     }`,
     )
     .join(',\n');

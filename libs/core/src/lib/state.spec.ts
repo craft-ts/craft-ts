@@ -1,9 +1,4 @@
-import {
-  computed,
-  linkedSignal,
-  Signal,
-  signal,
-} from './host/craft-compat';
+import { computed, linkedSignal, Signal, signal } from './host/craft-compat';
 import { state, StateOutput } from './state';
 import { signalSource } from './signal-source';
 import { afterRecomputation } from './after-recomputation';
@@ -26,9 +21,7 @@ import { craftUse } from './craft-use';
 import { createYieldableReactiveValue } from './reactive-read';
 import type { YieldableInvocation } from './yieldable';
 import { craftSignal } from './host/craft-signal';
-import {
-  setupCraftServiceTest,
-} from './setup-craft-service-test';
+import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { craftComputed } from './craft-computed';
@@ -40,7 +33,7 @@ const { StateSpecHost } = craftService(
   },
 );
 
-const runInInjectionContext = <T>(
+const runInCraftContext = <T>(
   fn: () => T,
   extraProviders: CraftServiceProvider[] = [],
 ): T => {
@@ -50,7 +43,6 @@ const runInInjectionContext = <T>(
       : setupCraftServiceTest(StateSpecHost, {}, { providers: extraProviders });
   return injector.run(fn);
 };
-
 
 describe('state', () => {
   beforeEach(() => {
@@ -74,12 +66,14 @@ describe('state', () => {
       },
     };
     const counter = injector.run(() =>
-      craftUse(state('streamCount', 0, function* ({ set }) {
-        yield* on$(stream, function* (value) {
-          yield* StateSpecHost();
-          yield* set(value);
-        });
-      })),
+      craftUse(
+        state('streamCount', 0, function* ({ set }) {
+          yield* on$(stream, function* (value) {
+            yield* StateSpecHost();
+            yield* set(value);
+          });
+        }),
+      ),
     );
     next?.(7);
     expect(craftUse(counter())).toBe(7);
@@ -89,37 +83,34 @@ describe('state', () => {
 
   it('should expose the root state mutation context to method wrappers', async () => {
     let runtimeContext: StateMethodRuntimeContext | undefined;
-    runInInjectionContext(
-      () => {
-        const counter = craftUse(
-          state('counter', 0, function* ({ update }) {
-            yield* craftMethod('increment', () =>
-              update((current) => current + 1),
-            );
-          }),
-        );
+    runInCraftContext(() => {
+      const counter = craftUse(
+        state('counter', 0, function* ({ update }) {
+          yield* craftMethod('increment', () =>
+            update((current) => current + 1),
+          );
+        }),
+      );
 
-        counter.increment();
+      counter.increment();
 
-        expect(runtimeContext?.kind).toBe('state');
-        expect(runtimeContext?.get()).toBe(1);
-        expect(runtimeContext?.originalSource).toContain('current + 1');
-        runtimeContext?.update((current) => Number(current) + 9);
-        expect(craftUse(counter())).toBe(10);
-      },
-      [
-        provideFnWrapper(
-          'Warning: dependency injection here is not type-safe and may fail at runtime',
-          function* (factory, thisArg, args) {
-            runtimeContext = injectStateMethodRuntimeContext();
-            return yield* factory.apply(thisArg, args);
-          },
-        ),
-      ],
-    );
+      expect(runtimeContext?.kind).toBe('state');
+      expect(runtimeContext?.get()).toBe(1);
+      expect(runtimeContext?.originalSource).toContain('current + 1');
+      runtimeContext?.update((current) => Number(current) + 9);
+      expect(craftUse(counter())).toBe(10);
+    }, [
+      provideFnWrapper(
+        'Warning: dependency injection here is not type-safe and may fail at runtime',
+        function* (factory, thisArg, args) {
+          runtimeContext = injectStateMethodRuntimeContext();
+          return yield* factory.apply(thisArg, args);
+        },
+      ),
+    ]);
   });
   it('makes direct callbacks returning set yieldable', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const dialog = craftUse(
         state('dialogOpen', false, function* ({ set }) {
           yield* craftMethod('open', () => set(true));
@@ -144,7 +135,7 @@ describe('state', () => {
       }
     });
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       craftUse(
         state(
           'counter',
@@ -162,7 +153,7 @@ describe('state', () => {
     expect(observedSources[0]).toContain('current + 1');
   });
   it('should create a simple state', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(state('myState', 0));
 
       expect(myState).toBeDefined();
@@ -175,7 +166,7 @@ describe('state', () => {
     });
   });
   it('should create a signal state', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const origin = signal(5);
       const myState = craftUse(
         state(
@@ -191,7 +182,7 @@ describe('state', () => {
   });
 
   it('keeps an readonly computed state live', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const origin = signal(5);
       const readonlyState = computed(() => origin() * 2);
       const myState = craftUse(state('myState', readonlyState));
@@ -205,7 +196,7 @@ describe('state', () => {
   });
 
   it('writes through when initialized from a Craft writable signal', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const origin = craftSignal(5);
       const myState = craftUse(
         state('myState', origin, function* ({ set }) {
@@ -221,7 +212,7 @@ describe('state', () => {
   });
 
   it('should accept insertion, use to add methods and properties', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const origin = signal(5);
       const myState = craftUse(
         state(
@@ -284,7 +275,7 @@ describe('state', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(
         state(
           'myState',
@@ -343,7 +334,7 @@ describe('state', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(
         state(
           'myState',
@@ -374,7 +365,7 @@ describe('state', () => {
   });
 
   it('methods can be bind to a source, but not exposed', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const sourceSignal = signalSource<number>('sourceSignal');
       const myState = craftUse(
         state('myState', 0, function* ({ set }) {
@@ -408,7 +399,7 @@ describe('state', () => {
   });
 
   it('reacts to a Craft reader passed to afterRecomputation', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const source = signal<number | undefined>(undefined);
       const reader = createYieldableReactiveValue(source, 'source');
       const values: Array<number | undefined> = [];
@@ -441,7 +432,7 @@ describe('state', () => {
   });
 
   it('methods can be bind to a source$, but not exposed', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const sourceSignal = source$<number>('sourceSignal');
       const myState = craftUse(
         state('myState', 0, function* ({ set }) {
@@ -470,7 +461,7 @@ describe('state', () => {
   });
 
   it('should expose root source$ insertions as callable methods', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const myState = craftUse(
         state('myState', 0, function* (context) {
           yield* craftPipe(
@@ -495,7 +486,7 @@ describe('state', () => {
   });
 
   it('it should work with a linked signal as readonly', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const myRefSigal = signal([0]);
       const insertion = function* ({
         set,
@@ -534,7 +525,7 @@ describe('state — $self config with providers', () => {
   });
 
   it('should resolve $self plain value identically to the direct form', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(state('myState', { $self: 42 }));
 
       expectTypeOf(myState).toMatchTypeOf<StateOutput<number, {}>>();
@@ -543,7 +534,7 @@ describe('state — $self config with providers', () => {
   });
 
   it('should resolve $self signal value', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const src = signal(7);
       const myState = craftUse(state('myState', { $self: src }));
 
@@ -553,7 +544,7 @@ describe('state — $self config with providers', () => {
   });
 
   it('should resolve $self generator factory', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(
         state('myState', {
           $self: function* () {
@@ -568,7 +559,7 @@ describe('state — $self config with providers', () => {
   });
 
   it('should work with insertions alongside $self', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(
         state('myState', { $self: 0 }, function* ({ update }) {
           yield* craftMethod('increment', () => update((v) => v + 1));
@@ -590,7 +581,7 @@ describe('state — $self config with providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       craftUse(
         state('counter', {
           $self: function* () {
@@ -618,7 +609,7 @@ describe('state — $self config with providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const myState = craftUse(
         state(
           'myState',
@@ -654,7 +645,7 @@ describe('state — $self config with providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const withProvider = craftUse(
         state(
           'withProvider',
@@ -687,7 +678,7 @@ describe('state — $self config with providers', () => {
   });
 
   it('typing: $self unwraps to the correct state type', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const plain = craftUse(state('plain', { $self: 'hello' }));
       expectTypeOf(craftUse(plain())).toEqualTypeOf<string>();
 

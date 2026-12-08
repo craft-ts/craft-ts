@@ -6,17 +6,17 @@ import {
   craftAwait,
   craftSignal,
   craftUse,
-  CraftTestBed,
   CRAFT_PROMISE_REJECTED_CODE,
   mutation,
   query,
 } from '../index';
+import { CraftTestBed } from '../testing';
 
 afterEach(() => CraftTestBed.resetTestingModule());
 
 it('awaits an SDK in a query and continues with its typed result', async () => {
   const sdk = vi.fn(async (_signal: AbortSignal) => 42);
-  const ref = CraftTestBed.runInInjectionContext(() =>
+  const ref = CraftTestBed.runInCraftContext(() =>
     craftUse(
       query('sdk', {
         params: () => 'id',
@@ -34,7 +34,7 @@ it('awaits an SDK in a query and continues with its typed result', async () => {
 });
 
 it('supports mutation and asyncProcess loaders', async () => {
-  const [save, load] = CraftTestBed.runInInjectionContext(
+  const [save, load] = CraftTestBed.runInCraftContext(
     () =>
       [
         craftUse(
@@ -67,7 +67,7 @@ it('supports mutation and asyncProcess loaders', async () => {
 
 it('exposes a rejected SDK promise through the typed exception channel', async () => {
   const cause = new Error('SDK offline');
-  const ref = CraftTestBed.runInInjectionContext(() =>
+  const ref = CraftTestBed.runInCraftContext(() =>
     craftUse(
       query('sdkFailure', {
         params: () => true,
@@ -90,7 +90,7 @@ it('exposes a rejected SDK promise through the typed exception channel', async (
 
 it('allows catchTag to recover from synchronous SDK factory failures', async () => {
   const cause = new Error('SDK refused');
-  const ref = CraftTestBed.runInInjectionContext(() =>
+  const ref = CraftTestBed.runInCraftContext(() =>
     craftUse(
       query('sdkRecovery', {
         params: () => true,
@@ -114,7 +114,7 @@ it('cancels suspended producers when params change and when the owner is destroy
   const params = craftSignal('first');
   const signals: AbortSignal[] = [];
   const cancel = vi.fn();
-  CraftTestBed.runInInjectionContext(() =>
+  CraftTestBed.runInCraftContext(() =>
     craftUse(
       query('sdkCancel', {
         params,

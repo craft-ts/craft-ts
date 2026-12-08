@@ -40,6 +40,7 @@ import {
   provideCraftGuidedResume,
   provideCraftGuidedResumeChat,
 } from '@craft-ts/component';
+import { provideCraftDevTools } from '@craft-ts/core/devtools';
 
 providers: [
   ...(import.meta.env.DEV
@@ -77,20 +78,20 @@ the prompt `reprise-guidee` of the logs MCP says the same:
 
 ## Tools
 
-| Tool                                                                               | Server   | Role                                                                                                                            |
-| ---------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `resume.request`                                                                   | log-mcp  | read the exact request id copied from **Reprendre ici**, or the latest as a fallback                                            |
+| Tool                                                                               | Server   | Role                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resume.request`                                                                   | log-mcp  | read the exact request id copied from **Reprendre ici**, or the latest as a fallback                                                                                   |
 | `resume.say`, `resume.replies`                                                     | log-mcp  | write progress, instructions, hand-offs and completion to the thread shown in the dashboard and app tab; keep the goal interview and answers in the agent conversation |
-| `session.story`, `session.target`, `session.prerequisites`, `session.recordedCall` | log-mcp  | inspect the exact request's history, state, identity, entities, probes and calls                                                |
-| `resume.doctor`                                                                    | registry | check the log server and bridge, and select the app tab marked with this request id                                             |
-| `app.launch`, `app.diff`                                                           | registry | reload the tab on the recorded state; compare it with the point                                                                 |
-| `app.replay`                                                                       | registry | invoke a recorded gesture with arguments adapted to live data                                                                   |
-| `app.handoff`                                                                      | registry | « À vous » banner, highlighted field, wait for a condition on the live state                                                    |
-| `app.writes`                                                                       | registry | writes made since the resume started, allowed or held                                                                           |
-| `checkpoint.save`, `list`, `restore`, `validate`, `cleanup`                        | registry | freeze, find, reopen, check and clean up a resume point                                                                         |
-| `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step                                               |
-| `recipe.network`                                                                   | registry | activate a recipe's functional or mocked HTTP mode after restoring its linked checkpoint                                        |
-| `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                             | logs     | list and read recipes stored with the session archive, or export an exploratory Playwright scaffold                             |
+| `session.story`, `session.target`, `session.prerequisites`, `session.recordedCall` | log-mcp  | inspect the exact request's history, state, identity, entities, probes and calls                                                                                       |
+| `resume.doctor`                                                                    | registry | check the log server and bridge, and select the app tab marked with this request id                                                                                    |
+| `app.launch`, `app.diff`                                                           | registry | reload the tab on the recorded state; compare it with the point                                                                                                        |
+| `app.replay`                                                                       | registry | invoke a recorded gesture with arguments adapted to live data                                                                                                          |
+| `app.handoff`                                                                      | registry | « À vous » banner, highlighted field, wait for a condition on the live state                                                                                           |
+| `app.writes`                                                                       | registry | writes made since the resume started, allowed or held                                                                                                                  |
+| `checkpoint.save`, `list`, `restore`, `validate`, `cleanup`                        | registry | freeze, find, reopen, check and clean up a resume point                                                                                                                |
+| `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step                                                                                      |
+| `recipe.network`                                                                   | registry | activate a recipe's functional or mocked HTTP mode after restoring its linked checkpoint                                                                               |
+| `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                             | logs     | list and read recipes stored with the session archive, or export an exploratory Playwright scaffold                                                                    |
 
 ## Safety
 

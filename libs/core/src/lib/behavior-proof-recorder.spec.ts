@@ -60,7 +60,9 @@ const { Stock } = craftService(
       method: (sku: string) => sku,
       // A prepared HTTP request answers with a promise of the exception.
       loader: ({ params }) =>
-        Promise.resolve(craftException({ _tag: 'OutOfStock' }, { sku: params })),
+        Promise.resolve(
+          craftException({ _tag: 'OutOfStock' }, { sku: params }),
+        ),
     });
   },
 );
@@ -68,7 +70,9 @@ const { Stock } = craftService(
 describe('behaviour proof recording', () => {
   let unregister: () => void;
   beforeEach(() => {
-    unregister = ɵregisterCraftTestProviders([ɵprovideBehaviorProofRecording()]);
+    unregister = ɵregisterCraftTestProviders([
+      ɵprovideBehaviorProofRecording(),
+    ]);
   });
   afterEach(() => {
     ɵstopBehaviorProofRecording();
@@ -82,7 +86,7 @@ describe('behaviour proof recording', () => {
     vi.stubGlobal('fetch', fetchRequest);
     try {
       ɵstartBehaviorProofRecording();
-      const operation = CraftTestBed.runInInjectionContext(() =>
+      const operation = CraftTestBed.runInCraftContext(() =>
         craftUse(
           mutation('apply', {
             method: (value: number) => value,
@@ -132,12 +136,20 @@ describe('behaviour proof recording', () => {
       {
         key: 'invocation:service:basket / method:reserve',
         kind: 'invocation',
-        detail: { outcome: 'failed', exception: 'OutOfStock', behavior: 'basket.reserve' },
+        detail: {
+          outcome: 'failed',
+          exception: 'OutOfStock',
+          behavior: 'basket.reserve',
+        },
       },
       {
         key: 'invocation:service:basket / method:crash',
         kind: 'invocation',
-        detail: { outcome: 'failed', exception: 'RangeError', behavior: 'basket.crash' },
+        detail: {
+          outcome: 'failed',
+          exception: 'RangeError',
+          behavior: 'basket.crash',
+        },
       },
     ]);
   });
@@ -191,7 +203,11 @@ describe('behaviour proof recording', () => {
       {
         key: 'invocation:service:stock / query:level',
         kind: 'invocation',
-        detail: { outcome: 'failed', exception: 'OutOfStock', behavior: 'stock.level' },
+        detail: {
+          outcome: 'failed',
+          exception: 'OutOfStock',
+          behavior: 'stock.level',
+        },
       },
     ]);
   });
@@ -208,16 +224,29 @@ describe('behaviour proof recording', () => {
 
   it('records the routes the router activated, as a session trace keys them', () => {
     ɵstartBehaviorProofRecording();
-    const tracker = CraftTestBed.runInInjectionContext(() =>
+    const tracker = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftRouteActivationTracker(),
     );
     tracker.publish({ url: '/cart', routePath: 'cart', outcome: 'activated' });
     tracker.publish({ url: '/x', routePath: 'admin#2', outcome: 'failed' });
     // A lazy child at '' is told from its siblings by its collection.
-    tracker.publish({ url: '/coverage', routePath: '', routeCollection: 'coverage', outcome: 'activated' });
+    tracker.publish({
+      url: '/coverage',
+      routePath: '',
+      routeCollection: 'coverage',
+      outcome: 'activated',
+    });
     expect(ɵstopBehaviorProofRecording().steps).toEqual([
-      { key: 'route-activation:cart', kind: 'route', detail: { outcome: 'activated' } },
-      { key: 'route-activation:admin', kind: 'route', detail: { outcome: 'failed' } },
+      {
+        key: 'route-activation:cart',
+        kind: 'route',
+        detail: { outcome: 'activated' },
+      },
+      {
+        key: 'route-activation:admin',
+        kind: 'route',
+        detail: { outcome: 'failed' },
+      },
       {
         key: 'route-activation:',
         kind: 'route',
@@ -228,7 +257,7 @@ describe('behaviour proof recording', () => {
 
   it('records the guards an activated route went through', () => {
     ɵstartBehaviorProofRecording();
-    const tracker = CraftTestBed.runInInjectionContext(() =>
+    const tracker = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftRouteActivationTracker(),
     );
     tracker.publish({
@@ -267,17 +296,30 @@ describe('behaviour proof recording', () => {
   it('records a server function that answered, and one that failed as a value', () => {
     ɵstartBehaviorProofRecording();
     ɵrecordServerFunctionProof('users.list', [{ id: 1 }]);
-    ɵrecordServerFunctionProof('users.get', craftException({ _tag: 'NotFound' }));
+    ɵrecordServerFunctionProof(
+      'users.get',
+      craftException({ _tag: 'NotFound' }),
+    );
     expect(ɵstopBehaviorProofRecording().steps).toEqual([
       { key: 'server-fn:users.list', kind: 'http', detail: { outcome: 'ok' } },
-      { key: 'server-fn:users.get', kind: 'http', detail: { outcome: 'error' } },
+      {
+        key: 'server-fn:users.get',
+        kind: 'http',
+        detail: { outcome: 'error' },
+      },
     ]);
   });
 
   it('names what an invocation runs the way the catalog does', () => {
-    expect(ɵbehaviorTarget(['service:cart#2', 'mutation:addLine'])).toBe('cart.addLine');
+    expect(ɵbehaviorTarget(['service:cart#2', 'mutation:addLine'])).toBe(
+      'cart.addLine',
+    );
     expect(
-      ɵbehaviorTarget(['route:shop', 'component:CartPage#1', 'method:checkout']),
+      ɵbehaviorTarget([
+        'route:shop',
+        'component:CartPage#1',
+        'method:checkout',
+      ]),
     ).toBe('CartPage.checkout');
     expect(ɵbehaviorTarget(['service:cart'])).toBeUndefined();
     expect(ɵbehaviorTarget(['method:orphan'])).toBeUndefined();

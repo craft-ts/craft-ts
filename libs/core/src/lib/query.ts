@@ -1,15 +1,15 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   computed,
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
   Provider,
   ResourceLoaderParams,
   ResourceOptions,
   ResourceStreamingLoader,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   signal,
   untracked,
@@ -1772,7 +1772,7 @@ function createQueryRef<
     provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
     ...(queryConfig.providers ?? []),
   ];
-  let injector: Injector | undefined;
+  let injector: CraftInjector | undefined;
   if (
     [
       queryConfig.params,
@@ -1782,9 +1782,9 @@ function createQueryRef<
       ...insertions,
     ].some((value) => isGeneratorFunction(value))
   ) {
-    assertInInjectionContext(query);
+    assertInCraftContext(query);
     injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `query:${name}`,
       queryExtraProviders,
     );
@@ -1799,11 +1799,11 @@ function createQueryRef<
     // ambient context and throw.
     //
     // There is no `isInInjectionContext` on the Craft injector, so probe by
-    // attempting `inject(Injector)` and fall back to the lazy `getInjector()`
+    // attempting `inject(CraftInjector)` and fall back to the lazy `getInjector()`
     // if `query()` was genuinely constructed out of context.
     try {
       injector = ɵcreateHostTaggedInjector(
-        inject(Injector),
+        inject(CraftInjector),
         `query:${name}`,
         queryExtraProviders,
       );
@@ -1814,9 +1814,9 @@ function createQueryRef<
 
   const getInjector = () => {
     if (!injector) {
-      assertInInjectionContext(query);
+      assertInCraftContext(query);
       injector = ɵcreateHostTaggedInjector(
-        inject(Injector),
+        inject(CraftInjector),
         `query:${name}`,
         queryExtraProviders,
       );
@@ -2283,7 +2283,7 @@ function createQueryRef<
       });
   }
 
-  runInInjectionContext(getInjector(), () =>
+  runInCraftContext(getInjector(), () =>
     ɵobservePrimitiveResourceRuntimeContext(
       isUsingIdentifier
         ? ɵcreatePrimitiveResourceByIdRuntimeContext(
@@ -2332,8 +2332,14 @@ function createQueryRef<
         })),
     } as Parameters<typeof ɵprovidePrimitiveMethodRuntimeContext>[1];
     for (const factory of identifierInsertionFactories) {
-      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
-        ɵprovidePrimitiveMethodRuntimeContext('query', selectedMethodRuntimeContext, method),
+      const insertionInjector = ɵcreateInsertionInjector(
+        getInjector(),
+        (method) =>
+          ɵprovidePrimitiveMethodRuntimeContext(
+            'query',
+            selectedMethodRuntimeContext,
+            method,
+          ),
       );
       const rawResult = ɵoutsideBehaviorProof(() =>
         ɵexecuteInsertion(
@@ -2392,7 +2398,7 @@ function createQueryRef<
                 ),
               ],
             );
-            const wrappedFn = runInInjectionContext(methodInjector, () =>
+            const wrappedFn = runInCraftContext(methodInjector, () =>
               injectFnWrapper()(value as (...args: unknown[]) => unknown),
             );
             const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -2402,7 +2408,7 @@ function createQueryRef<
               onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
             });
             ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-              const result = runInInjectionContext(methodInjector, () =>
+              const result = runInCraftContext(methodInjector, () =>
                 exposedMethod(...args),
               );
               return isGenerator(result)
@@ -2768,8 +2774,14 @@ function createQueryRef<
     >[]
   )?.reduce(
     (acc, insert) => {
-      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
-        ɵprovidePrimitiveMethodRuntimeContext('query', rootMethodRuntimeContext, method),
+      const insertionInjector = ɵcreateInsertionInjector(
+        getInjector(),
+        (method) =>
+          ɵprovidePrimitiveMethodRuntimeContext(
+            'query',
+            rootMethodRuntimeContext,
+            method,
+          ),
       );
       const rawResult = ɵoutsideBehaviorProof(() =>
         ɵexecuteInsertion(
@@ -2861,7 +2873,7 @@ function createQueryRef<
                 ),
               ],
             );
-            const wrappedFn = runInInjectionContext(methodInjector, () =>
+            const wrappedFn = runInCraftContext(methodInjector, () =>
               injectFnWrapper()(value as (...args: unknown[]) => unknown),
             );
             const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -2871,7 +2883,7 @@ function createQueryRef<
               onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
             });
             ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-              const result = runInInjectionContext(methodInjector, () =>
+              const result = runInCraftContext(methodInjector, () =>
                 exposedMethod(...args),
               );
               return isGenerator(result)

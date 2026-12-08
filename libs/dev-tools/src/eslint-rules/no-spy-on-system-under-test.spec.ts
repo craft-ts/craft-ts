@@ -11,23 +11,40 @@ const MESSAGE = 'N’espionnez pas le système testé';
 
 describe('no-spy-on-system-under-test', () => {
   it.each([
-    ["const { sut } = setupCraftServiceTest(Cart, {}); expect(sut.save).toHaveBeenCalled();", 'sut.save'],
-    ["const { sut: cart } = await setupCraftServiceTestingByRegister(Cart, {}); expect(cart.lines.add).not.toHaveBeenCalledWith(1);", 'cart.lines.add'],
-    ["const t = await setupCraftServiceTestingByRegister(Cart, {}); expect(t.sut.save).toHaveBeenCalledTimes(1);", 't.sut.save'],
-    ["const t = setupTestingService(Cart, {}); vi.spyOn(t.sut, 'save');", 't.sut'],
-    ["const { sut } = setupCraftServiceTest(Cart, {}); vi.spyOn(sut.cart, 'add');", 'sut.cart'],
+    [
+      'const { sut } = setupCraftServiceTest(Cart, {}); expect(sut.save).toHaveBeenCalled();',
+      'sut.save',
+    ],
+    [
+      'const { sut: cart } = await setupCraftServiceTestingByRegister(Cart, {}); expect(cart.lines.add).not.toHaveBeenCalledWith(1);',
+      'cart.lines.add',
+    ],
+    [
+      'const t = await setupCraftServiceTestingByRegister(Cart, {}); expect(t.sut.save).toHaveBeenCalledTimes(1);',
+      't.sut.save',
+    ],
+    [
+      "const t = await setupCraftServiceTestingByRegister(Cart, {}); vi.spyOn(t.sut, 'save');",
+      't.sut',
+    ],
+    [
+      "const { sut } = setupCraftServiceTest(Cart, {}); vi.spyOn(sut.cart, 'add');",
+      'sut.cart',
+    ],
   ])('refuses a spy on the system under test: %s', async (code, name) => {
-    expect(await lint(code)).toEqual([expect.stringContaining(`${MESSAGE} (${name})`)]);
+    expect(await lint(code)).toEqual([
+      expect.stringContaining(`${MESSAGE} (${name})`),
+    ]);
   });
 
   it.each([
     // What it exposes.
-    "const { sut } = setupCraftServiceTest(Cart, {}); expect(sut.total()).toBe(3);",
+    'const { sut } = setupCraftServiceTest(Cart, {}); expect(sut.total()).toBe(3);',
     // What it sends to a mocked boundary.
-    "const { sut, mocks } = setupCraftServiceTest(Cart, {}); sut.save(); expect(mocks.CartApi.post).toHaveBeenCalledWith({ id: 1 });",
-    "const t = await setupCraftServiceTestingByRegister(Cart, {}); expect(t.mocks.CartApi.post).toHaveBeenCalled();",
+    'const { sut, mocks } = setupCraftServiceTest(Cart, {}); sut.save(); expect(mocks.CartApi.post).toHaveBeenCalledWith({ id: 1 });',
+    'const t = await setupCraftServiceTestingByRegister(Cart, {}); expect(t.mocks.CartApi.post).toHaveBeenCalled();',
     // Not a craft helper's result.
-    "const sut = makeCart(); expect(sut.save).toHaveBeenCalled();",
+    'const sut = makeCart(); expect(sut.save).toHaveBeenCalled();',
   ])('accepts %s', async (code) => {
     expect(await lint(code)).toEqual([]);
   });
@@ -52,6 +69,8 @@ async function lint(source: string): Promise<string[]> {
       },
     ],
   });
-  const [result] = await eslint.lintText(`async function run() { ${source} }`, { filePath: 'cart.spec.ts' });
+  const [result] = await eslint.lintText(`async function run() { ${source} }`, {
+    filePath: 'cart.spec.ts',
+  });
   return result.messages.map((message) => message.message);
 }

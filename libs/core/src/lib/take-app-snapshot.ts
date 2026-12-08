@@ -1,8 +1,8 @@
 import {
   type DestroyRef,
   isSignal,
-  runInInjectionContext,
-  type Injector,
+  runInCraftContext,
+  type CraftInjector,
 } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 import { subject } from './stream-kernel';
@@ -154,9 +154,9 @@ export const AppSnapshotRegistry =
 export const ɵinjectAppSnapshotRegistry = (): AppSnapshotRegistry =>
   appSnapshotRegistryService.APP_SNAPSHOT_REGISTRY_META_DATA.inject();
 export const ɵinjectAppSnapshotRegistryIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): AppSnapshotRegistry =>
-  runInInjectionContext(injector, () => ɵinjectAppSnapshotRegistry());
+  runInCraftContext(injector, () => ɵinjectAppSnapshotRegistry());
 
 const insertionSnapshotRegistryService = ɵcraftValueService(
   { name: 'InsertionSnapshotRegistry', providedIn: 'toProvide' },
@@ -208,9 +208,9 @@ export const ɵinjectTakeAppSnapshot = (): (() => void) | null => {
   }
 };
 export const ɵinjectTakeAppSnapshotIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): (() => void) | null =>
-  runInInjectionContext(injector, () => ɵinjectTakeAppSnapshot());
+  runInCraftContext(injector, () => ɵinjectTakeAppSnapshot());
 
 export function provideTakeAppSnapshot(
   fn: (reports: SnapshotReport[]) => void,

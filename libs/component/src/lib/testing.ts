@@ -1,17 +1,16 @@
 import type { HostShowsComponent } from './template-contract';
+import { provideCraftHost, type CraftHostVocabularyOf } from '@craft-ts/core';
 import {
-  provideCraftHost,
   ɵcreateCraftCleanup,
-  type CraftHostVocabularyOf,
-} from '@craft-ts/core';
+  ɵcraftTestProviders,
+} from '@craft-ts/core/internal';
 import {
-  createEnvironmentInjector,
-  ElementRef,
-  EnvironmentInjector,
-  Injector,
-  runInInjectionContext,
+  createCraftChildInjector,
+  HostElementRef,
+  CraftInjector,
+  runInCraftContext,
   ɵEffectScheduler,
-  ɵINJECTOR_SCOPE,
+  ɵCRAFT_INJECTOR_SCOPE,
 } from './host-runtime';
 import {
   CRAFT_SERVICE_PROVIDER_BRAND,
@@ -25,7 +24,6 @@ import {
   type CompleteServiceDependencyMapFromYielded,
   type FlattenDependencyTree,
   type UnknownComponentContractKey,
-  ɵcraftTestProviders,
 } from '@craft-ts/core';
 import {
   mountInterpretedComponent,
@@ -222,13 +220,13 @@ function isProvider(value: unknown): value is CraftServiceProvider {
 function createTestingInjector(
   providers: readonly CraftServiceProvider[] | undefined,
 ) {
-  return createEnvironmentInjector(
+  return createCraftChildInjector(
     [
-      { provide: ɵINJECTOR_SCOPE, useValue: 'root' },
+      { provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' },
       ...ɵcraftTestProviders(),
       ...(providers ?? []),
     ],
-    Injector.NULL as EnvironmentInjector,
+    CraftInjector.NULL as CraftInjector,
     'CraftComponentTestRoot',
   );
 }
@@ -269,16 +267,16 @@ function createRuntimeProviders(
 
 function createComponentInjector(
   component: CraftComponent<any>,
-  parent: EnvironmentInjector,
+  parent: CraftInjector,
   host: Element,
   register: Record<string, RegisterRuntimeEntry>,
-): { injector: EnvironmentInjector; mocks: Record<string, unknown> } {
+): { injector: CraftInjector; mocks: Record<string, unknown> } {
   const definition = component[CRAFT_COMPONENT];
   const { providers, mocks } = createRuntimeProviders(register);
-  const injector = createEnvironmentInjector(
+  const injector = createCraftChildInjector(
     [
       ...(definition.meta.providers ?? []),
-      { provide: ElementRef, useValue: new ElementRef(host) },
+      { provide: HostElementRef, useValue: new HostElementRef(host) },
       ...providers,
     ],
     parent,
@@ -329,7 +327,7 @@ async function waitForAppStart(result: unknown): Promise<void> {
 async function runConfiguredAppStart(
   register: Record<string, RegisterRuntimeEntry>,
   appStart: Record<string, AppStartDecision> | undefined,
-  injector: Injector,
+  injector: CraftInjector,
 ): Promise<void> {
   const references = new Map(
     getRegisteredAppStartServices().map((reference) => {
@@ -367,7 +365,7 @@ async function runConfiguredAppStart(
       );
     }
 
-    await runInInjectionContext(injector, async () => {
+    await runInCraftContext(injector, async () => {
       const metadata = getServiceMetaData(reference);
       const value = metadata.inject();
       await waitForAppStart(runServiceAppStart(reference, value));
@@ -695,7 +693,8 @@ export async function renderCraftComponentOnTestHost<
 >(
   // A host with its own vocabulary (`CraftTextHost`) refuses, at compile
   // time, a component whose template renders a tag it does not show.
-  component: Component & HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
+  component: Component &
+    HostShowsComponent<Component, CraftHostVocabularyOf<Host>>,
   options: {
     props?: PropsOf<Component>;
     providers?: CraftServiceProvider[];

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inject, InjectionToken, Injector } from './host/craft-compat';
+import { inject, CraftToken, CraftInjector } from './host/craft-compat';
 import {
   SERVICE_RUNTIME_OVERRIDES,
   ɵcraftValueService,
@@ -21,7 +21,7 @@ describe('internal optional service resolution', () => {
   it('distinguishes absence from a provided null or undefined and preserves required resolution', () => {
     const service = slot();
     const token = ɵgetServiceInjectionToken(service.OptionalSlot)!;
-    const absent = Injector.create({ providers: [] });
+    const absent = CraftInjector.create({ providers: [] });
     expect(ɵresolveOptionalService(service.OptionalSlot, absent)).toBe(
       ɵSERVICE_NOT_FOUND,
     );
@@ -29,7 +29,7 @@ describe('internal optional service resolution', () => {
       absent.run(() => service.OPTIONAL_SLOT_META_DATA.inject()),
     ).toThrow('No provider for Craft token "OptionalSlotServiceToken".');
     for (const value of [null, undefined]) {
-      const injector = Injector.create({
+      const injector = CraftInjector.create({
         providers: [{ provide: token, useValue: value }],
       });
       expect(ɵresolveOptionalService(service.OptionalSlot, injector)).toBe(
@@ -44,20 +44,20 @@ describe('internal optional service resolution', () => {
   });
 
   it('resolves inherited providers in their owning scope and keeps instances scoped', () => {
-    const marker = new InjectionToken<string>('optional-scope-marker');
+    const marker = new CraftToken<string>('optional-scope-marker');
     const factory = vi.fn(() => ({ marker: inject(marker) }));
     const service = slot(factory);
-    const parent = Injector.create({
+    const parent = CraftInjector.create({
       providers: [
         { provide: marker, useValue: 'parent' },
         service.provideOptionalSlot(),
       ],
     });
-    const child = Injector.create({
+    const child = CraftInjector.create({
       parent,
       providers: [{ provide: marker, useValue: 'child' }],
     });
-    const local = Injector.create({
+    const local = CraftInjector.create({
       parent,
       providers: [
         { provide: marker, useValue: 'local' },
@@ -87,7 +87,7 @@ describe('internal optional service resolution', () => {
       { name: 'OptionalFunction', providedIn: 'function' },
       functionFactory,
     );
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
     const first = ɵresolveOptionalService(global.OptionalDefault, injector);
     expect(first).toEqual({ value: 'global' });
     expect(ɵresolveOptionalService(global.OptionalDefault, injector)).toBe(
@@ -107,10 +107,10 @@ describe('internal optional service resolution', () => {
       { name: 'OptionalCollection', providedIn: 'toProvide', collection: true },
       (inputs: { $provided: string }) => [inputs.$provided],
     );
-    const parent = Injector.create({
+    const parent = CraftInjector.create({
       providers: [service.provideOptionalCollection('app')],
     });
-    const child = Injector.create({
+    const child = CraftInjector.create({
       parent,
       providers: [
         service.provideOptionalCollection('first'),
@@ -128,7 +128,7 @@ describe('internal optional service resolution', () => {
   it('checks overrides before the token and observes later override changes', () => {
     const service = slot();
     const overrides = new Map<string, ServiceRuntimeOverride>();
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [{ provide: SERVICE_RUNTIME_OVERRIDES, useValue: overrides }],
     });
     expect(ɵresolveOptionalService(service.OptionalSlot, injector)).toBe(
@@ -160,7 +160,7 @@ describe('internal optional service resolution', () => {
     const service = slot(() => {
       throw failure;
     });
-    const parent = Injector.create({
+    const parent = CraftInjector.create({
       providers: [service.provideOptionalSlot()],
     });
     const child = parent.createChild([]);
@@ -171,9 +171,9 @@ describe('internal optional service resolution', () => {
   });
 
   it('does not turn a missing provider dependency into an absent service', () => {
-    const dependency = new InjectionToken('optional-slot-missing-dependency');
+    const dependency = new CraftToken('optional-slot-missing-dependency');
     const service = slot(() => inject(dependency));
-    const parent = Injector.create({
+    const parent = CraftInjector.create({
       providers: [service.provideOptionalSlot()],
     });
     expect(() =>
@@ -186,7 +186,7 @@ describe('internal optional service resolution', () => {
 
   it('uses the current injection context when no injector is supplied', () => {
     const service = slot();
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [service.provideOptionalSlot()],
     });
     expect(

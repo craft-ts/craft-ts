@@ -1,4 +1,4 @@
-import { runInInjectionContext, type Injector } from './host/craft-compat';
+import { runInCraftContext, type CraftInjector } from './host/craft-compat';
 import { ɵinjectCorrelationIdServiceIn } from './correlation-id';
 import { isCraftReplaying } from './craft-replay';
 import { ɵcaptureCraftReplayTarget } from './craft-replay-target';
@@ -13,11 +13,11 @@ export type CraftReplayTrigger = Readonly<{
 
 /** Run a native-triggered handler with a recorded semantic timeline marker. */
 export function runCraftReplayTrigger<Result>(
-  injector: Injector,
+  injector: CraftInjector,
   trigger: CraftReplayTrigger,
   handler: (correlationId?: string) => Result,
 ): Result {
-  const { session, correlationId } = runInInjectionContext(injector, () => {
+  const { session, correlationId } = runInCraftContext(injector, () => {
     const activeSession = ɵinjectSendContextSession();
     const service = ɵinjectCorrelationIdServiceIn(injector);
     const active =

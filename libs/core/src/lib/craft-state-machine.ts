@@ -1,9 +1,9 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
 } from './host/craft-compat';
 import {
   craftComputed as createCraftComputed,
@@ -112,11 +112,11 @@ export type CraftTransitionGuard<
 };
 
 /** A transition attempt: `yield*` it to run it, `.pipe(...)` to guard it. */
-export type CraftTransitionAttempt<
-  Context,
-  Event,
-  Yielded = never,
-> = Generator<Yielded, boolean, unknown> & {
+export type CraftTransitionAttempt<Context, Event, Yielded = never> = Generator<
+  Yielded,
+  boolean,
+  unknown
+> & {
   readonly pipe: CraftTransitionAttemptPipe<Context, Event, Yielded>;
 };
 
@@ -306,12 +306,14 @@ export type CraftMachineContext<ContextFactory> = ContextFactory extends (
     ? Context
     : never;
 
-type CurrentStepWithContextForStep<StepContexts, Step extends string> =
-  Step extends keyof StepContexts
-    ? StepContexts[Step] extends object
-      ? { readonly step: Step } & StepContexts[Step]
-      : { readonly step: Step; readonly context: StepContexts[Step] }
-    : { readonly step: Step; readonly context: unknown };
+type CurrentStepWithContextForStep<
+  StepContexts,
+  Step extends string,
+> = Step extends keyof StepContexts
+  ? StepContexts[Step] extends object
+    ? { readonly step: Step } & StepContexts[Step]
+    : { readonly step: Step; readonly context: StepContexts[Step] }
+  : { readonly step: Step; readonly context: unknown };
 
 type CurrentStepWithContextValue<
   StepContexts,
@@ -463,9 +465,9 @@ export function transitionsSetup<
 export function initStateMachine<Yielded = never>(
   callback: () => Generator<Yielded, unknown, unknown> | void,
 ): CraftMachineRegistration<Yielded | CraftMachineInitRequest> {
-  return ɵregisterMachineInit(callback as () => unknown) as CraftMachineRegistration<
-    Yielded | CraftMachineInitRequest
-  >;
+  return ɵregisterMachineInit(
+    callback as () => unknown,
+  ) as CraftMachineRegistration<Yielded | CraftMachineInitRequest>;
 }
 
 // ---------------------------------------------------------------------------
@@ -771,20 +773,22 @@ function createTransit(): (event?: unknown) => unknown {
   return (event?: unknown) => createTransitionAttempt(event, []);
 }
 
-function isStepsRecord(value: unknown): value is Record<string, RuntimeTransitionStep> {
+function isStepsRecord(
+  value: unknown,
+): value is Record<string, RuntimeTransitionStep> {
   return typeof value === 'object' && value !== null;
 }
 
 function driveFactory(
   factory: (...args: never[]) => unknown,
-  injector: Injector,
+  injector: CraftInjector,
   ...args: unknown[]
 ): unknown {
-  const wrapped = runInInjectionContext(injector, () =>
+  const wrapped = runInCraftContext(injector, () =>
     injectFnWrapper()(factory as (...values: unknown[]) => unknown),
   );
 
-  return runInInjectionContext(injector, () =>
+  return runInCraftContext(injector, () =>
     ɵdriveMachineGenerator(wrapped(...args), injector),
   );
 }
@@ -798,7 +802,7 @@ const MACHINE_INSERTION_APP_START_ERROR_MESSAGE =
 
 function exposeInsertionOutput(
   output: Record<string, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
 ): Record<string, unknown> {
   return Object.entries(output).reduce(
     (exposed, [key, value]) => {
@@ -820,7 +824,8 @@ function exposeInsertionOutput(
           value as (...args: unknown[]) => unknown,
           {
             injector,
-            invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+            invalidYieldErrorMessage:
+              MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
             multipleAppStartErrorMessage:
               MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
             onAppStartNotSupportedErrorMessage:
@@ -835,22 +840,28 @@ function exposeInsertionOutput(
         return exposed;
       }
 
-      if (typeof value === 'function' && !isNonYieldableInsertionMethod(value)) {
+      if (
+        typeof value === 'function' &&
+        !isNonYieldableInsertionMethod(value)
+      ) {
         const methodInjector = ɵcreateHostTaggedInjector(
           injector,
           `method:${key}`,
         );
-        const wrappedFn = runInInjectionContext(methodInjector, () =>
+        const wrappedFn = runInCraftContext(methodInjector, () =>
           injectFnWrapper()(value as (...args: unknown[]) => unknown),
         );
         const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
           injector: methodInjector,
-          invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
-          multipleAppStartErrorMessage: MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
-          onAppStartNotSupportedErrorMessage: MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
+          invalidYieldErrorMessage:
+            MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+          multipleAppStartErrorMessage:
+            MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
+          onAppStartNotSupportedErrorMessage:
+            MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
         });
         ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-          const result = runInInjectionContext(methodInjector, () =>
+          const result = runInCraftContext(methodInjector, () =>
             exposedMethod(...args),
           );
           return isGenerator(result)
@@ -858,9 +869,12 @@ function exposeInsertionOutput(
                 iterator: result,
                 injector: methodInjector,
                 hostScope: 'function',
-                invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
-                multipleAppStartErrorMessage: MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
-                onAppStartNotSupportedErrorMessage: MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
+                invalidYieldErrorMessage:
+                  MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+                multipleAppStartErrorMessage:
+                  MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
+                onAppStartNotSupportedErrorMessage:
+                  MACHINE_INSERTION_APP_START_ERROR_MESSAGE,
               }).value
             : result;
         });
@@ -884,7 +898,10 @@ function toRuntimeTransitionsSetup(
 ): RuntimeTransitionsSetup {
   return typeof transitions === 'function'
     ? createTransitionsSetup(
-        transitions as unknown as (context: unknown, transit: unknown) => unknown,
+        transitions as unknown as (
+          context: unknown,
+          transit: unknown,
+        ) => unknown,
         [],
       )
     : transitions;
@@ -897,14 +914,14 @@ function createStateMachineRef(
   currentStepWithContextFactory?: (context: unknown) => unknown,
   insertion?: (context: unknown) => unknown,
 ): Record<string, unknown> {
-  assertInInjectionContext(craftStateMachine);
+  assertInCraftContext(craftStateMachine);
   const transitions = toRuntimeTransitionsSetup(transitionsInput);
   const injector = ɵcreateHostTaggedInjector(
-    inject(Injector),
+    inject(CraftInjector),
     `stateMachine:${name}`,
   );
 
-  return runInInjectionContext(injector, () => {
+  return runInCraftContext(injector, () => {
     const context = driveFactory(contextFactory, injector) as Record<
       string,
       unknown
@@ -951,7 +968,7 @@ function createStateMachineRef(
 
     for (const [step, definition] of Object.entries(stepsRecord)) {
       ɵwithMachineScope({ runtime, target: step }, () =>
-        runInInjectionContext(injector, () =>
+        runInCraftContext(injector, () =>
           ɵdriveMachineGenerator(definition.setup(), injector),
         ),
       );
@@ -1006,7 +1023,7 @@ function createStateMachineRef(
           }
           ɵrestoreMachineStep(runtime, step);
         },
-        suspended: <Result,>(restore: () => Result) =>
+        suspended: <Result>(restore: () => Result) =>
           ɵwithSuspendedMachine(runtime, restore),
       };
 
@@ -1023,7 +1040,8 @@ function createStateMachineRef(
         injector,
         {
           owner: `craftStateMachine("${name}")`,
-          invalidYieldErrorMessage: MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
+          invalidYieldErrorMessage:
+            MACHINE_INSERTION_INVALID_YIELD_ERROR_MESSAGE,
           multipleAppStartErrorMessage:
             MACHINE_INSERTION_MULTIPLE_APP_START_ERROR_MESSAGE,
           onAppStartNotSupportedErrorMessage:

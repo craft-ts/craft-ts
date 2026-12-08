@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setupCraftServiceTest } from '../setup-craft-service-test';
-import { EnvironmentInjector, inject } from './craft-compat';
+import { CraftInjector, inject } from './craft-compat';
 import { craftLinkedSignal } from './craft-linked-signal';
 import { craftSignal } from './craft-signal';
 
@@ -19,7 +19,7 @@ describe('craftLinkedSignal', () => {
     source.set(1);
     expect(linked()).toBe(1);
 
-    injector.run(() => inject(EnvironmentInjector).destroy());
+    injector.run(() => inject(CraftInjector).destroy());
 
     source.set(2);
     expect(linked()).toBe(1);

@@ -1,23 +1,57 @@
-import { ɵrunCraftCleanups, ɵdestroyCraftOwner } from '@craft-ts/core';
 import {
-  CRAFT_SERVICE_PROVIDER_BRAND,
-  SERVICE_RUNTIME_OVERRIDES,
+  ɵrunCraftCleanups,
+  ɵdestroyCraftOwner,
   ɵinjectCraftDomEventHooks,
-  CRAFT_NODE_DIRECTIVE,
-  provideCraftNodeEffectFactory,
-  provideCraftFieldExceptionBoundary,
-  CRAFT_FIELD_EXCEPTION_SOURCE,
   ɵcraftEffectRef,
   ɵCraftRenderEffect,
   ɵeffectOwnerTags,
   ɵeffectRegistry,
+  ɵinjectCraftHost,
+  ɵwithSettledReadObserver,
+  ɵsettledReader,
+  ɵsettledValueReader,
+  ɵcraftTargetWrappers,
+  ɵunwrapFieldExceptionSource,
+  ɵfallbackComponentRegister,
+  ɵinjectComponentRegister,
+  ɵregisterCraftTarget,
+  ɵinjectCraftTemporalRuntime,
+  ɵprovideCraftRenderIdentityReading,
+  ɵcreatePreparedChildInjector,
+  ɵprepareChildInjectorProviders,
+  ɵinjectorInstance,
+  ɵchildCraftRenderIdentity,
+  ɵcreateCraftReplayTargetTree,
+  ɵlinkCraftReplayTarget,
+  ɵunlinkCraftReplayTarget,
+  type ɵCraftReplayTargetRecord,
+  type ɵCraftReplayTargetTree,
+  ɵregisterCraftDeferReplayTarget,
+  ɵcaptureCraftReplayTarget,
+  ɵinjectSendContextSession,
+  ɵinjectCorrelationIdService,
+  ɵinjectCraftSsrPolicy,
+  ɵinjectCraftSecurityPolicy,
+  ɵinjectCraftMatch,
+  ɵinjectCraftChildMatch,
+  ɵcraftBatch,
+  ɵcurrentCorrelationId,
+  ɵcraftPrivateCell,
+  type ɵCraftPrivateCell,
+} from '@craft-ts/core/internal';
+import {
+  CRAFT_SERVICE_PROVIDER_BRAND,
+  SERVICE_RUNTIME_OVERRIDES,
+  CRAFT_NODE_DIRECTIVE,
+  provideCraftNodeEffectFactory,
+  provideCraftFieldExceptionBoundary,
+  CRAFT_FIELD_EXCEPTION_SOURCE,
   injectFnWrapper,
   isCraftDevelopment,
   type AppSnapshotRegistry,
   type FnFactoryAdapter,
   craftLazy,
   createBrowserDomAdapter,
-  ɵinjectCraftHost,
   CraftHostElementError,
   registerCraftSyncTemplateFlush,
   executeYieldable,
@@ -26,7 +60,6 @@ import {
   isCraftException,
   isCraftGenShortCircuit,
   isCraftNotSettled,
-  ɵwithSettledReadObserver,
   type CraftSettledReadNotice,
   type CraftSettledReadObserver,
   isGeneratorFunction,
@@ -36,20 +69,13 @@ import {
   deepYieldable,
   markYieldableValue,
   YIELDABLE_METHOD,
-  ɵsettledReader,
-  ɵsettledValueReader,
-  ɵcraftTargetWrappers,
   type CraftTargetWrapper,
   isYieldableValue,
   isYieldableMethod,
   isYieldableReactiveValue,
   provideHostName,
-  ɵunwrapFieldExceptionSource,
   toYieldable,
   yieldableInvocation,
-  ɵfallbackComponentRegister,
-  ɵinjectComponentRegister,
-  ɵregisterCraftTarget,
   type CraftServiceProvider,
   type CraftDomAdapter,
   type CraftHost,
@@ -63,36 +89,13 @@ import {
   YIELDABLE_VALUE,
   type TemporalTaskHandle,
   type TemplateTraceContext,
-  ɵinjectCraftTemporalRuntime,
   provideCraftRenderIdentity,
-  ɵprovideCraftRenderIdentityReading,
-  ɵcreatePreparedEnvironmentInjector,
-  ɵprepareEnvironmentProviders,
-  ɵinjectorInstance,
-  ɵchildCraftRenderIdentity,
   createCraftRenderIdentity,
   type CraftRenderIdentity,
-  ɵcreateCraftReplayTargetTree,
-  ɵlinkCraftReplayTarget,
-  ɵunlinkCraftReplayTarget,
-  type ɵCraftReplayTargetRecord,
-  type ɵCraftReplayTargetTree,
-  ɵregisterCraftDeferReplayTarget,
-  ɵcaptureCraftReplayTarget,
-  ɵinjectSendContextSession,
-  ɵinjectCorrelationIdService,
   isCraftReplaying,
-  ɵinjectCraftSsrPolicy,
-  ɵinjectCraftSecurityPolicy,
-  ɵinjectCraftMatch,
-  ɵinjectCraftChildMatch,
-  ɵrunInInjectionContext,
-  ɵisCraftDevMode,
-  ɵcraftBatch,
+  runInCraftContext,
+  isCraftDevMode,
   craftUse,
-  ɵcurrentCorrelationId,
-  ɵcraftPrivateCell,
-  type ɵCraftPrivateCell,
 } from '@craft-ts/core';
 import {
   executeCraftComponentFactory,
@@ -101,13 +104,11 @@ import {
 } from '../factory-runtime';
 import {
   computed,
-  createEnvironmentInjector,
+  createCraftChildInjector,
   DestroyRef,
-  ElementRef,
-  EnvironmentInjector,
+  HostElementRef,
+  CraftInjector,
   inject,
-  Injector,
-  runInInjectionContext,
   signal,
   untracked,
   type EffectRef,
@@ -284,7 +285,7 @@ function hostNode(node: Node | null | undefined): NativeNode | undefined {
 
 interface RenderContext {
   readonly renderer: Renderer;
-  readonly injector: Injector;
+  readonly injector: CraftInjector;
   readonly componentContext?: unknown;
   readonly componentName?: string;
   readonly ownerScope?: string;
@@ -344,10 +345,10 @@ class RenderAmbient {
   private resolvedFnAdapter: FnFactoryAdapter | undefined = undefined;
   private resolvedTargetWrappers: readonly CraftTargetWrapper[] | undefined =
     undefined;
-  readonly injector: Injector;
+  readonly injector: CraftInjector;
   private readonly inherited: RenderAmbient | undefined;
 
-  constructor(injector: Injector, inherited: RenderAmbient | undefined) {
+  constructor(injector: CraftInjector, inherited: RenderAmbient | undefined) {
     this.injector = injector;
     this.inherited = inherited;
   }
@@ -391,7 +392,7 @@ class RenderAmbient {
     if (this.resolvedFnAdapter !== undefined) return this.resolvedFnAdapter;
     return (this.resolvedFnAdapter = this.inherited
       ? this.inherited.fnAdapter
-      : runInInjectionContext(this.injector, injectFnWrapper));
+      : runInCraftContext(this.injector, injectFnWrapper));
   }
 }
 
@@ -415,7 +416,7 @@ function ambientOf(context: RenderContext): RenderAmbient {
  */
 class RenderEnvironment {
   renderer: Renderer;
-  injector: Injector;
+  injector: CraftInjector;
   componentContext: unknown;
   componentName: string | undefined;
   ownerScope: string | undefined;
@@ -490,7 +491,7 @@ class RenderContextState implements RenderContext {
   get renderer(): Renderer {
     return this.environment.renderer;
   }
-  get injector(): Injector {
+  get injector(): CraftInjector {
     return this.environment.injector;
   }
   get componentContext(): unknown {
@@ -635,7 +636,7 @@ function childContext(
  */
 function renderInOwnInjector(
   context: RenderContext,
-  injector: Injector,
+  injector: CraftInjector,
   componentContext: unknown,
   ambient: RenderAmbient | undefined,
 ): RenderContext {
@@ -740,7 +741,7 @@ function invokeChildrenCallback(
   callback: (...args: any[]) => CraftNodeChildren,
   args: readonly unknown[],
 ): CraftNodeChildren {
-  return runInInjectionContext(context.injector, () =>
+  return runInCraftContext(context.injector, () =>
     withCraftRenderContext(context, () => callback(...args)),
   );
 }
@@ -802,7 +803,7 @@ function traceContext(
 }
 
 function traceComponentLifecycle(
-  injector: Injector,
+  injector: CraftInjector,
   phase: 'create' | 'destroy',
   componentName: string,
   renderCount: number,
@@ -821,7 +822,7 @@ function traceComponentLifecycle(
 
 function eagerlyResolveBrandedProviders(
   providers: readonly CraftServiceProvider[],
-  injector: EnvironmentInjector,
+  injector: CraftInjector,
   branded = false,
   serviceName?: string,
   stable = false,
@@ -880,7 +881,7 @@ function eagerlyResolveBrandedProviders(
       // Resolve Craft providers through a computed so signals read by their
       // factories remain dependencies of the component render effect.
       const resolved = computed(() =>
-        runInInjectionContext(injector, useFactory as () => unknown),
+        runInCraftContext(injector, useFactory as () => unknown),
       );
       trackers.push(resolved);
       const value = resolved();
@@ -983,7 +984,7 @@ function destroyRenderedChildren(
 }
 
 function activeSsrRoute(context: RenderContext): string | undefined {
-  const { childMatch, parentMatch } = ɵrunInInjectionContext(
+  const { childMatch, parentMatch } = runInCraftContext(
     context.injector,
     () => ({
       childMatch: ɵinjectCraftChildMatch(),
@@ -1107,12 +1108,12 @@ class RenderBindingEffect implements EffectRef {
 }
 
 function createEffectInInjector(
-  injector: Injector,
+  injector: CraftInjector,
   name: string,
   effectFn: () => void,
 ): EffectRef {
   return untracked(() =>
-    runInInjectionContext(injector, () =>
+    runInCraftContext(injector, () =>
       ɵcraftEffectRef(name, effectFn, { manualCleanup: true }),
     ),
   );
@@ -1344,7 +1345,7 @@ function projectYieldableTemplateContext(
 
 class CraftNodeDirectiveMount {
   private readonly inputs;
-  private readonly environmentInjector: EnvironmentInjector;
+  private readonly environmentInjector: CraftInjector;
   private readonly cleanup: (() => void) | undefined;
   private readonly registrationRelease: () => void;
 
@@ -1355,9 +1356,9 @@ class CraftNodeDirectiveMount {
   ) {
     this.inputs = signal(descriptor.inputs);
     const definition = descriptor.directive[CRAFT_NODE_DIRECTIVE];
-    this.environmentInjector = createEnvironmentInjector(
+    this.environmentInjector = createCraftChildInjector(
       [
-        { provide: ElementRef, useValue: new ElementRef(element) },
+        { provide: HostElementRef, useValue: new HostElementRef(element) },
         provideCraftNodeEffectFactory((name: string, effectFn: () => void) =>
           createEffectInInjector(
             context.injector,
@@ -1369,7 +1370,7 @@ class CraftNodeDirectiveMount {
           ? [provideCraftFieldExceptionBoundary(context.fieldExceptionBoundary)]
           : []),
       ],
-      context.injector.get(EnvironmentInjector),
+      context.injector.get(CraftInjector),
       `CraftNodeDirective(${definition.name})`,
     );
     const inputs = this.inputs;
@@ -1393,7 +1394,7 @@ class CraftNodeDirectiveMount {
       false,
     );
     const cleanup = untracked(() =>
-      runInInjectionContext(this.environmentInjector, () =>
+      runInCraftContext(this.environmentInjector, () =>
         definition.mount(nodeContext),
       ),
     );
@@ -1863,7 +1864,7 @@ function renderCraftDirectiveNode(
  */
 function driveTemplateChildren(
   result: unknown,
-  injector: EnvironmentInjector,
+  injector: CraftInjector,
 ): CraftNodeChildren {
   let current = result;
   while (isGenerator(current)) {
@@ -1883,7 +1884,7 @@ class CraftDirectiveRenderedNode implements RenderedNode {
   private readonly descriptor;
   private readonly effectRef: EffectRef;
   private readonly registrationReleases: (() => void)[];
-  private readonly scopedInjector: EnvironmentInjector | undefined;
+  private readonly scopedInjector: CraftInjector | undefined;
 
   private node: CraftDirectiveNode<any, any, any>;
   private readonly context: RenderContext;
@@ -1914,9 +1915,9 @@ class CraftDirectiveRenderedNode implements RenderedNode {
       (directive) => directive[CRAFT_DIRECTIVE].service ?? [],
     );
     this.scopedInjector = transforms.length
-      ? createEnvironmentInjector(
+      ? createCraftChildInjector(
           transforms,
-          context.injector as EnvironmentInjector,
+          context.injector as CraftInjector,
           'CraftDirectiveServiceTransforms',
         )
       : undefined;
@@ -2297,7 +2298,7 @@ function applyAttribute(
         : safeUrl(value, urlOptions);
   }
   if (key.startsWith('data-craft-')) {
-    if (ɵisCraftDevMode()) {
+    if (isCraftDevMode()) {
       throw new Error(
         'data-craft-* attributes are reserved for the Craft renderer.',
       );
@@ -2705,7 +2706,7 @@ class ElementRenderedNode implements RenderedNode {
               ),
             };
             const hooks = ɵinjectCraftDomEventHooks(this.context.injector);
-            runInInjectionContext(this.context.injector, () =>
+            runInCraftContext(this.context.injector, () =>
               executeDomEventHooks(hooks, interaction, () =>
                 runResolvedAction(
                   executeTemplateCallback(listener, [event], this.context),
@@ -3249,7 +3250,7 @@ class ProjectionRenderedNode implements RenderedNode {
         this.node.slotName,
       ),
       () =>
-        runInInjectionContext(this.declarationContext.injector, () =>
+        runInCraftContext(this.declarationContext.injector, () =>
           withCraftRenderContext(
             this.declarationContext,
             () =>
@@ -3791,7 +3792,7 @@ class ForRenderedNode implements RenderedNode {
     this.scheduler = createForScheduler(
       policy ?? { enabled: false, strategy: 'sync', frameBudgetMs: 4 },
       () =>
-        runInInjectionContext(this.context.injector, () =>
+        runInCraftContext(this.context.injector, () =>
           ɵinjectCraftTemporalRuntime(),
         ),
     );
@@ -4859,11 +4860,11 @@ class PendingRenderedNode implements RenderedNode {
     )
       return;
 
-    const session = runInInjectionContext(this.context.injector, () =>
+    const session = runInCraftContext(this.context.injector, () =>
       ɵinjectSendContextSession(),
     );
     if (!session?.activeClip) return;
-    const correlationId = runInInjectionContext(
+    const correlationId = runInCraftContext(
       this.context.injector,
       () => ɵcurrentCorrelationId(ɵinjectCorrelationIdService()) ?? undefined,
     );
@@ -4913,7 +4914,7 @@ class PendingRenderedNode implements RenderedNode {
   private closePendingOperationOnDestroy(): void {
     const pending = this.pendingOperation;
     if (!pending) return;
-    const session = runInInjectionContext(this.context.injector, () =>
+    const session = runInCraftContext(this.context.injector, () =>
       ɵinjectSendContextSession(),
     );
     if (session?.activeClip)
@@ -5300,7 +5301,7 @@ class FieldErrorRenderedNode implements RenderedNode {
 const NO_HOST_TAGS: readonly string[] = [];
 
 function componentHostName(
-  injector: Injector,
+  injector: CraftInjector,
   name: string,
   tags: readonly string[] = injector.get(HOST_TAG_LIST, NO_HOST_TAGS),
 ): string {
@@ -5312,7 +5313,7 @@ function componentHostName(
 }
 
 function allocateCraftHostName(
-  injector: Injector,
+  injector: CraftInjector,
   kind: 'component' | 'directive',
   name: string,
 ): string {
@@ -5349,7 +5350,7 @@ type ComponentScope = {
   readonly element: NativeElement | null;
 };
 
-const componentScope = (injector: Injector): ComponentScope =>
+const componentScope = (injector: CraftInjector): ComponentScope =>
   ɵinjectorInstance(injector) as ComponentScope;
 
 // Shared by every component injector: each reads its own scope.
@@ -5357,8 +5358,9 @@ const SCOPE_RENDER_IDENTITY = ɵprovideCraftRenderIdentityReading(
   (injector) => componentScope(injector).identity,
 ) as Provider;
 const SCOPE_ELEMENT_REF: Provider = {
-  provide: ElementRef,
-  useFactory: () => new ElementRef(componentScope(inject(Injector)).element),
+  provide: HostElementRef,
+  useFactory: () =>
+    new HostElementRef(componentScope(inject(CraftInjector)).element),
 };
 
 // The providers of a component's own injector, prepared once for a
@@ -5368,17 +5370,17 @@ const componentScopeProviders = new WeakMap<
   object,
   {
     readonly name: string;
-    readonly prepared: ReturnType<typeof ɵprepareEnvironmentProviders>;
+    readonly prepared: ReturnType<typeof ɵprepareChildInjectorProviders>;
   }
 >();
 
 function preparedComponentProviders(definition: {
   readonly name: string;
   readonly meta: { readonly providers?: readonly unknown[] };
-}): ReturnType<typeof ɵprepareEnvironmentProviders> {
+}): ReturnType<typeof ɵprepareChildInjectorProviders> {
   const cached = componentScopeProviders.get(definition);
   if (cached?.name === definition.name) return cached.prepared;
-  const prepared = ɵprepareEnvironmentProviders([
+  const prepared = ɵprepareChildInjectorProviders([
     ...componentHostProviders(definition),
     SCOPE_RENDER_IDENTITY,
     ...(definition.meta.providers ?? []),
@@ -5537,7 +5539,7 @@ class ComponentInputsHandler implements ProxyHandler<object> {
 class ComponentRenderedNode implements RenderedNode {
   readonly kind = 'component';
   private destroyed = false;
-  private environmentInjector: EnvironmentInjector | undefined;
+  private environmentInjector: CraftInjector | undefined;
   private readonly propKeys: string[];
   // Renderer-private cells: application code receives the values they hold
   // through the input shells, never the cells themselves.
@@ -5609,15 +5611,15 @@ class ComponentRenderedNode implements RenderedNode {
         ? parent
         : (context.renderer.parentOf(parent) as NativeElement | null));
     // The runtime accepts any parent injector even
-    // though the public helper narrows the type to EnvironmentInjector. Keep
+    // though the public helper narrows the type to CraftInjector. Keep
     // the immediate parent here: unwrapping it through
-    // `get(EnvironmentInjector)` would skip route-scoped providers such as
+    // `get(CraftInjector)` would skip route-scoped providers such as
     // CraftRouteContext and ChildrenOutletContexts.
-    const parentInjector = context.injector as EnvironmentInjector;
+    const parentInjector = context.injector as CraftInjector;
     if (!composition) {
       const scopeInjector =
         additionalProviders.length === 0
-          ? ɵcreatePreparedEnvironmentInjector(
+          ? ɵcreatePreparedChildInjector(
               preparedComponentProviders(definition),
               parentInjector,
               {
@@ -5625,14 +5627,14 @@ class ComponentRenderedNode implements RenderedNode {
                 element: componentElement,
               } satisfies ComponentScope,
             )
-          : createEnvironmentInjector(
+          : createCraftChildInjector(
               [
                 ...componentHostProviders(definition),
                 provideCraftRenderIdentity(componentRenderContext.identity),
                 ...(definition.meta.providers ?? []),
                 {
-                  provide: ElementRef,
-                  useValue: new ElementRef(componentElement),
+                  provide: HostElementRef,
+                  useValue: new HostElementRef(componentElement),
                 },
                 ...additionalProviders,
               ],
@@ -5642,7 +5644,7 @@ class ComponentRenderedNode implements RenderedNode {
       // A service transform wraps what the scope above resolved, so it has to
       // live one scope below the providers it decorates.
       this.environmentInjector = definition.service.length
-        ? createEnvironmentInjector(
+        ? createCraftChildInjector(
             [...definition.service],
             scopeInjector,
             'CraftComponentServiceTransforms',
@@ -5724,7 +5726,7 @@ class ComponentRenderedNode implements RenderedNode {
         })
       : renderInOwnInjector(
           componentRenderContext,
-          this.environmentInjector as EnvironmentInjector,
+          this.environmentInjector as CraftInjector,
           this.resolvedServices,
           this.ownAmbient,
         );
@@ -5739,7 +5741,7 @@ class ComponentRenderedNode implements RenderedNode {
 
     if (composition) {
       this.effectRef = untracked(() =>
-        runInInjectionContext(parentInjector, () =>
+        runInCraftContext(parentInjector, () =>
           ɵcraftEffectRef(
             'component-render',
             (onCleanup: (cleanup: () => void) => void) => {
@@ -5832,7 +5834,7 @@ class ComponentRenderedNode implements RenderedNode {
       this.ownAmbient ?? new RenderAmbient(environmentInjector, undefined),
     );
     const stopWithInjector = () => renderEffect.destroy();
-    const owner = environmentInjector as EnvironmentInjector & {
+    const owner = environmentInjector as CraftInjector & {
       ɵonDestroy?: (callback: () => void) => void;
     };
     if (typeof owner.ɵonDestroy === 'function') {
@@ -5851,7 +5853,7 @@ class ComponentRenderedNode implements RenderedNode {
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     args: readonly unknown[],
     componentElement: NativeElement | null,
-    parentInjector: EnvironmentInjector,
+    parentInjector: CraftInjector,
     additionalProviders: readonly CraftServiceProvider[],
     hostTarget: NativeElement | undefined,
     context: RenderContext,
@@ -5864,15 +5866,15 @@ class ComponentRenderedNode implements RenderedNode {
     }
 
     this.view.patchChildren([]);
-    this.environmentInjector = createEnvironmentInjector(
+    this.environmentInjector = createCraftChildInjector(
       [
         ...componentHostProviders(definition),
         provideCraftRenderIdentity(componentRenderContext.identity),
         ...(definition.meta.providers ?? []),
         ...(this.componentProviders ?? composition.providers ?? []),
         {
-          provide: ElementRef,
-          useValue: new ElementRef(componentElement),
+          provide: HostElementRef,
+          useValue: new HostElementRef(componentElement),
         },
         ...additionalProviders,
       ],
@@ -6002,7 +6004,7 @@ class ComponentRenderedNode implements RenderedNode {
         ...definition.service,
       ];
       if (scopedProviders.length > 0) {
-        renderInjector = createEnvironmentInjector(
+        renderInjector = createCraftChildInjector(
           scopedProviders,
           environmentInjector,
           'CraftComponentProviders',
@@ -6037,7 +6039,7 @@ class ComponentRenderedNode implements RenderedNode {
     }
 
     this.composedTemplateEffect = untracked(() =>
-      runInInjectionContext(renderInjector, () =>
+      runInCraftContext(renderInjector, () =>
         ɵcraftEffectRef('component-template', () => {
           this.renderComposedTemplate(
             definition,
@@ -6076,13 +6078,13 @@ class ComponentRenderedNode implements RenderedNode {
   private installComponentExceptionEffect(
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     args: readonly unknown[],
-    renderInjector: EnvironmentInjector,
+    renderInjector: CraftInjector,
     renderContext: RenderContext,
     context: RenderContext,
     hostTarget: NativeElement | undefined,
   ): void {
     this.componentExceptionEffect = untracked(() =>
-      runInInjectionContext(renderInjector, () =>
+      runInCraftContext(renderInjector, () =>
         ɵcraftEffectRef(
           'component-catch-node-resource-exceptions',
           () => {
@@ -6150,7 +6152,7 @@ class ComponentRenderedNode implements RenderedNode {
   private registerRuntimeTargets(
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     factoryContext: unknown,
-    injector: EnvironmentInjector,
+    injector: CraftInjector,
   ): void {
     if (this.registrationReleases.length > 0) {
       ɵrunCraftCleanups(this.registrationReleases.splice(0));
@@ -6199,7 +6201,7 @@ class ComponentRenderedNode implements RenderedNode {
   private renderComposedTemplate(
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     args: readonly unknown[],
-    renderInjector: EnvironmentInjector,
+    renderInjector: CraftInjector,
     renderContext: RenderContext,
     context: RenderContext,
     hostTarget: NativeElement | undefined,
@@ -6290,7 +6292,7 @@ class ComponentRenderedNode implements RenderedNode {
   private renderComposedException(
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     exception: AnyCraftException,
-    environmentInjector: EnvironmentInjector,
+    environmentInjector: CraftInjector,
     renderContext: RenderContext,
     context: RenderContext,
     hostTarget: NativeElement | undefined,
@@ -6325,7 +6327,7 @@ class ComponentRenderedNode implements RenderedNode {
       }
       this.view.patchChildren([]);
     } else {
-      const resolved = runInInjectionContext(environmentInjector, () =>
+      const resolved = runInCraftContext(environmentInjector, () =>
         resolveCatchHandler(
           blockHandler!,
           exception,
@@ -6682,7 +6684,7 @@ class DeferRenderedNode implements RenderedNode {
               this.context.componentName,
             ),
           };
-          runInInjectionContext(this.context.injector, () =>
+          runInCraftContext(this.context.injector, () =>
             executeDomEventHooks(hooks, interaction, () =>
               this.startLoad('interaction'),
             ),
@@ -6758,7 +6760,7 @@ class DeferRenderedNode implements RenderedNode {
       return Promise.resolve('error');
     }
     if (isCraftReplaying() && !replay) return Promise.resolve('error');
-    const session = runInInjectionContext(this.context.injector, () =>
+    const session = runInCraftContext(this.context.injector, () =>
       ɵinjectSendContextSession(),
     );
     const activation =
@@ -6767,7 +6769,7 @@ class DeferRenderedNode implements RenderedNode {
             name: trigger,
             ...(trigger === 'interaction'
               ? {
-                  correlationId: runInInjectionContext(
+                  correlationId: runInCraftContext(
                     this.context.injector,
                     () =>
                       ɵcurrentCorrelationId(ɵinjectCorrelationIdService()) ??
@@ -7332,7 +7334,7 @@ export type InterpretedRenderOptions = Readonly<{
 export function mountInterpretedComponent<Props extends object>(
   component: CraftComponent<Props>,
   host: Element,
-  injector: Injector,
+  injector: CraftInjector,
   props: Props,
 ): MountedCraftComponent<Props> {
   const craftInjector = injector;
@@ -7351,7 +7353,7 @@ export function mountInterpretedComponent<Props extends object>(
 export function mountInterpretedComponentWithOptions<Props extends object>(
   component: CraftComponent<Props>,
   host: Element,
-  injector: Injector,
+  injector: CraftInjector,
   props: Props,
   options: InterpretedRenderOptions,
 ): MountedCraftComponent<Props> {
@@ -7401,7 +7403,7 @@ export function mountInterpretedComponentWithOptions<Props extends object>(
 export function mountInterpretedComponentTemplate<Context>(
   component: CraftComponent<any>,
   host: Element,
-  injector: Injector,
+  injector: CraftInjector,
   context: Context,
   additionalProviders: readonly CraftServiceProvider[] = [],
 ): MountedCraftTemplate<Context> {

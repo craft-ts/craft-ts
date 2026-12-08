@@ -26,7 +26,10 @@ import { componentCounter } from './page-count.plugin.mjs';
 
 const app = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(app, '../..');
-const output = resolve(workspace, process.env.PAGE_OUTPUT ?? 'tmp/perf-lab/page');
+const output = resolve(
+  workspace,
+  process.env.PAGE_OUTPUT ?? 'tmp/perf-lab/page',
+);
 const variants = (
   process.env.PAGE_VARIANTS ?? 'craft=craft-page,solid=solid-page'
 )
@@ -71,8 +74,23 @@ async function buildVariant(variant, { minify, count }) {
     plugins: count ? [componentCounter()] : [],
     resolve: {
       alias: {
+        '@craft-ts/core/testing': join(
+          variant.root,
+          'libs/core/src/testing.ts',
+        ),
+        '@craft-ts/core/devtools': join(
+          variant.root,
+          'libs/core/src/devtools.ts',
+        ),
+        '@craft-ts/core/internal': join(
+          variant.root,
+          'libs/core/src/internal.ts',
+        ),
         '@craft-ts/core': join(variant.root, 'libs/core/src/index.ts'),
-        '@craft-ts/component': join(variant.root, 'libs/component/src/index.ts'),
+        '@craft-ts/component': join(
+          variant.root,
+          'libs/component/src/index.ts',
+        ),
         '@craft-ts/style': join(variant.root, 'libs/style/src/index.ts'),
       },
     },
@@ -189,9 +207,22 @@ async function measure(browser, url, scale) {
 // -- Equivalence --------------------------------------------------------------
 
 const BENCH_STEPS = [
-  'toggle-one', 'counter', 'filter', 'filter', 'sort', 'sort', 'tab', 'tab',
-  'theme', 'theme', 'toggle-menu', 'toggle-menu', 'read-all', 'density',
-  'density', 'noop',
+  'toggle-one',
+  'counter',
+  'filter',
+  'filter',
+  'sort',
+  'sort',
+  'tab',
+  'tab',
+  'theme',
+  'theme',
+  'toggle-menu',
+  'toggle-menu',
+  'read-all',
+  'density',
+  'density',
+  'noop',
 ];
 const UI_STEPS = [
   ['chip pending', (p) => p.click('.chip >> nth=2')],
@@ -199,27 +230,57 @@ const UI_STEPS = [
   ['sort score', (p) => p.click('.sort-header >> nth=3 >> button')],
   ['sort score again', (p) => p.click('.sort-header >> nth=3 >> button')],
   ['sort joined', (p) => p.click('.sort-header >> nth=4 >> button')],
-  ['star row 1', (p) => p.click('tbody tr >> nth=0 >> .cell--actions button >> nth=1')],
-  ['view row 3', (p) => p.click('tbody tr >> nth=2 >> .cell--actions button >> nth=0')],
-  ['flag row 2', (p) => p.click('tbody tr >> nth=1 >> .cell--actions button >> nth=2')],
-  ['view row 3 again', (p) => p.click('tbody tr >> nth=2 >> .cell--actions button >> nth=0')],
+  [
+    'star row 1',
+    (p) => p.click('tbody tr >> nth=0 >> .cell--actions button >> nth=1'),
+  ],
+  [
+    'view row 3',
+    (p) => p.click('tbody tr >> nth=2 >> .cell--actions button >> nth=0'),
+  ],
+  [
+    'flag row 2',
+    (p) => p.click('tbody tr >> nth=1 >> .cell--actions button >> nth=2'),
+  ],
+  [
+    'view row 3 again',
+    (p) => p.click('tbody tr >> nth=2 >> .cell--actions button >> nth=0'),
+  ],
   ['search type', (p) => p.fill('.search__input', 'ada')],
   ['search clear', (p) => p.click('.search .icon-btn')],
   ['menu open', (p) => p.click('.user-menu__toggle')],
   ['menu close', (p) => p.click('.user-menu__toggle')],
-  ['density button', (p) => p.click('.toolbar__group >> nth=1 >> .btn >> nth=1')],
+  [
+    'density button',
+    (p) => p.click('.toolbar__group >> nth=1 >> .btn >> nth=1'),
+  ],
   ['reset button', (p) => p.click('.toolbar__group >> nth=1 >> .btn >> nth=0')],
   ['bell', (p) => p.click('.bell')],
-  ['like card', (p) => p.click('.card >> nth=0 >> .card__actions .btn >> nth=0')],
-  ['pin card', (p) => p.click('.card >> nth=1 >> .card__actions .btn >> nth=1')],
-  ['unpin card', (p) => p.click('.card >> nth=1 >> .card__actions .btn >> nth=1')],
+  [
+    'like card',
+    (p) => p.click('.card >> nth=0 >> .card__actions .btn >> nth=0'),
+  ],
+  [
+    'pin card',
+    (p) => p.click('.card >> nth=1 >> .card__actions .btn >> nth=1'),
+  ],
+  [
+    'unpin card',
+    (p) => p.click('.card >> nth=1 >> .card__actions .btn >> nth=1'),
+  ],
   ['check task', (p) => p.click('.card >> nth=2 >> .task-toggle input')],
   ['tab notes', (p) => p.click('.tab >> nth=2')],
   ['tab files', (p) => p.click('.tab >> nth=1')],
   ['tab board', (p) => p.click('.tab >> nth=0')],
   ['edit text', (p) => p.fill('.form-field >> nth=1 >> input', 'Hopper')],
-  ['edit textarea', (p) => p.fill('.form-field >> nth=4 >> textarea', 'A few words')],
-  ['edit select', (p) => p.selectOption('.form-field >> nth=7 >> select', 'Design')],
+  [
+    'edit textarea',
+    (p) => p.fill('.form-field >> nth=4 >> textarea', 'A few words'),
+  ],
+  [
+    'edit select',
+    (p) => p.selectOption('.form-field >> nth=7 >> select', 'Design'),
+  ],
   ['toggle checkbox', (p) => p.click('.control--check')],
   ['clear required', (p) => p.fill('.form-field >> nth=0 >> input', '')],
 ];
@@ -280,7 +341,8 @@ function firstDifference(left, right) {
   const length = Math.min(a.length, b.length);
   let index = 0;
   while (index < length && a[index] === b[index]) index++;
-  const around = (lines) => lines.slice(Math.max(0, index - 3), index + 4).join('\n');
+  const around = (lines) =>
+    lines.slice(Math.max(0, index - 3), index + 4).join('\n');
   return `line ${index} (${a.length} vs ${b.length} lines)\n--- first\n${around(a)}\n--- second\n${around(b)}`;
 }
 
@@ -291,7 +353,11 @@ async function equivalence(browser, servers, countServers) {
     for (const variant of variants)
       traces.set(
         variant.label,
-        await trace(browser, (countMode ? countServers : servers).get(variant.label), scale),
+        await trace(
+          browser,
+          (countMode ? countServers : servers).get(variant.label),
+          scale,
+        ),
       );
     const [reference, ...others] = [...traces];
     const [referenceLabel, referenceTrace] = reference;
@@ -319,7 +385,9 @@ async function equivalence(browser, servers, countServers) {
       instances: referenceTrace.counts
         ? Object.values(referenceTrace.counts).reduce((a, b) => a + b, 0)
         : undefined,
-      types: referenceTrace.counts ? Object.keys(referenceTrace.counts).length : undefined,
+      types: referenceTrace.counts
+        ? Object.keys(referenceTrace.counts).length
+        : undefined,
       counts: referenceTrace.counts,
     };
     console.log(
@@ -345,7 +413,10 @@ try {
   if (checkMode !== 'false') {
     const plain = new Map();
     for (const variant of variants) {
-      const server = await buildVariant(variant, { minify: false, count: countMode });
+      const server = await buildVariant(variant, {
+        minify: false,
+        count: countMode,
+      });
       servers.push(server);
       (countMode ? countServers : plain).set(variant.label, server.url);
     }
@@ -354,7 +425,10 @@ try {
   if (checkMode !== 'only') {
     const urls = new Map();
     for (const variant of variants) {
-      const server = await buildVariant(variant, { minify: true, count: false });
+      const server = await buildVariant(variant, {
+        minify: true,
+        count: false,
+      });
       servers.push(server);
       urls.set(variant.label, server.url);
     }
@@ -378,11 +452,16 @@ try {
           ]),
         );
       result.cases.push({ scale, table, samples: Object.fromEntries(samples) });
-      console.log(`\nscale ${scale}, ${runs} runs, ${iterations} loops each, CPU x${throttle}`);
+      console.log(
+        `\nscale ${scale}, ${runs} runs, ${iterations} loops each, CPU x${throttle}`,
+      );
       console.table(table);
     }
   }
-  await writeFile(join(output, 'report.json'), JSON.stringify(result, null, 2) + '\n');
+  await writeFile(
+    join(output, 'report.json'),
+    JSON.stringify(result, null, 2) + '\n',
+  );
 } finally {
   await browser.close();
   for (const server of servers) await server.close();

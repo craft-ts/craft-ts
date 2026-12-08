@@ -1,6 +1,6 @@
 import {
   inject,
-  LOCALE_ID,
+  CRAFT_LOCALE_ID,
   signal,
   type Provider,
   type Signal,
@@ -53,7 +53,7 @@ function resolveLoadingTextForLocale(locale: string): string {
  * The text rendered by {@link DefaultCraftPendingComponent}. A `Signal<string>`
  * so a reactive translation source can be plugged in via {@link withLoadingText}.
  *
- * The default reads {@link LOCALE_ID} and picks a built-in translation (English
+ * The default reads {@link CRAFT_LOCALE_ID} and picks a built-in translation (English
  * and French shipped; unknown locales fall back to English).
  */
 let defaultCraftPendingComponent: CraftRouteTargetInput | undefined;
@@ -98,8 +98,15 @@ function pendingService<T>(
     inject: (api[metadataName] as { inject(): T }).inject,
   };
 }
-function pendingHelper<T>(service: unknown, name: string): () => Generator<never, T, unknown> {
-  return (service as Record<string, unknown>)[name] as () => Generator<never, T, unknown>;
+function pendingHelper<T>(
+  service: unknown,
+  name: string,
+): () => Generator<never, T, unknown> {
+  return (service as Record<string, unknown>)[name] as () => Generator<
+    never,
+    T,
+    unknown
+  >;
 }
 
 const craftLoadingTextService = ɵcraftValueService(
@@ -110,7 +117,7 @@ const craftLoadingTextService = ɵcraftValueService(
         ? inputs.$provided()
         : inputs.$provided;
     }
-    return signal(resolveLoadingTextForLocale(inject(LOCALE_ID)));
+    return signal(resolveLoadingTextForLocale(inject(CRAFT_LOCALE_ID)));
   },
 );
 const craftPendingComponentService = ɵcraftValueService(
@@ -146,9 +153,21 @@ const pendingComponent = pendingService<CraftRouteTargetInput>(
   'provideCraftPendingComponent',
   'CRAFT_PENDING_COMPONENT_META_DATA',
 );
-const stayMs = pendingService<number>(craftStayMsService, 'provideCraftStayMs', 'CRAFT_STAY_MS_META_DATA');
-const blankMs = pendingService<number>(craftBlankMsService, 'provideCraftBlankMs', 'CRAFT_BLANK_MS_META_DATA');
-const pendingMinMs = pendingService<number>(craftPendingMinMsService, 'provideCraftPendingMinMs', 'CRAFT_PENDING_MIN_MS_META_DATA');
+const stayMs = pendingService<number>(
+  craftStayMsService,
+  'provideCraftStayMs',
+  'CRAFT_STAY_MS_META_DATA',
+);
+const blankMs = pendingService<number>(
+  craftBlankMsService,
+  'provideCraftBlankMs',
+  'CRAFT_BLANK_MS_META_DATA',
+);
+const pendingMinMs = pendingService<number>(
+  craftPendingMinMsService,
+  'provideCraftPendingMinMs',
+  'CRAFT_PENDING_MIN_MS_META_DATA',
+);
 const errorComponent = pendingService<CraftExceptionComponentDescriptor | null>(
   craftErrorComponentService,
   'provideCraftErrorComponent',
@@ -163,22 +182,32 @@ export const CraftPendingComponent = pendingHelper<CraftRouteTargetInput>(
   craftPendingComponentService,
   'CraftPendingComponent',
 );
-export const CraftStayMs = pendingHelper<number>(craftStayMsService, 'CraftStayMs');
-export const CraftBlankMs = pendingHelper<number>(craftBlankMsService, 'CraftBlankMs');
+export const CraftStayMs = pendingHelper<number>(
+  craftStayMsService,
+  'CraftStayMs',
+);
+export const CraftBlankMs = pendingHelper<number>(
+  craftBlankMsService,
+  'CraftBlankMs',
+);
 export const CraftPendingMinMs = pendingHelper<number>(
   craftPendingMinMsService,
   'CraftPendingMinMs',
 );
-export const CraftErrorComponent = pendingHelper<CraftExceptionComponentDescriptor | null>(
-  craftErrorComponentService,
-  'CraftErrorComponent',
-);
-export const ɵinjectCraftLoadingText = (): Signal<string> => loadingText.inject();
-export const ɵinjectCraftPendingComponent = (): CraftRouteTargetInput => pendingComponent.inject();
+export const CraftErrorComponent =
+  pendingHelper<CraftExceptionComponentDescriptor | null>(
+    craftErrorComponentService,
+    'CraftErrorComponent',
+  );
+export const ɵinjectCraftLoadingText = (): Signal<string> =>
+  loadingText.inject();
+export const ɵinjectCraftPendingComponent = (): CraftRouteTargetInput =>
+  pendingComponent.inject();
 export const ɵinjectCraftStayMs = (): number => stayMs.inject();
 export const ɵinjectCraftBlankMs = (): number => blankMs.inject();
 export const ɵinjectCraftPendingMinMs = (): number => pendingMinMs.inject();
-export const ɵinjectCraftErrorComponent = (): CraftExceptionComponentDescriptor | null => errorComponent.inject();
+export const ɵinjectCraftErrorComponent =
+  (): CraftExceptionComponentDescriptor | null => errorComponent.inject();
 
 /**
  * Phase 1 duration (ms): how long the outlet keeps the **previous page** on
@@ -253,9 +282,7 @@ export function isCraftLoadingFeature(
 export function withPendingComponent(
   component: CraftRouteTargetInput,
 ): CraftLoadingFeature {
-  return craftLoadingFeature([
-    pendingComponent.provide(component) as Provider,
-  ]);
+  return craftLoadingFeature([pendingComponent.provide(component) as Provider]);
 }
 
 /**
@@ -266,9 +293,7 @@ export function withPendingComponent(
 export function withLoadingText(
   factory: () => Signal<string>,
 ): CraftLoadingFeature {
-  return craftLoadingFeature([
-    loadingText.provide(factory) as Provider,
-  ]);
+  return craftLoadingFeature([loadingText.provide(factory) as Provider]);
 }
 
 /**
@@ -306,9 +331,7 @@ export function withTransitionTimings(thresholds: {
 export function withErrorComponent(
   component: CraftExceptionComponentDescriptor,
 ): CraftLoadingFeature {
-  return craftLoadingFeature([
-    errorComponent.provide(component) as Provider,
-  ]);
+  return craftLoadingFeature([errorComponent.provide(component) as Provider]);
 }
 
 /**

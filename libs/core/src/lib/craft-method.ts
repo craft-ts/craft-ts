@@ -1,9 +1,9 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   inject,
-  Injector,
+  CraftInjector,
   Provider,
-  runInInjectionContext,
+  runInCraftContext,
 } from './host/craft-compat';
 import type {
   BrandedServiceProvider,
@@ -165,8 +165,8 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   | TrackedCraftMethod<CraftMethodWithReceiver<This, Args, Result>, Yielded>
   | TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, Yielded>
 > {
-  assertInInjectionContext(craftMethod);
-  const injector = inject(Injector);
+  assertInCraftContext(craftMethod);
+  const injector = inject(CraftInjector);
   const resolvedName = resolveCraftMethodName(nameOrConfig);
   // Created in an insertion: the method carries its primitive's runtime
   // context (`injectStateMethodRuntimeContext()`, …) on its own injector.
@@ -194,7 +194,7 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   const wrapFn = <Factory extends (...args: never[]) => unknown>(
     factory: Factory,
   ): Factory =>
-    runInInjectionContext(methodInjector, () => injectFnWrapper()(factory));
+    runInCraftContext(methodInjector, () => injectFnWrapper()(factory));
 
   if (maybeFactory) {
     const self = selfOrFactory as This;
@@ -208,10 +208,12 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
     return createNamedPrimitiveGen(
       resolvedName,
       markYieldableValue(
-        markYieldableMethod(markCraftMethod(callable) as TrackedCraftMethod<
-          CraftMethodWithoutReceiver<Args, Result>,
-          Yielded
-        >),
+        markYieldableMethod(
+          markCraftMethod(callable) as TrackedCraftMethod<
+            CraftMethodWithoutReceiver<Args, Result>,
+            Yielded
+          >,
+        ),
         resolvedName,
       ),
       { markMembers: false },
@@ -231,10 +233,12 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   return createNamedPrimitiveGen(
     resolvedName,
     markYieldableValue(
-      markYieldableMethod(markCraftMethod(callable) as TrackedCraftMethod<
-        CraftMethodWithReceiver<This, Args, Result>,
-        Yielded
-      >),
+      markYieldableMethod(
+        markCraftMethod(callable) as TrackedCraftMethod<
+          CraftMethodWithReceiver<This, Args, Result>,
+          Yielded
+        >,
+      ),
       resolvedName,
     ),
     { markMembers: false },
@@ -243,11 +247,11 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
 
 function executeCraftMethod<This, Args extends unknown[], Yielded, Result>(
   factory: CraftMethodGenerator<This, Args, Yielded, Result>,
-  injector: Injector,
+  injector: CraftInjector,
   self: This,
   args: Args,
 ): Result {
-  return runInInjectionContext(injector, () => {
+  return runInCraftContext(injector, () => {
     const result = factory.apply(self, args);
 
     if (!isGenerator(result)) {

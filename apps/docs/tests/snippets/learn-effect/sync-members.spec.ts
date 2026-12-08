@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -147,7 +148,7 @@ describe('Effect synchronous members snippet', () => {
     const mounted = mountCraftComponent(
       CartTotal,
       element,
-      injector as unknown as Injector,
+      injector as unknown as CraftInjector,
     );
     CraftTestBed.tick();
 

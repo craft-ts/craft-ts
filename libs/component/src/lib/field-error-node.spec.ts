@@ -14,9 +14,9 @@ import {
   insertFormAttributes,
   insertNoopTypingAnchor,
   insertSelectFormTree,
-  setupCraftServiceTest,
   state,
 } from '@craft-ts/core';
+import { setupCraftServiceTest } from '@craft-ts/core/testing';
 import {
   craftComponent,
   div,
@@ -34,20 +34,42 @@ describe('fieldErrorNode', () => {
     const { Login, provideLogin } = craftService(
       { name: 'Login', providedIn: 'toProvide' },
       function* () {
-        const login = yield* state('login', { email: '' }, insertForm(
-          insertSelectFormTree('email', insertNoopTypingAnchor,
-            insertFormAttributes(() => ({ validators: [cRequired()] }))),
-        ));
+        const login = yield* state(
+          'login',
+          { email: '' },
+          insertForm(
+            insertSelectFormTree(
+              'email',
+              insertNoopTypingAnchor,
+              insertFormAttributes(() => ({ validators: [cRequired()] })),
+            ),
+          ),
+        );
         yield* craftExpose('emailField', login.form.selectEmail());
       },
     );
-    const LoginForm = craftComponent('ShortcutLogin', { providers: [provideLogin()] }, () => {
-      const field = input('ShortcutEmail', {}).pipe(CraftFieldDirective(Login.emailField));
-      expectTypeOf<CraftNodeChildrenFieldExceptions<typeof field>>().not.toEqualTypeOf<never>();
-      const handled = field.pipe(fieldErrorNode.exhaustive({ required: () => p('Required.') }, { visibility: 'always' }));
-      expectTypeOf<CraftNodeChildrenFieldExceptions<typeof handled>>().toEqualTypeOf<never>();
-      return handled;
-    });
+    const LoginForm = craftComponent(
+      'ShortcutLogin',
+      { providers: [provideLogin()] },
+      () => {
+        const field = input('ShortcutEmail', {}).pipe(
+          CraftFieldDirective(Login.emailField),
+        );
+        expectTypeOf<
+          CraftNodeChildrenFieldExceptions<typeof field>
+        >().not.toEqualTypeOf<never>();
+        const handled = field.pipe(
+          fieldErrorNode.exhaustive(
+            { required: () => p('Required.') },
+            { visibility: 'always' },
+          ),
+        );
+        expectTypeOf<
+          CraftNodeChildrenFieldExceptions<typeof handled>
+        >().toEqualTypeOf<never>();
+        return handled;
+      },
+    );
     const view = await renderCraftComponent(LoginForm);
     await view.flush();
     expect(view.element.textContent).toContain('Required.');
@@ -57,19 +79,37 @@ describe('fieldErrorNode', () => {
     const { SelectorLogin, provideSelectorLogin } = craftService(
       { name: 'SelectorLogin', providedIn: 'toProvide' },
       function* () {
-        yield* state('login', { email: '' }, insertForm(
-          insertSelectFormTree('email', insertNoopTypingAnchor,
-            insertFormAttributes(() => ({ validators: [cRequired()] }))),
-        ));
+        yield* state(
+          'login',
+          { email: '' },
+          insertForm(
+            insertSelectFormTree(
+              'email',
+              insertNoopTypingAnchor,
+              insertFormAttributes(() => ({ validators: [cRequired()] })),
+            ),
+          ),
+        );
       },
     );
-    const LoginForm = craftComponent('SelectorShortcutLogin', { providers: [provideSelectorLogin()] }, () => {
-      const field = input('SelectorEmail', {}).pipe(
-        CraftFieldDirective(SelectorLogin.login.form.selectEmail),
-      );
-      expectTypeOf<CraftNodeChildrenFieldExceptions<typeof field>>().not.toEqualTypeOf<never>();
-      return field.pipe(fieldErrorNode.exhaustive({ required: () => p('Required.') }, { visibility: 'always' }));
-    });
+    const LoginForm = craftComponent(
+      'SelectorShortcutLogin',
+      { providers: [provideSelectorLogin()] },
+      () => {
+        const field = input('SelectorEmail', {}).pipe(
+          CraftFieldDirective(SelectorLogin.login.form.selectEmail),
+        );
+        expectTypeOf<
+          CraftNodeChildrenFieldExceptions<typeof field>
+        >().not.toEqualTypeOf<never>();
+        return field.pipe(
+          fieldErrorNode.exhaustive(
+            { required: () => p('Required.') },
+            { visibility: 'always' },
+          ),
+        );
+      },
+    );
     const view = await renderCraftComponent(LoginForm);
     await view.flush();
     expect(view.element.textContent).toContain('Required.');
@@ -368,7 +408,8 @@ describe('fieldErrorNode', () => {
       'fieldExceptionComponentBoundary',
       { providers: [provideFieldExceptionComponentBoundaryView()] },
       function* () {
-        const { form } = (yield* FieldExceptionComponentBoundaryView()).credentials;
+        const { form } = (yield* FieldExceptionComponentBoundaryView())
+          .credentials;
         return div([
           input({ id: 'email' }).pipe(CraftFieldDirective(form.selectEmail())),
           input({ id: 'password' }).pipe(

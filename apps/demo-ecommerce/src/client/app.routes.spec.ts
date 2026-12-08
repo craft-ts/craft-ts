@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  CraftTestBed,
   createServerFunctionFetchTransport,
   LocalStoragePersister,
   provideCraftRouter,
@@ -12,11 +11,20 @@ import {
   provideStoragePersister,
   provideStorageService,
   SessionStorageService,
-  ɵInjector as Injector,
-  ɵinjectCraftRouterRuntime,
-  ɵrunInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from '@craft-ts/core';
-import { afterEach, beforeEach, describe, expect, inject, it, vi } from 'vitest';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { CraftTestBed } from '@craft-ts/core/testing';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from 'vitest';
 import { demoAccounts } from '../shared/accounts';
 import { AppShell } from './app-shell';
 import { appRoutes } from './app.routes';
@@ -71,13 +79,19 @@ describe('demo e-commerce pages', () => {
         }),
         provideCraftRouter(appRoutes.toRoutes()),
         provideServerFunctionTransport(
-          createServerFunctionFetchTransport({ endpoint: `${serverUrl}/__server-functions` }),
+          createServerFunctionFetchTransport({
+            endpoint: `${serverUrl}/__server-functions`,
+          }),
         ),
       ],
     });
     element = document.createElement('div');
     document.body.append(element);
-    mounted = mountCraftComponent(AppShell, element, CraftTestBed.inject(Injector));
+    mounted = mountCraftComponent(
+      AppShell,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
   });
 
@@ -87,7 +101,7 @@ describe('demo e-commerce pages', () => {
   });
 
   const open = (url: string) => {
-    const router = ɵrunInInjectionContext(CraftTestBed.inject(Injector), () =>
+    const router = runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
       ɵinjectCraftRouterRuntime(),
     );
     if (!router) throw new Error('Craft router was not provided');
@@ -95,11 +109,16 @@ describe('demo e-commerce pages', () => {
     CraftTestBed.tick();
   };
   const shows = (text: string) =>
-    vi.waitFor(() => expect(element.textContent).toContain(text), { timeout: 5_000 });
+    vi.waitFor(() => expect(element.textContent).toContain(text), {
+      timeout: 5_000,
+    });
   const button = (name: string) =>
     vi.waitFor(() => {
-      const found = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-        (candidate) => candidate.textContent?.trim() === name && !candidate.disabled,
+      const found = [
+        ...element.querySelectorAll<HTMLButtonElement>('button'),
+      ].find(
+        (candidate) =>
+          candidate.textContent?.trim() === name && !candidate.disabled,
       );
       expect(found).toBeDefined();
       return found!;
@@ -119,14 +138,23 @@ describe('demo e-commerce pages', () => {
     open('/catalogue');
     await shows('La semaine des pâtisseries');
     await shows('−20 % sur toutes les pâtisseries');
-    const countdown = () => element.querySelector('.promo-countdown')?.textContent ?? '';
-    await vi.waitFor(() => expect(countdown()).toMatch(/(\d+ j )?(\d{2} h )?\d{2} min \d{2} s/));
+    const countdown = () =>
+      element.querySelector('.promo-countdown')?.textContent ?? '';
+    await vi.waitFor(() =>
+      expect(countdown()).toMatch(/(\d+ j )?(\d{2} h )?\d{2} min \d{2} s/),
+    );
     // One second later, the counter has moved.
     const first = countdown();
-    await vi.waitFor(() => expect(countdown()).not.toBe(first), { timeout: 3_000 });
+    await vi.waitFor(() => expect(countdown()).not.toBe(first), {
+      timeout: 3_000,
+    });
     const card = (name: string) =>
-      [...element.querySelectorAll('.card')].find((candidate) => candidate.textContent?.includes(name))?.textContent ?? '';
-    await vi.waitFor(() => expect(card('Croissant pur beurre')).toContain('3,00\u00a0€2,40\u00a0€'));
+      [...element.querySelectorAll('.card')].find((candidate) =>
+        candidate.textContent?.includes(name),
+      )?.textContent ?? '';
+    await vi.waitFor(() =>
+      expect(card('Croissant pur beurre')).toContain('3,00\u00a0€2,40\u00a0€'),
+    );
     expect(card('Espresso')).not.toContain('Promo');
   });
 

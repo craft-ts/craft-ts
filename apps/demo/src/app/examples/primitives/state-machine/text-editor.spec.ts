@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import TextEditorStateMachine from './text-editor';
@@ -10,7 +11,7 @@ function mount() {
   const mounted = mountCraftComponent(
     TextEditorStateMachine,
     element,
-    CraftTestBed.inject(Injector),
+    CraftTestBed.inject(CraftInjector),
   );
   CraftTestBed.tick();
 

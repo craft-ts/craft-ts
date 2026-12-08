@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { runInInjectionContext } from './host/craft-compat';
+import { runInCraftContext } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCraftRouterOutletController } from './craft-router-outlet';
@@ -16,7 +16,7 @@ class PageA {}
 class PageB {}
 
 function history() {
-  return CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory()!);
+  return CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory()!);
 }
 
 describe('the router outlet publishing a page', () => {
@@ -38,7 +38,7 @@ describe('the router outlet publishing a page', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     history().push('/a/1');
@@ -46,7 +46,7 @@ describe('the router outlet publishing a page', () => {
     // What the mounting component reads: the target, its inputs, its injector.
     const injectors = new Map<unknown, number>();
     const seen: string[] = [];
-    const watch = CraftTestBed.runInInjectionContext(() =>
+    const watch = CraftTestBed.runInCraftContext(() =>
       craftWatch(() => {
         const target = outlet.displayedTarget();
         const props = outlet.displayedProps();
@@ -72,18 +72,18 @@ describe('the router outlet publishing a page', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCraftRouter([{ path: 'a/:id', component: PageA }])],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     history().push('/a/1');
 
     // The page reads its inputs (displayedProps) and the live match (what
     // injectMatch() hands out) in one template.
-    const match = runInInjectionContext(outlet.displayedInjector()!, () =>
+    const match = runInCraftContext(outlet.displayedInjector()!, () =>
       ɵinjectCraftMatch(),
     )!;
     const seen: string[] = [];
-    const watch = CraftTestBed.runInInjectionContext(() =>
+    const watch = CraftTestBed.runInCraftContext(() =>
       craftWatch(() => {
         const props = outlet.displayedProps();
         const live = match();

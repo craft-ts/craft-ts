@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { craftComponent, mountCraftComponent, p } from '@craft-ts/component';
 import type {
   ComponentDepsOf,
@@ -98,12 +99,12 @@ describe('TypeSafeI18nDemo', () => {
     const mounted = mountCraftComponent(
       TypeSafeI18nDemo,
       host,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     const secondMounted = mountCraftComponent(
       TypeSafeI18nDemo,
       secondHost,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 

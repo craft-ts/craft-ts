@@ -17,7 +17,6 @@ const ROUTE_FILE = (registryBlock = '') => `
   export const { demoRoutes } = craftRoutes('demo', [
     craftRoute('query/:userId', {
       loadComponent: () => import('./query'),
-      componentDeps: {},
       canActivate: function* () {
         return craftException({ code: 'NOT_AUTHENTICATED' });
       },
@@ -133,7 +132,6 @@ describe('global-exception-registry-match', () => {
         export const { demoRoutes } = craftRoutes('demo', [
           craftRoute('query/:userId', {
             loadComponent: () => import('./query'),
-            componentDeps: {},
             canActivate: function* () {
               return craftException({ code: 'NOT_AUTHENTICATED' });
             },
@@ -188,7 +186,6 @@ describe('global-exception-registry-match', () => {
         export const { demoRoutes } = craftRoutes('demo', [
           craftRoute('query/:userId', {
             loadComponent: () => import('./query'),
-            componentDeps: {},
             canActivate: function* () {
               return craftException({ code: 'NOT_AUTHENTICATED' });
             },

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  CraftTestBed as TestBed,
   craftUse,
   injectCorrelationIdService,
   provideCorrelationIdTracking,
@@ -10,6 +9,7 @@ import {
   subject,
   type FnWrapper,
 } from '@craft-ts/core';
+import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
 import {
   createCraftStream,
   fromSubscribable,
@@ -47,7 +47,7 @@ describe('provideStreamTrace', () => {
     const trace = collector();
     TestBed.configureTestingModule({ providers: [trace.provider] });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(of(1, 2).pipe(map((n) => n * 10)), {}, { name: 'tens' });
     });
 
@@ -71,7 +71,7 @@ describe('provideStreamTrace', () => {
     const trace = collector();
     TestBed.configureTestingModule({ providers: [trace.provider] });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const source = of(1, 2).pipe(mergeMap((n) => of(n, n)));
       subscribe(source, {});
       subscribe(source, {});
@@ -89,7 +89,7 @@ describe('provideStreamTrace', () => {
     TestBed.configureTestingModule({ providers: [trace.provider] });
     const live = subject<number>();
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const subscription = subscribe(fromSubscribable(live), {});
       live.next(1);
       subscription.unsubscribe();
@@ -107,7 +107,7 @@ describe('provideStreamTrace', () => {
       sink.error(new Error('defect'));
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(failing, { error: () => undefined });
     });
 
@@ -119,7 +119,7 @@ describe('provideStreamTrace', () => {
     TestBed.configureTestingModule({ providers: [trace.provider] });
     const live = subject<string>();
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       craftUse(streamSignal('feed', fromSubscribable(live)));
       live.next('a');
     });
@@ -137,7 +137,7 @@ describe('provideStreamTrace', () => {
       providers: [provideCorrelationIdTracking(), trace.provider],
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       injectCorrelationIdService()?.generateAndSet('click');
       subscribe(of(1), {});
     });
@@ -151,7 +151,7 @@ describe('provideStreamTrace', () => {
       providers: [provideCraftProduction(), trace.provider],
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(of(1), {});
     });
 
@@ -168,7 +168,7 @@ describe('provideStreamTrace', () => {
       ],
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(of(1, 2), { next });
     });
 
@@ -199,7 +199,7 @@ describe('traceStage', () => {
     TestBed.configureTestingModule({ providers: [trace.provider] });
 
     const values: number[] = [];
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(
         of(1, 2).pipe(
           traceStage('source'),
@@ -228,7 +228,7 @@ describe('traceStage', () => {
       sink.error(new Error('late'));
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(failing.pipe(traceStage('after-source')), {
         error: () => undefined,
       });
@@ -239,7 +239,7 @@ describe('traceStage', () => {
 
   it('is a plain pass-through when nothing traces', () => {
     const values: number[] = [];
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(of(1, 2).pipe(traceStage('quiet')), {
         next: (value) => values.push(value),
       });
@@ -252,7 +252,7 @@ describe('traceStage', () => {
     const trace = collector();
     TestBed.configureTestingModule({ providers: [trace.provider] });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const shared = toSubscribable(of(1).pipe(traceStage('s')));
       shared.subscribe({});
       shared.subscribe({});
@@ -282,7 +282,7 @@ describe('function wrappers on stream handlers', () => {
     });
 
     const values: number[] = [];
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(
         of(1, 2).pipe(
           map((n) => n + 1),
@@ -305,7 +305,7 @@ describe('function wrappers on stream handlers', () => {
       ],
     });
 
-    const result = TestBed.runInInjectionContext(() => {
+    const result = TestBed.runInCraftContext(() => {
       const out: number[] = [];
       subscribe(of(1, 2, 3).pipe(map((n) => n * 2)), {
         next: (value) => out.push(value),
@@ -322,7 +322,7 @@ describe('function wrappers on stream handlers', () => {
       providers: [provideTakeAppSnapshot(snapshot)],
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(
         of(1).pipe(
           map(() => {
@@ -345,7 +345,7 @@ describe('function wrappers on stream handlers', () => {
       sink.error(new Error('source defect'));
     });
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(failing, { error: () => undefined });
     });
 

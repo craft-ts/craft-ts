@@ -1,9 +1,11 @@
 import {
-  applyCraftPageActions,
   ɵinjectCraftMethodReplayRegistry,
   ɵinjectCraftPrimitiveRegistry,
+} from '@craft-ts/core/internal';
+import {
+  applyCraftPageActions,
   type CraftPageAction,
-} from '@craft-ts/core';
+} from '@craft-ts/core/devtools';
 import type { DebugSnapshotRestoreOptions } from './debug-session-snapshot-launch';
 import { markCurrentDebugSessionAsRecipeRun } from './debug-session-persistence';
 import { captureLiveSnapshot } from './guided-resume-checkpoints';
@@ -19,7 +21,8 @@ import {
 } from './guided-resume-network';
 
 export const CRAFT_RESUME_RECIPE_QUERY_PARAM = 'craft-resume-recipe';
-export const CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM = 'craft-resume-recipe-launch';
+export const CRAFT_RESUME_RECIPE_LAUNCH_QUERY_PARAM =
+  'craft-resume-recipe-launch';
 const RUN_STATE_PREFIX = 'craft-ts.guided-resume.recipe-run.';
 const GUIDED_RESUME_WRITES_KEY = 'craft-ts.guided-resume.writes';
 const STEP_TIMEOUT_MS = 15_000;
@@ -100,10 +103,7 @@ export async function runResumeRecipe(
       context.mockChoices,
     );
   } else {
-    const mockChoices = resolveNetworkChoices(
-      recipe.network,
-      requestedChoices,
-    );
+    const mockChoices = resolveNetworkChoices(recipe.network, requestedChoices);
     const response = await fetch(
       `${runtime.logServerUrl}/sessions/recipes/${encodeURIComponent(recipeId)}/runs`,
       {
@@ -178,7 +178,13 @@ export async function runResumeRecipe(
             detail: step.type,
           },
           ...(step.type === 'handoff' && step['until'] === undefined
-            ? [{ at: new Date().toISOString(), kind: 'handoff-observed', step: index }]
+            ? [
+                {
+                  at: new Date().toISOString(),
+                  kind: 'handoff-observed',
+                  step: index,
+                },
+              ]
             : []),
         ],
       });
@@ -204,7 +210,11 @@ export async function runResumeRecipe(
       await updateRun(runtime.logServerUrl, recipe.id, context.runId, {
         status: 'running',
         events: [
-          { at: new Date().toISOString(), kind: 'writes-checked', detail: String(writes.length) },
+          {
+            at: new Date().toISOString(),
+            kind: 'writes-checked',
+            detail: String(writes.length),
+          },
         ],
       });
       throw new Error(
@@ -215,7 +225,11 @@ export async function runResumeRecipe(
       status: 'completed',
       currentStep: Math.max(0, recipe.steps.length - 1),
       events: [
-        { at: new Date().toISOString(), kind: 'writes-checked', detail: String(writes.length) },
+        {
+          at: new Date().toISOString(),
+          kind: 'writes-checked',
+          detail: String(writes.length),
+        },
         { at: new Date().toISOString(), kind: 'completed' },
       ],
     });
@@ -565,7 +579,11 @@ function recipeNetworkModeAt(
   let mode: 'functional' | 'mocked' = hasNetworkStep
     ? 'functional'
     : (recipe.network?.mode ?? 'functional');
-  for (let index = 0; index < Math.min(completedSteps, recipe.steps.length); index++) {
+  for (
+    let index = 0;
+    index < Math.min(completedSteps, recipe.steps.length);
+    index++
+  ) {
     const step = recipe.steps[index];
     if (
       step?.type === 'network' &&
@@ -1096,7 +1114,9 @@ function resolveNetworkChoices(
     return {};
   }
   const byCall = new Map(network.mocks.map((mock) => [mock.call, mock]));
-  const unknownCalls = Object.keys(overrides).filter((call) => !byCall.has(call));
+  const unknownCalls = Object.keys(overrides).filter(
+    (call) => !byCall.has(call),
+  );
   if (unknownCalls.length)
     throw new Error(`Unknown mocked Craft calls: ${unknownCalls.join(', ')}.`);
 
@@ -1109,7 +1129,9 @@ function resolveNetworkChoices(
       saved ??
       mock.defaultCaseId ??
       (mock.cases.length === 1 ? mock.cases[0]?.id : undefined);
-    const selected = mock.cases.find((candidate) => candidate.id === selectedId);
+    const selected = mock.cases.find(
+      (candidate) => candidate.id === selectedId,
+    );
     if (!selected) {
       const available = mock.cases.map((candidate) => candidate.id).join(', ');
       throw new Error(

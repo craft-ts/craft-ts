@@ -1,9 +1,9 @@
+import { type Provider } from '@craft-ts/core';
 import {
-  type Provider,
   ɵcraftValueService,
   ɵresolveOptionalService,
   ɵSERVICE_NOT_FOUND,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import { isCraftComponent } from './types';
 
 type HostComponent = unknown;

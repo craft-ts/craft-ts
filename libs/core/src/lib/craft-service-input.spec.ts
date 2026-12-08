@@ -1,10 +1,7 @@
 import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  craftService,
-  type CraftServiceInput,
-} from './craft-service';
+import { craftService, type CraftServiceInput } from './craft-service';
 import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
 import {
@@ -29,7 +26,7 @@ describe('craft service inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const source = craftUse(state('service-input-source', 3));
       expect(craftUse(ReadInput({ value: source })).value).toBe(3);
     });
@@ -57,7 +54,7 @@ describe('craft service inputs', () => {
     );
     const source = signal(5);
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(ReadSignalInput({ value: source })).value).toBe(5);
     });
 

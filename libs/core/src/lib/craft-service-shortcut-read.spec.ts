@@ -86,7 +86,7 @@ describe('a service shortcut reads a reactive member', () => {
       ],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const one = craftUse(OneLevel());
       craftUse(TwoLevels());
       craftUse(Method());
@@ -158,7 +158,7 @@ const { CallingModel } = craftService(
 describe('a service shortcut onto a method', () => {
   it('runs it when called, wherever it is', () => {
     closed = 5;
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const model = craftUse(CallingModel());
       // close() twice, then reset(): the root function ran too.
       expect(closed).toBe(0);
@@ -172,7 +172,7 @@ describe('a service shortcut onto a method', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideStore(), provideHolder(), provideClosingModel()],
     });
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const model = craftUse(ClosingModel());
       expect(closed).toBe(0);
       expect(Object.keys(model)).toEqual(['close', 'deepClose', 'increment']);

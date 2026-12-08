@@ -1,6 +1,6 @@
 import { createCraftInjector, type CraftInjector } from './craft-injector';
 import {
-  createEnvironmentInjector,
+  createCraftChildInjector,
   getCraftRootDefaultProviders,
   ɵdestroyCraftDestroyRef,
   DestroyRef,
@@ -81,7 +81,7 @@ class CraftTestBedRuntime {
   /** The lazily built root injector, including Craft's `providedIn: 'root'` defaults. */
   get rootInjector(): CraftInjector {
     if (!this.injector) {
-      this.injector = createEnvironmentInjector(
+      this.injector = createCraftChildInjector(
         [
           ...getCraftRootDefaultProviders(),
           ...ɵcraftTestProviders(),
@@ -103,7 +103,7 @@ class CraftTestBedRuntime {
       : (this.rootInjector.get(token as object) as T);
   }
 
-  runInInjectionContext<T>(fn: () => T): T {
+  runInCraftContext<T>(fn: () => T): T {
     return this.rootInjector.run(fn);
   }
 

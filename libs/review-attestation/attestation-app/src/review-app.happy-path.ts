@@ -479,5 +479,4 @@ export const reviewAppVisualTestConfig = defineVisualAppConfig({
 
 export const reviewAttestConfig = defineReviewAttestConfig({
   visual: { app: reviewAppVisualTestConfig, matrices: [] },
-  template: true,
 });

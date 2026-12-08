@@ -4,7 +4,7 @@ import {
   type RuntimeGuardAwaitRequest,
 } from './craft-generator-runtime';
 import { awaitCraftProgramRequest } from './craft-program-runtime';
-import { createEnvironmentInjector, Injector } from './host/craft-compat';
+import { createCraftChildInjector, CraftInjector } from './host/craft-compat';
 import { TemporalCancelledError } from './temporal-runtime';
 
 function promiseRequest(
@@ -21,7 +21,7 @@ function promiseRequest(
 
 describe('awaitCraftProgramRequest — promise requests with a cancel hook', () => {
   it('resolves with the value and never calls cancel once settled', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const cancel = vi.fn();
     const controller = new AbortController();
 
@@ -39,7 +39,7 @@ describe('awaitCraftProgramRequest — promise requests with a cancel hook', () 
   });
 
   it('rejects with the promise rejection and does not cancel', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const cancel = vi.fn();
     const failure = new Error('nope');
 
@@ -53,7 +53,7 @@ describe('awaitCraftProgramRequest — promise requests with a cancel hook', () 
   });
 
   it('calls cancel and rejects with TemporalCancelledError on abort', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const cancel = vi.fn();
     const controller = new AbortController();
     const pending = awaitCraftProgramRequest(
@@ -69,7 +69,7 @@ describe('awaitCraftProgramRequest — promise requests with a cancel hook', () 
   });
 
   it('calls cancel at once when the signal is already aborted', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const cancel = vi.fn();
     const controller = new AbortController();
     controller.abort();
@@ -85,7 +85,7 @@ describe('awaitCraftProgramRequest — promise requests with a cancel hook', () 
   });
 
   it('calls cancel when the injector is destroyed (backstop without an abort signal)', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const cancel = vi.fn();
     const pending = awaitCraftProgramRequest(
       promiseRequest(new Promise(() => undefined), cancel),
@@ -99,7 +99,7 @@ describe('awaitCraftProgramRequest — promise requests with a cancel hook', () 
   });
 
   it('cancels at most once when abort and destroy both fire', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const cancel = vi.fn();
     const controller = new AbortController();
     const pending = awaitCraftProgramRequest(
@@ -116,7 +116,7 @@ describe('awaitCraftProgramRequest — promise requests with a cancel hook', () 
   });
 
   it('is a plain promise await when there is no cancel hook', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
 
     await expect(
       awaitCraftProgramRequest(promiseRequest(Promise.resolve('ok')), injector),

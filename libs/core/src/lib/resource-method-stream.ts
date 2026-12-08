@@ -1,8 +1,8 @@
 import {
   DestroyRef,
-  ErrorHandler,
-  Injector,
-  runInInjectionContext,
+  CraftErrorHandler,
+  CraftInjector,
+  runInCraftContext,
 } from './host/craft-compat';
 import type { Observer, Subscribable, Unsubscribable } from './stream-kernel';
 import { isObservableLike } from './stream-kernel';
@@ -38,7 +38,7 @@ export function isCraftResourceMethodStream(
  */
 export function subscribeCraftResourceMethodStream<Params, Yielded>(
   stream: CraftResourceMethodStream<Params, Yielded>,
-  injector: Injector,
+  injector: CraftInjector,
   observer: Pick<Observer<Params>, 'next' | 'error'> & {
     exception(exception: unknown): void;
   },
@@ -53,7 +53,7 @@ export function subscribeCraftResourceMethodStream<Params, Yielded>(
   };
 
   owner.onDestroy(unsubscribe);
-  subscription.current = runInInjectionContext(injector, () => {
+  subscription.current = runInCraftContext(injector, () => {
     const streamObserver = {
       next: (value) => {
         if (active) observer.next(value);
@@ -78,10 +78,10 @@ export function subscribeCraftResourceMethodStream<Params, Yielded>(
 }
 
 export function reportResourceMethodStreamError(
-  injector: Injector,
+  injector: CraftInjector,
   error: unknown,
 ): void {
-  runInInjectionContext(injector, () =>
-    injector.get(ErrorHandler).handleError(error),
+  runInCraftContext(injector, () =>
+    injector.get(CraftErrorHandler).handleError(error),
   );
 }

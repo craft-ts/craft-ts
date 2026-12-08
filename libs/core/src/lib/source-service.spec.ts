@@ -13,7 +13,7 @@ import { craftMethod } from './craft-method';
 
 describe('yieldable source services', () => {
   it('keeps the direct source API while resolving through yield*', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const reset$ = source$<void>('reset$');
       const resolved = craftUse(reset$);
 
@@ -56,7 +56,7 @@ describe('yieldable source services', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter());
 
       counter.counter.increment();

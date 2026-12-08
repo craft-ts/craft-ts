@@ -1,6 +1,4 @@
-import {
-  computed,
-} from './host/craft-compat';
+import { computed } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { SignalSource, signalSource } from './signal-source';
 import { linkedSource } from './linked-source';
@@ -14,7 +12,7 @@ describe('linkedSource', () => {
     vi.resetAllMocks();
   });
   it('should generate a linkedSource', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = signalSource<{ text: string }>('mySource');
       const myLinkedSource = linkedSource(
         mySource,

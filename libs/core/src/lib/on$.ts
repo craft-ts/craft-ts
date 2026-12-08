@@ -2,8 +2,8 @@ import {
   DestroyRef,
   EventEmitter,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from './host/craft-compat';
 import { isGenerator, isGeneratorFunction } from './craft-generator-runtime';
 import { craftUse } from './craft-use';
@@ -251,11 +251,11 @@ function subscribeToStream<SourceType>(
   stream: CraftStreamSource<SourceType, unknown>,
   callback: (value: SourceType) => unknown,
 ): void {
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
   const destroyRef = inject(DestroyRef);
   const subscription = stream.subscribe({
     next(value) {
-      runInInjectionContext(injector, () => {
+      runInCraftContext(injector, () => {
         const result = callback(value);
         if (isGenerator(result)) craftUse(result);
       });

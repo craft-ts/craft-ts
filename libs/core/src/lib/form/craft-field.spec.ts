@@ -1,14 +1,11 @@
-import {
-  computed,
-  signal,
-} from '../host/craft-compat';
+import { computed, signal } from '../host/craft-compat';
 import { CraftTestBed } from '../host/craft-test-bed';
 import { craftException } from '../craft-exception';
 import { craftField, CraftValidator, FieldAttributeMeta } from './craft-field';
 
 describe('craftField', () => {
   it('creates a field tree from an initial value', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ name: 'romain', age: 35 });
 
       expect(form.value()).toEqual({ name: 'romain', age: 35 });
@@ -18,7 +15,7 @@ describe('craftField', () => {
   });
 
   it('preserves child identity across reads', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
 
       expect(form.email).toBe(form.email);
@@ -26,7 +23,7 @@ describe('craftField', () => {
   });
 
   it('updates the model when set is called on a child', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
 
       form.email.set('hello@example.com');
@@ -37,7 +34,7 @@ describe('craftField', () => {
   });
 
   it('marks the field dirty after a set', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
 
       expect(form.email.dirty()).toBe(false);
@@ -51,7 +48,7 @@ describe('craftField', () => {
   });
 
   it('marks touched independently from dirty', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
 
       form.email.ɵmarkTouched();
@@ -63,7 +60,7 @@ describe('craftField', () => {
   });
 
   it('resets value, dirty, and touched recursively', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
 
       form.email.set('foo');
@@ -81,7 +78,7 @@ describe('craftField', () => {
   });
 
   it('patch updates a subset of properties', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ name: 'a', age: 1 });
 
       form.patch(() => ({ age: 42 }));
@@ -91,7 +88,7 @@ describe('craftField', () => {
   });
 
   it('runs registered sync validators and exposes errors', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       const requiredValidator: CraftValidator<string> = ({ value }) => ({
         result: computed(() =>
@@ -113,7 +110,7 @@ describe('craftField', () => {
   });
 
   it('exposes native constraint metadata via signals', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ age: 0 });
       const minValidator: CraftValidator<number> = () => ({
         result: signal(undefined).asReadonly(),
@@ -130,7 +127,7 @@ describe('craftField', () => {
   });
 
   it('aggregates multiple required validators with OR semantics', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ name: '' });
       const requiredAttr: CraftValidator<string> = () => ({
         result: signal(undefined).asReadonly(),
@@ -147,7 +144,7 @@ describe('craftField', () => {
   });
 
   it('inherits disabled state from a parent', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ profile: { name: '' } });
       const disableSource = signal(false);
       form.ɵregisterStateBinding('disabled', disableSource);
@@ -160,7 +157,7 @@ describe('craftField', () => {
   });
 
   it('resets force-resyncs registered controls via the reset trigger', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       const trigger = form.email.ɵresetTrigger;
       const initial = trigger();
@@ -173,7 +170,7 @@ describe('craftField', () => {
   });
 
   it('reset accepts an optional fresh value', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ name: 'a' });
 
       form.name.set('b');
@@ -187,7 +184,7 @@ describe('craftField', () => {
   });
 
   it('treats pending validators as not invalid but pending', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ name: '' });
       const pendingValidator: CraftValidator<string> = () => ({
         result: signal({ pending: true } as const).asReadonly(),

@@ -1,9 +1,9 @@
 import {
   inject,
-  Injector,
-  provideAppInitializer,
-  runInInjectionContext,
-  type EnvironmentProviders,
+  CraftInjector,
+  provideAppStart,
+  runInCraftContext,
+  type CraftProviders,
   type Provider,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
@@ -45,15 +45,17 @@ const craftRouterTraceService = ɵcraftValueService(
     inputs.$provided ? [inputs.$provided] : [],
 ) as unknown as {
   provideCraftRouterTraces: (value?: CraftRouterTraceWrapper) => unknown;
-  CRAFT_ROUTER_TRACES_META_DATA: { inject(): readonly CraftRouterTraceWrapper[] };
+  CRAFT_ROUTER_TRACES_META_DATA: {
+    inject(): readonly CraftRouterTraceWrapper[];
+  };
 };
 
 export const ɵinjectCraftRouterTraces = (
-  injector?: Injector,
+  injector?: CraftInjector,
 ): readonly CraftRouterTraceWrapper[] => {
   try {
     return injector
-      ? runInInjectionContext(injector, () =>
+      ? runInCraftContext(injector, () =>
           craftRouterTraceService.CRAFT_ROUTER_TRACES_META_DATA.inject(),
         )
       : craftRouterTraceService.CRAFT_ROUTER_TRACES_META_DATA.inject();
@@ -62,7 +64,7 @@ export const ɵinjectCraftRouterTraces = (
   }
 };
 
-const routerTraceListeners = new WeakSet<Injector>();
+const routerTraceListeners = new WeakSet<CraftInjector>();
 
 type CraftRouterEvents = {
   subscribe(fn: (event: CraftRouterEvent) => void): { unsubscribe(): void };
@@ -75,11 +77,11 @@ function craftRouterEvents(router: object): CraftRouterEvents | undefined {
 
 export function provideCraftRouterTrace(
   wrapper: CraftRouterTraceWrapper,
-): (Provider | EnvironmentProviders)[] {
+): (Provider | CraftProviders)[] {
   return [
     craftRouterTraceService.provideCraftRouterTraces(wrapper) as Provider,
-    provideAppInitializer(() => {
-      const injector = inject(Injector);
+    provideAppStart(() => {
+      const injector = inject(CraftInjector);
       if (!isCraftDevelopment(injector)) {
         return;
       }
@@ -123,7 +125,7 @@ export function provideCraftRouterTrace(
 }
 
 export function executeCraftRouterTrace<Value>(
-  injector: Injector,
+  injector: CraftInjector,
   context: CraftRouterTraceContext,
   next: () => Value,
 ): Value {
@@ -144,5 +146,5 @@ export function executeCraftRouterTrace<Value>(
     return wrapper(context, () => run(index + 1)) as Value;
   };
 
-  return runInInjectionContext(injector, () => run(0));
+  return runInCraftContext(injector, () => run(0));
 }

@@ -114,7 +114,7 @@ await writeFile(
   render,
   (await readFile(render, 'utf8')).replace(
     'this.source = prototypeRendererSignal(node.props);',
-    '(globalThis as any).__prototypeInspectOwner?.(this.injector.get(ElementRef).nativeElement);\n    this.source = prototypeRendererSignal(node.props);',
+    '(globalThis as any).__prototypeInspectOwner?.(this.injector.get(HostElementRef).nativeElement);\n    this.source = prototypeRendererSignal(node.props);',
   ),
 );
 await cp(

@@ -1,4 +1,4 @@
-import { Injector } from './host/craft-compat';
+import { CraftInjector } from './host/craft-compat';
 import { describe, expect, it } from 'vitest';
 import {
   activateCraftRandomRuntime,
@@ -9,7 +9,7 @@ import {
 
 describe('Craft random runtime', () => {
   it('provides a cached real runtime by default', () => {
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
     const runtime = injector.get(CRAFT_RANDOM_RUNTIME);
 
     expect(runtime).toBeInstanceOf(RealCraftRandomRuntime);

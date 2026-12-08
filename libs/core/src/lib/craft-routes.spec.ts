@@ -26,11 +26,10 @@ class Router {
 }
 import {
   computed,
-  EnvironmentInjector,
+  CraftInjector,
   inject,
-  InjectionToken,
-  Injector,
-  runInInjectionContext,
+  CraftToken,
+  runInCraftContext,
   signal,
   Type,
   type Provider,
@@ -113,6 +112,7 @@ import { CRAFT_ROUTE_META, getCraftRouteMeta } from './craft-route-meta';
 import { craftSignal, type CraftWritableSignal } from './host/craft-signal';
 import { withTransitionTimings } from './craft-pending';
 import { craftExpose } from './craft-primitive-gen';
+import type { ComponentDepsCarrier } from './branded-component/branded-component';
 
 const flushChain = async () => {
   for (let i = 0; i < 20; i += 1) {
@@ -133,7 +133,7 @@ function activateCraftRoutes(
       ),
     ],
   });
-  return CraftTestBed.runInInjectionContext(() =>
+  return CraftTestBed.runInCraftContext(() =>
     createCraftRouterOutletController(),
   );
 }
@@ -154,7 +154,7 @@ function _injectDemoCraftLazyLayoutTeamIdData(): Signal<{
 
 function resolveRouteYield<T>(
   iterator: Generator<unknown, T, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
 ): T {
   return runCraftGenerator({
     iterator,
@@ -172,7 +172,9 @@ function createActivatedRouteStub(
     queryParams?: CraftRouteParams;
   } = {},
 ) {
-  const paramsSubject = new BehaviorSubject<CraftRouteParams>(initial.params ?? {});
+  const paramsSubject = new BehaviorSubject<CraftRouteParams>(
+    initial.params ?? {},
+  );
   const dataSubject = new BehaviorSubject<Data>(initial.data ?? {});
   const queryParamsSubject = new BehaviorSubject<CraftRouteParams>(
     initial.queryParams ?? {},
@@ -345,11 +347,11 @@ function buildStubMatch(
 function createRouteInjector(
   providers: readonly unknown[] | undefined,
   activatedRoute: CraftRouteContext,
-  parent?: Injector,
+  parent?: CraftInjector,
   routePath = '',
   pathname = '/',
-): Injector {
-  return Injector.create({
+): CraftInjector {
+  return CraftInjector.create({
     parent,
     providers: [
       provideCraftActivatedRoute(activatedRoute),
@@ -440,7 +442,9 @@ const routerStateSnapshotStub = {} as CraftRouterState;
 const partialMatchRouteSnapshotStub = {} as CraftPartialRouteSnapshot;
 const urlSegmentsStub = [] as CraftUrlSegment[];
 
-function getCanActivateGuard(route: CraftRouteConfig | CraftCompiledRoute): CraftCanActivate {
+function getCanActivateGuard(
+  route: CraftRouteConfig | CraftCompiledRoute,
+): CraftCanActivate {
   const guard = route.canActivate?.[0];
 
   if (typeof guard !== 'function') {
@@ -450,7 +454,9 @@ function getCanActivateGuard(route: CraftRouteConfig | CraftCompiledRoute): Craf
   return guard as CraftCanActivate;
 }
 
-function getCanMatchGuard(route: CraftRouteConfig | CraftCompiledRoute): CraftCanMatch {
+function getCanMatchGuard(
+  route: CraftRouteConfig | CraftCompiledRoute,
+): CraftCanMatch {
   const guard = route.canMatch?.[0];
 
   if (typeof guard !== 'function') {
@@ -519,7 +525,6 @@ describe('craftRoutes', () => {
         // @ts-expect-error pathParams keys must name a segment in the route path
         {
           path: 'page/:page',
-          componentDeps: {},
           loadComponent: async () => null as unknown as Type<unknown>,
           pathParams: { other: pathParams('other') },
         },
@@ -548,7 +553,6 @@ describe('craftRoutes', () => {
       {
         path: 'dashboard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         ssr: policy,
       },
     ]);
@@ -559,9 +563,9 @@ describe('craftRoutes', () => {
       route.providers,
       createActivatedRouteStub().route,
     );
-    expect(
-      runInInjectionContext(injector, () => ɵinjectCraftSsrPolicy()),
-    ).toEqual(policy);
+    expect(runInCraftContext(injector, () => ɵinjectCraftSsrPolicy())).toEqual(
+      policy,
+    );
   });
 
   it('should expose a yieldable service helper for params', () => {
@@ -569,7 +573,6 @@ describe('craftRoutes', () => {
       {
         path: 'mutation/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         data: {
           myCustomData: 'test',
         },
@@ -597,7 +600,6 @@ describe('craftRoutes', () => {
       {
         path: 'mutation/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
     const routeConfig = playerRoutes.toRoutes()[0];
@@ -618,12 +620,10 @@ describe('craftRoutes', () => {
   });
 
   it('creates a route-scoped pathParams primitive and navigates with its codec', async () => {
-    const { playerRoutes, PlayerUsersUserIdPagePagePagePathParams } = craftRoutes(
-      'player',
-      [
+    const { playerRoutes, PlayerUsersUserIdPagePagePagePathParams } =
+      craftRoutes('player', [
         craftRoute('users/:userId/page/:page', {
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           pathParams: {
             page: pathParams(
               'page',
@@ -655,8 +655,7 @@ describe('craftRoutes', () => {
           expectTypeOf(PagePathParams).toBeFunction();
           return [];
         }),
-      ],
-    );
+      ]);
 
     const routeConfig = playerRoutes.toRoutes()[0];
     const activatedRoute = createActivatedRouteStub({
@@ -668,7 +667,7 @@ describe('craftRoutes', () => {
     const injector = createRouteInjector(
       routeConfig.providers,
       activatedRoute.route,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
       routeConfig.path,
       '/users/42/page/invalid',
     );
@@ -682,10 +681,7 @@ describe('craftRoutes', () => {
     expect(craftUse(page.exception())?._tag).toBe('INVALID_PAGE');
     resolveRouteYield(page.nextPage(), injector);
     expect(
-      runInInjectionContext(
-        injector,
-        () => ɵinjectCraftHistory()!.get().pathname,
-      ),
+      runInCraftContext(injector, () => ɵinjectCraftHistory()!.get().pathname),
     ).toBe('/users/42/page/2');
   });
 
@@ -693,7 +689,6 @@ describe('craftRoutes', () => {
     const { rawRoutes, RawItemsSlugSlugPathParams } = craftRoutes('raw', [
       craftRoute('items/:slug', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         pathParams: { slug: pathParams('slug') },
       }).withProviders(({ SlugPathParams }) => {
         expectTypeOf(SlugPathParams).toBeFunction();
@@ -701,14 +696,16 @@ describe('craftRoutes', () => {
       }),
     ]);
     const route = rawRoutes.toRoutes()[0];
-    const activatedRoute = createActivatedRouteStub({ params: { slug: 'first' } });
+    const activatedRoute = createActivatedRouteStub({
+      params: { slug: 'first' },
+    });
     await CraftTestBed.configureTestingModule({
       providers: [provideCraftRouter([])],
     }).compileComponents();
     const injector = createRouteInjector(
       route.providers,
       activatedRoute.route,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
       route.path,
       '/items/first',
     );
@@ -717,7 +714,7 @@ describe('craftRoutes', () => {
     expect(craftUse(slug.value())).toBe('first');
     resolveRouteYield(slug.set('second'), injector);
     expect(
-      runInInjectionContext(injector, () => ɵinjectCraftHistory()!.get().pathname),
+      runInCraftContext(injector, () => ɵinjectCraftHistory()!.get().pathname),
     ).toBe('/items/second');
   });
 
@@ -726,7 +723,6 @@ describe('craftRoutes', () => {
       {
         path: 'page/:page',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         pathParams: {
           page: pathParams('page', {
             codec: {
@@ -766,7 +762,6 @@ describe('craftRoutes', () => {
       {
         path: 'page/:page',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         pathParams: {
           page: pathParams('page', {
             codec: {
@@ -832,7 +827,6 @@ describe('craftRoutes', () => {
       {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         queryParams: listQueryParams,
       },
     ]);
@@ -857,7 +851,6 @@ describe('craftRoutes', () => {
           {
             path: 'list',
             loadComponent: async () => null as unknown as Type<unknown>,
-            componentDeps: {},
             queryParams: function* () {
               const pagination = yield* queryParams(
                 'pagination',
@@ -897,7 +890,7 @@ describe('craftRoutes', () => {
         providers: [provideCraftRouter(compiledRoutes)],
       }).compileComponents();
 
-      const router = CraftTestBed.runInInjectionContext(
+      const router = CraftTestBed.runInCraftContext(
         () => ɵinjectCraftRouterRuntime()! as CraftRouterNavigationApi,
       );
       const routeConfig = compiledRoutes[0];
@@ -908,11 +901,11 @@ describe('craftRoutes', () => {
       const injector = createRouteInjector(
         routeConfig.providers,
         createActivatedRouteStub().route,
-        CraftTestBed.inject(Injector),
+        CraftTestBed.inject(CraftInjector),
         routeConfig.path,
       );
       const routeQueryParams = resolveRouteYield(
-        runInInjectionContext(injector, () => PlayerListQueryParams()),
+        runInCraftContext(injector, () => PlayerListQueryParams()),
         injector,
       );
 
@@ -967,7 +960,6 @@ describe('craftRoutes', () => {
         {
           path: 'details',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
         },
       ]);
       const { parentRoutes, ParentLayoutQueryParams } = craftRoutes('parent', [
@@ -1002,7 +994,7 @@ describe('craftRoutes', () => {
         providers: [provideCraftRouter(parentCompiledRoutes)],
       }).compileComponents();
 
-      const router = CraftTestBed.runInInjectionContext(
+      const router = CraftTestBed.runInCraftContext(
         () => ɵinjectCraftRouterRuntime()! as CraftRouterNavigationApi,
       );
 
@@ -1012,7 +1004,7 @@ describe('craftRoutes', () => {
       const parentInjector = createRouteInjector(
         parentCompiledRoutes[0]?.providers,
         createActivatedRouteStub().route,
-        CraftTestBed.inject(Injector),
+        CraftTestBed.inject(CraftInjector),
         parentCompiledRoutes[0]?.path,
       );
       const childRouteConfig = childRoutes.childRoutes.toRoutes()[0];
@@ -1023,7 +1015,7 @@ describe('craftRoutes', () => {
         childRouteConfig.path,
       );
       const routeQueryParams = resolveRouteYield(
-        runInInjectionContext(childInjector, () => ParentLayoutQueryParams()),
+        runInCraftContext(childInjector, () => ParentLayoutQueryParams()),
         childInjector,
       );
 
@@ -1046,10 +1038,6 @@ describe('craftRoutes', () => {
       {
         path: 'query/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {
-          deps: {},
-          provided: {},
-        },
         paramsProvider: (params) => ({
           userId: computed(() => Number(params().userId)),
         }),
@@ -1074,13 +1062,12 @@ describe('craftRoutes', () => {
     expect(userId()).toBe(12);
   });
 
-  it('should accept craft-aware loadChildren without componentDeps and defer lazy route conversion', async () => {
+  it('should accept craft-aware loadChildren and defer lazy route conversion', async () => {
     let loaded = false;
     const childRoutes = craftRoutes('child', [
       {
         path: 'details/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
     const { parentRoutes: appRoutes } = craftRoutes('parent', [
@@ -1113,7 +1100,6 @@ describe('craftRoutes', () => {
       {
         path: 'details/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
     const { parentRoutes: appRoutes, ParentUserIdParams } = craftRoutes(
@@ -1122,7 +1108,6 @@ describe('craftRoutes', () => {
         {
           path: 'users/:userId',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           loadChildren: () => {
             loaded = true;
             return childRoutes.childRoutes;
@@ -1174,7 +1159,9 @@ describe('craftRoutes', () => {
   });
 
   it('should accept plain Craft route config arrays wrapped in a Promise from loadChildren', async () => {
-    const plainRoutes: CraftRouteConfig[] = [{ path: 'async-child', children: [] }];
+    const plainRoutes: CraftRouteConfig[] = [
+      { path: 'async-child', children: [] },
+    ];
     const { parentRoutes: appRoutes } = craftRoutes('parent', [
       {
         path: 'profile',
@@ -1201,7 +1188,6 @@ describe('craftRoutes', () => {
         path: 'profile',
         providers: [provideAuth()],
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         loadChildren: () => plainRoutes,
         canActivate: function* () {
           const auth = yield* Auth();
@@ -1252,7 +1238,7 @@ describe('craftRoutes', () => {
       ) => Generator<unknown, string, unknown>
     )(partialMatchRouteSnapshotStub);
 
-    const result = runInInjectionContext(
+    const result = runInCraftContext(
       injector,
       () =>
         runCraftGenerator({
@@ -1289,7 +1275,6 @@ describe('craftRoutes', () => {
       {
         path: 'home',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
 
@@ -1315,7 +1300,6 @@ describe('craftRoutes', () => {
       {
         path: 'home',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
 
@@ -1337,7 +1321,6 @@ describe('craftRoutes', () => {
           title: 'Lazy route',
         },
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
     const { testRoutes: appRoutes, TestUserIdParams } = routes;
@@ -1372,13 +1355,11 @@ describe('craftRoutes', () => {
       {
         path: 'signal-guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: () => pending,
       },
       {
         path: 'observable-guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: () => {
           return new BehaviorSubject<CraftGuardResult | undefined>(
             undefined,
@@ -1388,7 +1369,6 @@ describe('craftRoutes', () => {
       {
         path: 'match-guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canMatch: () => {
           return true;
         },
@@ -1396,14 +1376,13 @@ describe('craftRoutes', () => {
       {
         path: 'invalid-match-guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         // @ts-expect-error canMatch does not accept Observable results
         canMatch: () => new BehaviorSubject(true).asObservable(),
       },
     ]);
   });
 
-  it('should accept a component route without legacy componentDeps', () => {
+  it('should accept a component route whose component carries no dependency', () => {
     const { testRoutes } = craftRoutes('test', [
       {
         path: 'query/:userId',
@@ -1419,7 +1398,6 @@ describe('craftRoutes', () => {
       {
         path: 'details/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
     const parentRoutes = craftRoutes('parent', [
@@ -1447,7 +1425,6 @@ describe('craftRoutes', () => {
       {
         path: 'other/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
 
@@ -1469,7 +1446,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1503,7 +1480,6 @@ describe('craftRoutes', () => {
       {
         path: 'other/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
 
@@ -1525,7 +1501,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1559,7 +1535,6 @@ describe('craftRoutes', () => {
       {
         path: 'other/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
 
@@ -1581,7 +1556,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1617,7 +1592,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as DemoLazyLayoutChildDeps,
+        ...({} as ComponentDepsCarrier<DemoLazyLayoutChildDeps>),
       },
     ]);
 
@@ -1667,7 +1642,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1675,7 +1650,6 @@ describe('craftRoutes', () => {
       {
         path: 'layout/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         providers: [provideCounter()],
         loadChildren: async () => childRoutes,
       },
@@ -1710,7 +1684,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1718,13 +1692,11 @@ describe('craftRoutes', () => {
       {
         path: 'other',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         providers: [provideCounter()],
       },
       {
         path: 'layout/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         loadChildren: async () => childRoutes,
       },
     ]);
@@ -1774,7 +1746,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1782,7 +1754,7 @@ describe('craftRoutes', () => {
       {
         path: 'layout/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ParentRouteDeps,
+        ...({} as ComponentDepsCarrier<ParentRouteDeps>),
         loadChildren: async () => childRoutes,
       },
     ]);
@@ -1840,7 +1812,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -1848,12 +1820,10 @@ describe('craftRoutes', () => {
       {
         path: 'query/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
       {
         path: 'craft/lazy-layout/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         loadChildren: async () => childRoutes,
       },
     ]);
@@ -1895,7 +1865,7 @@ describe('craftRoutes', () => {
       {
         path: 'users/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as DemoLazyLayoutChildDeps,
+        ...({} as ComponentDepsCarrier<DemoLazyLayoutChildDeps>),
       },
     ]);
 
@@ -1903,7 +1873,6 @@ describe('craftRoutes', () => {
       {
         path: 'query/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
       {
         path: 'craft/lazy-layout/:teamId',
@@ -1911,7 +1880,6 @@ describe('craftRoutes', () => {
           someParentRouteData: 'foo' as const,
         },
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         loadChildren: async () => lazyLayoutRoutes,
       },
     ]);
@@ -1977,7 +1945,7 @@ describe('craftRoutes', () => {
       {
         path: 'users',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as HttpRouteDeps,
+        ...({} as ComponentDepsCarrier<HttpRouteDeps>),
       },
     ]);
 
@@ -2058,7 +2026,7 @@ describe('craftRoutes', () => {
       {
         path: 'details',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
 
@@ -2066,7 +2034,7 @@ describe('craftRoutes', () => {
       {
         path: 'layout',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ParentRouteDeps,
+        ...({} as ComponentDepsCarrier<ParentRouteDeps>),
         loadChildren: async () => childRoutes,
       },
     ]);
@@ -2115,12 +2083,13 @@ describe('craftRoutes', () => {
   });
 
   it('should remove route params and data keys from component publicProperties', () => {
-    type ResolvedComponentDeps = ResolveCraftRouteComponentDeps<{
-      path: 'mutation/:userId';
-      data: {
-        myCustomData: 'test';
-      };
-      componentDeps: {
+    type ResolvedComponentDeps = ResolveCraftRouteComponentDeps<
+      {
+        path: 'mutation/:userId';
+        data: {
+          myCustomData: 'test';
+        };
+      } & ComponentDepsCarrier<{
         deps: {};
         provided: {};
         publicProperties: {
@@ -2128,8 +2097,8 @@ describe('craftRoutes', () => {
           myCustomData: () => string;
           teamId: () => string;
         };
-      };
-    }>;
+      }>
+    >;
 
     expectTypeOf<ResolvedComponentDeps>().toEqualTypeOf<{
       deps: {};
@@ -2141,16 +2110,17 @@ describe('craftRoutes', () => {
   });
 
   it('should drop publicProperties entirely when every route input is provided', () => {
-    type ResolvedComponentDeps = ResolveCraftRouteComponentDeps<{
-      path: 'query/:userId';
-      componentDeps: {
+    type ResolvedComponentDeps = ResolveCraftRouteComponentDeps<
+      {
+        path: 'query/:userId';
+      } & ComponentDepsCarrier<{
         deps: {};
         provided: {};
         publicProperties: {
           userId: () => string | undefined;
         };
-      };
-    }>;
+      }>
+    >;
 
     expectTypeOf<ResolvedComponentDeps>().toEqualTypeOf<{
       deps: {};
@@ -2166,13 +2136,13 @@ describe('craftRoutes', () => {
         data: {
           myCustomData: 'test',
         },
-        componentDeps: {} as {
+        ...({} as ComponentDepsCarrier<{
           publicProperties: {
             userId: () => string;
             myCustomData: () => string;
             teamId: () => string;
           };
-        },
+        }>),
       },
     ]);
 
@@ -2194,20 +2164,20 @@ describe('craftRoutes', () => {
       {
         path: 'query/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as {
+        ...({} as ComponentDepsCarrier<{
           publicProperties: {
             userId: string;
           };
-        },
+        }>),
       },
       {
         path: 'mutation/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as {
+        ...({} as ComponentDepsCarrier<{
           publicProperties: {
             userId: string;
           };
-        },
+        }>),
       },
     ]);
 
@@ -2236,7 +2206,7 @@ describe('craftRoutes', () => {
   });
 
   it('should yield route data in providers and preserve explicit providers', () => {
-    const marker = new InjectionToken<string>('marker');
+    const marker = new CraftToken<string>('marker');
     const { RouteData, provideRouteData } = craftService(
       { name: 'RouteData', providedIn: 'abstract' },
       abstract<Signal<{ readonly myCustomData: 'test' }>>(),
@@ -2244,7 +2214,6 @@ describe('craftRoutes', () => {
     const { testRoutes: appRoutes } = craftRoutes('test', [
       craftRoute('mutation/:userId', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         data: {
           myCustomData: 'test' as const,
         },
@@ -2280,16 +2249,14 @@ describe('craftRoutes', () => {
       routeConfig.path,
     );
 
-    expect(runInInjectionContext(injector, () => craftUse(HostName()))).toBe(
+    expect(runInCraftContext(injector, () => craftUse(HostName()))).toBe(
       'route:mutation/:userId',
     );
     expect(injector.get(HOST_TAG_LIST)).toEqual([
       expect.stringMatching(/^route:mutation\/:userId#\d+$/),
     ]);
 
-    const routeData = runInInjectionContext(injector, () =>
-      craftUse(RouteData()),
-    );
+    const routeData = runInCraftContext(injector, () => craftUse(RouteData()));
 
     expect(routeData().myCustomData).toBe('test');
     expect(injector.get(marker)).toBe('kept');
@@ -2308,22 +2275,21 @@ describe('craftRoutes', () => {
       {
         path: 'user-list',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
       },
     ]);
 
     const routeConfig = testRouteHostNameRoutes.toRoutes()[0];
     const activatedRoute = createActivatedRouteStub();
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const injector = createRouteInjector(
         routeConfig.providers,
         activatedRoute.route,
-        inject(Injector),
+        inject(CraftInjector),
       );
 
       class PageComponent {
-        readonly load = runInInjectionContext(injector, () =>
+        readonly load = runInCraftContext(injector, () =>
           craftUse(
             craftMethod('load', this, function* () {
               yield* Console.log('loading');
@@ -2350,7 +2316,6 @@ describe('craftRoutes', () => {
         {
           path: 'page',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
         },
       ],
     );
@@ -2358,13 +2323,13 @@ describe('craftRoutes', () => {
     const routeConfig = testRouteHostNameWithParentRoutes.toRoutes()[0];
 
     // Route environment injector: HOST_TAG_LIST = ['route:page']
-    const routeTagInjector = Injector.create({
+    const routeTagInjector = CraftInjector.create({
       providers: flattenProviders(routeConfig.providers) as never[],
     });
 
     // App component node injector: HOST_TAG_LIST = ['component:App']
     // Its node injector chain shadows the route injector for HOST_TAG_LIST lookups
-    const appComponentInjector = Injector.create({
+    const appComponentInjector = CraftInjector.create({
       providers: [
         ...flattenProviders(provideHostName('component:App')),
       ] as never[],
@@ -2372,13 +2337,13 @@ describe('craftRoutes', () => {
 
     // Routed component injector:
     //   - node injector parent = appComponentInjector (HOST_TAG_LIST chain sees App first)
-    //   - EnvironmentInjector explicitly set to routeTagInjector so
+    //   - CraftInjector explicitly set to routeTagInjector so
     //     ɵcreateHostTaggedInjector can recover the route tags shadowed by App
-    const routedComponentInjector = Injector.create({
+    const routedComponentInjector = CraftInjector.create({
       parent: appComponentInjector,
       providers: [
         ...flattenProviders(provideHostName('component:Page')),
-        { provide: EnvironmentInjector, useValue: routeTagInjector },
+        { provide: CraftInjector, useValue: routeTagInjector },
       ] as never[],
     });
 
@@ -2397,17 +2362,17 @@ describe('craftRoutes', () => {
     ]);
   });
 
-  it('should treat auto-provided params and data as valid componentDeps coverage', () => {
+  it('should treat auto-provided params and data as valid component dependency coverage', () => {
     craftRoutes('test', [
       {
         path: 'mutation/:userId',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as {
+        ...({} as ComponentDepsCarrier<{
           missingProvider: {
             UserId: unknown;
             MutationUserIdData: unknown;
           };
-        },
+        }>),
         data: {
           myCustomData: 'test',
         },
@@ -2415,16 +2380,16 @@ describe('craftRoutes', () => {
     ]);
   });
 
-  it('should treat auto-provided queryParams as valid componentDeps coverage', () => {
+  it('should treat auto-provided queryParams as valid component dependency coverage', () => {
     craftRoutes('test', [
       {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as {
+        ...({} as ComponentDepsCarrier<{
           missingProvider: {
             TestListQueryParams: unknown;
           };
-        },
+        }>),
         queryParams: function* () {
           const pagination = yield* queryParams('pagination', {
             state: {
@@ -2455,11 +2420,11 @@ describe('craftRoutes', () => {
       {
         path: 'counter',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as {
+        ...({} as ComponentDepsCarrier<{
           missingProvider: {
             Counter: unknown;
           };
-        },
+        }>),
         providers: [provideCounter()],
       },
     ]);
@@ -2470,7 +2435,6 @@ describe('craftRoutes', () => {
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: () => true,
         canMatch: () => true,
       },
@@ -2493,7 +2457,6 @@ describe('craftRoutes', () => {
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: () => guardResult,
       },
     ]);
@@ -2515,7 +2478,6 @@ describe('craftRoutes', () => {
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: () => guardResult,
       },
     ]);
@@ -2550,7 +2512,6 @@ describe('craftRoutes', () => {
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         providers: [provideAuth(), provideEntity()],
         canActivate: function* () {
           const auth = yield* Auth();
@@ -2580,7 +2541,6 @@ describe('craftRoutes', () => {
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         providers: [providePermissions()],
         canMatch: function* () {
           const permissions = yield* Permissions();
@@ -2601,7 +2561,6 @@ describe('craftRoutes', () => {
 
     const { testRoutes: appRoutes } = craftRoutes('test', [
       craftRoute('dashboard', {
-        componentDeps: {},
         loadComponent: ({ withRetry }) =>
           withRetry(Promise.resolve({ AdminDashboardComponent })).then(
             (m) => m.AdminDashboardComponent,
@@ -2631,12 +2590,13 @@ describe('craftRoutes', () => {
   // type-level exhaustiveness coverage in craft-routes-ux.spec.ts.
 
   it('should resolve an observable canMatch result once it emits a defined value — outlet-driven guards', async () => {
-    const guardResult = new BehaviorSubject<CraftGuardResult | undefined>(undefined);
+    const guardResult = new BehaviorSubject<CraftGuardResult | undefined>(
+      undefined,
+    );
     const { testRoutes: appRoutes } = craftRoutes('test', [
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canMatch: (() => guardResult.asObservable()) as unknown as never,
       },
     ]);
@@ -2656,17 +2616,16 @@ describe('craftRoutes', () => {
       {
         path: 'guard',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: (() => undefined) as unknown as never,
       },
     ]);
 
     const routeConfig = appRoutes.toRoutes()[0];
     const meta = getCraftRouteMeta(routeConfig.data);
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
 
     expect(() =>
-      runInInjectionContext(injector, () =>
+      runInCraftContext(injector, () =>
         runCraftGenerator({
           iterator: meta!.guard!({} as never, {} as never),
           injector,
@@ -2692,7 +2651,6 @@ describe('craftRoutes', () => {
       const { wpRoutes } = craftRoutes('wp', [
         craftRoute('dashboard/:userId', {
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           canActivate: (): User | false => ({ id: 9, name: 'Carol' }),
         }).withProviders(({ GuardedData }) => [
           provideUser(function* () {
@@ -2706,8 +2664,8 @@ describe('craftRoutes', () => {
       await flushChain();
 
       expect(outlet.state()).toBe('loaded');
-      const user = runInInjectionContext(
-        outlet.displayedInjector() ?? CraftTestBed.inject(Injector),
+      const user = runInCraftContext(
+        outlet.displayedInjector() ?? CraftTestBed.inject(CraftInjector),
         () => craftUse(User()),
       );
       expect(user).toEqual({ id: 9, name: 'Carol' });
@@ -2716,7 +2674,6 @@ describe('craftRoutes', () => {
     it('should type the route-scoped helpers (guarded data + path param)', () => {
       const builder = craftRoute('dashboard/:userId', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {},
         canActivate: (): User | false => ({ id: 1, name: 'Alice' }),
       });
 
@@ -2753,7 +2710,6 @@ describe('craftRoutes', () => {
         {
           path: 'dashboard',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           canActivate: (): User | false => ({ id: 1, name: 'Alice' }),
         },
       ]);
@@ -2770,7 +2726,6 @@ describe('craftRoutes', () => {
         {
           path: 'dashboard',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           canActivate: (): boolean => true,
         },
       ]);
@@ -2784,7 +2739,6 @@ describe('craftRoutes', () => {
         {
           path: 'dashboard',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           canActivate: (): User | false => ({ id: 42, name: 'Alice' }),
         },
       ]);
@@ -2795,7 +2749,7 @@ describe('craftRoutes', () => {
       expect(outlet.state()).toBe('loaded');
       const guardData = resolveRouteYield<Signal<User>>(
         AppDashboardGuardedData(),
-        outlet.displayedInjector() ?? CraftTestBed.inject(Injector),
+        outlet.displayedInjector() ?? CraftTestBed.inject(CraftInjector),
       );
 
       expectTypeOf(guardData).toEqualTypeOf<Signal<User>>();
@@ -2814,7 +2768,6 @@ describe('craftRoutes', () => {
         {
           path: 'dashboard',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           providers: [provideAuth()],
           canActivate: function* () {
             const auth = yield* Auth();
@@ -2828,7 +2781,7 @@ describe('craftRoutes', () => {
 
       const guardData = resolveRouteYield<Signal<User>>(
         AppDashboardGuardedData(),
-        outlet.displayedInjector() ?? CraftTestBed.inject(Injector),
+        outlet.displayedInjector() ?? CraftTestBed.inject(CraftInjector),
       );
 
       expect(guardData()).toEqual({ id: 7, name: 'Bob' });
@@ -2841,7 +2794,6 @@ describe('craftRoutes', () => {
         {
           path: 'dashboard',
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {},
           canActivate: () => subject.asObservable(),
         },
       ]);
@@ -2856,7 +2808,7 @@ describe('craftRoutes', () => {
       expect(outlet.state()).toBe('loaded');
       const guardData = resolveRouteYield<Signal<User>>(
         AppDashboardGuardedData(),
-        outlet.displayedInjector() ?? CraftTestBed.inject(Injector),
+        outlet.displayedInjector() ?? CraftTestBed.inject(CraftInjector),
       );
 
       expect(guardData()).toEqual({ id: 99, name: 'Carol' });
@@ -2869,7 +2821,6 @@ describe('craftRoutes', () => {
           {
             path: 'dashboard',
             loadComponent: async () => null as unknown as Type<unknown>,
-            componentDeps: {},
             canActivate: (): User | false => false,
           },
         ],
@@ -2902,12 +2853,12 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: '',
         component: UserComponent,
-        componentDeps: {} as TestDeps_UserComponent,
+        ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
       },
       {
         path: 'query/:userId',
         component: UserComponent,
-        componentDeps: {} as TestDeps_UserComponent,
+        ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
       },
     ]);
 
@@ -2938,12 +2889,12 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: '',
         component: UserComponent,
-        componentDeps: {} as TestDeps_UserComponent,
+        ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
       },
       {
         path: 'query/:userId',
         component: UserComponent,
-        componentDeps: {} as TestDeps_UserComponent,
+        ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
       },
     ]);
 
@@ -2987,7 +2938,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'query/:userId',
         component: UserComponent,
-        componentDeps: {} as TestDeps_UserComponent,
+        ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
         providers: [provideCounter()],
       },
     ]);
@@ -3026,7 +2977,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'query/:userId',
         component: UserComponent,
-        componentDeps: {} as TestDeps_UserComponent,
+        ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
       },
     ]);
     const META_DATA = appRoutes.META_DATA;
@@ -3075,7 +3026,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as QueryParamsRouteDeps,
+        ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
         queryParams: function* () {
           yield* Console.log('init list queryParams');
 
@@ -3159,7 +3110,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'counter',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as QueryParamsRouteDeps,
+        ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
         providers: [provideCounter()],
         queryParams: function* () {
           yield* Counter();
@@ -3197,7 +3148,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'details',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
     const { parentRoutes } = craftRoutes('parent', [
@@ -3254,7 +3205,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'counter',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as GuardRouteDeps,
+        ...({} as ComponentDepsCarrier<GuardRouteDeps>),
         canActivate: function* () {
           yield* Counter();
           return true;
@@ -3293,7 +3244,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'counter',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as GuardRouteDeps,
+        ...({} as ComponentDepsCarrier<GuardRouteDeps>),
         providers: [provideCounter()],
         canActivate: function* () {
           yield* Counter();
@@ -3317,7 +3268,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'counter',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as GuardRouteDeps,
+        ...({} as ComponentDepsCarrier<GuardRouteDeps>),
         canActivate: () => true,
       },
     ]);
@@ -3348,7 +3299,7 @@ describe('AppRoutes.META_DATA', () => {
         'admin',
         {
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {} as GuardRouteDeps,
+          ...({} as ComponentDepsCarrier<GuardRouteDeps>),
           canActivate: function* () {
             yield* authGuard();
             return true;
@@ -3399,7 +3350,7 @@ describe('AppRoutes.META_DATA', () => {
         'admin',
         {
           loadComponent: async () => null as unknown as Type<unknown>,
-          componentDeps: {} as GuardRouteDeps,
+          ...({} as ComponentDepsCarrier<GuardRouteDeps>),
           providers: [provideRedirectConfig()],
           canActivate: function* () {
             yield* authGuard();
@@ -3443,7 +3394,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'details',
         loadComponent: async () => null as unknown as Type<unknown>,
-        componentDeps: {} as ChildRouteDeps,
+        ...({} as ComponentDepsCarrier<ChildRouteDeps>),
       },
     ]);
     const { parentRoutes: appRoutes } = craftRoutes('parent', [

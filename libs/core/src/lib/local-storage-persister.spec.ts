@@ -1,7 +1,5 @@
 import { craftResource } from './craft-resource';
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { createStoragePersister } from './local-storage-persister';
 import type { StorageServiceApi } from './browser-boundaries';
 import { vi } from 'vitest';
@@ -10,8 +8,7 @@ import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 
-
-const runInInjectionContext = <T>(fn: () => T): T => {
+const runInCraftContext = <T>(fn: () => T): T => {
   const { injector } = setupCraftServiceTest();
   lastInjector = injector;
   return injector.run(fn);
@@ -50,7 +47,7 @@ describe('createStoragePersister', () => {
   });
 
   it('1 Should add a query to persist and store the query result in localStorage when the query is resolved', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryParamsFnSignal = signal<{ id: number } | undefined>(undefined);
       const queryResource = craftResource({
         params: queryParamsFnSignal,
@@ -98,7 +95,7 @@ describe('createStoragePersister', () => {
   });
 
   it('2 Should set the query resource value of a persisted value with the same query key', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -135,7 +132,7 @@ describe('createStoragePersister', () => {
   });
 
   it('3 Should clear the persisted query from localStorage', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -176,7 +173,7 @@ describe('createStoragePersister', () => {
   });
 
   it('4 Should clear all the persisted queries from localStorage', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -239,7 +236,7 @@ describe('createStoragePersister', () => {
   });
 
   it('5 Should wait for the params source to be defined and equal to previous value before retrieve the value', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -279,7 +276,7 @@ describe('createStoragePersister', () => {
     });
   });
   it('6 Should wait for the params source to be defined and not equal to previous value, so the value is not retrieved and the cache deleted', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -326,7 +323,7 @@ describe('createStoragePersister', () => {
   });
 
   it('7 Should not retrieve expired cached value and remove it from localStorage', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       // Set a cached value with timestamp that is older than cacheTime
       const expiredTimestamp = Date.now() - 6000; // 6 seconds ago
       localStorage.setItem(
@@ -368,7 +365,7 @@ describe('createStoragePersister', () => {
   });
 
   it('8 Should retrieve valid cached value when cache time has not expired', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       // Set a cached value with timestamp that is still valid
       const validTimestamp = Date.now() - 2000; // 2 seconds ago
       localStorage.setItem(
@@ -412,7 +409,7 @@ describe('createStoragePersister', () => {
   });
 
   it('9 Should check cache expiration when waitForParamsSrcToBeEqualToPreviousValue is true', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       // Set a cached value with timestamp that is expired
       const expiredTimestamp = Date.now() - 6000; // 6 seconds ago
       localStorage.setItem(
@@ -465,7 +462,7 @@ describe('createStoragePersister', () => {
   });
 
   it('10 Should ignore cache time validation when cacheTime is 0 or negative', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       // Set a cached value with very old timestamp
       const veryOldTimestamp = Date.now() - 60000; // 1 minute ago
       localStorage.setItem(
@@ -511,7 +508,7 @@ describe('createStoragePersister', () => {
   // --- staleTime tests ---
 
   it('11 Should restore cached value without reload when staleTime is not exceeded', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const freshTimestamp = Date.now() - 2000; // 2 seconds ago
       localStorage.setItem(
         'craft-ts-query-resource-user',
@@ -549,7 +546,7 @@ describe('createStoragePersister', () => {
   });
 
   it('12 Should restore cached value AND trigger reload when staleTime is exceeded (SWR)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const staleTimestamp = Date.now() - 6000; // 6 seconds ago
       localStorage.setItem(
         'craft-ts-query-resource-user',
@@ -586,7 +583,7 @@ describe('createStoragePersister', () => {
   });
 
   it('13 Should not restore when cacheTime is exceeded even if staleTime would apply', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const expiredTimestamp = Date.now() - 6000; // 6 seconds ago
       localStorage.setItem(
         'craft-ts-query-resource-user',
@@ -627,7 +624,7 @@ describe('createStoragePersister', () => {
   });
 
   it('14 Should restore cached value without reload when staleTime not exceeded (waitForParams=true)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const freshTimestamp = Date.now() - 2000;
       localStorage.setItem(
         'craft-ts-query-resource-user',
@@ -668,7 +665,7 @@ describe('createStoragePersister', () => {
   });
 
   it('15 Should restore AND trigger reload when staleTime exceeded (waitForParams=true)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const staleTimestamp = Date.now() - 6000;
       localStorage.setItem(
         'craft-ts-query-resource-user',
@@ -710,7 +707,7 @@ describe('createStoragePersister', () => {
   // --- validate tests ---
 
   it('16 Should not restore cached value when validate returns false', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -748,7 +745,7 @@ describe('createStoragePersister', () => {
   });
 
   it('17 Should restore cached value when validate returns true', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -786,7 +783,7 @@ describe('createStoragePersister', () => {
   });
 
   it('18 Should not restore and remove cache when validate returns false (waitForParams=true)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -826,7 +823,7 @@ describe('createStoragePersister', () => {
   });
 
   it('19 Should restore cached value when validate returns true (waitForParams=true)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -864,7 +861,7 @@ describe('createStoragePersister', () => {
   });
 
   it('20 Should not restore when validate fails even if staleTime would trigger reload', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({
@@ -904,7 +901,7 @@ describe('createStoragePersister', () => {
   });
 
   it('21 Should restore AND reload when validate passes and staleTime is exceeded', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-query-resource-user',
         JSON.stringify({

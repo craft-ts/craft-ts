@@ -15,7 +15,7 @@ describe('insertEntities', () => {
     vi.useRealTimers();
   });
   it('should enable to insert entities util to a state', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myState = craftUse(
         state(
           'myState',
@@ -35,7 +35,7 @@ describe('insertEntities', () => {
     CraftTestBed.configureTestingModule({
       providers: [...provideCraftRouter([])],
     }).compileComponents();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myState = craftUse(
         queryParams(
           'myState',
@@ -63,7 +63,7 @@ describe('insertEntities', () => {
   });
 
   it('should enable to insert entities util to a query', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myQuery = craftUse(
         query(
           'myQuery',
@@ -84,7 +84,7 @@ describe('insertEntities', () => {
     });
   });
   it('should enable to insert entities util to a query that run in paralllel', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myQuery = craftUse(
         query(
           'myQuery',
@@ -115,7 +115,7 @@ describe('insertEntities', () => {
   });
 
   it('should enable to insert entities util to a query that return an object', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myQuery = craftUse(
         query(
           'myQuery',
@@ -178,7 +178,7 @@ describe('insertEntities', () => {
     });
   });
   it('should enable to insert entities util to parallel queries that return an object', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myQuery = craftUse(
         query(
           'myQuery',
@@ -244,7 +244,7 @@ describe('insertEntities', () => {
   });
 
   it('should update a nested dotted path on state', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myState = craftUse(
         state(
           'myState',
@@ -294,7 +294,7 @@ describe('insertEntities', () => {
   });
 
   it('should forward a custom identifier to helper methods', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myState = craftUse(
         state(
           'myState',

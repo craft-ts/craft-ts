@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  CraftTestBed,
   provideCraftRouter,
-  ɵInjector as Injector,
-  ɵinjectCraftRouterRuntime,
-  ɵrunInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { Layer } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,7 +33,11 @@ describe('Effect demo pages', () => {
     });
     element = document.createElement('div');
     document.body.append(element);
-    mounted = mountCraftComponent(App, element, CraftTestBed.inject(Injector));
+    mounted = mountCraftComponent(
+      App,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
   });
 
@@ -48,12 +52,15 @@ describe('Effect demo pages', () => {
     ['/access', 'Check access rights'],
     ['/team', 'Team overview'],
     ['/playground', 'Effect Playground'],
-    ['/sync-members', 'Synchronous and asynchronous members of one Effect service'],
+    [
+      '/sync-members',
+      'Synchronous and asynchronous members of one Effect service',
+    ],
     ['/i18n', 'Translating inside an Effect program'],
     ['/stream-interop', 'Effect streams and craft streams'],
     ['/effect-function', 'Use an Effect function with injected Database'],
   ])('opens %s', async (url, title) => {
-    const router = ɵrunInInjectionContext(CraftTestBed.inject(Injector), () =>
+    const router = runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
       ɵinjectCraftRouterRuntime(),
     );
     if (!router) throw new Error('Craft router was not provided');

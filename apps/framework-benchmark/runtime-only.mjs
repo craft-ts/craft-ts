@@ -84,13 +84,29 @@ const countCases = [
 // of each runtime. They never reach the timed bundles. A function a runtime
 // does not have is simply not counted.
 const counters = [
-  ['libs/core/src/lib/host/craft-injector.ts', 'createNativeCraftInjector', 'injectors'],
-  ['libs/core/src/lib/host/craft-injector.ts', 'addProviderRecord', 'providerRecords'],
+  [
+    'libs/core/src/lib/host/craft-injector.ts',
+    'createNativeCraftInjector',
+    'injectors',
+  ],
+  [
+    'libs/core/src/lib/host/craft-injector.ts',
+    'addProviderRecord',
+    'providerRecords',
+  ],
   ['libs/core/src/lib/host/craft-signal.ts', 'craftSignal', 'publicSignals'],
-  ['libs/core/src/lib/host/craft-signal.ts', 'ɵcraftPrivateCell', 'privateCells'],
+  [
+    'libs/core/src/lib/host/craft-signal.ts',
+    'ɵcraftPrivateCell',
+    'privateCells',
+  ],
   ['libs/core/src/lib/host/craft-signal.ts', 'craftComputed', 'computeds'],
   ['libs/core/src/lib/host/craft-compat.ts', 'effect', 'effects'],
-  ['libs/core/src/lib/craft-generator-runtime.ts', 'runCraftGenerator', 'generatorDriverRuns'],
+  [
+    'libs/core/src/lib/craft-generator-runtime.ts',
+    'runCraftGenerator',
+    'generatorDriverRuns',
+  ],
 ];
 async function instrument(root) {
   const applied = [];
@@ -172,11 +188,11 @@ function contractsSource(main) {
   );
   text = replace(
     text,
-    '    const injector = ɵinject(ɵInjector);',
-    `    const injector = ɵinject(ɵInjector);
+    '    const injector = ɵinject(CraftInjector);',
+    `    const injector = ɵinject(CraftInjector);
     let registry: any;
     (globalThis as any).__craftContracts = () => {
-      registry ??= ɵrunInInjectionContext(injector, () => craftUse(AppSnapshotRegistry()));
+      registry ??= runInCraftContext(injector, () => craftUse(AppSnapshotRegistry()));
       const reports = registry.activeEffects();
       const element = document.querySelector('#rows');
       const target = element ? ɵcaptureCraftReplayTarget(element) : undefined;
@@ -200,9 +216,14 @@ function contractsSource(main) {
       };
     };`,
   );
-  text = replace(text, 'bootstrapCraft({', 'const contractsApp = bootstrapCraft({');
+  text = replace(
+    text,
+    'bootstrapCraft({',
+    'const contractsApp = bootstrapCraft({',
+  );
   return (
-    text + '\n(globalThis as any).__craftDestroy = () => contractsApp.destroy();\n'
+    text +
+    '\n(globalThis as any).__craftDestroy = () => contractsApp.destroy();\n'
   );
 }
 await mkdir(join(fixture, 'contracts'), { recursive: true });
@@ -228,7 +249,9 @@ for (const variant of variants) {
       await cp(join(workspace, path), join(root, path), {
         recursive: true,
         filter: (source) =>
-          !source.split('/').some((part) => ['node_modules', 'dist'].includes(part)),
+          !source
+            .split('/')
+            .some((part) => ['node_modules', 'dist'].includes(part)),
       });
   } else {
     variant.commit = execFileSync('git', ['rev-parse', variant.ref], {
@@ -244,6 +267,9 @@ for (const variant of variants) {
   }
   variant.sourceSha256 = await hashTree(root, libs);
   const alias = {
+    '@craft-ts/core/testing': join(root, 'libs/core/src/testing.ts'),
+    '@craft-ts/core/devtools': join(root, 'libs/core/src/devtools.ts'),
+    '@craft-ts/core/internal': join(root, 'libs/core/src/internal.ts'),
     '@craft-ts/core': join(root, 'libs/core/src/index.ts'),
     '@craft-ts/component': join(root, 'libs/component/src/index.ts'),
     '@craft-ts/style': join(root, 'libs/style/src/index.ts'),
@@ -255,12 +281,24 @@ for (const variant of variants) {
   if (withCounts) {
     const countsRoot = join(output, 'build', `${variant.label}-counts`);
     await cp(join(root, 'libs'), join(countsRoot, 'libs'), { recursive: true });
-    await cp(join(root, 'tsconfig.base.json'), join(countsRoot, 'tsconfig.base.json'));
+    await cp(
+      join(root, 'tsconfig.base.json'),
+      join(countsRoot, 'tsconfig.base.json'),
+    );
     variant.counters = await instrument(countsRoot);
     builds.push([
       'counts',
       'craft/index.html',
       {
+        '@craft-ts/core/testing': join(countsRoot, 'libs/core/src/testing.ts'),
+        '@craft-ts/core/devtools': join(
+          countsRoot,
+          'libs/core/src/devtools.ts',
+        ),
+        '@craft-ts/core/internal': join(
+          countsRoot,
+          'libs/core/src/internal.ts',
+        ),
         '@craft-ts/core': join(countsRoot, 'libs/core/src/index.ts'),
         '@craft-ts/component': join(countsRoot, 'libs/component/src/index.ts'),
         '@craft-ts/style': join(countsRoot, 'libs/style/src/index.ts'),
@@ -307,7 +345,8 @@ const types = {
 const server = createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://x').pathname);
   let file = join(output, 'dist', path);
-  if (!file.startsWith(join(output, 'dist'))) return response.writeHead(403).end();
+  if (!file.startsWith(join(output, 'dist')))
+    return response.writeHead(403).end();
   try {
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
     const body = await readFile(file);
@@ -344,7 +383,8 @@ const report = {
     production: true,
     cases,
     contractCases,
-    order: 'seeded shuffle of variants per case/run, fresh browser context per navigation',
+    order:
+      'seeded shuffle of variants per case/run, fresh browser context per navigation',
     seed: 611,
     timing:
       'mount: begin() to all rows in the DOM; actions: native click to MutationObserver seeing the committed revision (DOM only, before paint)',
@@ -365,7 +405,10 @@ const report = {
   samples: [],
 };
 const save = () =>
-  writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  writeFile(
+    join(output, 'report.json'),
+    JSON.stringify(report, null, 2) + '\n',
+  );
 
 let seed = 611;
 function shuffled(values) {
@@ -400,12 +443,14 @@ async function exercise(page, scenario, iterations, warmup) {
         actual.forEach((node, i) => {
           if (
             Number(node.dataset.row) !== values[i].id ||
-            node.textContent !== `${indexes ? `${i + 1}. ` : ''}${values[i].label}`
+            node.textContent !==
+              `${indexes ? `${i + 1}. ` : ''}${values[i].label}`
           )
             throw new Error(`Wrong data at ${i}: ${node.textContent}`);
           if (
             indexes &&
-            Number(node.querySelector('[data-position]')?.dataset.position) !== i
+            Number(node.querySelector('[data-position]')?.dataset.position) !==
+              i
           )
             throw new Error(`Wrong position at ${i}`);
         });
@@ -416,9 +461,16 @@ async function exercise(page, scenario, iterations, warmup) {
         );
       validate();
       await frame();
-      for (const action of ['update-one', 'update-tenth', 'reverse', 'filter']) {
+      for (const action of [
+        'update-one',
+        'update-tenth',
+        'reverse',
+        'filter',
+      ]) {
         for (let i = 0; i < iterations + warmup; i++) {
-          const before = new Map(nodes().map((node) => [node.dataset.row, node]));
+          const before = new Map(
+            nodes().map((node) => [node.dataset.row, node]),
+          );
           if (action === 'update-one' || action === 'update-tenth')
             expected = expected.map((row, i) =>
               (action === 'update-one' ? i === 0 : i % 10 === 0)
@@ -436,11 +488,17 @@ async function exercise(page, scenario, iterations, warmup) {
               before.has(node.dataset.row) &&
               before.get(node.dataset.row) !== node
             )
-              throw new Error(`Lost keyed identity: ${action}/${node.dataset.row}`);
+              throw new Error(
+                `Lost keyed identity: ${action}/${node.dataset.row}`,
+              );
           if (i >= warmup)
             samples.push({
               action:
-                action === 'filter' ? (filtered ? 'filter' : 'restore') : action,
+                action === 'filter'
+                  ? filtered
+                    ? 'filter'
+                    : 'restore'
+                  : action,
               ...sample,
             });
           await frame();
@@ -498,7 +556,9 @@ try {
         async (page) => {
           const mounted = await page.evaluate(() => window.__craftContracts());
           await exercise(page, scenario, 1, 0);
-          const exercised = await page.evaluate(() => window.__craftContracts());
+          const exercised = await page.evaluate(() =>
+            window.__craftContracts(),
+          );
           await page.evaluate(() => window.__craftDestroy());
           const destroyed = await page.evaluate(() => ({
             rows: document.querySelectorAll('[data-row]').length,
@@ -539,17 +599,27 @@ try {
           replay: contract.destroyed.contracts.replay,
         },
       };
-      report.contracts.push({ variant: variant.label, ...scenario, ...signature });
+      report.contracts.push({
+        variant: variant.label,
+        ...scenario,
+        ...signature,
+      });
       if (!reference) {
         reference = { signature, contract };
         await writeFile(
-          join(output, `contracts-reference-${scenario.rows}-${scenario.indexes}.json`),
+          join(
+            output,
+            `contracts-reference-${scenario.rows}-${scenario.indexes}.json`,
+          ),
           JSON.stringify(contract, null, 2) + '\n',
         );
       } else {
         if (sha(signature) !== sha(reference.signature))
           await writeFile(
-            join(output, `contracts-${variant.label}-${scenario.rows}-${scenario.indexes}.json`),
+            join(
+              output,
+              `contracts-${variant.label}-${scenario.rows}-${scenario.indexes}.json`,
+            ),
             JSON.stringify(contract, null, 2) + '\n',
           );
         // A change that removes boundary comments on purpose compares
@@ -585,9 +655,13 @@ try {
         const counts = await withPage(
           `${base}/${variant.label}/counts/craft/?rows=${scenario.rows}&indexes=${scenario.indexes}`,
           async (page) => {
-            const mount = await page.evaluate(() => ({ ...window.__craftCounts }));
+            const mount = await page.evaluate(() => ({
+              ...window.__craftCounts,
+            }));
             await exercise(page, scenario, 1, 0);
-            const total = await page.evaluate(() => ({ ...window.__craftCounts }));
+            const total = await page.evaluate(() => ({
+              ...window.__craftCounts,
+            }));
             return { mount, total };
           },
         );
@@ -612,7 +686,12 @@ try {
                 // initialisation, from the navigation's time origin.
                 moduleReadyMs: window.__bench.started,
               }));
-              const actions = await exercise(page, scenario, iterations, warmup);
+              const actions = await exercise(
+                page,
+                scenario,
+                iterations,
+                warmup,
+              );
               await cdp.send('HeapProfiler.collectGarbage');
               const memory = {
                 ...(await cdp.send('Runtime.getHeapUsage')),
@@ -621,7 +700,12 @@ try {
               return { startup, actions, memory };
             },
           );
-          report.samples.push({ variant: variant.label, ...scenario, run, ...sample });
+          report.samples.push({
+            variant: variant.label,
+            ...scenario,
+            run,
+            ...sample,
+          });
           await save();
           console.log(
             `${variant.label} rows=${scenario.rows} indexes=${scenario.indexes} run=${run + 1}: mount ${sample.startup.bootstrapMs.toFixed(1)}ms, heap ${(sample.memory.usedSize / 2 ** 20).toFixed(2)}MiB`,
@@ -638,7 +722,14 @@ try {
         hi = Math.ceil(at);
       return v[lo] + (v[hi] - v[lo]) * (at - lo);
     };
-    return { n, median: q(0.5), p25: q(0.25), p75: q(0.75), min: v[0], max: v[n - 1] };
+    return {
+      n,
+      median: q(0.5),
+      p25: q(0.25),
+      p75: q(0.75),
+      min: v[0],
+      max: v[n - 1],
+    };
   };
   const metrics = [
     ['mount', (s) => [s.startup.bootstrapMs]],
@@ -676,7 +767,9 @@ try {
   }
   report.status = 'complete';
   for (const row of report.summary) {
-    console.log(`\nrows=${row.rows} indexes=${row.indexes} (median, change vs ${variants[0].label})`);
+    console.log(
+      `\nrows=${row.rows} indexes=${row.indexes} (median, change vs ${variants[0].label})`,
+    );
     for (const [metric, byVariant] of Object.entries(row.metrics))
       console.log(
         `  ${metric.padEnd(13)} ` +

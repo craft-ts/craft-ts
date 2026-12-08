@@ -1,8 +1,4 @@
-import {
-  computed,
-  Signal,
-  signal,
-} from './host/craft-compat';
+import { computed, Signal, signal } from './host/craft-compat';
 import type { ExtractDeps } from './branded-component/branded-component';
 import { craftException, CraftExceptionResult } from './craft-exception';
 import { craftService, type CraftServiceProvider } from './craft-service';
@@ -32,7 +28,6 @@ import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { craftComputed } from './craft-computed';
 
-
 const { PipeSpecHost } = craftService(
   { name: 'PipeSpecHost', providedIn: 'global' },
   function* () {
@@ -40,20 +35,24 @@ const { PipeSpecHost } = craftService(
   },
 );
 
-const runInInjectionContext = <T>(
+const runInCraftContext = <T>(
   fn: () => T,
   extraProviders: CraftServiceProvider[] = [],
 ): T => {
-  const { injector } = setupCraftServiceTest(PipeSpecHost, {}, {
-    providers: [
-      provideLocalStoragePersister(),
-      provideSessionStoragePersister(),
-      provideStoragePersister(function* () {
-        return yield* LocalStoragePersister();
-      }),
-      ...extraProviders,
-    ],
-  });
+  const { injector } = setupCraftServiceTest(
+    PipeSpecHost,
+    {},
+    {
+      providers: [
+        provideLocalStoragePersister(),
+        provideSessionStoragePersister(),
+        provideStoragePersister(function* () {
+          return yield* LocalStoragePersister();
+        }),
+        ...extraProviders,
+      ],
+    },
+  );
   lastInjector = injector;
   return injector.run(fn);
 };
@@ -75,7 +74,7 @@ describe('craftPipe with state', () => {
   });
 
   it('merges outputs on the state ref, identically to the direct form', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const origin = signal(5);
       const myState = craftUse(
         state(
@@ -115,7 +114,7 @@ describe('craftPipe with state', () => {
   });
 
   it('runs members left to right and threads previous outputs through context.insertions', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const executionOrder: string[] = [];
       const myState = craftUse(
         state('myState', 0, function* (context) {
@@ -123,13 +122,19 @@ describe('craftPipe with state', () => {
             context,
             function* () {
               executionOrder.push('first');
-              yield* craftExpose('a', computed(() => 1));
+              yield* craftExpose(
+                'a',
+                computed(() => 1),
+              );
               yield* craftMethod('shared', () => 'first');
             },
             function* ({ insertions }) {
               executionOrder.push('second');
               expectTypeOf(insertions.a).toEqualTypeOf<Signal<number>>();
-              yield* craftExpose('b', computed(() => insertions.a() + 1));
+              yield* craftExpose(
+                'b',
+                computed(() => insertions.a() + 1),
+              );
               yield* craftMethod('shared', () => 'second');
             },
           );
@@ -151,7 +156,7 @@ describe('craftPipe with state', () => {
         yield* craftExpose('value', (): number => 1);
       },
     );
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const ref = craftUse(
         state('overridden', 0, function* (context) {
           yield* craftPipe(
@@ -181,12 +186,14 @@ describe('craftPipe with state', () => {
       expectTypeOf(ref.kept).toEqualTypeOf<'kept'>();
       expectTypeOf(ref.third).toEqualTypeOf<boolean>();
       expect(ref.kept).toBe('kept');
-      expectTypeOf<keyof ExtractDeps<typeof ref>>().toEqualTypeOf<'PipeOverriddenDep'>();
+      expectTypeOf<
+        keyof ExtractDeps<typeof ref>
+      >().toEqualTypeOf<'PipeOverriddenDep'>();
     });
   });
 
   it('does not narrow a name to a member that may not expose it (conditional override)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const build = (override: boolean) =>
         craftUse(
           state('conditional', 0, function* (context) {
@@ -215,7 +222,7 @@ describe('craftPipe with state', () => {
   });
 
   it("merges an inner pipe member's name with the context's insertions as a union, not never", async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const ref = craftUse(
         state('outerConflict', 0, function* (context) {
           yield* craftPipe(
@@ -248,20 +255,27 @@ describe('craftPipe with state', () => {
   });
 
   it('supports insertSelect as a member', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const counter = craftUse(
-        state('counter', { value: 0, nestedValue: 'hello' }, function* (context) {
-          yield* craftPipe(
-            context,
-            insertSelect('value', function* ({ state: st, update }) {
-              yield* craftMethod('increment', () => update((c) => c + 1));
-              yield* craftComputed('isOdd', () => craftUse(st()) % 2 === 1);
-            }),
-            insertSelect('nestedValue', function* ({ state: st }) {
-              yield* craftComputed('totalLength', () => craftUse(st()).length);
-            }),
-          );
-        }),
+        state(
+          'counter',
+          { value: 0, nestedValue: 'hello' },
+          function* (context) {
+            yield* craftPipe(
+              context,
+              insertSelect('value', function* ({ state: st, update }) {
+                yield* craftMethod('increment', () => update((c) => c + 1));
+                yield* craftComputed('isOdd', () => craftUse(st()) % 2 === 1);
+              }),
+              insertSelect('nestedValue', function* ({ state: st }) {
+                yield* craftComputed(
+                  'totalLength',
+                  () => craftUse(st()).length,
+                );
+              }),
+            );
+          },
+        ),
       );
 
       expectTypeOf(counter.selectValue().increment).toBeFunction();
@@ -275,7 +289,7 @@ describe('craftPipe with state', () => {
   });
 
   it('supports a pipe INSIDE insertSelect (each level re-passes its context)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const board = craftUse(
         state(
           'board',
@@ -338,7 +352,7 @@ describe('craftPipe with state', () => {
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const myState = craftUse(
         state(
           'myState',
@@ -444,7 +458,7 @@ describe('craftPipe with query', () => {
         );
       },
     );
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const store = craftUse(QueryPipeStore());
       // insert 1
       expectTypeOf(store.user.pagination).toEqualTypeOf<{
@@ -503,7 +517,7 @@ describe('craftPipe with query', () => {
         );
       },
     );
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const store = craftUse(QueryPipeSevenStore());
       expectTypeOf(store.user.ext1).toEqualTypeOf<number>();
       expectTypeOf(store.user.ext7).toEqualTypeOf<number>();
@@ -518,7 +532,7 @@ describe('craftPipe with query', () => {
   });
 
   it('typing: keeps the Exceptions inference anchor through the pipe (no collapse)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFail = signal(true);
 
       const del = craftUse(
@@ -547,10 +561,12 @@ describe('craftPipe with query', () => {
           function* (context) {
             yield* craftPipe(
               context,
-              insertStoragePersister(craftUnique({
-                storeName: 'probe',
-                key: 'probe',
-              })),
+              insertStoragePersister(
+                craftUnique({
+                  storeName: 'probe',
+                  key: 'probe',
+                }),
+              ),
               insertPaginationPlaceholderData({ initialValue: [] as User[] }),
               insertReactOnMutation(del, {
                 filter: ({ mutationIdentifier, queryResource }) =>
@@ -607,7 +623,7 @@ describe('craftPipe with query', () => {
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const queryRef = craftUse(
         query(
           'queryRef',
@@ -669,7 +685,7 @@ describe('craftPipe with query', () => {
   });
 
   it('craftPipe works with mutation too (universal pipe)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const save = craftUse(
         mutation(
           'save',
@@ -705,16 +721,13 @@ describe('craftPipe — fn-wrapper interaction', () => {
   });
   afterEach(() => {
     vi.resetAllMocks();
-    
   });
 
   it('each member factory is individually wrapped (per-member observability)', () => {
     const m1 = function* ({
       update,
     }: {
-      update: YieldableInsertionWrite<[
-        fn: (c: number) => number,
-      ], number>;
+      update: YieldableInsertionWrite<[fn: (c: number) => number], number>;
     }) {
       yield* craftMethod('increment', () => update((c) => c + 1));
     };
@@ -722,7 +735,7 @@ describe('craftPipe — fn-wrapper interaction', () => {
       yield* craftComputed('isOdd', () => st() % 2 === 1);
     };
     const wrappedFactories: string[] = [];
-    runInInjectionContext(
+    runInCraftContext(
       () =>
         craftUse(
           state('counter', 0, function* (context) {
@@ -745,7 +758,7 @@ describe('craftPipe — fn-wrapper interaction', () => {
     // generator's return value, is never driven, and the outputs are
     // silently lost whenever any FN_WRAPPER (correlation-id tracking, app
     // snapshots) is active.
-    const myState = runInInjectionContext(
+    const myState = runInCraftContext(
       () =>
         craftUse(
           state('myState', 0, function* (context) {
@@ -786,7 +799,7 @@ describe('craftPipe — fn-wrapper interaction', () => {
   it('a throwing member propagates at construction and wrappers observe it', async () => {
     const caught: unknown[] = [];
     expect(() =>
-      runInInjectionContext(
+      runInCraftContext(
         () =>
           craftUse(
             state('counter', 0, function* (context) {
@@ -841,7 +854,7 @@ describe('craftPipe — injector capture timing', () => {
   });
 
   it('constructed inside a context, insertion methods stay callable outside any context', async () => {
-    const s = runInInjectionContext(() =>
+    const s = runInCraftContext(() =>
       craftUse(
         state('s', 0, function* (context) {
           yield* craftPipe(

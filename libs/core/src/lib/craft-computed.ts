@@ -1,9 +1,9 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   DestroyRef,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type CreateComputedOptions,
   type Signal,
 } from './host/craft-compat';
@@ -133,8 +133,8 @@ export function craftComputed<T>(
     | CreateComputedOptions<T>
     | undefined;
 
-  assertInInjectionContext(craftComputed);
-  const injector = inject(Injector);
+  assertInCraftContext(craftComputed);
+  const injector = inject(CraftInjector);
   const computedInjector = ɵcreateHostTaggedInjector(
     injector,
     `computed:${name}`,
@@ -143,7 +143,7 @@ export function craftComputed<T>(
   let evaluate: () => T;
   if (isGeneratorFunction(computationOrFactory)) {
     evaluate = () =>
-      runInInjectionContext(computedInjector, () => {
+      runInCraftContext(computedInjector, () => {
         const iterator = (
           computationOrFactory as CraftComputedGenerator<unknown, unknown, T>
         ).call(host);

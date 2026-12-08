@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  CraftTestBed as TestBed,
   VirtualCraftTemporalRuntime,
   activateCraftTemporalRuntime,
   craftException,
@@ -9,10 +8,11 @@ import {
   driveCraftProgramAsync,
   pumpCraftProgramSync,
   subject,
-  ɵInjector as Injector,
-  ɵrunInInjectionContext as runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type Subject,
 } from '@craft-ts/core';
+import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
 import {
   buffer,
   bufferTime,
@@ -214,8 +214,8 @@ describe('catchTag handlers', () => {
 
 describe('program terminals on failure', () => {
   const pump = (program: Generator<unknown, unknown, unknown>) => {
-    const injector = TestBed.inject(Injector);
-    return runInInjectionContext(injector, () =>
+    const injector = TestBed.inject(CraftInjector);
+    return runInCraftContext(injector, () =>
       pumpCraftProgramSync(program, injector, {
         invalidYieldErrorMessage: 'invalid',
       }),
@@ -262,10 +262,10 @@ describe('program terminals on failure', () => {
   });
 
   it('a late failure reaches the program after it suspended', async () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const live = subject<number, never>();
     const program = toArray(fromSubscribable(live));
-    const first = runInInjectionContext(injector, () =>
+    const first = runInCraftContext(injector, () =>
       pumpCraftProgramSync(program, injector, {
         invalidYieldErrorMessage: 'x',
       }),
@@ -282,7 +282,7 @@ describe('program terminals on failure', () => {
 describe('subscribe without a handler for an exception', () => {
   it('falls back to the defect callback', () => {
     const errors: unknown[] = [];
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       subscribe(
         fail(boom()) as AnyCraftStream as never,
         {
@@ -297,7 +297,7 @@ describe('subscribe without a handler for an exception', () => {
 
 describe('streamSignal states', () => {
   it('reports a typed exception and a defect as distinct states', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const withException = craftUse(streamSignal('typed', fail(boom())));
       expect(withException.status()).toBe('exception');
       expect((withException.exception() as { _tag: string })._tag).toBe('Boom');
@@ -318,7 +318,7 @@ describe('streamSignal states', () => {
   });
 
   it('a restart supersedes the previous run, which can no longer write', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const first = subject<number, never>();
       const ref = craftUse(
         streamSignal('restart', fromSubscribable(first), { autoStart: false }),

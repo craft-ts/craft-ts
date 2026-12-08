@@ -6,7 +6,7 @@ import { ɵcraftRandomUUID } from './craft-random-runtime';
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
 import { provideCraftDevTools } from './dev-tools';
-import { APP_INITIALIZER } from './host/craft-compat';
+import { CRAFT_APP_START } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 
 const UUID_V4 =
@@ -97,7 +97,7 @@ describe('random UUIDs outside a secure context', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(BrowserIds()).uuid).toMatch(UUID_V4);
     });
   });
@@ -128,8 +128,8 @@ describe('random UUIDs outside a secure context', () => {
     });
 
     // What bootstrapCraft runs before mounting the root component.
-    for (const initializer of CraftTestBed.inject(APP_INITIALIZER, []) ?? []) {
-      CraftTestBed.runInInjectionContext(initializer as () => unknown);
+    for (const initializer of CraftTestBed.inject(CRAFT_APP_START, []) ?? []) {
+      CraftTestBed.runInCraftContext(initializer as () => unknown);
     }
 
     expect(sockets).toEqual(['ws://127.0.0.1:3333']);

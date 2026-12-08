@@ -1,8 +1,8 @@
 import {
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
 } from './host/craft-compat';
 import { isGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
@@ -106,7 +106,10 @@ export function craftPipe<
   context: Ctx,
   m1: (context: NoInfer<Ctx>) => InsertionGenerator<Y1>,
   m2: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>
+    >,
   ) => InsertionGenerator<Y2>,
 ): InsertionGenerator<Y1 | Y2>;
 export function craftPipe<
@@ -118,10 +121,16 @@ export function craftPipe<
   context: Ctx,
   m1: (context: NoInfer<Ctx>) => InsertionGenerator<Y1>,
   m2: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>
+    >,
   ) => InsertionGenerator<Y2>,
   m3: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>
+    >,
   ) => InsertionGenerator<Y3>,
 ): InsertionGenerator<Y1 | Y2 | Y3>;
 export function craftPipe<
@@ -134,13 +143,22 @@ export function craftPipe<
   context: Ctx,
   m1: (context: NoInfer<Ctx>) => InsertionGenerator<Y1>,
   m2: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>
+    >,
   ) => InsertionGenerator<Y2>,
   m3: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>
+    >,
   ) => InsertionGenerator<Y3>,
   m4: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>
+    >,
   ) => InsertionGenerator<Y4>,
 ): InsertionGenerator<Y1 | Y2 | Y3 | Y4>;
 export function craftPipe<
@@ -154,16 +172,28 @@ export function craftPipe<
   context: Ctx,
   m1: (context: NoInfer<Ctx>) => InsertionGenerator<Y1>,
   m2: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>
+    >,
   ) => InsertionGenerator<Y2>,
   m3: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>
+    >,
   ) => InsertionGenerator<Y3>,
   m4: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>
+    >,
   ) => InsertionGenerator<Y4>,
   m5: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4>>
+    >,
   ) => InsertionGenerator<Y5>,
 ): InsertionGenerator<Y1 | Y2 | Y3 | Y4 | Y5>;
 export function craftPipe<
@@ -178,19 +208,34 @@ export function craftPipe<
   context: Ctx,
   m1: (context: NoInfer<Ctx>) => InsertionGenerator<Y1>,
   m2: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>
+    >,
   ) => InsertionGenerator<Y2>,
   m3: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>
+    >,
   ) => InsertionGenerator<Y3>,
   m4: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>
+    >,
   ) => InsertionGenerator<Y4>,
   m5: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4>>
+    >,
   ) => InsertionGenerator<Y5>,
   m6: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4 | Y5>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4 | Y5>>
+    >,
   ) => InsertionGenerator<Y6>,
 ): InsertionGenerator<Y1 | Y2 | Y3 | Y4 | Y5 | Y6>;
 export function craftPipe<
@@ -206,22 +251,40 @@ export function craftPipe<
   context: Ctx,
   m1: (context: NoInfer<Ctx>) => InsertionGenerator<Y1>,
   m2: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1>>
+    >,
   ) => InsertionGenerator<Y2>,
   m3: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2>>
+    >,
   ) => InsertionGenerator<Y3>,
   m4: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3>>
+    >,
   ) => InsertionGenerator<Y4>,
   m5: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4>>
+    >,
   ) => InsertionGenerator<Y5>,
   m6: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4 | Y5>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4 | Y5>>
+    >,
   ) => InsertionGenerator<Y6>,
   m7: (
-    context: CtxWithIns<NoInfer<Ctx>, MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4 | Y5 | Y6>>>,
+    context: CtxWithIns<
+      NoInfer<Ctx>,
+      MergedIns<NoInfer<Ctx>, InsertionOutputs<Y1 | Y2 | Y3 | Y4 | Y5 | Y6>>
+    >,
   ) => InsertionGenerator<Y7>,
 ): InsertionGenerator<Y1 | Y2 | Y3 | Y4 | Y5 | Y6 | Y7>;
 export function* craftPipe(
@@ -234,7 +297,7 @@ export function* craftPipe(
   // wrapping (per-member observability), exactly like the primitives' own
   // insertion loop.
   const wrap = injectFnWrapper();
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
   let acc: Record<string, unknown> = {};
   let exposedAcc: Record<string, unknown> = {};
   for (const member of members) {
@@ -308,7 +371,7 @@ export function* craftPipe(
             injector,
             `method:${key}`,
           );
-          const wrappedFn = runInInjectionContext(methodInjector, () =>
+          const wrappedFn = runInCraftContext(methodInjector, () =>
             injectFnWrapper()(value as (...args: unknown[]) => unknown),
           );
           previous[key] = createYieldableInsertionMethod(wrappedFn, {
@@ -334,4 +397,5 @@ export function* craftPipe(
 
 const CRAFT_PIPE_INVALID_YIELD =
   'craftPipe insertion method generators can only yield craftService dependencies or exposed dependency helpers.';
-const CRAFT_PIPE_APP_START = 'craftPipe insertion methods do not support onAppStart(...).';
+const CRAFT_PIPE_APP_START =
+  'craftPipe insertion methods do not support onAppStart(...).';

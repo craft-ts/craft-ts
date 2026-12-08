@@ -1,4 +1,4 @@
-import { inject, Injector, runInInjectionContext } from './host/craft-compat';
+import { inject, CraftInjector, runInCraftContext } from './host/craft-compat';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 
 const INVALID_YIELD_ERROR_MESSAGE =
@@ -53,9 +53,9 @@ export function craftUse(
   // Capture the ambient injector when available. Driving a trivial primitive
   // generator needs none, so `craftUse` stays usable outside an injection
   // context (leniency aligned with the primitives' own eager capture).
-  let injector: Injector | undefined;
+  let injector: CraftInjector | undefined;
   try {
-    injector = inject(Injector);
+    injector = inject(CraftInjector);
   } catch {
     injector = undefined;
   }
@@ -63,7 +63,7 @@ export function craftUse(
   // A generator may yield a dependency request whose resolver does not need
   // Keep that valid outside an injection context while still
   // giving the runtime an injector for wrapper lookup and resolver shape.
-  const runtimeInjector = injector ?? Injector.create({ providers: [] });
+  const runtimeInjector = injector ?? CraftInjector.create({ providers: [] });
 
   const drive = () =>
     runCraftGenerator({
@@ -76,5 +76,5 @@ export function craftUse(
       guardAwaitNotSupportedErrorMessage: GUARD_AWAIT_ERROR_MESSAGE,
     }).value;
 
-  return injector ? runInInjectionContext(injector, drive) : drive();
+  return injector ? runInCraftContext(injector, drive) : drive();
 }

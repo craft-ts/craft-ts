@@ -1,4 +1,4 @@
-import { inject, InjectionToken, Injector } from './host/craft-compat';
+import { inject, CraftToken, CraftInjector } from './host/craft-compat';
 import { describe, expect, it, vi } from 'vitest';
 import {
   getRegisteredServices,
@@ -23,7 +23,7 @@ describe('template trace', () => {
   };
 
   it('renders without constructing missing-provider errors when no traces are provided', () => {
-    const injector = Injector.create({ providers: [] }).createChild([]);
+    const injector = CraftInjector.create({ providers: [] }).createChild([]);
     const missingErrors: string[] = [];
     const NativeError = Error;
     vi.stubGlobal(
@@ -53,9 +53,9 @@ describe('template trace', () => {
   });
 
   it('inherits application wrappers and runs every wrapper in the render context', () => {
-    const marker = new InjectionToken<string>('trace-inherited-marker');
+    const marker = new CraftToken<string>('trace-inherited-marker');
     const events: string[] = [];
-    const application = Injector.create({
+    const application = CraftInjector.create({
       providers: [
         { provide: marker, useValue: 'application' },
         provideTemplateTrace((_trace, next) => {
@@ -66,7 +66,7 @@ describe('template trace', () => {
         }),
       ],
     });
-    const component = Injector.create({
+    const component = CraftInjector.create({
       parent: application,
       providers: [
         { provide: marker, useValue: 'component' },
@@ -92,7 +92,7 @@ describe('template trace', () => {
 
   it('uses current service overrides even after an absent lookup', () => {
     const overrides = new Map();
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [{ provide: SERVICE_RUNTIME_OVERRIDES, useValue: overrides }],
     });
     const events: string[] = [];
@@ -117,7 +117,7 @@ describe('template trace', () => {
   });
 
   it('propagates a forbidden trace override instead of treating it as absent', () => {
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         {
           provide: SERVICE_RUNTIME_OVERRIDES,
@@ -137,7 +137,7 @@ describe('template trace', () => {
     )!;
     const token = ɵgetServiceInjectionToken(reference)!;
     const failure = new Error('trace provider failed');
-    const application = Injector.create({
+    const application = CraftInjector.create({
       providers: [
         {
           provide: token,
@@ -162,7 +162,7 @@ describe('template trace', () => {
     const resolveTraces = vi.fn(() => {
       throw new Error('must not resolve trace providers');
     });
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftProduction(),
         { provide: token, useFactory: resolveTraces },
@@ -177,7 +177,7 @@ describe('template trace', () => {
 
   it('propagates the original wrapper error', () => {
     const failure = new Error('wrapper failed');
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideTemplateTrace(() => {
           throw failure;
@@ -191,9 +191,9 @@ describe('template trace', () => {
   });
 
   it('composes wrappers in registration order and preserves their injector', () => {
-    const marker = new InjectionToken<string>('template-trace-marker');
+    const marker = new CraftToken<string>('template-trace-marker');
     const events: string[] = [];
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         { provide: marker, useValue: 'component-scope' },
         provideTemplateTrace((trace, next) => {
@@ -223,7 +223,7 @@ describe('template trace', () => {
   });
 
   it('allows a wrapper to replace or block the children', () => {
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideTemplateTrace((_trace, next) => {
           const children = next() as readonly string[];
@@ -236,7 +236,7 @@ describe('template trace', () => {
       ['original', 'replacement'],
     );
 
-    const blockedInjector = Injector.create({
+    const blockedInjector = CraftInjector.create({
       providers: [provideTemplateTrace(() => [])],
     });
     expect(
@@ -245,7 +245,7 @@ describe('template trace', () => {
   });
 
   it('propagates errors from the wrapped render', () => {
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideTemplateTrace((_trace, next) => {
           try {
@@ -268,7 +268,7 @@ describe('template trace', () => {
 
   it('skips trace wrappers in production mode', () => {
     const events: string[] = [];
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftProduction(),
         provideTemplateTrace((_trace, next) => {

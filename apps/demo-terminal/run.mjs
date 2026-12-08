@@ -16,6 +16,9 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false },
   resolve: {
     alias: {
+      '@craft-ts/core/testing': lib('core', 'src/testing.ts'),
+      '@craft-ts/core/devtools': lib('core', 'src/devtools.ts'),
+      '@craft-ts/core/internal': lib('core', 'src/internal.ts'),
       '@craft-ts/core': lib('core'),
       '@craft-ts/component': lib('component'),
       '@craft-ts/effect': lib('effect'),

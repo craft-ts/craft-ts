@@ -1,9 +1,9 @@
 import {
   DestroyRef,
-  Injector,
+  CraftInjector,
   inject,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
   untracked,
 } from './host/craft-compat';
 import { untilDestroyed } from './stream-kernel';
@@ -239,7 +239,7 @@ function createInsertSelectItemRuntime(
     } = context;
     const insertionSnapshotRegistry = ɵinjectInsertionSnapshotRegistry();
     const injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `selectEntity:${entityName}`,
       [provideInsertionSnapshotRegistry(null)],
     );
@@ -419,12 +419,10 @@ function createInsertSelectItemRuntime(
                     itemInjector,
                     `source:${key}`,
                   );
-                  const wrappedEmit = runInInjectionContext(
-                    sourceInjector,
-                    () =>
-                      injectFnWrapper()((payload: unknown) =>
-                        localSource.emit(payload as never),
-                      ),
+                  const wrappedEmit = runInCraftContext(sourceInjector, () =>
+                    injectFnWrapper()((payload: unknown) =>
+                      localSource.emit(payload as never),
+                    ),
                   );
                   exposedAcc[key] = createYieldableInsertionMethod(
                     (payload: unknown) => wrappedEmit(payload),
@@ -483,7 +481,7 @@ function createInsertSelectItemRuntime(
                       ),
                     ],
                   );
-                  const wrappedFn = runInInjectionContext(methodInjector, () =>
+                  const wrappedFn = runInCraftContext(methodInjector, () =>
                     injectFnWrapper()(value as (...args: unknown[]) => unknown),
                   );
                   exposedAcc[key] = createYieldableInsertionMethod(wrappedFn, {
@@ -613,7 +611,7 @@ function createInsertSelectPropertyRuntime(
     } = context;
     const insertionSnapshotRegistry = ɵinjectInsertionSnapshotRegistry();
     const injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `selectProperty:${propertyKey}`,
       [provideInsertionSnapshotRegistry(null)],
     );
@@ -768,12 +766,10 @@ function createInsertSelectPropertyRuntime(
                     injector,
                     `source:${key}`,
                   );
-                  const wrappedEmit = runInInjectionContext(
-                    sourceInjector,
-                    () =>
-                      injectFnWrapper()((payload: unknown) =>
-                        localSource.emit(payload as never),
-                      ),
+                  const wrappedEmit = runInCraftContext(sourceInjector, () =>
+                    injectFnWrapper()((payload: unknown) =>
+                      localSource.emit(payload as never),
+                    ),
                   );
                   exposedAcc[key] = createYieldableInsertionMethod(
                     (payload: unknown) => wrappedEmit(payload),
@@ -832,7 +828,7 @@ function createInsertSelectPropertyRuntime(
                       ),
                     ],
                   );
-                  const wrappedFn = runInInjectionContext(methodInjector, () =>
+                  const wrappedFn = runInCraftContext(methodInjector, () =>
                     injectFnWrapper()(value as (...args: unknown[]) => unknown),
                   );
                   exposedAcc[key] = createYieldableInsertionMethod(wrappedFn, {
@@ -931,7 +927,7 @@ function createDeferredInsertSelectRuntime(
     context: any,
   ) => {
     const selectMethodName = `select${capitalize(entityName)}`;
-    const runtimeInjector = inject(Injector);
+    const runtimeInjector = inject(CraftInjector);
     let activeIsArray: boolean | undefined;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let activeRuntime: any;
@@ -950,7 +946,7 @@ function createDeferredInsertSelectRuntime(
       }
 
       activeIsArray = isArray;
-      activeRuntime = runInInjectionContext(runtimeInjector, () =>
+      activeRuntime = runInCraftContext(runtimeInjector, () =>
         isArray
           ? createInsertSelectItemRuntime(entityName, ...insertions)(context)
           : createInsertSelectPropertyRuntime(

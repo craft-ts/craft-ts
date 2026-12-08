@@ -1,17 +1,19 @@
 import {
-  ɵcreateCraftCleanup,
-  ɵrunCraftCleanups,
-  ɵinjectCraftPrimitiveRegistry,
   provideCraftHydrationRuntime,
   provideCraftPlatform,
-  ɵinjectCraftSecurityPolicy,
-  ɵrunInInjectionContext,
+  runInCraftContext,
   createBrowserDomAdapter,
   createBrowserPlatform,
   createCraftRenderIdentity,
   primeCraftTransferSnapshot,
   type CraftTransferSnapshot,
 } from '@craft-ts/core';
+import {
+  ɵcreateCraftCleanup,
+  ɵrunCraftCleanups,
+  ɵinjectCraftPrimitiveRegistry,
+  ɵinjectCraftSecurityPolicy,
+} from '@craft-ts/core/internal';
 import {
   type CraftAppRef,
   type BootstrapCraftOptions,
@@ -67,15 +69,15 @@ export function hydrateCraft(
       options.snapshot ?? readTransferSnapshot(host.ownerDocument);
     if (snapshot) {
       primeCraftTransferSnapshot(
-        ɵrunInInjectionContext(injector, () => ɵinjectCraftPrimitiveRegistry()),
+        runInCraftContext(injector, () => ɵinjectCraftPrimitiveRegistry()),
         snapshot,
-        ɵrunInInjectionContext(injector, () => ɵinjectCraftSecurityPolicy())
+        runInCraftContext(injector, () => ɵinjectCraftSecurityPolicy())
           .transfer,
       );
     }
     ɵrunCraftAppInitializers(injector);
 
-    const root = ɵrunInInjectionContext(
+    const root = runInCraftContext(
       injector,
       () => ɵinjectCraftRootComponent() as CraftComponent<object> | null,
     );

@@ -1,6 +1,4 @@
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   beforeAll,
@@ -32,9 +30,11 @@ describe('craftMethod', () => {
 
   it('should require an injection context when creating the method', () => {
     class OutsideInjectionContextComponent {
-      readonly increment = craftUse(craftMethod('increment', this, function* () {
-        return 1;
-      }));
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* () {
+          return 1;
+        }),
+      );
     }
 
     expect(() => new OutsideInjectionContextComponent()).toThrow();
@@ -46,18 +46,16 @@ describe('craftMethod', () => {
     class CounterComponent {
       readonly counter = signal(0);
 
-      readonly increment = craftUse(craftMethod(
-        'increment',
-        this,
-        function* (step: number = 1) {
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* (step: number = 1) {
           yield* Console.log('increment');
           this.counter.update((value) => value + step);
           return this.counter();
-        },
-      ));
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
     const increment = component.increment;
@@ -78,16 +76,18 @@ describe('craftMethod', () => {
     class CounterComponent {
       readonly counter = signal(0);
 
-      readonly increment = craftUse(craftMethod(
-        'increment',
-        function* (this: CounterComponent, step: number = 1) {
-          this.counter.update((value) => value + step);
-          return this.counter();
-        },
-      ));
+      readonly increment = craftUse(
+        craftMethod(
+          'increment',
+          function* (this: CounterComponent, step: number = 1) {
+            this.counter.update((value) => value + step);
+            return this.counter();
+          },
+        ),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
 
@@ -99,17 +99,15 @@ describe('craftMethod', () => {
     class CounterComponent {
       readonly counter = signal(0);
 
-      readonly increment = craftUse(craftMethod(
-        'increment',
-        this,
-        function* (step: number = 1) {
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* (step: number = 1) {
           this.counter.update((value) => value + step);
           return this.counter();
-        },
-      ));
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
     const increment = component.increment;
@@ -122,25 +120,26 @@ describe('craftMethod', () => {
     const { CounterWorker } = craftService(
       { name: 'CounterWorker', providedIn: 'function' },
       function* () {
-        yield* craftExpose('increment', (value: number, step: number) => value + step);
+        yield* craftExpose(
+          'increment',
+          (value: number, step: number) => value + step,
+        );
       },
     );
 
     class CounterComponent {
       readonly counter = signal(0);
 
-      readonly increment = craftUse(craftMethod(
-        'increment',
-        this,
-        function* (step: number = 1) {
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* (step: number = 1) {
           const worker = yield* CounterWorker();
           this.counter.set(worker.increment(this.counter(), step));
           return this.counter();
-        },
-      ));
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
 
@@ -150,12 +149,14 @@ describe('craftMethod', () => {
 
   it('should reject onAppStart(...) inside craftMethod generators', () => {
     class InvalidComponent {
-      readonly increment = craftUse(craftMethod('increment', this, function* () {
-        yield* onAppStart(() => undefined);
-      }));
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* () {
+          yield* onAppStart(() => undefined);
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new InvalidComponent(),
     );
 
@@ -168,25 +169,25 @@ describe('craftMethod', () => {
     class CounterComponent {
       readonly counter = signal(0);
 
-      readonly increment = craftUse(craftMethod(
-        'increment',
-        this,
-        function* (step: number) {
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* (step: number) {
           this.counter.update((value) => value + step);
           return this.counter();
-        },
-      ));
+        }),
+      );
 
-      readonly decrement = craftUse(craftMethod(
-        'decrement',
-        function* (this: CounterComponent, step: number) {
-          this.counter.update((value) => value - step);
-          return this.counter();
-        },
-      ));
+      readonly decrement = craftUse(
+        craftMethod(
+          'decrement',
+          function* (this: CounterComponent, step: number) {
+            this.counter.update((value) => value - step);
+            return this.counter();
+          },
+        ),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
 
@@ -200,22 +201,23 @@ describe('craftMethod', () => {
     const { CounterWorker } = craftService(
       { name: 'CounterWorker', providedIn: 'function' },
       function* () {
-        yield* craftExpose('increment', (value: number, step: number) => value + step);
+        yield* craftExpose(
+          'increment',
+          (value: number, step: number) => value + step,
+        );
       },
     );
 
     class CounterComponent {
       readonly counter = signal(0);
 
-      readonly increment = craftUse(craftMethod(
-        'increment',
-        this,
-        function* (step: number = 1) {
+      readonly increment = craftUse(
+        craftMethod('increment', this, function* (step: number = 1) {
           const worker = yield* CounterWorker();
           this.counter.set(worker.increment(this.counter(), step));
           return this.counter();
-        },
-      ));
+        }),
+      );
     }
 
     type ExpectedDeps = {
@@ -237,21 +239,23 @@ describe('craftMethod — object config with providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    CraftTestBed.runInInjectionContext(() => {
-      const increment = craftUse(craftMethod(
-        {
-          name: 'increment',
-          providers: [
-            provideFnWrapper(
-              'Warning: dependency injection here is not type-safe and may fail at runtime',
-              trackingWrapper,
-            ),
-          ],
-        },
-        function* (step: number) {
-          return step + 1;
-        },
-      ));
+    CraftTestBed.runInCraftContext(() => {
+      const increment = craftUse(
+        craftMethod(
+          {
+            name: 'increment',
+            providers: [
+              provideFnWrapper(
+                'Warning: dependency injection here is not type-safe and may fail at runtime',
+                trackingWrapper,
+              ),
+            ],
+          },
+          function* (step: number) {
+            return step + 1;
+          },
+        ),
+      );
 
       expect(callLog).toEqual([]);
       increment(1);
@@ -270,27 +274,28 @@ describe('craftMethod — object config with providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    CraftTestBed.runInInjectionContext(() => {
-      const withProvider = craftUse(craftMethod(
-        {
-          name: 'withProvider',
-          providers: [
-            provideFnWrapper(
-              'Warning: dependency injection here is not type-safe and may fail at runtime',
-              trackingWrapper,
-            ),
-          ],
-        },
-        function* (x: number) {
+    CraftTestBed.runInCraftContext(() => {
+      const withProvider = craftUse(
+        craftMethod(
+          {
+            name: 'withProvider',
+            providers: [
+              provideFnWrapper(
+                'Warning: dependency injection here is not type-safe and may fail at runtime',
+                trackingWrapper,
+              ),
+            ],
+          },
+          function* (x: number) {
+            return x;
+          },
+        ),
+      );
+      const withoutProvider = craftUse(
+        craftMethod('withoutProvider', function* (x: number) {
           return x;
-        },
-      ));
-      const withoutProvider = craftUse(craftMethod(
-        'withoutProvider',
-        function* (x: number) {
-          return x;
-        },
-      ));
+        }),
+      );
 
       withoutProvider(1);
       expect(callLog).toEqual([]);
@@ -308,26 +313,27 @@ describe('craftMethod — object config with providers', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
-      const withoutProviders = craftUse(craftMethod(
-        'compute',
-        function* (x: number) {
+    CraftTestBed.runInCraftContext(() => {
+      const withoutProviders = craftUse(
+        craftMethod('compute', function* (x: number) {
           const worker = yield* MethodWorker();
           return worker.compute(x);
-        },
-      ));
+        }),
+      );
       type WithoutDeps = ExtractDeps<typeof withoutProviders>;
       expectTypeOf<
         'MethodWorker' extends keyof WithoutDeps ? true : false
       >().toEqualTypeOf<true>();
 
-      const withProviders = craftUse(craftMethod(
-        { name: 'compute', providers: [provideMethodWorker()] },
-        function* (x: number) {
-          const worker = yield* MethodWorker();
-          return worker.compute(x);
-        },
-      ));
+      const withProviders = craftUse(
+        craftMethod(
+          { name: 'compute', providers: [provideMethodWorker()] },
+          function* (x: number) {
+            const worker = yield* MethodWorker();
+            return worker.compute(x);
+          },
+        ),
+      );
       type WithDeps = ExtractDeps<typeof withProviders>;
       expectTypeOf<
         'MethodWorker' extends keyof WithDeps ? true : false

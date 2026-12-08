@@ -1,4 +1,4 @@
-import { ɵisCraftDevMode } from '@craft-ts/core';
+import { isCraftDevMode } from '@craft-ts/core';
 
 const definitionsByScope = new WeakMap<object, string>();
 const definitionsByName = new Map<string, object>();
@@ -16,7 +16,7 @@ export function scopeIdFor(definition: object, name: string): string {
 
   const owner = definitionsByName.get(name);
   if (owner && owner !== definition) {
-    if (ɵisCraftDevMode()) {
+    if (isCraftDevMode()) {
       const previousName = definitionsByScope.get(owner) ?? name;
       throw new Error(
         `Craft style scope name "${name}" is already used by "${previousName}". ` +

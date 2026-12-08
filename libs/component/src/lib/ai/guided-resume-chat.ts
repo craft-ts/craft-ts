@@ -1,4 +1,4 @@
-import { provideAppInitializer } from '@craft-ts/core';
+import { provideAppStart } from '@craft-ts/core';
 import type { Provider } from '../host-runtime';
 import { CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM } from './guided-resume';
 
@@ -32,7 +32,7 @@ export function provideCraftGuidedResumeChat(
     '',
   );
   return [
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       if (typeof window === 'undefined') return;
       const requestId = new URLSearchParams(location.search).get(
         CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM,

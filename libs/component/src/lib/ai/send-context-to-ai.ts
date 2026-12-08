@@ -1,31 +1,7 @@
-import { ɵdestroyCraftOwner, ɵrunCraftCleanups } from '@craft-ts/core';
 import {
-  DestroyRef,
-  ElementRef,
-  inject,
-  Injector,
-  runInInjectionContext,
-  type Provider,
-} from '../host-runtime';
-import {
-  craftSignal,
+  ɵdestroyCraftOwner,
+  ɵrunCraftCleanups,
   ɵinjectCraftTemporalRuntime,
-  createSendContextToAiBuffer,
-  type SendContextToAiBuffer,
-  HostTag,
-  HOST_TAG_LIST,
-  injectHostName,
-  provideComponentMonitoring,
-  provideFnWrapper,
-  provideSendContextToAiBuffer,
-  provideAppInitializer,
-  provideSendContextEventFilter,
-  provideSendContextEventEnricher,
-  provideSendContextEventSource,
-  provideSendContextSession,
-  provideSendContextRedactor,
-  defaultSendContextRedactor,
-  getCurrentStartCorrelationId,
   ɵcaptureCraftReplayTarget,
   ɵinjectAppSnapshotRegistry,
   ɵinjectCraftPrimitiveRegistry,
@@ -34,13 +10,40 @@ import {
   ɵinjectSendContextToAiBuffer,
   ɵinjectPersistedStorageSnapshotRegistry,
   ɵinjectCraftRouterRuntime,
+  ɵcraftValueService,
+  ɵbehaviorTarget,
+  ɵisOutsideBehaviorProof,
+} from '@craft-ts/core/internal';
+import {
+  DestroyRef,
+  HostElementRef,
+  inject,
+  CraftInjector,
+  runInCraftContext,
+  type Provider,
+} from '../host-runtime';
+import {
+  craftSignal,
+  createSendContextToAiBuffer,
+  type SendContextToAiBuffer,
+  HostTag,
+  HOST_TAG_LIST,
+  injectHostName,
+  provideComponentMonitoring,
+  provideFnWrapper,
+  provideSendContextToAiBuffer,
+  provideAppStart,
+  provideSendContextEventFilter,
+  provideSendContextEventEnricher,
+  provideSendContextEventSource,
+  provideSendContextSession,
+  provideSendContextRedactor,
+  defaultSendContextRedactor,
+  getCurrentStartCorrelationId,
   type SendContextTarget,
   type SendContextPayload,
   type SendContextSession,
   type SendContextSessionSnapshot,
-  ɵcraftValueService,
-  ɵbehaviorTarget,
-  ɵisOutsideBehaviorProof,
   isCraftException,
 } from '@craft-ts/core';
 import { mountCraftComponent } from '../bridge';
@@ -138,7 +141,7 @@ function installAiContextMenuListener({
   element: HTMLElement;
   hostName: string;
   tagList: readonly string[];
-  injector: Injector;
+  injector: CraftInjector;
   controller: AiContextMenuController;
   destroyRef: DestroyRef;
 }): void {
@@ -157,7 +160,7 @@ function installAiContextMenuListener({
     const clickedElement =
       event.target instanceof Element ? event.target : element;
 
-    runInInjectionContext(injector, () => {
+    runInCraftContext(injector, () => {
       controller.open({
         hostName,
         tagList,
@@ -285,7 +288,7 @@ export function createAiContextMenuController({
   launcherLabel,
   theme,
 }: {
-  injector: Injector;
+  injector: CraftInjector;
   buffer: SendContextToAiBuffer;
   takeSnapshot: () => void;
   destroyRef: DestroyRef;
@@ -793,7 +796,7 @@ export function provideCraftDebugSessionCapture(
       : []),
     ...(recording
       ? [
-          provideAppInitializer(async () => {
+          provideAppStart(async () => {
             ɵinjectSendContextSession();
             if (startupStorageSnapshot) {
               const snapshot = await startupStorageSnapshot;
@@ -1006,8 +1009,12 @@ export function provideCraftDebugSessionCapture(
                     );
                     createdSession.capture('storage', 'emitted', {
                       name: INITIAL_BROWSER_STORAGE_EVENT,
-                      payload: { snapshotJson: JSON.stringify(redacted.snapshot) },
-                      ...(redacted.refs.length > 0 ? { refs: redacted.refs } : {}),
+                      payload: {
+                        snapshotJson: JSON.stringify(redacted.snapshot),
+                      },
+                      ...(redacted.refs.length > 0
+                        ? { refs: redacted.refs }
+                        : {}),
                     });
                   })
                   .catch(() => undefined);
@@ -1294,7 +1301,7 @@ export function provideSendContextToAi(
     ) as Provider,
     provideAiContextMenuController(() =>
       createAiContextMenuController({
-        injector: inject(Injector),
+        injector: inject(CraftInjector),
         buffer: ɵinjectSendContextToAiBuffer()!,
         takeSnapshot: ɵinjectTakeAppSnapshot() ?? (() => undefined),
         destroyRef: inject(DestroyRef),
@@ -1321,7 +1328,7 @@ export function provideSendContextToAi(
           return yield* factory.apply(thisArg, args);
         }
 
-        const elementRef = inject(ElementRef);
+        const elementRef = inject(HostElementRef);
         const element = elementRef.nativeElement as HTMLElement;
         // Overlay components are mounted while the controller may still be
         // resolving. Inspecting the controller for its own launcher/menu
@@ -1333,7 +1340,7 @@ export function provideSendContextToAi(
           element,
           hostName: componentHostNameFromTags(hostTags),
           tagList: hostTags,
-          injector: inject(Injector),
+          injector: inject(CraftInjector),
           controller: ɵinjectAiContextMenuController()!,
           destroyRef: inject(DestroyRef),
         });
@@ -1342,9 +1349,9 @@ export function provideSendContextToAi(
       },
     ),
     provideComponentMonitoring(() => {
-      const el = inject(ElementRef).nativeElement as HTMLElement;
+      const el = inject(HostElementRef).nativeElement as HTMLElement;
       const tagList = inject(HOST_TAG_LIST);
-      const injector = inject(Injector);
+      const injector = inject(CraftInjector);
       const controller = ɵinjectAiContextMenuController()!;
       const destroyRef = inject(DestroyRef);
       // Resolve the direct snapshot reader before the overlay is opened.

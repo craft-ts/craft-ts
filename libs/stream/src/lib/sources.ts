@@ -7,11 +7,11 @@ import type {
   Unsubscribable,
   YieldableReactiveValue,
 } from '@craft-ts/core';
+import { craftUntracked } from '@craft-ts/core';
 import {
   ɵcraftWatch as craftWatch,
   ɵRAW_REACTIVE_VALUE,
-  craftUntracked,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import {
   captureStreamContext,
   createCraftStream,
@@ -104,8 +104,9 @@ export function toStream<Ref extends YieldableReactiveValue<unknown, string>>(
   PrimitiveYielded<Ref>
 > {
   return createCraftStream((_context, sink) => {
-    const signal = value[ɵRAW_REACTIVE_VALUE] as () =>
-      Ref extends YieldableReactiveValue<infer A, string> ? A : never;
+    const signal = value[
+      ɵRAW_REACTIVE_VALUE
+    ] as () => Ref extends YieldableReactiveValue<infer A, string> ? A : never;
     const watch = craftWatch(() => {
       const current = signal();
       craftUntracked(() => sink.next(current));

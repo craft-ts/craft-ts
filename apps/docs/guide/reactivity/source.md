@@ -60,7 +60,6 @@ The yielded value is the source instance. Its source API is unchanged:
 - **`subscribe(callback: (value: T) => void)`** - Subscribes to emissions with a callback
 - **`value: Signal<T | undefined>`** - A read-only signal containing the last emitted value (or `undefined` if no value has been emitted)
 - **`asReadonly()`** - Returns a read-only version of the source (only `subscribe` and `value`)
-- **`preserveLastValue()`** - _Deprecated, use `{ replay: 1 }`._ Returns a source variant that immediately emits the last value to new subscribers (nothing when no value was emitted yet)
 
 ## Types
 
@@ -75,21 +74,11 @@ type SourceInstance<T> = {
   subscribe: (callback: (value: T) => void) => Subscription;
   value: Signal<T | undefined>;
   asReadonly: () => ReadonlySource$<T>;
-  preserveLastValue: () => {
-    emit: (value: T) => void;
-    subscribe: (callback: (value: T) => void) => void;
-    value: Signal<T | undefined>;
-    asReadonly: () => {
-      subscribe: (callback: (value: T) => void) => void;
-      value: Signal<T | undefined>;
-    };
-  };
 };
 ```
 
 The generator side yields `{ [name]: SourceInstance<T> }`. The source side
-keeps the existing `emit`, `subscribe`, `value`, `asReadonly` and
-`preserveLastValue` API.
+keeps the existing `emit`, `subscribe`, `value` and `asReadonly` API.
 
 ### ReadonlySource$
 
@@ -109,7 +98,6 @@ multiple consumers. The service exposes its source under its name, and
 `on$(Service, ...)` subscribes to the one source a service exposes:
 
 <<< @/tests/snippets/guide/reactivity/source/example-6.spec.ts#example-6
-
 
 `on$(Reset, ...)` records `Reset` as a dependency of the primitive. Calling
 `reset.emit()` only publishes an event; it does not create or modify the
@@ -161,23 +149,6 @@ theme$.value(); // 'light'
 ```
 
 `replay` keeps the last `n` values; `initial` implies `replay >= 1`.
-
-### Last Value Preservation (deprecated)
-
-`preserveLastValue()` predates the options above and is kept for compatibility;
-prefer `{ replay: 1 }`. It makes late subscribers receive the most recent value:
-
-```typescript
-const counter$ = source$<number>('counter$');
-counter$.emit(42);
-
-// Standard source: late subscriber receives nothing
-counter$.subscribe((v) => console.log('Standard:', v)); // Only future values
-
-// With preserveLastValue: late subscriber gets the last value immediately
-const preserved$ = counter$.preserveLastValue();
-preserved$.subscribe((v) => console.log('Preserved:', v)); // Logs: Preserved: 42
-```
 
 ## Common Patterns
 
@@ -281,7 +252,7 @@ console.log(authState()); // null
 ```typescript
 import { source$ } from '@craft-ts/core';
 
-const notifications$ = source$<string>('notifications$').preserveLastValue();
+const notifications$ = source$<string>('notifications$', { replay: 1 });
 
 // Emit before any subscribers
 notifications$.emit('Server started');

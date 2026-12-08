@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
-  CraftTestBed as TestBed,
   TemporalCancelledError,
   craftException,
   craftExpose,
@@ -8,16 +7,19 @@ import {
   craftUse,
   driveCraftProgramAsync,
   pumpCraftProgramSync,
-  ɵinjectAppSnapshotRegistry,
   subject,
-  ɵInjector as Injector,
-  ɵcreateEnvironmentInjector as createEnvironmentInjector,
-  ɵrunInInjectionContext as runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type CraftException,
   type CraftGenExceptionMarker,
   type CraftProgramPumpOptions,
   type CraftProgramStep,
 } from '@craft-ts/core';
+import {
+  ɵinjectAppSnapshotRegistry,
+  ɵcreateCraftChildInjector as createCraftChildInjector,
+} from '@craft-ts/core/internal';
+import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
 import {
   catchTag,
   fail,
@@ -48,11 +50,11 @@ const options: CraftProgramPumpOptions = {
 /** Drives a program the way a primitive loader does: sync pump, then async across awaits. */
 async function run(
   program: Generator<unknown, unknown, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
   abortSignal?: AbortSignal,
 ) {
   const pumpOptions = { ...options, abortSignal };
-  const first = runInInjectionContext(injector, () =>
+  const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(program, injector, pumpOptions),
   );
   return driveCraftProgramAsync(program, injector, first, pumpOptions);
@@ -60,16 +62,16 @@ async function run(
 
 function sync(
   program: Generator<unknown, unknown, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftProgramStep {
-  return runInInjectionContext(injector, () =>
+  return runInCraftContext(injector, () =>
     pumpCraftProgramSync(program, injector, options),
   );
 }
 
 describe('program terminals', () => {
   it('resolve in place, without suspending, when the stream settles synchronously', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
 
     expect(sync(lastValueFrom(of(1, 2, 3)), injector)).toEqual({
       kind: 'done',
@@ -86,13 +88,13 @@ describe('program terminals', () => {
   });
 
   it('works through craftUse in a synchronous host', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       expect(craftUse(lastValueFrom(of('a', 'b')))).toBe('b');
     });
   });
 
   it('runForEach runs the effect per value', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const seen: number[] = [];
 
     expect(
@@ -108,7 +110,7 @@ describe('program terminals', () => {
   });
 
   it('an empty stream is a defect unless a default is given', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
 
     expect(() => sync(lastValueFrom(of()), injector)).toThrow(
       /without emitting/,
@@ -126,7 +128,7 @@ describe('program terminals', () => {
   });
 
   it('turn a typed exception into the program short-circuit', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const step = sync(lastValueFrom(fail(boom())), injector);
 
     expect(step.kind).toBe('shortCircuit');
@@ -134,7 +136,7 @@ describe('program terminals', () => {
   });
 
   it('rethrow a defect', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const failure = new Error('defect');
 
     expect(() =>
@@ -152,7 +154,7 @@ describe('program terminals', () => {
   });
 
   it('exceptions caught upstream never reach the program', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const step = sync(
       lastValueFrom(fail(boom()).pipe(catchTag('Boom', () => 'recovered'))),
       injector,
@@ -162,7 +164,7 @@ describe('program terminals', () => {
   });
 
   it('suspend on a promise when the stream settles later, and resume with its value', async () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const live = subject<number>();
     const program = lastValueFrom(fromSubscribable(live));
 
@@ -175,7 +177,7 @@ describe('program terminals', () => {
   });
 
   it('surface a late exception as a short-circuit', async () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const live = subject<number, Boom>();
     const pending = run(lastValueFrom(fromSubscribable(live)), injector);
     live.exception(boom());
@@ -185,7 +187,7 @@ describe('program terminals', () => {
   });
 
   it('cancel the subscription when the program is aborted (the `cancel` hook)', async () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const unsubscribed = vi.fn();
     const live = subject<number>();
     const source = fromSubscribable({
@@ -210,7 +212,10 @@ describe('program terminals', () => {
   });
 
   it('cancel the subscription when the injector is destroyed (the backstop)', async () => {
-    const injector = createEnvironmentInjector([], TestBed.inject(Injector));
+    const injector = createCraftChildInjector(
+      [],
+      TestBed.inject(CraftInjector),
+    );
     const unsubscribed = vi.fn();
     const source = fromSubscribable({
       subscribe: () => ({ unsubscribe: unsubscribed }),
@@ -229,7 +234,7 @@ describe('program terminals', () => {
         yield* craftExpose('by', 100);
       },
     );
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const program = lastValueFrom(
       of(1, 2).pipe(
         map(function* (n) {
@@ -243,7 +248,7 @@ describe('program terminals', () => {
   });
 
   it('are composable with .pipe operators of a craft program', () => {
-    const injector = TestBed.inject(Injector);
+    const injector = TestBed.inject(CraftInjector);
     const program = lastValueFrom(fail(boom())).pipe((p) => p);
 
     expect(sync(program, injector).kind).toBe('shortCircuit');
@@ -303,7 +308,7 @@ describe('subscribe terminal', () => {
     subscribe(
       withDep,
       { next: (n) => values.push(n) },
-      { injector: TestBed.inject(Injector) },
+      { injector: TestBed.inject(CraftInjector) },
     );
 
     expect(values).toEqual([2]);
@@ -312,7 +317,7 @@ describe('subscribe terminal', () => {
 
 describe('streamSignal', () => {
   it('exposes value, status and the typed exception as signals', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const live = subject<number, Boom>();
       const ref = craftUse(streamSignal('numbers', fromSubscribable(live)));
 
@@ -328,7 +333,7 @@ describe('streamSignal', () => {
   });
 
   it('reports completion and defects distinctly', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const done = craftUse(streamSignal('done', of(1, 2)));
       expect(done.status()).toBe('completed');
       expect(done.value()).toBe(2);
@@ -345,7 +350,7 @@ describe('streamSignal', () => {
   });
 
   it('can start manually, restart, and stop', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       let runs = 0;
       const ref = craftUse(
         streamSignal(
@@ -372,7 +377,10 @@ describe('streamSignal', () => {
   });
 
   it('stops the stream when its owner is destroyed', () => {
-    const injector = createEnvironmentInjector([], TestBed.inject(Injector));
+    const injector = createCraftChildInjector(
+      [],
+      TestBed.inject(CraftInjector),
+    );
     const live = subject<number>();
     const unsubscribed = vi.fn();
     const source = fromSubscribable({
@@ -386,7 +394,7 @@ describe('streamSignal', () => {
         };
       },
     });
-    runInInjectionContext(injector, () => {
+    runInCraftContext(injector, () => {
       craftUse(streamSignal('owned', source));
     });
     injector.destroy();
@@ -395,7 +403,7 @@ describe('streamSignal', () => {
   });
 
   it('shows up in app snapshots, like source$', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const registry = ɵinjectAppSnapshotRegistry();
       expect(registry).not.toBeNull();
       const live = subject<number>();
@@ -418,7 +426,7 @@ describe('streamSignal', () => {
       },
     );
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const feed = craftUse(Feed());
       live.next('hello');
 

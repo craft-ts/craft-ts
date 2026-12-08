@@ -1,4 +1,4 @@
-import { inject, type InjectionToken, type Provider } from './host/craft-compat';
+import { inject, type CraftToken, type Provider } from './host/craft-compat';
 
 export type ComponentRegister = { next(): number };
 
@@ -12,22 +12,24 @@ export function createComponentRegister(): ComponentRegister {
   };
 }
 
-type ComponentRegisterHelper = () =>
-  Generator<never, ComponentRegister, unknown>;
+type ComponentRegisterHelper = () => Generator<
+  never,
+  ComponentRegister,
+  unknown
+>;
 export const COMPONENT_REGISTER = Object.freeze({});
 
 export const ComponentRegister: ComponentRegisterHelper = function* () {
   return ɵinjectComponentRegister() ?? ɵfallbackComponentRegister;
 };
-export const provideComponentRegister =
-  (value: ComponentRegister): Provider =>
-    ({ provide: COMPONENT_REGISTER, useValue: value });
+export const provideComponentRegister = (
+  value: ComponentRegister,
+): Provider => ({ provide: COMPONENT_REGISTER, useValue: value });
 export const ɵinjectComponentRegister = (): ComponentRegister | null => {
   try {
-    return inject(
-      COMPONENT_REGISTER as InjectionToken<ComponentRegister>,
-      { optional: true },
-    );
+    return inject(COMPONENT_REGISTER as CraftToken<ComponentRegister>, {
+      optional: true,
+    });
   } catch {
     return null;
   }

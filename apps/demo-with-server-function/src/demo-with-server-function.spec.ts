@@ -5,8 +5,8 @@ import {
   isCraftException,
   provideServerFunctionTransport,
   readServerFunctionFailure,
-  CraftTestBed,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { type ServerFunctionInput } from '@craft-ts/core/server';
 import {
   assertServerFunctionArchitecture,
@@ -455,7 +455,7 @@ async function invokeServerFunction<Input, Output>(
   client: (input: Input) => Generator<unknown, Output, unknown>,
   input: Input,
 ): Promise<Output> {
-  const invocation = CraftTestBed.runInInjectionContext(() => client(input));
+  const invocation = CraftTestBed.runInCraftContext(() => client(input));
   const settled = await executeGeneratorCompatibleFactoryAsync({
     factory: () => invocation,
     thisArg: undefined,

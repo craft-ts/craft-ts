@@ -4,7 +4,8 @@
 // Drives the demo page for real: mounts it, clicks each scenario button, and
 // reads the DOM. This is what would otherwise be eyeballed in the browser.
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EffectYieldComponent from './effect-profile-lookup';
@@ -31,7 +32,7 @@ describe('demo: profile lookup with Effect', () => {
     const mounted = mountCraftComponent(
       EffectYieldComponent,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
     return { element, mounted };

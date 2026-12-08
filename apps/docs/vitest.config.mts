@@ -12,6 +12,18 @@ export default defineConfig(() => ({
   resolve: {
     tsconfigPaths: true,
     alias: {
+      '@craft-ts/core/testing': path.join(
+        workspaceRoot,
+        'libs/core/src/testing.ts',
+      ),
+      '@craft-ts/core/devtools': path.join(
+        workspaceRoot,
+        'libs/core/src/devtools.ts',
+      ),
+      '@craft-ts/core/internal': path.join(
+        workspaceRoot,
+        'libs/core/src/internal.ts',
+      ),
       '@craft-ts/core/server': path.join(
         workspaceRoot,
         'libs/core/src/server.ts',

@@ -1,12 +1,20 @@
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { expect, it, vi } from 'vitest';
 import { mountReviewApp } from '../test/review-app';
-import { orderTotal, profileName, profilePermissions } from '../test/review-scenarios';
+import {
+  orderTotal,
+  profileName,
+  profilePermissions,
+} from '../test/review-scenarios';
 
 it('decides a component’s template promises together: rejects, delegates, then accepts', async () => {
   const { click, control, queue, shows } = mountReviewApp('templates');
   const checked = async () =>
-    [...document.querySelectorAll<HTMLInputElement>('[data-craft-name="SelectTemplateObligation"]')]
+    [
+      ...document.querySelectorAll<HTMLInputElement>(
+        '[data-craft-name="SelectTemplateObligation"]',
+      ),
+    ]
       .filter((box) => box.closest('[hidden]') === null)
       .map((box) => box.checked);
   // Groups come by component: Order, then Profile.
@@ -22,7 +30,9 @@ it('decides a component’s template promises together: rejects, delegates, then
 
   // What only a human may decide is rejected, with the reason why.
   await click('SelectHumanTemplateObligations');
-  await vi.waitFor(async () => expect((await checked()).filter(Boolean)).toHaveLength(1));
+  await vi.waitFor(async () =>
+    expect((await checked()).filter(Boolean)).toHaveLength(1),
+  );
   await click('RejectTemplateGroup');
   await click('CancelTemplateGroupReject');
   await click('RejectTemplateGroup');
@@ -33,8 +43,14 @@ it('decides a component’s template promises together: rejects, delegates, then
   await click('SubmitTemplateGroupReject');
   // A rejection stays in the queue, now carrying its reason.
   await vi.waitFor(async () =>
-    expect((await queue()).cards.find((card) => card.id === profilePermissions.id)?.previousDecision).toEqual(
-      expect.objectContaining({ verdict: 'rejected', note: 'Permissions are not part of the profile.' }),
+    expect(
+      (await queue()).cards.find((card) => card.id === profilePermissions.id)
+        ?.previousDecision,
+    ).toEqual(
+      expect.objectContaining({
+        verdict: 'rejected',
+        note: 'Permissions are not part of the profile.',
+      }),
     ),
   );
 
@@ -43,8 +59,14 @@ it('decides a component’s template promises together: rejects, delegates, then
   await click('DelegateTemplateGroup');
   await vi.waitFor(async () =>
     expect(
-      ((await queue()) as { templateAgentResults?: { id: string; outcome: string }[] }).templateAgentResults,
-    ).toEqual([expect.objectContaining({ id: profileName.id, outcome: 'accepted' })]),
+      (
+        (await queue()) as {
+          templateAgentResults?: { id: string; outcome: string }[];
+        }
+      ).templateAgentResults,
+    ).toEqual([
+      expect.objectContaining({ id: profileName.id, outcome: 'accepted' }),
+    ]),
   );
 
   // Back to the first group, accepted as it stands.
@@ -53,6 +75,8 @@ it('decides a component’s template promises together: rejects, delegates, then
   await click('SelectTemplateObligation');
   await click('AcceptTemplateGroup');
   await vi.waitFor(async () =>
-    expect((await queue()).history.map((entry) => entry.card.id)).toContain(orderTotal.id),
+    expect((await queue()).history.map((entry) => entry.card.id)).toContain(
+      orderTotal.id,
+    ),
   );
 });

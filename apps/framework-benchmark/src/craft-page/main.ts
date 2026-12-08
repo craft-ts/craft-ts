@@ -3,11 +3,7 @@ import {
   provideCraftRootComponent,
   type CraftAppRef,
 } from '@craft-ts/component';
-import {
-  craftAppConfig,
-  craftUse,
-  ɵrunInInjectionContext,
-} from '@craft-ts/core';
+import { craftAppConfig, craftUse, runInCraftContext } from '@craft-ts/core';
 import { begin, installHandlers } from '../page-common.js';
 import { App, page } from './app.js';
 import { Page } from './store.js';
@@ -25,7 +21,7 @@ function mountApp() {
 begin();
 installHandlers({
   update: (action: string) =>
-    ɵrunInInjectionContext(page.injector!, () =>
+    runInCraftContext(page.injector!, () =>
       craftUse(Page.model.dispatch(action)),
     ),
   remount: () => {

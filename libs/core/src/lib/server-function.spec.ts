@@ -6,12 +6,12 @@ import {
   provideServerFunctionTransport,
   requireServerPermission,
   serverFunctionContract,
-  CraftTestBed,
   type ServerFunctionRequest,
   type StandardSchemaV1,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { createServer, serverFunction } from '@craft-ts/core/server';
-import { InjectionToken } from './host/craft-compat';
+import { CraftToken } from './host/craft-compat';
 import { Data, Effect } from 'effect';
 
 type TestSchema<Input, Output> = StandardSchemaV1<Input, Output>;
@@ -70,7 +70,7 @@ describe('server functions', () => {
   });
 
   it('résout required() dans le DI du serveur, via le runtime du registre', async () => {
-    const CurrentUser = new InjectionToken<{ id: string }>('CurrentUser');
+    const CurrentUser = new CraftToken<{ id: string }>('CurrentUser');
     const contract = serverFunctionContract({
       id: 'users.current',
       input: numberSchema((value) => value),
@@ -272,7 +272,7 @@ async function runServerFunction<Input, Output>(
   client: (input: Input) => Generator<unknown, Output, unknown>,
   input: Input,
 ): Promise<Output> {
-  const invocation = CraftTestBed.runInInjectionContext(() => client(input));
+  const invocation = CraftTestBed.runInCraftContext(() => client(input));
   const settled = await executeGeneratorCompatibleFactoryAsync({
     factory: () => invocation,
     thisArg: undefined,

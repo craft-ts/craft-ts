@@ -140,7 +140,7 @@ describe('craftSettledValue', () => {
 
 describe('settledValue on query', () => {
   it('is attached to a resource-like query ref and reads through', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query('users', {
           params: () => true,
@@ -162,7 +162,7 @@ describe('settledValue on query', () => {
   });
 
   it('serves the preserved value during a reload instead of suspending', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const currentId = signal('first');
       const users = craftUse(
         query('users', {
@@ -269,7 +269,7 @@ describe('settledValue on query', () => {
 
 describe('settledValue on mutation and asyncProcess', () => {
   it('suspends a mutation until it settles', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const save = craftUse(
         mutation('save', {
           method: (name: string) => name,
@@ -290,7 +290,7 @@ describe('settledValue on mutation and asyncProcess', () => {
   });
 
   it('suspends an async process until it settles', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const compute = craftUse(
         asyncProcess('compute', {
           method: (value: number) => value,
@@ -343,7 +343,7 @@ describe('settledValue on mutation and asyncProcess', () => {
   });
 
   it('exposes settledValue on by-id selections', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query('usersById', {
           params: () => ({ id: 'ada' }),
@@ -367,7 +367,7 @@ describe('settledValue on mutation and asyncProcess', () => {
   });
 
   it('exposes settledValue on mutation and asyncProcess by-id selections', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const save = craftUse(
         mutation('saveById', {
           method: (id: string) => ({ id }),
@@ -407,7 +407,7 @@ describe('settledValue on mutation and asyncProcess', () => {
 
 describe('settledState in resource insertions', () => {
   it('propagates pending and exception markers through a derived craftComputed', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       query(
         'typedSettledState',
         {
@@ -415,9 +415,12 @@ describe('settledState in resource insertions', () => {
           loader: async (): Promise<User[]> => [],
         },
         function* ({ settledState }) {
-          const derived = yield* craftComputed('derivedSettledState', function* () {
-            return (yield* settledState()).length;
-          });
+          const derived = yield* craftComputed(
+            'derivedSettledState',
+            function* () {
+              return (yield* settledState()).length;
+            },
+          );
           expectTypeOf<
             CraftSettledSourcesOf<typeof derived>
           >().toEqualTypeOf<'typedSettledState'>();
@@ -427,7 +430,7 @@ describe('settledState in resource insertions', () => {
   });
 
   it('returns a non-nullable value through yield* and suspends until resolution', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query(
           'usersForSettledState',
@@ -458,7 +461,7 @@ describe('settledState in resource insertions', () => {
   });
 
   it('reads the settled value of the current by-id resource', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query(
           'usersForSettledStateById',
@@ -499,12 +502,14 @@ describe('settled() inside craftComputed', () => {
         }),
       );
 
-      return craftUse(craftComputed('activeUsers', function* () {
-        const list = yield* settled(users);
-        // The settled read is non-undefined and exception-free here.
-        expectTypeOf(list).toEqualTypeOf<User[]>();
-        return list.length;
-      }));
+      return craftUse(
+        craftComputed('activeUsers', function* () {
+          const list = yield* settled(users);
+          // The settled read is non-undefined and exception-free here.
+          expectTypeOf(list).toEqualTypeOf<User[]>();
+          return list.length;
+        }),
+      );
     };
 
     type Computed = ReturnType<typeof _activeUsers>;

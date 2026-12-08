@@ -12,9 +12,11 @@ import {
   craftAppConfig,
   craftUse,
   AppSnapshotRegistry,
+} from '@craft-ts/core';
+import {
   ɵcaptureCraftReplayTarget,
   ɵresolveCraftReplayTarget,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 
 const params = new URLSearchParams(location.search);
 const coarse = params.get('strategy') === 'component';

@@ -23,7 +23,7 @@ module.exports = {
             isCall(node, 'withRouteLoadError')
           ) {
             const descriptor = node.arguments[0];
-            const deps = readProperty(descriptor, 'componentDeps', source);
+            const deps = readComponentDeps(descriptor, source);
             if (deps) {
               const routeLoad = isCall(node, 'withRouteLoadError');
               checks.push({
@@ -87,7 +87,7 @@ function collectRouteChecks(call, source, cascade, checks) {
     }
 
     const routeError = propertyValue(def, 'errorComponent');
-    const routeDeps = readProperty(routeError, 'componentDeps', source);
+    const routeDeps = readComponentDeps(routeError, source);
     if (routeDeps) {
       checks.push({
         deps: routeDeps,
@@ -101,11 +101,7 @@ function collectRouteChecks(call, source, cascade, checks) {
     if (providers?.type === 'ArrayExpression') {
       for (const provider of providers.elements) {
         if (!isCall(provider, 'provideRouteLoadErrorComponent')) continue;
-        const deps = readProperty(
-          provider.arguments[0],
-          'componentDeps',
-          source,
-        );
+        const deps = readComponentDeps(provider.arguments[0], source);
         if (!deps) continue;
         checks.push({
           deps,
@@ -129,7 +125,7 @@ function collectRouteChecks(call, source, cascade, checks) {
       const code = propertyName(handler);
       walk(handler.value, (node) => {
         if (!isCall(node, 'renderComponent')) return;
-        const deps = readProperty(node.arguments[0], 'componentDeps', source);
+        const deps = readComponentDeps(node.arguments[0], source);
         if (!deps) return;
         const helper = `${pascal(collection)}${routeBase(path)}${pascal(code)}Exception`;
         checks.push({
@@ -213,7 +209,11 @@ function joinNames(parent, names) {
 }
 
 function ensureImports(text) {
-  const names = ['CanRun', 'RouteExceptionComponentCheckedDI'];
+  const names = [
+    'CanRun',
+    'ComponentDepsOf',
+    'RouteExceptionComponentCheckedDI',
+  ];
   const match = text.match(
     /import\s*\{([\s\S]*?)\}\s*from\s*(['"]@craft-ts\/core['"])/,
   );
@@ -244,15 +244,22 @@ function normalizeTypeText(text) {
   return String(text).replace(/\s+/g, '');
 }
 
-function readProperty(node, name, source) {
-  const value = propertyValue(node, name);
-  return value ? readTypeText(value, source) : undefined;
-}
-
-function readTypeText(node, source) {
-  if (node?.type === 'TSAsExpression')
-    return source.getText(node.typeAnnotation);
-  return source.getText(node);
+/**
+ * The dependency type of a `{ component }` or `{ loadComponent }` descriptor,
+ * read off the component itself: a functional component carries its
+ * dependencies in its type. A component the rule cannot name statically — an
+ * inline class, a loader that is not a bare `import()` — yields no check.
+ */
+function readComponentDeps(descriptor, source) {
+  const component = propertyValue(descriptor, 'component');
+  if (component?.type === 'Identifier')
+    return `ComponentDepsOf<typeof ${component.name}>`;
+  const loader = propertyValue(descriptor, 'loadComponent');
+  const loaded =
+    loader?.type === 'ArrowFunctionExpression' ? loader.body : undefined;
+  if (loaded?.type === 'ImportExpression' && literal(loaded.source))
+    return `ComponentDepsOf<(typeof import(${source.getText(loaded.source)}))['default']>`;
+  return undefined;
 }
 
 function propertyValue(node, name) {

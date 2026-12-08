@@ -2,8 +2,8 @@ import {
   DestroyRef,
   effect,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   untracked,
   type Signal,
 } from './host/craft-compat';
@@ -50,7 +50,7 @@ export type MachineRuntime = {
   readonly currentStep: CraftWritableSignal<string | undefined>;
   readonly globalGuards: readonly RuntimeTransitionGuard[];
   readonly stepGuards: Map<string, readonly RuntimeTransitionGuard[]>;
-  readonly injector: Injector;
+  readonly injector: CraftInjector;
   readonly initRegistrations: Array<() => void>;
   readonly observers: Set<MachineTransitionObserver>;
   /**
@@ -107,7 +107,7 @@ export function ɵwithMachineScope<Result>(
  */
 export function ɵdriveMachineGenerator(
   value: unknown,
-  injector: Injector,
+  injector: CraftInjector,
 ): unknown {
   if (!isGenerator(value)) {
     return value;
@@ -140,7 +140,7 @@ export function ɵrunMachineCallback(
 
   return untracked(() =>
     ɵwithMachineScope(scope, () =>
-      runInInjectionContext(scope.runtime.injector, () =>
+      runInCraftContext(scope.runtime.injector, () =>
         ɵdriveMachineGenerator(run(), scope.runtime.injector),
       ),
     ),
@@ -244,7 +244,7 @@ export function ɵrunTransition(
     for (const guard of guards) {
       const result = guard(transition);
       const resolved = isGenerator(result)
-        ? yield* (result as Generator<unknown, unknown, unknown>)
+        ? yield* result as Generator<unknown, unknown, unknown>
         : result;
 
       if (!resolved) {

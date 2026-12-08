@@ -1,7 +1,7 @@
 import {
   isSignal,
-  runInInjectionContext,
-  type Injector,
+  runInCraftContext,
+  type CraftInjector,
   type Signal,
 } from './host/craft-compat';
 import {
@@ -234,7 +234,7 @@ function tagAsGeneratorFunction<Value>(
 }
 
 export type YieldableInsertionRuntimeOptions = Readonly<{
-  injector: Injector;
+  injector: CraftInjector;
   invalidYieldErrorMessage: string;
   multipleAppStartErrorMessage: string;
   onAppStartNotSupportedErrorMessage: string;
@@ -252,7 +252,7 @@ export function createYieldableInsertionMethod<
   options: YieldableInsertionRuntimeOptions,
 ): YieldableInsertionMethodOf<Fn> {
   const method = (...args: Parameters<Fn>) => {
-    const result = runInInjectionContext(options.injector, () => {
+    const result = runInCraftContext(options.injector, () => {
       const value = fn(...args);
       if (!isGenerator(value)) {
         return value;
@@ -369,7 +369,7 @@ export function toYieldable<Args extends unknown[], Result, Yielded = unknown>(
 export function executeYieldable<Args extends unknown[], Result>(
   callback: (...args: Args) => Result,
   args: Args,
-  injector: Injector,
+  injector: CraftInjector,
   /** `injectFnWrapper()` in `injector`, when the caller already has it. */
   fnAdapter?: FnFactoryAdapter,
 ): ResolveGeneratorResult<Result> {

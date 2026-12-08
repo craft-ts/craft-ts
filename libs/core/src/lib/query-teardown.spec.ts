@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
-import { craftService, craftUse, CraftTestBed, query } from '../index';
+import { craftService, craftUse, query } from '../index';
+import { CraftTestBed } from '../testing';
 
 afterEach(() => CraftTestBed.resetTestingModule());
 
@@ -27,7 +28,7 @@ it('does not load a dependent query during injector teardown (#23)', async () =>
     },
   );
   CraftTestBed.configureTestingModule({ providers: [providePair()] });
-  CraftTestBed.runInInjectionContext(() => craftUse(Pair()));
+  CraftTestBed.runInCraftContext(() => craftUse(Pair()));
   for (let i = 0; i < 5; i++) {
     await Promise.resolve();
     CraftTestBed.flushEffects();

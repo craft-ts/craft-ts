@@ -6,6 +6,16 @@ For an explanation rather than a lookup, start from the [Guide](/guide/).
 Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 [coding agents](/resources/ai-agents).
 
+## Entry points
+
+| Import                    | What it holds                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `@craft-ts/core`          | The application API: primitives, services, DI, routing, forms, the client of server functions |
+| `@craft-ts/core/server`   | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters              |
+| `@craft-ts/core/testing`  | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`         |
+| `@craft-ts/core/devtools` | `provideCraftDevTools`, the MCP bridge methods and the page actor — development builds only   |
+| `@craft-ts/core/internal` | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code       |
+
 ## Primitives
 
 | Symbol              | What it does                                             | Page                                                               |
@@ -84,19 +94,24 @@ already receive those methods as arguments — see
 
 ## Services and DI
 
-| Symbol                      | What it does                               | Page                                              |
-| --------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| `craftService`              | Declares a named, scoped service           | [craftService](/guide/app/craft-service)          |
-| `abstract`                  | Declares a contract with no implementation | [Abstract services](/guide/app/abstract-services) |
-| `X.OmitInputs`              | Opts out of a service's input bindings     | [Public API](/guide/app/expose-api)               |
-| `onAppStart`                | Startup callback owned by a service        | [App start](/guide/app/app-start)                 |
-| `craftLazy`                 | Defers a service's instantiation           | [Lazy services](/guide/app/lazy-services)         |
-| `craftRegisterFor`          | Registry-driven service resolution         | [Register](/guide/app/register)                   |
-| `provideCraftTargetWrapper` | Wraps craft targets at a provider boundary | [Target wrapper](/guide/app/target-wrapper)       |
-| `provideTemplateTrace`      | Wraps effective template renders           | [Observability](/guide/advanced/observability)    |
-| `provideCraftRouterTrace`   | Wraps Router events and Craft route stages | [Observability](/guide/advanced/observability)    |
-| `provideCraftHttpTrace`     | Wraps CraftHttpClient requests             | [Observability](/guide/advanced/observability)    |
-| `craftAppConfig`            | Application config with the routing graph  | [Routing setup](/guide/routing/setup)             |
+| Symbol                      | What it does                               | Page                                                |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------- |
+| `craftService`              | Declares a named, scoped service           | [craftService](/guide/app/craft-service)            |
+| `abstract`                  | Declares a contract with no implementation | [Abstract services](/guide/app/abstract-services)   |
+| `X.OmitInputs`              | Opts out of a service's input bindings     | [Public API](/guide/app/expose-api)                 |
+| `onAppStart`                | Startup callback owned by a service        | [App start](/guide/app/app-start)                   |
+| `provideAppStart`           | Startup function outside any service       | [App start](/guide/app/app-start)                   |
+| `CraftInjector`             | The injector type, and its token           | [Service scopes](/guide/app/service-scopes)         |
+| `runInCraftContext`         | Runs a function in an injector's context   | [Service scopes](/guide/app/service-scopes)         |
+| `CraftProviders`            | Providers grouped by a `provide…` helper   | [Service scopes](/guide/app/service-scopes)         |
+| `isCraftDevMode`            | Whether the app runs in development mode   | [Schema validation](/guide/state/schema-validation) |
+| `craftLazy`                 | Defers a service's instantiation           | [Lazy services](/guide/app/lazy-services)           |
+| `craftRegisterFor`          | Registry-driven service resolution         | [Register](/guide/app/register)                     |
+| `provideCraftTargetWrapper` | Wraps craft targets at a provider boundary | [Target wrapper](/guide/app/target-wrapper)         |
+| `provideTemplateTrace`      | Wraps effective template renders           | [Observability](/guide/advanced/observability)      |
+| `provideCraftRouterTrace`   | Wraps Router events and Craft route stages | [Observability](/guide/advanced/observability)      |
+| `provideCraftHttpTrace`     | Wraps CraftHttpClient requests             | [Observability](/guide/advanced/observability)      |
+| `craftAppConfig`            | Application config with the routing graph  | [Routing setup](/guide/routing/setup)               |
 
 ## Routing
 
@@ -171,6 +186,9 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 | `Console`                                                              | Yieldable console, overridable for tracing                | [Observability](/guide/advanced/observability)          |
 
 ## Testing
+
+`CraftTestBed`, `setupCraftServiceTestingByRegister` and `mockHttpRequestForRoute`
+are imported from `@craft-ts/core/testing`.
 
 | Symbol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What it does                                                            | Page                                                    |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -264,16 +282,17 @@ parameter with a Standard Schema. The package imports core for types only.
 
 ## Tooling
 
-| Command / rule                     | What it does                                           | Page                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `npx craft route add`              | Scaffolds a typed route                                | [Automation](/guide/routing/automation)                                                                   |
-| `npx craft route split`            | Splits a flat collection                               | [Scaling routes](/guide/routing/scaling)                                                                  |
-| `npx craft route verify`           | Optional compiler-fixture suite for the type machinery | [Automation](/guide/routing/automation#compiler-fixture-suite-optional)                                   |
-| `@craft-ts/dev-tools/eslint-rules` | The ESLint rule set                                    | [ESLint rules](/guide/routing/eslint-rules) · [Accessibility](/guide/components/accessibility)            |
-| `npx craft-graph`                  | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
-| `npx nx architecture <app>`        | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
-| Live page MCP `page`               | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
-| Template migrator                  | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
+| Command / rule                                     | What it does                                           | Page                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `npx craft route add`                              | Scaffolds a typed route                                | [Automation](/guide/routing/automation)                                                                   |
+| `npx craft route split`                            | Splits a flat collection                               | [Scaling routes](/guide/routing/scaling)                                                                  |
+| `npx craft route verify`                           | Optional compiler-fixture suite for the type machinery | [Automation](/guide/routing/automation#compiler-fixture-suite-optional)                                   |
+| `provideCraftDevTools` (`@craft-ts/core/devtools`) | Connects the running app to the Craft dev tools        | [Live page MCP](/guide/ai/dev-page)                                                                       |
+| `@craft-ts/dev-tools/eslint-rules`                 | The ESLint rule set                                    | [ESLint rules](/guide/routing/eslint-rules) · [Accessibility](/guide/components/accessibility)            |
+| `npx craft-graph`                                  | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
+| `npx nx architecture <app>`                        | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
+| Live page MCP `page`                               | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
+| Template migrator                                  | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
 
 ## Deployment
 

@@ -4,24 +4,25 @@ import {
   provideCraftRouteLoadErrorComponent,
 } from '@craft-ts/component';
 import {
-  CraftTestBed,
   LocalStoragePersister,
   SERVICE_RUNTIME_OVERRIDES,
   SessionStorageService,
   createRouteLoadError,
   provideCraftRouter,
   setActiveCraftRouteLoadError,
-  ɵEnvironmentInjector as EnvironmentInjector,
+  CraftInjector,
   provideGlobalPersisterHandlerService,
   provideLocalStoragePersister,
   provideSessionStoragePersister,
   provideStoragePersister,
   provideStorageService,
-  ɵInjector as Injector,
+  runInCraftContext,
+} from '@craft-ts/core';
+import {
   ɵinjectCraftRouteActivationTracker,
   ɵinjectCraftRouterRuntime,
-  ɵrunInInjectionContext,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { demoRoutes } from './app.routes';
@@ -78,10 +79,10 @@ describe('demo pages', () => {
         },
       ],
     });
-    const injector = CraftTestBed.inject(Injector);
+    const injector = CraftTestBed.inject(CraftInjector);
     const activated: string[] = [];
     const urls: string[] = [];
-    ɵrunInInjectionContext(injector, () =>
+    runInCraftContext(injector, () =>
       ɵinjectCraftRouteActivationTracker(),
     ).subscribe((event) => {
       if (event.outcome !== 'activated') return;
@@ -92,7 +93,7 @@ describe('demo pages', () => {
     document.body.append(element);
     mounted = mountCraftComponent(App, element, injector);
     CraftTestBed.tick();
-    const runtime = ɵrunInInjectionContext(injector, () =>
+    const runtime = runInCraftContext(injector, () =>
       ɵinjectCraftRouterRuntime(),
     );
     if (!runtime) throw new Error('Craft router was not provided');
@@ -226,7 +227,9 @@ describe('demo pages', () => {
     await click(element, 'reload');
     await showsText(element, 'Loading teams…');
     await showsText(element, '3 people');
-    expect(element.textContent).toContain('Analytics · Compilers · Trajectories');
+    expect(element.textContent).toContain(
+      'Analytics · Compilers · Trajectories',
+    );
   });
 
   it('moves to the next user', async () => {
@@ -245,7 +248,10 @@ describe('demo pages', () => {
   });
 
   it('navigates with a valid, then an undecodable query parameter', async () => {
-    const page = await open('exception-query-params', 'demo:exception-query-params');
+    const page = await open(
+      'exception-query-params',
+      'demo:exception-query-params',
+    );
     await click(page.element, 'success');
     await vi.waitFor(() =>
       expect(page.urls.some((url) => url.includes('mode=success'))).toBe(true),
@@ -341,10 +347,15 @@ describe('demo pages', () => {
   });
 
   it('renames a user, the row alone waiting for its mutation', async () => {
-    const { element } = await open('granular-mutation', 'demo:granular-mutation');
+    const { element } = await open(
+      'granular-mutation',
+      'demo:granular-mutation',
+    );
     const before = await vi.waitFor(
       () => {
-        const found = element.querySelector('[data-craft-name="UpdateUserName"]');
+        const found = element.querySelector(
+          '[data-craft-name="UpdateUserName"]',
+        );
         expect(found).not.toBeNull();
         return found!;
       },
@@ -352,19 +363,22 @@ describe('demo pages', () => {
     );
     (before as HTMLButtonElement).click();
     CraftTestBed.tick();
-    await vi.waitFor(
-      () => expect(before.textContent).toContain('Loaded'),
-      { timeout: 10_000 },
-    );
+    await vi.waitFor(() => expect(before.textContent).toContain('Loaded'), {
+      timeout: 10_000,
+    });
   }, 30_000);
 
   it('signs in with a valid email and password', async () => {
     const { element } = await open('login-form', 'demo:login-form');
     await type(element, 'email', 'ada@example.com');
     await type(element, 'password', 'analytical');
-    const form = element.querySelector<HTMLFormElement>('[data-craft-name="login"]');
+    const form = element.querySelector<HTMLFormElement>(
+      '[data-craft-name="login"]',
+    );
     expect(form).not.toBeNull();
-    form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    form!.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
     CraftTestBed.tick();
     await showsText(element, 'Login form submitted.');
   });
@@ -427,7 +441,9 @@ describe('demo pages', () => {
     const content = 'first line\nsecond line';
     const file = new File([content], 'notes.txt', { type: 'text/plain' });
     // jsdom's File cannot read itself back.
-    Object.defineProperty(file, 'text', { value: () => Promise.resolve(content) });
+    Object.defineProperty(file, 'text', {
+      value: () => Promise.resolve(content),
+    });
     Object.defineProperty(input, 'files', {
       value: { length: 1, item: () => file, 0: file },
     });
@@ -476,7 +492,9 @@ describe('demo pages', () => {
     const { element } = await open('', 'demo:');
     await click(element, 'clearCache');
     await vi.waitFor(() =>
-      expect(alert).toHaveBeenCalledWith('Cache cleared! The page will reload.'),
+      expect(alert).toHaveBeenCalledWith(
+        'Cache cleared! The page will reload.',
+      ),
     );
   });
 
@@ -491,17 +509,19 @@ describe('demo pages', () => {
         cause: new Error('chunk failed to load'),
         attempt: 2,
       }),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     const screen = document.createElement('div');
     document.body.append(screen);
     const mountedScreen = mountCraftComponent(
       MyRouteLoadErrorScreen,
       screen,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
-    expect(screen.textContent).toContain('Failed to load component for route "i18n"');
+    expect(screen.textContent).toContain(
+      'Failed to load component for route "i18n"',
+    );
     await click(screen, 'retry');
     await vi.waitFor(() => expect(page.activated).toContain('demo:i18n'), {
       timeout: 10_000,

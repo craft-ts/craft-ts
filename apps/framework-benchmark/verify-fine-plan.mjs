@@ -54,14 +54,27 @@ for (const [kind, root] of Object.entries(roots)) {
       );
 }
 // A manager variant changes the shared signal module only in this verification copy.
-if (variant.modified.includes('libs/core/src/lib/host/managed-alien.prototype.mjs')) {
+if (
+  variant.modified.includes(
+    'libs/core/src/lib/host/managed-alien.prototype.mjs',
+  )
+) {
   for (const library of ['core', 'component']) {
-    const configPath = join(roots.prototype, `libs/${library}/vitest.config.ts`);
+    const configPath = join(
+      roots.prototype,
+      `libs/${library}/vitest.config.ts`,
+    );
     const config = await readFile(configPath, 'utf8');
     assert(config.includes('    alias: {'));
-    await writeFile(configPath, config.replace('    alias: {', `    alias: {
+    await writeFile(
+      configPath,
+      config.replace(
+        '    alias: {',
+        `    alias: {
       'alien-signals/system': path.join(workspaceRoot, 'node_modules/alien-signals/esm/system.mjs'),
-      'alien-signals': path.join(workspaceRoot, 'libs/core/src/lib/host/managed-alien.prototype.mjs'),`));
+      'alien-signals': path.join(workspaceRoot, 'libs/core/src/lib/host/managed-alien.prototype.mjs'),`,
+      ),
+    );
   }
 }
 // Expose exactly the private implementation only in the verification copy.
@@ -131,7 +144,7 @@ await writeFile(
   render,
   (await readFile(render, 'utf8')).replace(
     'this.source = prototypeRendererSignal(node.props);',
-    '(globalThis as any).__prototypeInspectOwner?.(this.injector.get(ElementRef).nativeElement);\n    this.source = prototypeRendererSignal(node.props);',
+    '(globalThis as any).__prototypeInspectOwner?.(this.injector.get(HostElementRef).nativeElement);\n    this.source = prototypeRendererSignal(node.props);',
   ),
 );
 await cp(
@@ -232,7 +245,9 @@ await run('core-targeted-tests', [
   'host/craft-signal.spec.ts',
   'host/craft-linked-signal.spec.ts',
   'craft-replay-target.spec.ts',
-  ...(variant.modified.includes('libs/core/src/lib/craft-target-runtime.ts') ? ['craft-register-for.spec.ts'] : []),
+  ...(variant.modified.includes('libs/core/src/lib/craft-target-runtime.ts')
+    ? ['craft-register-for.spec.ts']
+    : []),
   'prototype-next.',
   'prototype-more.',
   'prototype-shape.',

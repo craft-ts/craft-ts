@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import {
   provideCraftTemporalRuntime,
@@ -14,11 +15,17 @@ const PAINTED = '#0f172a';
 
 const cellsInColumn = (root: HTMLElement, columnIndex: number) =>
   Array.from(root.querySelectorAll('[data-testid="matrix-row"]')).map(
-    (row) => row.querySelectorAll<HTMLButtonElement>('[data-testid="matrix-cell"]')[columnIndex],
+    (row) =>
+      row.querySelectorAll<HTMLButtonElement>('[data-testid="matrix-cell"]')[
+        columnIndex
+      ],
   );
 const cellsInRow = (root: HTMLElement, rowIndex: number) =>
-  root.querySelectorAll<HTMLButtonElement>('[data-testid="matrix-row"]')[rowIndex]
-    ?.querySelectorAll<HTMLButtonElement>('[data-testid="matrix-cell"]');
+  root
+    .querySelectorAll<HTMLButtonElement>('[data-testid="matrix-row"]')
+    [
+      rowIndex
+    ]?.querySelectorAll<HTMLButtonElement>('[data-testid="matrix-cell"]');
 
 describe('PixelArtMatrix', () => {
   let clock: VirtualCraftTemporalRuntime;
@@ -41,7 +48,7 @@ describe('PixelArtMatrix', () => {
     const mounted = mountCraftComponent(
       PixelArtMatrix,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 
@@ -56,11 +63,13 @@ describe('PixelArtMatrix', () => {
     const mounted = mountCraftComponent(
       PixelArtMatrix,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 
-    const cell = element.querySelector<HTMLButtonElement>('[data-testid="matrix-cell"]');
+    const cell = element.querySelector<HTMLButtonElement>(
+      '[data-testid="matrix-cell"]',
+    );
     expect(cell).toBeTruthy();
     expect(cell?.style.getPropertyValue('--pixel-fill')).toBe(EMPTY);
 
@@ -78,7 +87,7 @@ describe('PixelArtMatrix', () => {
     const mounted = mountCraftComponent(
       PixelArtMatrix,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 
@@ -112,7 +121,7 @@ describe('PixelArtMatrix', () => {
     const mounted = mountCraftComponent(
       PixelArtMatrix,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 

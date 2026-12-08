@@ -26,10 +26,10 @@ import type { CraftServiceTransform } from '@craft-ts/core';
 import type {
   CraftChannels,
   EmptyChannels,
-  ɵRAW_REACTIVE_VALUE as RAW_REACTIVE_VALUE,
   REACTIVE_VALUE_TYPE,
   YIELDABLE_VALUE,
 } from '@craft-ts/core';
+import type { ɵRAW_REACTIVE_VALUE as RAW_REACTIVE_VALUE } from '@craft-ts/core/internal';
 import type { HostProps } from './hyperscript';
 import type { StaticLocatorCriteria } from './locator';
 import type {
@@ -824,16 +824,15 @@ export type ProviderExceptions<Providers> =
         : never
       : never;
 
-type ProviderYielded<Providers> =
-  Providers extends readonly (infer Provider)[]
-    ? ProviderYielded<Provider>
-    : Providers extends {
-          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
-        }
-      ? Metadata extends { readonly yielded: infer Yielded }
-        ? Yielded
-        : never
-      : never;
+type ProviderYielded<Providers> = Providers extends readonly (infer Provider)[]
+  ? ProviderYielded<Provider>
+  : Providers extends {
+        readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
+      }
+    ? Metadata extends { readonly yielded: infer Yielded }
+      ? Yielded
+      : never
+    : never;
 
 type ComponentFactoryExceptions<Factory extends ComponentFactory> =
   ExtractCraftGenExceptions<FactoryYielded<Factory>>;
@@ -1422,9 +1421,7 @@ export interface CraftComponent<
     // A registered component hands out no instance of its own any more: what a
     // test or a parent wants to reach is the service the component provides.
     CraftRegistrationTarget<Name, 'component', undefined> {
-  <
-    CallProps extends ComponentCallProps<Props> = ComponentCallProps<Props>,
-  >(
+  <CallProps extends ComponentCallProps<Props> = ComponentCallProps<Props>>(
     ...args: keyof Props extends never
       ? [
           props?: CallProps &

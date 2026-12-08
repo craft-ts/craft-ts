@@ -1,10 +1,10 @@
 import {
-  ɵrunCraftCleanups,
   replaySubject,
   subject,
   type Subject,
   type Unsubscribable,
 } from '@craft-ts/core';
+import { ɵrunCraftCleanups } from '@craft-ts/core/internal';
 import {
   captureStreamContext,
   createCraftStream,
@@ -22,7 +22,7 @@ import {
 // The upstream runs with the context captured WHEN THE OPERATOR IS APPLIED
 // (`.pipe(share())`), not with each subscriber's: there is a single upstream
 // run, so it needs a single owner. Apply it in an injection context (a service
-// factory, a component field) so its `Injector` and `DestroyRef` are captured —
+// factory, a component field) so its `CraftInjector` and `DestroyRef` are captured —
 // the connection is released when that `DestroyRef` is destroyed.
 // ---------------------------------------------------------------------------
 

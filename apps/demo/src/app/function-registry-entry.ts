@@ -1,10 +1,14 @@
 import {
   DestroyRef,
-  provideAppInitializer,
-  ɵinject as inject,
-  ɵInjector as Injector,
-  ɵrunInInjectionContext as runInInjectionContext,
+  provideAppStart,
+  CraftInjector,
+  runInCraftContext,
 } from '@craft-ts/core';
+import {
+  ɵinject as inject,
+  ɵinjectCraftRandomRuntime,
+  ɵinject,
+} from '@craft-ts/core/internal';
 import {
   BrowserDocument,
   BrowserLocation,
@@ -12,11 +16,9 @@ import {
   craftUse,
   executeGeneratorCompatibleFactory,
   getCurrentStartCorrelationId,
-  ɵinjectCraftRandomRuntime,
   HOST_TAG_LIST,
   injectPrimitiveMethodRuntimeContext,
   provideFnWrapper,
-  ɵinject,
   type PrimitiveMethodRuntimeContext,
   type PrimitiveResourceRuntimeContext,
 } from '@craft-ts/core';
@@ -60,7 +62,7 @@ export function ensureFunctionRegistryEntry(
 
   // Wrapper boundary: retain the original scoped injector for remote replay.
   const destroyRef = inject(DestroyRef);
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
   const cleanup = registerFunctionEntry(
     hostName,
     ancestry,
@@ -103,8 +105,10 @@ export function ensureResourceRegistryEntry(
 }
 
 export const provideMcpExperimentation = () => [
-  provideFunctionRegistryBridgeUrl(() =>
-    globalThis.__CRAFT_FUNCTION_REGISTRY_BRIDGE_URL__ ?? 'ws://127.0.0.1:3333',
+  provideFunctionRegistryBridgeUrl(
+    () =>
+      globalThis.__CRAFT_FUNCTION_REGISTRY_BRIDGE_URL__ ??
+      'ws://127.0.0.1:3333',
   ),
   provideFunctionRegistryClientId(() =>
     createFunctionRegistryClientId(
@@ -115,10 +119,10 @@ export const provideMcpExperimentation = () => [
       () => ɵinjectCraftRandomRuntime().uuid(),
     ),
   ),
-  provideAppInitializer(() => {
+  provideAppStart(() => {
     // Bootstrap boundary: the bridge lifetime follows the application injector.
     const destroyRef = inject(DestroyRef);
-    const injector = inject(Injector);
+    const injector = inject(CraftInjector);
     const { url, clientId } = craftUse(function* () {
       return {
         url: yield* FunctionRegistryBridgeUrl(),
@@ -130,7 +134,7 @@ export const provideMcpExperimentation = () => [
       url,
       clientId,
       getPageInfo: () =>
-        runInInjectionContext(injector, () =>
+        runInCraftContext(injector, () =>
           craftUse(function* () {
             return {
               pageUrl: yield* BrowserLocation.href(),
@@ -139,7 +143,7 @@ export const provideMcpExperimentation = () => [
           }),
         ),
       navigate: (url) =>
-        runInInjectionContext(injector, () =>
+        runInCraftContext(injector, () =>
           craftUse(function* () {
             const router = yield* CraftRouter();
             return router.navigateByUrl({
@@ -202,7 +206,7 @@ export const provideMcpExperimentation = () => [
 ];
 
 function isPrimitiveMethodRuntimeContextResolving(): boolean {
-  const hostTags = ɵinject(Injector).get(HOST_TAG_LIST, []);
+  const hostTags = ɵinject(CraftInjector).get(HOST_TAG_LIST, []);
   const currentHost = hostTags[hostTags.length - 1] ?? '';
   return (
     currentHost === 'service:PrimitiveMethodRuntimeContext' ||

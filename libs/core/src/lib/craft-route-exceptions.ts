@@ -1,6 +1,6 @@
 import {
-  runInInjectionContext,
-  type Injector,
+  runInCraftContext,
+  type CraftInjector,
   signal,
   type Signal,
   type Type,
@@ -43,20 +43,16 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** A DI-checked component rendered on an exception branch. */
-export type CraftExceptionComponentDescriptor<ComponentDeps = object> =
+export type CraftExceptionComponentDescriptor =
   | {
       readonly component: CraftRouteTargetInput;
       readonly loadComponent?: never;
-      /** @deprecated Functional components carry this metadata themselves. */
-      readonly componentDeps?: ComponentDeps;
     }
   | {
       readonly component?: never;
       readonly loadComponent: () => Promise<
         CraftRouteTargetInput | { default: Type<unknown> | CraftRouteTarget }
       >;
-      /** @deprecated Functional components carry this metadata themselves. */
-      readonly componentDeps?: ComponentDeps;
     };
 
 export type CraftExceptionComponentInput = CraftExceptionComponentDescriptor;
@@ -471,9 +467,9 @@ export const ɵinjectCraftGlobalError =
   (): WritableSignal<AnyCraftException | null> =>
     craftGlobalErrorService.CRAFT_GLOBAL_ERROR_META_DATA.inject();
 export const ɵinjectCraftGlobalErrorIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): WritableSignal<AnyCraftException | null> =>
-  runInInjectionContext(injector, () => ɵinjectCraftGlobalError());
+  runInCraftContext(injector, () => ɵinjectCraftGlobalError());
 
 /**
  * Reads the exception that routed to the global error component, typed as the

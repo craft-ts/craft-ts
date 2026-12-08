@@ -164,7 +164,7 @@ describe('craft-route-exceptions (types)', () => {
         void code;
         void detail;
         void seenEnter;
-        return renderComponent({ component: class {}, componentDeps: {} });
+        return renderComponent({ component: class {} });
       },
     );
     expect(typeof handler).toBe('function');
@@ -185,7 +185,7 @@ describe('craft-route-exceptions (runtime)', () => {
     expect(craftExceptionOutcomeApi.stay()).toEqual({ kind: 'stay' });
     expect(craftExceptionOutcomeApi.noop()).toEqual({ kind: 'noop' });
     const cmp = class {};
-    const descriptor = { component: cmp, componentDeps: {} };
+    const descriptor = { component: cmp };
     expect(craftExceptionOutcomeApi.renderComponent(descriptor)).toEqual({
       kind: 'render',
       component: descriptor,
@@ -194,7 +194,7 @@ describe('craft-route-exceptions (runtime)', () => {
 
   it('CraftGlobalError reads the CRAFT_GLOBAL_ERROR signal', () => {
     CraftTestBed.configureTestingModule({});
-    const { sink, read } = CraftTestBed.runInInjectionContext(() => ({
+    const { sink, read } = CraftTestBed.runInCraftContext(() => ({
       sink: ɵinjectCraftGlobalError(),
       read: craftUse(CraftGlobalError()),
     }));

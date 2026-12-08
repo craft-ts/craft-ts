@@ -1,4 +1,4 @@
-import { ɵcomputed as computed } from '@craft-ts/core';
+import { ɵcomputed as computed } from '@craft-ts/core/internal';
 import type {
   PrimitiveMethodRuntimeContext,
   PrimitiveMethodRuntimeKind,

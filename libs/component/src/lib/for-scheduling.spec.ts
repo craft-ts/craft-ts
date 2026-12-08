@@ -1,11 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { VirtualCraftTemporalRuntime } from '@craft-ts/core';
-import {
-  createEnvironmentInjector,
-  Injector,
-  type EnvironmentInjector,
-} from './host-runtime';
+import { createCraftChildInjector, CraftInjector } from './host-runtime';
 import {
   createForScheduler,
   provideForScheduler,
@@ -54,9 +50,9 @@ function countErrorsBuilt(run: () => void): number {
 
 describe('the scheduler a list asks its injector for', () => {
   it('is absent without an error being built for the miss', () => {
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [],
-      Injector.create({ providers: [] }) as EnvironmentInjector,
+      CraftInjector.create({ providers: [] }) as CraftInjector,
     );
     let scheduler: unknown = 'not asked';
 
@@ -70,11 +66,11 @@ describe('the scheduler a list asks its injector for', () => {
 
   it('is the one an ancestor injector provides', () => {
     const provided = new SyncForScheduler();
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [],
-      Injector.create({
+      CraftInjector.create({
         providers: [provideForScheduler(provided)],
-      }) as EnvironmentInjector,
+      }) as CraftInjector,
     );
 
     expect(ɵinjectForSchedulerIn(injector)).toBe(provided);

@@ -1,10 +1,10 @@
 import {
   inject,
-  Injector,
-  provideAppInitializer,
-  runInInjectionContext,
+  CraftInjector,
+  provideAppStart,
+  runInCraftContext,
   untracked,
-  type EnvironmentProviders,
+  type CraftProviders,
   type Provider,
 } from './host/craft-compat';
 import {
@@ -39,7 +39,7 @@ const correlationIdDomEventHook: CraftDomEventHook = (interaction, next) => {
 
 const POPSTATE_COUNTER_KEY = '__craftTsNavCounter';
 
-function initPopstateTracking(injector: Injector): void {
+function initPopstateTracking(injector: CraftInjector): void {
   if (typeof window === 'undefined') return;
 
   // Initialize navigation counter in history state
@@ -58,7 +58,7 @@ function initPopstateTracking(injector: Injector): void {
     const state = event.state ?? {};
     const newCounter = (state[POPSTATE_COUNTER_KEY] as number) ?? 0;
 
-    runInInjectionContext(injector, () => {
+    runInCraftContext(injector, () => {
       const service = ɵinjectCorrelationIdService();
       if (service) {
         const prefix = newCounter > lastCounter ? 'nav-forward' : 'nav-back';
@@ -75,7 +75,7 @@ const correlationIdFnWrapper: FnWrapper = function* (factory, thisArg, args) {
   const service = (yield {
     [SERVICE_YIELD_REQUEST_MARKER]: true,
     providedIn: 'function' as const,
-    resolve: (injector: Injector) => {
+    resolve: (injector: CraftInjector) => {
       const hostTags = injector.get(ɵHOST_TAG_LIST, []);
       const hostName = hostTags[hostTags.length - 1] ?? '';
       // Resolving CorrelationIdService also runs its factory through every
@@ -145,17 +145,14 @@ const correlationIdFnWrapper: FnWrapper = function* (factory, thisArg, args) {
   }
 };
 
-export function provideCorrelationIdTracking(): (
-  | Provider
-  | EnvironmentProviders
-)[] {
+export function provideCorrelationIdTracking(): (Provider | CraftProviders)[] {
   return [
     provideCorrelationIdService(
       createCorrelationIdService(ɵinjectCraftTemporalRuntime()),
     ),
     provideCraftDomEventHook(correlationIdDomEventHook),
-    provideAppInitializer(() => {
-      initPopstateTracking(inject(Injector));
+    provideAppStart(() => {
+      initPopstateTracking(inject(CraftInjector));
     }),
     provideFnWrapper(
       'Warning: dependency injection here is not type-safe and may fail at runtime',

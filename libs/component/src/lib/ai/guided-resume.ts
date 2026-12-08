@@ -1,12 +1,11 @@
+import { provideAppStart, type SendContextReplayExport } from '@craft-ts/core';
 import {
-  provideAppInitializer,
   ɵinjectCraftMethodReplayRegistry,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftRouterRuntime,
   ɵinjectPersistedStorageSnapshotRegistry,
   ɵregisterCraftMcpBridgeMethod,
-  type SendContextReplayExport,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import type { Provider } from '../host-runtime';
 import {
   buildDebugAppSnapshot,
@@ -105,7 +104,7 @@ export function provideCraftGuidedResume(
     '',
   );
   return [
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       if (typeof window === 'undefined') return;
       const restoreOptions: DebugSnapshotRestoreOptions = {
         registry: ɵinjectCraftPrimitiveRegistry(),
@@ -185,7 +184,9 @@ export function provideCraftGuidedResume(
         );
         const body = (await response.json()) as Record<string, unknown>;
         if (!response.ok)
-          throw new Error(String(body['error'] ?? `Scenario catalog HTTP ${response.status}`));
+          throw new Error(
+            String(body['error'] ?? `Scenario catalog HTTP ${response.status}`),
+          );
         return body;
       });
       ɵregisterCraftMcpBridgeMethod('app/checkpoint/capture', () =>

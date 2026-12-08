@@ -1,7 +1,7 @@
 import {
-  isDevMode,
-  runInInjectionContext,
-  type Injector,
+  isCraftDevMode,
+  runInCraftContext,
+  type CraftInjector,
   type Signal,
   signal,
 } from './host/craft-compat';
@@ -61,7 +61,7 @@ const defaultSchemaValidationPolicy: SchemaValidationPolicy = (context) => {
   // Invalid data is useful feedback during development. In production the
   // application can keep running while the policy callback reports it.
   void context;
-  return { action: isDevMode() ? 'reject' : 'accept' };
+  return { action: isCraftDevMode() ? 'reject' : 'accept' };
 };
 
 const craftSchemaValidationPolicyService = ɵcraftValueService(
@@ -69,16 +69,25 @@ const craftSchemaValidationPolicyService = ɵcraftValueService(
   (inputs: { $provided?: SchemaValidationPolicy }) =>
     inputs.$provided ?? defaultSchemaValidationPolicy,
 ) as unknown as {
-  CraftSchemaValidationPolicy: () => Generator<never, SchemaValidationPolicy, unknown>;
-  provideCraftSchemaValidationPolicy: (value: SchemaValidationPolicy) => CraftServiceProvider;
-  CRAFT_SCHEMA_VALIDATION_POLICY_META_DATA: { inject(): SchemaValidationPolicy };
+  CraftSchemaValidationPolicy: () => Generator<
+    never,
+    SchemaValidationPolicy,
+    unknown
+  >;
+  provideCraftSchemaValidationPolicy: (
+    value: SchemaValidationPolicy,
+  ) => CraftServiceProvider;
+  CRAFT_SCHEMA_VALIDATION_POLICY_META_DATA: {
+    inject(): SchemaValidationPolicy;
+  };
 };
-export const CraftSchemaValidationPolicy = craftSchemaValidationPolicyService.CraftSchemaValidationPolicy;
+export const CraftSchemaValidationPolicy =
+  craftSchemaValidationPolicyService.CraftSchemaValidationPolicy;
 export const ɵinjectCraftSchemaValidationPolicyIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): SchemaValidationPolicy => {
   try {
-    return runInInjectionContext(injector, () =>
+    return runInCraftContext(injector, () =>
       craftSchemaValidationPolicyService.CRAFT_SCHEMA_VALIDATION_POLICY_META_DATA.inject(),
     );
   } catch (error) {
@@ -99,7 +108,9 @@ export const ɵinjectCraftSchemaValidationPolicyIn = (
 export function provideCraftSchemaValidationPolicy(
   policy: SchemaValidationPolicy,
 ): CraftServiceProvider {
-  return craftSchemaValidationPolicyService.provideCraftSchemaValidationPolicy(policy);
+  return craftSchemaValidationPolicyService.provideCraftSchemaValidationPolicy(
+    policy,
+  );
 }
 
 export type SchemaValidationExceptionPayload = {
@@ -201,7 +212,7 @@ export function parseSchema<Output>(
 }
 
 export function useSchemaValidationPolicy(
-  injector: Injector,
+  injector: CraftInjector,
   localPolicy?: SchemaValidationPolicy,
 ): SchemaValidationPolicy {
   return localPolicy ?? ɵinjectCraftSchemaValidationPolicyIn(injector);

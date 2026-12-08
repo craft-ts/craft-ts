@@ -5,9 +5,9 @@ import {
   executeGeneratorCompatibleFactoryAsync,
   isCraftGenShortCircuit,
   state,
-  CraftTestBed as TestBed,
   craftExpose,
 } from '@craft-ts/core';
+import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
 import { Context, Data, Effect, Layer } from 'effect';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -66,7 +66,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('rejects Effect-valued methods at compile time', async () => {
-    await TestBed.runInInjectionContext(async () => {
+    await TestBed.runInCraftContext(async () => {
       // @ts-expect-error Effect values belong in loaders, never in methods.
       mutationEffect('effect-method-is-not-a-loader', {
         method: (id: string) => Effect.succeed(id),
@@ -134,7 +134,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('adapts queryEffect, mutationEffect, and asyncProcessEffect', async () => {
-    await TestBed.runInInjectionContext(async () => {
+    await TestBed.runInCraftContext(async () => {
       const users = craftUse(
         queryEffect('users', {
           params: () => 'u-1',
@@ -225,7 +225,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('keeps params and methods synchronous', async () => {
-    await TestBed.runInInjectionContext(async () => {
+    await TestBed.runInCraftContext(async () => {
       const request = craftUse(
         state('effect-params-input', 'u-1', function* ({ set }) {
           yield* craftExpose('setValue', set);
@@ -262,7 +262,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('derives a reactive value on the tick, like craftComputed', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const input = craftUse(
         state('computed-effect-input', 'Ada', function* ({ set }) {
           yield* craftExpose('setValue', set);
@@ -287,7 +287,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('adapts a synchronous Effect to a callable craftMethod', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const format = methodEffect('format-effect', (value: number) =>
         Effect.gen(function* () {
           yield* SyncOp;
@@ -300,7 +300,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('supports Craft dependencies in a methodEffect factory generator', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const input = craftUse(
         state('method-effect-input', 'Ada', function* ({ set }) {
           yield* craftExpose('setValue', set);
@@ -321,7 +321,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('maps a synchronous method Effect failure to a Craft exception', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const method = methodEffect('method-effect-failure', () =>
         Effect.gen(function* () {
           yield* SyncOp;
@@ -346,7 +346,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('rejects an undeclared-synchronous method Effect at compile time', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       // @ts-expect-error A methodEffect may only run an Effect declared with SyncOp.
       methodEffect('method-effect-must-be-sync', () =>
         Effect.succeed('async?'),
@@ -355,7 +355,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('supports an unnamed computedEffect in an insertion result', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const input = craftUse(
         state('computed-effect-insertion-input', 'Ada', function* ({ state }) {
           yield* craftExpose(
@@ -376,7 +376,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('short-circuits on a typed failure — failing is not suspending', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const value = computedEffect('computed-effect-failure', () =>
         Effect.gen(function* () {
           yield* SyncOp;
@@ -423,7 +423,7 @@ describe('Effect-aware Craft adapters', () => {
   });
 
   it('supports primitive computed values', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const value = computedEffect('computed-effect-primitive', () =>
         Effect.gen(function* () {
           yield* SyncOp;

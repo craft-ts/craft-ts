@@ -1,11 +1,11 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   computed,
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   signal,
   WritableSignal,
@@ -178,12 +178,7 @@ export function pathParams<
   insertion: (
     context: PathParamsInsertionContext<NoInfer<T>>,
   ) => Generator<InsertionYielded, void, unknown>,
-): PathParamsDefinition<
-  Name,
-  T,
-  Encoded,
-  InsertionOutputs<InsertionYielded>
->;
+): PathParamsDefinition<Name, T, Encoded, InsertionOutputs<InsertionYielded>>;
 export function pathParams(
   name: string,
   config: PathParamsConfig<any> = {},
@@ -217,8 +212,8 @@ export function ɵcreatePathParamsPrimitive(
   config: PathParamsConfig<any> = {},
   insertion?: PathParamsInsertion<any>,
 ): NamedCraftPrimitiveGen<string, any> {
-  assertInInjectionContext(ɵcreatePathParamsPrimitive);
-  const injector = inject(Injector);
+  assertInCraftContext(ɵcreatePathParamsPrimitive);
+  const injector = inject(CraftInjector);
 
   const hostInjector = ɵcreateHostTaggedInjector(
     injector,
@@ -384,7 +379,7 @@ export function ɵcreatePathParamsPrimitive(
         hostInjector,
         `method:${key}`,
       );
-      const fn = runInInjectionContext(methodInjector, () =>
+      const fn = runInCraftContext(methodInjector, () =>
         injectFnWrapper()(member as (...args: unknown[]) => unknown),
       );
       const method = createYieldableInsertionMethod(fn, {

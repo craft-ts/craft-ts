@@ -1,12 +1,12 @@
 import {
   executeGeneratorCompatibleFactoryAsync,
   isGenerator,
-  ɵexecuteFactoryIn,
   type FnFactoryAdapter,
   type CraftInjector,
   type CraftProgramSettledStep,
   type ResolveGeneratorResult,
 } from '@craft-ts/core';
+import { ɵexecuteFactoryIn } from '@craft-ts/core/internal';
 import type {
   ComponentDefinition,
   ComponentFactory,

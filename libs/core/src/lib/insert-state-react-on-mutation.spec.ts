@@ -37,7 +37,7 @@ function build() {
   return Auth;
 }
 
-const runInInjectionContext = <T>(fn: () => T): T =>
+const runInCraftContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
 
 describe('insertStateReactOnMutation', () => {
@@ -49,7 +49,7 @@ describe('insertStateReactOnMutation', () => {
   });
 
   it('moves the state to what a successful mutation resolved with', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const auth = craftUse(build()());
       expect(craftUse(auth.session())).toBe('nobody');
 
@@ -61,7 +61,7 @@ describe('insertStateReactOnMutation', () => {
   });
 
   it('leaves the state alone when the filter rejects the result', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const auth = craftUse(build()());
 
       craftUse(auth.signIn.mutate({ email: 'ada@x.io', password: 'wrong' }));
@@ -71,7 +71,7 @@ describe('insertStateReactOnMutation', () => {
     });
   });
   it('uses the params of each successful load even when the result is equal', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const save = craftUse(
         mutation('save', {
           method: (id: string) => id,
@@ -102,7 +102,7 @@ describe('insertStateReactOnMutation', () => {
   });
 
   it('ignores default values, local writes, failures and superseded results', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const save = craftUse(
         mutation(
           'save',
@@ -148,7 +148,7 @@ describe('insertStateReactOnMutation', () => {
   });
 
   it('uses void loader completions with the same request semantics', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const remove = craftUse(
         mutation('remove', {
           method: (id: string) => id,

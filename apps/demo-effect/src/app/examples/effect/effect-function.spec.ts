@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed } from '@craft-ts/core';
-import {
-  installCraftEffectBridge,
-  provideLayer,
-} from '@craft-ts/effect';
+import { CraftTestBed } from '@craft-ts/core/testing';
+import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EffectFunctionComponent from './effect-function';
 import { InMemoryDatabaseLive } from './effect-database';

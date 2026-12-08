@@ -1,7 +1,5 @@
 import { provideCraftRouter } from './craft-router';
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { craftComputed } from './craft-computed';
@@ -27,7 +25,7 @@ describe('yieldable reactive reads', () => {
   beforeEach(() => CraftTestBed.resetTestingModule());
 
   it('reads the root state and a chain of insertion computed values with yield*', () => {
-    const counter = CraftTestBed.runInInjectionContext(() =>
+    const counter = CraftTestBed.runInCraftContext(() =>
       craftUse(
         state(
           'counter',
@@ -73,7 +71,7 @@ describe('yieldable reactive reads', () => {
       providers: [provideReactiveReadObserver((edge) => edges.push(edge))],
     });
 
-    const counter = CraftTestBed.runInInjectionContext(() =>
+    const counter = CraftTestBed.runInCraftContext(() =>
       craftUse(
         state(
           'counter',
@@ -112,14 +110,8 @@ describe('yieldable reactive reads', () => {
     });
 
     const source = signal({ id: 1, profile: { name: 'Ada' } });
-    const user = CraftTestBed.runInInjectionContext(() =>
-      craftUse(
-        state(
-          'user',
-          source,
-          insertDeepYieldable(),
-        ),
-      ),
+    const user = CraftTestBed.runInCraftContext(() =>
+      craftUse(state('user', source, insertDeepYieldable())),
     );
 
     const id = user.id;
@@ -127,16 +119,19 @@ describe('yieldable reactive reads', () => {
     expect(craftUse(id())).toBe(1);
     expect(craftUse(user.profile.name())).toBe('Ada');
 
-    const displayName = CraftTestBed.runInInjectionContext(() =>
-      craftUse(craftComputed('displayName', function* () {
-        return yield* user.profile.name();
-      })),
+    const displayName = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        craftComputed('displayName', function* () {
+          return yield* user.profile.name();
+        }),
+      ),
     );
     expect(craftUse(displayName())).toBe('Ada');
     expect(
       edges.some(
         ({ reader, dependency }) =>
-          reader?.name === 'displayName' && dependency.path === 'user.profile.name',
+          reader?.name === 'displayName' &&
+          dependency.path === 'user.profile.name',
       ),
     ).toBe(true);
 
@@ -146,7 +141,7 @@ describe('yieldable reactive reads', () => {
   });
 
   it('can expose one deep-yieldable state property without deepifying the root', () => {
-    const catalog = CraftTestBed.runInInjectionContext(() =>
+    const catalog = CraftTestBed.runInCraftContext(() =>
       craftUse(
         state(
           'catalog',
@@ -165,15 +160,12 @@ describe('yieldable reactive reads', () => {
   });
 
   it('preserves the named deep-yieldable property through insertStatePipe', () => {
-    const catalog = CraftTestBed.runInInjectionContext(() =>
+    const catalog = CraftTestBed.runInCraftContext(() =>
       craftUse(
         state(
           'pipedCatalog',
           { products: [{ id: 1 }] },
-          insertStatePipe(
-            insertDeepYieldable('products'),
-            function* () {},
-          ),
+          insertStatePipe(insertDeepYieldable('products'), function* () {}),
         ),
       ),
     );
@@ -213,7 +205,7 @@ describe('yieldable reactive reads', () => {
       params: paramsException,
       loader: loaderException,
     });
-    const exceptions = CraftTestBed.runInInjectionContext(() =>
+    const exceptions = CraftTestBed.runInCraftContext(() =>
       createDeepYieldableReactiveValue(source, 'exceptions', {
         primitive: 'query',
         path: 'profileQuery.exceptions',
@@ -238,11 +230,13 @@ describe('yieldable reactive reads', () => {
   });
 
   it('rejects unknown yields with the craftComputed-specific error', () => {
-    const invalid = CraftTestBed.runInInjectionContext(() =>
-      craftUse(craftComputed('invalid', function* () {
-        yield { unknown: true };
-        return 1;
-      })),
+    const invalid = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        craftComputed('invalid', function* () {
+          yield { unknown: true };
+          return 1;
+        }),
+      ),
     );
 
     expect(() => craftUse(invalid())).toThrow(
@@ -251,8 +245,10 @@ describe('yieldable reactive reads', () => {
   });
 
   it('adapts nested reactive properties of query, mutation and asyncProcess', () => {
-    CraftTestBed.configureTestingModule({ providers: [...provideCraftRouter([])] });
-    const refs = CraftTestBed.runInInjectionContext(() => ({
+    CraftTestBed.configureTestingModule({
+      providers: [...provideCraftRouter([])],
+    });
+    const refs = CraftTestBed.runInCraftContext(() => ({
       query: craftUse(
         query('users', {
           params: () => 'all',

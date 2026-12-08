@@ -1,10 +1,10 @@
 import {
   craftUntracked as untracked,
-  type EnvironmentProviders,
+  type CraftProviders,
   type Provider,
-  ɵinject as inject,
-  ɵInjector as Injector,
+  CraftInjector,
 } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
 import {
   CraftCircularDependencyError,
   Console,
@@ -23,27 +23,31 @@ import {
 
 let logging = false;
 
-function optionalAngularInjector(): Injector | undefined {
+function optionalCraftInjector(): CraftInjector | undefined {
   try {
-    return inject(Injector);
+    return inject(CraftInjector);
   } catch {
     return undefined;
   }
 }
 
-function isDestroyedInjector(injector: Injector): boolean {
+function isDestroyedInjector(injector: CraftInjector): boolean {
   return (
     'destroyed' in injector &&
-    (injector as Injector & { destroyed?: boolean }).destroyed === true
+    (injector as CraftInjector & { destroyed?: boolean }).destroyed === true
   );
 }
 
-function logTrace(label: string, value: unknown, injector?: Injector): void {
+function logTrace(
+  label: string,
+  value: unknown,
+  injector?: CraftInjector,
+): void {
   if (logging) {
     return;
   }
 
-  const resolvedInjector = injector ?? optionalAngularInjector();
+  const resolvedInjector = injector ?? optionalCraftInjector();
   if (!resolvedInjector || isDestroyedInjector(resolvedInjector)) {
     return;
   }
@@ -92,7 +96,7 @@ function traceAsync<T>(label: string, context: unknown, next: () => T): T {
   // Promise callbacks run after Angular's synchronous injection context has
   // ended. Capture the injector while the wrapper is still in that context so
   // the completion/error logs can reuse it safely.
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
 
   logTrace(`${label}:start`, context, injector);
   try {
@@ -138,7 +142,7 @@ const demoRouterTrace: CraftRouterTraceWrapper = (context, next) =>
 const demoHttpTrace: CraftHttpTraceWrapper = (context, next) =>
   traceAsync('[trace:http]', context, next);
 
-export function provideDemoTracing(): (Provider | EnvironmentProviders)[] {
+export function provideDemoTracing(): (Provider | CraftProviders)[] {
   return [
     provideTemplateTrace((context, next) => {
       logTemplateTrace(context);

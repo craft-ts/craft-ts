@@ -1,6 +1,4 @@
-import {
-  Injector,
-} from './host/craft-compat';
+import { CraftInjector } from './host/craft-compat';
 import { describe, expect, it } from 'vitest';
 import {
   executeGeneratorCompatibleFactory,
@@ -17,7 +15,7 @@ import {
 } from './craft-generator-runtime';
 import { FN_WRAP_OBSERVER, FN_WRAPPER } from './fn-wrapper';
 
-const injector = Injector.create({
+const injector = CraftInjector.create({
   providers: [
     { provide: FN_WRAPPER, useValue: [] },
     { provide: FN_WRAP_OBSERVER, useValue: [] },
@@ -92,7 +90,8 @@ describe('runCraftGenerator', () => {
       const received = yield {
         [SERVICE_YIELD_REQUEST_MARKER]: true,
         providedIn: 'function',
-        resolve: (_inj: Injector, hostScope: string) => `resolved:${hostScope}`,
+        resolve: (_inj: CraftInjector, hostScope: string) =>
+          `resolved:${hostScope}`,
       };
       return received;
     }

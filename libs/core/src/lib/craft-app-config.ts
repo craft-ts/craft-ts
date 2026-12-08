@@ -1,4 +1,8 @@
-import { getCraftRootDefaultProviders, provideAppInitializer, type ApplicationConfig } from './host/craft-compat';
+import {
+  getCraftRootDefaultProviders,
+  provideAppStart,
+  type CraftApplicationConfig,
+} from './host/craft-compat';
 import {
   getRegisteredAppStartServices,
   getServiceMetaData,
@@ -9,7 +13,7 @@ import {
 } from './craft-service';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
 
-type CraftApplicationProvider = ApplicationConfig['providers'][number];
+type CraftApplicationProvider = CraftApplicationConfig['providers'][number];
 type CraftApplicationProviders = readonly CraftApplicationProvider[];
 export type AppConfigProvidedServiceNamesKey =
   '__craftAppProvidedServiceNames__';
@@ -148,7 +152,7 @@ export function craftAppConfig<
     }
 
     providers.push(
-      provideAppInitializer(() => {
+      provideAppStart(() => {
         const serviceValue = metaData.inject();
         return runServiceAppStart(reference, serviceValue);
       }),
@@ -163,9 +167,9 @@ export function craftAppConfig<
 /** Returns a fresh host application config containing the Craft providers. */
 export function toApplicationConfig(
   config: Pick<CraftAppConfigResult, 'providers'>,
-): ApplicationConfig {
+): CraftApplicationConfig {
   return {
-    providers: [...config.providers] as ApplicationConfig['providers'],
+    providers: [...config.providers] as CraftApplicationConfig['providers'],
   };
 }
 

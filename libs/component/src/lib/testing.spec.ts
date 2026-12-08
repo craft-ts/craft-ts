@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { craftSignal as signal, craftExpose, type CraftServiceInput } from '@craft-ts/core';
-import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
-  craftService,
-  craftUse,
-  overrideService,
-  setupCraftServiceTestingByRegister,
+  craftSignal as signal,
+  craftExpose,
+  type CraftServiceInput,
 } from '@craft-ts/core';
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { craftService, craftUse, overrideService } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { craftComponent } from './component';
 import { craftDirective } from './directive';
 import { div, button, input, label, p, span } from './hyperscript';
@@ -51,9 +51,9 @@ describe('Craft component and directive testing utilities', () => {
       LogicTestView,
       {
         logicTestView: provideLogicTestView({
-          label: (function* () {
+          label: function* () {
             return 'logic';
-          }) as Input<string>,
+          } as Input<string>,
         }),
         LogicDependency: 'real',
       },

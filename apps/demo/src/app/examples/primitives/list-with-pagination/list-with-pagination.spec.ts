@@ -6,13 +6,13 @@ import {
 } from '@craft-ts/component';
 import type { ExtractDeps, GetServiceDependencies } from '@craft-ts/core';
 import {
-  setupCraftServiceTestingByRegister,
   craftUse,
   markYieldableMethod,
   markYieldableValue,
   provideCraftRouter as provideRouter,
   type GetServiceOutput,
 } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 import { describe, expect, it, vi } from 'vitest';
 import ListWithPagination, {
@@ -26,7 +26,9 @@ type ListTemplate = ComponentTemplateOf<typeof ListWithPagination>;
 
 type _UsersQueryDependsOnApiService = Expect<
   Equal<
-    'ApiServiceListWithPaginationApiService2' extends keyof ExtractDeps<ListLogic['usersQuery']>
+    'ApiServiceListWithPaginationApiService2' extends keyof ExtractDeps<
+      ListLogic['usersQuery']
+    >
       ? true
       : false,
     true
@@ -46,7 +48,9 @@ type _ApiServiceDependencyIsTracked = Expect<
   Equal<
     ExtractDeps<
       ListLogic['usersQuery']
-    >['ApiServiceListWithPaginationApiService2'] extends GetServiceDependencies<typeof ApiService>
+    >['ApiServiceListWithPaginationApiService2'] extends GetServiceDependencies<
+      typeof ApiService
+    >
       ? true
       : false,
     true
@@ -55,7 +59,9 @@ type _ApiServiceDependencyIsTracked = Expect<
 
 type _ApiServiceGetDataListIsTracked = Expect<
   Equal<
-    ExtractDeps<ListLogic['usersQuery']>['ApiServiceListWithPaginationApiService2'] extends {
+    ExtractDeps<
+      ListLogic['usersQuery']
+    >['ApiServiceListWithPaginationApiService2'] extends {
       derivedPropertiesUsed: infer Used extends object;
     }
       ? 'getDataList' extends keyof Used
@@ -213,7 +219,8 @@ describe('primitive list with pagination template', () => {
           ?.value,
       ).toBe('4');
       expect(
-        template.nativeElement.querySelector('[data-testid="current-page"]')?.textContent,
+        template.nativeElement.querySelector('[data-testid="current-page"]')
+          ?.textContent,
       ).toContain('1');
     } finally {
       template.destroy();

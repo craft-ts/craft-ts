@@ -1,4 +1,5 @@
-import { ɵcraftRandomUUID, type SendContextEvent, type SendContextSession } from '@craft-ts/core';
+import { type SendContextEvent, type SendContextSession } from '@craft-ts/core';
+import { ɵcraftRandomUUID } from '@craft-ts/core/internal';
 import { CRAFT_DEBUG_REPLAY_PERSISTENCE_EVENT } from './debug-session-replay-signals';
 import { captureDebugSessionEnvironment } from './debug-session-environment';
 
@@ -13,7 +14,13 @@ const RECIPE_RUN_MARKED_EVENT = 'craft-debug-session-recipe-run';
 /** Without input for this long, in every tab, the session ends. */
 export const DEFAULT_DEBUG_SESSION_IDLE_TIMEOUT_MS = 30 * 60_000;
 const ACTIVITY_WRITE_INTERVAL_MS = 5_000;
-const HUMAN_INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'pointermove'] as const;
+const HUMAN_INPUT_EVENTS = [
+  'pointerdown',
+  'keydown',
+  'wheel',
+  'touchstart',
+  'pointermove',
+] as const;
 /** Inputs that start a new session in a tab whose session ended while it sat unused. */
 const WAKING_INPUT_EVENTS = new Set(['pointerdown', 'keydown', 'touchstart']);
 
@@ -21,7 +28,11 @@ const WAKING_INPUT_EVENTS = new Set(['pointerdown', 'keydown', 'touchstart']);
  * The last input seen in any tab of the origin, for the session it went to.
  * `continuesFrom` is set once a session began after a pause in the previous one.
  */
-type SharedActivity = Readonly<{ id: string; at: number; continuesFrom?: string }>;
+type SharedActivity = Readonly<{
+  id: string;
+  at: number;
+  continuesFrom?: string;
+}>;
 
 export type DebugSessionPersistenceOptions = Readonly<{
   /** Defaults to {@link DEFAULT_DEBUG_SESSION_IDLE_TIMEOUT_MS}. */
@@ -36,7 +47,10 @@ export type DebugSessionPersistenceOptions = Readonly<{
   now?: () => number;
 }>;
 
-type E2ESessionMarker = Readonly<{ id: string; test: Readonly<Record<string, unknown>> }>;
+type E2ESessionMarker = Readonly<{
+  id: string;
+  test: Readonly<Record<string, unknown>>;
+}>;
 type E2ESessionReady = (id: string) => unknown;
 type CraftDebugSessionApi = Readonly<{
   id(): string;
@@ -53,7 +67,11 @@ export function connectDebugSessionPersistence(
   if (typeof window === 'undefined' || typeof WebSocket === 'undefined')
     return () => undefined;
 
-  const marker = (globalThis as typeof globalThis & { __CRAFT_E2E_SESSION__?: E2ESessionMarker }).__CRAFT_E2E_SESSION__;
+  const marker = (
+    globalThis as typeof globalThis & {
+      __CRAFT_E2E_SESSION__?: E2ESessionMarker;
+    }
+  ).__CRAFT_E2E_SESSION__;
   let resume = guidedResumeMetadata();
 
   const sessionScope =
@@ -66,7 +84,10 @@ export function connectDebugSessionPersistence(
   const participantStorageKey = `${PARTICIPANT_ID_KEY}:${location.origin}${resumeSuffix}`;
   const activityStorageKey = `${storageKey}:activity`;
   const now = options.now ?? (() => Date.now());
-  const idleTimeoutMs = Math.max(1, options.idleTimeoutMs ?? DEFAULT_DEBUG_SESSION_IDLE_TIMEOUT_MS);
+  const idleTimeoutMs = Math.max(
+    1,
+    options.idleTimeoutMs ?? DEFAULT_DEBUG_SESSION_IDLE_TIMEOUT_MS,
+  );
   // A test or a guided resume is one bounded run: it never splits.
   const rotates = !marker && !resume;
   let id: string | undefined;
@@ -85,8 +106,12 @@ export function connectDebugSessionPersistence(
   let socket: WebSocket | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let finishAckTimer: ReturnType<typeof setTimeout> | undefined;
-  let finishResult: ((value: 'acknowledged' | 'timeout' | 'offline') => void) | undefined;
-  let finishPromise: Promise<'acknowledged' | 'timeout' | 'offline'> | undefined;
+  let finishResult:
+    | ((value: 'acknowledged' | 'timeout' | 'offline') => void)
+    | undefined;
+  let finishPromise:
+    | Promise<'acknowledged' | 'timeout' | 'offline'>
+    | undefined;
   let lastSequence = 0;
   let closed = false;
   let persistencePaused = false;
@@ -107,7 +132,9 @@ export function connectDebugSessionPersistence(
 
   const readActivity = (): SharedActivity | undefined => {
     try {
-      const value: unknown = JSON.parse(localStorage.getItem(activityStorageKey) ?? 'null');
+      const value: unknown = JSON.parse(
+        localStorage.getItem(activityStorageKey) ?? 'null',
+      );
       return isRecord(value) &&
         typeof value['id'] === 'string' &&
         isUuid(value['id']) &&
@@ -116,7 +143,8 @@ export function connectDebugSessionPersistence(
         ? {
             id: value['id'],
             at: value['at'],
-            ...(typeof value['continuesFrom'] === 'string' && isUuid(value['continuesFrom'])
+            ...(typeof value['continuesFrom'] === 'string' &&
+            isUuid(value['continuesFrom'])
               ? { continuesFrom: value['continuesFrom'] }
               : {}),
           }
@@ -134,7 +162,11 @@ export function connectDebugSessionPersistence(
     try {
       localStorage.setItem(
         activityStorageKey,
-        JSON.stringify({ id, at, ...(continuesFrom ? { continuesFrom } : {}) } satisfies SharedActivity),
+        JSON.stringify({
+          id,
+          at,
+          ...(continuesFrom ? { continuesFrom } : {}),
+        } satisfies SharedActivity),
       );
     } catch {
       // Without storage each tab judges its own pause.
@@ -152,11 +184,18 @@ export function connectDebugSessionPersistence(
   const takeSharedId = (previous: string | undefined): string => {
     const activity = readActivity();
     const existing = localStorage.getItem(storageKey);
-    if (existing && isUuid(existing) && existing !== previous && (!rotates || isLive(existing, activity))) {
-      continuesFrom = activity?.id === existing ? activity.continuesFrom : undefined;
+    if (
+      existing &&
+      isUuid(existing) &&
+      existing !== previous &&
+      (!rotates || isLive(existing, activity))
+    ) {
+      continuesFrom =
+        activity?.id === existing ? activity.continuesFrom : undefined;
       return existing;
     }
-    const before = previous ?? (existing && isUuid(existing) ? existing : undefined);
+    const before =
+      previous ?? (existing && isUuid(existing) ? existing : undefined);
     const created = ɵcraftRandomUUID();
     continuesFrom = rotates ? before : undefined;
     localStorage.setItem(storageKey, created);
@@ -355,7 +394,10 @@ export function connectDebugSessionPersistence(
         : {}),
     };
     try {
-      sessionStorage.setItem(RESUME_SESSION_METADATA_KEY, JSON.stringify(resume));
+      sessionStorage.setItem(
+        RESUME_SESSION_METADATA_KEY,
+        JSON.stringify(resume),
+      );
     } catch {
       // The live session still receives the association over its socket.
     }
@@ -492,8 +534,13 @@ export function connectDebugSessionPersistence(
 
   const finish = (): Promise<'acknowledged' | 'timeout' | 'offline'> => {
     if (finishPromise) return finishPromise;
-    finishPromise = new Promise((resolve) => { finishResult = resolve; });
-    if (closed) { finishResult?.('offline'); return finishPromise; }
+    finishPromise = new Promise((resolve) => {
+      finishResult = resolve;
+    });
+    if (closed) {
+      finishResult?.('offline');
+      return finishPromise;
+    }
     closed = true;
     if (retryTimer !== undefined) clearTimeout(retryTimer);
     if (idleTimer !== undefined) clearInterval(idleTimer);
@@ -538,9 +585,17 @@ export function connectDebugSessionPersistence(
     const api: CraftDebugSessionApi = {
       id: () => id ?? marker.id,
       finish,
-      mark: (label) => session.capture('custom', 'emitted', { name: 'test-marker', payload: { label: label.slice(0, 512) } }),
+      mark: (label) =>
+        session.capture('custom', 'emitted', {
+          name: 'test-marker',
+          payload: { label: label.slice(0, 512) },
+        }),
     };
-    (globalThis as typeof globalThis & { __craftDebugSession?: CraftDebugSessionApi }).__craftDebugSession = api;
+    (
+      globalThis as typeof globalThis & {
+        __craftDebugSession?: CraftDebugSessionApi;
+      }
+    ).__craftDebugSession = api;
   }
 
   function persistFinishWithKeepalive(sessionId: string): void {
@@ -648,7 +703,12 @@ export function connectDebugSessionPersistence(
     }
     // The page loaded long before: a replay of this session starts it again,
     // and its loading requests are answered by what the server said last.
-    for (const { id: _id, sequence: _sequence, timestamp: _timestamp, ...event } of answers)
+    for (const {
+      id: _id,
+      sequence: _sequence,
+      timestamp: _timestamp,
+      ...event
+    } of answers)
       session.emit(event);
     lastParticipantState = participantState();
     session.capture('participant', 'emitted', {
@@ -678,7 +738,10 @@ export function connectDebugSessionPersistence(
   const checkIdle = (): void => {
     if (!rotates || dormant || closed || !id) return;
     const activity = readActivity();
-    const lastInput = Math.max(lastInputAt, activity?.id === id ? activity.at : Number.NEGATIVE_INFINITY);
+    const lastInput = Math.max(
+      lastInputAt,
+      activity?.id === id ? activity.at : Number.NEGATIVE_INFINITY,
+    );
     if (now() - lastInput >= idleTimeoutMs) fallAsleep();
   };
   const idleTimer: ReturnType<typeof setInterval> | undefined = rotates
@@ -708,7 +771,10 @@ export function connectDebugSessionPersistence(
   window.addEventListener('pagehide', finish, { once: true });
   window.addEventListener('storage', onStorage);
   for (const type of HUMAN_INPUT_EVENTS)
-    window.addEventListener(type, onHumanInput, { capture: true, passive: true });
+    window.addEventListener(type, onHumanInput, {
+      capture: true,
+      passive: true,
+    });
   document.addEventListener('visibilitychange', checkIdle);
   window.addEventListener(RECIPE_RUN_MARKED_EVENT, onRecipeRunMarked);
   window.addEventListener('focus', onFocus);
@@ -901,18 +967,37 @@ function guidedResumeMetadata(): Readonly<Record<string, unknown>> | undefined {
  * The last recorded answer to each distinct request the page sent, request
  * then answer, in the order they were sent.
  */
-function lastAnswers(events: readonly SendContextEvent[]): readonly SendContextEvent[] {
+function lastAnswers(
+  events: readonly SendContextEvent[],
+): readonly SendContextEvent[] {
   const finishes = new Map<string, SendContextEvent>();
   for (const event of events)
-    if (event.kind === 'http' && event.operationId && (event.phase === 'succeeded' || event.phase === 'failed'))
+    if (
+      event.kind === 'http' &&
+      event.operationId &&
+      (event.phase === 'succeeded' || event.phase === 'failed')
+    )
       finishes.set(event.operationId, event);
-  const latest = new Map<string, readonly [SendContextEvent, SendContextEvent]>();
+  const latest = new Map<
+    string,
+    readonly [SendContextEvent, SendContextEvent]
+  >();
   for (const event of events) {
-    if (event.kind !== 'http' || event.phase !== 'started' || !event.operationId || !isRecord(event.payload)) continue;
+    if (
+      event.kind !== 'http' ||
+      event.phase !== 'started' ||
+      !event.operationId ||
+      !isRecord(event.payload)
+    )
+      continue;
     if (event.payload['source'] !== 'browser-fetch') continue;
     const finish = finishes.get(event.operationId);
     if (!finish) continue;
-    const key = JSON.stringify([event.payload['method'], event.payload['url'], event.payload['body']]);
+    const key = JSON.stringify([
+      event.payload['method'],
+      event.payload['url'],
+      event.payload['body'],
+    ]);
     latest.delete(key);
     latest.set(key, [event, finish]);
   }
@@ -947,7 +1032,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function reportE2eSessionId(id: string): void {
-  const report = (globalThis as typeof globalThis & { __craftE2eSessionReady?: E2ESessionReady }).__craftE2eSessionReady;
+  const report = (
+    globalThis as typeof globalThis & {
+      __craftE2eSessionReady?: E2ESessionReady;
+    }
+  ).__craftE2eSessionReady;
   if (typeof report !== 'function') return;
   try {
     void Promise.resolve(report(id)).catch(() => undefined);

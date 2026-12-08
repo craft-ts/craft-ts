@@ -12,6 +12,15 @@ export default defineConfig({
   plugins: [vue(), svelte(), solid({ include: /solid\/.*\.tsx$/ })],
   resolve: {
     alias: {
+      '@craft-ts/core/testing': resolve(workspace, 'libs/core/src/testing.ts'),
+      '@craft-ts/core/devtools': resolve(
+        workspace,
+        'libs/core/src/devtools.ts',
+      ),
+      '@craft-ts/core/internal': resolve(
+        workspace,
+        'libs/core/src/internal.ts',
+      ),
       '@craft-ts/core': resolve(workspace, 'libs/core/src/index.ts'),
       '@craft-ts/component': resolve(workspace, 'libs/component/src/index.ts'),
       '@craft-ts/style': resolve(workspace, 'libs/style/src/index.ts'),

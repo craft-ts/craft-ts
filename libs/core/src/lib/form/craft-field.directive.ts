@@ -1,10 +1,10 @@
 import { runCraftCleanups } from '../lifecycle';
 import {
   effect,
-  Injector,
-  isDevMode,
+  CraftInjector,
+  isCraftDevMode,
   Renderer2,
-  runInInjectionContext,
+  runInCraftContext,
   type Signal,
   untracked,
 } from '../host/craft-compat';
@@ -38,16 +38,21 @@ import {
 } from './field-exception';
 
 /**
- * Token used by custom controls to declare themselves as Craft form value controls.
- * A custom component should provide itself via this token to opt into [craftField] binding.
+ * Service a custom control provides to declare itself as a Craft form value
+ * control and opt into `craftField` binding.
  *
  * @example
- * @Component({
- *   providers: [{ provide: CRAFT_FIELD_VALUE_CONTROL, useExisting: forwardRef(() => MyControl) }]
- * })
- * export class MyControl implements CraftValueControl<string> {
- *   readonly value = model<string>('');
- * }
+ * ```ts
+ * export const MyControl = craftComponent(
+ *   'MyControl',
+ *   {
+ *     providers: [
+ *       provideCraftFieldValueControl(() => ({ value: craftSignal('') })),
+ *     ],
+ *   },
+ *   () => input({ type: 'text' }),
+ * );
+ * ```
  */
 const craftFieldValueControlService = craftService(
   {
@@ -74,10 +79,10 @@ export const provideCraftFieldValueControl = (
 ): CraftServiceProvider =>
   craftFieldValueControlService.provideCraftFieldValueControl(factory);
 const injectCraftFieldValueControlIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftValueControl<unknown> | null => {
   try {
-    return runInInjectionContext(injector, () =>
+    return runInCraftContext(injector, () =>
       craftFieldValueControlService.CRAFT_FIELD_VALUE_CONTROL_META_DATA.inject(),
     );
   } catch {
@@ -111,10 +116,10 @@ export const provideCraftFieldCheckboxControl = (
 ): CraftServiceProvider =>
   craftFieldCheckboxControlService.provideCraftFieldCheckboxControl(factory);
 const injectCraftFieldCheckboxControlIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftCheckboxControl | null => {
   try {
-    return runInInjectionContext(injector, () =>
+    return runInCraftContext(injector, () =>
       craftFieldCheckboxControlService.CRAFT_FIELD_CHECKBOX_CONTROL_META_DATA.inject(),
     );
   } catch {
@@ -150,7 +155,7 @@ export class CraftFieldBinding<T> {
   private readonly createEffect: CraftNodeEffectFactory;
   private readonly element: HTMLElement;
   private readonly renderer: CraftDomAdapter;
-  private readonly injector: Injector;
+  private readonly injector: CraftInjector;
   private readonly field: CraftField<T>;
   private readonly customValueControl: CraftValueControl<unknown> | null;
   private readonly customCheckboxControl: CraftCheckboxControl | null;
@@ -158,7 +163,7 @@ export class CraftFieldBinding<T> {
   constructor(
     element: HTMLElement,
     renderer: CraftDomAdapter,
-    injector: Injector,
+    injector: CraftInjector,
     field: CraftField<T>,
     customValueControl: CraftValueControl<unknown> | null = null,
     customCheckboxControl: CraftCheckboxControl | null = null,
@@ -206,7 +211,7 @@ export class CraftFieldBinding<T> {
         break;
       case 'unsupported':
       default:
-        if (isDevMode()) {
+        if (isCraftDevMode()) {
           console.warn(
             `[craftField] Unsupported host element <${(el as HTMLElement).tagName?.toLowerCase()}>. ` +
               'Provide CRAFT_FIELD_VALUE_CONTROL or CRAFT_FIELD_CHECKBOX_CONTROL on the host component to enable binding.',
@@ -323,7 +328,7 @@ export class CraftFieldBinding<T> {
       }
 
       // Hidden warning
-      if (field.hidden() && isDevMode()) {
+      if (field.hidden() && isCraftDevMode()) {
         console.warn(
           `[craftField] Field is marked hidden but is still rendered. Use @if (!field.hidden()) to remove it from the DOM.`,
         );
@@ -686,7 +691,7 @@ export function bindCraftField<T>(
   element: HTMLElement,
   field: CraftField<T>,
   renderer: CraftDomAdapter,
-  injector: Injector,
+  injector: CraftInjector,
   customValueControl: CraftValueControl<unknown> | null = null,
   customCheckboxControl: CraftCheckboxControl | null = null,
   createEffect?: CraftNodeEffectFactory,
@@ -708,7 +713,11 @@ export type BoundCraftFieldDirective<Field> = CraftNodeDirective<
   Readonly<Record<never, never>>
 > &
   CraftFieldValidationCasesCarrier<
-    FieldValidationCasesOf<Field extends (...args: any[]) => Generator<any, infer Resolved, any> ? Resolved : Field>
+    FieldValidationCasesOf<
+      Field extends (...args: any[]) => Generator<any, infer Resolved, any>
+        ? Resolved
+        : Field
+    >
   > &
   CraftFieldExceptionSourceCarrier;
 
@@ -780,7 +789,7 @@ export function CraftFieldDirective<
         ? executeYieldable(
             field as unknown as () => unknown,
             [],
-            context.injector as Injector,
+            context.injector as CraftInjector,
           )
         : field;
       if (!isCraftField(resolvedField)) {

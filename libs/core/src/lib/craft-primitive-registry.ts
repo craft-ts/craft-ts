@@ -2,8 +2,8 @@ import {
   DestroyRef,
   effect,
   inject,
-  runInInjectionContext,
-  type Injector,
+  runInCraftContext,
+  type CraftInjector,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
 import { ɵHOST_TAG_LIST } from './craft-service';
@@ -360,7 +360,7 @@ type RegisterOptions = Readonly<{
   error?(): unknown;
   transfer?: boolean;
   /** Resolved from the ambient injection context when omitted. */
-  injector?: Injector;
+  injector?: CraftInjector;
 }>;
 
 /** What a primitive gets back from registering itself. */
@@ -380,7 +380,7 @@ export function ɵregisterCraftPrimitive(
   const registry = (() => {
     try {
       return options.injector
-        ? runInInjectionContext(options.injector, () =>
+        ? runInCraftContext(options.injector, () =>
             ɵinjectCraftPrimitiveRegistry(),
           )
         : ɵinjectCraftPrimitiveRegistry();

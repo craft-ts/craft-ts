@@ -1,6 +1,4 @@
-import {
-  computed,
-} from './host/craft-compat';
+import { computed } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { SignalSource, signalSource } from './signal-source';
 
@@ -13,7 +11,7 @@ describe('source', () => {
     vi.resetAllMocks();
   });
   it('should generate a source that enable to emit a value, and the listener to receive it', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = signalSource<string>('mySource');
 
       expectTypeOf(mySource).toEqualTypeOf<SignalSource<string>>();
@@ -35,7 +33,7 @@ describe('source', () => {
   });
 
   it('A listener at n+1 should not get the value when listened and get data for the first time', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = signalSource<string>('mySource');
 
       mySource.set('Hello World');
@@ -49,7 +47,7 @@ describe('source', () => {
   });
 
   it('A listener at n+1 should get the last value when using "preserveLastValue" config and listened and get data for the first time ', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = signalSource<string>('mySource');
 
       mySource.set('Hello World');

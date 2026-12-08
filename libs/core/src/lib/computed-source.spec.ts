@@ -1,6 +1,4 @@
-import {
-  computed,
-} from './host/craft-compat';
+import { computed } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { ReadonlySource } from './util/source.type';
 import { signalSource } from './signal-source';
@@ -15,7 +13,7 @@ describe('computedSource', () => {
     vi.resetAllMocks();
   });
   it('should generate a computedSource', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = signalSource<{ text: string }>('mySource');
       const myComputedSource = computedSource(
         mySource,

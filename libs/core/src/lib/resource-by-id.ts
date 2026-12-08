@@ -6,8 +6,8 @@ import {
   ResourceOptions,
   effect,
   untracked,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   WritableSignal,
   computed,
   Signal,
@@ -175,7 +175,7 @@ export function resourceById<
     FromObjectResourceParams
   >,
 ): ResourceByIdRef<GroupIdentifier, State, ResourceParams> {
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
   const { identifier, params, loader, stream, equalParams, ssrSourceName } =
     config;
   const fromResourceById =
@@ -558,10 +558,10 @@ interface DynamicResourceConfig<T, R, GroupIdentifier extends string> {
  * Maybe their is a better way to instantiate a resource dynamically.
  */
 function createDynamicResource<T, R, GroupIdentifier extends string>(
-  parentInjector: Injector,
+  parentInjector: CraftInjector,
   resourceConfig: DynamicResourceConfig<T, R, GroupIdentifier>,
 ) {
-  const injector = Injector.create({
+  const injector = CraftInjector.create({
     providers: [
       dynamicResourceInstanceService.provideDynamicResourceInstance(() =>
         preservedResource(resourceConfig.resourceOptions),
@@ -570,7 +570,7 @@ function createDynamicResource<T, R, GroupIdentifier extends string>(
     parent: parentInjector,
   });
 
-  const CraftResourceRef = runInInjectionContext(injector, () =>
+  const CraftResourceRef = runInCraftContext(injector, () =>
     dynamicResourceInstanceService.DYNAMIC_RESOURCE_INSTANCE_META_DATA.inject(),
   );
   return CraftResourceRef as CraftResourceRef<T, R>;

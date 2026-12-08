@@ -1,5 +1,5 @@
 import { isCraftSignal, type CraftSignal as Signal } from './host/craft-signal';
-import { inject, type InjectionToken, type Provider } from './host/craft-compat';
+import { inject, type CraftToken, type Provider } from './host/craft-compat';
 import type { SourceBranded } from './util/util';
 import {
   ɵinsertionMarker,
@@ -193,7 +193,9 @@ export type ReactiveDependencyMapFromYielded<Yielded> = Yielded extends {
  * what the primitives read.
  */
 type MarkerInsertion<Marker extends object> = Marker &
-  ((context: unknown) => Generator<CraftInsertionMarkerRequest<Marker>, void, unknown>);
+  ((
+    context: unknown,
+  ) => Generator<CraftInsertionMarkerRequest<Marker>, void, unknown>);
 
 export type DeepYieldableInsertion = MarkerInsertion<{
   readonly [DEEP_YIELDABLE_INSERTION]: true;
@@ -395,34 +397,34 @@ export type YieldableReactiveProperties<Shape> = Shape extends SourceBranded
               }
                 ? Shape[Key]
                 : Shape[Key] extends SourceBranded
-                ? Shape[Key] extends Signal<any>
-                  ? YieldableReactiveSignal<
-                      Shape[Key],
-                      Key extends string ? Key : string
-                    >
-                  : Shape[Key]
-                : Shape[Key] extends Signal<any>
-                  ? Shape[Key] extends YieldableReactiveValue<any, any>
-                    ? Shape[Key]
-                    : YieldableReactiveSignal<
+                  ? Shape[Key] extends Signal<any>
+                    ? YieldableReactiveSignal<
                         Shape[Key],
                         Key extends string ? Key : string
                       >
-                  : Shape[Key] extends YieldableReactiveValue<any, any>
-                    ? Shape[Key]
-                    : Shape[Key] extends (...args: any[]) => any
-                      ? Key extends 'select' | 'selectOrCreate'
-                        ? (
-                            ...args: Parameters<Shape[Key]>
-                          ) => YieldableReactiveProperties<
-                            ReturnType<Shape[Key]>
-                          >
-                        : Key extends 'reload' | 'refresh'
-                          ? YieldableReactiveAction<Shape[Key]>
-                          : Shape[Key]
-                      : Shape[Key] extends object
-                        ? YieldableReactiveProperties<Shape[Key]>
-                        : Shape[Key];
+                    : Shape[Key]
+                  : Shape[Key] extends Signal<any>
+                    ? Shape[Key] extends YieldableReactiveValue<any, any>
+                      ? Shape[Key]
+                      : YieldableReactiveSignal<
+                          Shape[Key],
+                          Key extends string ? Key : string
+                        >
+                    : Shape[Key] extends YieldableReactiveValue<any, any>
+                      ? Shape[Key]
+                      : Shape[Key] extends (...args: any[]) => any
+                        ? Key extends 'select' | 'selectOrCreate'
+                          ? (
+                              ...args: Parameters<Shape[Key]>
+                            ) => YieldableReactiveProperties<
+                              ReturnType<Shape[Key]>
+                            >
+                          : Key extends 'reload' | 'refresh'
+                            ? YieldableReactiveAction<Shape[Key]>
+                            : Shape[Key]
+                        : Shape[Key] extends object
+                          ? YieldableReactiveProperties<Shape[Key]>
+                          : Shape[Key];
             }
           : Shape;
 
@@ -473,9 +475,7 @@ export function ɵinjectReactiveReadObservers(): readonly ReactiveReadObserver[]
   try {
     return (
       inject(
-        REACTIVE_READ_OBSERVERS as InjectionToken<
-          readonly ReactiveReadObserver[]
-        >,
+        REACTIVE_READ_OBSERVERS as CraftToken<readonly ReactiveReadObserver[]>,
         { optional: true },
       ) ?? []
     );
@@ -844,7 +844,10 @@ function createFacade(
             ) {
               return Reflect.get(reader, property);
             }
-            if (!Reflect.has(value, property) && Reflect.has(reader, property)) {
+            if (
+              !Reflect.has(value, property) &&
+              Reflect.has(reader, property)
+            ) {
               return createFacade(
                 Reflect.get(reader, property),
                 identity,
@@ -883,7 +886,10 @@ function createFacade(
               property,
             );
             if (targetDescriptor) return targetDescriptor;
-            const descriptor = Reflect.getOwnPropertyDescriptor(value, property);
+            const descriptor = Reflect.getOwnPropertyDescriptor(
+              value,
+              property,
+            );
             return descriptor
               ? { ...descriptor, configurable: true }
               : undefined;
@@ -892,7 +898,7 @@ function createFacade(
             property === YIELDABLE_VALUE ||
             property === RAW_REACTIVE_VALUE ||
             Reflect.has(value, property),
-      });
+        });
   } else {
     facade = new Proxy(value as object, {
       get(target, property, receiver) {

@@ -7,6 +7,9 @@ export default defineConfig({
   root,
   resolve: {
     alias: {
+      '@craft-ts/core/testing': resolve(root, 'libs/core/src/testing.ts'),
+      '@craft-ts/core/devtools': resolve(root, 'libs/core/src/devtools.ts'),
+      '@craft-ts/core/internal': resolve(root, 'libs/core/src/internal.ts'),
       '@craft-ts/core/server': resolve(root, 'libs/core/src/server.ts'),
       '@craft-ts/core': resolve(root, 'libs/core/src/index.ts'),
       '@craft-ts/component': resolve(root, 'libs/component/src/index.ts'),

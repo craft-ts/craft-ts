@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EffectSyncMembersComponent from './effect-sync-members';
@@ -83,7 +83,9 @@ describe('demo: synchronous and asynchronous members of one Effect service', () 
     const { element, injector, mounted } = mount();
 
     expect(element.textContent).toContain('Asking the carrier…');
-    expect(element.querySelector('[role="status"] [aria-hidden="true"]')).not.toBeNull();
+    expect(
+      element.querySelector('[role="status"] [aria-hidden="true"]'),
+    ).not.toBeNull();
 
     await vi.waitFor(() => {
       expect(element.textContent).toContain('Craft Express');

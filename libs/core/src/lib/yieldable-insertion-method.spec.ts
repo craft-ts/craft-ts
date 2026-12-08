@@ -12,7 +12,7 @@ import { state } from './state';
 
 describe('yieldable insertion methods', () => {
   it('returns a yieldable invocation for state methods and source adapters', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state('counter', 0, function* ({ set }) {
           yield* craftMethod('increment', () => set(1));
@@ -34,7 +34,7 @@ describe('yieldable insertion methods', () => {
   });
 
   it('allows a later pipe member to delegate to an earlier method', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state('counter', 0, function* (context) {
           yield* craftPipe(
@@ -60,7 +60,7 @@ describe('yieldable insertion methods', () => {
   });
 
   it('wraps methods added to query, mutation and asyncProcess', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const queryRef = craftUse(
         query(
           'queryRef',

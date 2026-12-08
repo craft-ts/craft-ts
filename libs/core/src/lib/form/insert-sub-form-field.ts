@@ -1,4 +1,4 @@
-import { inject, Injector } from '../host/craft-compat';
+import { inject, CraftInjector } from '../host/craft-compat';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
 import { CraftFieldTree, ɵgetOrCreateDerivedChild } from './craft-field';
 import type { FieldLens } from './field-lens';
@@ -125,7 +125,7 @@ export function insertSubFormField(
     context: InsertionFormFactoryContext<any, any, any>,
   ) {
     const injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `subForm:${name}`,
     );
     const methodName = `select${name.charAt(0).toUpperCase()}${name.slice(1)}`;

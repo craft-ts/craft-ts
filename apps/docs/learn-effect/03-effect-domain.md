@@ -228,12 +228,12 @@ The bridge teaches Craft how to execute a yielded Effect. Install it during app
 bootstrap, not in every loader:
 
 ```typescript
-import { provideAppInitializer } from '@craft-ts/core';
+import { provideAppStart } from '@craft-ts/core';
 import { installCraftEffectBridge } from '@craft-ts/effect';
 
 export const appConfig = craftAppConfig({
   providers: [
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       installCraftEffectBridge();
     }),
   ],

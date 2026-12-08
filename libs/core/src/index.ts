@@ -1,22 +1,141 @@
 export * from './lib/after-recomputation';
-export {
-  runCraftCleanups as ɵrunCraftCleanups,
-  destroyCraftOwner as ɵdestroyCraftOwner,
-  createCraftCleanup as ɵcreateCraftCleanup,
-} from './lib/lifecycle';
 export * from './lib/app-checked-di';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';
-export * from './lib/browser-boundaries';
+export {
+  type CookieSameSite,
+  type CookieSetOptions,
+  type CookieRemoveOptions,
+  type ConsoleServiceApi,
+  type StorageServiceApi,
+  StorageService,
+  StorageServiceRequirement,
+  provideStorageService,
+  type CookiesServiceApi,
+  type BrowserLocationServiceApi,
+  type BrowserHistoryServiceApi,
+  type BrowserNavigatorServiceApi,
+  type BrowserPerformanceServiceApi,
+  type BrowserCryptoServiceApi,
+  type BrowserDocumentServiceApi,
+  type BrowserWindowServiceApi,
+  ConsoleService,
+  CONSOLE_SERVICE_META_DATA,
+  LocalStorageService,
+  LOCAL_STORAGE_SERVICE_META_DATA,
+  SessionStorageService,
+  SESSION_STORAGE_SERVICE_META_DATA,
+  CookiesService,
+  COOKIES_SERVICE_META_DATA,
+  BrowserLocationService,
+  BROWSER_LOCATION_SERVICE_META_DATA,
+  BrowserHistoryService,
+  BROWSER_HISTORY_SERVICE_META_DATA,
+  BrowserNavigatorService,
+  BROWSER_NAVIGATOR_SERVICE_META_DATA,
+  BrowserPerformanceService,
+  BROWSER_PERFORMANCE_SERVICE_META_DATA,
+  BrowserCryptoService,
+  BROWSER_CRYPTO_SERVICE_META_DATA,
+  BrowserDocumentService,
+  BROWSER_DOCUMENT_SERVICE_META_DATA,
+  BrowserWindowService,
+  BROWSER_WINDOW_SERVICE_META_DATA,
+  Console,
+  LocalStorage,
+  SessionStorage,
+  Cookies,
+  BrowserLocation,
+  BrowserHistory,
+  BrowserNavigator,
+  BrowserPerformance,
+  BrowserCrypto,
+  BrowserDocument,
+  BrowserWindow,
+} from './lib/browser-boundaries';
 export * from './lib/computed-source';
 export * from './lib/craft-http-client';
 export * from './lib/craft-codec';
-export * from './lib/craft-security';
+export {
+  createCraftSecurityPolicy,
+  validateCraftSecurityPolicy,
+  provideCraftSecurityPolicy,
+  assertCraftCspNonce,
+  provideCraftCspNonce,
+  allowUnsafe,
+  isCraftSecurityExceptionExpired,
+  type CraftTransferPolicy,
+  CraftSecurityPolicy,
+  type CraftSecurityPolicyInput,
+  DEFAULT_CRAFT_SECURITY_POLICY,
+  provideCraftSecurityPolicyService,
+  CraftCspNonce,
+  provideCraftCspNonceService,
+  type CraftSecurityException,
+  CraftSecurityError,
+} from './lib/craft-security';
 export * from './lib/craft-exception';
-export * from './lib/craft-gen';
-export * from './lib/craft-program-operators';
-export * from './lib/temporal-runtime';
-export * from './lib/craft-random-runtime';
+export {
+  isCraftGenShortCircuit,
+  craftGen,
+  type CraftGenExceptionMarker,
+  type ExtractCraftGenExceptions,
+  type CraftProgramPipe,
+  type CraftPipeableProgram,
+  type CraftGenInvocation,
+  type CraftGenInvoker,
+  CraftGenShortCircuit,
+} from './lib/craft-gen';
+export {
+  retry,
+  type CraftProgramOperator,
+  type StripGenExceptionMarkers,
+  type MarkerFor,
+  type HandlerYielded,
+  type HandlerOutput,
+  type HandlerExceptions,
+  type CatchTagExhaustiveCodesCheck,
+  type CatchTagExhaustiveHandlersCheck,
+  catchTag,
+  type CraftRetryPolicy,
+} from './lib/craft-program-operators';
+export {
+  createTemporalSleepRequest,
+  isTemporalAwaitRequest,
+  craftSleep,
+  fixedTemporalSchedule,
+  exponentialTemporalSchedule,
+  sequenceTemporalSchedule,
+  provideCraftTemporalRuntime,
+  CraftTemporalRuntime,
+  activateCraftTemporalRuntime,
+  withCraftTimeout,
+  TEMPORAL_AWAIT_REQUEST_MARKER,
+  type TemporalTaskKind,
+  type TemporalTaskStatus,
+  type TemporalTaskSnapshot,
+  type TemporalScheduleOptions,
+  type TemporalTaskHandle,
+  type RuntimeTemporalAwaitRequest,
+  type CraftTemporalScheduleContext,
+  type CraftTemporalScheduleDecision,
+  type CraftTemporalSchedule,
+  CRAFT_TEMPORAL_RUNTIME,
+  CraftTimeoutError,
+  RealCraftTemporalRuntime,
+  SuspendableCraftTemporalRuntime,
+  VirtualCraftTemporalRuntime,
+  TemporalCancelledError,
+} from './lib/temporal-runtime';
+export {
+  provideCraftRandomRuntime,
+  createCraftRandomSeed,
+  CraftRandomRuntime,
+  activateCraftRandomRuntime,
+  CRAFT_RANDOM_RUNTIME,
+  RealCraftRandomRuntime,
+  SeededCraftRandomRuntime,
+} from './lib/craft-random-runtime';
 export * from './lib/craft-match';
 export * from './lib/insert-storage-persister';
 export * from './lib/craft-unique';
@@ -26,16 +145,28 @@ export * from './lib/insert-select-resource';
 export * from './lib/linked-source';
 export * from './lib/mutation';
 export * from './lib/query-params';
-export * from './lib/path-params';
+export {
+  pathParams,
+  type PathParamsNavigationOptions,
+  type PathParamsCodec,
+  type PathParamsConfig,
+  type PathParamsDefinition,
+  type AnyPathParamsDefinition,
+  type PathParamDecodeError,
+  type PathParamEncodeError,
+  type PathParamsInsertion,
+  type PathParamsInsertionContext,
+  type PathParamsRef,
+  type PathParamsRefOf,
+  type PathParamsDecodeExceptions,
+} from './lib/path-params';
 export * from './lib/query';
 export * from './lib/render/channels';
 // Insertion authoring surface: the contexts an insertion receives, and the
 // factory signatures a reusable insertion can be typed with.
 export type {
-  // state
   InsertionStateFactoryContext,
   InsertionsStateFactory,
-  // query / mutation / asyncProcess
   InsertionResourceFactoryContext,
   InsertionsResourcesFactory,
   InsertionParams,
@@ -44,10 +175,8 @@ export type {
   InsertionsByIdFactory,
   IdentifierQueryInsertionContext,
   IdentifierQueryInsertionFactory,
-  // queryParams
   InsertionQueryParamsFactoryContext,
   InsertionsQueryParamsFactory,
-  // shared constraint used by the resource-based generics above
   ResourceExceptionConstraints,
   YieldableInsertionWrite,
 } from './lib/query.core';
@@ -55,7 +184,30 @@ export * from './lib/source-from-event';
 export * from './lib/signal-source';
 export * from './lib/stacked-source';
 export * from './lib/state';
-export * from './lib/schema-validation';
+export {
+  provideCraftSchemaValidationPolicy,
+  createSchemaValidationException,
+  parseSchema,
+  useSchemaValidationPolicy,
+  decideSchemaValidation,
+  createSchemaExceptionSignal,
+  createSchemaValidationRuntime,
+  type CraftSchema,
+  type SchemaInput,
+  type SchemaOutput,
+  type SchemaValidationStage,
+  type SchemaValidationOperation,
+  type SchemaValidationContext,
+  type SchemaValidationDecision,
+  type SchemaValidationPolicy,
+  CraftSchemaValidationPolicy,
+  type SchemaValidationExceptionPayload,
+  type SchemaValidationException,
+  type SchemaParseExceptions,
+  type SchemaParseResult,
+  type SchemaExceptionSignal,
+  type SchemaValidationRuntime,
+} from './lib/schema-validation';
 export * from './lib/craft-handshake';
 export * from './lib/server-function-contract';
 export * from './lib/client-di-requirement';
@@ -73,9 +225,29 @@ export {
 export * from './lib/client-function-middleware';
 export * from './lib/server-function-client';
 export type { StandardSchemaV1 } from './lib/standard-schema';
-export * from './lib/state-method-runtime-context';
-export * from './lib/primitive-method-runtime-context';
-export * from './lib/primitive-resource-runtime-context';
+export {
+  injectStateMethodRuntimeContext,
+  type StateMethodRuntimeContext,
+} from './lib/state-method-runtime-context';
+export {
+  injectPrimitiveMethodRuntimeContext,
+  injectQueryMethodRuntimeContext,
+  injectAsyncProcessMethodRuntimeContext,
+  injectMutationMethodRuntimeContext,
+  injectQueryParamsMethodRuntimeContext,
+  type PrimitiveMethodRuntimeKind,
+  type PrimitiveMethodRuntimeContext,
+  type QueryMethodRuntimeContext,
+  type AsyncProcessMethodRuntimeContext,
+  type MutationMethodRuntimeContext,
+  type QueryParamsMethodRuntimeContext,
+} from './lib/primitive-method-runtime-context';
+export {
+  providePrimitiveResourceRuntimeObserver,
+  type PrimitiveResourceRuntimeKind,
+  type PrimitiveResourceRuntimeContext,
+  type PrimitiveResourceRuntimeObserver,
+} from './lib/primitive-resource-runtime-context';
 export * from './lib/to-source';
 export * from './lib/util/craft-resource-status';
 export * from './lib/util/extract-signal-props-and-methods';
@@ -87,115 +259,147 @@ export * from './lib/insert-reload-on-focus';
 export * from './lib/insert-react-on-query';
 export * from './lib/insert-state-react-on-mutation';
 export * from './lib/craft-pipe';
-export {
-  type InsertionGenerator,
-  ɵcollectInsertionExposures,
-  ɵcreateInsertionInjector,
-  ɵexecuteInsertion,
-} from './lib/insertion-runtime';
+export type { InsertionGenerator } from './lib/insertion-runtime';
 export * from './lib/insert-typed-pipes';
 export * from './lib/insert-pagination-placeholder-data';
 export * from './lib/resource-by-id';
 export * from './lib/storage-persister.service';
-export {
-  ɵinjectPersistedStorageSnapshotRegistry,
-  type PersistedStorageSnapshotEntry,
-} from './lib/persisted-storage-snapshot';
+export type { PersistedStorageSnapshotEntry } from './lib/persisted-storage-snapshot';
 export * from './lib/global-persister-handler.service';
 export * from './lib/util/entities-util';
 export * from './lib/craft-method';
-export * from './lib/craft-method-replay-registry';
+export type {
+  CraftReplayMethod,
+  CraftMethodReplayRegistry,
+} from './lib/craft-method-replay-registry';
 export * from './lib/craft-computed';
 export * from './lib/craft-literal';
-export * from './lib/craft-primitive-registry';
-export * from './lib/craft-runtime-mode';
-export * from './lib/loop-guard';
-export * from './lib/craft-replay';
+export {
+  type CraftPrimitiveKind,
+  type CraftPrimitiveEntry,
+  type CraftPrimitiveSnapshot,
+  type CraftPrimitiveRestoreMetadata,
+  CraftPrimitiveRegistry,
+  type CraftPrimitiveRegistration,
+} from './lib/craft-primitive-registry';
+export {
+  provideCraftRuntimeMode,
+  provideCraftDevelopment,
+  provideCraftProduction,
+  craftRuntimeMode,
+  isCraftDevelopment,
+  CraftRuntimeMode,
+} from './lib/craft-runtime-mode';
+export {
+  createLoopGuard,
+  craftLoopGuardGlobal,
+  provideLoopGuard,
+  type LoopGuardKind,
+  type LoopGuardThresholds,
+  DEFAULT_LOOP_GUARD_THRESHOLDS,
+  type LoopGuardExemption,
+  type LoopGuardOptions,
+  type LoopSuspicion,
+  type LoopActivity,
+  CraftLoopGuardError,
+  type LoopGuardPrimitiveInfo,
+  type LoopGuard,
+  type CraftLoopGuardGlobal,
+  craftLoopGuardReports,
+  craftLoopGuardActivity,
+} from './lib/loop-guard';
+export { isCraftReplaying } from './lib/craft-replay';
 export * from './lib/craft-replay-trigger';
 export * from './lib/craft-long-press';
 export * from './lib/craft-pointer-gestures';
 export * from './lib/craft-replay-transports';
 export * from './lib/craft-state-machine';
 export * from './lib/craft-machine-history';
+export type { MachineScope } from './lib/craft-state-machine-runtime';
+export { craftEffect } from './lib/craft-effect';
 export {
-  ɵactiveMachineScope,
-  type MachineScope,
-} from './lib/craft-state-machine-runtime';
-export * from './lib/craft-effect';
-export * from './lib/craft-service';
+  toValue,
+  onAppStart,
+  abstract,
+  craftService,
+  getServiceMetaData,
+  runServiceAppStart,
+  getRegisteredAppStartServices,
+  getRegisteredServices,
+  createExposedServiceValue,
+  SERVICE_APP_START_REQUEST_MARKER,
+  SERVICE_DEPENDENCY_ACCESS_MARKER,
+  SERVICE_YIELD_REQUEST_MARKER,
+  type SERVICE_HELPER_DEPENDENCIES,
+  type SERVICE_YIELD_METADATA,
+  type SERVICE_META_DATA_TYPE,
+  SERVICE_EXPOSURE_TOKEN_MARKER,
+  SERVICE_RUNTIME_META,
+  type ServiceDependencies,
+  type GetServiceDependencies,
+  type GetServiceOutput,
+  type GetServiceYields,
+  type CraftServiceProvider,
+  type BrandedServiceProvider,
+  type NamedBrandedServiceProvider,
+  type ServiceMetaData,
+  type ServiceTrackingMetadata,
+  type ExtractServiceHelperDependencies,
+  type ExtractServiceHelperDependencyMap,
+  type ServiceHelperDependencyMapOf,
+  type ServiceDependencyMapFromYielded,
+  type ServiceDependencyMapFromValues,
+  type MergeServiceDependencyMaps,
+  type ServiceDependencyMapFromYieldedAndValues,
+  type CompleteServiceDependencyMapFromYielded,
+  type ServiceYieldRequest,
+  type ServiceRequirement,
+  type CraftServiceApi,
+  type AbstractServiceApi,
+  type ServiceReference,
+  type GetServiceReferenceMeta,
+  type GetServiceInputs,
+  type GetServiceReferenceOutput,
+  type GetServiceProvidedInput,
+  type GetServiceTrackingMetadata,
+  type GetMergedServiceDependencyNodeMap,
+  type ServiceBindings,
+  type ResolvedServiceOutput,
+  type ServiceRuntimeOverride,
+  SERVICE_RUNTIME_OVERRIDES,
+  type CraftServiceInput,
+  type MaybeSignal,
+  type CraftTrackTags,
+  type TrackTag,
+} from './lib/craft-service';
 export * from './lib/craft-service-override';
-export * from './lib/dev-tools';
-export * from './lib/dev-tools-bridge-methods';
-export * from './lib/dev-tools-page-actor';
 export {
   CraftCircularDependencyError,
   createCraftInjector,
   getCurrentCraftInjector,
-  type CraftInjector,
   type CraftProvider,
 } from './lib/host/craft-injector';
 // The DI and reactivity surface an application authors against. These are
 // generic concepts — an app needs a token, an injector, a teardown hook and a
 // way to run something at startup, whatever renders it.
 export {
+  CraftInjector,
   DestroyRef,
-  provideAppInitializer,
+  isCraftDevMode,
+  provideAppStart,
+  runInCraftContext,
   signal as craftSignal,
   untracked as craftUntracked,
-  type EnvironmentProviders,
+  type CraftProviders,
   type Provider,
   type Signal,
   type EffectRef,
 } from './lib/host/craft-compat';
-// Shared test harness for service and component specs.
-export {
-  CraftTestBed,
-  ɵsetCraftTestMounter,
-  type CraftComponentFixture,
-} from './lib/host/craft-test-bed';
-export {
-  APP_INITIALIZER,
-  getCraftRootDefaultProviders as ɵgetCraftRootDefaultProviders,
-  isDevMode as ɵisCraftDevMode,
-  Injector as ɵInjector,
-  ɵsetCraftDevMode,
-  inject as ɵinject,
-  createEnvironmentInjector as ɵcreateEnvironmentInjector,
-  ɵcreatePreparedEnvironmentInjector,
-  ɵprepareEnvironmentProviders,
-  ɵinjectorInstance,
-  ElementRef as ɵElementRef,
-  EnvironmentInjector as ɵEnvironmentInjector,
-  runInInjectionContext as ɵrunInInjectionContext,
-  computed as ɵcomputed,
-  effect as ɵeffect,
-  ɵEffectScheduler,
-  ɵINJECTOR_SCOPE,
-} from './lib/host/craft-compat';
-export type {
-  EffectRef as ɵEffectRef,
-  Provider as ɵProvider,
-} from './lib/host/craft-compat';
-export {
-  CRAFT_SIGNAL as ɵCRAFT_SIGNAL,
-  ɵbrandAsCraftSignal,
-  craftBatch as ɵcraftBatch,
-  craftComputed as ɵcraftComputed,
-  craftWatch as ɵcraftWatch,
-  ɵcraftPrivateCell,
-} from './lib/host/craft-signal';
-export type {
-  CraftSignal as ɵCraftSignal,
-  ɵCraftPrivateCell,
-} from './lib/host/craft-signal';
 export {
   CRAFT_HOST,
   CraftHostElementError,
   createBrowserDomAdapter,
   provideCraftHost,
-  ɵinjectCraftHost,
-  ɵdomDialog,
-  ɵwriteCssStyle,
   type CraftHostDialog,
   type CraftDomAdapter,
   type CraftHost,
@@ -223,16 +427,62 @@ export {
   provideCraftMatch,
   CraftRouterRuntime,
   provideCraftRouterRuntimeValue,
-  ɵinjectCraftHistory,
-  ɵinjectCraftLocation,
-  ɵinjectCraftMatch,
-  ɵinjectCraftChildMatch,
-  ɵinjectCraftCompiledRoutes,
-  ɵinjectCraftRouterRuntime,
 } from './lib/craft-router-tokens';
-export * from './lib/craft-primitive-gen';
+export {
+  craftPrivate,
+  stripExposeRequest,
+  isCraftExposeRequest,
+  createNamedPrimitiveGen,
+  craftExpose,
+  createPrimitiveGen,
+  isCraftPrimitiveGen,
+  CRAFT_INSERTION_MARKER,
+  type CraftInsertionMarkerRequest,
+  type HelperDependencyMap,
+  type ServiceTrackedDepsRequest,
+  type CraftPrimitiveGen,
+  type NamedPrimitive,
+  type CraftExposeRequest,
+  type NamedCraftPrimitiveGen,
+  type WithoutExposeRequests,
+  SHORTCUT_MEMBER,
+  type ShortcutMemberCarrier,
+  type ExposedFromYielded,
+  type InsertionOutputs,
+  type UntypedExposure,
+} from './lib/craft-primitive-gen';
 export * from './lib/craft-use';
-export * from './lib/yieldable';
+export {
+  markCraftMethod,
+  isCraftMethod,
+  yieldableInvocation,
+  createYieldableInsertionMethod,
+  markYieldableMethod,
+  markNonYieldableInsertionMethod,
+  markYieldableValue,
+  isYieldableValue,
+  markNamedReactiveProperties,
+  isYieldableMethod,
+  isNonYieldableInsertionMethod,
+  toYieldable,
+  executeYieldable,
+  YIELDABLE_METHOD,
+  YIELDABLE_VALUE,
+  type NamedYieldableValue,
+  NON_YIELDABLE_INSERTION_METHOD,
+  CRAFT_METHOD,
+  type YieldableSignal,
+  type BrandReactiveProperties,
+  type Yieldable,
+  type YieldableMethod,
+  type YieldableInvocation,
+  type YieldableInsertionMethod,
+  type NonYieldableInsertionMethod,
+  type YieldableInsertionMethods,
+  type YieldableInsertionRuntimeOptions,
+  type YieldableMethodOf,
+  type YieldableMethods,
+} from './lib/yieldable';
 export {
   DEEP_YIELDABLE,
   DEEP_YIELDABLE_INSERTION,
@@ -242,9 +492,7 @@ export {
   ReactiveReadObservers,
   REACTIVE_READ_REQUEST,
   REACTIVE_VALUE_TYPE,
-  RAW_REACTIVE_VALUE as ɵRAW_REACTIVE_VALUE,
   YIELDABLE_DEPENDENCY,
-  YIELDABLE_VALUE,
   createYieldableReactiveFacade,
   createDeepYieldableReactiveValue,
   createYieldableReactiveValue,
@@ -259,8 +507,6 @@ export {
   nameInsertedReactiveValue,
   provideReactiveReadObserver,
   rawReactiveFacade,
-  ɵactiveReactiveReader,
-  ɵwithActiveReactiveReader,
 } from './lib/reactive-read';
 export type {
   DeepYieldableInsertion,
@@ -270,7 +516,6 @@ export type {
   DeepYieldableReactiveValue,
   DeepYieldableReaderOf,
   DeepYieldableValue,
-  NamedYieldableValue,
   RawReactiveProperties,
   ReactiveDependencyMap,
   ReactiveDependencyMapFromYielded,
@@ -284,60 +529,159 @@ export type {
   YieldableReactiveSignal,
   YieldableReactiveValue,
 } from './lib/reactive-read';
-export * from './lib/correlation-id';
+export {
+  createCorrelationIdService,
+  setCurrentStartCorrelationId,
+  getCurrentStartCorrelationId,
+  CorrelationId,
+  injectCorrelationIdService,
+  type CorrelationIdPrefix,
+  type CorrelationIdMetadata,
+  type CorrelationIdServiceApi,
+  CorrelationIdService,
+  provideCorrelationIdService,
+  type CorrelationIdYield,
+} from './lib/correlation-id';
 export * from './lib/correlation-id-plugin';
-export * from './lib/dom-event-hook';
-export * from './lib/template-trace';
-export * from './lib/craft-router-trace';
-export * from './lib/craft-http-trace';
-export * from './lib/craft-platform';
-export * from './lib/craft-hydration';
-export * from './lib/craft-render-identity';
+export {
+  provideCraftDomEventHook,
+  type CraftDomEvent,
+  type CraftDomEventHook,
+} from './lib/dom-event-hook';
+export {
+  provideTemplateTrace,
+  executeTemplateTrace,
+  type TemplateTraceContext,
+  type TemplateTraceWrapper,
+} from './lib/template-trace';
+export {
+  provideCraftRouterTrace,
+  executeCraftRouterTrace,
+  type CraftRouterTraceStage,
+  type CraftRouterTraceContext,
+  type CraftRouterTraceWrapper,
+} from './lib/craft-router-trace';
+export {
+  provideCraftHttpTrace,
+  executeCraftHttpTrace,
+  type CraftHttpTraceContext,
+  type CraftHttpTraceWrapper,
+  type CraftHttpResumeDecision,
+  type CraftHttpResumeBarrier,
+  type CraftHttpReplayOutcome,
+} from './lib/craft-http-trace';
+export {
+  createMemoryStorage,
+  createBrowserPlatform,
+  createServerPlatform,
+  type CraftPlatformKind,
+  type CraftStorage,
+  CraftPlatform,
+  type CraftServerResourceController,
+  provideCraftPlatform,
+} from './lib/craft-platform';
+export {
+  CraftHydrationRuntime,
+  provideCraftHydrationRuntime,
+} from './lib/craft-hydration';
+export {
+  createCraftRenderIdentity,
+  childCraftRenderIdentity,
+  CraftRenderIdentity,
+  provideCraftRenderIdentity,
+} from './lib/craft-render-identity';
 export type {
   CraftReplayTarget,
   CraftReplayTargetResolution,
-  ɵCraftReplayTargetRecord,
-  ɵCraftReplayTargetTree,
-} from './lib/craft-replay-target';
-export {
-  ɵcaptureCraftReplayTarget,
-  ɵcreateCraftReplayTargetTree,
-  ɵlinkCraftReplayTarget,
-  ɵregisterCraftReplayTarget,
-  ɵresolveCraftReplayTarget,
-  ɵunlinkCraftReplayTarget,
 } from './lib/craft-replay-target';
 export type { CraftDeferReplayResolution } from './lib/craft-defer-replay';
-export {
-  ɵregisterCraftDeferReplayTarget,
-  ɵresolveCraftDeferReplayTarget,
-} from './lib/craft-defer-replay';
 export * from './lib/craft-transfer-snapshot';
-export * from './lib/craft-ssr';
-export * from './lib/take-app-snapshot';
-export * from './lib/component-monitoring';
-export * from './lib/component-register';
+export {
+  type SsrMode,
+  CraftSsrPolicy,
+  provideCraftSsrPolicy,
+  CraftSsrRuntime,
+  provideCraftSsrRuntime,
+  CraftUnhandledSsrResolutionError,
+  CraftSsrTimeoutError,
+} from './lib/craft-ssr';
+export {
+  provideTakeAppSnapshot,
+  triggerAndCollectInsertions,
+  snapshotSelectProxy,
+  type SnapshotReport,
+  type ActiveEffectReport,
+  AppSnapshotRegistry,
+  type InsertionSnapshotReport,
+  InsertionSnapshotRegistry,
+  provideInsertionSnapshotRegistry,
+  TakeAppSnapshot,
+} from './lib/take-app-snapshot';
+export {
+  componentMonitoring,
+  provideComponentMonitoring,
+} from './lib/component-monitoring';
+export {
+  createComponentRegister,
+  ComponentRegister,
+  COMPONENT_REGISTER,
+  provideComponentRegister,
+} from './lib/component-register';
 export * from './lib/craft-register-for';
-export * from './lib/craft-register-for-runtime';
-export * from './lib/craft-target-runtime';
-export * from './lib/craft-node-directive';
-export * from './lib/fn-wrapper';
-export * from './lib/behavior-proof-recorder';
-export * from './lib/behavior-mutant';
-export * from './lib/craft-test-providers';
+export {
+  provideRegisterForRegistry,
+  createRegisterForRegistry,
+  registerResolvedService,
+  CRAFT_REGISTRATION_TARGET,
+  type CraftRegistrationTargetMetadata,
+  type CraftRegistrationTarget,
+  type RegisterForEntry,
+  type RegisterForSignal,
+  type RegisterForTargetDescriptor,
+  type RegisterForRegistry,
+  REGISTER_FOR_REGISTRIES,
+} from './lib/craft-register-for-runtime';
+export {
+  provideCraftTargetWrapper,
+  type CraftTargetKind,
+  type CraftTargetContext,
+  type CraftTargetContextOverrides,
+  type CraftTargetRelease,
+  type CraftTargetWrapper,
+  CRAFT_TARGET_WRAPPER,
+} from './lib/craft-target-runtime';
+export {
+  craftNodeDirective,
+  isCraftNodeDirective,
+  CRAFT_NODE_DIRECTIVE,
+  CraftNodeEffectFactory,
+  provideCraftNodeEffectFactory,
+  type CraftNodeDirectiveContext,
+  type CraftNodeDirectiveMount,
+  type CraftNodeDirectiveDefinition,
+  type CraftNodeDirective,
+} from './lib/craft-node-directive';
+export {
+  provideFnWrapper,
+  provideFnWrapObserver,
+  injectFnWrapper,
+  isGenerator,
+  isGeneratorFunction,
+  type FnWrapper,
+  type FnFactoryAdapter,
+  type FnWrapObserver,
+  FN_WRAPPER,
+  FN_WRAP_OBSERVER,
+} from './lib/fn-wrapper';
 export {
   GUARD_AWAIT_REQUEST_MARKER,
-  isGenerator,
   type RuntimeGuardAwaitRequest,
   executeGeneratorCompatibleFactory,
-  ɵexecuteFactoryIn,
   type GeneratorOnlyFactory,
   type ResolveGeneratorResult,
 } from './lib/craft-generator-runtime';
 export {
   provideServiceYieldWrapper,
-  // Synchronous counterpart of the foreign-yield bridge below: a claimed yield
-  // is answered in place, which is the only thing a synchronous host can use.
   setForeignSyncYieldBridge,
   type ForeignSyncYieldBridge,
   type ForeignSyncYieldContext,
@@ -349,8 +693,6 @@ export {
   driveCraftProgramAsync,
   executeGeneratorCompatibleFactoryAsync,
   pumpCraftProgramSync,
-  // Foreign-yield bridge: lets a package such as `@craft-ts/effect` claim yields
-  // core does not understand, without core ever depending on `effect`.
   setForeignYieldBridge,
   type CraftProgramPumpOptions,
   type CraftProgramSettledStep,
@@ -365,8 +707,46 @@ export * from './lib/resource-method-stream';
 export * from './lib/source$';
 export * from './lib/from-event-to-source$';
 export * from './lib/on$';
-export * from './lib/form/craft-field';
-export * from './lib/form/field-exception';
+export {
+  isCraftField,
+  createCraftFieldTree,
+  craftField,
+  type CraftFieldError,
+  type CraftFieldSchemaErrorEntry,
+  type CraftFieldSchemaErrorSource,
+  type FieldAttributeMeta,
+  type CraftValidatorPending,
+  type CraftValidatorOutput,
+  type CraftValidatorContext,
+  type CraftValidator,
+  type ControlSyncer,
+  type CraftValueControl,
+  type CraftCheckboxControl,
+  type FieldStateBindingKind,
+  type CraftField,
+  type CraftFieldTree,
+} from './lib/form/craft-field';
+export {
+  fieldExceptionVisibilityMatches,
+  staticFieldPath,
+  type CRAFT_FIELD_VALIDATION_CASES,
+  CRAFT_FIELD_EXCEPTION_SOURCE,
+  type CRAFT_FIELD_VALIDATORS,
+  type FieldValidationCase,
+  type CraftFieldValidationCasesCarrier,
+  type CraftFieldValidatorsCarrier,
+  type FieldValidationCasesOf,
+  type FieldExceptionVisibilityState,
+  type FieldExceptionVisibilityContext,
+  type FieldExceptionVisibility,
+  type FieldExceptionCollection,
+  type CraftFieldExceptionSource,
+  type CraftFieldExceptionSourceCarrier,
+  type FieldExceptionBoundaryRegistration,
+  provideCraftFieldExceptionBoundary,
+  DEFAULT_FIELD_EXCEPTION_VISIBILITY,
+  type FieldValidationCasesFromInsertions,
+} from './lib/form/field-exception';
 export * from './lib/form/craft-field.directive';
 export * from './lib/form/insert-form';
 export * from './lib/form/insert-form-schema';
@@ -379,8 +759,6 @@ export * from './lib/form/field-lens';
 export * from './lib/form/insert-form-submit';
 export * from './lib/form/validator';
 export * from './lib/insert-entities';
-export * from './lib/setup-craft-service-test';
-export * from './lib/setup-craft-service-testing-by-register';
 export * from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
 export * from './lib/craft-router';
@@ -388,26 +766,203 @@ export * from './lib/craft-activated-route';
 export type { CraftRouteContext } from './lib/host/craft-router-model';
 export * from './lib/craft-routes';
 export * from './lib/craft-resolve';
-export * from './lib/craft-route-exceptions';
+export {
+  craftExceptionHandler,
+  assertExhaustiveRouteExceptions,
+  injectCraftGlobalError,
+  type CraftExceptionComponentDescriptor,
+  type CraftExceptionComponentInput,
+  type CraftPendingComponentInput,
+  type CraftExceptionOutcome,
+  type CraftRoutePhase,
+  type CraftExceptionHandlerContext,
+  type CraftExceptionHandler,
+  craftExceptionOutcomeApi,
+  type RouteExceptionUnion,
+  type HandledExceptionsForUnion,
+  type NoExtraExceptionHandlers,
+  type RouteHandledExceptions,
+  type AssertRoutesExceptionsHandled,
+  type CraftGlobalExceptionRegistry,
+  type CraftRouteExceptionType,
+  type CraftGlobalHandledException,
+  CraftGlobalError,
+} from './lib/craft-route-exceptions';
 export * from './lib/craft-route-meta';
-export * from './lib/craft-route-target';
-export * from './lib/craft-pending';
-export * from './lib/craft-a11y';
-export * from './lib/craft-load-retry';
-export * from './lib/craft-route-load-error';
+export {
+  craftRouteTarget,
+  isCraftRouteTarget,
+  normalizeCraftRouteTarget,
+  CraftRouteTarget,
+  type CraftRouteTargetInput,
+  provideCraftRouteTarget,
+} from './lib/craft-route-target';
+export {
+  craftLoadingFeature,
+  isCraftLoadingFeature,
+  withPendingComponent,
+  withLoadingText,
+  withTransitionTimings,
+  withErrorComponent,
+  provideCraftLoading,
+  CraftLoadingText,
+  CraftPendingComponent,
+  CraftStayMs,
+  CraftBlankMs,
+  CraftPendingMinMs,
+  CraftErrorComponent,
+  type CraftLoadingFeature,
+} from './lib/craft-pending';
+export {
+  withA11yNavigationFocus,
+  createCraftTitleStrategy,
+  CraftA11yNavigationFocus,
+  provideCraftA11yNavigationFocus,
+  CraftTitleStrategy,
+} from './lib/craft-a11y';
+export {
+  createCraftLoadRetry,
+  provideCraftLazyLoadRetry,
+  isCraftLoadRetry,
+  isCraftLoadRetryType,
+  createRetryLazyLoadHelpers,
+  retryFailedDynamicImport,
+  type CraftLazyLoadHelpers,
+  CraftDynamicImport,
+  type CraftLoadRetryContextBase,
+  type CraftLoadRetry,
+  type CraftLoadRetryOptions,
+  type CraftLoadRetryConfig,
+  DEFAULT_CRAFT_LOAD_RETRY_OPTIONS,
+  CraftLazyLoadRetry,
+  provideCraftLazyLoadRetryService,
+  INITIAL_LAZY_LOAD_HELPERS,
+} from './lib/craft-load-retry';
+export {
+  setActiveCraftRouteLoadError,
+  injectCraftRouteLoadError,
+  injectCraftRouteLoadRecovery,
+  provideRouteLoadErrorComponent,
+  provideRouteLoadRetry,
+  createRouteLoadRetry,
+  withRouteLoadError,
+  createRouteLoadError,
+  isCraftRouteLoadError,
+  loadRouteWithRetry,
+  CRAFT_ROUTE_LOAD_ERROR_CODE,
+  CRAFT_ROUTE_LOAD_ERROR_PATH,
+  type CraftRouteLoadPhase,
+  type CraftRouteLoadErrorPayload,
+  CraftRouteLoadError,
+  type CraftRouteLazyLoadHelpers,
+  CraftRouteDynamicImport,
+  type CraftRouteLoadRetryContext,
+  CraftRouteLoadRetry,
+  type CraftRouteLoadRetryOptions,
+  type CraftRouteLoadRetryConfig,
+  provideCraftRouteLoadRetry,
+  provideCraftRouteLoadErrorConfig,
+  CraftRouteLoadRecovery,
+  type RouteLoadErrorFeature,
+  type CraftRouteLoadErrorConfig,
+} from './lib/craft-route-load-error';
 export * from './lib/craft-lazy';
 export * from './lib/craft-await';
-export * from './lib/craft-view-transition';
-export * from './lib/craft-router-outlet';
 export {
-  ɵinjectCraftRouteActivationTracker,
-  type CraftRouteActivationEvent,
-  type CraftRouteActivationWaiter,
+  viewTransitionPayload,
+  injectCraftViewTransition,
+  withCraftViewTransitions,
+  type ViewTransitionPayloadDef,
+  type CraftViewTransitionInput,
+  CRAFT_VIEW_TRANSITION_STATE_KEY,
+  CraftViewTransition,
+  provideCraftViewTransition,
+  CraftViewTransitionsEnabled,
+  provideCraftViewTransitionsEnabled,
+  CraftViewTransitionSkipBlank,
+  provideCraftViewTransitionSkipBlank,
+  CraftStartViewTransition,
+  provideCraftStartViewTransition,
+} from './lib/craft-view-transition';
+export {
+  collectMatchProps,
+  registerCraftSyncTemplateFlush,
+  createCraftRouterOutletController,
+  resolveComponentInput,
+  craftOutletStateOf,
+  type CraftOutletState,
+  CraftRouteChainRunner,
+  CraftSyncTemplateFlush,
+  CraftRouterOutletController,
+} from './lib/craft-router-outlet';
+export type {
+  CraftRouteActivationEvent,
+  CraftRouteActivationWaiter,
 } from './lib/craft-route-activation';
 export * from './lib/craft-until-settled';
-export * from './lib/craft-settled';
+export {
+  isCraftNotSettled,
+  craftSettledValue,
+  settled,
+  attachCraftSettledValue,
+  createYieldableSettledValue,
+  CraftNotSettled,
+  type CraftSettledBrand,
+  type CraftSettledSignal,
+  type CraftSettledReadMarkers,
+  type CraftSettledYieldableValue,
+  type CraftSettledSourcesOf,
+  type CraftSettledExceptionsOf,
+  type CraftSettledCodesOf,
+  type CraftPendingMarker,
+  type ExtractCraftPendingSources,
+  type CraftSettledReadNotice,
+  type CraftSettledReadObserver,
+  type SettleableResource,
+} from './lib/craft-settled';
 export * from './lib/craft-control-flow';
-export * from './lib/mock-http-request-for-route';
-export * from './lib/send-context-to-ai';
+export {
+  createSendContextToAiBuffer,
+  SendContextToAiBuffer,
+  provideSendContextToAiBuffer,
+  defaultSendContextRedactor,
+  defaultSendContextValueSerializer,
+  createSendContextSession,
+  createSendContextRecordController,
+  provideSendContextEventSource,
+  provideSendContextEventEnricher,
+  provideSendContextEventFilter,
+  provideSendContextSession,
+  type SendContextPayload,
+  type SendContextEventPhase,
+  type SendContextEventKind,
+  type SendContextTarget,
+  type SendContextReference,
+  type SendContextEvent,
+  type SendContextEnvironmentProfile,
+  type SendContextSessionParticipant,
+  DEBUG_SESSION_EXPORT_VERSION,
+  DEBUG_SESSION_REPLAY_VERSION,
+  type SendContextReplayExport,
+  type SendContextReplaySnapshot,
+  type SendContextClip,
+  SendContextRetentionPolicy,
+  type SendContextValueContext,
+  SendContextRedactor,
+  SendContextValueSerializer,
+  type SendContextEventSourceDefinition,
+  type SendContextEventSource,
+  type SendContextEventEnricher,
+  type SendContextEventFilter,
+  type SendContextSessionSnapshot,
+  SendContextSession,
+  SendContextRecordController,
+  provideSendContextRetentionPolicy,
+  provideSendContextRedactor,
+  provideSendContextValueSerializer,
+  SendContextEventSources,
+  SendContextEventEnrichers,
+  SendContextEventFilters,
+} from './lib/send-context-to-ai';
 export { CRAFT_SERVICE_PROVIDER_BRAND } from './lib/craft-service.shared';
 export type { FlattenDependencyTree } from './lib/craft-service.shared';

@@ -6,7 +6,8 @@ import {
   input,
   mountCraftComponent,
 } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import LoginFormComponent from './examples/primitives/forms/login-form';
 import {
@@ -277,7 +278,7 @@ function mount(component: Parameters<typeof mountCraftComponent>[0]) {
   const mounted = mountCraftComponent(
     component,
     element,
-    CraftTestBed.inject(Injector),
+    CraftTestBed.inject(CraftInjector),
   );
   CraftTestBed.tick();
   return { element, destroy: () => mounted.destroy() };

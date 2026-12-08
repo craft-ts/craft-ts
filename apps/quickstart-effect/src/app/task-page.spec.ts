@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed } from '@craft-ts/core';
-import {
-  installCraftEffectBridge,
-  provideLayer,
-} from '@craft-ts/effect';
+import { CraftTestBed } from '@craft-ts/core/testing';
+import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import QuickstartTaskPage from './task-page';
 import { TaskRepositoryLive } from './task-domain';
@@ -29,11 +26,7 @@ describe('quickstart Effect boundary', () => {
     const injector = CraftTestBed.rootInjector.createChild([
       provideLayer(TaskRepositoryLive),
     ]);
-    const mounted = mountCraftComponent(
-      QuickstartTaskPage,
-      element,
-      injector,
-    );
+    const mounted = mountCraftComponent(QuickstartTaskPage, element, injector);
     CraftTestBed.tick();
 
     await vi.waitFor(() => {

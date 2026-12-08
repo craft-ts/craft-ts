@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -55,7 +56,7 @@ describe('guide/components/styles.md', () => {
   it('binds sheet classes, a data-* variant and a typed variable', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    mountCraftComponent(UploadCard, host, CraftTestBed.inject(Injector));
+    mountCraftComponent(UploadCard, host, CraftTestBed.inject(CraftInjector));
     CraftTestBed.tick();
 
     const root = host.firstElementChild as HTMLElement;

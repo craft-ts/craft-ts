@@ -1,8 +1,9 @@
+import { computed, inject } from './host/craft-compat';
 import {
-  computed,
-  inject,
-} from './host/craft-compat';
-import { craftService, onAppStart, type CraftServiceProvider } from './craft-service';
+  craftService,
+  onAppStart,
+  type CraftServiceProvider,
+} from './craft-service';
 import { HOST_TAG_LIST } from './host-tag';
 import { insertSelect } from './insert-select';
 import { on$ } from './on$';
@@ -30,60 +31,60 @@ const { InsertSelectSpecHost } = craftService(
   },
 );
 
-const runInInjectionContext = <T>(
+const runInCraftContext = <T>(
   fn: () => T,
   extraProviders: CraftServiceProvider[] = [],
 ): T => {
   const { injector } =
     extraProviders.length === 0
       ? setupCraftServiceTest()
-      : setupCraftServiceTest(InsertSelectSpecHost, {}, {
-          providers: extraProviders,
-        });
+      : setupCraftServiceTest(
+          InsertSelectSpecHost,
+          {},
+          {
+            providers: extraProviders,
+          },
+        );
   lastInjector = injector;
   return injector.run(fn);
 };
 let lastInjector: ReturnType<typeof setupCraftServiceTest>['injector'];
 const flushHost = () => flushCraftTest(lastInjector);
 
-
 describe('insertSelect', () => {
   it('should expose the selected property context to method wrappers', async () => {
     let runtimeContext: StateMethodRuntimeContext | undefined;
-    runInInjectionContext(
-      () => {
-        const counter = craftUse(
-          state(
-            'counter',
-            { value: 0 },
-            insertSelect('value', function* ({ update }) {
-              yield* craftMethod('increment', () =>
-                update((current) => current + 1),
-              );
-            }),
-          ),
-        );
-
-        counter.selectValue().increment();
-
-        expect(runtimeContext?.get()).toBe(1);
-        expect(runtimeContext?.originalSource).toContain('current + 1');
-        runtimeContext?.update((current) => Number(current) + 9);
-        expect(craftUse(counter()).value).toBe(10);
-      },
-      [
-        provideFnWrapper(
-          'Warning: dependency injection here is not type-safe and may fail at runtime',
-          function* (factory, thisArg, args) {
-            runtimeContext = injectStateMethodRuntimeContext();
-            return yield* factory.apply(thisArg, args);
-          },
+    runInCraftContext(() => {
+      const counter = craftUse(
+        state(
+          'counter',
+          { value: 0 },
+          insertSelect('value', function* ({ update }) {
+            yield* craftMethod('increment', () =>
+              update((current) => current + 1),
+            );
+          }),
         ),
-      ],
-    );
+      );
+
+      counter.selectValue().increment();
+
+      expect(runtimeContext?.get()).toBe(1);
+      expect(runtimeContext?.originalSource).toContain('current + 1');
+      runtimeContext?.update((current) => Number(current) + 9);
+      expect(craftUse(counter()).value).toBe(10);
+    }, [
+      provideFnWrapper(
+        'Warning: dependency injection here is not type-safe and may fail at runtime',
+        function* (factory, thisArg, args) {
+          runtimeContext = injectStateMethodRuntimeContext();
+          return yield* factory.apply(thisArg, args);
+        },
+      ),
+    ]);
   });
   it('should reproduce payload inference issue on nested matrix emitters', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       type PaintCellEvent = { color: string; cellIndex: number };
       type PixelCellState = {
         index: number;
@@ -146,7 +147,7 @@ describe('insertSelect', () => {
   });
 
   it('should work on object states', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const board = craftUse(
         state(
           'board',
@@ -186,7 +187,7 @@ describe('insertSelect', () => {
   });
 
   it('should tag object select insertions with the select name', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const board = craftUse(
         state(
           'board',
@@ -207,7 +208,7 @@ describe('insertSelect', () => {
   });
 
   it('should work on array states', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const cells = craftUse(
         state(
           'cells',
@@ -242,7 +243,7 @@ describe('insertSelect', () => {
   });
 
   it('should tag array select insertions with the select name and selected identifier', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const cells = craftUse(
         state(
           'cells',
@@ -261,7 +262,7 @@ describe('insertSelect', () => {
   });
 
   it('should support mixed nesting item + property via insertSelect', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const matrix = craftUse(
         state(
           'matrix',
@@ -312,7 +313,7 @@ describe('insertSelect', () => {
   });
 
   it('should allow first insertSelect insertion to access previous state insertions on object states', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const board = craftUse(
         state(
           'board',
@@ -368,7 +369,7 @@ describe('insertSelect', () => {
   });
 
   it('should allow first insertSelect insertion to access previous state insertions on array states', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const cells = craftUse(
         state('cells', [{ index: 0, paintCount: 0 }], function* (context) {
           yield* craftPipe(
@@ -416,7 +417,7 @@ describe('insertSelect', () => {
   });
 
   it('should expose cross-layer source$ from nested insertions', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const cells = craftUse(
         state(
           'cells',
@@ -447,7 +448,7 @@ describe('insertSelect', () => {
     });
   });
   it('should expose cross-layer source$ from nested insertions', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const cells = craftUse(
         state(
           'cells',
@@ -496,7 +497,7 @@ describe('insertSelect with generator insertions', () => {
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const board = craftUse(
         state(
           'board',
@@ -534,7 +535,7 @@ describe('insertSelect with generator insertions', () => {
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const cells = craftUse(
         state(
           'cells',
@@ -563,7 +564,7 @@ describe('insertSelect with generator insertions', () => {
   });
 
   it('should throw on onAppStart inside generator insertion on object states', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       expect(() => {
         craftUse(
           state(
@@ -579,7 +580,7 @@ describe('insertSelect with generator insertions', () => {
   });
 
   it('should throw on onAppStart inside generator insertion on array states', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       expect(() => {
         craftUse(
           state(
@@ -597,7 +598,7 @@ describe('insertSelect with generator insertions', () => {
 
 describe('previous regressions on insertSelect typings', () => {
   it('counter with derived values from insertSelect', async () => {
-    const counter = runInInjectionContext(() =>
+    const counter = runInCraftContext(() =>
       craftUse(
         state(
           'counter',

@@ -1,7 +1,7 @@
 import {
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   linkedSignal,
   signal,
   untracked,
@@ -21,7 +21,7 @@ type PreviousValue<Source, Value> = {
  * The synchronous Craft watch increments a revision when the source reads a
  * Craft signal, allowing the linked signal to recompute from both systems.
  */
-function optionalDestroyRef(injector?: Injector): DestroyRef | null {
+function optionalDestroyRef(injector?: CraftInjector): DestroyRef | null {
   if (injector) {
     return injector.get(DestroyRef, null, { optional: true });
   }
@@ -44,7 +44,7 @@ export function craftLinkedSignal<Source, Value>(options: {
   ) => Value;
   readonly equal?: ValueEqualityFn<Value>;
   readonly debugName?: string;
-  readonly injector?: Injector;
+  readonly injector?: CraftInjector;
 }): CraftLinkedSignal<Value> {
   const destroyRef = optionalDestroyRef(options.injector);
   const revision = signal(0);
@@ -94,7 +94,8 @@ export function craftLinkedSignal<Source, Value>(options: {
     hasFrozen = true;
   };
   destroyRef?.onDestroy(destroy);
-  const value = (() => (hasFrozen ? (frozen as Value) : linked())) as WritableSignal<Value>;
+  const value = (() =>
+    hasFrozen ? (frozen as Value) : linked()) as WritableSignal<Value>;
   value.set = (next) => {
     if (hasFrozen) {
       return;

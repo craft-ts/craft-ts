@@ -53,6 +53,18 @@ async function buildVariant(variant, { minify }) {
     logLevel: 'error',
     resolve: {
       alias: {
+        '@craft-ts/core/testing': join(
+          variant.root,
+          'libs/core/src/testing.ts',
+        ),
+        '@craft-ts/core/devtools': join(
+          variant.root,
+          'libs/core/src/devtools.ts',
+        ),
+        '@craft-ts/core/internal': join(
+          variant.root,
+          'libs/core/src/internal.ts',
+        ),
         '@craft-ts/core': join(variant.root, 'libs/core/src/index.ts'),
         '@craft-ts/component': join(
           variant.root,
@@ -145,7 +157,9 @@ async function measure(browser, url, scenario) {
   const session = await open(browser, url, scenario);
   const { page, cdp } = session;
   await session.go();
-  const result = { mount: await page.evaluate(() => window.__bench.bootstrapMs) };
+  const result = {
+    mount: await page.evaluate(() => window.__bench.bootstrapMs),
+  };
   await check(page, scenario, scenario.rows);
   await frames(page);
   for (const action of actions) {
@@ -278,7 +292,8 @@ async function allocations(browser, url, scenario, label) {
   const visit = (node, caller) => {
     const frame = node.callFrame;
     const native = frame.url === '';
-    const key = native && caller ? `${frame.functionName} <- ${caller}` : label_(frame);
+    const key =
+      native && caller ? `${frame.functionName} <- ${caller}` : label_(frame);
     self.set(key, (self.get(key) ?? 0) + node.selfSize);
     total += node.selfSize;
     for (const child of node.children ?? [])
@@ -297,7 +312,10 @@ async function allocations(browser, url, scenario, label) {
           `${(bytes / scenario.rows).toFixed(0).padStart(7)} B/row  ${key}`,
       ),
   ].join('\n');
-  await writeFile(join(output, `${label}-${scenario.rows}-allocations.txt`), text);
+  await writeFile(
+    join(output, `${label}-${scenario.rows}-allocations.txt`),
+    text,
+  );
   console.log(text);
 }
 
@@ -333,13 +351,7 @@ try {
             .get(variant.label)
             .push(await measure(browser, variant.url, scenario));
       }
-      const keys = [
-        'mount',
-        ...actions,
-        'filter',
-        'restore',
-        'heapMiB',
-      ];
+      const keys = ['mount', ...actions, 'filter', 'restore', 'heapMiB'];
       const table = {};
       for (const [label, values] of samples)
         table[label] = Object.fromEntries(
@@ -348,7 +360,11 @@ try {
             Number(median(values.map((value) => value[key])).toFixed(2)),
           ]),
         );
-      report.cases.push({ scenario, table, samples: Object.fromEntries(samples) });
+      report.cases.push({
+        scenario,
+        table,
+        samples: Object.fromEntries(samples),
+      });
       console.log(
         `\n${scenario.rows} rows, indexes=${scenario.indexes}, ${runs} runs, CPU x${throttle}`,
       );

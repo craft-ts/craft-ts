@@ -5,7 +5,6 @@ import {
   CraftSsrTimeoutError,
   CraftUnhandledSsrResolutionError,
   provideCraftSsrPolicy,
-  ɵinjectCraftRouterRuntime,
   craftComputed,
   craftRoutes,
   provideCraftRouter,
@@ -14,8 +13,11 @@ import {
   query,
   settled,
   state,
-  craftPrivate, type CraftServiceInput,
-  craftMethod } from '@craft-ts/core';
+  craftPrivate,
+  type CraftServiceInput,
+  craftMethod,
+} from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   button,
@@ -120,14 +122,16 @@ describe('Craft SSR and hydration', () => {
     const { SsrQueryAppView, provideSsrQueryAppView } = craftService(
       { name: 'ssrQueryAppView', providedIn: 'toProvide' },
       function* () {
-        const users = yield* craftPrivate(query('users', {
-          params: () => true,
-          loader: async () => {
-            loads += 1;
-            await Promise.resolve();
-            return [{ id: '42', name: 'Ada' }];
-          },
-        }));
+        const users = yield* craftPrivate(
+          query('users', {
+            params: () => true,
+            loader: async () => {
+              loads += 1;
+              await Promise.resolve();
+              return [{ id: '42', name: 'Ada' }];
+            },
+          }),
+        );
         yield* craftComputed('firstName', function* () {
           return (yield* settled(users))[0].name;
         });
@@ -221,10 +225,12 @@ describe('Craft SSR and hydration', () => {
     const { SsrFallbackView, provideSsrFallbackView } = craftService(
       { name: 'ssrFallbackView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(query('slow', {
-          params: () => true,
-          loader: never,
-        }));
+        const value = yield* craftPrivate(
+          query('slow', {
+            params: () => true,
+            loader: never,
+          }),
+        );
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -253,10 +259,12 @@ describe('Craft SSR and hydration', () => {
     const { SsrUndeclaredView, provideSsrUndeclaredView } = craftService(
       { name: 'ssrUndeclaredView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(query('undeclared', {
-          params: () => true,
-          loader: never,
-        }));
+        const value = yield* craftPrivate(
+          query('undeclared', {
+            params: () => true,
+            loader: never,
+          }),
+        );
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -284,10 +292,12 @@ describe('Craft SSR and hydration', () => {
     const { SsrNeverSettlesView, provideSsrNeverSettlesView } = craftService(
       { name: 'ssrNeverSettlesView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(query('neverSettles', {
-          params: () => true,
-          loader: () => new Promise<string>(() => undefined),
-        }));
+        const value = yield* craftPrivate(
+          query('neverSettles', {
+            params: () => true,
+            loader: () => new Promise<string>(() => undefined),
+          }),
+        );
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -334,13 +344,15 @@ describe('Craft SSR and hydration', () => {
       craftService(
         { name: 'routePolicyDefaultView', providedIn: 'toProvide' },
         function* () {
-          const value = yield* craftPrivate(query('routeValue', {
-            params: () => true,
-            loader: async () => {
-              routeLoads += 1;
-              return 'route ready';
-            },
-          }));
+          const value = yield* craftPrivate(
+            query('routeValue', {
+              params: () => true,
+              loader: async () => {
+                routeLoads += 1;
+                return 'route ready';
+              },
+            }),
+          );
           yield* craftComputed('text', function* () {
             return yield* settled(value);
           });
@@ -375,13 +387,15 @@ describe('Craft SSR and hydration', () => {
       craftService(
         { name: 'localClientPolicyView', providedIn: 'toProvide' },
         function* () {
-          const value = yield* craftPrivate(query('clientValue', {
-            params: () => true,
-            loader: async () => {
-              clientLoads += 1;
-              return 'must not render';
-            },
-          }));
+          const value = yield* craftPrivate(
+            query('clientValue', {
+              params: () => true,
+              loader: async () => {
+                clientLoads += 1;
+                return 'must not render';
+              },
+            }),
+          );
           yield* craftComputed('text', function* () {
             return yield* settled(value);
           });
@@ -420,13 +434,15 @@ describe('Craft SSR and hydration', () => {
     const { LazySsrPageView, provideLazySsrPageView } = craftService(
       { name: 'lazySsrPageView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(query('lazyRouteValue', {
-          params: () => true,
-          loader: async () => {
-            queryLoads += 1;
-            return 'lazy route ready';
-          },
-        }));
+        const value = yield* craftPrivate(
+          query('lazyRouteValue', {
+            params: () => true,
+            loader: async () => {
+              queryLoads += 1;
+              return 'lazy route ready';
+            },
+          }),
+        );
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -567,10 +583,12 @@ describe('Craft SSR and hydration', () => {
       craftService(
         { name: 'undeclaredRoutePageView', providedIn: 'toProvide' },
         function* () {
-          const value = yield* craftPrivate(query('routeWithoutPolicy', {
-            params: () => true,
-            loader: () => new Promise<string>(() => undefined),
-          }));
+          const value = yield* craftPrivate(
+            query('routeWithoutPolicy', {
+              params: () => true,
+              loader: () => new Promise<string>(() => undefined),
+            }),
+          );
           yield* craftComputed('text', function* () {
             return yield* settled(value);
           });
@@ -707,7 +725,11 @@ describe('Craft SSR and hydration', () => {
         // Reading the state here makes this template run again when it changes.
         const ticks = yield* view.ticks();
         return div([
-          Frame({ body: content(() => p({ class: 'projected' }, `projected ${ticks}`)) }),
+          Frame({
+            body: content(() =>
+              p({ class: 'projected' }, `projected ${ticks}`),
+            ),
+          }),
           button({ class: 'tick', click: view.tick }, 'tick'),
         ]);
       },
@@ -877,7 +899,6 @@ describe('Craft SSR and hydration', () => {
     expect(Object.values(two.snapshot.values)).not.toContain(1);
   });
 });
-
 
 describe('reactive forNode indexes across SSR and hydration', () => {
   it('renders index readers on the server and moves hydrated rows in place', async () => {

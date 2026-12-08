@@ -1,22 +1,24 @@
 import {
-  ɵcreateCraftCleanup,
-  APP_INITIALIZER,
   provideComponentRegister,
   provideCraftPlatform,
   provideCraftRuntimeMode,
   createBrowserPlatform,
   createComponentRegister,
   createCraftInjector,
-  ɵcreateEnvironmentInjector as createEnvironmentInjector,
-  ɵgetCraftRootDefaultProviders as getCraftRootDefaultProviders,
-  ɵinject as inject,
-  ɵrunInInjectionContext as runInInjectionContext,
+  runInCraftContext,
   type CraftHost,
   type CraftHostNodeOf,
   type CraftHostVocabularyOf,
   type CraftInjector,
   type CraftRuntimeMode,
 } from '@craft-ts/core';
+import {
+  ɵcreateCraftCleanup,
+  ɵcreateCraftChildInjector as createCraftChildInjector,
+  ɵgetCraftRootDefaultProviders as getCraftRootDefaultProviders,
+  ɵinject as inject,
+  ɵCRAFT_APP_START,
+} from '@craft-ts/core/internal';
 import { mountCraftComponent, mountCraftComponentOnHost } from './bridge';
 import type { HostShowsComponent } from './template-contract';
 import { ɵinjectCraftRootComponent } from './craft-host-tokens';
@@ -25,7 +27,7 @@ import type { CraftComponent, PropsOf } from './types';
 export type BootstrapCraftOptions = {
   /**
    * The result of `craftAppConfig(...)`. Its `providers` already carry the
-   * root component, the router and one APP_INITIALIZER per appStart service.
+   * root component, the router and one ɵCRAFT_APP_START per appStart service.
    */
   readonly config: { readonly providers: readonly unknown[] };
   /**
@@ -52,7 +54,7 @@ export function ɵcreateCraftApplicationInjector(
   additionalProviders: readonly unknown[] = [],
   mode: CraftRuntimeMode = 'production',
 ): CraftInjector {
-  return createEnvironmentInjector(
+  return createCraftChildInjector(
     [
       ...getCraftRootDefaultProviders(),
       provideCraftRuntimeMode(mode),
@@ -69,9 +71,9 @@ export function ɵrunCraftAppInitializers(
   injector: CraftInjector,
 ): readonly unknown[] {
   return injector
-    .get(APP_INITIALIZER, [])
+    .get(ɵCRAFT_APP_START, [])
     .map((initializer) =>
-      runInInjectionContext(injector, initializer as () => unknown),
+      runInCraftContext(injector, initializer as () => unknown),
     );
 }
 
@@ -93,7 +95,7 @@ export function bootstrapCraft(options: BootstrapCraftOptions): CraftAppRef {
   // has done so by the time the root component reads it.
   ɵrunCraftAppInitializers(injector);
 
-  const root = runInInjectionContext(
+  const root = runInCraftContext(
     injector,
     () => ɵinjectCraftRootComponent() as CraftComponent<any>,
   );

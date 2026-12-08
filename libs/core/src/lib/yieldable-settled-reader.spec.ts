@@ -8,7 +8,7 @@ import {
   ɵsettledReader,
   ɵsettledValueReader,
 } from './yieldable';
-import { inject, Injector } from './host/craft-compat';
+import { inject, CraftInjector } from './host/craft-compat';
 
 // A settled reader stands where `function* () { return value; }` stood: every
 // host has to take it for a generator function and get the value out of it.
@@ -39,8 +39,8 @@ describe('settled readers', () => {
     })();
     expect(delegated.next()).toEqual({ done: true, value: item });
     expect(craftUse(reader())).toBe(item);
-    CraftTestBed.runInInjectionContext(() => {
-      expect(executeYieldable(reader, [], inject(Injector))).toBe(item);
+    CraftTestBed.runInCraftContext(() => {
+      expect(executeYieldable(reader, [], inject(CraftInjector))).toBe(item);
     });
   });
 

@@ -17,7 +17,7 @@ import {
 } from './correlation-id';
 import { SERVICE_YIELD_REQUEST_MARKER } from './craft-generator-runtime';
 import { craftPrivate } from './craft-primitive-gen';
-import { untracked, type Injector } from './host/craft-compat';
+import { untracked, type CraftInjector } from './host/craft-compat';
 import { ɵinjectCraftPlatform, type CraftPlatform } from './craft-platform';
 import { ɵcraftRandomUUID } from './craft-random-runtime';
 import { getCurrentCraftInjector } from './host/craft-injector';
@@ -63,7 +63,7 @@ type ConsoleMetaContext = {
 type ConsoleMetaYield = Readonly<{
   [SERVICE_YIELD_REQUEST_MARKER]: true;
   providedIn: 'function';
-  resolve: (injector: Injector) => ConsoleMetaContext;
+  resolve: (injector: CraftInjector) => ConsoleMetaContext;
 }>;
 
 type ConsoleBoundaryYield =
@@ -260,7 +260,7 @@ function createBoundaryCall<
 const CONSOLE_INTERNAL_FRAME_PATTERNS = [
   'runCraftGenerator',
   'executeGeneratorCompatibleFactory',
-  'runInInjectionContext',
+  'runInCraftContext',
   'createConsoleCall',
   'Object.log',
   'Object.info',
@@ -329,7 +329,7 @@ function createConsoleCall<Key extends ConsoleMetadataMethod>(key: Key) {
     } = (yield {
       [SERVICE_YIELD_REQUEST_MARKER]: true,
       providedIn: 'function' as const,
-      resolve: (injector: Injector): ConsoleMetaContext => ({
+      resolve: (injector: CraftInjector): ConsoleMetaContext => ({
         from: injector.get(ɵHOST_TAG_LIST),
         tags: injector.get(ɵTRACK_TAGS_LIST),
         correlation: {

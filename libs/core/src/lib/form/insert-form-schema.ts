@@ -1,4 +1,9 @@
-import { computed, inject, Injector, type Signal } from '../host/craft-compat';
+import {
+  computed,
+  inject,
+  CraftInjector,
+  type Signal,
+} from '../host/craft-compat';
 import {
   createSchemaValidationException,
   parseSchema,
@@ -96,7 +101,7 @@ export function insertFormSchema<Schema extends CraftSchema>(
     const stateValue = craftLinkedSignal({
       source: () => rawReactiveValue(context.state)(),
       computation: (value) => value,
-      injector: inject(Injector),
+      injector: inject(CraftInjector),
     });
     const errors = computed(() =>
       createSchemaErrorEntries(schema, stateValue(), context),

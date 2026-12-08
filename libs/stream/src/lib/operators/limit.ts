@@ -1,8 +1,5 @@
-import {
-  DestroyRef,
-  ɵinject as inject,
-  type Subscribable,
-} from '@craft-ts/core';
+import { DestroyRef, type Subscribable } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
 import {
   createCraftStream,
   createSink,

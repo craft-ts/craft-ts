@@ -1,9 +1,9 @@
 import { Observable } from 'rxjs';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
-  createEnvironmentInjector,
+  createCraftChildInjector,
   DestroyRef,
-  Injector,
+  CraftInjector,
   signal,
 } from '../host/craft-compat';
 import { TemporalCancelledError } from '../temporal-runtime';
@@ -278,7 +278,7 @@ describe('signalChanges', () => {
 
   it('stops after the given injector is destroyed', () => {
     const count = signal(0);
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const values: number[] = [];
     signalChanges(count, { injector }).subscribe({
       next: (value) => values.push(value),
@@ -300,7 +300,7 @@ describe('signalChanges', () => {
 describe('waitUntilTrue', () => {
   it('resolves as soon as the signal turns true', async () => {
     const ready = signal(false);
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const waiting = waitUntilTrue(ready, injector);
     ready.set(true);
 
@@ -308,7 +308,7 @@ describe('waitUntilTrue', () => {
   });
 
   it('resolves immediately when already true', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
 
     await expect(
       waitUntilTrue(signal(true), injector),
@@ -316,7 +316,7 @@ describe('waitUntilTrue', () => {
   });
 
   it('rejects with TemporalCancelledError when the injector is destroyed first', async () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const waiting = waitUntilTrue(signal(false), injector);
     injector.destroy();
 
@@ -327,7 +327,7 @@ describe('waitUntilTrue', () => {
 describe('untilDestroyed', () => {
   it('unsubscribes from the source when the destroy ref fires', () => {
     const source = subject<number>();
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const values: number[] = [];
     untilDestroyed(source, injector.get(DestroyRef)).subscribe({
       next: (value) => values.push(value),

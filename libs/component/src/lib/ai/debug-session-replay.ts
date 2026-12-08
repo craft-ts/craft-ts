@@ -7,8 +7,8 @@ import {
   type SendContextReplayExport,
   type CraftReplayTarget,
   isCraftReplayTransportEvent,
-  ɵresolveCraftReplayTarget,
 } from '@craft-ts/core';
+import { ɵresolveCraftReplayTarget } from '@craft-ts/core/internal';
 import { CRAFT_REPLAY_STATE_ATTRIBUTES } from '@craft-ts/style';
 import {
   compareReplayScenarioValue,
@@ -266,10 +266,7 @@ export function validateDebugSessionExport(json: string): ReplayValidation {
     { sequence: number; elapsedMs: number; transportId: string; kind: string }
   >();
   for (const event of validEvents) {
-    if (
-      event.kind !== 'transport' ||
-      isNetworkCoverageFailureEvent(event)
-    )
+    if (event.kind !== 'transport' || isNetworkCoverageFailureEvent(event))
       continue;
     const transportEvent = event.payload;
     if (!isCraftReplayTransportEvent(transportEvent))
@@ -857,9 +854,12 @@ export function recordedDateOrigin(
   firstTime: number,
 ): Readonly<{ dateOrigin?: number }> {
   const anchor = events.find(
-    (event) => typeof event.timestamp === 'number' && Number.isFinite(timeOf(event)),
+    (event) =>
+      typeof event.timestamp === 'number' && Number.isFinite(timeOf(event)),
   );
-  return anchor ? { dateOrigin: anchor.timestamp - timeOf(anchor) + firstTime } : {};
+  return anchor
+    ? { dateOrigin: anchor.timestamp - timeOf(anchor) + firstTime }
+    : {};
 }
 
 /** Milliseconds since 1970 between 2000 and 2100: a date the code read from its clock. */
@@ -872,7 +872,12 @@ const EPOCH_MS_RANGE = [946_684_800_000, 4_102_444_800_000] as const;
 export const REPLAY_CLOCK_TOLERANCE_MS = 2_000;
 
 function isEpochMs(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= EPOCH_MS_RANGE[0] && value <= EPOCH_MS_RANGE[1];
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= EPOCH_MS_RANGE[0] &&
+    value <= EPOCH_MS_RANGE[1]
+  );
 }
 
 function replaySnapshotValueMatches(
@@ -915,14 +920,19 @@ function replaySnapshotValueMatches(
     const spareActual = Object.keys(actual).filter(
       (key) => !(key in expected) && isCraftReferencePlaceholder(key),
     );
-    const spareAnyActual = Object.keys(actual).filter((key) => !(key in expected));
+    const spareAnyActual = Object.keys(actual).filter(
+      (key) => !(key in expected),
+    );
     return Object.keys(expected).every((key) => {
       if (key in actual)
         return replaySnapshotValueMatches(expected[key], actual[key]);
       const pair = isCraftReferencePlaceholder(key)
         ? spareAnyActual.shift()
         : spareActual.shift();
-      return pair !== undefined && replaySnapshotValueMatches(expected[key], actual[pair]);
+      return (
+        pair !== undefined &&
+        replaySnapshotValueMatches(expected[key], actual[pair])
+      );
     });
   }
   return stableJson(expected) === stableJson(actual);
@@ -2605,7 +2615,10 @@ export function createReplayController(
           (candidate) => candidate.kind === 'craft' && isComparable(candidate),
         ) ?? [];
     const waitForObservedCall = async (index: number): Promise<boolean> => {
-      while (realDateNow() < settleDeadline && observedCalls().length <= index) {
+      while (
+        realDateNow() < settleDeadline &&
+        observedCalls().length <= index
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       return observedCalls().length > index;
@@ -3549,14 +3562,21 @@ export function splitPageReloads(
       event.payload['initial'] === true &&
       event.participantId
     )
-      boots.set(event.participantId, [...(boots.get(event.participantId) ?? []), event]);
+      boots.set(event.participantId, [
+        ...(boots.get(event.participantId) ?? []),
+        event,
+      ]);
   const reloaded = [...boots].filter(([, loads]) => loads.length > 1);
   if (reloaded.length === 0) return session;
   const loadOf = new Map<string, readonly SendContextEvent[]>(reloaded);
   const segmentId = (participantId: string, load: number) =>
-    load === 0 ? participantId : `${participantId}${PAGE_RELOAD_PARTICIPANT_SEPARATOR}${load}`;
+    load === 0
+      ? participantId
+      : `${participantId}${PAGE_RELOAD_PARTICIPANT_SEPARATOR}${load}`;
   const loadIndex = (event: SendContextEvent) => {
-    const loads = event.participantId ? loadOf.get(event.participantId) : undefined;
+    const loads = event.participantId
+      ? loadOf.get(event.participantId)
+      : undefined;
     if (!loads) return 0;
     let index = 0;
     for (let load = 1; load < loads.length; load += 1)
@@ -3579,7 +3599,10 @@ export function splitPageReloads(
       let startUrl = participant.startUrl;
       if (load > 0 && firstRoute && isRecord(firstRoute.payload))
         try {
-          startUrl = new URL(String(firstRoute.payload['routeUrl']), participant.startUrl).href;
+          startUrl = new URL(
+            String(firstRoute.payload['routeUrl']),
+            participant.startUrl,
+          ).href;
         } catch {
           // Keep the tab's first address when the reloaded one cannot be read.
         }
@@ -3587,8 +3610,16 @@ export function splitPageReloads(
       return {
         ...(load === 0 ? participant : rest),
         id: segmentId(participant.id, load),
-        ...(load > 0 ? { title: `${participant.title} · rechargé`, startUrl, createdAt: iso(boot.timestamp) } : {}),
-        ...(next ? { status: 'completed' as const, updatedAt: iso(next.timestamp) } : {}),
+        ...(load > 0
+          ? {
+              title: `${participant.title} · rechargé`,
+              startUrl,
+              createdAt: iso(boot.timestamp),
+            }
+          : {}),
+        ...(next
+          ? { status: 'completed' as const, updatedAt: iso(next.timestamp) }
+          : {}),
       };
     });
   });
@@ -3643,11 +3674,17 @@ export function cutUnfinishedTail(
 ): Readonly<{ session: SendContextReplayExport; cut?: ReplayTailCut }> {
   const events = [...session.events].sort((a, b) => a.sequence - b.sequence);
   const steps = events.filter(isReplayStep);
-  const candidates: { at: number; reason: ReplayTailCutReason; operationId?: string }[] = [];
+  const candidates: {
+    at: number;
+    reason: ReplayTailCutReason;
+    operationId?: string;
+  }[] = [];
 
   const finished = new Set(
     events
-      .filter((event) => event.phase === 'succeeded' || event.phase === 'failed')
+      .filter(
+        (event) => event.phase === 'succeeded' || event.phase === 'failed',
+      )
       .flatMap((event) => (event.operationId ? [event.operationId] : [])),
   );
   const unfinished = events.find(
@@ -3659,11 +3696,15 @@ export function cutUnfinishedTail(
   );
   if (unfinished) {
     // The action that started it: the last one recorded before it.
-    const cause = [...steps].reverse().find((step) => step.sequence <= unfinished.sequence);
+    const cause = [...steps]
+      .reverse()
+      .find((step) => step.sequence <= unfinished.sequence);
     candidates.push({
       at: cause?.sequence ?? unfinished.sequence,
       reason: 'missing-result',
-      ...(unfinished.operationId ? { operationId: unfinished.operationId } : {}),
+      ...(unfinished.operationId
+        ? { operationId: unfinished.operationId }
+        : {}),
     });
   }
 
@@ -3684,8 +3725,13 @@ export function cutUnfinishedTail(
 
   const reload = events.find(isDocumentReloadInvocation);
   if (reload) {
-    const cause = [...steps].reverse().find((step) => step.sequence <= reload.sequence);
-    candidates.push({ at: cause?.sequence ?? reload.sequence, reason: 'reload-requested' });
+    const cause = [...steps]
+      .reverse()
+      .find((step) => step.sequence <= reload.sequence);
+    candidates.push({
+      at: cause?.sequence ?? reload.sequence,
+      reason: 'reload-requested',
+    });
   }
 
   const first = candidates.sort((left, right) => left.at - right.at)[0];
@@ -3712,7 +3758,9 @@ export function cutUnfinishedTail(
         !ended.has(event.operationId),
     );
     if (!orphan) break;
-    const cause = [...steps].reverse().find((step) => step.sequence <= orphan.sequence);
+    const cause = [...steps]
+      .reverse()
+      .find((step) => step.sequence <= orphan.sequence);
     first.at = Math.min(first.at - 1, cause?.sequence ?? orphan.sequence);
   }
   const kept = events.filter((event) => event.sequence < first.at);
@@ -3725,11 +3773,20 @@ export function cutUnfinishedTail(
       events: kept,
       clips: session.clips.map((clip) =>
         isRecord(clip) && Array.isArray(clip['eventIds'])
-          ? { ...clip, eventIds: (clip['eventIds'] as string[]).filter((id) => keptIds.has(id)) }
+          ? {
+              ...clip,
+              eventIds: (clip['eventIds'] as string[]).filter((id) =>
+                keptIds.has(id),
+              ),
+            }
           : clip,
       ) as SendContextReplayExport['clips'],
       ...(session.snapshots
-        ? { snapshots: session.snapshots.filter((snapshot) => snapshot.capturedAt <= lastKeptAt) }
+        ? {
+            snapshots: session.snapshots.filter(
+              (snapshot) => snapshot.capturedAt <= lastKeptAt,
+            ),
+          }
         : {}),
     },
     cut: {

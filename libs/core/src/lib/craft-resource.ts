@@ -2,7 +2,7 @@ import {
   DestroyRef,
   effect,
   inject,
-  Injector,
+  CraftInjector,
   type ResourceLoaderParams,
   type ResourceOptions,
   type ResourceSnapshot,
@@ -30,13 +30,17 @@ export type CraftResourceOptions<Value, Params> = Omit<
   /** @internal Source name used by the server policy gate. */
   ssrSourceName?: string;
   /** @internal Notified when an active loader actually publishes its result. */
-  onLoaderResolved?: (value: Value, params: Params, signal: AbortSignal) => void;
+  onLoaderResolved?: (
+    value: Value,
+    params: Params,
+    signal: AbortSignal,
+  ) => void;
 };
 
 export function craftResource<Value, Params>(
   options: CraftResourceOptions<Value, Params>,
 ): CraftResourceRef<Value, Params> {
-  const injector = options.injector ?? inject(Injector);
+  const injector = options.injector ?? inject(CraftInjector);
   const valueState = craftSignal<Value | undefined>(options.defaultValue, {
     equal: options.equal as
       | ((a: Value | undefined, b: Value | undefined) => boolean)
@@ -78,7 +82,7 @@ export function craftResource<Value, Params>(
     // A sibling resource can publish its reset before this resource's own
     // cleanup runs. No new work belongs to an injector tree being destroyed.
     for (
-      let owner: Injector | null | undefined = injector;
+      let owner: CraftInjector | null | undefined = injector;
       owner;
       owner = owner.ɵparent
     ) {

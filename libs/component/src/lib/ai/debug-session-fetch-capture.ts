@@ -1,8 +1,6 @@
 import type { SendContextSession } from '@craft-ts/core';
-import {
-  getCurrentStartCorrelationId,
-  ɵisCraftHttpTransportActive,
-} from '@craft-ts/core';
+import { getCurrentStartCorrelationId } from '@craft-ts/core';
+import { ɵisCraftHttpTransportActive } from '@craft-ts/core/internal';
 import {
   redactDebugSessionHeaders,
   redactDebugSessionReferences,

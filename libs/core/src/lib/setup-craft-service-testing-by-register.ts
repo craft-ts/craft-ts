@@ -1,12 +1,11 @@
 import { SERVICE_APP_START_REQUEST_MARKER } from './craft-generator-runtime';
 import {
-  createEnvironmentInjector,
-  type EnvironmentInjector,
-  Injector,
-  runInInjectionContext,
+  createCraftChildInjector,
+  CraftInjector,
+  runInCraftContext,
   type Signal,
   type WritableSignal,
-  ɵINJECTOR_SCOPE,
+  ɵCRAFT_INJECTOR_SCOPE,
 } from './host/craft-compat';
 import {
   createExposedServiceValue,
@@ -44,8 +43,6 @@ import type {
   RootExposureKey,
   Simplify,
 } from './craft-service.shared';
-import type { CraftInjector } from './host/craft-injector';
-
 type RegisterRealEntry = 'real';
 type RegisterNotReachedEntry = 'notReached';
 type AppStartDecision = 'run' | 'ignore';
@@ -546,12 +543,10 @@ type ServiceBoundaryOnlyBoundaryRegisterShape<Target extends ServiceReference> =
           : Name
         : never]:
         | RegisterRealEntry
-          | RequiredUsedMockImplementation<
-              DependencyNodeDerivedPropertiesUsed<
-                RegisterNodeMap<Target>[Name]
-              >
-            >
-          | CompleteMockImplementation<DependencyOutputForName<Target, Name>>
+        | RequiredUsedMockImplementation<
+            DependencyNodeDerivedPropertiesUsed<RegisterNodeMap<Target>[Name]>
+          >
+        | CompleteMockImplementation<DependencyOutputForName<Target, Name>>
         | MockImplementationForNode<Target, Name, RegisterNodeMap<Target>[Name]>
         | RegisterNotReachedEntry;
     }>
@@ -1080,7 +1075,7 @@ function assertRootRuntimeEntry(
   if (rootScope === 'toProvide' || rootScope === 'manuallyProvidedAtRoot') {
     if (!isProviderOverride(entry)) {
       throw new Error(
-        `setupTestingService requires a real provider for the SUT "${rootName}".`,
+        `setupCraftServiceTestingByRegister requires a real provider for the SUT "${rootName}".`,
       );
     }
 
@@ -1090,7 +1085,7 @@ function assertRootRuntimeEntry(
 
   if (entry !== 'real') {
     throw new Error(
-      `setupTestingService requires "${rootName}" to be marked as "real".`,
+      `setupCraftServiceTestingByRegister requires "${rootName}" to be marked as "real".`,
     );
   }
 }
@@ -1266,13 +1261,13 @@ function createRegisterTestingContext(
 }
 
 function createTestingInjector(providers: CraftServiceProvider[]) {
-  const environmentInjector = createEnvironmentInjector(
+  const environmentInjector = createCraftChildInjector(
     [
-      { provide: ɵINJECTOR_SCOPE, useValue: 'root' },
+      { provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' },
       ...ɵcraftTestProviders(),
       ...providers,
     ],
-    Injector.NULL as EnvironmentInjector,
+    CraftInjector.NULL as CraftInjector,
     'CraftServiceTestingByRegister',
   );
   const injector = environmentInjector;
@@ -1281,7 +1276,7 @@ function createTestingInjector(providers: CraftServiceProvider[]) {
     environmentInjector,
     injector,
     run<T>(fn: () => T): T {
-      return injector.run(() => runInInjectionContext(environmentInjector, fn));
+      return injector.run(() => runInCraftContext(environmentInjector, fn));
     },
   };
 }
@@ -1560,6 +1555,3 @@ export const setupCraftServiceTestingByRegister = Object.assign(
     boundaryOnly: setupCraftServiceTestingByRegisterBoundaryOnly,
   },
 );
-
-/** Backward-compatible alias for `setupCraftServiceTestingByRegister`. */
-export const setupTestingService = setupCraftServiceTestingByRegister;

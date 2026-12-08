@@ -1,15 +1,14 @@
 // @vitest-environment node
 import {
-  APP_INITIALIZER,
   CraftHostElementError,
   craftComputed,
   craftService,
   DestroyRef,
   markYieldableValue,
   state,
-  ɵinject as inject,
   craftMethod,
 } from '@craft-ts/core';
+import { ɵinject as inject, ɵCRAFT_APP_START } from '@craft-ts/core/internal';
 import { describe, expect, it, vi } from 'vitest';
 import {
   bootstrapCraftOnHost,
@@ -620,7 +619,7 @@ describe('a mount the host refuses', () => {
           root,
           providers: [
             {
-              provide: APP_INITIALIZER,
+              provide: ɵCRAFT_APP_START,
               multi: true,
               useValue: () => inject(DestroyRef).onDestroy(cleaned),
             },

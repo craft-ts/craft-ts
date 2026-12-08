@@ -11,6 +11,9 @@ export default defineConfig({
   cacheDir: path.join(workspace, 'node_modules/.vite/apps/docs-herbier-test'),
   resolve: {
     alias: {
+      '@craft-ts/core/testing': lib('core', 'src/testing.ts'),
+      '@craft-ts/core/devtools': lib('core', 'src/devtools.ts'),
+      '@craft-ts/core/internal': lib('core', 'src/internal.ts'),
       '@craft-ts/core': lib('core'),
       '@craft-ts/component': lib('component'),
       '@craft-ts/style/vite': lib('style', 'src/plugin/vite.ts'),
@@ -20,8 +23,14 @@ export default defineConfig({
       '@craft-ts/docs-ui/node': lib('docs-ui', 'src/node.ts'),
       '@craft-ts/docs-ui/style': lib('docs-ui', 'src/style.ts'),
       '@craft-ts/docs-ui': lib('docs-ui'),
-      '@craft-ts/dev-tools/template-migration': lib('dev-tools', 'src/template-migration.ts'),
-      'virtual:craft-style.css': path.join(import.meta.dirname, 'src/empty.css'),
+      '@craft-ts/dev-tools/template-migration': lib(
+        'dev-tools',
+        'src/template-migration.ts',
+      ),
+      'virtual:craft-style.css': path.join(
+        import.meta.dirname,
+        'src/empty.css',
+      ),
     },
   },
   test: {

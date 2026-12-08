@@ -12,7 +12,7 @@ describe('sourceFromEvent', () => {
 
   it('should create a signal source that updates on event', () => {
     let eventSource!: SourceFromEvent<MouseEvent>;
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       eventSource = sourceFromEvent<MouseEvent>(button, 'click');
     });
     expect(eventSource()).toBe(undefined);
@@ -24,7 +24,7 @@ describe('sourceFromEvent', () => {
 
   it('should remove listener when disposed manually', () => {
     let eventSource!: SourceFromEvent<MouseEvent>;
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       eventSource = sourceFromEvent<MouseEvent>(button, 'click');
     });
 
@@ -47,7 +47,7 @@ describe('sourceFromEvent', () => {
 
   it('should call dispose when DestroyRef triggers onDestroy', () => {
     let eventSource!: SourceFromEvent<MouseEvent>;
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       eventSource = sourceFromEvent<MouseEvent>(button, 'click');
     });
 
@@ -71,7 +71,7 @@ describe('sourceFromEvent', () => {
       offsetX: number;
       offsetY: number;
     }>;
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       eventSource = sourceFromEvent(button, 'click', {
         computedValue: (event: MouseEvent) => ({
           offsetX: event.offsetX,

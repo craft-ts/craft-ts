@@ -5,21 +5,23 @@ import { mountCraftComponent } from '../bridge';
 import { button, div, input, span } from '../hyperscript';
 import { renderCraftComponent } from '../testing';
 import {
-  createEnvironmentInjector,
-  Injector,
-  runInInjectionContext,
+  createCraftChildInjector,
+  CraftInjector,
+  runInCraftContext,
 } from '../host-runtime';
 import {
   craftException,
   craftMethod,
   craftService,
   setCurrentStartCorrelationId,
-  setupCraftServiceTest,
   type CraftServiceProvider,
+} from '@craft-ts/core';
+import {
   ɵgetCraftRootDefaultProviders,
   ɵinjectSendContextSession,
   ɵregisterCraftReplayTarget,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
+import { setupCraftServiceTest } from '@craft-ts/core/testing';
 import { AiContextMenu } from './ai-context-menu';
 import {
   provideAiContextMenuController,
@@ -103,15 +105,15 @@ describe('provideSendContextToAi', () => {
   });
 
   it('waits for Record when automatic recording is disabled', () => {
-    const parent = createEnvironmentInjector(
+    const parent = createCraftChildInjector(
       [
         ...ɵgetCraftRootDefaultProviders(),
         ...provideSendContextToAi({ recording: false }),
       ],
-      Injector.NULL,
+      CraftInjector.NULL,
       'SendContextRecordingDisabledTestRoot',
     );
-    const session = runInInjectionContext(parent, () =>
+    const session = runInCraftContext(parent, () =>
       ɵinjectSendContextSession(),
     );
     expect(session?.activeClip).toBeUndefined();
@@ -126,15 +128,15 @@ describe('provideSendContextToAi', () => {
   });
 
   it('starts an application session when automatic recording is enabled', () => {
-    const parent = createEnvironmentInjector(
+    const parent = createCraftChildInjector(
       [
         ...ɵgetCraftRootDefaultProviders(),
         ...provideSendContextToAi({ recording: true }),
       ],
-      Injector.NULL,
+      CraftInjector.NULL,
       'SendContextRecordingEnabledTestRoot',
     );
-    const session = runInInjectionContext(parent, () =>
+    const session = runInCraftContext(parent, () =>
       ɵinjectSendContextSession(),
     );
     expect(session?.activeClip?.label).toBe('Application session');
@@ -204,7 +206,7 @@ describe('provideSendContextToAi', () => {
       scroller.scrollTop = 321;
     }
     rendered.nativeElement.querySelector('button')?.click();
-    const session = runInInjectionContext(rendered.injector, () =>
+    const session = runInCraftContext(rendered.injector, () =>
       ɵinjectSendContextSession(),
     );
 
@@ -255,7 +257,7 @@ describe('provideSendContextToAi', () => {
     const rendered = await renderCraftComponent(component, {
       providers: [...provideCraftDebugSessionCapture()] as never,
     });
-    const session = runInInjectionContext(rendered.injector, () =>
+    const session = runInCraftContext(rendered.injector, () =>
       ɵinjectSendContextSession(),
     );
     const privateField =
@@ -356,12 +358,12 @@ describe('provideSendContextToAi', () => {
       },
     );
 
-    const parent = createEnvironmentInjector(
+    const parent = createCraftChildInjector(
       [
         ...ɵgetCraftRootDefaultProviders(),
         ...provideSendContextToAi({ recording: true }),
       ],
-      Injector.NULL,
+      CraftInjector.NULL,
       'SendContextAiTestRoot',
     );
     const host = document.createElement('div');
@@ -394,7 +396,7 @@ describe('provideSendContextToAi', () => {
       },
     );
 
-    const parent = createEnvironmentInjector(
+    const parent = createCraftChildInjector(
       [
         ...ɵgetCraftRootDefaultProviders(),
         ...provideSendContextToAi({
@@ -404,7 +406,7 @@ describe('provideSendContextToAi', () => {
           },
         }),
       ],
-      Injector.NULL,
+      CraftInjector.NULL,
       'SendContextAiLauncherRoot',
     );
     const host = document.createElement('div');
@@ -516,12 +518,12 @@ describe('provideSendContextToAi', () => {
         },
       );
 
-      const parent = createEnvironmentInjector(
+      const parent = createCraftChildInjector(
         [
           ...ɵgetCraftRootDefaultProviders(),
           ...provideSendContextToAi({ recording: true }),
         ],
-        Injector.NULL,
+        CraftInjector.NULL,
         'SendContextAiPersistenceRoot',
       );
       const host = document.createElement('div');

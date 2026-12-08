@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ControlRoom } from './control-room';
@@ -10,7 +11,7 @@ function mount() {
   const mounted = mountCraftComponent(
     ControlRoom,
     element,
-    CraftTestBed.inject(Injector),
+    CraftTestBed.inject(CraftInjector),
   );
   CraftTestBed.tick();
   return { element, mounted };
@@ -129,12 +130,16 @@ describe('ControlRoom', () => {
       element.querySelector('[role="checkbox"]')?.getAttribute('aria-checked'),
     ).toBe('true');
 
-    element.querySelector<HTMLButtonElement>('[aria-label="Choose #ef4444"]')!.click();
+    element
+      .querySelector<HTMLButtonElement>('[aria-label="Choose #ef4444"]')!
+      .click();
     CraftTestBed.tick();
     expect(element.textContent).toContain('Signal colour #ef4444');
 
     element
-      .querySelector<HTMLButtonElement>('[data-testid="control-room-disclosure"]')!
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="control-room-disclosure"]',
+      )!
       .click();
     CraftTestBed.tick();
     expect(element.textContent).toContain(
@@ -147,7 +152,8 @@ describe('ControlRoom', () => {
     CraftTestBed.tick();
     expect(element.textContent).toContain('Step 1 of 4');
 
-    const field = element.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const field =
+      element.querySelector<HTMLInputElement>('input[type="text"]')!;
     field.value = 'Shift A';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     CraftTestBed.tick();

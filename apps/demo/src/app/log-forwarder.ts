@@ -4,8 +4,8 @@ import {
   craftUse,
   DestroyRef,
   type Provider,
-  ɵinject as inject,
 } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
 import {
   SERVICE_RUNTIME_OVERRIDES,
   type ConsoleServiceApi,

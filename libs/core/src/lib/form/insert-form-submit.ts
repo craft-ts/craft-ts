@@ -6,8 +6,8 @@ import {
   computed,
   effect,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   Signal,
   untracked,
 } from '../host/craft-compat';
@@ -66,23 +66,22 @@ type MutationSubmitExceptions<
       Identifier
     >;
 
-type SubmitExceptionUnion<SubmitCraftResource> =
-  SubmitCraftResource extends {
-    exceptions: YieldableReactiveValue<{
-      list: (infer ExceptionList)[];
-    }>;
-  }
-    ? ExceptionList
-    : SubmitCraftResource extends ResourceLikeMutationRef<
-    any,
-    any,
-    any,
-    any,
-    any,
-    any,
-    infer MutationExceptions,
-    any
-  >
+type SubmitExceptionUnion<SubmitCraftResource> = SubmitCraftResource extends {
+  exceptions: YieldableReactiveValue<{
+    list: (infer ExceptionList)[];
+  }>;
+}
+  ? ExceptionList
+  : SubmitCraftResource extends ResourceLikeMutationRef<
+        any,
+        any,
+        any,
+        any,
+        any,
+        any,
+        infer MutationExceptions,
+        any
+      >
     ? MutationSubmitExceptions<MutationExceptions, unknown>
     : SubmitCraftResource extends ResourceByIdLikeMutationRef<
           any,
@@ -97,10 +96,10 @@ type SubmitExceptionUnion<SubmitCraftResource> =
         >
       ? MutationSubmitExceptions<MutationExceptions, GroupIdentifier>
       : SubmitCraftResource extends {
-              exceptions: Signal<{ list: (infer ExceptionList)[] }>;
-            }
-          ? ExceptionList
-          : never;
+            exceptions: Signal<{ list: (infer ExceptionList)[] }>;
+          }
+        ? ExceptionList
+        : never;
 
 type SubmitMutation = {
   type: 'resourceLike';
@@ -316,11 +315,11 @@ function createSubmitSourceResolver(source: unknown) {
   // per form (a parallel form builds one per item): keep its result.
   let boundResult: { value: any } | undefined;
 
-  return (injector: Injector): any => {
+  return (injector: CraftInjector): any => {
     if (!isShortcut) return source;
     if (boundResult) return boundResult.value;
 
-    const value = runInInjectionContext(
+    const value = runInCraftContext(
       injector,
       () =>
         runCraftGenerator({
@@ -412,12 +411,12 @@ export function insertFormSubmit<
   FormValue,
   unknown,
   {
-      submit: () => void;
-      hasSubmitExceptions: Signal<boolean>;
-      submitExceptions: Signal<
-        ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
-      >;
-    }
+    submit: () => void;
+    hasSubmitExceptions: Signal<boolean>;
+    submitExceptions: Signal<
+      ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
+    >;
+  }
 >;
 export function insertFormSubmit<
   FormValue,
@@ -439,12 +438,12 @@ export function insertFormSubmit<
   FormValue,
   unknown,
   {
-      submit: () => void;
-      hasSubmitExceptions: Signal<boolean>;
-      submitExceptions: Signal<
-        ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
-      >;
-    },
+    submit: () => void;
+    hasSubmitExceptions: Signal<boolean>;
+    submitExceptions: Signal<
+      ToSubmitExceptions<SubmitExceptions, Config, unknown>[]
+    >;
+  },
   YieldedOfSource<SubmitSource>
 >;
 export function insertFormSubmit<
@@ -477,12 +476,12 @@ export function insertFormSubmit<
   FormValue,
   FormIdentifier,
   {
-      submit: () => void;
-      hasSubmitExceptions: Signal<boolean>;
-      submitExceptions: Signal<
-        ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
-      >;
-    }
+    submit: () => void;
+    hasSubmitExceptions: Signal<boolean>;
+    submitExceptions: Signal<
+      ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
+    >;
+  }
 >;
 export function insertFormSubmit<
   FormValue,
@@ -510,12 +509,12 @@ export function insertFormSubmit<
   FormValue,
   FormIdentifier,
   {
-      submit: () => void;
-      hasSubmitExceptions: Signal<boolean>;
-      submitExceptions: Signal<
-        ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
-      >;
-    },
+    submit: () => void;
+    hasSubmitExceptions: Signal<boolean>;
+    submitExceptions: Signal<
+      ToSubmitExceptions<SubmitExceptions, Config, FormIdentifier>[]
+    >;
+  },
   YieldedOfSource<SubmitSourceById>
 >;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -540,10 +539,10 @@ export function insertFormSubmit(
     setAttemptedSubmit: () => void;
     setSubmitting: (submitting: boolean) => void;
     formIdentifier: unknown;
-    injector: Injector;
+    injector: CraftInjector;
     validatedFormValue: Signal<ValidatedFormValue<unknown>>;
   }) {
-    const callbackInjector = injector ?? inject(Injector);
+    const callbackInjector = injector ?? inject(CraftInjector);
     const submitCraftResource = resolveSubmitSource(callbackInjector);
     const submitCraftResourceTarget = computed(() => {
       if (

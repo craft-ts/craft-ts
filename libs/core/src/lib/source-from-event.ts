@@ -1,5 +1,5 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   DestroyRef,
   inject,
   ValueEqualityFn,
@@ -49,7 +49,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * **Injection Context:**
  * - Must be called within a Craft injection context
  * - Typically called in component constructor or class fields
- * - Uses `assertInInjectionContext()` for safety
+ * - Uses `assertInCraftContext()` for safety
  *
  * @template T - The type of the event object
  * @template ComputedValue - The type after optional transformation
@@ -73,22 +73,20 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * @example
  * Basic click event source
  * ```ts
- * @Component({
- *   selector: 'app-clicker',
- *   template: '<button>Click me</button>',
- *   providers: [provideClickTrackerStore()],
- * })
- * export class ClickerComponent {
- *   store = ClickTrackerStore();
- *
- *   // Mutation executes automatically on click
- * }
+ * export const Clicker = craftComponent(
+ *   'Clicker',
+ *   { providers: [provideClickTrackerStore()] },
+ *   function* () {
+ *     // The mutation runs on every click on the tracked element.
+ *     yield* ClickTrackerStore();
+ *     return button({ id: 'clicker' }, 'Click me');
+ *   },
+ * );
  *
  * const { ClickTrackerStore, provideClickTrackerStore } = craftService(
  *   { name: 'ClickTrackerStore', providedIn: 'toProvide' },
  *   function* () {
- *     const hostElement = inject(ElementRef<HTMLElement>).nativeElement;
- *     const clickSource = sourceFromEvent<MouseEvent>(hostElement, 'click');
+ *     const clickSource = sourceFromEvent<MouseEvent>(document, 'click');
  *
  *     const trackClick = yield* mutation({
  *       method: afterRecomputation(clickSource, (event) => ({
@@ -112,14 +110,14 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * @example
  * Window scroll event with transformation
  * ```ts
- * @Component({
- *   selector: 'app-infinite-scroll',
- *   template: '...',
- *   providers: [provideInfiniteScrollStore()],
- * })
- * export class InfiniteScrollComponent {
- *   store = InfiniteScrollStore();
- * }
+ * export const InfiniteScroll = craftComponent(
+ *   'InfiniteScroll',
+ *   { providers: [provideInfiniteScrollStore()] },
+ *   function* () {
+ *     yield* InfiniteScrollStore();
+ *     return div('...');
+ *   },
+ * );
  *
  * const { InfiniteScrollStore, provideInfiniteScrollStore } = craftService(
  *   { name: 'InfiniteScrollStore', providedIn: 'toProvide' },
@@ -156,22 +154,20 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * @example
  * Form input event for real-time validation
  * ```ts
- * @Component({
- *   selector: 'app-search',
- *   template: '<input type="text" placeholder="Search..." />',
- *   providers: [provideSearchStore()],
- * })
- * export class SearchComponent {
- *   store = SearchStore();
- *
- *   // Query executes on input changes
- * }
+ * export const Search = craftComponent(
+ *   'Search',
+ *   { providers: [provideSearchStore()] },
+ *   function* () {
+ *     // The query runs on every input event.
+ *     yield* SearchStore();
+ *     return input({ type: 'text', placeholder: 'Search...' });
+ *   },
+ * );
  *
  * const { SearchStore, provideSearchStore } = craftService(
  *   { name: 'SearchStore', providedIn: 'toProvide' },
  *   function* () {
- *     const hostElement = inject(ElementRef<HTMLElement>).nativeElement;
- *     const inputSource = sourceFromEvent(hostElement, 'input', {
+ *     const inputSource = sourceFromEvent(document, 'input', {
  *       computedValue: (event: Event) => {
  *         const target = event.target as HTMLInputElement;
  *         return target.value;
@@ -218,29 +214,32 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * @example
  * Custom DOM event
  * ```ts
- * @Component({
- *   selector: 'app-custom-events',
- *   template: '<div></div>',
- *   providers: [provideCustomEventsStore()],
- * })
- * export class CustomEventsComponent {
- *   private readonly _elementRef = inject(ElementRef<HTMLElement>);
- *   store = CustomEventsStore();
- *
- *   triggerCustomEvent() {
- *     const event = new CustomEvent('custom-event', {
- *       detail: { data: 'Hello from custom event' },
- *     });
- *     this._elementRef.nativeElement.dispatchEvent(event);
- *   }
- * }
+ * export const CustomEvents = craftComponent(
+ *   'CustomEvents',
+ *   { providers: [provideCustomEventsStore()] },
+ *   function* () {
+ *     yield* CustomEventsStore();
+ *     return button(
+ *       {
+ *         type: 'button',
+ *         click: (event: MouseEvent) =>
+ *           event.currentTarget?.dispatchEvent(
+ *             new CustomEvent('custom-event', {
+ *               bubbles: true,
+ *               detail: { data: 'Hello from custom event' },
+ *             }),
+ *           ),
+ *       },
+ *       'Send',
+ *     );
+ *   },
+ * );
  *
  * const { CustomEventsStore, provideCustomEventsStore } = craftService(
  *   { name: 'CustomEventsStore', providedIn: 'toProvide' },
  *   function* () {
- *     const hostElement = inject(ElementRef<HTMLElement>).nativeElement;
  *     const customEventSource = sourceFromEvent<CustomEvent<{ data: string }>>(
- *       hostElement,
+ *       document,
  *       'custom-event',
  *       {
  *         computedValue: (event) => event.detail.data,
@@ -263,43 +262,32 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * @example
  * Manual disposal for dynamic elements
  * ```ts
- * @Component({
- *   selector: 'app-dynamic',
- *   template: '...',
- * })
- * export class DynamicComponent {
- *   private clickSource?: SourceFromEvent<MouseEvent>;
+ * let clickSource: SourceFromEvent<MouseEvent> | undefined;
  *
- *   attachListener(element: HTMLElement) {
- *     // Remove previous listener if exists
- *     this.clickSource?.dispose();
+ * function attachListener(element: HTMLElement) {
+ *   // Remove the previous listener, if any, then attach to the new element.
+ *   clickSource?.dispose();
+ *   clickSource = sourceFromEvent<MouseEvent>(element, 'click');
+ * }
  *
- *     // Attach to new element
- *     this.clickSource = sourceFromEvent<MouseEvent>(element, 'click');
- *
- *     // Use in store
- *     // ...
- *   }
- *
- *   detachListener() {
- *     // Manually remove listener before component destruction
- *     this.clickSource?.dispose();
- *     this.clickSource = undefined;
- *   }
+ * function detachListener() {
+ *   // Remove the listener before its owner is destroyed.
+ *   clickSource?.dispose();
+ *   clickSource = undefined;
  * }
  * ```
  *
  * @example
  * Multiple event sources for keyboard shortcuts
  * ```ts
- * @Component({
- *   selector: 'app-shortcuts',
- *   template: '...',
- *   providers: [provideShortcutsStore()],
- * })
- * export class ShortcutsComponent {
- *   store = ShortcutsStore();
- * }
+ * export const Shortcuts = craftComponent(
+ *   'Shortcuts',
+ *   { providers: [provideShortcutsStore()] },
+ *   function* () {
+ *     yield* ShortcutsStore();
+ *     return div('...');
+ *   },
+ * );
  *
  * const { ShortcutsStore, provideShortcutsStore } = craftService(
  *   { name: 'ShortcutsStore', providedIn: 'toProvide' },
@@ -368,7 +356,7 @@ export function sourceFromEvent(
     };
   },
 ): SourceFromEvent<unknown> {
-  assertInInjectionContext(sourceFromEvent);
+  assertInCraftContext(sourceFromEvent);
   const eventSignalSource = signalSource<unknown>(eventName, options?.source);
 
   const listener = (event: Event) => {

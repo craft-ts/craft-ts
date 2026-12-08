@@ -1,6 +1,4 @@
-import {
-  type Signal,
-} from './host/craft-compat';
+import { type Signal } from './host/craft-compat';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { craftException } from './craft-exception';
 import { craftGen } from './craft-gen';
@@ -54,7 +52,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         component: Stub,
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -73,7 +70,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -95,7 +91,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -114,7 +109,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -138,7 +132,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -160,7 +153,6 @@ describe('route handleExceptions (third argument)', () => {
       'new',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           yield* authFail();
           yield* profileFail();
@@ -185,7 +177,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -201,7 +192,6 @@ describe('route handleExceptions (third argument)', () => {
         'user/:userId',
         {
           loadComponent: () => Promise.resolve({ default: Stub }),
-          componentDeps: {},
           canActivate: function* () {
             return yield* authFail();
           },
@@ -223,7 +213,6 @@ describe('route handleExceptions (third argument)', () => {
   it('allows the 2-arg form for a route that cannot throw', () => {
     const def = craftRoute('plain', {
       loadComponent: () => Promise.resolve({ default: Stub }),
-      componentDeps: {},
     });
     expect(def.path).toBe('plain');
   });
@@ -232,7 +221,6 @@ describe('route handleExceptions (third argument)', () => {
     // @ts-expect-error handleExceptions must be passed as craftRoute()'s third argument
     craftRoute('user/:userId', {
       loadComponent: () => Promise.resolve({ default: Stub }),
-      componentDeps: {},
       canActivate: function* () {
         return yield* authFail();
       },
@@ -246,7 +234,6 @@ describe('route handleExceptions (third argument)', () => {
         'user/:userId',
         {
           loadComponent: () => Promise.resolve({ default: Stub }),
-          componentDeps: {},
           canMatch: function* () {
             return yield* flagOff();
           },
@@ -278,7 +265,6 @@ describe('route handleExceptions (third argument)', () => {
     const { demoRoutes } = craftRoutes('demo', [
       craftRoute('user/:userId', {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -294,7 +280,6 @@ describe('route handleExceptions (third argument)', () => {
         'user/:userId',
         {
           loadComponent: () => Promise.resolve({ default: Stub }),
-          componentDeps: {},
           canActivate: function* () {
             return yield* authFail();
           },
@@ -326,7 +311,6 @@ describe('route handleExceptions (third argument)', () => {
       'user/:userId',
       {
         loadComponent: () => Promise.resolve({ default: Stub }),
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },
@@ -354,14 +338,13 @@ describe('route handleExceptions (third argument)', () => {
         ':userId',
         {
           component: Stub,
-          componentDeps: {},
           canActivate: function* () {
             return yield* disabled();
           },
         },
         {
           USER_DISABLED: craftExceptionHandler(function* ({ renderComponent }) {
-            return renderComponent({ component: Stub, componentDeps: {} });
+            return renderComponent({ component: Stub });
           }),
         },
       ),
@@ -386,7 +369,6 @@ describe('route handleExceptions (third argument)', () => {
       ':userId',
       {
         component: Stub,
-        componentDeps: {},
         canActivate: function* () {
           return yield* authFail();
         },

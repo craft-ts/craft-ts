@@ -1,7 +1,4 @@
-import {
-  Signal,
-  signal,
-} from './host/craft-compat';
+import { Signal, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { asyncProcess } from './async-process';
 import { CraftResourceStatus } from './util/craft-resource-status';
@@ -56,7 +53,7 @@ describe('AsyncProcess', () => {
     vi.resetAllMocks();
   });
   it('should enable to define async method and be called with a method', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myAsyncProcess = craftUse(
         asyncProcess('myAsyncProcess', {
           method: ({
@@ -93,7 +90,7 @@ describe('AsyncProcess', () => {
   });
 
   it('should enable to define async method bind to a source', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const searchSource = signalSource<{
         searchChange: string;
         timeToWait: number;
@@ -139,7 +136,7 @@ describe('AsyncProcess', () => {
   });
 
   it('preserves the previous value while a new async process is loading when configured', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const processRef = craftUse(
         asyncProcess('processRef', {
           method: (value: string) => value,
@@ -165,7 +162,7 @@ describe('AsyncProcess', () => {
   });
 
   it('should return undefined with value when status is error', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myAsyncProcess = craftUse(
         asyncProcess('myAsyncProcess', {
           method: (shouldFail: boolean) => shouldFail,
@@ -197,14 +194,19 @@ describe('AsyncProcess', () => {
     const { AsyncParams } = craftService(
       { name: 'AsyncParams', providedIn: 'global' },
       function* () {
-        yield* craftExpose('normalize', (userId: string): string => userId.trim());
+        yield* craftExpose('normalize', (userId: string): string =>
+          userId.trim(),
+        );
       },
     );
     const { AsyncApi } = craftService(
       { name: 'AsyncApi', providedIn: 'global' },
       function* () {
-        yield* craftExpose('load', (userId: string): Promise<{ userId: string }> =>
-          Promise.resolve({ userId }));
+        yield* craftExpose(
+          'load',
+          (userId: string): Promise<{ userId: string }> =>
+            Promise.resolve({ userId }),
+        );
       },
     );
     const { AsyncTools } = craftService(
@@ -214,7 +216,7 @@ describe('AsyncProcess', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const asyncRef = craftUse(
         asyncProcess(
           'asyncRef',
@@ -256,13 +258,16 @@ describe('AsyncProcess', () => {
     const { AsyncApiRuntime } = craftService(
       { name: 'AsyncApiRuntime', providedIn: 'global' },
       function* () {
-        yield* craftExpose('load', async (userId: string): Promise<{ userId: string }> => ({
-          userId,
-        }));
+        yield* craftExpose(
+          'load',
+          async (userId: string): Promise<{ userId: string }> => ({
+            userId,
+          }),
+        );
       },
     );
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const asyncRef = craftUse(
         asyncProcess(
           'asyncRef',
@@ -297,7 +302,7 @@ describe('AsyncProcess', () => {
 
 describe('AsyncProcess types without identifier', () => {
   it('should infer correctly the types of AsyncProcess', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const { AsyncProcessOutput } = craftService(
         { name: 'AsyncProcessOutput', providedIn: 'function' },
         function* () {
@@ -427,7 +432,7 @@ describe('AsyncProcess types without identifier', () => {
   });
 
   it('should infer correctly the AsyncProcess bind to a source type, and not exposed the method bind to a source', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const searchSource = signalSource<{ searchChangeText: string }>(
         'searchSource',
       );
@@ -542,7 +547,7 @@ describe('AsyncProcess types without identifier', () => {
   });
 
   it('should infer correctly the AsyncProcess bind to a method', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _AsyncProcessOutput = craftUse(
         asyncProcess('_AsyncProcessOutput', {
           method: (searchChange: string) => {
@@ -579,7 +584,7 @@ describe('AsyncProcess types without identifier', () => {
   });
 
   it('should infer correctly the AsyncProcess bind to a source', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const searchSource = signalSource<{ searchChange: string }>(
         'searchSource',
       );
@@ -624,7 +629,7 @@ describe('AsyncProcess types without identifier', () => {
 
 describe('AsyncProcess types with identifier', () => {
   it('selectOrCreate returns an idle resource without changing select', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const asyncProcessRef = craftUse(
         asyncProcess('asyncProcessRef', {
           method: (id: string) => id,
@@ -643,7 +648,7 @@ describe('AsyncProcess types with identifier', () => {
   });
 
   it('should infer correctly the types of AsyncProcess', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const { AsyncProcessOutput } = craftService(
         { name: 'AsyncProcessOutput', providedIn: 'function' },
         function* () {
@@ -776,7 +781,7 @@ describe('AsyncProcess types with identifier', () => {
   });
 
   it('should infer correctly the AsyncProcess bind to a source type, and not exposed the method bind to a source', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const searchSource = signalSource<{ searchChangeText: string }>(
         'searchSource',
       );
@@ -889,7 +894,7 @@ describe('AsyncProcess types with identifier', () => {
   });
 
   it('should infer correctly the AsyncProcess bind to a method', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _AsyncProcessOutput = craftUse(
         asyncProcess('_AsyncProcessOutput', {
           method: (searchChange: string) => {
@@ -921,7 +926,7 @@ describe('AsyncProcess types with identifier', () => {
   });
 
   it('should infer correctly the AsyncProcess bind to a source', async () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const searchSource = signalSource<{ searchChange: string }>(
         'searchSource',
       );
@@ -956,7 +961,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('typing: exposes exceptions in insertions context', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const shouldFail = signal(true);
 
       craftUse(
@@ -984,76 +989,74 @@ describe('asyncProcess exceptions', () => {
             },
           },
           function* ({ exceptions, hasException, state }) {
-              const _state = yield* state();
-                      expectTypeOf(_state).toEqualTypeOf<{
-                        id: string;
-                        name: string;
-                        email: string;
-                      }>();
-              const _exceptions4 = yield* exceptions();
-                      expectTypeOf(_exceptions4).toEqualTypeOf<{
-                        list: (
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Param';
-                                scope: 'params';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Loader';
-                                scope: 'loader';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                        )[];
-                        params?:
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Param';
-                                scope: 'params';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                          | undefined;
-                        loader?:
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Loader';
-                                scope: 'loader';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                          | undefined;
-                      }>();
-              const _hasException = yield* hasException();
-                      expectTypeOf(_hasException).toEqualTypeOf<boolean>();
-                      expectTypeOf(exceptions).toBeFunction();
-              const _exceptions3 = yield* exceptions();
-                      expectTypeOf(_exceptions3)
-                        .toHaveProperty('list')
-                        .toBeArray();
-              const _exceptions2 = yield* exceptions();
-                      expectTypeOf(_exceptions2).toHaveProperty('params');
-              const _exceptions = yield* exceptions();
-                      expectTypeOf(_exceptions).toHaveProperty('loader');
+            const _state = yield* state();
+            expectTypeOf(_state).toEqualTypeOf<{
+              id: string;
+              name: string;
+              email: string;
+            }>();
+            const _exceptions4 = yield* exceptions();
+            expectTypeOf(_exceptions4).toEqualTypeOf<{
+              list: (
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Param';
+                      scope: 'params';
                     },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Loader';
+                      scope: 'loader';
+                    },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+              )[];
+              params?:
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Param';
+                      scope: 'params';
+                    },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+                | undefined;
+              loader?:
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Loader';
+                      scope: 'loader';
+                    },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+                | undefined;
+            }>();
+            const _hasException = yield* hasException();
+            expectTypeOf(_hasException).toEqualTypeOf<boolean>();
+            expectTypeOf(exceptions).toBeFunction();
+            const _exceptions3 = yield* exceptions();
+            expectTypeOf(_exceptions3).toHaveProperty('list').toBeArray();
+            const _exceptions2 = yield* exceptions();
+            expectTypeOf(_exceptions2).toHaveProperty('params');
+            const _exceptions = yield* exceptions();
+            expectTypeOf(_exceptions).toHaveProperty('loader');
+          },
         ),
       );
     });
   });
 
   it('typing: captures exception returned by method and loader', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const shouldFail = signal(true);
       const asyncProcessRef = craftUse(
         asyncProcess('asyncProcessRef', {
@@ -1104,7 +1107,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('typing with identifier: captures exception returned by method and loader', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const shouldFailMethod = signal(true);
       const shouldFailLoader = signal(true);
 
@@ -1190,7 +1193,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('typing with identifier: return select exceptions for an identifier', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const asyncProcessRef = craftUse(
         asyncProcess('asyncProcessRef', {
           method: (value: string) => value,
@@ -1247,7 +1250,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('typing with identifier: supports union of loader exceptions', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const failed = signal(true);
       const asyncProcessRef = craftUse(
         asyncProcess('asyncProcessRef', {
@@ -1310,7 +1313,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('captures exception returned by method and does not trigger loader', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async ({ params }: { params: string }) => ({
         id: params,
       }));
@@ -1343,7 +1346,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('captures exception returned by loader without exposing a value', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const asyncProcessRef = craftUse(
         asyncProcess('asyncProcessRef', {
           method: (value: string) => value,
@@ -1369,7 +1372,7 @@ describe('asyncProcess exceptions', () => {
   });
 
   it('keeps method exceptions global in parallel asyncProcess', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const asyncProcessRef = craftUse(
         asyncProcess('asyncProcessRef', {
           method: (id: 'A' | 'B') =>
@@ -1399,7 +1402,7 @@ describe('AsyncProcess with params config', () => {
   });
 
   it('should accept params config and auto-trigger loader', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myAsyncProcess = craftUse(
         asyncProcess('myAsyncProcess', {
           params: () => '5',
@@ -1424,7 +1427,7 @@ describe('AsyncProcess with params config', () => {
   });
 
   it('should accept params config with identifier', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myAsyncProcess = craftUse(
         asyncProcess('myAsyncProcess', {
           params: () => '5',
@@ -1451,7 +1454,7 @@ describe('AsyncProcess with params config', () => {
   });
 
   it('gives its insertions the cancelLoading and reload the context type promises', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const file = signal<string | undefined>(undefined);
       let reads = 0;
       const preview = craftUse(
@@ -1500,7 +1503,7 @@ describe('AsyncProcess with params config', () => {
 
 describe('AsyncProcess types with params config', () => {
   it('should infer correctly the types of asyncProcess with params (no identifier)', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _asyncProcessOutput = craftUse(
         asyncProcess('_asyncProcessOutput', {
           params: () => '5',
@@ -1541,7 +1544,7 @@ describe('AsyncProcess types with params config', () => {
   });
 
   it('should infer correctly the types of asyncProcess with params and identifier', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _asyncProcessOutput = craftUse(
         asyncProcess('_asyncProcessOutput', {
           params: () => '5',
@@ -1597,7 +1600,7 @@ describe('asyncProcess — providers', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const processRef = craftUse(
         asyncProcess(
           'processRef',
@@ -1633,7 +1636,7 @@ describe('asyncProcess — providers', () => {
   it('exposes the asyncProcess resource context to runtime observers', () => {
     let resourceContext: PrimitiveResourceRuntimeContext | undefined;
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const processRef = craftUse(
         asyncProcess('processRef', {
           providers: [
@@ -1664,7 +1667,7 @@ describe('asyncProcess — providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const processRef = craftUse(
         asyncProcess('processRef', {
           providers: [
@@ -1696,7 +1699,7 @@ describe('asyncProcess — providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const withProvider = craftUse(
         asyncProcess('withProvider', {
           providers: [
@@ -1738,7 +1741,7 @@ describe('asyncProcess — providers', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const withoutProviders = craftUse(
         asyncProcess('withoutProviders', {
           method: (id: string) => id,

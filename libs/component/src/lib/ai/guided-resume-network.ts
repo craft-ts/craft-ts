@@ -1,8 +1,5 @@
-import {
-  craftException,
-  ɵinstallCraftHttpResumeBarrier,
-  type CraftHttpTraceContext,
-} from '@craft-ts/core';
+import { craftException, type CraftHttpTraceContext } from '@craft-ts/core';
+import { ɵinstallCraftHttpResumeBarrier } from '@craft-ts/core/internal';
 
 export type GuidedResumeMockCase =
   | Readonly<{
@@ -46,30 +43,54 @@ export async function resolveGuidedResumeScenarioReferences(
   fetcher: typeof fetch = fetch,
 ): Promise<GuidedResumeNetwork> {
   if (network.mode !== 'mocked') return network;
-  const mocks = await Promise.all(network.mocks.map(async (mock) => ({
-    ...mock,
-    cases: await Promise.all(mock.cases.map(async (candidate) => {
-      if (candidate.kind !== 'success' || !candidate.scenario) return candidate;
-      const { operationId, scenarioId, catalogVersion } = candidate.scenario;
-      const query = new URLSearchParams({ operationId, scenarioId });
-      const response = await fetcher(`${origin}/__craft/scenarios?${query}`);
-      const body = (await response.json()) as Record<string, unknown>;
-      if (!response.ok)
-        throw new Error(String(body['error'] ?? `Scénario ${operationId}/${scenarioId} introuvable.`));
-      if (
-        typeof body['catalogVersion'] !== 'string' ||
-        body['catalogVersion'] !== catalogVersion
-      )
-        throw new Error(`Référence périmée pour ${operationId}/${scenarioId} : le catalogue a changé. Rechercher le scénario à nouveau puis réparer la recette.`);
-      if (body['category'] !== 'success' || typeof body['response'] !== 'string')
-        throw new Error(`Le scénario ${operationId}/${scenarioId} ne fournit pas une réponse de succès encodée.`);
-      return {
-        ...candidate,
-        response: body['response'],
-        scenario: { operationId, scenarioId, catalogVersion: body['catalogVersion'] },
-      };
+  const mocks = await Promise.all(
+    network.mocks.map(async (mock) => ({
+      ...mock,
+      cases: await Promise.all(
+        mock.cases.map(async (candidate) => {
+          if (candidate.kind !== 'success' || !candidate.scenario)
+            return candidate;
+          const { operationId, scenarioId, catalogVersion } =
+            candidate.scenario;
+          const query = new URLSearchParams({ operationId, scenarioId });
+          const response = await fetcher(
+            `${origin}/__craft/scenarios?${query}`,
+          );
+          const body = (await response.json()) as Record<string, unknown>;
+          if (!response.ok)
+            throw new Error(
+              String(
+                body['error'] ??
+                  `Scénario ${operationId}/${scenarioId} introuvable.`,
+              ),
+            );
+          if (
+            typeof body['catalogVersion'] !== 'string' ||
+            body['catalogVersion'] !== catalogVersion
+          )
+            throw new Error(
+              `Référence périmée pour ${operationId}/${scenarioId} : le catalogue a changé. Rechercher le scénario à nouveau puis réparer la recette.`,
+            );
+          if (
+            body['category'] !== 'success' ||
+            typeof body['response'] !== 'string'
+          )
+            throw new Error(
+              `Le scénario ${operationId}/${scenarioId} ne fournit pas une réponse de succès encodée.`,
+            );
+          return {
+            ...candidate,
+            response: body['response'],
+            scenario: {
+              operationId,
+              scenarioId,
+              catalogVersion: body['catalogVersion'],
+            },
+          };
+        }),
+      ),
     })),
-  })));
+  );
   return { ...network, mocks };
 }
 
@@ -127,8 +148,7 @@ export function resolveGuidedResumeMock(
       ? payload['id']
       : `${context.method.toUpperCase()} ${normalizeRequestUrl(context)}`;
   const endpoint = network.mocks.find(
-    (mock) =>
-      mock.call === call || normalizeMockCall(mock.call) === call,
+    (mock) => mock.call === call || normalizeMockCall(mock.call) === call,
   );
   if (!endpoint)
     return {
@@ -162,7 +182,9 @@ export function resolveGuidedResumeMock(
             _tag: selected.tag,
             scope:
               selected.scope ??
-              (normalizeMockCall(endpoint.call) ? 'HttpClient' : 'ServerFunction'),
+              (normalizeMockCall(endpoint.call)
+                ? 'HttpClient'
+                : 'ServerFunction'),
             identifier: endpoint.call,
           },
           selected.payload,

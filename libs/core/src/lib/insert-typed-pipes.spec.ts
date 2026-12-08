@@ -29,7 +29,7 @@ import {
 
 describe('typed insertion pipes', () => {
   it('resolves a replay method when host instance ordinals changed after reload', () => {
-    const registry = CraftTestBed.runInInjectionContext(() =>
+    const registry = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftMethodReplayRegistry(),
     );
     const calls: unknown[][] = [];
@@ -49,7 +49,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('does not guess between replay methods with the same ordinal-free address', () => {
-    const registry = CraftTestBed.runInInjectionContext(() =>
+    const registry = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftMethodReplayRegistry(),
     );
     const unregisterFirst = registry.register(
@@ -73,7 +73,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('reports an unknown replay method instead of invoking an approximate address', () => {
-    const registry = CraftTestBed.runInInjectionContext(() =>
+    const registry = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftMethodReplayRegistry(),
     );
 
@@ -87,7 +87,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('composes state insertions, exposes previous outputs, and supports generators', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const executionOrder: string[] = [];
       const counter = craftUse(
         state(
@@ -119,7 +119,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('types a name exposed by several members as the union of their values, the rightmost winning at runtime', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const counter = craftUse(
         state(
           'overriddenCounter',
@@ -174,7 +174,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('does not narrow a name to a member that may not expose it (conditional override)', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const buildState = (override: boolean) =>
         craftUse(
           state(
@@ -228,7 +228,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('composes query insertions without an explicit context', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query(
           'users',
@@ -256,7 +256,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('keeps query types when a pipe contains a mutation reaction', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       let loads = 0;
       const save = craftUse(
         mutation('saveItem', {
@@ -363,7 +363,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('infers a per-identifier factory in either order of a query pipe', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const identifierFirst = craftUse(
         query(
           'inferredIdentifierFirst',
@@ -411,7 +411,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('composes mutation insertions without an explicit context', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const save = craftUse(
         mutation(
           'save',
@@ -438,8 +438,10 @@ describe('typed insertion pipes', () => {
   });
 
   it('composes queryParams insertions without an explicit context', () => {
-    CraftTestBed.configureTestingModule({ providers: [...provideCraftRouter([])] });
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.configureTestingModule({
+      providers: [...provideCraftRouter([])],
+    });
+    CraftTestBed.runInCraftContext(() => {
       const pagination = craftUse(
         queryParams(
           'pagination',
@@ -462,7 +464,10 @@ describe('typed insertion pipes', () => {
               );
             },
             function* ({ insertions }) {
-              yield* craftMethod('nextPage', () => insertions.currentPage() + 1);
+              yield* craftMethod(
+                'nextPage',
+                () => insertions.currentPage() + 1,
+              );
             },
           ),
         ),
@@ -476,7 +481,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('composes asyncProcess insertions without an explicit context', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const process = craftUse(
         asyncProcess(
           'process',
@@ -503,7 +508,9 @@ describe('typed insertion pipes', () => {
   });
 
   it('registers methods from every stateful primitive insertion for replay', async () => {
-    CraftTestBed.configureTestingModule({ providers: [...provideCraftRouter([])] });
+    CraftTestBed.configureTestingModule({
+      providers: [...provideCraftRouter([])],
+    });
     const calls: Array<readonly [string, unknown]> = [];
     const insertion = (primitive: string) =>
       function* () {
@@ -512,7 +519,7 @@ describe('typed insertion pipes', () => {
         );
       };
 
-    const { registry, before } = CraftTestBed.runInInjectionContext(() => {
+    const { registry, before } = CraftTestBed.runInCraftContext(() => {
       const registry = ɵinjectCraftMethodReplayRegistry();
       const before = new Set(registry.addresses());
       craftUse(state('replay-state', 0, insertion('state')));
@@ -560,9 +567,12 @@ describe('typed insertion pipes', () => {
       return { registry, before };
     });
 
-    const addresses = registry.addresses().filter(
-      (address) => !before.has(address) && address.includes('method:replayCall'),
-    );
+    const addresses = registry
+      .addresses()
+      .filter(
+        (address) =>
+          !before.has(address) && address.includes('method:replayCall'),
+      );
     expect(addresses).toHaveLength(5);
     for (const primitive of [
       'state',
@@ -590,7 +600,7 @@ describe('typed insertion pipes', () => {
   });
 
   it('composes state machine insertions and exposes previous outputs', () => {
-    const machine = CraftTestBed.runInInjectionContext(() =>
+    const machine = CraftTestBed.runInCraftContext(() =>
       craftUse(
         craftStateMachine(
           'pipe-machine',

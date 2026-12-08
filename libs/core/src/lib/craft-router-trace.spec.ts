@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { createCraftInjector } from './host/craft-injector';
 import {
-  APP_INITIALIZER,
-  createEnvironmentInjector,
-  Injector,
-  runInInjectionContext,
-  type EnvironmentInjector,
+  CRAFT_APP_START,
+  createCraftChildInjector,
+  CraftInjector,
+  runInCraftContext,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CraftRouter, provideCraftRouter } from './craft-router';
-import { ɵinjectCraftRouterRuntime, provideCraftRouterRuntimeValue } from './craft-router-tokens';
+import {
+  ɵinjectCraftRouterRuntime,
+  provideCraftRouterRuntimeValue,
+} from './craft-router-tokens';
 import {
   executeCraftRouterTrace,
   provideCraftRouterTrace,
@@ -26,10 +28,10 @@ const context: CraftRouterTraceContext = {
   url: '/demo',
 };
 
-function runAppInitializers(injector: EnvironmentInjector): void {
-  const initializers = injector.get(APP_INITIALIZER, []);
+function runAppInitializers(injector: CraftInjector): void {
+  const initializers = injector.get(CRAFT_APP_START, []);
   for (const initializer of initializers) {
-    runInInjectionContext(injector, initializer);
+    runInCraftContext(injector, initializer);
   }
 }
 
@@ -37,20 +39,27 @@ describe('craft router trace', () => {
   it('composes router trace wrappers in registration order', () => {
     const calls: string[] = [];
 
-    const injector = createEnvironmentInjector([
-        provideCraftRouterTrace((_trace: CraftRouterTraceContext, next: () => unknown) => {
+    const injector = createCraftChildInjector(
+      [
+        provideCraftRouterTrace(
+          (_trace: CraftRouterTraceContext, next: () => unknown) => {
             calls.push('outer:start');
             const result = next();
             calls.push('outer:end');
             return result;
-          }),
-        provideCraftRouterTrace((_trace: CraftRouterTraceContext, next: () => unknown) => {
+          },
+        ),
+        provideCraftRouterTrace(
+          (_trace: CraftRouterTraceContext, next: () => unknown) => {
             calls.push('inner:start');
             const result = next();
             calls.push('inner:end');
             return result;
-          }),
-      ], createCraftInjector([]));
+          },
+        ),
+      ],
+      createCraftInjector([]),
+    );
 
     const result = executeCraftRouterTrace(injector, context, () => 'rendered');
 
@@ -65,7 +74,7 @@ describe('craft router trace', () => {
 
   it('boots standalone and traces Craft navigation events', async () => {
     const traces: CraftRouterTraceContext[] = [];
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [
         provideCraftRouter([]),
         provideCraftRouterTrace((traceContext, next) => {
@@ -78,7 +87,7 @@ describe('craft router trace', () => {
 
     expect(() => runAppInitializers(injector)).not.toThrow();
 
-    const router = runInInjectionContext(injector, () => craftUse(CraftRouter()));
+    const router = runInCraftContext(injector, () => craftUse(CraftRouter()));
     await router.navigateByUrl('/home', { replaceUrl: true });
 
     const events = traces.filter((trace) => trace.kind === 'routerEvent');
@@ -98,7 +107,7 @@ describe('craft router trace', () => {
   });
 
   it('does not throw when Craft router is absent', () => {
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [provideCraftRouterTrace((_traceContext, next) => next())],
       createCraftInjector([]),
     );

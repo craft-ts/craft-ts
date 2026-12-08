@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  craftNodeDirective,
-  DestroyRef,
-  ɵinject as inject,
-} from '@craft-ts/core';
+import { craftNodeDirective, DestroyRef } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
 import { craftComponent, div, span } from '../index';
 import { renderCraftComponent } from './testing';
 

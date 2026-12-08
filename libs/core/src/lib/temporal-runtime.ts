@@ -2,7 +2,7 @@ import { runCraftCleanups } from './lifecycle';
 import {
   DestroyRef,
   inject,
-  InjectionToken,
+  CraftToken,
   type Provider,
 } from './host/craft-compat';
 
@@ -196,7 +196,7 @@ function normalizeMaxAttempts(value: number | undefined): number {
 
 // This optional runtime must be available while the generator runtime starts.
 // A host injection token keeps it separate from Craft's generator-based services.
-export const CRAFT_TEMPORAL_RUNTIME = new InjectionToken<CraftTemporalRuntime>(
+export const CRAFT_TEMPORAL_RUNTIME = new CraftToken<CraftTemporalRuntime>(
   'CRAFT_TEMPORAL_RUNTIME',
   {
     providedIn: 'root',
@@ -294,7 +294,9 @@ function withScheduledContext(callback: () => void): () => void {
   return [...temporalContextCarriers]
     .map((carrier) => [carrier, carrier.capture()] as const)
     .reduceRight<() => void>(
-      (next, [carrier, captured]) => () => carrier.run(captured, next),
+      (next, [carrier, captured]) =>
+        () =>
+          carrier.run(captured, next),
       callback,
     );
 }
@@ -818,12 +820,17 @@ export class VirtualCraftTemporalRuntime extends BaseCraftTemporalRuntime {
    * `dateNow()` must still read the hour of the recording, not 1970. Without
    * it, civil time is the virtual time itself.
    */
-  constructor(initialTime = 0, options: Readonly<{ dateOrigin?: number }> = {}) {
+  constructor(
+    initialTime = 0,
+    options: Readonly<{ dateOrigin?: number }> = {},
+  ) {
     super();
     assertFiniteTime(initialTime, 'initialTime');
-    if (options.dateOrigin !== undefined) assertFiniteTime(options.dateOrigin, 'dateOrigin');
+    if (options.dateOrigin !== undefined)
+      assertFiniteTime(options.dateOrigin, 'dateOrigin');
     this.currentTime = initialTime;
-    this.civilOffset = options.dateOrigin === undefined ? 0 : options.dateOrigin - initialTime;
+    this.civilOffset =
+      options.dateOrigin === undefined ? 0 : options.dateOrigin - initialTime;
   }
 
   now(): number {

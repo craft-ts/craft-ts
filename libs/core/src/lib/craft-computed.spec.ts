@@ -1,7 +1,4 @@
-import {
-  computed,
-  signal,
-} from './host/craft-compat';
+import { computed, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   beforeAll,
@@ -41,10 +38,12 @@ describe('craftComputed', () => {
   it('should work with a plain computation function', () => {
     class CounterComponent {
       readonly count = signal(0);
-      readonly doubled = craftUse(craftComputed('doubled', () => this.count() * 2));
+      readonly doubled = craftUse(
+        craftComputed('doubled', () => this.count() * 2),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
 
@@ -55,7 +54,7 @@ describe('craftComputed', () => {
 
   it('memoizes repeated reads until a dependency changes', () => {
     const computation = vi.fn(() => 42);
-    const value = CraftTestBed.runInInjectionContext(() =>
+    const value = CraftTestBed.runInCraftContext(() =>
       craftUse(craftComputed('value', computation)),
     );
 
@@ -70,7 +69,7 @@ describe('craftComputed', () => {
     const craftSource = craftSignal(2);
     const otherSource = signal(3);
     const computation = vi.fn(() => craftSource() * otherSource());
-    const value = CraftTestBed.runInInjectionContext(() =>
+    const value = CraftTestBed.runInCraftContext(() =>
       craftUse(craftComputed('single-evaluation', computation)),
     );
     const consumer = computed(() => craftUse(value()));
@@ -93,7 +92,7 @@ describe('craftComputed', () => {
 
   it('invalidates an computed when a Craft dependency changes', () => {
     const source = craftSignal(2);
-    const value = CraftTestBed.runInInjectionContext(() =>
+    const value = CraftTestBed.runInCraftContext(() =>
       craftUse(craftComputed('value', () => source() * 3)),
     );
     const consumer = computed(() => craftUse(value()));
@@ -107,13 +106,15 @@ describe('craftComputed', () => {
 
   it('recovers an consumer after a thrown first evaluation', () => {
     const ready = craftSignal(false);
-    const value = CraftTestBed.runInInjectionContext(() =>
-      craftUse(craftComputed('recover', () => {
-        if (!ready()) {
-          throw new Error('not ready');
-        }
-        return 'recovered';
-      })),
+    const value = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        craftComputed('recover', () => {
+          if (!ready()) {
+            throw new Error('not ready');
+          }
+          return 'recovered';
+        }),
+      ),
     );
     const consumer = computed(() => craftUse(value()));
 
@@ -128,8 +129,10 @@ describe('craftComputed', () => {
     const useSecond = craftSignal(false);
     const first = signal('first');
     const second = signal('second');
-    const value = CraftTestBed.runInInjectionContext(() =>
-      craftUse(craftComputed('conditional', () => (useSecond() ? second() : first()))),
+    const value = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        craftComputed('conditional', () => (useSecond() ? second() : first())),
+      ),
     );
     const consumer = computed(() => craftUse(value()));
 
@@ -146,7 +149,7 @@ describe('craftComputed', () => {
   it('stays lazy after an unread Craft invalidation', () => {
     const source = craftSignal(1);
     const computation = vi.fn(() => source() * 2);
-    const value = CraftTestBed.runInInjectionContext(() =>
+    const value = CraftTestBed.runInCraftContext(() =>
       craftUse(craftComputed('lazy', computation)),
     );
 
@@ -171,13 +174,15 @@ describe('craftComputed', () => {
 
       // The host form binds `this` inside the generator (and the computation
       // it returns) to the component instance.
-      readonly tripled = craftUse(craftComputed('tripled', this, function* () {
-        const multiplier = yield* Multiplier();
-        return this.count() * multiplier.factor;
-      }));
+      readonly tripled = craftUse(
+        craftComputed('tripled', this, function* () {
+          const multiplier = yield* Multiplier();
+          return this.count() * multiplier.factor;
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
 
@@ -188,13 +193,15 @@ describe('craftComputed', () => {
 
   it('should reject onAppStart inside craftComputed generators', () => {
     class InvalidComponent {
-      readonly value = craftUse(craftComputed('value', function* () {
-        yield* onAppStart(() => undefined);
-        return 42;
-      }));
+      readonly value = craftUse(
+        craftComputed('value', function* () {
+          yield* onAppStart(() => undefined);
+          return 42;
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new InvalidComponent(),
     );
     expect(() => craftUse(component.value())).toThrow(
@@ -212,14 +219,18 @@ describe('craftComputed', () => {
 
     class CounterComponent {
       readonly count = signal(0);
-      readonly doubled = craftUse(craftComputed('doubled', () => this.count() * 2));
-      readonly tripled = craftUse(craftComputed('tripled', this, function* () {
-        const m = yield* Multiplier4();
-        return this.count() * m.factor;
-      }));
+      readonly doubled = craftUse(
+        craftComputed('doubled', () => this.count() * 2),
+      );
+      readonly tripled = craftUse(
+        craftComputed('tripled', this, function* () {
+          const m = yield* Multiplier4();
+          return this.count() * m.factor;
+        }),
+      );
     }
 
-    const component = CraftTestBed.runInInjectionContext(
+    const component = CraftTestBed.runInCraftContext(
       () => new CounterComponent(),
     );
 
@@ -252,10 +263,12 @@ describe('craftComputed', () => {
 
     class Component {
       readonly count = signal(0);
-      readonly value = craftUse(craftComputed('value', this, function* () {
-        const m = yield* Multiplier5();
-        return this.count() * m.factor;
-      }));
+      readonly value = craftUse(
+        craftComputed('value', this, function* () {
+          const m = yield* Multiplier5();
+          return this.count() * m.factor;
+        }),
+      );
     }
 
     type ExpectedDeps = {

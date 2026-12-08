@@ -4,11 +4,13 @@ import {
   captureCraftReplayTransportEvent,
   craftReplayAdapter,
   provideCraftReplayTransports,
-  ɵinjectSendContextSession,
-  ɵrunInInjectionContext as runInInjectionContext,
-  ɵsetCraftReplayMode,
+  runInCraftContext,
   type CraftInjector,
 } from '@craft-ts/core';
+import {
+  ɵinjectSendContextSession,
+  ɵsetCraftReplayMode,
+} from '@craft-ts/core/internal';
 import {
   ɵcreateCraftApplicationInjector,
   ɵrunCraftAppInitializers,
@@ -55,7 +57,7 @@ describe('debug session replay bridge with a custom transport adapter', () => {
     cleanups.push(() => injector.destroy());
     for (const result of ɵrunCraftAppInitializers(injector))
       if (typeof result === 'function') cleanups.push(result as () => void);
-    const session = runInInjectionContext(injector, () =>
+    const session = runInCraftContext(injector, () =>
       ɵinjectSendContextSession(),
     );
     if (!session) throw new Error('The debug session capture is not enabled.');

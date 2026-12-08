@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-import {
-  CraftTestBed,
-  ɵInjector as Injector,
-  craftMethod,
-} from '@craft-ts/core';
+import { CraftInjector, craftMethod } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -88,7 +85,7 @@ describe('guide/i18n/tokens.md #di-token', () => {
     const mounted = mountCraftComponent(
       ShippingLine,
       host,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
     expect(host.textContent).toContain('kg');

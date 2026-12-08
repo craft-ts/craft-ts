@@ -1,12 +1,12 @@
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  CraftTestBed,
   craftUse,
   provideCraftRouter,
   provideCraftSchemaValidationPolicy,
   withHashLocation,
-  ɵInjector as Injector,
+  CraftInjector,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { expect, inject, vi } from 'vitest';
 import { ReviewApp } from '../src/review-app';
 import { provideReviewAppModel, ReviewAppModel } from '../src/review-app.model';
@@ -27,10 +27,20 @@ export function mountReviewApp(scenario: ReviewScenario) {
     const served = url.startsWith('/')
       ? `${server}${url}`
       : url.replace(window.location.origin, server);
-    const answer = fetchFromPage(input instanceof Request ? new Request(served, input) : served, init);
+    const answer = fetchFromPage(
+      input instanceof Request ? new Request(served, input) : served,
+      init,
+    );
     if (process.env['REVIEW_APP_TRACE'])
       void answer.then(async (response) =>
-        console.log('FETCH', init?.method ?? 'GET', served.replace(server, ''), init?.body ? String(init.body).slice(0, 300) : '', response.status, (await response.clone().text()).slice(0, 200)),
+        console.log(
+          'FETCH',
+          init?.method ?? 'GET',
+          served.replace(server, ''),
+          init?.body ? String(init.body).slice(0, 300) : '',
+          response.status,
+          (await response.clone().text()).slice(0, 200),
+        ),
       );
     return answer;
   });
@@ -45,9 +55,11 @@ export function mountReviewApp(scenario: ReviewScenario) {
   });
   const element = document.createElement('div');
   document.body.append(element);
-  mountCraftComponent(ReviewApp, element, CraftTestBed.inject(Injector));
+  mountCraftComponent(ReviewApp, element, CraftTestBed.inject(CraftInjector));
   CraftTestBed.tick();
-  const model = CraftTestBed.runInInjectionContext(() => craftUse(ReviewAppModel()));
+  const model = CraftTestBed.runInCraftContext(() =>
+    craftUse(ReviewAppModel()),
+  );
 
   const text = () => (element.textContent ?? '').replace(/\s+/g, ' ');
   /** What a reviewer can read: the text outside `hidden`. */
@@ -59,11 +71,18 @@ export function mountReviewApp(scenario: ReviewScenario) {
   const shows = (expected: string, timeout = 5_000) =>
     vi.waitFor(() => expect(text()).toContain(expected), { timeout });
   /** The control a reviewer sees under that name, once it is there and enabled. */
-  const control = <T extends HTMLElement = HTMLElement>(name: string, nth = 0) =>
+  const control = <T extends HTMLElement = HTMLElement>(
+    name: string,
+    nth = 0,
+  ) =>
     vi.waitFor(
       () => {
-        const found = [...element.querySelectorAll<T>(`[data-craft-name="${name}"]`)].filter(
-          (node) => node.closest('[hidden]') === null && !(node as { disabled?: boolean }).disabled,
+        const found = [
+          ...element.querySelectorAll<T>(`[data-craft-name="${name}"]`),
+        ].filter(
+          (node) =>
+            node.closest('[hidden]') === null &&
+            !(node as { disabled?: boolean }).disabled,
         )[nth];
         expect(found, `${name} is shown and enabled`).toBeDefined();
         return found!;
@@ -77,7 +96,11 @@ export function mountReviewApp(scenario: ReviewScenario) {
   const choose = async (name: string, value: string) => {
     const field = await control<HTMLSelectElement | HTMLInputElement>(name);
     field.value = value;
-    field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+    field.dispatchEvent(
+      new Event(field instanceof HTMLSelectElement ? 'change' : 'input', {
+        bubbles: true,
+      }),
+    );
     CraftTestBed.tick();
   };
   /** Writes the reason, as typed in the note field. */
@@ -90,15 +113,26 @@ export function mountReviewApp(scenario: ReviewScenario) {
   /** The queue as the review server holds it now. */
   const queue = async () =>
     (await (await fetchFromPage(`${server}/api/review`)).json()) as {
-      cards: { id: string; state: string; previousDecision?: { verdict: string; note?: string } }[];
-      history: { card: { id: string }; decision: { verdict: string; note?: string; retirementReason?: string } }[];
+      cards: {
+        id: string;
+        state: string;
+        previousDecision?: { verdict: string; note?: string };
+      }[];
+      history: {
+        card: { id: string };
+        decision: { verdict: string; note?: string; retirementReason?: string };
+      }[];
       folderLayoutApply?: { applied?: boolean; command: string };
     };
   /** The first control of that name whose text says so. */
   const clickLabelled = async (name: string, label: string) => {
     const target = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll<HTMLElement>(`[data-craft-name="${name}"]`)].find(
-        (node) => node.closest('[hidden]') === null && node.textContent?.includes(label),
+      const found = [
+        ...element.querySelectorAll<HTMLElement>(`[data-craft-name="${name}"]`),
+      ].find(
+        (node) =>
+          node.closest('[hidden]') === null &&
+          node.textContent?.includes(label),
       );
       expect(found, `${name} "${label}"`).toBeDefined();
       return found!;
@@ -106,5 +140,18 @@ export function mountReviewApp(scenario: ReviewScenario) {
     target.click();
     CraftTestBed.tick();
   };
-  return { element, model, text, visibleText, shows, control, click, clickLabelled, choose, writeNote, queue, server };
+  return {
+    element,
+    model,
+    text,
+    visibleText,
+    shows,
+    control,
+    click,
+    clickLabelled,
+    choose,
+    writeNote,
+    queue,
+    server,
+  };
 }

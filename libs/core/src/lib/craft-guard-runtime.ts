@@ -1,4 +1,4 @@
-import { Injector, runInInjectionContext } from './host/craft-compat';
+import { CraftInjector, runInCraftContext } from './host/craft-compat';
 import type { CraftRouter, CraftUrlTree } from './craft-router';
 
 /**
@@ -56,7 +56,7 @@ export type CraftGuardSyncResult =
  */
 export function evaluateCraftGuardSync(
   iterator: Generator<unknown, unknown, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftGuardSyncResult {
   const step = executeCraftRouterTrace(
     injector,
@@ -67,7 +67,7 @@ export function evaluateCraftGuardSync(
       routePhase: 'active',
     },
     () =>
-      runInInjectionContext(injector, () =>
+      runInCraftContext(injector, () =>
         pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
       ),
   );
@@ -194,9 +194,9 @@ function* resolveRouteException(
 // awaits — reusing the same pump/await plumbing as the synchronous re-check.
 async function driveStageToSettled(
   iterator: Generator<unknown, unknown, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
 ): Promise<CraftProgramSettledStep> {
-  const first = runInInjectionContext(injector, () =>
+  const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
   );
 
@@ -205,7 +205,7 @@ async function driveStageToSettled(
 
 async function resolveExceptionOutcomeInternal(
   exception: AnyCraftException,
-  injector: Injector,
+  injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
@@ -216,7 +216,7 @@ async function resolveExceptionOutcomeInternal(
     handleExceptions,
     phase,
   );
-  const first = runInInjectionContext(injector, () =>
+  const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
   );
 
@@ -235,7 +235,7 @@ async function resolveExceptionOutcomeInternal(
 
 async function resolveExceptionOutcome(
   exception: AnyCraftException,
-  injector: Injector,
+  injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
@@ -265,7 +265,7 @@ async function resolveExceptionOutcome(
 // stage's success data.
 async function driveDataStage(
   iterator: Generator<unknown, unknown, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
@@ -299,7 +299,7 @@ async function driveDataStage(
 async function driveTracedDataStage(
   stage: 'match' | 'guard' | 'resolve',
   iterator: Generator<unknown, unknown, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
@@ -326,7 +326,7 @@ async function driveTracedDataStage(
  */
 async function runCraftRouteChainAsyncInternal(
   steps: CraftRouteChainSteps,
-  injector: Injector,
+  injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase = 'enter',
@@ -419,7 +419,7 @@ async function runCraftRouteChainAsyncInternal(
 
 export function runCraftRouteChainAsync(
   steps: CraftRouteChainSteps,
-  injector: Injector,
+  injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase = 'enter',

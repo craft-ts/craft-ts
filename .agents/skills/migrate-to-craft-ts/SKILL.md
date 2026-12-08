@@ -124,7 +124,7 @@ cannot be inferred safely. Preserve unrelated user changes.
 
 - Complete unresolved guards, redirects, lazy collections, inherited
   providers, and dynamic route diagnostics manually.
-- Keep `componentDeps` and per-route `RouteCheckedDI` checks.
+- Mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
 - Prefer provider names and `ProvidedValues = never` after direct Angular DI is
   removed.
 - Use `ComponentDepsOf` and `loadCraftComponent` so route checks derive their contract from the component.

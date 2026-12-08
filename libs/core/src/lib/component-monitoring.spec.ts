@@ -14,18 +14,20 @@ describe('componentMonitoring', () => {
   it('is a no-op by default (no provider registered)', () => {
     CraftTestBed.configureTestingModule({});
     expect(() =>
-      CraftTestBed.runInInjectionContext(() => componentMonitoring()),
+      CraftTestBed.runInCraftContext(() => componentMonitoring()),
     ).not.toThrow();
   });
 
   it('calls a sync monitor factory registered via provideComponentMonitoring', () => {
     let called = false;
     CraftTestBed.configureTestingModule({
-      providers: [provideComponentMonitoring(() => {
-        called = true;
-      })],
+      providers: [
+        provideComponentMonitoring(() => {
+          called = true;
+        }),
+      ],
     });
-    CraftTestBed.runInInjectionContext(() => componentMonitoring());
+    CraftTestBed.runInCraftContext(() => componentMonitoring());
     expect(called).toBe(true);
   });
 
@@ -47,7 +49,7 @@ describe('componentMonitoring', () => {
         }),
       ],
     });
-    CraftTestBed.runInInjectionContext(() => componentMonitoring());
+    CraftTestBed.runInCraftContext(() => componentMonitoring());
     expect(resolvedValues).toEqual(['monitored']);
   });
 
@@ -62,7 +64,7 @@ describe('provideComponentMonitoring', () => {
     const provider = provideComponentMonitoring(fn);
     CraftTestBed.configureTestingModule({ providers: [provider] });
     expect(() =>
-      CraftTestBed.runInInjectionContext(() => componentMonitoring()),
+      CraftTestBed.runInCraftContext(() => componentMonitoring()),
     ).not.toThrow();
   });
 });

@@ -1,4 +1,8 @@
-import { DestroyRef, type Injector, type Provider } from './host/craft-compat';
+import {
+  DestroyRef,
+  type CraftInjector,
+  type Provider,
+} from './host/craft-compat';
 import { runCraftGenerator } from './craft-generator-runtime';
 
 export type CraftTargetKind = 'component' | 'directive';
@@ -9,7 +13,7 @@ export type CraftTargetContext = Readonly<{
   name: string;
   ref: unknown;
   hostName: string;
-  injector: Injector;
+  injector: CraftInjector;
 }>;
 
 export type CraftTargetContextOverrides = Readonly<{
@@ -44,7 +48,7 @@ const NO_TARGET_WRAPPERS: readonly CraftTargetWrapper[] = [];
 
 /** @internal The target wrappers visible from `injector`. */
 export function ɵcraftTargetWrappers(
-  injector: Injector,
+  injector: CraftInjector,
 ): readonly CraftTargetWrapper[] {
   return injector.get(CRAFT_TARGET_WRAPPER as never, NO_TARGET_WRAPPERS);
 }
@@ -57,7 +61,7 @@ export function ɵcraftTargetWrappers(
 export const ɵEMPTY_TARGET_RELEASE: CraftTargetRelease = EMPTY_RELEASE;
 
 export function ɵrunCraftTargetWrappers(
-  injector: Injector,
+  injector: CraftInjector,
   context: CraftTargetContext,
   autoCleanup: boolean,
   /** {@link ɵcraftTargetWrappers} of `injector`, when the caller has them. */

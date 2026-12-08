@@ -15,7 +15,7 @@ describe('craftResource', () => {
 
   function createResource() {
     const params = signal({ id: 1 });
-    return CraftTestBed.runInInjectionContext(() =>
+    return CraftTestBed.runInCraftContext(() =>
       craftResource({
         params: () => params(),
         loader: async ({ params: p }) => ({ id: p.id, name: `item-${p.id}` }),
@@ -43,7 +43,7 @@ describe('craftResource', () => {
     }));
     ɵsetCraftReplayMode(true);
     try {
-      const resource = CraftTestBed.runInInjectionContext(() =>
+      const resource = CraftTestBed.runInCraftContext(() =>
         craftResource({ params: () => params(), loader }),
       );
 
@@ -67,7 +67,7 @@ describe('craftResource', () => {
 
   it('exposes paramSrc as the exact params function passed in', () => {
     const params = signal({ id: 7 });
-    const resource = CraftTestBed.runInInjectionContext(() =>
+    const resource = CraftTestBed.runInCraftContext(() =>
       craftResource({
         params: params,
         loader: async ({ params: p }) => p,
@@ -77,7 +77,7 @@ describe('craftResource', () => {
   });
 
   it('exposes the raw error signal as an internal channel', async () => {
-    const resource = CraftTestBed.runInInjectionContext(() =>
+    const resource = CraftTestBed.runInCraftContext(() =>
       craftResource({
         params: () => ({ id: 1 }),
         loader: async () => {
@@ -114,7 +114,7 @@ describe('craftResource', () => {
 
   it('cancels an in-flight load when a local value is set', async () => {
     let resolve!: (value: { id: number; name: string }) => void;
-    const resource = CraftTestBed.runInInjectionContext(() =>
+    const resource = CraftTestBed.runInCraftContext(() =>
       craftResource({
         params: () => ({ id: 1 }),
         loader: () =>

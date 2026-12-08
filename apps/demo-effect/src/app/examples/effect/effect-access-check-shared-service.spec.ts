@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import {
   installCraftEffectBridge,
   provideLayer,

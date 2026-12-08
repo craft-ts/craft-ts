@@ -96,7 +96,7 @@ function caseSource(n, terminal) {
   if (terminal) {
     body.unshift(
       `import { subscribe, type StreamYielded } from '@craft-ts/stream';`,
-      `import type { CompleteServiceDependencyMapFromYielded, ɵInjector as Injector } from '@craft-ts/core';`,
+      `import type { CompleteServiceDependencyMapFromYielded, CraftInjector } from '@craft-ts/core';`,
     );
     const handlers = Array.from(
       { length: n },
@@ -106,8 +106,8 @@ function caseSource(n, terminal) {
       `type Services = keyof CompleteServiceDependencyMapFromYielded<StreamYielded<typeof out>>;`,
       `export const services: Services[] = [];`,
       n === 0
-        ? `export const handle = subscribe(out, {}, { injector: undefined as unknown as Injector });`
-        : `export const handle = subscribe(out, {\n  exception: {\n${handlers}\n  },\n}, { injector: undefined as unknown as Injector });`,
+        ? `export const handle = subscribe(out, {}, { injector: undefined as unknown as CraftInjector });`
+        : `export const handle = subscribe(out, {\n  exception: {\n${handlers}\n  },\n}, { injector: undefined as unknown as CraftInjector });`,
     );
   }
   return `${body.filter(Boolean).join('\n')}\n`;
@@ -142,6 +142,9 @@ function tsconfigFor(caseName) {
       types: [],
       customConditions: ['@craft-ts/source'],
       paths: {
+        '@craft-ts/core/testing': ['../../libs/core/src/testing.ts'],
+        '@craft-ts/core/devtools': ['../../libs/core/src/devtools.ts'],
+        '@craft-ts/core/internal': ['../../libs/core/src/internal.ts'],
         '@craft-ts/core/server': ['../../libs/core/src/server.ts'],
         '@craft-ts/core': ['../../libs/core/src/index.ts'],
         '@craft-ts/stream': ['../../libs/stream/src/index.ts'],

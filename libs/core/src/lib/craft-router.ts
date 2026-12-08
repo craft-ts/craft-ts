@@ -1,10 +1,9 @@
 import {
   DestroyRef,
-  EnvironmentInjector,
-  Injector,
+  CraftInjector,
   inject,
   getCraftRootDefaultProviders,
-  type EnvironmentProviders,
+  type CraftProviders,
   type Provider,
 } from './host/craft-compat';
 import {
@@ -385,8 +384,8 @@ type RoutePathFromInput<Input extends { to: NavigableRoutePath }> = Extract<
  *
  * This works because the registry is augmented with the slim
  * `CraftRoutesPathRegistry` view (`typeof routes.META_PATHS`) rather than the
- * full `CraftRoutesMetaData`. The slim view excludes `componentDeps`-derived
- * fields, which would otherwise create a self-referencing cycle when the
+ * full `CraftRoutesMetaData`. The slim view excludes the fields derived from
+ * component dependencies, which would otherwise create a self-referencing cycle when the
  * shortcut is called from a component whose own dependency contract is registered:
  *
  *     navigate(...) signature
@@ -461,7 +460,7 @@ export type CraftRouterHelper = WithInternalHelperDependencies<
 export function provideCraftRouter(
   routes: readonly CraftCompiledRoute[] | readonly { readonly path?: string }[],
   ...features: Array<CraftLoadingFeature | unknown>
-): (Provider | EnvironmentProviders)[] {
+): (Provider | CraftProviders)[] {
   const loadingFeatures: CraftLoadingFeature[] = [];
   const configuredRoutes = [...(routes as readonly CraftCompiledRoute[])];
   const useHashLocation = features.some(isCraftHashLocationFeature);
@@ -783,7 +782,7 @@ function commitCraftMatch(
 
 async function resolveFunctionRedirectTo(
   match: CraftMatch,
-  parent: EnvironmentInjector,
+  parent: CraftInjector,
 ): Promise<string | null> {
   const redirectTo = match.route.redirectTo;
   if (typeof redirectTo !== 'function') {
@@ -794,7 +793,7 @@ async function resolveFunctionRedirectTo(
     : [];
   const injector =
     providers.length > 0
-      ? Injector.create({
+      ? CraftInjector.create({
           providers,
           parent,
           name: 'CraftRedirectTo',
@@ -871,7 +870,7 @@ function provideCraftRouterRuntime(
       const location = injectCraftLocation();
       const compiled = injectCraftCompiledRoutes();
       const history = injectCraftHistory();
-      const environmentInjector = inject(EnvironmentInjector);
+      const environmentInjector = inject(CraftInjector);
       const titleStrategy = createCraftTitleStrategy();
       const match = craftSignal<CraftMatch | null>(null);
       currentMatch = match;

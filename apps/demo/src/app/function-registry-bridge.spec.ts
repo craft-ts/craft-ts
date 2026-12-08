@@ -15,11 +15,8 @@ import type {
   PrimitiveResourceRuntimeContext,
   StateMethodRuntimeContext,
 } from '@craft-ts/core';
-import {
-  CraftTestBed,
-  ɵInjector as Injector,
-  ɵrunInInjectionContext as runInInjectionContext,
-} from '@craft-ts/core';
+import { CraftInjector, runInCraftContext } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 
 describe('function registry WebSocket bridge', () => {
   it('keeps a stable client id in tab storage', () => {
@@ -278,9 +275,9 @@ describe('function registry WebSocket bridge', () => {
     CraftTestBed.resetTestingModule();
     document.body.replaceChildren();
     const socket = fakeRegistryBridgeSocket();
-    const stop = runInInjectionContext(CraftTestBed.inject(Injector), () =>
+    const stop = runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
       startFunctionRegistryBridge({
-        injector: CraftTestBed.inject(Injector),
+        injector: CraftTestBed.inject(CraftInjector),
         url: 'ws://127.0.0.1:3333',
         clientId: 'client-aaaaaaaa',
         createSocket: () => socket,
@@ -305,9 +302,9 @@ describe('function registry WebSocket bridge', () => {
     CraftTestBed.resetTestingModule();
     document.body.replaceChildren();
     const socket = fakeRegistryBridgeSocket();
-    const stop = runInInjectionContext(CraftTestBed.inject(Injector), () =>
+    const stop = runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
       startFunctionRegistryBridge({
-        injector: CraftTestBed.inject(Injector),
+        injector: CraftTestBed.inject(CraftInjector),
         url: 'ws://127.0.0.1:3333',
         clientId: 'client-aaaaaaaa',
         createSocket: () => socket,

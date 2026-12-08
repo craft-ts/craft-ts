@@ -27,7 +27,7 @@ describe('insertForm compatibility with queryParams', () => {
   });
 
   it('infers the field tree type from the query param state (not unknown)', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(
         queryParams(
           'filters',
@@ -61,7 +61,7 @@ describe('insertForm compatibility with queryParams', () => {
   });
 
   it('exposes a working form at runtime over the query param state', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const params = craftUse(
         queryParams(
           'params',
@@ -90,12 +90,15 @@ describe('insertForm compatibility with queryParams', () => {
       expect(params.form).toBeDefined();
       expect(craftUse(params.form.name.value())).toBe('romain');
       expect(craftUse(params.form.page.value())).toBe(1);
-      expect(craftUse(params.form.value())).toEqual({ name: 'romain', page: 1 });
+      expect(craftUse(params.form.value())).toEqual({
+        name: 'romain',
+        page: 1,
+      });
     });
   });
 
   it('runs chained insertions inside a queryParams context', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const params = craftUse(
         queryParams(
           'params',
@@ -138,24 +141,27 @@ describe('insertForm compatibility with query', () => {
   });
 
   it('infers the field tree type from the resource state (not unknown)', () => {
-    craftService({ name: 'UserStoreTyping', providedIn: 'global' }, function* () {
-      yield* query(
-        'user',
-        {
-          params: () => '5',
-          loader: async ({ params }): Promise<User> => ({
-            id: params,
-            name: 'John Doe',
-            email: 'john@doe.com',
+    craftService(
+      { name: 'UserStoreTyping', providedIn: 'global' },
+      function* () {
+        yield* query(
+          'user',
+          {
+            params: () => '5',
+            loader: async ({ params }): Promise<User> => ({
+              id: params,
+              name: 'John Doe',
+              email: 'john@doe.com',
+            }),
+          },
+          insertForm(function* ({ field }) {
+            expectTypeOf(field.name.value()).toEqualTypeOf<string>();
+            expectTypeOf(field.email.value()).toEqualTypeOf<string>();
+            expectTypeOf(field.id.value()).toEqualTypeOf<string>();
           }),
-        },
-        insertForm(function* ({ field }) {
-          expectTypeOf(field.name.value()).toEqualTypeOf<string>();
-          expectTypeOf(field.email.value()).toEqualTypeOf<string>();
-          expectTypeOf(field.id.value()).toEqualTypeOf<string>();
-        }),
-      );
-    });
+        );
+      },
+    );
   });
 
   it('exposes a working form at runtime over the resolved resource state', async () => {
@@ -177,7 +183,7 @@ describe('insertForm compatibility with query', () => {
       },
     );
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const store = craftUse(UserStore());
       expect(store.user.form).toBeDefined();
 
@@ -191,7 +197,7 @@ describe('insertForm compatibility with query', () => {
 
 describe('insertForm regression with state primitive', () => {
   it('still infers the field tree type and works over a plain state', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForm = craftUse(
         state(
           'loginForm',

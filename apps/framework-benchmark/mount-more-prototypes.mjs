@@ -222,8 +222,8 @@ function prototypeCreateBorrowedEntry(parent: NativeParent,before: NativeNode|nu
     );
     await patch(
       paths.render,
-      'new ElementRef(isElementNode(parent) ? parent : parent.parentElement)',
-      'new ElementRef(prototypeLogicalParent(parent))',
+      'new HostElementRef(isElementNode(parent) ? parent : parent.parentElement)',
+      'new HostElementRef(prototypeLogicalParent(parent))',
     );
   } else throw new Error(`Unknown more prototype ${name}`);
 }

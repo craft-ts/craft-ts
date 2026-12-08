@@ -1,18 +1,18 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   batch,
   computed,
   DestroyRef,
   EventEmitter,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
   Provider,
   ResourceLoaderParams,
   ResourceOptions,
   ResourceRef,
   ResourceStreamingLoader,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   signal,
   untracked,
@@ -1542,7 +1542,7 @@ function createMutationRef<
     ...(mutationConfig.providers ?? []),
   ];
 
-  let injector: Injector | undefined;
+  let injector: CraftInjector | undefined;
   if (
     [
       'params' in mutationConfig ? mutationConfig.params : undefined,
@@ -1552,9 +1552,9 @@ function createMutationRef<
       ...insertions,
     ].some((value) => isGeneratorFunction(value))
   ) {
-    assertInInjectionContext(mutation);
+    assertInCraftContext(mutation);
     injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `mutation:${name}`,
       mutationExtraProviders,
     );
@@ -1562,9 +1562,9 @@ function createMutationRef<
 
   const getInjector = () => {
     if (!injector) {
-      assertInInjectionContext(mutation);
+      assertInCraftContext(mutation);
       injector = ɵcreateHostTaggedInjector(
-        inject(Injector),
+        inject(CraftInjector),
         `mutation:${name}`,
         mutationExtraProviders,
       );
@@ -2025,7 +2025,7 @@ function createMutationRef<
       });
   }
 
-  runInInjectionContext(getInjector(), () =>
+  runInCraftContext(getInjector(), () =>
     ɵobservePrimitiveResourceRuntimeContext(
       isUsingIdentifier
         ? ɵcreatePrimitiveResourceByIdRuntimeContext(
@@ -2440,8 +2440,14 @@ function createMutationRef<
     >[]
   )?.reduce(
     (acc, insert) => {
-      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
-        ɵprovidePrimitiveMethodRuntimeContext('mutation', mutationMethodRuntimeContext, method),
+      const insertionInjector = ɵcreateInsertionInjector(
+        getInjector(),
+        (method) =>
+          ɵprovidePrimitiveMethodRuntimeContext(
+            'mutation',
+            mutationMethodRuntimeContext,
+            method,
+          ),
       );
       const rawResult = ɵoutsideBehaviorProof(() =>
         ɵexecuteInsertion(
@@ -2529,7 +2535,7 @@ function createMutationRef<
                 ),
               ],
             );
-            const wrappedFn = runInInjectionContext(methodInjector, () =>
+            const wrappedFn = runInCraftContext(methodInjector, () =>
               injectFnWrapper()(value as (...args: unknown[]) => unknown),
             );
             const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -2540,7 +2546,7 @@ function createMutationRef<
                 MUTATION_APP_START_ERROR_MESSAGE,
             });
             ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-              const result = runInInjectionContext(methodInjector, () =>
+              const result = runInCraftContext(methodInjector, () =>
                 exposedMethod(...args),
               );
               return isGenerator(result)
@@ -2608,7 +2614,7 @@ function createMutationRef<
         ),
       ],
     );
-    const wrappedFn = runInInjectionContext(methodInjector, () =>
+    const wrappedFn = runInCraftContext(methodInjector, () =>
       injectFnWrapper()(rawMutate as (...args: unknown[]) => unknown),
     );
     const exposedMutate = createYieldableInsertionMethod(wrappedFn, {
@@ -2618,7 +2624,7 @@ function createMutationRef<
       onAppStartNotSupportedErrorMessage: MUTATION_APP_START_ERROR_MESSAGE,
     });
     ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-      const result = runInInjectionContext(methodInjector, () =>
+      const result = runInCraftContext(methodInjector, () =>
         exposedMutate(...args),
       );
       return isGenerator(result)

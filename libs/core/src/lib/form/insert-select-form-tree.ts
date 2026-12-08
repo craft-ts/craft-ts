@@ -1,4 +1,4 @@
-import { inject, Injector } from '../host/craft-compat';
+import { inject, CraftInjector } from '../host/craft-compat';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
 import { markNonYieldableInsertionMethod } from '../yieldable';
 import { CraftFieldTree } from './craft-field';
@@ -137,7 +137,7 @@ function createObjectRuntime(
     context: InsertionFormFactoryContext<any, any, any>,
   ) => {
     const injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `selectProperty:${propertyKey}`,
     );
     const methodName = `select${propertyKey.charAt(0).toUpperCase()}${propertyKey.slice(1)}`;
@@ -197,7 +197,7 @@ function createArrayItemRuntime(
     context: InsertionFormFactoryContext<any, any, any>,
   ) => {
     const injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `selectEntity:${entityName}`,
     );
     const methodName = `select${entityName.charAt(0).toUpperCase()}${entityName.slice(1)}`;

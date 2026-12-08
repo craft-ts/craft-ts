@@ -1,4 +1,5 @@
-import { ɵwriteCssStyle, type CraftDomAdapter } from '@craft-ts/core';
+import { type CraftDomAdapter } from '@craft-ts/core';
+import { ɵwriteCssStyle } from '@craft-ts/core/internal';
 import { hydrationKeyOf } from './hydration-metadata';
 import {
   assertCraftAttributeName as assertAttributeName,

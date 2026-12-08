@@ -1,4 +1,4 @@
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { expect, inject, it, vi } from 'vitest';
 import { openDashboard } from '../../../test/dashboard-page';
 
@@ -22,16 +22,18 @@ it('opens an archived session from the list, then asks an agent to resume there'
   // The resume point saved on this session is listed with it.
   await vi.waitFor(
     () =>
-      expect(element.querySelector('[data-lab="resume-checkpoints"]')?.textContent).toContain(
-        'revoir le panier',
-      ),
+      expect(
+        element.querySelector('[data-lab="resume-checkpoints"]')?.textContent,
+      ).toContain('revoir le panier'),
     { timeout: 5_000 },
   );
 
   await click('resume-here');
   // What the agent should find there, in the developer's words.
   const intent = await vi.waitFor(() => {
-    const field = element.querySelector<HTMLTextAreaElement>('textarea[data-craft-name="resumeIntent"]');
+    const field = element.querySelector<HTMLTextAreaElement>(
+      'textarea[data-craft-name="resumeIntent"]',
+    );
     expect(field).not.toBeNull();
     return field!;
   });
@@ -47,9 +49,15 @@ it('opens an archived session from the list, then asks an agent to resume there'
   CraftTestBed.tick();
   const sessionId = inject('archivedSessionId');
   await vi.waitFor(async () => {
-    const response = await fetch(`${inject('archiveUrl')}/sessions/resume-requests`);
-    const body = (await response.json()) as { requests: { sessionId: string }[] };
-    expect(body.requests.map((request) => request.sessionId)).toContain(sessionId);
+    const response = await fetch(
+      `${inject('archiveUrl')}/sessions/resume-requests`,
+    );
+    const body = (await response.json()) as {
+      requests: { sessionId: string }[];
+    };
+    expect(body.requests.map((request) => request.sessionId)).toContain(
+      sessionId,
+    );
   });
   // The thread beside the replay now follows that very request: its polling
   // reads it once the archive has stored it.

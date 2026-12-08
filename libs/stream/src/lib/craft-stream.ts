@@ -1,10 +1,7 @@
 import {
-  ɵrunCraftCleanups,
   DestroyRef,
-  ɵInjector as Injector,
-  ɵinject as inject,
-  ɵrunInInjectionContext as runInInjectionContext,
-  ɵinjectCraftTemporalRuntime,
+  CraftInjector,
+  runInCraftContext,
   type AnyCraftException,
   type CraftTemporalRuntime,
   type ExtractCraftGenExceptions,
@@ -12,6 +9,11 @@ import {
   type Subscribable,
   type Unsubscribable,
 } from '@craft-ts/core';
+import {
+  ɵrunCraftCleanups,
+  ɵinject as inject,
+  ɵinjectCraftTemporalRuntime,
+} from '@craft-ts/core/internal';
 import type { CraftStreamPipe } from './craft-stream-pipe.generated';
 import { traceStreamRoot, type StreamTraceEvent } from './stream-trace';
 
@@ -38,7 +40,7 @@ export const STREAM_RUN = Symbol('craft-stream-run');
 /** The execution context a stream runs in; captured at subscription. */
 export type StreamContext = {
   /** Resolves service dependencies yielded by handlers. */
-  readonly injector: Injector | undefined;
+  readonly injector: CraftInjector | undefined;
   /** Ends the stream's work when its owner is destroyed. */
   readonly destroyRef: DestroyRef | undefined;
   /** Clock for the temporal operators (virtual in tests). */
@@ -277,8 +279,8 @@ export function observerToSink<A>(
 // ---------------------------------------------------------------------------
 
 export type StreamContextOptions = {
-  /** Injector resolving dependencies; defaults to the ambient injection context. */
-  readonly injector?: Injector;
+  /** CraftInjector resolving dependencies; defaults to the ambient injection context. */
+  readonly injector?: CraftInjector;
   readonly destroyRef?: DestroyRef;
   /** Label shown in stream traces (`provideStreamTrace`). */
   readonly name?: string;
@@ -292,10 +294,10 @@ export type StreamContextOptions = {
 export function captureStreamContext(
   options: StreamContextOptions = {},
 ): StreamContext {
-  let injector: Injector | undefined = options.injector;
+  let injector: CraftInjector | undefined = options.injector;
   if (!injector) {
     try {
-      injector = inject(Injector, { optional: true }) ?? undefined;
+      injector = inject(CraftInjector, { optional: true }) ?? undefined;
     } catch {
       injector = undefined;
     }
@@ -314,7 +316,7 @@ export function captureStreamContext(
 
   const resolveTemporal = (): CraftTemporalRuntime =>
     injector
-      ? runInInjectionContext(injector, () => ɵinjectCraftTemporalRuntime())
+      ? runInCraftContext(injector, () => ɵinjectCraftTemporalRuntime())
       : ɵinjectCraftTemporalRuntime();
   let temporal: CraftTemporalRuntime | undefined;
 

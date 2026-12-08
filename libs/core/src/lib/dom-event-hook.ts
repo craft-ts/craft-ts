@@ -1,4 +1,8 @@
-import { runInInjectionContext, type Injector, type Provider } from './host/craft-compat';
+import {
+  runInCraftContext,
+  type CraftInjector,
+  type Provider,
+} from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
 
 /** Metadata describing a DOM event bound from a Craft template. */
@@ -43,11 +47,11 @@ const craftDomEventHookService = ɵcraftValueService(
 };
 
 export const ɵinjectCraftDomEventHooks = (
-  injector?: Injector,
+  injector?: CraftInjector,
 ): readonly CraftDomEventHook[] => {
   try {
     return injector
-      ? runInInjectionContext(injector, () =>
+      ? runInCraftContext(injector, () =>
           craftDomEventHookService.CRAFT_DOM_EVENT_HOOKS_META_DATA.inject(),
         )
       : craftDomEventHookService.CRAFT_DOM_EVENT_HOOKS_META_DATA.inject();

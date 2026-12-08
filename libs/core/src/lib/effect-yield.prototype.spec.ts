@@ -30,7 +30,7 @@ class Unauthorized extends Data.TaggedError('Unauthorized')<{
   readonly reason: string;
 }> {}
 
-const runInInjectionContext = <T>(fn: () => T): T =>
+const runInCraftContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
 
 describe('wave-0 prototype: yield* Effect in the craft pump', () => {
@@ -48,7 +48,7 @@ describe('wave-0 prototype: yield* Effect in the craft pump', () => {
 
   describe('driver level', () => {
     const drive = (factory: () => unknown) =>
-      runInInjectionContext(() =>
+      runInCraftContext(() =>
         executeGeneratorCompatibleFactoryAsync({
           factory,
           thisArg: undefined,
@@ -75,7 +75,8 @@ describe('wave-0 prototype: yield* Effect in the craft pump', () => {
       });
 
       expect(step.kind).toBe('shortCircuit');
-      if (step.kind !== 'shortCircuit') throw new Error('expected shortCircuit');
+      if (step.kind !== 'shortCircuit')
+        throw new Error('expected shortCircuit');
       expect(step.exception._tag).toBe('UserNotFound');
       expect(step.exception.payload).toBeInstanceOf(UserNotFound);
       expect((step.exception.payload as UserNotFound).userId).toBe('u-1');
@@ -119,7 +120,7 @@ describe('wave-0 prototype: yield* Effect in the craft pump', () => {
 
   describe('end to end through query()', () => {
     it('surfaces the Effect error _tag on queryRef.exception()', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const queryRef = craftUse(
           query('user', {
             params: () => 'u-42',
@@ -154,7 +155,7 @@ describe('wave-0 prototype: yield* Effect in the craft pump', () => {
     });
 
     it('loads normally when the Effect succeeds', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const queryRef = craftUse(
           query('user', {
             params: () => 'u-7',

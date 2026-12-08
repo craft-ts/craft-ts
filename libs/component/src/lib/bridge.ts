@@ -11,9 +11,9 @@ import {
   type CraftHostVocabularyOf,
   type CraftInjector,
   type Provider,
-  ɵcreateEnvironmentInjector as createEnvironmentInjector,
   provideCraftHost,
 } from '@craft-ts/core';
+import { ɵcreateCraftChildInjector as createCraftChildInjector } from '@craft-ts/core/internal';
 import {
   provideCraftGlobalErrorComponent as provideGlobalErrorComponentService,
   provideCraftPendingComponent as providePendingComponentService,
@@ -83,7 +83,7 @@ export function mountCraftComponentOnHost<
   injector: CraftInjector,
   props: PropsOf<Component> = {} as PropsOf<Component>,
 ): CraftMountRef<PropsOf<Component>> {
-  const hostInjector = createEnvironmentInjector(
+  const hostInjector = createCraftChildInjector(
     [provideCraftHost(host)],
     injector,
     'CraftHost',

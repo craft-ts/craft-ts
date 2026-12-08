@@ -1,4 +1,10 @@
-import { computed, effect, Signal, signal, untracked } from '../host/craft-compat';
+import {
+  computed,
+  effect,
+  Signal,
+  signal,
+  untracked,
+} from '../host/craft-compat';
 import {
   AnyCraftException,
   CRAFT_EXCEPTION_SYMBOL,
@@ -919,9 +925,7 @@ function createCustomAsyncValidator<
     // Trigger the resource when the value changes.
     effect(() => {
       const v = context.value() as AsyncValidatorRequest<TResourceRef>;
-      const target = rawReactiveFacade(
-        untracked(() => resourceTarget()),
-      ) as
+      const target = rawReactiveFacade(untracked(() => resourceTarget())) as
         | {
             mutate?: (params: unknown) => void;
             call?: (params: unknown) => void;
@@ -1156,6 +1160,3 @@ export function cAsyncValidate<
 }
 
 export const cAsyncValidator = cAsyncValidate;
-
-// Re-exports for backward compat
-export type { CraftValidator, CraftValidatorContext, FieldAttributeMeta };

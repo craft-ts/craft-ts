@@ -280,8 +280,8 @@ const prices$ = source$.pipe(map(...), shareReplay(1));
 
 `share()` connects to upstream on the first subscriber and disconnects when the
 last one leaves. `shareReplay(n)` replays the last `n` values to late subscribers
-and keeps the connection. Apply them in an injection context: the upstream run
-uses the `Injector` and `DestroyRef` captured when the operator is applied.
+and keeps the connection. Apply them in a Craft context: the upstream run uses the
+`CraftInjector` and `DestroyRef` captured when the operator is applied.
 
 When the moment of connection matters, make it explicit:
 

@@ -1,4 +1,4 @@
-import { runInInjectionContext, type Injector } from './host/craft-compat';
+import { runInCraftContext, type CraftInjector } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 
 /** Runtime mode used to gate optional diagnostics and development tooling. */
@@ -10,7 +10,8 @@ export type CraftRuntimeMode = 'development' | 'production';
  */
 const craftRuntimeModeService = ɵcraftValueService(
   { name: 'CraftRuntimeMode', providedIn: 'toProvide' },
-  (inputs: { $provided?: CraftRuntimeMode }) => inputs.$provided ?? 'development',
+  (inputs: { $provided?: CraftRuntimeMode }) =>
+    inputs.$provided ?? 'development',
 ) as unknown as {
   CraftRuntimeMode: () => Generator<never, CraftRuntimeMode, unknown>;
   provideCraftRuntimeMode: (value: CraftRuntimeMode) => CraftServiceProvider;
@@ -26,7 +27,9 @@ export const ɵinjectCraftRuntimeMode = (): CraftRuntimeMode => {
   }
 };
 
-export function provideCraftRuntimeMode(mode: CraftRuntimeMode): CraftServiceProvider {
+export function provideCraftRuntimeMode(
+  mode: CraftRuntimeMode,
+): CraftServiceProvider {
   return craftRuntimeModeService.provideCraftRuntimeMode(mode);
 }
 
@@ -38,10 +41,10 @@ export function provideCraftProduction(): CraftServiceProvider {
   return provideCraftRuntimeMode('production');
 }
 
-export function craftRuntimeMode(injector: Injector): CraftRuntimeMode {
-  return runInInjectionContext(injector, () => ɵinjectCraftRuntimeMode());
+export function craftRuntimeMode(injector: CraftInjector): CraftRuntimeMode {
+  return runInCraftContext(injector, () => ɵinjectCraftRuntimeMode());
 }
 
-export function isCraftDevelopment(injector: Injector): boolean {
+export function isCraftDevelopment(injector: CraftInjector): boolean {
   return craftRuntimeMode(injector) === 'development';
 }

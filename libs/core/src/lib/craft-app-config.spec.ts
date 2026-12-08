@@ -1,7 +1,4 @@
-import {
-  ApplicationInitStatus,
-  InjectionToken,
-} from './host/craft-compat';
+import { AppStartStatus, CraftToken } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { craftAppConfig, toApplicationConfig } from './craft-app-config';
@@ -10,11 +7,7 @@ import {
   requiredAppStart,
 } from './craft-app-config.app-start.fixture';
 import type { AppProvidedServiceNamesOf } from './route-checked-di';
-import {
-  craftService,
-  onAppStart,
-  runServiceAppStart,
-} from './craft-service';
+import { craftService, onAppStart, runServiceAppStart } from './craft-service';
 import { craftUse } from './craft-use';
 
 describe('craftAppConfig', () => {
@@ -30,7 +23,7 @@ describe('craftAppConfig', () => {
         // Nothing to expose.
       },
     );
-    const token = new InjectionToken<string>('plain-provider');
+    const token = new CraftToken<string>('plain-provider');
 
     const _appConfig = craftAppConfig({
       appStart: requiredAppStart,
@@ -42,11 +35,13 @@ describe('craftAppConfig', () => {
 
     type ProvidedNames = AppProvidedServiceNamesOf<typeof _appConfig>;
 
-    expectTypeOf<ProvidedNames>().toEqualTypeOf<'Counter' | 'AppStartCounter'>();
+    expectTypeOf<ProvidedNames>().toEqualTypeOf<
+      'Counter' | 'AppStartCounter'
+    >();
   });
 
-  it('should convert to ApplicationConfig', () => {
-    const marker = new InjectionToken<string>('marker');
+  it('should convert to CraftApplicationConfig', () => {
+    const marker = new CraftToken<string>('marker');
     const appConfig = craftAppConfig({
       appStart: requiredAppStart,
       providers: [
@@ -77,7 +72,7 @@ describe('craftAppConfig appStart', () => {
       ],
     });
 
-    await CraftTestBed.inject(ApplicationInitStatus).donePromise;
+    await CraftTestBed.inject(AppStartStatus).donePromise;
 
     expect(appStartCalls).toEqual(['started']);
   });
@@ -100,7 +95,6 @@ describe('craftAppConfig appStart', () => {
           generatorAppStartCalls.push('generator-started');
           return waitForAppStart;
         });
-
       },
     );
 
@@ -113,9 +107,8 @@ describe('craftAppConfig appStart', () => {
       ],
     });
 
-    const pendingInitialization = CraftTestBed.inject(
-      ApplicationInitStatus,
-    ).donePromise;
+    const pendingInitialization =
+      CraftTestBed.inject(AppStartStatus).donePromise;
 
     expect(generatorAppStartCalls).toEqual(['generator-started']);
 
@@ -136,11 +129,10 @@ describe('craftAppConfig appStart', () => {
 
           return undefined;
         });
-
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const service = craftUse(NestedAppStart());
 
       expect(() => runServiceAppStart(NestedAppStart, service)).toThrow(

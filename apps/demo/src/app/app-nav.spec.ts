@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
-import {
-  ɵinjectCraftRouterRuntime,
-  ɵrunInInjectionContext,
-  provideCraftRouter,
-} from '@craft-ts/core';
+import { runInCraftContext, provideCraftRouter } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { demoRoutes } from './app.routes';
@@ -23,11 +21,17 @@ describe('App navbar', () => {
 
     const element = document.createElement('div');
     document.body.append(element);
-    const mounted = mountCraftComponent(App, element, CraftTestBed.inject(Injector));
+    const mounted = mountCraftComponent(
+      App,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
 
     const toggle = () => {
-      element.querySelector<HTMLButtonElement>('[data-testid="nav-toggle"]')?.click();
+      element
+        .querySelector<HTMLButtonElement>('[data-testid="nav-toggle"]')
+        ?.click();
       CraftTestBed.tick();
     };
     const clickNavLink = async (label: string) => {
@@ -52,7 +56,9 @@ describe('App navbar', () => {
     for (const label of destinations) {
       toggle();
       await vi.waitFor(() =>
-        expect(element.querySelector('[data-testid="nav-panel"]')).not.toBeNull(),
+        expect(
+          element.querySelector('[data-testid="nav-panel"]'),
+        ).not.toBeNull(),
       );
 
       await clickNavLink(label);
@@ -74,17 +80,23 @@ describe('App navbar', () => {
       providers: [provideCraftRouter(demoRoutes.toRoutes())],
     });
 
-    const router = ɵrunInInjectionContext(CraftTestBed.inject(Injector), () =>
+    const router = runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
       ɵinjectCraftRouterRuntime(),
     );
     if (router === null) throw new Error('Craft router was not provided');
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
     const element = document.createElement('div');
     document.body.append(element);
-    const mounted = mountCraftComponent(App, element, CraftTestBed.inject(Injector));
+    const mounted = mountCraftComponent(
+      App,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
 
-    element.querySelector<HTMLButtonElement>('[data-testid="nav-toggle"]')?.click();
+    element
+      .querySelector<HTMLButtonElement>('[data-testid="nav-toggle"]')
+      ?.click();
     CraftTestBed.tick();
     const link = Array.from(
       element.querySelectorAll<HTMLAnchorElement>('a'),
@@ -107,7 +119,11 @@ describe('App navbar', () => {
 
     const element = document.createElement('div');
     document.body.append(element);
-    const mounted = mountCraftComponent(App, element, CraftTestBed.inject(Injector));
+    const mounted = mountCraftComponent(
+      App,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
 
     element
@@ -143,10 +159,16 @@ describe('App navbar', () => {
 
     const element = document.createElement('div');
     document.body.append(element);
-    const mounted = mountCraftComponent(App, element, CraftTestBed.inject(Injector));
+    const mounted = mountCraftComponent(
+      App,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
 
-    element.querySelector<HTMLButtonElement>('[data-testid="nav-toggle"]')?.click();
+    element
+      .querySelector<HTMLButtonElement>('[data-testid="nav-toggle"]')
+      ?.click();
     CraftTestBed.tick();
 
     const labels = Array.from(element.querySelectorAll('a')).map((anchor) =>

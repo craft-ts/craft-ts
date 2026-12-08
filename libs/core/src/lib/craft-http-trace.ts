@@ -1,6 +1,6 @@
 import {
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type Provider,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
@@ -32,7 +32,9 @@ export type CraftHttpResumeDecision =
   | Readonly<{ kind: 'held'; wait: Promise<unknown> }>;
 
 export type CraftHttpResumeBarrier = Readonly<{
-  decide(context: CraftHttpTraceContext): CraftHttpResumeDecision | Promise<CraftHttpResumeDecision>;
+  decide(
+    context: CraftHttpTraceContext,
+  ): CraftHttpResumeDecision | Promise<CraftHttpResumeDecision>;
 }>;
 
 export type CraftHttpReplayOutcome = Readonly<{
@@ -226,11 +228,11 @@ const craftHttpTraceService = ɵcraftValueService(
 };
 
 export const ɵinjectCraftHttpTraces = (
-  injector?: Injector,
+  injector?: CraftInjector,
 ): readonly CraftHttpTraceWrapper[] => {
   try {
     return injector
-      ? runInInjectionContext(injector, () =>
+      ? runInCraftContext(injector, () =>
           craftHttpTraceService.CRAFT_HTTP_TRACES_META_DATA.inject(),
         )
       : craftHttpTraceService.CRAFT_HTTP_TRACES_META_DATA.inject();
@@ -246,7 +248,7 @@ export function provideCraftHttpTrace(
 }
 
 export function executeCraftHttpTrace<Value>(
-  injector: Injector,
+  injector: CraftInjector,
   context: CraftHttpTraceContext,
   next: () => Promise<Value>,
 ): Promise<Value> {
@@ -272,7 +274,7 @@ export function executeCraftHttpTrace<Value>(
     return wrapper(context, () => run(index + 1)) as Promise<Value>;
   };
 
-  return runInInjectionContext(injector, () => run(0));
+  return runInCraftContext(injector, () => run(0));
 }
 
 /**

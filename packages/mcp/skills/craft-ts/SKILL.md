@@ -43,7 +43,7 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
 - An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`); it never returns an object.
 - One insertion per primitive; compose with the primitive's typed pipe (`insertStatePipe`, `insertQueryPipe`, …) or `craftPipe`.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
-- `craftRoutes` + `componentDeps` + a per-file DI check. Split on `TS2589`.
+- `craftRoutes` + `loadCraftComponent(...)` + a per-file DI check. Split on `TS2589`.
 - Lazy components: `deferNode(({ withRetry }) => withRetry(import('./x'))).pick('X', options)`.
   Never select the export inside the loader with `.then((m) => m.X)`: in a
   template the component loses its DI contract (`craft-ts/prefer-defer-node-pick`
@@ -99,12 +99,12 @@ First find where it comes from: the line of the error, and
 `tsc --extendedDiagnostics` (instantiation count) when it is slow rather than
 failing. Then pick the remedy that matches:
 
-| Where it fires | Remedy |
-| --- | --- |
-| A route file, on a large `craftRoutes(...)` collection | split it into checked child collections with `loadChildren` (`craft-ts-routes`) |
+| Where it fires                                                                                                                          | Remedy                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A route file, on a large `craftRoutes(...)` collection                                                                                  | split it into checked child collections with `loadChildren` (`craft-ts-routes`)   |
 | A component tree: a deep page, `cond ? A() : B()` between components, a slot, a `forNode` row, a component passed to a generic boundary | seal the component where it crosses that boundary with `sealComponent(Component)` |
-| The declaration (`.d.ts`) of an exported component (TS7056) | export a sealed component: `sealComponent(Component)` |
-| One huge template | split it into child components (each computes its contracts once) |
+| The declaration (`.d.ts`) of an exported component (TS7056)                                                                             | export a sealed component: `sealComponent(Component)`                             |
+| One huge template                                                                                                                       | split it into child components (each computes its contracts once)                 |
 
 Sealing is one of these tools, not a default. `sealComponent` (from
 `@craft-ts/component`) returns the component itself; only its type changes. It

@@ -160,7 +160,7 @@ describe('craftStateMachine', () => {
   });
 
   it('takes its initial step from the first accepted initStateMachine transit', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     expect(craftUse(machine.currentStep())).toBe('reading');
     expect(craftUse(machine.isReading())).toBe(true);
@@ -168,7 +168,7 @@ describe('craftStateMachine', () => {
   });
 
   it('transitions when a registered source emits', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     machine.context.touchEvent.emit({ type: 'touch' });
     expect(craftUse(machine.currentStep())).toBe('editing');
@@ -178,8 +178,8 @@ describe('craftStateMachine', () => {
   });
 
   it('registers insertion methods so replay can invoke them by address', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
-    const registry = CraftTestBed.runInInjectionContext(
+    const machine = CraftTestBed.runInCraftContext(createMachine);
+    const registry = CraftTestBed.runInCraftContext(
       ɵinjectCraftMethodReplayRegistry,
     );
     const address = registry
@@ -193,7 +193,7 @@ describe('craftStateMachine', () => {
   });
 
   it('reacts to a recomputation registered with afterRecomputation', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     machine.context.validateEvent.emit({ reason: 'submit' });
     expect(craftUse(machine.currentStep())).toBe('saving');
@@ -204,7 +204,7 @@ describe('craftStateMachine', () => {
   });
 
   it('refuses a transition rejected by a local guard', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     machine.context.touchEvent.emit({ type: 'blur' });
 
@@ -213,13 +213,13 @@ describe('craftStateMachine', () => {
 
   it('refuses every transition rejected by the global guard', () => {
     authenticated = false;
-    expect(() => CraftTestBed.runInInjectionContext(createMachine)).toThrow(
+    expect(() => CraftTestBed.runInCraftContext(createMachine)).toThrow(
       'did not initialise',
     );
   });
 
   it('exposes the current step with its discriminant', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     expect(craftUse(machine.currentStepWithContext())).toEqual({
       step: 'reading',
@@ -235,7 +235,7 @@ describe('craftStateMachine', () => {
   });
 
   it('treats a transition to the current step as a no-op', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     machine.context.validateEvent.emit({ reason: 'submit' });
     expect(craftUse(machine.currentStep())).toBe('saving');
@@ -267,9 +267,7 @@ describe('craftStateMachine typing', () => {
       return {
         reading: transitionStep(function* () {
           yield* initStateMachine(() =>
-            transit().pipe(
-              transitionGuard(() => policy.canEnter()),
-            ),
+            transit().pipe(transitionGuard(() => policy.canEnter())),
           );
         }),
       };
@@ -279,13 +277,13 @@ describe('craftStateMachine typing', () => {
       { name: 'StateMachineHost', providedIn: 'function' },
       function* () {
         yield* craftStateMachine(
-          'machine', contextFactory,
+          'machine',
+          contextFactory,
           transitionsWithDependency,
           function* () {
             return { reading: {} };
           },
         );
-
       },
     );
 
@@ -300,7 +298,8 @@ describe('craftStateMachine typing', () => {
       { name: 'EditorMachine', providedIn: 'function' },
       function* () {
         yield* craftStateMachine(
-          'machine', contextFactory,
+          'machine',
+          contextFactory,
           transitions,
           function* (context) {
             return {
@@ -310,7 +309,6 @@ describe('craftStateMachine typing', () => {
             };
           },
         );
-
       },
     );
 
@@ -329,7 +327,7 @@ describe('craftStateMachine typing', () => {
   });
 
   it('types currentStep and currentStepWithContext from the transitions record', () => {
-    const machine = CraftTestBed.runInInjectionContext(createMachine);
+    const machine = CraftTestBed.runInCraftContext(createMachine);
 
     type Step = ReturnType<typeof machine.currentStep>;
     type _Step = Expect<Equal<Step, 'reading' | 'editing' | 'saving'>>;
@@ -352,7 +350,7 @@ describe('craftStateMachine typing', () => {
   });
 
   it('exposes source emissions from insertions as yieldable actions', () => {
-    const machine = CraftTestBed.runInInjectionContext(() =>
+    const machine = CraftTestBed.runInCraftContext(() =>
       craftUse(
         craftStateMachine(
           contextFactory,
@@ -391,7 +389,7 @@ describe('craftStateMachine typing', () => {
       };
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftStateMachine(
           contextFactory,
@@ -451,7 +449,7 @@ describe('craftStateMachine guards', () => {
   });
 
   it('applies a step guard only to the transitions of that step', () => {
-    const machine = CraftTestBed.runInInjectionContext(createStepGuardedMachine);
+    const machine = CraftTestBed.runInCraftContext(createStepGuardedMachine);
 
     craftUse(machine.context.formValid.deny());
     machine.context.touchEvent.emit({ type: 'touch' });
@@ -463,7 +461,7 @@ describe('craftStateMachine guards', () => {
   });
 
   it('lets the transition through once the step guard accepts', () => {
-    const machine = CraftTestBed.runInInjectionContext(createStepGuardedMachine);
+    const machine = CraftTestBed.runInCraftContext(createStepGuardedMachine);
 
     machine.context.touchEvent.emit({ type: 'touch' });
 
@@ -478,7 +476,7 @@ describe('craftStateMachine naming', () => {
   });
 
   it('accepts a leading name, like every other craft primitive', () => {
-    const machine = CraftTestBed.runInInjectionContext(() =>
+    const machine = CraftTestBed.runInCraftContext(() =>
       craftUse(
         craftStateMachine(
           'editorMachine',
@@ -542,7 +540,7 @@ describe('craftStateMachine bare transitions', () => {
   });
 
   it('accepts the setup generator without transitionsSetup', () => {
-    const machine = CraftTestBed.runInInjectionContext(createBareMachine);
+    const machine = CraftTestBed.runInCraftContext(createBareMachine);
 
     expect(craftUse(machine.currentStep())).toBe('reading');
 
@@ -551,7 +549,7 @@ describe('craftStateMachine bare transitions', () => {
   });
 
   it('types the setup context without an annotation', () => {
-    const machine = CraftTestBed.runInInjectionContext(createBareMachine);
+    const machine = CraftTestBed.runInCraftContext(createBareMachine);
 
     type Step = ReturnType<typeof machine.currentStep>;
     // No `| undefined`: `initStateMachine(...)` is required at the type level,
@@ -566,7 +564,8 @@ describe('craftStateMachine bare transitions', () => {
       { name: 'BareMachine', providedIn: 'function' },
       function* () {
         yield* craftStateMachine(
-          'machine', contextFactory,
+          'machine',
+          contextFactory,
           function* (context, transit) {
             return {
               reading: transitionStep(function* () {
@@ -591,7 +590,6 @@ describe('craftStateMachine bare transitions', () => {
             };
           },
         );
-
       },
     );
 
@@ -603,7 +601,7 @@ describe('craftStateMachine bare transitions', () => {
   });
 
   it('still rejects bare transitions that never initialise', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftStateMachine(
           contextFactory,

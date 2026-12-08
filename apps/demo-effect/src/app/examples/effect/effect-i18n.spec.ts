@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EffectI18nComponent from './effect-i18n';
@@ -31,7 +32,7 @@ describe('demo: translating inside an Effect program', () => {
   it('renders the receipt and switches every string with the locale', async () => {
     const element = document.createElement('div');
     document.body.append(element);
-    const routeInjector = Injector.create({
+    const routeInjector = CraftInjector.create({
       providers: [provideLayer(I18nLive)],
       parent: CraftTestBed.rootInjector,
     });

@@ -1,6 +1,4 @@
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   afterEach,
@@ -34,21 +32,37 @@ describe('withCraftViewTransitions', () => {
     expect(isCraftLoadingFeature(feature)).toBe(true);
 
     CraftTestBed.configureTestingModule({ providers: feature.providers });
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransitionsEnabled())).toBe(true);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransitionSkipBlank())).toBe(false);
+    expect(
+      CraftTestBed.runInCraftContext(() =>
+        ɵinjectCraftViewTransitionsEnabled(),
+      ),
+    ).toBe(true);
+    expect(
+      CraftTestBed.runInCraftContext(() =>
+        ɵinjectCraftViewTransitionSkipBlank(),
+      ),
+    ).toBe(false);
   });
 
   it('forwards the skipBlank option', () => {
     const feature = withCraftViewTransitions({ skipBlank: true });
     CraftTestBed.configureTestingModule({ providers: feature.providers });
     expect(
-      CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransitionSkipBlank()),
+      CraftTestBed.runInCraftContext(() =>
+        ɵinjectCraftViewTransitionSkipBlank(),
+      ),
     ).toBe(true);
   });
 
   it('defaults the enabled token to false without the feature', () => {
-    CraftTestBed.configureTestingModule({ providers: [provideCraftRouter([])] });
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransitionsEnabled())).toBe(false);
+    CraftTestBed.configureTestingModule({
+      providers: [provideCraftRouter([])],
+    });
+    expect(
+      CraftTestBed.runInCraftContext(() =>
+        ɵinjectCraftViewTransitionsEnabled(),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -80,7 +94,7 @@ describe('injectCraftViewTransition', () => {
       providers: [provideCraftViewTransition(sink)],
     });
 
-    const payload = CraftTestBed.runInInjectionContext(() =>
+    const payload = CraftTestBed.runInCraftContext(() =>
       injectCraftViewTransition(),
     );
 
@@ -109,7 +123,9 @@ describe('CRAFT_START_VIEW_TRANSITION (default seam)', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCraftRouter([], withCraftViewTransitions())],
     });
-    return CraftTestBed.runInInjectionContext(() => ɵinjectCraftStartViewTransition());
+    return CraftTestBed.runInCraftContext(() =>
+      ɵinjectCraftStartViewTransition(),
+    );
   }
 
   it('wraps document.startViewTransition when available and motion is allowed', () => {

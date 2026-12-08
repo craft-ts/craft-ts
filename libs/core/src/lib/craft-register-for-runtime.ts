@@ -1,7 +1,7 @@
 import {
   DestroyRef,
   signal,
-  type Injector,
+  type CraftInjector,
   type Provider,
   type Signal,
 } from './host/craft-compat';
@@ -67,7 +67,7 @@ export function provideRegisterForRegistry(
   return { provide: REGISTER_FOR_REGISTRIES, useValue: value, multi: true };
 }
 export function ɵinjectRegisterForRegistries(
-  injector: Injector,
+  injector: CraftInjector,
 ): readonly RegisterForRegistry[] {
   return injector.get(
     REGISTER_FOR_REGISTRIES as never,
@@ -163,7 +163,7 @@ export function createRegisterForRegistry(
 }
 
 export function registerResolvedService(
-  injector: Injector,
+  injector: CraftInjector,
   name: string,
   ref: unknown,
   hostName: string,
@@ -179,7 +179,7 @@ export function registerResolvedService(
 }
 
 export function ɵregisterCraftTarget(
-  injector: Injector,
+  injector: CraftInjector,
   target: unknown,
   ref: unknown,
   hostName: string,
@@ -215,7 +215,10 @@ export function ɵregisterCraftTarget(
   );
 }
 
-function attachCleanup(injector: Injector, cleanup: () => void): () => void {
+function attachCleanup(
+  injector: CraftInjector,
+  cleanup: () => void,
+): () => void {
   if (cleanup === EMPTY_CLEANUP) return cleanup;
 
   const destroyRef = injector.get(DestroyRef, null);

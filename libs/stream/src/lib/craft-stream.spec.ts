@@ -1,14 +1,12 @@
 import { Observable, from } from 'rxjs';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
-  CraftTestBed as TestBed,
   asyncProcess,
   behaviorSubject,
   craftException,
   craftUse,
-  ɵcreateEnvironmentInjector as createEnvironmentInjector,
-  ɵInjector as Injector,
-  ɵrunInInjectionContext as runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   craftExpose,
   craftService,
   mutation,
@@ -18,6 +16,8 @@ import {
   subject,
   type CraftException,
 } from '@craft-ts/core';
+import { ɵcreateCraftChildInjector as createCraftChildInjector } from '@craft-ts/core/internal';
+import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
 import {
   catchTag,
   distinctUntilChanged,
@@ -212,7 +212,7 @@ describe('per-value operators', () => {
       },
     );
 
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const result = record(
         of(1, 2).pipe(
           map(function* (n) {
@@ -252,7 +252,7 @@ describe('per-value operators', () => {
     vi.useFakeTimers();
     try {
       const events: string[] = [];
-      TestBed.runInInjectionContext(() => {
+      TestBed.runInCraftContext(() => {
         of(1, 2, 3)
           .pipe(
             map(function* (n) {
@@ -279,7 +279,7 @@ describe('per-value operators', () => {
     try {
       const values: number[] = [];
       let subscription: { unsubscribe(): void } | undefined;
-      TestBed.runInInjectionContext(() => {
+      TestBed.runInCraftContext(() => {
         subscription = of(1)
           .pipe(
             map(function* (n) {
@@ -305,7 +305,7 @@ describe('resource method streams', () => {
     const stream = fromSubscribable(source);
     const loaded: number[] = [];
     try {
-      TestBed.runInInjectionContext(() => {
+      TestBed.runInCraftContext(() => {
         craftUse(
           query('streamTriggeredQuery', {
             method: stream,
@@ -335,7 +335,7 @@ describe('resource method streams', () => {
     const loaded: number[] = [];
 
     try {
-      TestBed.runInInjectionContext(() => {
+      TestBed.runInCraftContext(() => {
         craftUse(
           mutation('streamTriggeredMutation', {
             method: fromSubscribable(source),
@@ -360,7 +360,7 @@ describe('resource method streams', () => {
     const loaded: number[] = [];
 
     try {
-      TestBed.runInInjectionContext(() => {
+      TestBed.runInCraftContext(() => {
         craftUse(
           asyncProcess('streamTriggeredAsyncProcess', {
             method: fromSubscribable(source),
@@ -482,9 +482,9 @@ describe('limiting operators', () => {
 
   it('takeUntilDestroyed completes when the destroy ref fires', () => {
     const source = subject<number>();
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const result = record(
-      runInInjectionContext(injector, () =>
+      runInCraftContext(injector, () =>
         fromSubscribable(source).pipe(takeUntilDestroyed()),
       ),
     );
@@ -631,7 +631,7 @@ describe('multicast', () => {
 
   it('shareReplay replays to late subscribers and keeps the terminal', () => {
     const runs = vi.fn();
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const source = of(1, 2, 3).pipe(tap(runs), shareReplay(2));
       record(source);
       const late = record(source);
@@ -643,7 +643,7 @@ describe('multicast', () => {
   });
 
   it('shareReplay forwards a typed exception to late subscribers', () => {
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const source = fail(boom()).pipe(shareReplay(1));
       record(source);
       const late = record(source);
@@ -660,12 +660,12 @@ describe('multicast', () => {
   });
 
   it('shareReplay releases its connection when the owner is destroyed', () => {
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
     const unsubscribed = vi.fn();
     const source = fromSubscribable<number>({
       subscribe: () => ({ unsubscribe: unsubscribed }),
     });
-    const shared = runInInjectionContext(injector, () =>
+    const shared = runInCraftContext(injector, () =>
       source.pipe(shareReplay(1)),
     );
     record(shared);

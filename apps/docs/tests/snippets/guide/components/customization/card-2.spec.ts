@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -43,7 +44,7 @@ describe('guide/components/customization.md #card-2', () => {
   it('lets a parent drive a child through an inherited variable only', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    mountCraftComponent(Card, host, CraftTestBed.inject(Injector));
+    mountCraftComponent(Card, host, CraftTestBed.inject(CraftInjector));
     CraftTestBed.tick();
 
     const card = host.firstElementChild;

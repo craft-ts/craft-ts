@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Injector, runInInjectionContext } from './host/craft-compat';
+import { CraftInjector, runInCraftContext } from './host/craft-compat';
 import {
   DEFAULT_CRAFT_SECURITY_POLICY,
   provideCraftSecurityPolicy,
@@ -30,14 +30,14 @@ function countErrorsBuilt(run: () => void): number {
 
 describe('the security policy an injector resolves', () => {
   it('is the default without an error being built when none is provided', () => {
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [],
-      parent: Injector.create({ providers: [] }),
+      parent: CraftInjector.create({ providers: [] }),
     });
     let policy: unknown;
 
     const built = countErrorsBuilt(() => {
-      policy = runInInjectionContext(injector, ɵinjectCraftSecurityPolicy);
+      policy = runInCraftContext(injector, ɵinjectCraftSecurityPolicy);
     });
 
     expect(policy).toBe(DEFAULT_CRAFT_SECURITY_POLICY);
@@ -45,9 +45,9 @@ describe('the security policy an injector resolves', () => {
   });
 
   it('is the one an ancestor injector provides', () => {
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [],
-      parent: Injector.create({
+      parent: CraftInjector.create({
         providers: [
           provideCraftSecurityPolicy({
             dom: { allowedResourceOrigins: ['https://cdn.example.test'] },
@@ -56,7 +56,7 @@ describe('the security policy an injector resolves', () => {
       }),
     });
 
-    const policy = runInInjectionContext(injector, ɵinjectCraftSecurityPolicy);
+    const policy = runInCraftContext(injector, ɵinjectCraftSecurityPolicy);
 
     expect(policy).not.toBe(DEFAULT_CRAFT_SECURITY_POLICY);
     expect(policy.dom.allowedResourceOrigins).toContain(

@@ -1,8 +1,8 @@
+import { type SendContextSession } from '@craft-ts/core';
 import {
   ɵcaptureCraftReplayTarget,
   ɵstableReplaySelector,
-  type SendContextSession,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import { ɵcraftStyleClassesForSelfState } from '@craft-ts/style';
 import { CRAFT_DEBUG_REPLAY_PERSISTENCE_EVENT } from './debug-session-replay-signals';
 

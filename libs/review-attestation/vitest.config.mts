@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@craft-ts/style/vite': path.join(root, 'libs/style/src/plugin/vite.ts'),
+      '@craft-ts/core/testing': path.join(root, 'libs/core/src/testing.ts'),
+      '@craft-ts/core/devtools': path.join(root, 'libs/core/src/devtools.ts'),
+      '@craft-ts/core/internal': path.join(root, 'libs/core/src/internal.ts'),
       '@craft-ts/core/server': path.join(root, 'libs/core/src/server.ts'),
       '@craft-ts/core': path.join(root, 'libs/core/src/index.ts'),
       '@craft-ts/component': path.join(root, 'libs/component/src/index.ts'),

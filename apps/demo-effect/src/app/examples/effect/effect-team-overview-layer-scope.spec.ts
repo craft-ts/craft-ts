@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import {
   installCraftEffectBridge,
   provideLayer,
@@ -31,7 +32,7 @@ describe('demo: team overview with global and route Layers', () => {
       provideLayer(SessionLive),
     ]);
     // This is the same Angular-style route injector shape used by the router.
-    const routeInjector = Injector.create({
+    const routeInjector = CraftInjector.create({
       providers: [provideLayer(SupportTeamLive)],
       parent: globalInjector,
     });

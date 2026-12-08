@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { subject } from '../stream-kernel';
-import { ApplicationInitStatus } from './craft-compat';
+import { AppStartStatus } from './craft-compat';
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-describe('ApplicationInitStatus', () => {
+describe('AppStartStatus', () => {
   it('is done once every synchronous and promise initializer has settled', async () => {
-    const status = new ApplicationInitStatus([
-      () => 1,
-      () => Promise.resolve(2),
-    ]);
+    const status = new AppStartStatus([() => 1, () => Promise.resolve(2)]);
     await status.donePromise;
 
     expect(status.done).toBe(true);
@@ -17,7 +14,7 @@ describe('ApplicationInitStatus', () => {
 
   it('waits for a stream-shaped result (an `appStart` may return one) to complete', async () => {
     const pending = subject<number>();
-    const status = new ApplicationInitStatus([() => pending]);
+    const status = new AppStartStatus([() => pending]);
     pending.next(1);
     await settle();
     expect(status.done).toBe(false);
@@ -30,19 +27,19 @@ describe('ApplicationInitStatus', () => {
 
   it('fails when the stream ends with an exception or a defect', async () => {
     const typed = subject<number, { _tag: 'Boom' }>();
-    const viaException = new ApplicationInitStatus([() => typed]);
+    const viaException = new AppStartStatus([() => typed]);
     typed.exception({ _tag: 'Boom' });
     await expect(viaException.donePromise).rejects.toEqual({ _tag: 'Boom' });
 
     const defect = subject<number>();
     const failure = new Error('defect');
-    const viaError = new ApplicationInitStatus([() => defect]);
+    const viaError = new AppStartStatus([() => defect]);
     defect.error(failure);
     await expect(viaError.donePromise).rejects.toBe(failure);
   });
 
   it('does not treat a non-stream object as a stream', async () => {
-    const status = new ApplicationInitStatus([() => ({ subscribe: 'nope' })]);
+    const status = new AppStartStatus([() => ({ subscribe: 'nope' })]);
     await status.donePromise;
 
     expect(status.done).toBe(true);

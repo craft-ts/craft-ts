@@ -1,10 +1,18 @@
 import {
   computed,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   CorrelationId,
   createCorrelationIdService,
@@ -15,7 +23,10 @@ import {
   type CorrelationIdYield,
   ɵcurrentCorrelationId,
 } from './correlation-id';
-import { VirtualCraftTemporalRuntime, ɵrunOutsideScheduledContext } from './temporal-runtime';
+import {
+  VirtualCraftTemporalRuntime,
+  ɵrunOutsideScheduledContext,
+} from './temporal-runtime';
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
 
@@ -142,15 +153,18 @@ describe('createCorrelationIdService', () => {
     const service = createCorrelationIdService();
     const clock = new VirtualCraftTemporalRuntime();
     const seen: Array<string | undefined> = [];
-    const { Countdown } = craftService({ name: 'Countdown', providedIn: 'global' }, function* () {
-      const tick = () => {
-        seen.push(ɵcurrentCorrelationId(service));
+    const { Countdown } = craftService(
+      { name: 'Countdown', providedIn: 'global' },
+      function* () {
+        const tick = () => {
+          seen.push(ɵcurrentCorrelationId(service));
+          clock.schedule(tick, 1_000);
+        };
         clock.schedule(tick, 1_000);
-      };
-      clock.schedule(tick, 1_000);
-    });
+      },
+    );
     const click = service.generateAndSet('click');
-    CraftTestBed.runInInjectionContext(() => craftUse(Countdown()));
+    CraftTestBed.runInCraftContext(() => craftUse(Countdown()));
     expect(service.lastCorrelationId()).toBe(click);
 
     await clock.advanceTo(2_000);
@@ -192,7 +206,7 @@ describe('CorrelationId', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdService(service)],
     });
-    const injector = CraftTestBed.inject(Injector);
+    const injector = CraftTestBed.inject(CraftInjector);
 
     setCurrentStartCorrelationId('nav-forward:start');
 
@@ -214,7 +228,7 @@ describe('CorrelationId', () => {
   });
 
   it('resolves with nulls when no correlation id service is registered', () => {
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
     const iterator = CorrelationId();
     const first = iterator.next();
     const yielded = first.value as CorrelationIdYield;
@@ -225,13 +239,13 @@ describe('CorrelationId', () => {
 });
 
 describe('injectCorrelationIdService', () => {
-    beforeEach(() => {
+  beforeEach(() => {
     CraftTestBed.resetTestingModule();
   });
 
   it('returns null by default (no provider registered)', () => {
     CraftTestBed.configureTestingModule({});
-    const result = CraftTestBed.runInInjectionContext(() =>
+    const result = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     expect(result).toBeNull();
@@ -242,7 +256,7 @@ describe('injectCorrelationIdService', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdService(service)],
     });
-    const result = CraftTestBed.runInInjectionContext(() =>
+    const result = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     expect(result).toBe(service);

@@ -1,5 +1,5 @@
 import {
-  Injector,
+  CraftInjector,
   signal,
   type WritableSignal,
 } from './host/craft-compat';
@@ -95,7 +95,8 @@ describe('craftUntilSettled (query type channels)', () => {
     });
 
     const _createProgram = () => {
-      const queryRef = craftUse(query('queryRef', {
+      const queryRef = craftUse(
+        query('queryRef', {
           params: () =>
             Math.random() > 0.5
               ? 'user-1'
@@ -126,10 +127,10 @@ describe('craftUntilSettled (query type channels)', () => {
 // with the call's success value, and a business `craftException` short-circuits to
 // the route's `handleExceptions`.
 describe('craftUntilSettled (HTTP await path)', () => {
-  let injector: Injector;
+  let injector: CraftInjector;
 
   beforeEach(() => {
-    injector = Injector.create({ providers: [] });
+    injector = CraftInjector.create({ providers: [] });
   });
 
   it('resumes the guard with the success value when the call succeeds', async () => {

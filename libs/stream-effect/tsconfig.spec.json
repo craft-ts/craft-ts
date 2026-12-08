@@ -14,6 +14,9 @@
     "noFallthroughCasesInSwitch": true,
     "customConditions": ["@craft-ts/source"],
     "paths": {
+      "@craft-ts/core/testing": ["../../libs/core/src/testing.ts"],
+      "@craft-ts/core/devtools": ["../../libs/core/src/devtools.ts"],
+      "@craft-ts/core/internal": ["../../libs/core/src/internal.ts"],
       "@craft-ts/core/server": ["../../libs/core/src/server.ts"],
       "@craft-ts/core": ["../../libs/core/src/index.ts"],
       "@craft-ts/effect": ["../../libs/effect/src/index.ts"],

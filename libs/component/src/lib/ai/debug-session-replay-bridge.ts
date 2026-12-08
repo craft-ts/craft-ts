@@ -1,5 +1,15 @@
 import {
-  provideAppInitializer,
+  provideAppStart,
+  installCraftReplayTransports,
+  injectCraftReplayTransports,
+  matchCraftRoutes,
+  parseUrl,
+  type CraftHttpReplayOutcome,
+  type CraftReplayTarget,
+  type SendContextEvent,
+  type PersistedStorageSnapshotEntry,
+} from '@craft-ts/core';
+import {
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftRouterRuntime,
   ɵinjectCraftRouteActivationTracker,
@@ -10,18 +20,10 @@ import {
   ɵclearCraftPrimitiveReplaySnapshots,
   ɵadvanceCraftHttpReplay,
   ɵinstallCraftHttpReplay,
-  installCraftReplayTransports,
-  injectCraftReplayTransports,
   ɵsetCraftReplayMode,
   ɵresolveCraftReplayTarget,
   ɵresolveCraftDeferReplayTarget,
-  matchCraftRoutes,
-  parseUrl,
-  type CraftHttpReplayOutcome,
-  type CraftReplayTarget,
-  type SendContextEvent,
-  type PersistedStorageSnapshotEntry,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import type { Provider } from '../host-runtime';
 import { safeUrl } from '../security';
 import {
@@ -114,7 +116,7 @@ export function provideCraftDebugReplayBridge(
     options.parentOrigins.map((origin) => new URL(origin).origin),
   );
   return [
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       if (typeof window === 'undefined') return;
       // Opened by the dashboard in its own tab: a live debug launch, not a replay.
       if (window.parent === window)
@@ -414,7 +416,8 @@ export function provideCraftDebugReplayBridge(
           replayFailed = false;
           replay = createReplayController(validation.session, {
             mode:
-              message['mode'] === 'diagnostic' || message['mode'] === 'interaction'
+              message['mode'] === 'diagnostic' ||
+              message['mode'] === 'interaction'
                 ? message['mode']
                 : 'invocation',
             verifyRecordedState: message['verifyState'] === true,
@@ -832,7 +835,7 @@ export function provideCraftDebugReplayBridge(
         restoreDialogs();
       };
       if (replayBootstrap) {
-        // `provideAppInitializer` waits for this promise, so no component or
+        // `provideAppStart` waits for this promise, so no component or
         // loader observes the page's live startup state during replay.
         return replayBootstrap.then(() => undefined);
       }

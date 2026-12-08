@@ -1,28 +1,30 @@
 import {
-  createEnvironmentInjector,
-  EnvironmentInjector,
+  createCraftChildInjector,
+  CraftInjector,
   inject,
-  Injector,
-  runInInjectionContext,
+  runInCraftContext,
   type Provider,
 } from './host/craft-compat';
-import { ɵINJECTOR_SCOPE } from './host/craft-compat';
+import { ɵCRAFT_INJECTOR_SCOPE } from './host/craft-compat';
 import { describe, expect, it } from 'vitest';
-import { COMPONENT_REGISTER, createComponentRegister } from './component-register';
+import {
+  COMPONENT_REGISTER,
+  createComponentRegister,
+} from './component-register';
 import { HOST_TAG_LIST, HostName, provideHostName } from './host-tag';
 import { craftUse } from './craft-use';
 
 function createHostInjector(providers: Provider[] = []) {
-  const environmentInjector = createEnvironmentInjector(
+  const environmentInjector = createCraftChildInjector(
     [
-      { provide: ɵINJECTOR_SCOPE, useValue: 'root' },
+      { provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' },
       {
         provide: COMPONENT_REGISTER as never,
         useValue: createComponentRegister(),
       },
       ...providers,
     ],
-    Injector.NULL as EnvironmentInjector,
+    CraftInjector.NULL as CraftInjector,
     'host-tag-spec',
   );
   return environmentInjector;
@@ -39,16 +41,16 @@ describe('host tags', () => {
   it('should append nested host names in parent-to-child order', () => {
     const rootInjector = createHostInjector();
     rootInjector.run(() => {
-      const parentInjector = createEnvironmentInjector(
+      const parentInjector = createCraftChildInjector(
         [provideHostName('A')],
-        inject(EnvironmentInjector),
+        inject(CraftInjector),
       );
-      const childInjector = createEnvironmentInjector(
+      const childInjector = createCraftChildInjector(
         [provideHostName('B')],
         parentInjector,
       );
 
-      runInInjectionContext(childInjector, () => {
+      runInCraftContext(childInjector, () => {
         expect(craftUse(HostName())).toBe('B');
         expect(inject(HOST_TAG_LIST)).toEqual(['A#1', 'B#2']);
       });

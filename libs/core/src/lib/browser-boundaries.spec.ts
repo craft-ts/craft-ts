@@ -35,7 +35,7 @@ function clearCookies() {
 describe('browser boundaries', () => {
   beforeEach(() => {
     CraftTestBed.resetTestingModule();
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(LocalStorageService()).clear();
       craftUse(SessionStorageService()).clear();
     });
@@ -57,7 +57,9 @@ describe('browser boundaries', () => {
           log,
         }));
 
-        yield* craftExpose('track', (message: string) => consoleService.log(message));
+        yield* craftExpose('track', (message: string) =>
+          consoleService.log(message),
+        );
       },
     );
 
@@ -70,7 +72,7 @@ describe('browser boundaries', () => {
       getServiceMetaData(ConsoleService).browserBoundary,
     ).toEqualTypeOf<boolean>();
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const bootLogger = craftUse(BootLogger());
 
       bootLogger.track('runtime');
@@ -118,7 +120,7 @@ describe('browser boundaries', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(BrowserPersistence())).toEqual({
         token: 'abc',
         localLength: 1,
@@ -161,18 +163,24 @@ describe('browser boundaries', () => {
         yield* craftExpose('hash', yield* BrowserLocation.hash());
         yield* craftExpose('historyState', yield* BrowserHistory.state());
         yield* craftExpose('title', yield* BrowserDocument.title());
-        yield* craftExpose('visibilityState', yield* BrowserDocument.visibilityState());
+        yield* craftExpose(
+          'visibilityState',
+          yield* BrowserDocument.visibilityState(),
+        );
         yield* craftExpose('hasFocus', yield* BrowserDocument.hasFocus());
         yield* craftExpose('innerWidth', yield* BrowserWindow.innerWidth());
         yield* craftExpose('innerHeight', yield* BrowserWindow.innerHeight());
         yield* craftExpose('language', yield* BrowserNavigator.language());
         yield* craftExpose('languages', yield* BrowserNavigator.languages());
-        yield* craftExpose('cookieEnabled', yield* BrowserNavigator.cookieEnabled());
+        yield* craftExpose(
+          'cookieEnabled',
+          yield* BrowserNavigator.cookieEnabled(),
+        );
         yield* craftExpose('confirmed', confirmed);
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(BrowserSnapshot())).toEqual({
         href: window.location.href,
         pathname: '/checkout',
@@ -218,7 +226,7 @@ describe('browser boundaries', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(BrowserDocumentFlow());
     });
 
@@ -239,7 +247,7 @@ describe('browser boundaries', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(LeavePageFlow()).confirmed).toBe(false);
     });
 
@@ -262,11 +270,14 @@ describe('browser boundaries', () => {
 
         yield* craftExpose('now', yield* BrowserPerformance.now());
         yield* craftExpose('uuid', yield* BrowserCrypto.randomUUID());
-        yield* craftExpose('digest', yield* BrowserCrypto.digest('SHA-256', payload));
+        yield* craftExpose(
+          'digest',
+          yield* BrowserCrypto.digest('SHA-256', payload),
+        );
         yield* craftExpose('bytes', bytes);
       },
     );
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const diagnostics = craftUse(BrowserDiagnostics());
       const digest = await diagnostics.digest;
 
@@ -295,11 +306,12 @@ describe('browser boundaries', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const { target } = craftUse(KeyboardSource());
       expect(target).toBe(window);
       const keys: string[] = [];
-      const listener = (event: Event) => keys.push((event as KeyboardEvent).key);
+      const listener = (event: Event) =>
+        keys.push((event as KeyboardEvent).key);
       target.addEventListener('keydown', listener);
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
       target.removeEventListener('keydown', listener);

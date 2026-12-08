@@ -20,7 +20,7 @@ import { signalSource } from './signal-source';
 
 describe('insertions expose what they yield', () => {
   it('exposes the named primitives an insertion yields', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state('counter', 1, function* ({ update, set, state: value }) {
           yield* craftMethod('increment', () => update((count) => count + 1));
@@ -44,7 +44,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('lets a member call a method it declared earlier without insertions', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state('counter', 0, function* ({ update }) {
           const increment = yield* craftMethod('increment', () =>
@@ -63,7 +63,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('never exposes a listener, nor a private primitive', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const reset$ = source$<void>('reset$');
       const counter = craftUse(
         state('counter', 3, function* ({ set }) {
@@ -83,7 +83,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('exposes a source$ yielded by an insertion as an emit method', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state('counter', 0, function* ({ update }) {
           const bump$ = yield* source$<number, 'bump$'>('bump$');
@@ -97,7 +97,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('composes insertions with insertStatePipe, later members reading earlier ones', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state(
           'counter',
@@ -124,7 +124,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('composes with craftPipe inside an insertion', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         state('counter', 0, function* (context) {
           yield* craftPipe(
@@ -153,7 +153,7 @@ describe('insertions expose what they yield', () => {
       __craftResourceMethodStream: true,
       subscribe: () => ({ unsubscribe: () => undefined }),
     };
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const list = craftUse(
         query(
           'list',
@@ -183,7 +183,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('rejects an insertion that is not a generator', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftUse(
           // @ts-expect-error an insertion must be a generator function
@@ -194,7 +194,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('rejects an insertion that returns a value', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftUse(
           // @ts-expect-error an insertion cannot return a value
@@ -208,7 +208,7 @@ describe('insertions expose what they yield', () => {
   });
 
   it('rejects two exposures under the same name', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftUse(
           state('counter', 0, function* ({ set }) {
@@ -222,7 +222,7 @@ describe('insertions expose what they yield', () => {
 
   describe('an explicitly exposed source keeps the shape its type gives', () => {
     it('state: a yielded fromEventToSource$ is a readonly source with dispose', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const target = new EventTarget();
         const ref = craftUse(
           state('example', 0, function* () {
@@ -243,7 +243,7 @@ describe('insertions expose what they yield', () => {
     });
 
     it('state: a readonly source$ given to craftExpose is exposed as is', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const changes$ = source$<number>('changes$');
         const ref = craftUse(
           state('example', 0, function* () {
@@ -261,7 +261,7 @@ describe('insertions expose what they yield', () => {
     });
 
     it('state: a yielded source$ stays an emit method', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const ref = craftUse(
           state('example', 0, function* ({ set }) {
             const ping$ = yield* source$<number, 'ping'>('ping');
@@ -276,7 +276,7 @@ describe('insertions expose what they yield', () => {
     });
 
     it('state: a listener or a derived source given to craftExpose stays hidden', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const reset$ = source$<void>('reset$');
         const trigger = signalSource<number>('trigger');
         const ref = craftUse(
@@ -306,7 +306,7 @@ describe('insertions expose what they yield', () => {
     });
 
     it('insertSelect: exposes a yielded source$ as an emit method and a fromEventToSource$ as a readonly source', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const target = new EventTarget();
         const ref = craftUse(
           state(
@@ -336,7 +336,7 @@ describe('insertions expose what they yield', () => {
     });
 
     it('insertForm: exposes a yielded source$ as an emit method and a fromEventToSource$ as a readonly source', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const target = new EventTarget();
         const pings: number[] = [];
         const ref = craftUse(

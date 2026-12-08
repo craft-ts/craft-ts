@@ -21,10 +21,12 @@ import {
   provideComponentRegister,
   provideCraftPlatform,
   provideCraftRuntimeMode,
-  ɵcreateEnvironmentInjector,
-  ɵgetCraftRootDefaultProviders,
   type CraftInjector,
 } from '@craft-ts/core';
+import {
+  ɵcreateCraftChildInjector,
+  ɵgetCraftRootDefaultProviders,
+} from '@craft-ts/core/internal';
 import { effect, setActiveSub, signal } from 'alien-signals';
 
 export type Input<T> = (() => Generator<never, T, unknown>) & {
@@ -34,8 +36,17 @@ export type Input<T> = (() => Generator<never, T, unknown>) & {
 type Cell<T> = { (): T; (value: T): void };
 type Child = unknown;
 type VNode =
-  | { kind: 'element'; tag: string; props: Record<string, unknown>; children: Child }
-  | { kind: 'component'; component: ComponentFn; props: Record<string, unknown> }
+  | {
+      kind: 'element';
+      tag: string;
+      props: Record<string, unknown>;
+      children: Child;
+    }
+  | {
+      kind: 'component';
+      component: ComponentFn;
+      props: Record<string, unknown>;
+    }
   | {
       kind: 'for';
       source: unknown;
@@ -101,7 +112,11 @@ export function craftComponent(
     component,
     props,
   })) as ComponentFn;
-  (component as { definition: Definition }).definition = { name, meta, template };
+  (component as { definition: Definition }).definition = {
+    name,
+    meta,
+    template,
+  };
   return component;
 }
 
@@ -116,7 +131,7 @@ export function bootstrapCraft(options: {
   mode?: 'production' | 'development';
   config: { providers: readonly unknown[] };
 }): void {
-  const injector = ɵcreateEnvironmentInjector(
+  const injector = ɵcreateCraftChildInjector(
     [
       ...ɵgetCraftRootDefaultProviders(),
       provideCraftRuntimeMode(options.mode ?? 'production'),
@@ -132,7 +147,9 @@ export function bootstrapCraft(options: {
 
 // ------------------------------------------------------------------ runtime
 
-function isIterator(value: unknown): value is Iterator<unknown, unknown, unknown> {
+function isIterator(
+  value: unknown,
+): value is Iterator<unknown, unknown, unknown> {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -145,7 +162,10 @@ function isIterator(value: unknown): value is Iterator<unknown, unknown, unknown
  * an index read) never reaches the full driver; anything that yields a
  * service request does, with the first yield replayed.
  */
-function run(callback: (...args: any[]) => unknown, injector: CraftInjector): unknown {
+function run(
+  callback: (...args: any[]) => unknown,
+  injector: CraftInjector,
+): unknown {
   const result = callback();
   if (!isIterator(result)) return result;
   const first = result.next();
@@ -192,7 +212,11 @@ function untrack<T>(body: () => T): T {
 function normalize(children: Child, into: VNode[] = []): VNode[] {
   if (Array.isArray(children)) {
     for (const child of children) normalize(child, into);
-  } else if (children === null || children === undefined || children === false) {
+  } else if (
+    children === null ||
+    children === undefined ||
+    children === false
+  ) {
     // nothing
   } else if (typeof children === 'function') {
     into.push({ kind: 'reactive-text', binding: children as () => unknown });
@@ -266,7 +290,8 @@ class Block {
         this.placeholder = document.createComment('');
         this.parent.insertBefore(this.placeholder, rendered[0].first());
       }
-      for (const removed of rendered.splice(nodes.length)) removed.destroy(true);
+      for (const removed of rendered.splice(nodes.length))
+        removed.destroy(true);
     }
     if (rendered.length > 0 && this.placeholder) {
       this.parent.removeChild(this.placeholder);
@@ -285,14 +310,19 @@ class Block {
   destroy(removeDom: boolean): void {
     for (const child of this.children) child.destroy(removeDom);
     this.children = [];
-    if (removeDom && this.placeholder) this.parent.removeChild(this.placeholder);
+    if (removeDom && this.placeholder)
+      this.parent.removeChild(this.placeholder);
   }
 }
 
 class StaticText implements Rendered {
   readonly node: Text;
   value: string;
-  constructor(node: VNode & { kind: 'text' }, parent: Node, before: Node | null) {
+  constructor(
+    node: VNode & { kind: 'text' },
+    parent: Node,
+    before: Node | null,
+  ) {
     this.value = node.value;
     this.node = document.createTextNode(node.value);
     parent.insertBefore(this.node, before);
@@ -406,7 +436,8 @@ class ElementRendered implements Rendered {
         (this.bindings ??= new Map()).set(key, { source: value, stop });
       } else {
         this.unbind(key);
-        if (!Object.is(previous[key], value)) setAttribute(this.element, key, value);
+        if (!Object.is(previous[key], value))
+          setAttribute(this.element, key, value);
       }
     }
     this.props = next;
@@ -424,7 +455,8 @@ class ElementRendered implements Rendered {
     return this.element;
   }
   patch(node: VNode): boolean {
-    if (node.kind !== 'element' || node.tag !== this.element.localName) return false;
+    if (node.kind !== 'element' || node.tag !== this.element.localName)
+      return false;
     this.applyProps(node.props);
     const nodes = normalize(node.children);
     const shared = Math.min(this.children.length, nodes.length);
@@ -441,12 +473,16 @@ class ElementRendered implements Rendered {
       }
     }
     for (let index = this.children.length; index < nodes.length; index++)
-      this.children.push(mount(nodes[index], this.element, null, this.injector));
-    for (const removed of this.children.splice(nodes.length)) removed.destroy(true);
+      this.children.push(
+        mount(nodes[index], this.element, null, this.injector),
+      );
+    for (const removed of this.children.splice(nodes.length))
+      removed.destroy(true);
     return true;
   }
   destroy(removeDom: boolean): void {
-    if (this.bindings) for (const binding of this.bindings.values()) binding.stop();
+    if (this.bindings)
+      for (const binding of this.bindings.values()) binding.stop();
     for (const child of this.children) child.destroy(false);
     if (removeDom) this.element.remove();
   }
@@ -473,14 +509,16 @@ class ComponentRendered implements Rendered {
     this.component = node.component;
     const definition = node.component.definition;
     const injector = definition.meta.providers?.length
-      ? ɵcreateEnvironmentInjector(
+      ? ɵcreateCraftChildInjector(
           [...definition.meta.providers] as never,
           parentInjector as never,
           'CraftComponent',
         )
       : parentInjector;
     this.keys = Object.keys(node.props);
-    this.cells = this.keys.map((key) => signal(node.props[key]) as Cell<unknown>);
+    this.cells = this.keys.map(
+      (key) => signal(node.props[key]) as Cell<unknown>,
+    );
     const inputs: Record<string, unknown> = {};
     for (let index = 0; index < this.keys.length; index++)
       inputs[this.keys[index]] = inputShell(this.cells[index]);
@@ -496,7 +534,8 @@ class ComponentRendered implements Rendered {
     return this.block.last();
   }
   patch(node: VNode): boolean {
-    if (node.kind !== 'component' || node.component !== this.component) return false;
+    if (node.kind !== 'component' || node.component !== this.component)
+      return false;
     for (let index = 0; index < this.keys.length; index++)
       this.cells[index](node.props[this.keys[index]]);
     return true;
@@ -512,7 +551,8 @@ function inputShell(cell: Cell<unknown>): unknown {
     const current = cell();
     if (args.length > 0 && typeof current === 'function')
       return (current as (...inner: unknown[]) => unknown)(...args);
-    const value = typeof current === 'function' ? (current as () => unknown)() : current;
+    const value =
+      typeof current === 'function' ? (current as () => unknown)() : current;
     return isIterator(value) ? value : new Settled(value);
   });
 }
@@ -615,7 +655,9 @@ class ForRendered implements Rendered {
         return item;
       };
       entry.stop = detachedEffect(() =>
-        entry.block.patch(this.node.itemTemplate(itemReader, entry.indexReader)),
+        entry.block.patch(
+          this.node.itemTemplate(itemReader, entry.indexReader),
+        ),
       );
     }
   }

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  craftException,
-  subject,
-  ɵinjectCraftTemporalRuntime as temporalRuntime,
-  type Subject,
-} from '@craft-ts/core';
+import { craftException, subject, type Subject } from '@craft-ts/core';
+import { ɵinjectCraftTemporalRuntime as temporalRuntime } from '@craft-ts/core/internal';
 import {
   bufferTime,
   debounce,

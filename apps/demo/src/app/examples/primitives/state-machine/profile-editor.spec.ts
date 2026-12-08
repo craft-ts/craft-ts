@@ -2,9 +2,9 @@
 import {
   provideStorageService,
   SessionStorageService,
-  CraftTestBed,
-  ɵInjector as Injector,
+  CraftInjector,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfileEditorStateMachine from './profile-editor';
@@ -15,7 +15,7 @@ function mount() {
   const mounted = mountCraftComponent(
     ProfileEditorStateMachine,
     element,
-    CraftTestBed.inject(Injector),
+    CraftTestBed.inject(CraftInjector),
   );
   CraftTestBed.tick();
 

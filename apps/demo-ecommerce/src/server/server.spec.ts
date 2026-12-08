@@ -8,8 +8,8 @@ import {
   isCraftException,
   provideServerFunctionTransport,
   readServerFunctionFailure,
-  CraftTestBed,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import {
   adminOverview,
   catalog,
@@ -85,7 +85,7 @@ async function invoke<Input, Output>(
   client: (input: Input) => Generator<unknown, Output, unknown>,
   input: Input,
 ): Promise<Output> {
-  const invocation = CraftTestBed.runInInjectionContext(() => client(input));
+  const invocation = CraftTestBed.runInCraftContext(() => client(input));
   const result = await executeGeneratorCompatibleFactoryAsync({
     factory: () => invocation,
     thisArg: undefined,
@@ -206,8 +206,15 @@ describe('e-commerce authentication', () => {
     expect(promotion).toMatchObject({ categoryId: 'pastries', percentOff: 20 });
     // Ends on a Sunday at 23:59:59, within the coming week.
     const end = new Date(promotion!.endsAt);
-    expect([end.getDay(), end.getHours(), end.getMinutes(), end.getSeconds()]).toEqual([0, 23, 59, 59]);
-    expect(end.getTime() - Date.now()).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
+    expect([
+      end.getDay(),
+      end.getHours(),
+      end.getMinutes(),
+      end.getSeconds(),
+    ]).toEqual([0, 23, 59, 59]);
+    expect(end.getTime() - Date.now()).toBeLessThanOrEqual(
+      7 * 24 * 60 * 60 * 1000,
+    );
     // A croissant (3 €) at −20 %, three times: 7.20 €, to the cent; the espresso at its price.
     const order = await invoke(placeOrder, {
       lines: [

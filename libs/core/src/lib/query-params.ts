@@ -1,12 +1,12 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   batch,
   computed,
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   signal,
   WritableSignal,
@@ -452,7 +452,7 @@ function createQueryParamsRef<
   ...insertions: any[]
 ): QueryParamsOutput<QueryParamsType, {}, QueryParamsState> {
   try {
-    assertInInjectionContext(queryParams);
+    assertInCraftContext(queryParams);
   } catch (e) {
     return {
       _config: config,
@@ -460,7 +460,7 @@ function createQueryParamsRef<
   }
 
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
-  const baseInjector = inject(Injector);
+  const baseInjector = inject(CraftInjector);
   const injector = ɵcreateHostTaggedInjector(
     baseInjector,
     `queryParams:${name}`,
@@ -689,7 +689,7 @@ function createQueryParamsRef<
       yieldableInvocation(methods.reset(navOptions)),
   } as unknown as QueryParamsMethods<QueryParamsToState<QueryParamsType>>;
 
-  runInInjectionContext(injector, () =>
+  runInCraftContext(injector, () =>
     ɵobservePrimitiveResourceRuntimeContext(
       ɵcreatePrimitiveResourceRuntimeContext('queryParams', {
         state: queryParamsState.asReadonly(),
@@ -832,7 +832,7 @@ function createQueryParamsRef<
                 ),
               ],
             );
-            const wrappedFn = runInInjectionContext(methodInjector, () =>
+            const wrappedFn = runInCraftContext(methodInjector, () =>
               injectFnWrapper()(value as (...args: unknown[]) => unknown),
             );
             const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -843,7 +843,7 @@ function createQueryParamsRef<
                 QUERY_PARAM_APP_START_ERROR_MESSAGE,
             });
             ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-              const result = runInInjectionContext(methodInjector, () =>
+              const result = runInCraftContext(methodInjector, () =>
                 exposedMethod(...args),
               );
               return isGenerator(result)
@@ -851,8 +851,10 @@ function createQueryParamsRef<
                     iterator: result,
                     injector: methodInjector,
                     hostScope: 'function',
-                    invalidYieldErrorMessage: QUERY_PARAM_INVALID_YIELD_ERROR_MESSAGE,
-                    multipleAppStartErrorMessage: QUERY_PARAM_APP_START_ERROR_MESSAGE,
+                    invalidYieldErrorMessage:
+                      QUERY_PARAM_INVALID_YIELD_ERROR_MESSAGE,
+                    multipleAppStartErrorMessage:
+                      QUERY_PARAM_APP_START_ERROR_MESSAGE,
                     onAppStartNotSupportedErrorMessage:
                       QUERY_PARAM_APP_START_ERROR_MESSAGE,
                   }).value

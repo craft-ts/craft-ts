@@ -1,4 +1,4 @@
-import { inject, Injector } from '../host/craft-compat';
+import { inject, CraftInjector } from '../host/craft-compat';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
 import type { InsertionOutputs } from '../craft-primitive-gen';
 import { ɵexecuteInsertion } from '../insertion-runtime';
@@ -26,11 +26,7 @@ export function formTreeNeed<T>(): FormTreeNeed<T> {
 type InsertTreeKey<HostName extends string> = `insert${HostName}Tree`;
 type TreeKey<HostName extends string> = `${HostName}Tree`;
 
-type MakeFormTreeInsertReturn<
-  HostName extends string,
-  NeedShape,
-  Yielded,
-> = {
+type MakeFormTreeInsertReturn<HostName extends string, NeedShape, Yielded> = {
   // The tree's insertion re-exposes what the wrapped insertion yields.
   [K in InsertTreeKey<HostName>]: <
     ParentState extends NeedShape,
@@ -95,7 +91,7 @@ export function makeFormTreeInsert(
       parentContext: InsertionFormFactoryContext<any, any, any>,
     ) {
       const taggedInjector = ɵcreateHostTaggedInjector(
-        inject(Injector),
+        inject(CraftInjector),
         `formTree:${hostName}`,
       );
 

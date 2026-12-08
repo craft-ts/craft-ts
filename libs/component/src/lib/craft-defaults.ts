@@ -1,9 +1,9 @@
+import { craftRouteTarget } from '@craft-ts/core';
 import {
-  craftRouteTarget,
   ɵinjectCraftLoadingText,
   ɵregisterDefaultCraftPendingComponent,
   ɵsetCraftTestMounter,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import { mountCraftComponent } from './bridge';
 import { craftComponent } from './component';
 import { div } from './hyperscript';
@@ -16,10 +16,8 @@ import { craftPending } from './craft-defaults.style';
  *
  * The component package owns this default because it owns the renderer.
  */
-const DefaultCraftPendingComponent = craftComponent(
-  'craftPending',
-  {},
-  () => div({ class: craftPending.root }, ɵinjectCraftLoadingText()),
+const DefaultCraftPendingComponent = craftComponent('craftPending', {}, () =>
+  div({ class: craftPending.root }, ɵinjectCraftLoadingText()),
 );
 
 ɵregisterDefaultCraftPendingComponent(

@@ -1,13 +1,15 @@
 import {
   provideCraftRouter,
   provideLoopGuard,
-  ɵinjectCraftRouterRuntime,
-  ɵloopGuardOf,
   type CraftLoopGuardGlobal,
   type LoopActivity,
   type LoopGuard,
 } from '@craft-ts/core';
-import { runInInjectionContext } from './host-runtime';
+import {
+  ɵinjectCraftRouterRuntime,
+  ɵloopGuardOf,
+} from '@craft-ts/core/internal';
+import { runInCraftContext } from './host-runtime';
 import { CraftRouterOutlet } from './craft-router-outlet';
 import { renderCraftComponent } from './testing';
 
@@ -84,7 +86,8 @@ export function judgePageStability(
     if (entry.kind === 'leaked-instance') continue;
     const measure = MEASURE_OF[entry.kind];
     const own = Object.entries(budget.perKey ?? {}).find(
-      ([pattern]) => matches(pattern, entry.name) || matches(pattern, entry.key),
+      ([pattern]) =>
+        matches(pattern, entry.name) || matches(pattern, entry.key),
     )?.[1];
     const allowed =
       own?.[measure] ?? budget[measure] ?? DEFAULT_BUDGET[measure];
@@ -122,7 +125,10 @@ const realWait = (ms: number): Promise<void> =>
  * breaker's report: thresholds are the budgets, so a runaway loop is stopped
  * (and the test fails) instead of freezing the runner.
  */
-function stabilityProviders(budget: PageStabilityOptions['budget'], settleMs: number) {
+function stabilityProviders(
+  budget: PageStabilityOptions['budget'],
+  settleMs: number,
+) {
   const ceiling = Math.max(
     budget?.creations ?? 0,
     budget?.requests ?? 0,
@@ -167,7 +173,9 @@ export async function expectPageToSettle(
   options: PageStabilityOptions &
     Pick<RenderOptions, 'props' | 'providers'> & {
       /** Runs once mounted, before the watch starts (a click, a navigation). */
-      readonly act?: (rendered: Awaited<ReturnType<typeof renderCraftComponent>>) => Promise<void>;
+      readonly act?: (
+        rendered: Awaited<ReturnType<typeof renderCraftComponent>>,
+      ) => Promise<void>;
     } = {},
 ): Promise<PageStabilityReport> {
   const settleMs = options.settleMs ?? 1500;
@@ -210,10 +218,11 @@ export async function expectRouteToSettle(
       ...(options.providers ?? []),
     ],
     act: async (rendered) => {
-      const router = runInInjectionContext(rendered.injector, () =>
+      const router = runInCraftContext(rendered.injector, () =>
         ɵinjectCraftRouterRuntime(),
       );
-      if (!router) throw new Error('expectRouteToSettle: no router is provided.');
+      if (!router)
+        throw new Error('expectRouteToSettle: no router is provided.');
       await router.navigateByUrl(url);
     },
   });

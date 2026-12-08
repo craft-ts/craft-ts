@@ -1,4 +1,4 @@
-import { inject, InjectionToken, signal } from './host/craft-compat';
+import { inject, CraftToken, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { state } from './state';
 import { Subject } from 'rxjs';
@@ -40,7 +40,7 @@ describe('craftService', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -52,13 +52,16 @@ describe('craftService', () => {
     const { CraftGenUserApi: UserApi } = craftService(
       { name: 'CraftGenUserApi', providedIn: 'global' },
       function* () {
-        yield* craftExpose('getUser', craftGen(function* (id: string) {
-          return { id };
-        }));
+        yield* craftExpose(
+          'getUser',
+          craftGen(function* (id: string) {
+            return { id };
+          }),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const user = craftUse(function* () {
         return yield* UserApi.getUser('user-42');
       });
@@ -91,7 +94,7 @@ describe('craftService', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const direct = craftUse(DirectUserQuery({ userId: () => 'user-1' }));
       expect(craftUse(direct.userQuery.status())).toBe('loading');
 
@@ -177,7 +180,7 @@ describe('craftService', () => {
       GetServiceDependencies<typeof AppStartCounter>['appStart']
     >().toEqualTypeOf<true>();
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const service = craftUse(AppStartCounter());
       const pendingStart = runServiceAppStart(AppStartCounter, service);
 
@@ -207,11 +210,10 @@ describe('craftService', () => {
           yield* Console.log('This is a log from the appStart callback');
           return waitForAppStart;
         });
-
       },
     );
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const service = craftUse(AppStartLog());
       const pendingStart = runServiceAppStart(AppStartLog, service);
 
@@ -271,7 +273,6 @@ describe('craftService', () => {
 
             return undefined;
           });
-
         },
       );
 
@@ -305,7 +306,7 @@ describe('craftService', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() => craftUse(InvalidAppStart())).toThrow(
         'craftService("InvalidAppStart") used onAppStart(...) without enabling appStart: true.',
       );
@@ -327,16 +328,19 @@ describe('craftService', () => {
       function* () {
         const counter = (yield* Counter()).counter;
 
-        yield* craftExpose('counter', Object.assign(counter, {
-          incrementTwice: () => {
-            counter.increment();
-            counter.increment();
-          },
-        }));
+        yield* craftExpose(
+          'counter',
+          Object.assign(counter, {
+            incrementTwice: () => {
+              counter.increment();
+              counter.increment();
+            },
+          }),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(CounterExtended()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -359,7 +363,7 @@ describe('scope', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -393,7 +397,7 @@ describe('scope', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -415,7 +419,7 @@ describe('scope', () => {
       providers: [provideCounter()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -437,8 +441,9 @@ describe('scope', () => {
               update((value) => value + inputs.$provided.step),
             );
             yield* craftMethod('readStep', () => inputs.$provided.step);
-            yield* craftMethod('readProvidedInitialValue', () =>
-              inputs.$provided.initialValue,
+            yield* craftMethod(
+              'readProvidedInitialValue',
+              () => inputs.$provided.initialValue,
             );
           },
         );
@@ -449,7 +454,7 @@ describe('scope', () => {
       providers: [provideCounter({ initialValue: 10, step: 2 })],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
 
       expect(craftUse(counter())).toBe(10);
@@ -477,7 +482,7 @@ describe('scope', () => {
       providers: [provideCounter()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -494,8 +499,9 @@ describe('scope', () => {
           inputs.$provided.initialValue,
           function* ({ update }) {
             yield* craftMethod('increment', () => update((value) => value + 1));
-            yield* craftMethod('readProvidedInitialValue', () =>
-              inputs.$provided.initialValue,
+            yield* craftMethod(
+              'readProvidedInitialValue',
+              () => inputs.$provided.initialValue,
             );
           },
         );
@@ -506,7 +512,7 @@ describe('scope', () => {
       providers: [provideCounter({ initialValue: 7 })],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       const providedCounter = craftUse(Counter()).counter;
 
@@ -530,7 +536,7 @@ describe('scope', () => {
       providers: [provideCounter()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -548,7 +554,7 @@ describe('scope', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -572,7 +578,7 @@ describe('scope', () => {
     CraftTestBed.configureTestingModule({ providers: [providers] });
     expect(factoryRuns).toBe(0);
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(LazyCounter());
       expect(factoryRuns).toBe(1);
       craftUse(LazyCounter());
@@ -587,9 +593,9 @@ describe('scope', () => {
         yield* craftExpose('requestId', inputs.requestId);
       },
     );
-    expectTypeOf(FunctionService({ requestId: 'request-1' })).toMatchTypeOf<
-      Generator
-    >();
+    expectTypeOf(
+      FunctionService({ requestId: 'request-1' }),
+    ).toMatchTypeOf<Generator>();
 
     if (false) {
       craftService(
@@ -650,10 +656,7 @@ describe('scope', () => {
         { name: 'Counter', providedIn: 'global' },
         //@ts-expect-error Global services cannot accept factory inputs.
         function* (inputs: { $provided: { initialValue: number } }) {
-          yield* state(
-            'counter',
-            inputs.$provided.initialValue,
-          );
+          yield* state('counter', inputs.$provided.initialValue);
         },
       );
     }
@@ -675,16 +678,13 @@ describe('scope', () => {
   it('passes function call-site inputs to the factory', () => {
     const { FunctionService } = craftService(
       { name: 'FunctionService', providedIn: 'function' },
-      function* (inputs: {
-        requestId: string;
-        initialValue: number;
-      }) {
+      function* (inputs: { requestId: string; initialValue: number }) {
         yield* craftExpose('requestId', inputs.requestId);
         yield* craftExpose('initialValue', inputs.initialValue);
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const service = craftUse(
         FunctionService({
           requestId: 'request-3',
@@ -729,15 +729,18 @@ describe('scope', () => {
       providers: [provideCounter(() => ({ value: 42 }))],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(Counter())).toEqual({ value: 42 });
     });
   });
 
   it('should resolve services yielded inside an abstract provideX generator factory', () => {
-    const { Seed } = craftService({ name: 'Seed', providedIn: 'global' }, function* () {
-      yield* craftExpose('base', 10);
-    });
+    const { Seed } = craftService(
+      { name: 'Seed', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('base', 10);
+      },
+    );
     const { Score, provideScore } = craftService(
       { name: 'Score', providedIn: 'abstract' },
       abstract<{ total: number }>(),
@@ -752,7 +755,7 @@ describe('scope', () => {
       ],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(Score())).toEqual({ total: 15 });
     });
   });
@@ -775,7 +778,7 @@ describe('scope', () => {
       providers: [provideUser(() => ({ name: 'Ada' })), provideGreeting()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(craftUse(Greeting())).toEqual({ hello: 'Hi Ada' });
     });
   });
@@ -810,7 +813,7 @@ describe('scope', () => {
       providers: [provideCounterImpl()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -847,7 +850,7 @@ describe('scope', () => {
       providers: [provideCounterImpl()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterImpl = craftUse(CounterImpl()).counter;
       expect(craftUse(counterImpl())).toBe(0);
       counterImpl.increment();
@@ -880,7 +883,7 @@ describe('scope', () => {
       providers: [provideCounterImpl()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterImpl = craftUse(CounterImpl());
       counterImpl.increment();
       expect(increment).toHaveBeenCalledTimes(1);
@@ -913,7 +916,7 @@ describe('scope', () => {
       providers: [provideCounterImpl()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterImpl = craftUse(CounterImpl()).counter;
       const counter = craftUse(Counter()).counter;
 
@@ -1042,7 +1045,7 @@ describe('scope', () => {
       providers: [provideCounter()],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(GlobalCounter()).counter;
       expect(craftUse(counter())).toBe(0);
       counter.increment();
@@ -1081,7 +1084,7 @@ describe('injectService should enable to binding inputs', () => {
       ).counter;
     }
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(Counter()).counter;
 
       expect(craftUse(counter())).toBe(10);
@@ -1106,7 +1109,7 @@ describe('injectService should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       // todo make a test that force to pass an input, and if it's not passed, throw an error
       const counter = craftUse(Counter({ initialValue: 0 })).counter;
       expect(craftUse(counter())).toBe(0);
@@ -1135,7 +1138,7 @@ describe('injectService should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(
         Counter({ initialValue: 0, optionalProperty1: 0 }),
       ).counter;
@@ -1162,7 +1165,7 @@ describe('injectService should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const initialValue = signal(0);
       // todo make a test that force to pass an input, and if it's not passed, throw an error
       const counter = craftUse(Counter({ initialValue })).counter;
@@ -1188,7 +1191,7 @@ describe('injectService should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() => craftUse(Counter()).counter).toThrow(
         'Inputs Error, initialValue is not provided',
       );
@@ -1210,7 +1213,7 @@ describe('injectService should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const initialValue = signal(0);
       // todo make a test that force to pass an input, and if it's not passed, throw an error
       const counter = craftUse(Counter({ initialValue })).counter;
@@ -1219,7 +1222,7 @@ describe('injectService should enable to binding inputs', () => {
       expect(craftUse(counter())).toBe(1);
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       // todo make a test that force to pass an input, and if it's not passed, throw an error
       expect(() =>
         craftUse(
@@ -1277,7 +1280,7 @@ describe('service should enable to binding inputs', () => {
       ],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterExtended = craftUse(CounterExtended());
 
       expect(counterExtended.read()).toBe(10);
@@ -1305,16 +1308,19 @@ describe('service should enable to binding inputs', () => {
       function* () {
         const counter = (yield* Counter({ initialValue: 10 })).counter;
 
-        yield* craftExpose('counter', Object.assign(counter, {
-          incrementTwice: () => {
-            counter.increment();
-            counter.increment();
-          },
-        }));
+        yield* craftExpose(
+          'counter',
+          Object.assign(counter, {
+            incrementTwice: () => {
+              counter.increment();
+              counter.increment();
+            },
+          }),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(CounterExtended()).counter;
       expect(craftUse(counter())).toBe(10);
       counter.increment();
@@ -1343,16 +1349,19 @@ describe('service should enable to binding inputs', () => {
       function* () {
         const counter = (yield* Counter({ initialValue: signal(10) })).counter;
 
-        yield* craftExpose('counter', Object.assign(counter, {
-          incrementTwice: () => {
-            counter.increment();
-            counter.increment();
-          },
-        }));
+        yield* craftExpose(
+          'counter',
+          Object.assign(counter, {
+            incrementTwice: () => {
+              counter.increment();
+              counter.increment();
+            },
+          }),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(CounterExtended()).counter;
       expect(craftUse(counter())).toBe(10);
       counter.increment();
@@ -1388,16 +1397,19 @@ describe('service should enable to binding inputs', () => {
           optionalProperty1: signal(20),
         })).counter;
 
-        yield* craftExpose('counter', Object.assign(counter, {
-          incrementTwice: () => {
-            counter.increment();
-            counter.increment();
-          },
-        }));
+        yield* craftExpose(
+          'counter',
+          Object.assign(counter, {
+            incrementTwice: () => {
+              counter.increment();
+              counter.increment();
+            },
+          }),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counter = craftUse(CounterExtended()).counter;
       expect(craftUse(counter())).toBe(10);
       counter.increment();
@@ -1428,7 +1440,7 @@ describe('service should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() => craftUse(CounterExtended())).toThrow(
         'Inputs Error, initialValue is not provided',
       );
@@ -1457,17 +1469,20 @@ describe('service should enable to binding inputs', () => {
           initialValue: 'Provided elsewhere #warn-check-docs:inputs',
         })).counter;
 
-        yield* craftExpose('counter', Object.assign(counter1, {
-          incrementTwice: () => {
-            counter1.increment();
-            counter1.increment();
-          },
-          counter2,
-        }));
+        yield* craftExpose(
+          'counter',
+          Object.assign(counter1, {
+            incrementTwice: () => {
+              counter1.increment();
+              counter1.increment();
+            },
+            counter2,
+          }),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() => craftUse(CounterExtended())).toThrow(
         'Inputs Error, initialValue is not provided',
       );
@@ -1503,7 +1518,7 @@ describe('service should enable to binding inputs', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterHandler = craftUse(CounterExtended());
       expect(craftUse(counterHandler.counter1())).toBe(10);
       counterHandler.counter1.increment();
@@ -1529,7 +1544,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterHandler = craftUse(
         Counter({}, ({ counter, increment }) => ({
           counter,
@@ -1564,7 +1579,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const triggerDecrementObservable = new Subject<void>();
       const counterHandler = craftUse(
         Counter({}, function* ({ state, increment, decrement }) {
@@ -1597,10 +1612,14 @@ describe('injectService/Service should expose an optional parameter that can be 
       { name: 'Counter', providedIn: 'function' },
       function* (inputs: { initialValue: MaybeSignal<number> }) {
         const counter = craftUse(
-          state('counter', toValue(inputs.initialValue), function* ({ update }) {
-            yield* craftMethod('increment', () => update((v) => v + 1));
-            yield* craftMethod('decrement', () => update((v) => v - 1));
-          }),
+          state(
+            'counter',
+            toValue(inputs.initialValue),
+            function* ({ update }) {
+              yield* craftMethod('increment', () => update((v) => v + 1));
+              yield* craftMethod('decrement', () => update((v) => v - 1));
+            },
+          ),
         );
 
         yield* craftExpose('state', counter);
@@ -1612,24 +1631,27 @@ describe('injectService/Service should expose an optional parameter that can be 
     const { CounterExtended } = craftService(
       { name: 'CounterExtended', providedIn: 'global' },
       function* () {
-        yield* craftExpose('counter', yield* Counter(
-          {
-            initialValue: signal(10),
-          },
-          function* ({ state, increment, decrement }) {
-            const decrementRef = yield* decrement();
-            triggerDecrementObservable.subscribe(() => decrementRef());
+        yield* craftExpose(
+          'counter',
+          yield* Counter(
+            {
+              initialValue: signal(10),
+            },
+            function* ({ state, increment, decrement }) {
+              const decrementRef = yield* decrement();
+              triggerDecrementObservable.subscribe(() => decrementRef());
 
-            return {
-              state,
-              increment,
-            };
-          },
-        ));
+              return {
+                state,
+                increment,
+              };
+            },
+          ),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const counterHandler = craftUse(CounterExtended()).counter;
 
       //@ts-expect-error decrement should not be accessible because it is not exposed
@@ -1679,7 +1701,6 @@ describe('injectService/Service should expose an optional parameter that can be 
         expectTypeOf(updateItem).toEqualTypeOf<
           GetServiceOutput<typeof SinglePropertyShortcutApi>['updateItem']
         >();
-
       },
     );
 
@@ -1715,7 +1736,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       };
     }>();
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const consumer = craftUse(SinglePropertyShortcutConsumer());
 
       await expect(
@@ -1793,8 +1814,10 @@ describe('injectService/Service should expose an optional parameter that can be 
       };
     }>();
 
-    await CraftTestBed.runInInjectionContext(async () => {
-      await expect(craftUse(DirectMethodShortcutConsumer()).result).resolves.toEqual({
+    await CraftTestBed.runInCraftContext(async () => {
+      await expect(
+        craftUse(DirectMethodShortcutConsumer()).result,
+      ).resolves.toEqual({
         id: '1',
         name: 'Geffrault',
       });
@@ -1808,7 +1831,9 @@ describe('injectService/Service should expose an optional parameter that can be 
     const { InputShortcutCounter } = craftService(
       { name: 'InputShortcutCounter', providedIn: 'function' },
       function* (inputs: { initialValue: MaybeSignal<number> }) {
-        yield* craftExpose('increment', () => calls.push(toValue(inputs.initialValue) + 1));
+        yield* craftExpose('increment', () =>
+          calls.push(toValue(inputs.initialValue) + 1),
+        );
       },
     );
 
@@ -1824,7 +1849,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(InputShortcutCounterConsumer());
 
       expect(calls).toEqual([11]);
@@ -1879,7 +1904,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       };
     }>();
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const updateItem = craftUse(
         craftExpose('updateItem', SinglePropertyShortcutInjectApi.updateItem),
       );
@@ -1938,7 +1963,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       };
     }>();
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const result = craftUse(
         DirectMethodShortcutInjectApi.updateItem({
           id: '1',
@@ -1963,11 +1988,13 @@ describe('injectService/Service should expose an optional parameter that can be 
     const { InputShortcutCounterInject } = craftService(
       { name: 'InputShortcutCounterInject', providedIn: 'function' },
       function* (inputs: { initialValue: MaybeSignal<number> }) {
-        yield* craftExpose('increment', () => calls.push(toValue(inputs.initialValue) + 1));
+        yield* craftExpose('increment', () =>
+          calls.push(toValue(inputs.initialValue) + 1),
+        );
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       // The bindings pick the instance, and the call runs its method.
       const count = craftUse(
         InputShortcutCounterInject.increment({
@@ -1986,7 +2013,10 @@ describe('injectService/Service should expose an optional parameter that can be 
     const { NestedPropShortcutService } = craftService(
       { name: 'NestedPropShortcutService', providedIn: 'global' },
       function* () {
-        yield* craftExpose('userQuery', { isLoading, data: signal<string | null>(null) });
+        yield* craftExpose('userQuery', {
+          isLoading,
+          data: signal<string | null>(null),
+        });
       },
     );
 
@@ -2007,7 +2037,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       };
     }>();
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const result = craftUse(NestedPropShortcutService.userQuery.isLoading());
       expectTypeOf(result).toMatchTypeOf<typeof isLoading>();
       expect(result).toBe(isLoading);
@@ -2020,7 +2050,10 @@ describe('injectService/Service should expose an optional parameter that can be 
     const { NestedPropApi } = craftService(
       { name: 'NestedPropApi', providedIn: 'global' },
       function* () {
-        yield* craftExpose('userQuery', { isLoading, data: signal<string | null>(null) });
+        yield* craftExpose('userQuery', {
+          isLoading,
+          data: signal<string | null>(null),
+        });
       },
     );
 
@@ -2056,7 +2089,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       };
     }>();
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const consumer = craftUse(NestedPropConsumer());
       expect(consumer.isLoading).toBe(isLoading);
     });
@@ -2070,7 +2103,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const count = craftUse(OmitInputsInjectCounter.OmitInputs.count());
       expectTypeOf(count).toEqualTypeOf<number>();
       expect(count).toBe(0);
@@ -2107,7 +2140,7 @@ describe('injectService/Service should expose an optional parameter that can be 
     // @ts-expect-error: no-arg without OmitInputs is a type error
     OmitInputsYieldCounter.count();
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const consumer = craftUse(OmitInputsYieldConsumer());
       expect(consumer.count).toBe(0);
     });
@@ -2126,7 +2159,7 @@ describe('injectService/Service should expose an optional parameter that can be 
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const result = craftUse(
         OmitInputsNestedService.OmitInputs.userQuery.isLoading(),
       );
@@ -2134,7 +2167,6 @@ describe('injectService/Service should expose an optional parameter that can be 
       expect(result).toBe(isLoading);
     });
   });
-
 });
 
 describe('typing can track all dependencies (direct and child dependencies)', () => {
@@ -2166,9 +2198,7 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
   it('should enable to track Counter scope', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
-      function* (inputs: {
-        $provided: { initialValue: MaybeSignal<number> };
-      }) {
+      function* (inputs: { $provided: { initialValue: MaybeSignal<number> } }) {
         yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
@@ -2233,9 +2263,7 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
   it('should enable to track CounterExtended dependencies', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
-      function* (inputs: {
-        $provided: { initialValue: MaybeSignal<number> };
-      }) {
+      function* (inputs: { $provided: { initialValue: MaybeSignal<number> } }) {
         yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
@@ -2277,14 +2305,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
     const { ManuallyProvidedAtRoot1 } = craftService(
       { name: 'ManuallyProvidedAtRoot1', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state(
-          'manuallyProvidedAtRoot1',
-          0,
-          function* ({ update }) {
-            yield* craftMethod('increment', () => update((v) => v + 1));
-            yield* craftMethod('decrement', () => update((v) => v - 1));
-          },
-        );
+        yield* state('manuallyProvidedAtRoot1', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+          yield* craftMethod('decrement', () => update((v) => v - 1));
+        });
       },
     );
 
@@ -2304,36 +2328,26 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
     const { ManuallyProvidedAtRoot1 } = craftService(
       { name: 'ManuallyProvidedAtRoot1', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state(
-          'manuallyProvidedAtRoot1',
-          0,
-          function* ({ update }) {
-            yield* craftMethod('increment', () => update((v) => v + 1));
-            yield* craftMethod('decrement', () => update((v) => v - 1));
-          },
-        );
+        yield* state('manuallyProvidedAtRoot1', 0, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+          yield* craftMethod('decrement', () => update((v) => v - 1));
+        });
       },
     );
 
     const { ManuallyProvidedAtRoot2 } = craftService(
       { name: 'ManuallyProvidedAtRoot2', providedIn: 'manuallyProvidedAtRoot' },
       function* () {
-        yield* state(
-          'manuallyProvidedAtRoot2',
-          100,
-          function* ({ update }) {
-            yield* craftMethod('increment', () => update((v) => v + 1));
-            yield* craftMethod('decrement', () => update((v) => v - 1));
-          },
-        );
+        yield* state('manuallyProvidedAtRoot2', 100, function* ({ update }) {
+          yield* craftMethod('increment', () => update((v) => v + 1));
+          yield* craftMethod('decrement', () => update((v) => v - 1));
+        });
       },
     );
 
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
-      function* (inputs: {
-        $provided: { initialValue: MaybeSignal<number> };
-      }) {
+      function* (inputs: { $provided: { initialValue: MaybeSignal<number> } }) {
         yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
@@ -2348,8 +2362,10 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
     const { CounterExtended } = craftService(
       { name: 'CounterExtended', providedIn: 'toProvide' },
       function* () {
-        const manuallyProvidedAtRoot1 = (yield* ManuallyProvidedAtRoot1()).manuallyProvidedAtRoot1;
-        const manuallyProvidedAtRoot2 = (yield* ManuallyProvidedAtRoot2()).manuallyProvidedAtRoot2;
+        const manuallyProvidedAtRoot1 = (yield* ManuallyProvidedAtRoot1())
+          .manuallyProvidedAtRoot1;
+        const manuallyProvidedAtRoot2 = (yield* ManuallyProvidedAtRoot2())
+          .manuallyProvidedAtRoot2;
         const partialCounter = (yield* Counter()).counter;
 
         yield* craftExpose('partialCounter', partialCounter);
@@ -2420,9 +2436,7 @@ describe('typing can track all derived dependencies (only the properties that ar
   it('should enable to track derived properties from Counter dependency (without internal reactions)', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
-      function* (inputs: {
-        $provided: { initialValue: MaybeSignal<number> };
-      }) {
+      function* (inputs: { $provided: { initialValue: MaybeSignal<number> } }) {
         const counter = yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
@@ -2439,13 +2453,10 @@ describe('typing can track all derived dependencies (only the properties that ar
     const { CounterExtended } = craftService(
       { name: 'CounterExtended', providedIn: 'toProvide' },
       function* () {
-        const partialCounter = yield* Counter(
-          {},
-          ({ counter, increment }) => ({
-            counter,
-            incrementCounter: increment,
-          }),
-        );
+        const partialCounter = yield* Counter({}, ({ counter, increment }) => ({
+          counter,
+          incrementCounter: increment,
+        }));
 
         yield* craftExpose('partialCounter', partialCounter);
       },
@@ -2480,9 +2491,7 @@ describe('typing can track all derived dependencies (only the properties that ar
     const triggerDecrementObservable = new Subject<void>();
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
-      function* (inputs: {
-        $provided: { initialValue: MaybeSignal<number> };
-      }) {
+      function* (inputs: { $provided: { initialValue: MaybeSignal<number> } }) {
         const counter = yield* state(
           'counter',
           toValue(inputs.$provided.initialValue),
@@ -2574,7 +2583,7 @@ describe('craftService — providers', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(TrackedService());
       expect(callLog).toEqual(['service-factory']);
     });
@@ -2611,7 +2620,7 @@ describe('craftService — providers', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(SiblingB());
       expect(callLog).toEqual([]);
 

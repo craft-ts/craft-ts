@@ -1,4 +1,4 @@
-import { ɵrunCraftCleanups } from '@craft-ts/core';
+import { ɵrunCraftCleanups } from '@craft-ts/core/internal';
 import {
   behaviorSubject,
   replaySubject,

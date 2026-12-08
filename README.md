@@ -151,7 +151,8 @@ apps/
 └── docs-herbier/               the documentation site, drawn with @craft-ts/docs-ui
 libs/
 ├── core/                @craft-ts/core — primitives, services, routing, forms;
-│                        server functions in @craft-ts/core/server
+│                        server functions in @craft-ts/core/server, the test
+│                        harness in /testing, the dev tools in /devtools
 ├── component/           @craft-ts/component — the renderer and typed templates
 ├── stream/              @craft-ts/stream — typed streams
 ├── stream-effect/       @craft-ts/stream-effect — streams ⇄ Effect adapters

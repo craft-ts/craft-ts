@@ -89,40 +89,32 @@ import { SourceBranded } from './util/util';
  * ```
  *
  * @example
- * Converting route params to source
+ * A service signal to source, used by a component
  * ```ts
- * @Component({
- *   selector: 'app-user-detail',
- *   template: `...`,
- * })
- * export class UserDetailComponent {
- *   route = inject(CraftRouteContext);
+ * const { UserDetailStore, provideUserDetailStore } = craftService(
+ *   { name: 'UserDetailStore', providedIn: 'toProvide' },
+ *   function* () {
+ *     const userId = craftSignal('');
+ *     // The query runs again whenever `userId` changes
+ *     const user = yield* query('user', {
+ *       method: afterRecomputation(toSource(userId), (id) => id),
+ *       loader: async ({ params }) => {
+ *         const response = await fetch(`/api/users/${params}`);
+ *         return response.json();
+ *       },
+ *     });
+ *     return { userId, user };
+ *   },
+ * );
  *
- *   // Convert route param to signal
- *   userIdSignal = toSignal(
- *     this.route.params.pipe(map(p => p['userId']))
- *   );
- *
- *   // Convert signal to source
- *   userIdSource = toSource(this.userIdSignal);
- *
- *   // Use the source in a named service
- *   const { UserQuery } = craftService(
- *     { name: 'UserQuery', providedIn: 'global' },
- *     function* () {
- *       return yield* query('user', {
- *         method: afterRecomputation(this.userIdSource, (id) => id),
- *         loader: async ({ params }) => {
- *           if (!params) return null;
- *           const response = await fetch(`/api/users/${params}`);
- *           return response.json();
- *         },
- *       });
- *     },
- *   );
- *
- *   // Query automatically updates when route changes
- * }
+ * export const UserDetail = craftComponent(
+ *   'UserDetail',
+ *   { providers: [provideUserDetailStore()] },
+ *   function* () {
+ *     yield* UserDetailStore();
+ *     return div('...');
+ *   },
+ * );
  * ```
  *
  * @example
@@ -198,43 +190,35 @@ import { SourceBranded } from './util/util';
  * ```
  *
  * @example
- * Form control signal to source
+ * Input element signal to source
  * ```ts
- * @Component({
- *   selector: 'app-search',
- *   template: `
- *     <input [formControl]="searchControl" />
- *   `,
- * })
- * export class SearchComponent {
- *   searchControl = new FormControl('');
+ * const { SearchStore, provideSearchStore } = craftService(
+ *   { name: 'SearchStore', providedIn: 'toProvide' },
+ *   function* () {
+ *     const term = craftSignal('');
+ *     const results = yield* query('results', {
+ *       method: afterRecomputation(toSource(term), (value) => value),
+ *       loader: async ({ params }) => {
+ *         const response = await fetch(`/api/search?q=${params}`);
+ *         return response.json();
+ *       },
+ *     });
+ *     return { term, results };
+ *   },
+ * );
  *
- *   // Convert form control value to signal
- *   searchSignal = toSignal(
- *     this.searchControl.valueChanges.pipe(
- *       debounceTime(300),
- *       distinctUntilChanged()
- *     ),
- *     { initialValue: '' }
- *   );
- *
- *   // Convert signal to source
- *   searchSource = toSource(this.searchSignal);
- *
- *   // Use in a named service
- *   const { SearchQuery } = craftService(
- *     { name: 'SearchQuery', providedIn: 'global' },
- *     function* () {
- *       return yield* query('results', {
- *         method: afterRecomputation(this.searchSource, (term) => term),
- *         loader: async ({ params }) => {
- *           const response = await fetch(`/api/search?q=${params}`);
- *           return response.json();
- *         },
- *       });
- *     },
- *   );
- * }
+ * export const Search = craftComponent(
+ *   'Search',
+ *   { providers: [provideSearchStore()] },
+ *   function* () {
+ *     const { term } = yield* SearchStore();
+ *     return input({
+ *       type: 'search',
+ *       input: (event: Event) =>
+ *         term.set((event.target as HTMLInputElement).value),
+ *     });
+ *   },
+ * );
  * ```
  *
  * @example

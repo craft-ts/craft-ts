@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  CraftTestBed,
-  ɵInjector as Injector,
+  CraftInjector,
   provideCraftTemporalRuntime,
   VirtualCraftTemporalRuntime,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import TemporalStreamReplay from './temporal-stream-replay';
 
@@ -27,7 +27,7 @@ describe('TemporalStreamReplay', () => {
     const mounted = mountCraftComponent(
       TemporalStreamReplay,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 

@@ -32,7 +32,6 @@ boundary.
 
 <<< @/tests/snippets/guide/routing/setup/approutes.spec.ts#approutes
 
-
 `RouteCheckedDI` compares the dependency contract derived from the Craft component with:
 
 - the dependencies declared by the routed component
@@ -50,7 +49,7 @@ Typical errors look like:
 
 Collect routes with `craftRoutes(...)`. For Craft components, spread
 `loadCraftComponent(...)` into the route: the helper carries the component's dependency contract
-into the route type, so you do not repeat it as `componentDeps`.
+into the route type, so the route declares no dependency of its own.
 
 ::: warning Breaking rename
 The former `route(...)` helper has been renamed to `craftRoute(...)`. There is no compatibility alias:

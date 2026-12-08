@@ -23,11 +23,12 @@ describe('require-exception-component-di-check', () => {
     });
     const source = `
 import { craftRoutes, craftRoute, ValidateCascadeRoutesFile } from '@craft-ts/core';
+import { RouteError } from './route-error';
 const { demoRoutes } = craftRoutes('demo', [craftRoute(':userId', {
-  component: class {}, componentDeps: {},
-  errorComponent: { component: class {}, componentDeps: {} as import('./route-error').ComponentDeps_RouteError },
+  component: UserPage,
+  errorComponent: { component: RouteError },
 }, { USER_DISABLED: craftExceptionHandler(function* ({ renderComponent }) {
-  return renderComponent({ loadComponent: () => import('./disabled'), componentDeps: {} as import('./disabled').ComponentDeps_Disabled });
+  return renderComponent({ loadComponent: () => import('./disabled') });
 }) })]);
 type _Check = ValidateCascadeRoutesFile<'Parent', Router, typeof demoRoutes>;
 `;
@@ -39,5 +40,10 @@ type _Check = ValidateCascadeRoutesFile<'Parent', Router, typeof demoRoutes>;
     ).toHaveLength(2);
     expect(result.output).toContain("'DemoUserIdUserDisabledException'");
     expect(result.output).toContain("'Parent' | 'DemoUserIdParams'");
+    expect(result.output).toContain('ComponentDepsOf<typeof RouteError>');
+    expect(result.output).toContain(
+      "ComponentDepsOf<(typeof import('./disabled'))['default']>",
+    );
+    expect(result.output).toMatch(/type ComponentDepsOf/);
   });
 });

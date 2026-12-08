@@ -1,6 +1,5 @@
 import {
   craftException,
-  ɵretrySchedule as retrySchedule,
   type CraftException,
   type CraftGenExceptionMarker,
   type CraftRetryPolicy,
@@ -9,6 +8,7 @@ import {
   type TemporalTaskHandle,
   type Unsubscribable,
 } from '@craft-ts/core';
+import { ɵretrySchedule as retrySchedule } from '@craft-ts/core/internal';
 import {
   createCraftStream,
   forwardSink,

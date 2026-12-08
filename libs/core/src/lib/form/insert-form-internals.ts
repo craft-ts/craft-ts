@@ -1,9 +1,9 @@
 import {
   batch,
   computed,
-  Injector,
+  CraftInjector,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
   signal,
   Signal,
 } from '../host/craft-compat';
@@ -212,7 +212,7 @@ const FORM_INSERTION_METHOD_APP_START_ERROR_MESSAGE =
 
 function createExposedInsertions(
   rawInsertionsOutput: Record<string, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
 ): Record<string, unknown> {
   return Object.entries(rawInsertionsOutput).reduce(
     (acc, [key, value]) => {
@@ -267,7 +267,7 @@ function createExposedInsertions(
           injector,
           `method:${key}`,
         );
-        const wrappedFn = runInInjectionContext(injector, () =>
+        const wrappedFn = runInCraftContext(injector, () =>
           injectFnWrapper()(value as (...args: unknown[]) => unknown),
         );
         const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -280,7 +280,7 @@ function createExposedInsertions(
             FORM_INSERTION_METHOD_APP_START_ERROR_MESSAGE,
         });
         ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-          const result = runInInjectionContext(methodInjector, () =>
+          const result = runInCraftContext(methodInjector, () =>
             exposedMethod(...args),
           );
           return isGenerator(result)
@@ -466,7 +466,7 @@ export function buildSubForm<Sub>(options: {
     Record<string, unknown>,
     unknown
   >[];
-  injector: Injector;
+  injector: CraftInjector;
   /** Names the sub-form in insertion errors, e.g. `insertSelectFormTree("address")`. */
   owner?: string;
 }): FormWithInsertions<Sub, Record<string, unknown>> {
@@ -544,14 +544,16 @@ export function executeFormInsertions<Model>(
     state: Signal<Model>;
     submission: SubmissionController;
     set: YieldableInsertionWrite<[newState: Model], Model>;
-    update: YieldableInsertionWrite<[
-      updateFn: (currentState: Model) => Model,
-    ], Model>;
-    patch: YieldableInsertionWrite<[
-      patchFn: (currentState: Model) => Partial<Model>,
-    ], Model>;
+    update: YieldableInsertionWrite<
+      [updateFn: (currentState: Model) => Model],
+      Model
+    >;
+    patch: YieldableInsertionWrite<
+      [patchFn: (currentState: Model) => Partial<Model>],
+      Model
+    >;
     inheritedInsertions: Record<string, unknown>;
-    injector: Injector;
+    injector: CraftInjector;
     formIdentifier: string | number | unknown;
     /** Names the form in insertion errors, e.g. `insertForm("profile")`. */
     owner?: string;
@@ -580,24 +582,24 @@ export function executeFormInsertions<Model>(
         insertion as (context: unknown) => unknown,
         [
           {
-          state: createYieldableReactiveValue(options.state, 'state', {
-            primitive: 'form',
-            path: 'form.state',
-          }),
-          set: options.set,
-          update: options.update,
-          patch: options.patch,
-          field: options.field,
-          hasAttemptedSubmit: options.submission.hasAttemptedSubmit,
-          submitting: options.submission.submitting,
-          validatedFormValue,
-          setAttemptedSubmit: options.submission.setAttemptedSubmit,
-          setSubmitting: options.submission.setSubmitting,
-          formIdentifier: options.formIdentifier!,
-          insertions: {
-            ...options.inheritedInsertions,
-            ...acc.exposedInsertionsOutput,
-          },
+            state: createYieldableReactiveValue(options.state, 'state', {
+              primitive: 'form',
+              path: 'form.state',
+            }),
+            set: options.set,
+            update: options.update,
+            patch: options.patch,
+            field: options.field,
+            hasAttemptedSubmit: options.submission.hasAttemptedSubmit,
+            submitting: options.submission.submitting,
+            validatedFormValue,
+            setAttemptedSubmit: options.submission.setAttemptedSubmit,
+            setSubmitting: options.submission.setSubmitting,
+            formIdentifier: options.formIdentifier!,
+            insertions: {
+              ...options.inheritedInsertions,
+              ...acc.exposedInsertionsOutput,
+            },
           },
         ],
         options.injector,

@@ -101,15 +101,15 @@ zero by default, orders equal deadlines by creation order, and exposes the
 pending tasks for assertions.
 
 ```typescript
-import { ɵInjector as Injector } from '@craft-ts/core';
 import {
+  CraftInjector,
   executeGeneratorCompatibleFactoryAsync,
   provideCraftTemporalRuntime,
   VirtualCraftTemporalRuntime,
 } from '@craft-ts/core';
 
 const clock = new VirtualCraftTemporalRuntime();
-const injector = Injector.create({
+const injector = CraftInjector.create({
   providers: [provideCraftTemporalRuntime(clock)],
 });
 

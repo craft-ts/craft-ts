@@ -1,15 +1,14 @@
 import {
-  assertInInjectionContext,
-  createEnvironmentInjector,
+  assertInCraftContext,
+  createCraftChildInjector,
   DestroyRef,
-  EnvironmentInjector,
-  EnvironmentProviders,
+  CraftInjector,
+  CraftProviders,
   inject,
-  InjectionToken,
-  Injector,
+  CraftToken,
   isSignal,
   Provider,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   Type,
   untracked,
@@ -277,7 +276,7 @@ type ProvideArguments<ProvidedInput> = [ProvidedInput] extends [never]
 
 export type CraftServiceProvider =
   | Provider
-  | EnvironmentProviders
+  | CraftProviders
   | CraftServiceProvider[];
 
 export type BrandedServiceProvider<
@@ -346,8 +345,7 @@ export type ServiceMetaData<
     >;
   } & (Scope extends 'toProvide' | 'manuallyProvidedAtRoot'
     ? { readonly provide: (...args: ProvideArgs) => CraftServiceProvider }
-    : {}) &
-    {}
+    : {}) & {}
 >;
 
 type AnyServiceMetaData = {
@@ -940,12 +938,11 @@ type MergeDependencyNodeMaps<
 }>;
 
 // See `MergeTrackedDependencyNodes`: an `any` node must not be recursed into.
-type MergeDependencyNodes<Left, Right> =
-  0 extends 1 & Left
-    ? Left
-    : 0 extends 1 & Right
-      ? Right
-      : MergeDependencyNodesOf<Left, Right>;
+type MergeDependencyNodes<Left, Right> = 0 extends 1 & Left
+  ? Left
+  : 0 extends 1 & Right
+    ? Right
+    : MergeDependencyNodesOf<Left, Right>;
 
 type MergeDependencyNodesOf<Left, Right> = ServiceDependencies<
   DependencyScope<Left> & DependencyScope<Right>,
@@ -1176,12 +1173,11 @@ type MergeTrackedDependencyUsage<Left, Right> =
 // merge, and recursing into its dependencies never bottoms out. That was
 // harmless while nothing forced the merge, and TS2589 once component contracts
 // are computed eagerly at each component boundary (issue #40).
-type MergeTrackedDependencyNodes<Left, Right> =
-  0 extends 1 & Left
-    ? Left
-    : 0 extends 1 & Right
-      ? Right
-      : MergeTrackedDependencyNodesOf<Left, Right>;
+type MergeTrackedDependencyNodes<Left, Right> = 0 extends 1 & Left
+  ? Left
+  : 0 extends 1 & Right
+    ? Right
+    : MergeTrackedDependencyNodesOf<Left, Right>;
 
 type MergeTrackedDependencyNodesOf<Left, Right> = Simplify<
   {
@@ -1352,7 +1348,7 @@ export type ServiceYieldRequest<
   [SERVICE_YIELD_REQUEST_MARKER]: true;
   name: string;
   readonly exposure?: [ExposureName] extends [never]
-      ? never
+    ? never
     : {
         readonly name: ExposureName;
         readonly internal?: boolean;
@@ -1361,7 +1357,7 @@ export type ServiceYieldRequest<
       };
   readonly [SERVICE_YIELD_METADATA]?: Metadata;
   providedIn: Scope;
-  resolve: (injector: Injector, hostScope: ConcreteServiceScope) => Result;
+  resolve: (injector: CraftInjector, hostScope: ConcreteServiceScope) => Result;
 }>;
 
 type ServiceYieldExposure<Yielded> = [Yielded] extends [never]
@@ -1443,7 +1439,11 @@ type InjectHelper<
   [Key in `inject${Capitalize<Name>}`]: WithTrackedDependencies<
     WithServiceRuntimeMeta<
       {
-        (): MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>;
+        (): MaybeErrorOutput<
+          ServiceCallInputs<Scope, Inputs>,
+          undefined,
+          Output
+        >;
         <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
           bindings: StrictBindings<
             Partial<PublicInputBindings<Inputs, Scope>>,
@@ -1453,12 +1453,20 @@ type InjectHelper<
         <
           Exposed extends object,
           Yielded extends ExposureYield<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+            SelectableOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >
           > = never,
         >(
           bindings: undefined,
           expose: ExposureSelector<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+            SelectableOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >,
             Exposed,
             Yielded
           >,
@@ -1657,7 +1665,9 @@ type SinglePropertyShortcutGenerator<
     Key & string,
     SinglePropertyShortcutResult<Scope, Inputs, Config, Output, Key>
   >,
-  ShortcutRead<SinglePropertyShortcutResult<Scope, Inputs, Config, Output, Key>>,
+  ShortcutRead<
+    SinglePropertyShortcutResult<Scope, Inputs, Config, Output, Key>
+  >,
   unknown
 >;
 
@@ -1669,7 +1679,9 @@ type InjectPropertyShortcut<
   Key extends OutputDependencyKeys<Output>,
 > = WithTrackedDependencies<
   (keyof ServiceCallInputs<Scope, Inputs> extends never
-    ? { (): SinglePropertyShortcutResult<Scope, Inputs, undefined, Output, Key> }
+    ? {
+        (): SinglePropertyShortcutResult<Scope, Inputs, undefined, Output, Key>;
+      }
     : {}) & {
     <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
       bindings: StrictBindings<
@@ -1770,7 +1782,12 @@ type DeepInjectPropertyShortcuts<
                   ? Rest
                   : readonly []
               >,
-            WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>
+            WithNestedPropertyDerivedProperties<
+              Metadata,
+              Output,
+              Key,
+              NestedKey
+            >
           >;
         }
       : {};
@@ -1924,14 +1941,21 @@ type NestedYieldPropertyShortcut<
   Key extends OutputDependencyKeys<Output>,
   NestedKey extends keyof (Output[Key] extends object ? Output[Key] : never),
 > = WithTrackedDependencies<
-  (IsMethodShortcutMember<NestedPropertyValue<Output[Key], NestedKey>> extends true
+  (IsMethodShortcutMember<
+    NestedPropertyValue<Output[Key], NestedKey>
+  > extends true
     ? {}
     : {
         (): Generator<
           ServiceYieldRequest<
             Scope,
             NestedPropertyValue<Output[Key], NestedKey>,
-            WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
+            WithNestedPropertyDerivedProperties<
+              Metadata,
+              Output,
+              Key,
+              NestedKey
+            >,
             NestedKey & string,
             NestedPropertyValue<Output[Key], NestedKey>
           >,
@@ -1960,15 +1984,19 @@ type NestedYieldPropertyShortcut<
       unknown
     >;
   } & (keyof ServiceCallInputs<Scope, Inputs> extends never
-    ? NestedPropertyValue<Output[Key], NestedKey> extends (
-        ...args: infer Args
-      ) => infer Result
-      ? (
+      ? NestedPropertyValue<Output[Key], NestedKey> extends (
+          ...args: infer Args
+        ) => infer Result
+        ? (
             ...args: Args
           ) => Generator<
             ServiceYieldRequest<
               Scope,
-              MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+              MaybeErrorOutput<
+                ServiceCallInputs<Scope, Inputs>,
+                undefined,
+                Output
+              >,
               WithNestedPropertyDerivedProperties<
                 Metadata,
                 Output,
@@ -1992,9 +2020,12 @@ type NestedYieldPropertyShortcut<
               ResolveGeneratorResult<Result>,
               ShortcutDepthBudget
             >
-      : {}
-    : {}) &
-    ShortcutName<NestedPropertyValue<Output[Key], NestedKey>, NestedKey & string> &
+        : {}
+      : {}) &
+    ShortcutName<
+      NestedPropertyValue<Output[Key], NestedKey>,
+      NestedKey & string
+    > &
     ShortcutSettledBrand<NestedPropertyValue<Output[Key], NestedKey>> &
     ShortcutMember<
       Scope,
@@ -2024,14 +2055,14 @@ type IsMethodShortcutMember<Value> = 0 extends 1 & Value
   ? // `any` stays a readable member, as it was before methods were told apart.
     false
   : [Value] extends [{ readonly [CRAFT_METHOD]: true }]
-  ? true
-  : [Value] extends [{ readonly [YIELDABLE_VALUE]: string }]
-  ? false
-  : [Value] extends [Signal<any>]
-    ? false
-    : [Value] extends [(...args: any[]) => any]
-      ? true
-      : false;
+    ? true
+    : [Value] extends [{ readonly [YIELDABLE_VALUE]: string }]
+      ? false
+      : [Value] extends [Signal<any>]
+        ? false
+        : [Value] extends [(...args: any[]) => any]
+          ? true
+          : false;
 
 /**
  * A shortcut onto a reactive reader is named after its member, so that it can
@@ -2108,7 +2139,9 @@ type DeepYieldPropertyShortcuts<
             NestedKey,
             Value[Member],
             Member,
-            Budget extends readonly [unknown, ...infer Rest] ? Rest : readonly []
+            Budget extends readonly [unknown, ...infer Rest]
+              ? Rest
+              : readonly []
           >;
         }
       : {};
@@ -2135,7 +2168,12 @@ type DeepYieldPropertyShortcut<
           ServiceYieldRequest<
             Scope,
             Value,
-            WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
+            WithNestedPropertyDerivedProperties<
+              Metadata,
+              Output,
+              Key,
+              NestedKey
+            >,
             Name,
             Value
           >,
@@ -2160,13 +2198,17 @@ type DeepYieldPropertyShortcut<
       unknown
     >;
   } & (keyof ServiceCallInputs<Scope, Inputs> extends never
-    ? Value extends (...args: infer Args) => infer Result
-      ? (
+      ? Value extends (...args: infer Args) => infer Result
+        ? (
             ...args: Args
           ) => Generator<
             ServiceYieldRequest<
               Scope,
-              MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+              MaybeErrorOutput<
+                ServiceCallInputs<Scope, Inputs>,
+                undefined,
+                Output
+              >,
               WithNestedPropertyDerivedProperties<
                 Metadata,
                 Output,
@@ -2188,8 +2230,8 @@ type DeepYieldPropertyShortcut<
               ResolveGeneratorResult<Result>,
               Budget
             >
-      : {}
-    : {}) &
+        : {}
+      : {}) &
     ShortcutName<Value, Name> &
     ShortcutSettledBrand<Value> &
     ShortcutMember<
@@ -2345,10 +2387,18 @@ type YieldHelper<
         (): Generator<
           ServiceYieldRequest<
             Scope,
-            MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+            MaybeErrorOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >,
             Metadata,
             Uncapitalize<Name>,
-            MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+            MaybeErrorOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >
           >,
           MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
           unknown
@@ -2372,26 +2422,46 @@ type YieldHelper<
         <
           Exposed extends object,
           Yielded extends ExposureYield<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+            SelectableOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >
           > = never,
         >(
           bindings: undefined,
           expose: ExposureSelector<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+            SelectableOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >,
             Exposed,
             Yielded
           >,
         ): Generator<
           | ServiceYieldRequest<
               Scope,
-              SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+              SelectableOutput<
+                ServiceCallInputs<Scope, Inputs>,
+                undefined,
+                Output
+              >,
               WithDerivedProperties<Metadata, Exposed, Yielded>
             >
           | ExposureYield<
-              SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+              SelectableOutput<
+                ServiceCallInputs<Scope, Inputs>,
+                undefined,
+                Output
+              >
             >,
           ExposedOutput<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+            SelectableOutput<
+              ServiceCallInputs<Scope, Inputs>,
+              undefined,
+              Output
+            >,
             MaterializeExposureResult<ValidateRootExposure<Exposed>>
           >,
           unknown
@@ -2415,7 +2485,11 @@ type YieldHelper<
         ): Generator<
           | ServiceYieldRequest<
               Scope,
-              SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+              SelectableOutput<
+                ServiceCallInputs<Scope, Inputs>,
+                Config,
+                Output
+              >,
               WithDerivedProperties<Metadata, Exposed, Yielded>
             >
           | ExposureYield<
@@ -2536,8 +2610,7 @@ type ConcreteServiceApi<
         ProvideArguments<ServiceProvidedInput<Inputs>>,
         ExtractServiceTrackingYielded<Metadata>
       >
-    : {}) &
-  {};
+    : {}) & {};
 
 export type CraftServiceApi<
   Name extends string,
@@ -2718,7 +2791,7 @@ export type ServiceRuntimeOverride =
       instance?: unknown;
     };
 
-export const SERVICE_RUNTIME_OVERRIDES = new InjectionToken<
+export const SERVICE_RUNTIME_OVERRIDES = new CraftToken<
   ReadonlyMap<string, ServiceRuntimeOverride>
 >('service-runtime-overrides', {
   factory: () => new Map(),
@@ -2746,11 +2819,7 @@ export const SERVICE_RUNTIME_OVERRIDES = new InjectionToken<
 export type CraftServiceInput<
   Value,
   Yielded = ReactiveReadRequest<Value>,
-> = Yieldable<
-  [],
-  Value,
-  Yielded
->;
+> = Yieldable<[], Value, Yielded>;
 
 export type MaybeSignal<T> =
   | T
@@ -2859,7 +2928,7 @@ export function abstract<Contract>(): AbstractMarker<Contract> {
  * - Use `global` when the instance is intentionally shared application-wide.
  * - For startup-only logic that should run when the app boots but is not
  *   injected elsewhere, a `function` service can run together with
- *   `provideAppInitializer(...)`. If the same instance also needs to be
+ *   `provideAppStart(...)`. If the same instance also needs to be
  *   injected by other services, use `global` instead.
  *
  * Factory inputs follow the scope: `global` accepts none; `toProvide` and
@@ -3152,7 +3221,7 @@ function createCraftServiceApi(
 
   if (options.providedIn === 'abstract') {
     assertAbstractMarker(factoryOrMarker);
-    const token = new InjectionToken<unknown>(
+    const token = new CraftToken<unknown>(
       `${capitalizedName}AbstractServiceToken`,
     );
     const requirement = createServiceRequirement(options.name, token);
@@ -3182,7 +3251,7 @@ function createCraftServiceApi(
     let abstractMetaData: InternalServiceMetaData;
 
     const abstractInjectHelper = () => {
-      assertInInjectionContext(abstractInject);
+      assertInCraftContext(abstractInject);
       return inject(token);
     };
     const abstractHelper = createHelper(
@@ -3255,16 +3324,17 @@ function createCraftServiceApi(
 
   const token =
     options.providedIn === 'global'
-      ? new InjectionToken(`${capitalizedName}ServiceToken`, {
+      ? new CraftToken(`${capitalizedName}ServiceToken`, {
           providedIn: 'root',
           factory: () =>
-            createConcreteServiceInstance(runtimeDefinition, inject(Injector)),
+            createConcreteServiceInstance(
+              runtimeDefinition,
+              inject(CraftInjector),
+            ),
         })
       : options.providedIn === 'function'
         ? undefined
-        : new InjectionToken(
-            `${capitalizedName}ServiceToken`,
-          );
+        : new CraftToken(`${capitalizedName}ServiceToken`);
   runtimeDefinition.token = token;
 
   // The helper closes over metadata that is initialized immediately below.
@@ -3341,8 +3411,8 @@ function createInjectHelper(
     bindings?: Record<string, unknown>,
     expose?: RuntimeExposureSelector,
   ) => {
-    assertInInjectionContext(injectMarker);
-    const injector = inject(Injector);
+    assertInCraftContext(injectMarker);
+    const injector = inject(CraftInjector);
     const serviceValue = resolveConcreteService(definition, injector, bindings);
     return expose
       ? resolveExposedService(
@@ -3381,12 +3451,12 @@ function createInjectHelper(
         const nestedPropertyHelpers = new Map<string, unknown>();
 
         const propertyHelperFn = (...args: unknown[]) => {
-          assertInInjectionContext(injectMarker);
+          assertInCraftContext(injectMarker);
           const omitInputs = args[0] === OMIT_INPUTS_BINDINGS;
           const callArgs = omitInputs ? args.slice(1) : args;
           const isDirectCall =
             callArgs.length > 0 && !definition.hasPublicInput;
-          const injector = inject(Injector);
+          const injector = inject(CraftInjector);
           const serviceValue = resolveConcreteService(
             definition,
             injector,
@@ -3587,7 +3657,10 @@ function createShortcutCall(
 
   return new Proxy(generator, {
     get(target, property) {
-      if (typeof property !== 'string' || isReservedGeneratorProperty(property)) {
+      if (
+        typeof property !== 'string' ||
+        isReservedGeneratorProperty(property)
+      ) {
         const member = Reflect.get(target, property, target) as unknown;
         return typeof member === 'function' ? member.bind(target) : member;
       }
@@ -3623,7 +3696,10 @@ function createYieldPathShortcut(
       definition,
       key,
       steps,
-      args[0] as Record<string, unknown> | typeof OMIT_INPUTS_BINDINGS | undefined,
+      args[0] as
+        | Record<string, unknown>
+        | typeof OMIT_INPUTS_BINDINGS
+        | undefined,
       false,
     );
   };
@@ -3637,7 +3713,9 @@ function createYieldPathShortcut(
     },
     get(target, property, receiver) {
       if (property === YIELDABLE_VALUE) {
-        const named = [...steps].reverse().find((step) => typeof step === 'string');
+        const named = [...steps]
+          .reverse()
+          .find((step) => typeof step === 'string');
         return named ?? key;
       }
       if (property === SHORTCUT_MEMBER) {
@@ -3671,11 +3749,11 @@ function createInjectPathShortcut(
   const children = new Map<string, unknown>();
 
   const shortcut = (...args: unknown[]) => {
-    assertInInjectionContext(injectMarker);
+    assertInCraftContext(injectMarker);
     const isDirectCall = args.length > 0 && !definition.hasPublicInput;
     const serviceValue = resolveConcreteService(
       definition,
-      inject(Injector),
+      inject(CraftInjector),
       args[0] === OMIT_INPUTS_BINDINGS
         ? OMIT_INPUTS_BINDINGS
         : isDirectCall
@@ -3700,13 +3778,21 @@ function createInjectPathShortcut(
 
   return new Proxy(shortcut, {
     get(target, property, receiver) {
-      if (typeof property !== 'string' || isReservedShortcutProperty(property)) {
+      if (
+        typeof property !== 'string' ||
+        isReservedShortcutProperty(property)
+      ) {
         return Reflect.get(target, property, receiver);
       }
       if (!children.has(property)) {
         children.set(
           property,
-          createInjectPathShortcut(definition, key, [...path, property], injectMarker),
+          createInjectPathShortcut(
+            definition,
+            key,
+            [...path, property],
+            injectMarker,
+          ),
         );
       }
       return children.get(property);
@@ -3917,10 +4003,10 @@ function attachServiceRuntimeMeta(
  */
 export function ɵgetServiceInjectionToken(
   target: unknown,
-): InjectionToken<unknown> | undefined {
+): CraftToken<unknown> | undefined {
   const metaData = getServiceMetaData(target) as InternalServiceMetaData;
   return metaData[SERVICE_RUNTIME_DEFINITION]?.token as
-    | InjectionToken<unknown>
+    | CraftToken<unknown>
     | undefined;
 }
 
@@ -3961,7 +4047,7 @@ function isServiceMetaData(value: unknown): value is InternalServiceMetaData {
  */
 export function ɵprovideServiceReading(
   metaData: unknown,
-  read: (injector: Injector) => unknown,
+  read: (injector: CraftInjector) => unknown,
 ): CraftServiceProvider {
   return createProviders(
     (metaData as { [SERVICE_RUNTIME_DEFINITION]: ConcreteRuntimeDefinition })[
@@ -3975,7 +4061,7 @@ export function ɵprovideServiceReading(
 function createProviders(
   definition: ConcreteRuntimeDefinition,
   providedArgs: unknown[] = [],
-  readProvided?: (injector: Injector) => unknown,
+  readProvided?: (injector: CraftInjector) => unknown,
 ): NamedBrandedServiceProvider<string, RequirementScope, unknown> {
   const concreteToken = definition.token;
 
@@ -3993,7 +4079,7 @@ function createProviders(
       provide: concreteToken,
       ɵcraftCollection: definition.collection,
       useFactory: () => {
-        const injector = inject(Injector);
+        const injector = inject(CraftInjector);
         const providedConfig = readProvided
           ? readProvided(injector)
           : staticConfig;
@@ -4070,7 +4156,13 @@ function createYieldRequest(
   bindings?: ConcreteServiceBindings,
   exposedAs?: string,
   path: readonly string[] = [],
-): ServiceYieldRequest<ConcreteServiceScope, unknown, AnyServiceTrackingMetadata, any, any> {
+): ServiceYieldRequest<
+  ConcreteServiceScope,
+  unknown,
+  AnyServiceTrackingMetadata,
+  any,
+  any
+> {
   return {
     [SERVICE_YIELD_REQUEST_MARKER]: true,
     name: definition.name,
@@ -4096,9 +4188,7 @@ function createYieldRequest(
                 service,
               );
               // A method reached through a shortcut is called, not exposed.
-              return isShortcutMethod(member)
-                ? NOT_EXPOSED
-                : member;
+              return isShortcutMethod(member) ? NOT_EXPOSED : member;
             },
           },
         }
@@ -4121,7 +4211,7 @@ export const ɵSERVICE_NOT_FOUND = Symbol('CraftService.notFound');
 /** Resolve an internal DI slot without throwing when only that slot is absent. */
 export function ɵresolveOptionalService(
   reference: unknown,
-  injector: Injector = inject(Injector),
+  injector: CraftInjector = inject(CraftInjector),
 ): unknown {
   const metadata = getServiceMetaData(reference) as InternalServiceMetaData;
   return resolveConcreteService(
@@ -4134,7 +4224,7 @@ export function ɵresolveOptionalService(
 
 function resolveConcreteService(
   definition: ConcreteRuntimeDefinition,
-  injector: Injector,
+  injector: CraftInjector,
   bindings?: ConcreteServiceBindings,
   notFoundValue?: typeof ɵSERVICE_NOT_FOUND,
 ): unknown {
@@ -4243,7 +4333,7 @@ function withPendingServiceBindings<Result>(
 
 function trackResolvedService(
   definition: ConcreteRuntimeDefinition,
-  injector: Injector,
+  injector: CraftInjector,
   value: unknown,
 ): unknown {
   const hostTags = injector.get(ɵHOST_TAG_LIST, []);
@@ -4258,7 +4348,7 @@ function trackResolvedService(
 }
 
 function getServiceRuntimeOverride(
-  injector: Injector,
+  injector: CraftInjector,
   serviceName: string,
 ): ServiceRuntimeOverride | undefined {
   return injector.get(SERVICE_RUNTIME_OVERRIDES).get(serviceName);
@@ -4271,20 +4361,30 @@ function getServiceRuntimeOverride(
  */
 function createConcreteServiceInstance(
   definition: ConcreteRuntimeDefinition,
-  injector: Injector,
+  injector: CraftInjector,
   bindingsOverride?: ConcreteServiceBindings,
   providedConfig?: unknown,
 ): unknown {
   return definition.providedIn === 'global'
     ? ɵrunOutsideScheduledContext(() =>
-        buildConcreteServiceInstance(definition, injector, bindingsOverride, providedConfig),
+        buildConcreteServiceInstance(
+          definition,
+          injector,
+          bindingsOverride,
+          providedConfig,
+        ),
       )
-    : buildConcreteServiceInstance(definition, injector, bindingsOverride, providedConfig);
+    : buildConcreteServiceInstance(
+        definition,
+        injector,
+        bindingsOverride,
+        providedConfig,
+      );
 }
 
 function buildConcreteServiceInstance(
   definition: ConcreteRuntimeDefinition,
-  injector: Injector,
+  injector: CraftInjector,
   bindingsOverride?: ConcreteServiceBindings,
   providedConfig?: unknown,
 ): unknown {
@@ -4299,7 +4399,7 @@ function buildConcreteServiceInstance(
     },
   );
 
-  return runInInjectionContext(scopedInjector, () =>
+  return runInCraftContext(scopedInjector, () =>
     scopedInjector.run(() => {
       const omitInputs = bindingsOverride === OMIT_INPUTS_BINDINGS;
       const bindings = omitInputs
@@ -4377,7 +4477,7 @@ function buildConcreteServiceInstance(
 
 function runAppStartCallback(
   run: () => AppStartResult | Generator<unknown, AppStartResult, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
   hostScope: ConcreteServiceScope,
 ): AppStartResult {
   const result = run();
@@ -4512,7 +4612,7 @@ function createServiceInputReader(
 function resolveExposedService(
   serviceValue: unknown,
   expose: RuntimeExposureSelector,
-  injector: Injector,
+  injector: CraftInjector,
   hostScope: ConcreteServiceScope,
 ): unknown {
   const exposure = expose(createExposureTokens(serviceValue));
@@ -4895,15 +4995,12 @@ export type TrackTag = CraftTrackTags extends {
   ? Tag & string
   : never;
 
-export const ɵHOST_TAG_LIST = new InjectionToken<readonly string[]>(
-  'HostTagList',
-  {
-    providedIn: 'root',
-    factory: () => [],
-  },
-);
+export const ɵHOST_TAG_LIST = new CraftToken<readonly string[]>('HostTagList', {
+  providedIn: 'root',
+  factory: () => [],
+});
 
-export const ɵTRACK_TAGS_LIST = new InjectionToken<readonly TrackTag[]>(
+export const ɵTRACK_TAGS_LIST = new CraftToken<readonly TrackTag[]>(
   'TrackTagsList',
   {
     providedIn: 'root',
@@ -4933,7 +5030,9 @@ export function ɵprovideHostName(name: string): Provider[] {
       useFactory: () => {
         const parentTags =
           inject(ɵHOST_TAG_LIST, OPTIONAL_FROM_PARENT) ?? NO_HOST_TAGS;
-        const id = (ɵinjectComponentRegister() ?? ɵfallbackComponentRegister).next();
+        const id = (
+          ɵinjectComponentRegister() ?? ɵfallbackComponentRegister
+        ).next();
 
         return [...parentTags, `${name}#${id}`] as readonly string[];
       },
@@ -4966,7 +5065,7 @@ export type ɵHostTagYield = Readonly<{
   [SERVICE_YIELD_REQUEST_MARKER]: true;
   providedIn: 'function';
   resolve: (
-    injector: Injector,
+    injector: CraftInjector,
     hostScope: ConcreteServiceScope,
   ) => readonly string[];
 }>;
@@ -4987,7 +5086,7 @@ export type ɵTrackTagsYield = Readonly<{
   [SERVICE_YIELD_REQUEST_MARKER]: true;
   providedIn: 'function';
   resolve: (
-    injector: Injector,
+    injector: CraftInjector,
     hostScope: ConcreteServiceScope,
   ) => readonly TrackTag[];
 }>;
@@ -5017,7 +5116,7 @@ export function* ɵTrackTags(): Generator<
  * a scope of their own (plain `craftEffect` bodies).
  */
 export function ɵmergeHostTags(
-  injector: Injector,
+  injector: CraftInjector,
   resolveHostTag: () => string,
 ): readonly string[] {
   const ownerTags = ɵhostOwnerTags(injector);
@@ -5029,11 +5128,11 @@ export function ɵmergeHostTags(
  * under `injector` carries before its own. The array may be the injector's
  * tag list itself: read it, do not change it.
  */
-export function ɵhostOwnerTags(injector: Injector): readonly string[] {
+export function ɵhostOwnerTags(injector: CraftInjector): readonly string[] {
   const nodeTags = injector.get(ɵHOST_TAG_LIST, []);
 
   let envOnlyTags: readonly string[] = [];
-  const associatedEnvInjector = injector.get(EnvironmentInjector, null);
+  const associatedEnvInjector = injector.get(CraftInjector, null);
   // An environment injector is its own environment: it has no other tags.
   if (associatedEnvInjector && associatedEnvInjector !== injector) {
     const envTags = associatedEnvInjector.get(ɵHOST_TAG_LIST, null) ?? [];
@@ -5044,20 +5143,16 @@ export function ɵhostOwnerTags(injector: Injector): readonly string[] {
 
   if (envOnlyTags.length === 0) return nodeTags;
   return nodeTags.length > 0
-    ? [
-        ...nodeTags.slice(0, -1),
-        ...envOnlyTags,
-        nodeTags[nodeTags.length - 1],
-      ]
+    ? [...nodeTags.slice(0, -1), ...envOnlyTags, nodeTags[nodeTags.length - 1]]
     : envOnlyTags;
 }
 
 export function ɵcreateHostTaggedInjector(
-  injector: Injector,
+  injector: CraftInjector,
   hostName: string,
   extraProviders: readonly Provider[] = [],
   options: { readonly instanced?: boolean } = {},
-): Injector {
+): CraftInjector {
   if (HOST_TAG_INTERNAL_SERVICE_NAMES.has(hostName)) {
     return injector;
   }
@@ -5081,13 +5176,13 @@ export function ɵcreateHostTaggedInjector(
       : hostName,
   );
 
-  const envInjector = createEnvironmentInjector(
+  const envInjector = createCraftChildInjector(
     [
       ɵprovideHostName(hostName),
       { provide: ɵHOST_TAG_LIST, useValue: mergedTags },
       ...extraProviders,
     ],
-    injector as EnvironmentInjector,
+    injector as CraftInjector,
     `HostTag(${hostName})`,
   );
 

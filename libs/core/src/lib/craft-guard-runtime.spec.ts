@@ -1,4 +1,4 @@
-import { Injector } from './host/craft-compat';
+import { CraftInjector } from './host/craft-compat';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftException, type AnyCraftException } from './craft-exception';
 import { craftGen, CraftGenShortCircuit } from './craft-gen';
@@ -23,7 +23,7 @@ import {
   type CraftRouteRouterLike,
 } from './craft-guard-runtime';
 
-const injector = Injector.create({ providers: [] });
+const injector = CraftInjector.create({ providers: [] });
 
 // A fake router: the chain driver only binds these three methods onto the
 // handler context; the test handlers below use the outcome constructors instead.
@@ -323,12 +323,14 @@ describe('runCraftRouteChainAsync', () => {
       ...router,
       createUrlTree: () => target,
     } satisfies CraftRouteRouterLike;
-    const activeInjector = Injector.create({
+    const activeInjector = CraftInjector.create({
       providers: [
-        // provideCraftRouter's type admits EnvironmentProviders, but with no
-        // features it only returns plain providers — safe for Injector.create.
+        // provideCraftRouter's type admits CraftProviders, but with no
+        // features it only returns plain providers — safe for CraftInjector.create.
         ...provideCraftRouter([]),
-        provideCraftRouterRuntimeValue(activeRouter as unknown as CraftRouterNavigationApi),
+        provideCraftRouterRuntimeValue(
+          activeRouter as unknown as CraftRouterNavigationApi,
+        ),
         { provide: SERVICE_RUNTIME_OVERRIDES, useValue: new Map() },
         { provide: FN_WRAPPER, useValue: [] },
         { provide: FN_WRAP_OBSERVER, useValue: [] },

@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  createSendContextSession,
-  ɵmarkReplayDomEventCaptured,
-} from '@craft-ts/core';
+import { createSendContextSession } from '@craft-ts/core';
+import { ɵmarkReplayDomEventCaptured } from '@craft-ts/core/internal';
 import { connectDebugSessionFormCapture } from './debug-session-form-capture';
 
 describe('debug session form capture', () => {

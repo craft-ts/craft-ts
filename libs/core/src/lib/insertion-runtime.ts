@@ -1,6 +1,6 @@
 import type { CraftInjector } from './host/craft-injector';
 import {
-  InjectionToken,
+  CraftToken,
   toCraftProviders,
   type Provider,
 } from './host/craft-compat';
@@ -132,9 +132,7 @@ export function ɵexecuteInsertion<Args extends unknown[]>(
     wrapWith && isInjector(wrapWith)
       ? wrapWith.run(() => injectFnWrapper())
       : (wrapWith as FnFactoryAdapter | undefined);
-  const wrapped = injector.run(() =>
-    (adapter ?? injectFnWrapper())(insertion),
-  );
+  const wrapped = injector.run(() => (adapter ?? injectFnWrapper())(insertion));
   const result = injector.run(() => wrapped(...args));
   return ɵcollectInsertionExposures(result, injector, messages, onYield);
 }
@@ -158,16 +156,16 @@ export type InsertionMethodRuntimeContext = (
 ) => Provider;
 
 let insertionMethodRuntimeContextToken:
-  | InjectionToken<InsertionMethodRuntimeContext>
+  | CraftToken<InsertionMethodRuntimeContext>
   | undefined;
 
 /**
  * Token of {@link InsertionMethodRuntimeContext}. Created on first use: this
  * module is imported by `craftMethod`, early in the core module graph.
  */
-export function ɵinsertionMethodRuntimeContextToken(): InjectionToken<InsertionMethodRuntimeContext> {
+export function ɵinsertionMethodRuntimeContextToken(): CraftToken<InsertionMethodRuntimeContext> {
   return (insertionMethodRuntimeContextToken ??=
-    new InjectionToken<InsertionMethodRuntimeContext>(
+    new CraftToken<InsertionMethodRuntimeContext>(
       'craft-insertion-method-runtime-context',
     ));
 }

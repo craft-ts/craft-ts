@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -67,13 +68,13 @@ export const Profile = craftComponent(
 
 // #region bootstrap
 import { provideCraftRootComponent, bootstrapCraft } from '@craft-ts/component';
-import { craftAppConfig, provideAppInitializer } from '@craft-ts/core';
+import { craftAppConfig, provideAppStart } from '@craft-ts/core';
 
 export const appConfig = craftAppConfig({
   providers: [
     provideCraftRootComponent(Profile),
     provideLayer(UserRepositoryLive),
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       installCraftEffectBridge();
     }),
   ],
@@ -105,7 +106,7 @@ describe('Effect quickstart snippet', () => {
     const mounted = mountCraftComponent(
       Profile,
       element,
-      injector as unknown as Injector,
+      injector as unknown as CraftInjector,
     );
     CraftTestBed.tick();
 

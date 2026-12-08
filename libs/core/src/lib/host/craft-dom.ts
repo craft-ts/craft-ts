@@ -1,4 +1,4 @@
-import { InjectionToken, type Injector, type Provider } from './craft-compat';
+import { CraftToken, type CraftInjector, type Provider } from './craft-compat';
 
 /**
  * What a render target must provide so the interpreter can show a view: the
@@ -266,7 +266,7 @@ export function createBrowserDomAdapter(document: Document): CraftDomAdapter {
  * element's document. Read by every mount, so a test or another target swaps
  * the whole render with one provider.
  */
-export const CRAFT_HOST = new InjectionToken<CraftHost<object>>('CRAFT_HOST');
+export const CRAFT_HOST = new CraftToken<CraftHost<object>>('CRAFT_HOST');
 
 /** Mounts every component under this injector on `host` instead of the DOM. */
 export function provideCraftHost<Node extends object>(
@@ -280,7 +280,7 @@ export function provideCraftHost<Node extends object>(
  * caller then uses the DOM.
  */
 export function ɵinjectCraftHost(
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftHost<object> | undefined {
   return injector.get(CRAFT_HOST, null) ?? undefined;
 }

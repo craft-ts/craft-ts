@@ -52,7 +52,7 @@ type CraftTargetContext = {
   name: string;
   ref: unknown;
   hostName: string;
-  injector: Injector;
+  injector: CraftInjector;
 };
 ```
 

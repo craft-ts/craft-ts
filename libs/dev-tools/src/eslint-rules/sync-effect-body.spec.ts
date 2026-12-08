@@ -128,6 +128,15 @@ async function lintFixture(source: string): Promise<string[]> {
         skipLibCheck: true,
         types: [],
         paths: {
+          '@craft-ts/core/testing': [
+            join(repoRoot, 'libs/core/src/testing.ts'),
+          ],
+          '@craft-ts/core/devtools': [
+            join(repoRoot, 'libs/core/src/devtools.ts'),
+          ],
+          '@craft-ts/core/internal': [
+            join(repoRoot, 'libs/core/src/internal.ts'),
+          ],
           '@craft-ts/core': [join(repoRoot, 'libs/core/src/index.ts')],
           '@craft-ts/effect': [join(repoRoot, 'libs/effect/src/index.ts')],
         },

@@ -1,14 +1,13 @@
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
 import {
   DestroyRef,
-  EnvironmentInjector,
+  CraftInjector,
   inject,
-  Injector,
-  runInInjectionContext,
+  runInCraftContext,
   type Type,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
-import { DOCUMENT } from './host/craft-compat';
+import { CRAFT_DOCUMENT } from './host/craft-compat';
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
@@ -104,9 +103,6 @@ export function collectMatchProps(
   return props;
 }
 
-/** @deprecated Use {@link collectMatchProps}. */
-export const collectActivatedRouteProps = collectMatchProps;
-
 function assignRoutePropBag(
   target: Record<string, unknown>,
   bag: Record<string, unknown> | undefined,
@@ -190,7 +186,7 @@ export const ɵinjectCraftSyncTemplateFlush = (): (() => void) =>
 export class CraftRouterOutletController {
   name = 'primary';
 
-  private readonly rootInjector = inject(EnvironmentInjector);
+  private readonly rootInjector = inject(CraftInjector);
   private readonly router = ɵinjectCraftRouterRuntime() ?? silentRouter();
   private readonly history = ɵinjectCraftHistory();
   private readonly destroyRef = inject(DestroyRef);
@@ -216,7 +212,7 @@ export class CraftRouterOutletController {
   private readonly a11yNavigationFocus = ɵinjectCraftA11yNavigationFocus();
   private readonly platform = ɵinjectCraftPlatform();
   private readonly hydrationRuntime = ɵinjectCraftHydrationRuntime();
-  private readonly document = this.platform?.document ?? inject(DOCUMENT);
+  private readonly document = this.platform?.document ?? inject(CRAFT_DOCUMENT);
   private readonly ssrRuntime = ɵinjectCraftSsrRuntime();
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
@@ -226,8 +222,8 @@ export class CraftRouterOutletController {
     craftSignal<Type<unknown> | null>(null);
   readonly displayedTarget: CraftWritableSignal<CraftRouteTarget | null> =
     craftSignal<CraftRouteTarget | null>(null);
-  readonly displayedInjector: CraftWritableSignal<Injector | undefined> =
-    craftSignal<Injector | undefined>(undefined);
+  readonly displayedInjector: CraftWritableSignal<CraftInjector | undefined> =
+    craftSignal<CraftInjector | undefined>(undefined);
   readonly displayedProps: CraftWritableSignal<
     Readonly<Record<string, unknown>>
   > = craftSignal<Readonly<Record<string, unknown>>>({});
@@ -248,7 +244,7 @@ export class CraftRouterOutletController {
   private _match: CraftMatch | null = null;
   private _liveMatch: CraftWritableSignal<CraftMatch> | null = null;
   private _childMatch: CraftWritableSignal<CraftMatch | null> | null = null;
-  private _activeRouteInjector: Injector | null = null;
+  private _activeRouteInjector: CraftInjector | null = null;
   private _meta: CraftRouteMeta | null = null;
   private _navId = 0;
   private _stayTimer: TemporalTaskHandle | null = null;
@@ -329,10 +325,7 @@ export class CraftRouterOutletController {
     });
   }
 
-  activateMatch(
-    match: CraftMatch,
-    environmentInjector?: EnvironmentInjector,
-  ): void {
+  activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
     this.routeActivationTracker.begin(this.router.url);
     this._pendingDeactivation = false;
     const previousMatchUrl = this._match
@@ -368,7 +361,7 @@ export class CraftRouterOutletController {
     this._liveMatch = craftSignal(activated);
     this._childMatch = craftSignal(child);
     const routeProviders = activated.route.providers;
-    this._activeRouteInjector = Injector.create({
+    this._activeRouteInjector = CraftInjector.create({
       providers: [
         provideCraftMatch(this._liveMatch),
         provideCraftChildMatch(this._childMatch),
@@ -414,7 +407,7 @@ export class CraftRouterOutletController {
       !match.route.component
     ) {
       try {
-        const loaded = await runInInjectionContext(
+        const loaded = await runInCraftContext(
           this._activeRouteInjector ?? this.rootInjector,
           () => Promise.resolve(match.route.loadComponent!()),
         );
@@ -625,7 +618,7 @@ export class CraftRouterOutletController {
 
   private showComponent(
     component: Type<unknown> | null,
-    injector: Injector | null,
+    injector: CraftInjector | null,
     target: CraftRouteTarget | null = component
       ? craftRouteTarget(component)
       : null,
@@ -824,7 +817,7 @@ export class CraftRouterOutletController {
     const routeSnapshot = matchToSnapshot(this._match!);
     const stateSnapshot = { url: this.router.url, root: routeSnapshot };
 
-    this._reactiveWatch = runInInjectionContext(injector, () =>
+    this._reactiveWatch = runInCraftContext(injector, () =>
       craftWatch(() => {
         const result = evaluateCraftGuardSync(
           guardFactory(routeSnapshot as never, stateSnapshot as never),
@@ -1187,9 +1180,9 @@ function matchToSnapshot(match: CraftMatch): {
 }
 
 /** The guards an activated route went through, named as its route hooks. */
-function passedGuards(
-  meta: CraftRouteMeta | null,
-): { guards?: readonly string[] } {
+function passedGuards(meta: CraftRouteMeta | null): {
+  guards?: readonly string[];
+} {
   const guards = [
     ...(meta?.match ? ['canMatch'] : []),
     ...(meta?.guard ? ['canActivate'] : []),

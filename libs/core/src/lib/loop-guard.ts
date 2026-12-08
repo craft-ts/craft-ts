@@ -1,8 +1,8 @@
 import {
-  Injector,
+  CraftInjector,
   effect,
   inject,
-  runInInjectionContext,
+  runInCraftContext,
   untracked,
   type Provider,
 } from './host/craft-compat';
@@ -130,7 +130,7 @@ export interface LoopGuardPrimitiveInfo {
   readonly name: string;
   readonly hostTags: readonly string[];
   readonly status?: () => string;
-  readonly injector?: Injector;
+  readonly injector?: CraftInjector;
 }
 
 export interface LoopGuard {
@@ -253,7 +253,9 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
     const seconds = thresholds.windowMs / 1000;
     const rate = `${count} times in ${seconds}s (≈${perSecond.toFixed(1)}/s, threshold ${threshold})`;
     const where =
-      bucket.key !== bucket.name ? ` in ${bucket.key.replace(` / ${bucket.name}`, '')}` : '';
+      bucket.key !== bucket.name
+        ? ` in ${bucket.key.replace(` / ${bucket.name}`, '')}`
+        : '';
     const hint =
       ' To allow it, declare { exempt: { "' +
       bucket.name +
@@ -323,14 +325,17 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
     trim(bucket, at);
     if (exemption !== 'ignore') {
       const limit = limitFor(kind, exemption);
-      if (bucket.waves.length >= limit) suspect(bucket, bucket.waves.length, limit);
+      if (bucket.waves.length >= limit)
+        suspect(bucket, bucket.waves.length, limit);
     }
     return bucket;
   };
 
   const refuse = (bucket: Bucket): void => {
     if (!bucket.tripped) return;
-    const last = [...suspicions].reverse().find((entry) => entry.key === bucket.key);
+    const last = [...suspicions]
+      .reverse()
+      .find((entry) => entry.key === bucket.key);
     throw new CraftLoopGuardError(
       last ?? {
         kind: bucket.kind,
@@ -353,16 +358,21 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
       const stripped = info.hostTags.map((tag) => tag.replace(ORDINAL, ''));
       const name = `${info.kind}:${info.name}`;
       // The host chain of a primitive can already end with its own tag.
-      const key = (stripped[stripped.length - 1] === name
-        ? stripped
-        : [...stripped, name]
+      const key = (
+        stripped[stripped.length - 1] === name ? stripped : [...stripped, name]
       ).join(' / ');
       const exemption = exemptionOf(name, key);
 
       const existing = buckets.get(`instantiation|${key}`);
       if (existing) refuse(existing);
 
-      const creations = count('instantiation', name, key, WAVE_GAP_MS, exemption);
+      const creations = count(
+        'instantiation',
+        name,
+        key,
+        WAVE_GAP_MS,
+        exemption,
+      );
       refuse(creations);
       creations.alive += 1;
       if (creations.startedWave) creations.aliveSince.push(now());
@@ -400,7 +410,7 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
           if (released) return;
           let previous: string | undefined;
           try {
-            const ref = runInInjectionContext(injector, () =>
+            const ref = runInCraftContext(injector, () =>
               effect(() => {
                 let current: string;
                 try {
@@ -467,7 +477,9 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
             tripped: bucket.tripped,
           };
         })
-        .filter((entry) => entry.kind !== 'leaked-instance' || entry.inWindow > 0)
+        .filter(
+          (entry) => entry.kind !== 'leaked-instance' || entry.inWindow > 0,
+        )
         .sort((a, b) => b.inWindow - a.inWindow || b.total - a.total);
     },
 
@@ -504,10 +516,10 @@ export const ɵinjectLoopGuard = (): LoopGuard | null => {
 };
 
 /** The guard reachable from an injector, for code outside an injection context. */
-export const ɵloopGuardOf = (injector: Injector): LoopGuard | null => {
+export const ɵloopGuardOf = (injector: CraftInjector): LoopGuard | null => {
   if (!loopGuardInstalled) return null;
   try {
-    return runInInjectionContext(injector, () => ɵinjectLoopGuard());
+    return runInCraftContext(injector, () => ɵinjectLoopGuard());
   } catch {
     return null;
   }
@@ -543,7 +555,7 @@ export const craftLoopGuardActivity = (): readonly LoopActivity[] =>
  * Installs the loop guard. Pass it in development only:
  *
  * ```ts
- * providers: [...(isDevMode() ? provideLoopGuard({ tripBreaker: true }) : [])]
+ * providers: [...(isCraftDevMode() ? provideLoopGuard({ tripBreaker: true }) : [])]
  * ```
  *
  * Returns no providers when `enabled` is `false`.
@@ -584,9 +596,9 @@ export function ɵloopGuardPrimitiveCreated(
 }
 
 /** Ambient injector, for the registry hook when none was passed. */
-export const ɵcurrentInjector = (): Injector | undefined => {
+export const ɵcurrentInjector = (): CraftInjector | undefined => {
   try {
-    return inject(Injector, { optional: true }) ?? undefined;
+    return inject(CraftInjector, { optional: true }) ?? undefined;
   } catch {
     return undefined;
   }

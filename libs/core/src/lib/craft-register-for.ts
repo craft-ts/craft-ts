@@ -4,7 +4,9 @@ import {
   getServiceMetaData,
   type GetServiceReferenceMeta,
   type GetServiceReferenceOutput,
-  type ServiceReference, ɵcraftValueService } from './craft-service';
+  type ServiceReference,
+  ɵcraftValueService,
+} from './craft-service';
 import {
   CRAFT_REGISTRATION_TARGET,
   createRegisterForRegistry,
@@ -22,10 +24,10 @@ import {
 } from './craft-generator-runtime';
 import { provideCraftTargetWrapper } from './craft-target-runtime';
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type Provider,
 } from './host/craft-compat';
 
@@ -243,7 +245,10 @@ function createCraftRegisterFor(
   const provideRegisterForName = `provideRegisterFor${capitalize(
     registryName,
   )}`;
-  const derivedByInjector = new WeakMap<Injector, Record<string, unknown>>();
+  const derivedByInjector = new WeakMap<
+    CraftInjector,
+    Record<string, unknown>
+  >();
 
   const createTargetHelper = (
     descriptor: RegisterForTargetDescriptor,
@@ -326,7 +331,9 @@ function createCraftRegisterFor(
       (inputs: { $provided: RegisterForRegistry }) => inputs.$provided,
     ) as unknown as Record<string, unknown>;
     return {
-      provide: api[`provide${registryServiceName}`] as (value: RegisterForRegistry) => CraftServiceProvider,
+      provide: api[`provide${registryServiceName}`] as (
+        value: RegisterForRegistry,
+      ) => CraftServiceProvider,
       meta: api[
         `${registryServiceName
           .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
@@ -338,13 +345,14 @@ function createCraftRegisterFor(
   const provideRegisterFor = (): Provider[] => {
     const registry = createRegisterForRegistry(descriptors, { includeGlobal });
     const registryProvider = registryService.provide(registry) as Provider;
-    const registryCollectionProvider = provideRegisterForRegistry(registry) as Provider;
+    const registryCollectionProvider = provideRegisterForRegistry(
+      registry,
+    ) as Provider;
     const targetWrapper = provideCraftTargetWrapper(
       'Warning: dependency injection here is not type-safe and may fail at runtime',
       function* (context, next) {
-        const registry = runInInjectionContext(
-          context.injector,
-          () => registryService.meta.inject(),
+        const registry = runInCraftContext(context.injector, () =>
+          registryService.meta.inject(),
         );
 
         const release = registry.registerTarget(
@@ -439,7 +447,6 @@ function createCraftRegisterFor(
     }
     return registry;
   }
-
 }
 
 function toDescriptor(target: AnyRegisterTarget): RegisterForTargetDescriptor {
@@ -504,9 +511,9 @@ function capitalize(value: string): string {
 }
 
 function throwIfNoInjectionContext(): void {
-  assertInInjectionContext(throwIfNoInjectionContext);
+  assertInCraftContext(throwIfNoInjectionContext);
 }
 
 function currentInjector() {
-  return inject(Injector);
+  return inject(CraftInjector);
 }

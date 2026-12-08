@@ -1,8 +1,8 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type Provider,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
@@ -29,11 +29,11 @@ export const ɵinjectComponentMonitoring = (): ComponentMonitoringFactory => {
 };
 
 export function componentMonitoring(): void {
-  assertInInjectionContext(componentMonitoring);
+  assertInCraftContext(componentMonitoring);
   const monitor = ɵinjectComponentMonitoring();
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
 
-  runInInjectionContext(injector, () => {
+  runInCraftContext(injector, () => {
     const result = monitor();
     if (isGenerator(result)) {
       runCraftGenerator({

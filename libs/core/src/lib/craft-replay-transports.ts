@@ -1,5 +1,5 @@
 import { runCraftCleanups } from './lifecycle';
-import { inject, Injector, type Provider } from './host/craft-compat';
+import { inject, CraftInjector, type Provider } from './host/craft-compat';
 import {
   ɵcraftValueService,
   ɵresolveOptionalService,
@@ -182,11 +182,11 @@ export function provideCraftReplayTransports(
  * ids) propagates, so it is not mistaken later for a missing adapter.
  */
 export function injectCraftReplayTransports(
-  injector?: Injector,
+  injector?: CraftInjector,
 ): readonly CraftReplayTransportDefinition[] {
   const provided = ɵresolveOptionalService(
     transportDefinitions.CRAFT_REPLAY_TRANSPORT_DEFINITIONS_META_DATA,
-    injector ?? inject(Injector),
+    injector ?? inject(CraftInjector),
   );
   if (provided === ɵSERVICE_NOT_FOUND) return [];
   const definitions = provided as readonly CraftReplayTransportDefinition[];

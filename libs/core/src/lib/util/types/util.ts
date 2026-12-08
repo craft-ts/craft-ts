@@ -2,25 +2,30 @@ import {
   effect,
   EffectCleanupRegisterFn,
   EffectRef,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from '../../host/craft-compat';
-import { type CraftServiceProvider, ɵcraftValueService } from '../../craft-service';
+import {
+  type CraftServiceProvider,
+  ɵcraftValueService,
+} from '../../craft-service';
 import { explicitEffect, ExplicitEffectValues } from '../explicit-effect';
 
 const dynamicEffectRefInstanceService = ɵcraftValueService(
   { name: 'DynamicEffectRefInstance', providedIn: 'toProvide' },
   (inputs: { $provided?: () => EffectRef }) => inputs.$provided?.(),
 ) as unknown as {
-  provideDynamicEffectRefInstance: (value: () => EffectRef) => CraftServiceProvider;
+  provideDynamicEffectRefInstance: (
+    value: () => EffectRef,
+  ) => CraftServiceProvider;
   DYNAMIC_EFFECT_REF_INSTANCE_META_DATA: { inject(): EffectRef };
 };
 
 export function nestedEffect<T, R, GroupIdentifier extends string>(
-  parentInjector: Injector,
+  parentInjector: CraftInjector,
   effectFn: (onCleanup: EffectCleanupRegisterFn) => void,
 ) {
-  const injector = Injector.create({
+  const injector = CraftInjector.create({
     providers: [
       dynamicEffectRefInstanceService.provideDynamicEffectRefInstance(() =>
         effect(effectFn, { injector: parentInjector }),
@@ -28,7 +33,7 @@ export function nestedEffect<T, R, GroupIdentifier extends string>(
     ],
     parent: parentInjector,
   });
-  const effectRef = runInInjectionContext(injector, () =>
+  const effectRef = runInCraftContext(injector, () =>
     dynamicEffectRefInstanceService.DYNAMIC_EFFECT_REF_INSTANCE_META_DATA.inject(),
   );
   return effectRef;
@@ -44,7 +49,7 @@ export function nestedEffect<T, R, GroupIdentifier extends string>(
  * does.
  */
 export function selfStoppingNestedEffect(
-  parentInjector: Injector,
+  parentInjector: CraftInjector,
   effectFn: (stop: () => void, onCleanup: EffectCleanupRegisterFn) => void,
 ): EffectRef {
   // eslint-disable-next-line prefer-const -- the callback may stop before the effect ref exists.
@@ -68,11 +73,11 @@ export function explicitNestedEffect<
   Input extends readonly unknown[],
   Params = Input,
 >(
-  parentInjector: Injector,
+  parentInjector: CraftInjector,
   deps: readonly [...ExplicitEffectValues<Input>],
   fn: (deps: Params, onCleanup: EffectCleanupRegisterFn) => void,
 ) {
-  const injector = Injector.create({
+  const injector = CraftInjector.create({
     providers: [
       dynamicEffectRefInstanceService.provideDynamicEffectRefInstance(() =>
         explicitEffect(deps, fn, { injector: parentInjector }),
@@ -80,7 +85,7 @@ export function explicitNestedEffect<
     ],
     parent: parentInjector,
   });
-  const effectRef = runInInjectionContext(injector, () =>
+  const effectRef = runInCraftContext(injector, () =>
     dynamicEffectRefInstanceService.DYNAMIC_EFFECT_REF_INSTANCE_META_DATA.inject(),
   );
   return effectRef;

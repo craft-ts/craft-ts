@@ -7,6 +7,9 @@ import { craftProductionBuildOptions } from '../../tools/vite-production-options
 const directory = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(directory, '../..');
 const aliases = {
+  '@craft-ts/core/testing': resolve(workspace, 'libs/core/src/testing.ts'),
+  '@craft-ts/core/devtools': resolve(workspace, 'libs/core/src/devtools.ts'),
+  '@craft-ts/core/internal': resolve(workspace, 'libs/core/src/internal.ts'),
   '@craft-ts/core/server': resolve(workspace, 'libs/core/src/server.ts'),
   '@craft-ts/core': resolve(workspace, 'libs/core/src/index.ts'),
   '@craft-ts/component': resolve(workspace, 'libs/component/src/index.ts'),

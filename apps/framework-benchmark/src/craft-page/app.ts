@@ -1,9 +1,6 @@
-import {
-  craftComponent,
-  div,
-  main,
-} from '@craft-ts/component';
-import { ɵInjector, ɵinject, type CraftInjector } from '@craft-ts/core';
+import { craftComponent, div, main } from '@craft-ts/component';
+import { CraftInjector } from '@craft-ts/core';
+import { ɵinject } from '@craft-ts/core/internal';
 import { cx } from '../page-common.js';
 import { ActivityFeed } from './feed.js';
 import { FormSection } from './form.js';
@@ -38,7 +35,7 @@ export const App = craftComponent(
   'App',
   { providers: [providePage(), provideCurrentUser()] },
   () => {
-    page.injector = ɵinject(ɵInjector);
+    page.injector = ɵinject(CraftInjector);
     return div(
       {
         class: function* () {
@@ -47,7 +44,11 @@ export const App = craftComponent(
         'data-page-root': '',
         'data-revision': Page.revision,
       },
-      [Header({}), div({ class: 'layout' }, [Sidebar({}), MainArea({})]), Footer({})],
+      [
+        Header({}),
+        div({ class: 'layout' }, [Sidebar({}), MainArea({})]),
+        Footer({}),
+      ],
     );
   },
 );

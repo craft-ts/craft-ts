@@ -1,4 +1,4 @@
-import type { Injector } from './host/craft-compat';
+import type { CraftInjector } from './host/craft-compat';
 import {
   craftException,
   type AnyCraftException,
@@ -680,7 +680,7 @@ function createCraftHttpClientYieldRequest<
   Request extends AnyCraftHttpRequest,
   ClientName extends string = 'CraftHttpClient',
 >(
-  factory: (injector: Injector) => Request,
+  factory: (injector: CraftInjector) => Request,
   clientName: ClientName = 'CraftHttpClient' as ClientName,
 ): CraftHttpTrackedRequest<Request, ClientName> {
   return {
@@ -711,7 +711,7 @@ function createCraftHttpRequest<
   Method extends string,
   Config extends CraftHttpClientBaseConfig,
 >(
-  injector: Injector,
+  injector: CraftInjector,
   method: Method,
   config: Config,
   bodyMode: 'json' | 'raw' = 'json',

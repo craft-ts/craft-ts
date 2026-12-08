@@ -158,7 +158,7 @@ async function instrument() {
   for (const [path, name, key] of [
     [
       paths.compat,
-      'createEnvironmentInjector',
+      'createCraftChildInjector',
       "'env:' + (_debugName ?? 'unnamed').replace(/#\\d+/g, '#')",
     ],
     [paths.injector, 'createNativeCraftInjector', "'injector.create'"],
@@ -632,7 +632,7 @@ async function mutate(name) {
     await patch(
       paths.effect,
       '  DestroyRef,\n',
-      '  DestroyRef,\n  EnvironmentInjector,\n',
+      '  DestroyRef,\n  CraftInjector,\n',
     );
     await patch(
       paths.effect,
@@ -652,7 +652,7 @@ async function mutate(name) {
       paths.effect,
       '    const from = effectInjector.get(ɵHOST_TAG_LIST, null) ?? [];',
       `    const nodeTags = ownerInjector.get(ɵHOST_TAG_LIST, []);
-    const env = ownerInjector.get(EnvironmentInjector, null);
+    const env = ownerInjector.get(CraftInjector, null);
     const envTags = env?.get(ɵHOST_TAG_LIST, null) ?? [];
     const envOnly = envTags.filter(tag => !nodeTags.includes(tag));
     const from = generatorFactory ? (effectInjector.get(ɵHOST_TAG_LIST, null) ?? [])
@@ -663,21 +663,21 @@ async function mutate(name) {
     const hoisted = `const DIAG_SHARED_ENV_PROVIDERS: CraftProvider[] = [
     { token: INJECTOR_TOKEN, useFactory: (injector) => injector },
     { token: ENVIRONMENT_INJECTOR_TOKEN, useFactory: (injector) => injector },
-    { token: ApplicationInitStatus, useFactory: (injector) => new ApplicationInitStatus(injector.get(APP_INITIALIZER, []), (fn) => injector.run(fn)) },
+    { token: AppStartStatus, useFactory: (injector) => new AppStartStatus(injector.get(CRAFT_APP_START, []), (fn) => injector.run(fn)) },
   ];\n\n`;
     await patch(
       paths.compat,
-      'export function createEnvironmentInjector(',
-      hoisted + 'export function createEnvironmentInjector(',
+      'export function createCraftChildInjector(',
+      hoisted + 'export function createCraftChildInjector(',
     );
     await patch(
       paths.compat,
       `    { token: INJECTOR_TOKEN, useFactory: (injector) => injector },
     { token: ENVIRONMENT_INJECTOR_TOKEN, useFactory: (injector) => injector },
     {
-      token: ApplicationInitStatus,
+      token: AppStartStatus,
       useFactory: (injector) =>
-        new ApplicationInitStatus(injector.get(APP_INITIALIZER, []), (fn) =>
+        new AppStartStatus(injector.get(CRAFT_APP_START, []), (fn) =>
           injector.run(fn),
         ),
     },`,
@@ -776,11 +776,11 @@ async function contractsBridge() {
   );
   await patch(
     paths.main,
-    '    const injector = ɵinject(ɵInjector);',
-    `    const injector = ɵinject(ɵInjector);
+    '    const injector = ɵinject(CraftInjector);',
+    `    const injector = ɵinject(CraftInjector);
     let registry: any;
     (globalThis as any).__craftContracts = () => {
-      registry ??= ɵrunInInjectionContext(injector, () => craftUse(AppSnapshotRegistry()));
+      registry ??= runInCraftContext(injector, () => craftUse(AppSnapshotRegistry()));
       const reports = registry.activeEffects();
       const element = document.querySelector('#rows');
       const target = element ? ɵcaptureCraftReplayTarget(element) : undefined;

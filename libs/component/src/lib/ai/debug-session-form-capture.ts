@@ -1,9 +1,9 @@
+import { type SendContextSession } from '@craft-ts/core';
 import {
   ɵcaptureCraftReplayTarget,
   ɵstableReplaySelector,
   ɵwasReplayDomEventCaptured,
-  type SendContextSession,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import { CRAFT_DEBUG_REPLAY_PERSISTENCE_EVENT } from './debug-session-replay-signals';
 
 export type DebugSessionFormCaptureOptions = Readonly<{

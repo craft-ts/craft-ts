@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import {
-  createEnvironmentInjector,
+  createCraftChildInjector,
   DestroyRef,
-  EnvironmentInjector,
+  CraftInjector,
   inject,
-  runInInjectionContext as runInHostInjectionContext,
+  runInCraftContext as runInHostInjectionContext,
   signal,
   type EffectCleanupRegisterFn,
 } from './host/craft-compat';
@@ -34,11 +34,11 @@ import {
 import { craftExpose } from './craft-primitive-gen';
 
 let lastInjector: ReturnType<typeof setupCraftServiceTest>['injector'];
-const runInInjectionContext = <T>(fn: () => T): T => lastInjector.run(fn);
+const runInCraftContext = <T>(fn: () => T): T => lastInjector.run(fn);
 const flushHost = () => flushCraftTest(lastInjector);
 
-function hostEnvironmentInjector(): EnvironmentInjector {
-  return lastInjector.run(() => inject(EnvironmentInjector));
+function hostEnvironmentInjector(): CraftInjector {
+  return lastInjector.run(() => inject(CraftInjector));
 }
 
 describe('craftEffect', () => {
@@ -48,9 +48,11 @@ describe('craftEffect', () => {
 
   it('should require an injection context', async () => {
     class OutsideInjectionContext {
-      readonly fx = craftUse(craftEffect('outside', () => {
-        /* noop */
-      }));
+      readonly fx = craftUse(
+        craftEffect('outside', () => {
+          /* noop */
+        }),
+      );
     }
 
     expect(() => new OutsideInjectionContext()).toThrow();
@@ -60,12 +62,14 @@ describe('craftEffect', () => {
     class Component {
       readonly count = signal(0);
       readonly seen: number[] = [];
-      readonly fx = craftUse(craftEffect('observe', () => {
-        this.seen.push(this.count());
-      }));
+      readonly fx = craftUse(
+        craftEffect('observe', () => {
+          this.seen.push(this.count());
+        }),
+      );
     }
 
-    const component = runInInjectionContext(() => new Component());
+    const component = runInCraftContext(() => new Component());
 
     flushHost();
     expect(component.seen).toEqual([0]);
@@ -80,10 +84,12 @@ describe('craftEffect', () => {
     const craftCount = craftSignal(0);
     const seen: number[] = [];
 
-    runInInjectionContext(() =>
-      craftUse(craftEffect('mixed', () => {
-        seen.push(otherCount() + craftCount());
-      })),
+    runInCraftContext(() =>
+      craftUse(
+        craftEffect('mixed', () => {
+          seen.push(otherCount() + craftCount());
+        }),
+      ),
     );
 
     flushHost();
@@ -103,10 +109,12 @@ describe('craftEffect', () => {
     const second = signal('second');
     const seen: string[] = [];
 
-    runInInjectionContext(() =>
-      craftUse(craftEffect('conditional-mixed', () => {
-        seen.push(useSecond() ? second() : first());
-      })),
+    runInCraftContext(() =>
+      craftUse(
+        craftEffect('conditional-mixed', () => {
+          seen.push(useSecond() ? second() : first());
+        }),
+      ),
     );
 
     flushHost();
@@ -125,16 +133,18 @@ describe('craftEffect', () => {
   it('uses the injector option as the effect owner', async () => {
     const source = craftSignal(0);
     const seen: number[] = [];
-    const owner = createEnvironmentInjector([], hostEnvironmentInjector());
+    const owner = createCraftChildInjector([], hostEnvironmentInjector());
 
-    runInInjectionContext(() =>
-      craftUse(craftEffect(
-        'custom-owner',
-        () => {
-          seen.push(source());
-        },
-        { injector: owner },
-      )),
+    runInCraftContext(() =>
+      craftUse(
+        craftEffect(
+          'custom-owner',
+          () => {
+            seen.push(source());
+          },
+          { injector: owner },
+        ),
+      ),
     );
     flushHost();
     source.set(1);
@@ -150,12 +160,14 @@ describe('craftEffect', () => {
   it('stops with its owning DestroyRef', async () => {
     const source = craftSignal(0);
     const seen: number[] = [];
-    const injector = createEnvironmentInjector([], hostEnvironmentInjector());
+    const injector = createCraftChildInjector([], hostEnvironmentInjector());
 
     runInHostInjectionContext(injector, () =>
-      craftUse(craftEffect('destroyed', () => {
-        seen.push(source());
-      })),
+      craftUse(
+        craftEffect('destroyed', () => {
+          seen.push(source());
+        }),
+      ),
     );
     flushHost();
     source.set(1);
@@ -182,15 +194,17 @@ describe('craftEffect', () => {
 
       // The host form binds `this` inside the generator (and the effect body
       // it returns) to the component instance.
-      readonly fx = craftUse(craftEffect('compute', this, function* () {
-        const m = yield* EffectMultiplier();
-        return () => {
-          this.seen.push(this.count() * m.factor);
-        };
-      }));
+      readonly fx = craftUse(
+        craftEffect('compute', this, function* () {
+          const m = yield* EffectMultiplier();
+          return () => {
+            this.seen.push(this.count() * m.factor);
+          };
+        }),
+      );
     }
 
-    const component = runInInjectionContext(() => new Component());
+    const component = runInCraftContext(() => new Component());
 
     flushHost();
     expect(component.seen).toEqual([0]);
@@ -204,16 +218,15 @@ describe('craftEffect', () => {
     class Component {
       readonly count = signal(0);
       readonly cleanups: number[] = [];
-      readonly fx = craftUse(craftEffect(
-        'cleanup',
-        (onCleanup: EffectCleanupRegisterFn) => {
+      readonly fx = craftUse(
+        craftEffect('cleanup', (onCleanup: EffectCleanupRegisterFn) => {
           const current = this.count();
           onCleanup(() => this.cleanups.push(current));
-        },
-      ));
+        }),
+      );
     }
 
-    const component = runInInjectionContext(() => new Component());
+    const component = runInCraftContext(() => new Component());
 
     flushHost();
     component.count.set(1);
@@ -226,24 +239,28 @@ describe('craftEffect', () => {
 
   it('should reject onAppStart inside craftEffect generators', async () => {
     class InvalidComponent {
-      readonly fx = craftUse(craftEffect('invalid', function* () {
-        yield* onAppStart(() => undefined);
-        return () => {
-          /* noop */
-        };
-      }));
+      readonly fx = craftUse(
+        craftEffect('invalid', function* () {
+          yield* onAppStart(() => undefined);
+          return () => {
+            /* noop */
+          };
+        }),
+      );
     }
 
-    expect(() => runInInjectionContext(() => new InvalidComponent())).toThrow(
+    expect(() => runInCraftContext(() => new InvalidComponent())).toThrow(
       'craftEffect(...) does not support onAppStart(...). Use onAppStart(...) only inside craftService({ appStart: true }, ...) generators.',
     );
   });
 
   it('reads active effect reports synchronously with the effect host tag', async () => {
     class Component {
-      readonly fx = craftUse(craftEffect('tracker', () => {
-        /* noop */
-      }));
+      readonly fx = craftUse(
+        craftEffect('tracker', () => {
+          /* noop */
+        }),
+      );
     }
 
     const { injector } = setupCraftServiceTest();
@@ -263,14 +280,16 @@ describe('craftEffect', () => {
     const owner = setupCraftServiceTest().injector;
     const registry = owner.run(() => craftUse(AppSnapshotRegistry()));
 
-    runInInjectionContext(() =>
-      craftUse(craftEffect(
-        'custom-registry',
-        () => {
-          /* noop */
-        },
-        { injector: owner },
-      )),
+    runInCraftContext(() =>
+      craftUse(
+        craftEffect(
+          'custom-registry',
+          () => {
+            /* noop */
+          },
+          { injector: owner },
+        ),
+      ),
     );
     flushHost();
 
@@ -290,12 +309,14 @@ describe('craftEffect', () => {
 
     class Component {
       readonly count = signal(0);
-      readonly fx = craftUse(craftEffect('with-deps', this, function* () {
-        const m = yield* EffectMultiplierDeps();
-        return () => {
-          void (this.count() * m.factor);
-        };
-      }));
+      readonly fx = craftUse(
+        craftEffect('with-deps', this, function* () {
+          const m = yield* EffectMultiplierDeps();
+          return () => {
+            void (this.count() * m.factor);
+          };
+        }),
+      );
     }
 
     type ExpectedDeps = {
@@ -313,18 +334,20 @@ describe('craftEffect', () => {
     );
 
     class Component {
-      readonly fx = craftUse(craftEffect('primitive-trigger', function* () {
-        const search = yield* query('search', {
-          method: function* (term: string) {
-            yield* TriggerDependency();
-            return term;
-          },
-          loader: () => Promise.resolve([]),
-        });
+      readonly fx = craftUse(
+        craftEffect('primitive-trigger', function* () {
+          const search = yield* query('search', {
+            method: function* (term: string) {
+              yield* TriggerDependency();
+              return term;
+            },
+            loader: () => Promise.resolve([]),
+          });
 
-        yield* search.call('craft');
-        return () => undefined;
-      }));
+          yield* search.call('craft');
+          return () => undefined;
+        }),
+      );
     }
 
     type ExpectedDeps = {
@@ -332,10 +355,9 @@ describe('craftEffect', () => {
     };
     type _Deps = Expect<Equal<ExtractDeps<Component['fx']>, ExpectedDeps>>;
 
-    runInInjectionContext(() => new Component());
+    runInCraftContext(() => new Component());
   });
 });
-
 
 it('flushes 5000 independent batched Craft effects without recursively invalidating the bridge', () => {
   const { injector } = setupCraftServiceTest();
@@ -408,7 +430,7 @@ it('releases its tagged scope and active report even when a run cleanup throws',
 describe('craftEffect tags without a dedicated scope', () => {
   function routedComponentOwner() {
     const { injector: root } = setupCraftServiceTest();
-    const routeEnv = createEnvironmentInjector(
+    const routeEnv = createCraftChildInjector(
       [ɵprovideHostName('route:/items')],
       root,
     );
@@ -562,7 +584,7 @@ describe('ɵcraftEffectRef (renderer entry)', () => {
 
   it('is owned by the injector option unless manualCleanup is set', () => {
     const { injector } = setupCraftServiceTest();
-    const owner = createEnvironmentInjector([], injector);
+    const owner = createCraftChildInjector([], injector);
     const source = craftSignal(0);
     let runs = 0;
     injector.run(() =>

@@ -13,12 +13,16 @@ describe('provideCraftRouter title', () => {
   it('writes document.title from the matched route title', () => {
     document.title = 'before';
     CraftTestBed.configureTestingModule({
-      providers: [provideCraftRouter([
-        { path: 'hello', title: 'Hello page', component: {} },
-      ])],
+      providers: [
+        provideCraftRouter([
+          { path: 'hello', title: 'Hello page', component: {} },
+        ]),
+      ],
     });
-    const history = CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory()!);
-    CraftTestBed.runInInjectionContext(() => ɵinjectCraftMatch());
+    const history = CraftTestBed.runInCraftContext(
+      () => ɵinjectCraftHistory()!,
+    );
+    CraftTestBed.runInCraftContext(() => ɵinjectCraftMatch());
     history.push('/hello');
     expect(document.title).toBe('Hello page');
   });

@@ -1,5 +1,12 @@
-import { runInInjectionContext, type Injector, type Signal } from '../host/craft-compat';
-import { type CraftServiceProvider, ɵcraftValueService } from '../craft-service';
+import {
+  runInCraftContext,
+  type CraftInjector,
+  type Signal,
+} from '../host/craft-compat';
+import {
+  type CraftServiceProvider,
+  ɵcraftValueService,
+} from '../craft-service';
 import type { AnyCraftException } from '../craft-exception';
 import { rawReactiveFacade } from '../reactive-read';
 import type { CraftField } from './craft-field';
@@ -92,7 +99,8 @@ export type FieldExceptionBoundaryRegistration = {
 /** Nearest runtime boundary used by `CraftFieldDirective`. */
 const craftFieldExceptionBoundaryService = ɵcraftValueService(
   { name: 'CraftFieldExceptionBoundary', providedIn: 'toProvide' },
-  (inputs: { $provided: FieldExceptionBoundaryRegistration }) => inputs.$provided,
+  (inputs: { $provided: FieldExceptionBoundaryRegistration }) =>
+    inputs.$provided,
 ) as unknown as {
   provideCraftFieldExceptionBoundary: (
     value: FieldExceptionBoundaryRegistration,
@@ -106,10 +114,10 @@ export const provideCraftFieldExceptionBoundary = (
 ): CraftServiceProvider =>
   craftFieldExceptionBoundaryService.provideCraftFieldExceptionBoundary(value);
 export const ɵinjectCraftFieldExceptionBoundaryIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): FieldExceptionBoundaryRegistration | null => {
   try {
-    return runInInjectionContext(injector, () =>
+    return runInCraftContext(injector, () =>
       craftFieldExceptionBoundaryService.CRAFT_FIELD_EXCEPTION_BOUNDARY_META_DATA.inject(),
     );
   } catch {

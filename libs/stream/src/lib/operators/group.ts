@@ -1,5 +1,5 @@
 import { subject, type Subject } from '@craft-ts/core';
-import { ɵrunCraftCleanups } from '@craft-ts/core';
+import { ɵrunCraftCleanups } from '@craft-ts/core/internal';
 import {
   createCraftStream,
   createSink,

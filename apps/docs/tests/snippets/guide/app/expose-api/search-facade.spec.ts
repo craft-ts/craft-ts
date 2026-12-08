@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
-import {
-  craftUse,
-  setupCraftServiceTestingByRegister,
-  craftPrivate,
-  craftExpose,
-} from '@craft-ts/core';
+import { craftUse, craftPrivate, craftExpose } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
 

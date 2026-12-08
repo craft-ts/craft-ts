@@ -18,7 +18,7 @@ redirects use `yield* redirectTo({ to, params, queryParams, viewTransition })`;
 opaque URLs or prebuilt `UrlTree` values use `redirectUrl(...)`.
 `renderComponent`, route-level `errorComponent` and `withErrorComponent` accept
 `{ component | loadComponent }` descriptors. Craft components carry their own dependency
-contracts; `componentDeps` is only for legacy Angular component classes. Bare handler functions,
+contracts. Bare handler functions,
 `redirect(...)` and bare error components are rejected.
 :::
 
@@ -142,14 +142,14 @@ services but cannot suspend with `craftUntilSettled` / `craftUntilDefined`.
 
 Each handler receives a context and returns an outcome constructor:
 
-| Outcome                       | Effect                                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `yield* redirectTo(input)`    | Navigate to a registered internal route with typed params/query params/view transition.                  |
-| `redirectUrl(target)`         | Navigate to an opaque string URL or `UrlTree`.                                                           |
-| `renderComponent(descriptor)` | Render a DI-checked `{ component \| loadComponent }` descriptor; legacy Angular components may include `componentDeps`. |
-| `globalError()`               | Render the application-wide error component (see [global error component](./global-error-component.md)). |
-| `stay()`                      | Cancel the navigation; restore the previous URL (stay on the triggering page).                           |
-| `noop()`                      | Render the target anyway, with `resolve` data left `undefined`.                                          |
+| Outcome                       | Effect                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `yield* redirectTo(input)`    | Navigate to a registered internal route with typed params/query params/view transition.                         |
+| `redirectUrl(target)`         | Navigate to an opaque string URL or `UrlTree`.                                                                  |
+| `renderComponent(descriptor)` | Render a DI-checked `{ component \| loadComponent }` descriptor; the component carries its dependency contract. |
+| `globalError()`               | Render the application-wide error component (see [global error component](./global-error-component.md)).        |
+| `stay()`                      | Cancel the navigation; restore the previous URL (stay on the triggering page).                                  |
+| `noop()`                      | Render the target anyway, with `resolve` data left `undefined`.                                                 |
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A

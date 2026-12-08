@@ -1,7 +1,4 @@
-import {
-  computed,
-  signal,
-} from './host/craft-compat';
+import { computed, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { preservedResource } from './preserved-resource';
 import { vi } from 'vitest';
@@ -14,7 +11,7 @@ describe('Preserved Resource', () => {
     vi.restoreAllMocks();
   });
   it('should preserve the resource state across different queries', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const initialParams = signal({ data: 'initial' });
       const resource = preservedResource({
         params: initialParams,
@@ -46,7 +43,7 @@ describe('Preserved Resource', () => {
   });
 
   it('invalidates computed consumers when the preserved value changes', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const params = signal('first');
       const resource = preservedResource({
         params,
@@ -65,7 +62,7 @@ describe('Preserved Resource', () => {
   });
 
   it('clears the preserved value and publishes idle on destroy', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const resource = preservedResource({
         params: () => 'loaded',
         loader: async ({ params }) => params,

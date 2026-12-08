@@ -1,4 +1,4 @@
-import { Injector, runInInjectionContext } from './host/craft-compat';
+import { CraftInjector, runInCraftContext } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CraftGenShortCircuit } from './craft-gen';
@@ -35,14 +35,16 @@ describe('isCraftControlFlow', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideTakeAppSnapshot(callback)],
     });
-    const wrapper = (CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[])[0];
+    const wrapper = (
+      CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[]
+    )[0];
 
     function* throwExpected(): Generator<never, never, unknown> {
       throw new CraftNotSettled('issue');
     }
 
     expect(() =>
-      runInInjectionContext(CraftTestBed.inject(Injector), () =>
+      runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
         wrapper(throwExpected, undefined, []).next(),
       ),
     ).toThrow(CraftNotSettled);
@@ -54,18 +56,20 @@ describe('isCraftControlFlow', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideTakeAppSnapshot(reports)],
     });
-    const registry = CraftTestBed.runInInjectionContext(() =>
+    const registry = CraftTestBed.runInCraftContext(() =>
       craftUse(AppSnapshotRegistry()),
     );
     registry.registerSnapshotReader('test', ['component:test'], () => 1);
-    const wrapper = (CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[])[0];
+    const wrapper = (
+      CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[]
+    )[0];
 
     function* throwUnexpected(): Generator<never, never, unknown> {
       throw new Error('failure');
     }
 
     expect(() =>
-      runInInjectionContext(CraftTestBed.inject(Injector), () =>
+      runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
         wrapper(throwUnexpected, undefined, []).next(),
       ),
     ).toThrow('failure');

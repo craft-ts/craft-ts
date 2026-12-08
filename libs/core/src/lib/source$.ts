@@ -1,9 +1,9 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   DestroyRef,
   EventEmitter,
   inject,
-  Injector,
+  CraftInjector,
   Signal,
   signal,
 } from './host/craft-compat';
@@ -52,11 +52,6 @@ export type SourceInstance<
     callback: (value: T) => void,
   ) => ReturnType<EventEmitter<T>['subscribe']>;
   asReadonly: () => ReadonlySource$<T, Name>;
-  /**
-   * @deprecated Use `source$(name, { replay: 1 })` — the replay is then part of
-   * the source itself instead of a derived view.
-   */
-  preserveLastValue: () => PreservedSource$<T, Name>;
   value: Signal<T | undefined>;
 };
 
@@ -81,18 +76,6 @@ export type SourceWithInitial$<T, Name extends string = string> = Omit<
 
 export type Source$<T, Name extends string = string> = SourceInstance<T, Name> &
   NamedCraftPrimitiveGen<Name, SourceInstance<T, Name>>;
-
-export type PreservedSource$<
-  T,
-  Name extends string = string,
-> = SourceDependencyCarrier<Name> & {
-  emit: (value: T) => void;
-  subscribe: (
-    callback: (value: T) => void,
-  ) => ReturnType<EventEmitter<T>['subscribe']>;
-  asReadonly: () => ReadonlySource$<T, Name>;
-  value: Signal<T | undefined>;
-};
 
 export type ReadonlySource$<
   T,
@@ -126,7 +109,6 @@ export type ReadonlySource$<
  * - `subscribe(callback: (value: T) => void)` - Subscribes to emissions with automatic cleanup
  * - `value: Signal<T | undefined>` - A read-only signal containing the last emitted value
  * - `asReadonly()` - Returns a read-only version (only `subscribe` and `value`)
- * - `preserveLastValue()` - Deprecated, use `{ replay: 1 }`. Returns a variant that immediately emits the last value to new subscribers
  *
  * @example
  * Yieldable source service
@@ -163,9 +145,9 @@ export type ReadonlySource$<
  *
  *
  * @example
- * Late subscriber with preserved last value
+ * Late subscriber with the last value replayed
  * ```typescript
- * const notifications$ = source$<string>('notifications$').preserveLastValue();
+ * const notifications$ = source$<string>('notifications$', { replay: 1 });
  *
  * notifications$.emit('Server started');
  * notifications$.emit('Database connected');
@@ -203,8 +185,8 @@ export function source$<T, Name extends string = string>(
   name: Name,
   options: SourceOptions<T> = {},
 ): Source$<T, Name> {
-  assertInInjectionContext(source$);
-  const injector = inject(Injector);
+  assertInCraftContext(source$);
+  const injector = inject(CraftInjector);
   const sourceInjector = ɵcreateHostTaggedInjector(injector, `source:${name}`);
 
   const sourceRef$ = new EventEmitter<T>();
@@ -217,7 +199,6 @@ export function source$<T, Name extends string = string>(
     hasInitial ? 1 : 0,
   );
   const history: T[] = hasInitial ? [options.initial as T] : [];
-  let hasEmitted = hasInitial;
   const sourceAsSignal = signal<T | undefined>(options.initial);
   const sendContextSession = ɵinjectSendContextSession();
 
@@ -271,7 +252,6 @@ export function source$<T, Name extends string = string>(
         });
       }
     }
-    hasEmitted = true;
     if (replayCapacity > 0) {
       history.push(value);
       if (history.length > replayCapacity) history.shift();
@@ -285,26 +265,6 @@ export function source$<T, Name extends string = string>(
     ...SourceBranded,
     emit,
     subscribe: subscribeWithReplay,
-    preserveLastValue: () => {
-      // A view over the same source whose late subscribers receive the last
-      // emitted value first — nothing when no value was emitted yet.
-      const subscribeWithLastValue = (callback: (value: T) => void) => {
-        if (hasEmitted) callback(sourceAsSignal() as T);
-        return sourceRef$.subscribe(callback);
-      };
-
-      return {
-        ...SourceBranded,
-        emit,
-        subscribe: subscribeWithLastValue,
-        asReadonly: () => ({
-          ...SourceBranded,
-          subscribe: subscribeWithLastValue,
-          value: sourceAsSignal.asReadonly(),
-        }),
-        value: sourceAsSignal.asReadonly(),
-      };
-    },
     value: sourceAsSignal.asReadonly(),
     asReadonly: () => ({
       ...SourceBranded,

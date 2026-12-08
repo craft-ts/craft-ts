@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  craftService,
-  provideCraftRouter,
-  query,
-  ɵinjectCraftRouterRuntime,
-} from '@craft-ts/core';
+import { craftService, provideCraftRouter, query } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { craftComponent } from '../component';
 import { withComponentProviders } from '../composition';
 import { CraftRouterOutlet } from '../craft-router-outlet';
 import { div, p } from '../hyperscript';
 import { renderCraftComponent } from '../testing';
-import { runInInjectionContext } from '../host-runtime';
+import { runInCraftContext } from '../host-runtime';
 import { provideSendContextToAi } from './send-context-to-ai';
 
 /**
@@ -66,7 +62,7 @@ async function mountSessionsPage(
       ...ai,
     ] as never,
   });
-  const router = runInInjectionContext(
+  const router = runInCraftContext(
     rendered.injector,
     () => ɵinjectCraftRouterRuntime()!,
   );

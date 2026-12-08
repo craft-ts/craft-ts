@@ -363,8 +363,8 @@ async function diagnostics() {
           'export const ɵinjectTemplateTraces =',
           'const perfUncachedTemplateTraces =',
         );
-      const replacement = `${lookup}const perfTraceCache = new WeakMap<Injector, readonly TemplateTraceWrapper<unknown>[]>();
-export const ɵinjectTemplateTraces = (injector?: Injector): readonly TemplateTraceWrapper<unknown>[] => {
+      const replacement = `${lookup}const perfTraceCache = new WeakMap<CraftInjector, readonly TemplateTraceWrapper<unknown>[]>();
+export const ɵinjectTemplateTraces = (injector?: CraftInjector): readonly TemplateTraceWrapper<unknown>[] => {
   if (injector && perfTraceCache.has(injector)) return perfTraceCache.get(injector)!;
   const result = perfUncachedTemplateTraces(injector);
   if (injector) perfTraceCache.set(injector, result);
@@ -386,8 +386,8 @@ export const ɵinjectTemplateTraces = (injector?: Injector): readonly TemplateTr
     async () => {
       await patch(
         runtimePath,
-        'export function craftRuntimeMode(injector: Injector): CraftRuntimeMode {\n  return runInInjectionContext(injector, () => ɵinjectCraftRuntimeMode());\n}',
-        `const perfModeCache = new WeakMap<Injector, CraftRuntimeMode>();\nexport function craftRuntimeMode(injector: Injector): CraftRuntimeMode {\n  let mode = perfModeCache.get(injector);\n  if (!mode) { mode = runInInjectionContext(injector, () => ɵinjectCraftRuntimeMode()); perfModeCache.set(injector, mode); }\n  return mode;\n}`,
+        'export function craftRuntimeMode(injector: CraftInjector): CraftRuntimeMode {\n  return runInCraftContext(injector, () => ɵinjectCraftRuntimeMode());\n}',
+        `const perfModeCache = new WeakMap<CraftInjector, CraftRuntimeMode>();\nexport function craftRuntimeMode(injector: CraftInjector): CraftRuntimeMode {\n  let mode = perfModeCache.get(injector);\n  if (!mode) { mode = runInCraftContext(injector, () => ɵinjectCraftRuntimeMode()); perfModeCache.set(injector, mode); }\n  return mode;\n}`,
       );
     },
     async (url, result) => {

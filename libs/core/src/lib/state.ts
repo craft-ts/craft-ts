@@ -1,11 +1,11 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
   isWritableSignal,
-  runInInjectionContext,
+  runInCraftContext,
   type Provider,
   Signal,
   WritableSignal,
@@ -125,11 +125,11 @@ export type ExposedStateInsertions<Insertions> = YieldableInsertionMethods<
   MergeObject<
     IsEmptyObject<Insertions> extends true ? {} : FilterSource<Insertions>,
     {
-      [
-        K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends ExposedSource$<any>
-          ? K
-          : never
-      ]: FilterSource<Insertions>[K] extends ExposedSource$<infer SourceType>
+      [K in keyof FilterSource<Insertions> as FilterSource<Insertions>[K] extends ExposedSource$<any>
+        ? K
+        : never]: FilterSource<Insertions>[K] extends ExposedSource$<
+        infer SourceType
+      >
         ? Source$Method<SourceType>
         : never;
     }
@@ -157,9 +157,10 @@ type StateDeepYieldablePropertyOutput<StateType, Insertions> =
   DeepYieldablePropertyOf<Insertions> extends infer Property extends string
     ? StateType extends Record<Property, infer Value>
       ? {
-          readonly [
-            Name in `deepYieldable${Capitalize<Property>}`
-          ]: DeepYieldableReactiveValue<Value, Name>;
+          readonly [Name in `deepYieldable${Capitalize<Property>}`]: DeepYieldableReactiveValue<
+            Value,
+            Name
+          >;
         }
       : {}
     : {};
@@ -316,11 +317,11 @@ function isGeneratorFunction(value: unknown): value is AnyGeneratorFunction {
 function executeStateFactory<This, Args extends unknown[], Result>(
   factory: (this: This, ...args: Args) => Result,
   thisArg: This,
-  getInjector: () => Injector,
+  getInjector: () => CraftInjector,
   ...args: Args
 ): ResolveGeneratorResult<Result> {
   const injector = getInjector();
-  const wrappedFactory = runInInjectionContext(injector, () =>
+  const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),
   );
   const result = wrappedFactory.apply(thisArg, args);
@@ -329,7 +330,7 @@ function executeStateFactory<This, Args extends unknown[], Result>(
     return result as ResolveGeneratorResult<Result>;
   }
 
-  return runInInjectionContext(injector, () => {
+  return runInCraftContext(injector, () => {
     return runCraftGenerator({
       iterator: result,
       injector,
@@ -536,19 +537,19 @@ function createStateRef<StateType>(
   const localSchemaPolicy: SchemaValidationPolicy | undefined = hasSelfConfig
     ? stateConfig.schemaValidationPolicy
     : undefined;
-  let baseInjector: Injector | undefined;
+  let baseInjector: CraftInjector | undefined;
   try {
-    baseInjector = inject(Injector);
+    baseInjector = inject(CraftInjector);
   } catch {
     // A state can still be constructed outside an injection context when no
     // generator/schema work needs the injector until it is read.
   }
   const getBaseInjector = () =>
     (baseInjector ??= (() => {
-      assertInInjectionContext(state);
-      return inject(Injector);
+      assertInCraftContext(state);
+      return inject(CraftInjector);
     })());
-  let injector: Injector | undefined;
+  let injector: CraftInjector | undefined;
   const getInjector = () => {
     injector ??= ɵcreateHostTaggedInjector(getBaseInjector(), `state:${name}`, [
       provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
@@ -621,11 +622,12 @@ function createStateRef<StateType>(
     !schema && isSignalState
       ? isWritableSignal(resolvedStateConfig) || isCraftWritableState
         ? (resolvedStateConfig as
-            WritableSignal<StateType> | CraftWritableSignal<StateType>)
+            | WritableSignal<StateType>
+            | CraftWritableSignal<StateType>)
         : craftLinkedSignal({
-              source: readResolvedState,
-              computation: () => readResolvedState() as StateType,
-            })
+            source: readResolvedState,
+            computation: () => readResolvedState() as StateType,
+          })
       : isSignalState
         ? createLinkedSignalWithOptions({
             source: readResolvedState,
@@ -633,14 +635,13 @@ function createStateRef<StateType>(
             equal: () => false,
           })
         : craftSignal(initialStateValue);
-  const readonlyStateSignal =
-    isCraftSignal(stateSignal)
-      ? craftComputed(() => stateSignal())
-      : 'asReadonly' in stateSignal &&
-          typeof (stateSignal as { asReadonly?: unknown }).asReadonly ===
-            'function'
-        ? (stateSignal as CraftWritableSignal<StateType>).asReadonly()
-        : (stateSignal as Signal<StateType>);
+  const readonlyStateSignal = isCraftSignal(stateSignal)
+    ? craftComputed(() => stateSignal())
+    : 'asReadonly' in stateSignal &&
+        typeof (stateSignal as { asReadonly?: unknown }).asReadonly ===
+          'function'
+      ? (stateSignal as CraftWritableSignal<StateType>).asReadonly()
+      : (stateSignal as Signal<StateType>);
   const publicStateReader = createYieldableReactiveValue(
     readonlyStateSignal as Signal<StateType>,
     name,
@@ -726,7 +727,7 @@ function createStateRef<StateType>(
               getInjector(),
               `source:${key}`,
             );
-            const wrappedEmit = runInInjectionContext(sourceInjector, () =>
+            const wrappedEmit = runInCraftContext(sourceInjector, () =>
               injectFnWrapper()((payload: unknown) =>
                 localSource.emit(payload as never),
               ),
@@ -795,7 +796,7 @@ function createStateRef<StateType>(
                 ),
               ],
             );
-            const wrappedFn = runInInjectionContext(methodInjector, () =>
+            const wrappedFn = runInCraftContext(methodInjector, () =>
               injectFnWrapper()(value as (...args: unknown[]) => unknown),
             );
             const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -805,7 +806,7 @@ function createStateRef<StateType>(
               onAppStartNotSupportedErrorMessage: STATE_APP_START_ERROR_MESSAGE,
             });
             ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-              const result = runInInjectionContext(methodInjector, () =>
+              const result = runInCraftContext(methodInjector, () =>
                 exposedMethod(...args),
               );
               return isGenerator(result)
@@ -815,7 +816,8 @@ function createStateRef<StateType>(
                     hostScope: 'function',
                     invalidYieldErrorMessage: STATE_INVALID_YIELD_ERROR_MESSAGE,
                     multipleAppStartErrorMessage: STATE_APP_START_ERROR_MESSAGE,
-                    onAppStartNotSupportedErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+                    onAppStartNotSupportedErrorMessage:
+                      STATE_APP_START_ERROR_MESSAGE,
                   }).value
                 : result;
             });

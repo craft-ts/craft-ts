@@ -5,8 +5,8 @@ import {
   injectFnWrapper,
   isGenerator,
   pumpCraftProgramSync,
-  ɵInjector as Injector,
-  ɵrunInInjectionContext as runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type AnyCraftException,
   type CraftProgramPumpOptions,
   type CraftProgramStep,
@@ -48,7 +48,7 @@ const NO_INJECTOR = {
   },
   destroy: () => undefined,
   destroyed: false,
-} as unknown as Injector;
+} as unknown as CraftInjector;
 
 function stepToOutcome(
   step: Exclude<CraftProgramStep, { kind: 'await' }>,
@@ -112,7 +112,7 @@ export function runHandler(
     temporalRuntime: context.temporal,
   };
   const inContext = <T>(fn: () => T): T =>
-    context.injector ? runInInjectionContext(context.injector, fn) : fn();
+    context.injector ? runInCraftContext(context.injector, fn) : fn();
 
   // Resolved once per handler run, in the stream's injector. A different
   // function back means at least one wrapper is installed.

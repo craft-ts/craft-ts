@@ -1,10 +1,10 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   linkedSignal,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   signal,
   ValueEqualityFn,
@@ -353,28 +353,28 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *   },
  * );
  *
- * @Component({
- *   selector: 'app-data-view',
- *   template: '...',
- *   providers: [provideDataViewStore()],
- * })
- * export class DataViewComponent {
- *   store = DataViewStore();
- * }
+ * export const DataView = craftComponent(
+ *   'DataView',
+ *   { providers: [provideDataViewStore()] },
+ *   function* () {
+ *     yield* DataViewStore();
+ *     return div('...');
+ *   },
+ * );
  *
  * // Component B
- * @Component({
- *   selector: 'app-refresh-button',
- *   template: '<button (click)="refresh()">Refresh All</button>',
- * })
- * export class RefreshButtonComponent {
- *   private readonly coordinator = RefreshCoordinator();
- *
- *   refresh() {
- *     // Triggers refresh in every store listening to this source
- *     this.coordinator.refreshAllSource.set();
- *   }
- * }
+ * export const RefreshButton = craftComponent(
+ *   'RefreshButton',
+ *   {},
+ *   function* () {
+ *     const coordinator = yield* RefreshCoordinator();
+ *     // Triggers a refresh in every store listening to this source
+ *     return button(
+ *       { type: 'button', click: () => coordinator.refreshAllSource.set() },
+ *       'Refresh All',
+ *     );
+ *   },
+ * );
  * ```
  *
  * @example
@@ -424,8 +424,8 @@ export function signalSource<T>(
     equal?: ValueEqualityFn<NoInfer<T> | undefined>;
   },
 ): SignalSource<T> {
-  assertInInjectionContext(signalSource);
-  const injector = inject(Injector);
+  assertInCraftContext(signalSource);
+  const injector = inject(CraftInjector);
   const sourceInjector = ɵcreateHostTaggedInjector(
     injector,
     `signal-source:${name}`,
@@ -438,7 +438,7 @@ export function signalSource<T>(
     debugName: `${name}_sourceState`,
   });
 
-  const wrappedSet = runInInjectionContext(sourceInjector, () =>
+  const wrappedSet = runInCraftContext(sourceInjector, () =>
     injectFnWrapper()((value: T) => sourceState.set(value)),
   );
   const set = (value: T) => {
@@ -447,7 +447,7 @@ export function signalSource<T>(
       payload: value,
       source: 'signalSource',
     });
-    return runInInjectionContext(sourceInjector, () => wrappedSet(value));
+    return runInCraftContext(sourceInjector, () => wrappedSet(value));
   };
 
   const listener = (listenerOptions: { nullishFirstValue?: boolean }) =>

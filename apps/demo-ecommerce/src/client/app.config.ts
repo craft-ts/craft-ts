@@ -7,7 +7,6 @@ import {
 } from '@craft-ts/component';
 import {
   craftAppConfig,
-  provideCraftDevTools,
   provideCraftRouter,
   provideDefaultServerFunctionTransport,
   provideCorrelationIdTracking,
@@ -19,6 +18,7 @@ import {
   LocalStoragePersister,
   SessionStorageService,
 } from '@craft-ts/core';
+import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { AppShell } from './app-shell';
 import { appRoutes } from './app.routes';
 

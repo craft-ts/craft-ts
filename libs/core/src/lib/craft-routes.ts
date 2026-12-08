@@ -1,8 +1,8 @@
 import {
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
-  runInInjectionContext,
+  runInCraftContext,
   signal,
   type Signal,
   type WritableSignal,
@@ -129,11 +129,8 @@ type CraftHostLoadComponent = NonNullable<CraftRouteConfig['loadComponent']>;
 type CraftLoadComponent = (
   helpers: CraftRouteLazyLoadHelpers,
 ) => ReturnType<CraftHostLoadComponent>;
-type ComponentDepsMap<RouteDefinition> = RouteDefinition extends {
-  componentDeps: infer ComponentDeps extends object;
-}
-  ? ComponentDeps
-  : typeof CRAFT_COMPONENT_DEPS extends keyof RouteDefinition
+type ComponentDepsMap<RouteDefinition> =
+  typeof CRAFT_COMPONENT_DEPS extends keyof RouteDefinition
     ? ComponentDepsOf<RouteDefinition>
     : RouteDefinition extends { component: infer Component }
       ? typeof CRAFT_COMPONENT_DEPS extends keyof Component
@@ -1300,7 +1297,6 @@ type ValidateRoutePathParams<
 type CraftRouteLoaderHelperConstraint = {
   loadComponent?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
   loadChildren?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
-  componentDeps?: unknown;
   pathParams?: Record<string, AnyPathParamsDefinition>;
   queryParams?: RouteQueryParamsFactory;
   canActivate?: CraftRouteCanActivateGuard;
@@ -1449,7 +1445,6 @@ type CraftRouteLazyLoaderContext = {
 
 export type CraftRouteDefinition<
   Path extends string = string,
-  ComponentDeps = unknown,
   RouteData extends Data = Data,
   Providers extends CraftHostRouteProviders = CraftHostRouteProviders,
   ChildRoutes extends
@@ -1457,10 +1452,7 @@ export type CraftRouteDefinition<
 > = Simplify<
   CraftRouteSharedFields<Path, RouteData, Providers> &
     CraftRouteComponentTarget &
-    CraftRouteOptionalLoadChildrenTarget<ChildRoutes> & {
-      /** @deprecated Functional components carry this metadata themselves. */
-      componentDeps?: ComponentDeps;
-    }
+    CraftRouteOptionalLoadChildrenTarget<ChildRoutes>
 >;
 
 export type CraftLazyRouteDefinition<
@@ -1472,7 +1464,6 @@ export type CraftLazyRouteDefinition<
 > = Simplify<
   CraftRouteSharedFields<Path, RouteData, Providers> & {
     component?: never;
-    componentDeps?: never;
     loadChildren: CraftRouteLoadChildrenCallback<ChildRoutes>;
     loadComponent?: never;
   }
@@ -1489,16 +1480,12 @@ type AnyCraftComponentRouteDefinition = Simplify<
       | {
           loadChildren: (helpers: CraftRouteLazyLoadHelpers) => unknown;
         }
-    ) & {
-      /** @deprecated Functional components carry this metadata themselves. */
-      componentDeps?: unknown;
-    }
+    )
 >;
 
 type AnyCraftLazyRouteDefinition = Simplify<
   AnyCraftRouteSharedFields & {
     component?: never;
-    componentDeps?: never;
     loadChildren: (helpers: CraftRouteLazyLoadHelpers) => unknown;
     loadComponent?: never;
   }
@@ -1510,7 +1497,6 @@ type AnyCraftLazyRouteDefinition = Simplify<
 type AnyCraftRedirectRouteDefinition = Simplify<
   AnyCraftRouteSharedFields & {
     component?: never;
-    componentDeps?: never;
     loadChildren?: never;
     loadComponent?: never;
     redirectTo: string | RouteRedirectToFactory<any>;
@@ -2195,7 +2181,7 @@ type CraftRoutesPathRegistryWithContext<
 
 /**
  * Slim view over a routes collection: only `path` (and `queryParams` when
- * declared). Excludes `componentDeps`-derived fields on purpose — that's what
+ * declared). Excludes the fields derived from component dependencies on purpose — that's what
  * `META_DATA` is for.
  *
  * Nested children loaded via `loadChildren` are flattened with their joined
@@ -2204,7 +2190,7 @@ type CraftRoutesPathRegistryWithContext<
  *
  * Use this in the `CraftRouterRoutesRegistry` augmentation. The registry only
  * needs paths and queryParams to validate `navigate({to: ...})`. Including
- * `componentDeps` would create a self-referencing cycle whenever a registered
+ * component dependencies would create a self-referencing cycle whenever a registered
  * component's body calls back into the router (its dependency contract would feed
  * back into the type that resolves `NavigableRoutePath`).
  *
@@ -2239,8 +2225,8 @@ export type CraftRoutesApp<
   readonly _routes: Routes;
   toRoutes(): CraftCompiledRoute[];
   /**
-   * Full per-route metadata — includes `path`, `queryParams`, and the
-   * `componentDeps`-derived shape (`deps`, `missingProvider`, `httpDeps`,
+   * Full per-route metadata — includes `path`, `queryParams`, and the shape
+   * derived from the component's dependencies (`deps`, `missingProvider`, `httpDeps`,
    * `publicProperties`). Use it for tooling that needs the full picture, e.g.
    * an e2e test runner that wants to mock every endpoint reachable from a
    * route.
@@ -2593,9 +2579,9 @@ function executeRouteQueryParamsFactory<Output>(
   _routePath: string,
   factory: RouteQueryParamsFactory<Output>,
 ): Output {
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
 
-  return runInInjectionContext(injector, () => {
+  return runInCraftContext(injector, () => {
     const result = factory();
 
     if (!isGenerator(result)) {
@@ -2619,8 +2605,8 @@ function executeRoutePathParamsPrimitive<Output>(
   config: AnyPathParamsDefinition['config'],
   insertion?: AnyPathParamsDefinition['insertion'],
 ): Output {
-  const injector = inject(Injector);
-  return runInInjectionContext(injector, () => {
+  const injector = inject(CraftInjector);
+  return runInCraftContext(injector, () => {
     const primitive = ɵcreatePathParamsPrimitive(name, config, insertion);
     return runCraftGenerator({
       iterator: primitive,
@@ -2709,34 +2695,6 @@ function provideRouteValueService(
       resolve: () => unknown;
     }) => NamedBrandedServiceProvider<string, 'toProvide'>
   )({ resolve });
-}
-
-function getRouteComponentDeps(
-  route: AnyCraftComponentRouteDefinition,
-): Record<string, unknown> {
-  if (route.componentDeps === undefined) {
-    return {};
-  }
-
-  if (
-    typeof route.componentDeps !== 'object' ||
-    Array.isArray(route.componentDeps)
-  ) {
-    throw new Error(
-      `Route "${route.path}" must define "componentDeps" as an object when it is provided.`,
-    );
-  }
-
-  return route.componentDeps as Record<string, unknown>;
-}
-
-function hasRouteComponentTarget(
-  route: AnyCraftRouteDefinition,
-): route is AnyCraftComponentRouteDefinition {
-  return (
-    ('component' in route && route.component !== undefined) ||
-    ('loadComponent' in route && route.loadComponent !== undefined)
-  );
 }
 
 function hasRouteLoadChildren(
@@ -2980,23 +2938,9 @@ export function craftRoutes<
   }
 
   const META_DATA = routes.map((route) => {
-    const restComponentDeps = hasRouteComponentTarget(route)
-      ? (() => {
-          const componentDeps = getRouteComponentDeps(route);
-          const {
-            propertiesDeps: _propertiesDeps,
-            missingProvider: _missingProvider,
-            ...restComponentDeps
-          } = componentDeps;
-
-          return restComponentDeps;
-        })()
-      : {};
-
     return {
       path: route.path,
       ...(route.pathParams ? { pathParams: route.pathParams } : {}),
-      ...restComponentDeps,
     };
   }) as unknown as CraftRoutesMetaData<Routes, Name>;
 
@@ -3224,7 +3168,6 @@ export function craftRoutes<
     const {
       canActivate,
       canMatch,
-      componentDeps: _componentDeps,
       data: routeData,
       loadChildren,
       loadComponent,

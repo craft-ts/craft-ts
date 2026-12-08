@@ -1,6 +1,4 @@
-import {
-  Type,
-} from './host/craft-compat';
+import { Type } from './host/craft-compat';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { GetDeps } from './branded-component/branded-component';
 import { CraftHttpClient, type CraftHttpRequest } from './craft-http-client';
@@ -18,6 +16,7 @@ import {
   type RouteHttpDepsByPath,
 } from './mock-http-request-for-route';
 import { craftExpose } from './craft-primitive-gen';
+import type { ComponentDepsCarrier } from './branded-component/branded-component';
 
 type User = { id: string };
 type LoginResult = { token: string };
@@ -152,9 +151,7 @@ type DashboardRouteDeps = GetDeps<{
       >;
     };
     authApi: {
-      RouteHttpMockAuthApi: GetServiceDependencies<
-        typeof RouteHttpMockAuthApi
-      >;
+      RouteHttpMockAuthApi: GetServiceDependencies<typeof RouteHttpMockAuthApi>;
     };
   };
   provided: {};
@@ -165,12 +162,11 @@ const { routeHttpMockRoutes } = craftRoutes('routeHttpMock', [
   {
     path: 'dashboard',
     loadComponent: async () => null as unknown as Type<unknown>,
-    componentDeps: {} as DashboardRouteDeps,
+    ...({} as ComponentDepsCarrier<DashboardRouteDeps>),
   },
   {
     path: 'empty',
     loadComponent: async () => null as unknown as Type<unknown>,
-    componentDeps: {},
   },
 ]);
 
@@ -334,7 +330,9 @@ describe('mockHttpRequestForRoute', () => {
     expectTypeOf<DashboardHttpDeps['GET /api/users']>().toMatchTypeOf<
       CraftHttpRequest<'GET', '/api/users', User[]>
     >();
-    expectTypeOf<ExtractCraftHttpRequestSuccess<LoginRequest>>().toEqualTypeOf<LoginResult>();
+    expectTypeOf<
+      ExtractCraftHttpRequestSuccess<LoginRequest>
+    >().toEqualTypeOf<LoginResult>();
     expectTypeOf<PasswordRequiredException>().toMatchTypeOf<
       ReturnType<typeof passwordRequired>
     >();

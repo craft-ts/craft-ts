@@ -1,7 +1,7 @@
 import {
   DestroyRef,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from './host/craft-compat';
 import { ɵHOST_TAG_LIST, ɵcraftValueService } from './craft-service';
 
@@ -19,12 +19,12 @@ export type CraftMethodReplayRegistry = Readonly<{
 
 /** Registers a method exposed by a primitive insertion for replay invocation. */
 export function ɵregisterCraftReplayMethod(
-  injector: Injector,
+  injector: CraftInjector,
   invoke: CraftReplayMethod,
 ): void {
   try {
     const address = injector.get(ɵHOST_TAG_LIST, []).join(' / ');
-    const registry = runInInjectionContext(injector, () =>
+    const registry = runInCraftContext(injector, () =>
       ɵinjectCraftMethodReplayRegistry(),
     );
     const unregister = registry.register(address, invoke);
@@ -44,7 +44,11 @@ class CraftMethodReplayRegistryState implements CraftMethodReplayRegistry {
     };
   }
 
-  invoke(address: string, receiver: unknown, args: readonly unknown[]): unknown {
+  invoke(
+    address: string,
+    receiver: unknown,
+    args: readonly unknown[],
+  ): unknown {
     const exact = this.methods.get(address);
     if (exact) return exact(receiver, args);
 
@@ -92,6 +96,5 @@ const craftMethodReplayRegistryService = ɵcraftValueService(
   };
 };
 
-export const ɵinjectCraftMethodReplayRegistry =
-  (): CraftMethodReplayRegistry =>
-    craftMethodReplayRegistryService.CRAFT_METHOD_REPLAY_REGISTRY_META_DATA.inject();
+export const ɵinjectCraftMethodReplayRegistry = (): CraftMethodReplayRegistry =>
+  craftMethodReplayRegistryService.CRAFT_METHOD_REPLAY_REGISTRY_META_DATA.inject();

@@ -4,12 +4,11 @@
 import {
   craftSignal,
   craftUse,
-  flushCraftTest,
   query,
-  setupCraftServiceTest,
   state,
   type StandardSchemaV1,
 } from '@craft-ts/core';
+import { flushCraftTest, setupCraftServiceTest } from '@craft-ts/core/testing';
 import { Schema } from 'effect';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 

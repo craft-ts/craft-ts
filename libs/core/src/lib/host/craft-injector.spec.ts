@@ -1,7 +1,7 @@
 import {
-  createEnvironmentInjector,
+  createCraftChildInjector,
   DestroyRef,
-  InjectionToken,
+  CraftToken,
 } from './craft-compat';
 import { describe, expect, it, vi } from 'vitest';
 import { createCraftInjector, getCurrentCraftInjector } from './craft-injector';
@@ -32,9 +32,9 @@ describe('CraftInjector', () => {
   });
 
   it('releases sibling scopes and its own scope when a child cleanup throws', () => {
-    const parent = createEnvironmentInjector([], createCraftInjector([]));
-    const failed = createEnvironmentInjector([], parent);
-    const sibling = createEnvironmentInjector([], parent);
+    const parent = createCraftChildInjector([], createCraftInjector([]));
+    const failed = createCraftChildInjector([], parent);
+    const sibling = createCraftChildInjector([], parent);
     const released = vi.fn();
     const failure = new Error('child cleanup failed');
     failed.get(DestroyRef).onDestroy(() => {
@@ -175,7 +175,7 @@ describe('CraftInjector', () => {
   });
 
   it('scopes default token factories to one root injector', () => {
-    const Value = new InjectionToken<object>('PerRootValue', {
+    const Value = new CraftToken<object>('PerRootValue', {
       providedIn: 'root',
       factory: () => ({}),
     });
@@ -193,7 +193,7 @@ describe('CraftInjector', () => {
     // child, it would take that child's host and lifetime; built in the
     // empty root, it would not see the app's providers.
     const root = createCraftInjector([]).createChild([]);
-    const Context = new InjectionToken<object>('BuiltIn', {
+    const Context = new CraftToken<object>('BuiltIn', {
       providedIn: 'root',
       factory: () => getCurrentCraftInjector(),
     });

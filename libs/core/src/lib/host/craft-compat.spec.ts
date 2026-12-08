@@ -3,34 +3,34 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  createEnvironmentInjector,
+  createCraftChildInjector,
   DestroyRef,
   effect,
   inject,
-  InjectionToken,
-  Injector,
-  isDevMode,
+  CraftToken,
+  CraftInjector,
+  isCraftDevMode,
   signal,
   ɵsetCraftDevMode,
 } from './craft-compat';
 import type { CraftSignal } from './craft-signal';
 import { CRAFT_SIGNAL } from './craft-signal';
 
-describe('isDevMode', () => {
+describe('isCraftDevMode', () => {
   afterEach(() => {
     ɵsetCraftDevMode(undefined);
   });
 
   it('is not hardcoded to true', () => {
     ɵsetCraftDevMode(false);
-    expect(isDevMode()).toBe(false);
+    expect(isCraftDevMode()).toBe(false);
     ɵsetCraftDevMode(true);
-    expect(isDevMode()).toBe(true);
+    expect(isCraftDevMode()).toBe(true);
   });
 
   it('follows an explicit production override', () => {
     ɵsetCraftDevMode(false);
-    expect(isDevMode()).toBe(false);
+    expect(isCraftDevMode()).toBe(false);
   });
 });
 
@@ -38,7 +38,7 @@ describe('effect destroy', () => {
   it('stops after the injector DestroyRef is destroyed', () => {
     const count = signal(0);
     const seen: number[] = [];
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
 
     injector.run(() => {
       effect(() => {
@@ -58,7 +58,7 @@ describe('effect destroy', () => {
   it('binds to options.injector DestroyRef', () => {
     const count = signal(0);
     const seen: number[] = [];
-    const injector = createEnvironmentInjector([], Injector.NULL);
+    const injector = createCraftChildInjector([], CraftInjector.NULL);
 
     effect(
       () => {
@@ -77,12 +77,12 @@ describe('effect destroy', () => {
 
 describe('inject skipSelf', () => {
   it('does not recurse into the current injector factory', () => {
-    const Token = new InjectionToken<readonly string[]>('HostTagList');
-    const parent = createEnvironmentInjector(
+    const Token = new CraftToken<readonly string[]>('HostTagList');
+    const parent = createCraftChildInjector(
       [{ provide: Token, useValue: ['root'] }],
-      Injector.NULL,
+      CraftInjector.NULL,
     );
-    const child = createEnvironmentInjector(
+    const child = createCraftChildInjector(
       [
         {
           provide: Token,
@@ -101,9 +101,8 @@ describe('inject skipSelf', () => {
 });
 
 describe('CraftSignal brand', () => {
-  type PlainFunctionIsNotCraftSignal = (() => number) extends CraftSignal<number>
-    ? never
-    : true;
+  type PlainFunctionIsNotCraftSignal =
+    (() => number) extends CraftSignal<number> ? never : true;
 
   it('requires the brand so a plain callable is not a CraftSignal', () => {
     const brandRequired: PlainFunctionIsNotCraftSignal = true;

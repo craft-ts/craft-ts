@@ -1,6 +1,13 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  resolve,
+} from 'node:path';
 import {
   ArrayLiteralExpression,
   CallExpression,
@@ -97,7 +104,8 @@ export async function runRoutesMigration(
   const diagnostics: RouteMigrationDiagnostic[] = [];
   const files: MigratedRoutesFile[] = [];
   const legacyCollectionsBefore = sourceFiles.reduce(
-    (count, sourceFile) => count + findLegacyRouteDeclarations(sourceFile).length,
+    (count, sourceFile) =>
+      count + findLegacyRouteDeclarations(sourceFile).length,
     0,
   );
 
@@ -141,7 +149,9 @@ export async function runRoutesMigration(
     migrateBootstrapSourceFile(sourceFile);
     if (before === sourceFile.getFullText()) continue;
     sourceFile.organizeImports();
-    const report = files.find((file) => file.filePath === sourceFile.getFilePath());
+    const report = files.find(
+      (file) => file.filePath === sourceFile.getFilePath(),
+    );
     if (report) report.changed = true;
   }
 
@@ -168,7 +178,9 @@ export async function runRoutesMigration(
         0,
       )
     : legacyCollectionsBefore;
-  const changedFiles = [...changedSourceFiles].map((file) => file.getFilePath());
+  const changedFiles = [...changedSourceFiles].map((file) =>
+    file.getFilePath(),
+  );
   const exitCode =
     (options.check && remainingLegacyCollections > 0) ||
     (options.failOnManual && diagnostics.length > 0)
@@ -185,7 +197,11 @@ export async function runRoutesMigration(
   if (options.jsonFilePath) {
     const jsonFilePath = resolve(options.jsonFilePath);
     await mkdir(dirname(jsonFilePath), { recursive: true });
-    await writeFile(jsonFilePath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+    await writeFile(
+      jsonFilePath,
+      `${JSON.stringify(result, null, 2)}\n`,
+      'utf8',
+    );
   }
 
   logResult(result, options.log ?? console.log, options.write === true);
@@ -221,7 +237,9 @@ function isCraftRoutesImport(sourceFile: SourceFile, name: string): boolean {
   const declaration = sourceFile
     .getImportDeclarations()
     .find((item) =>
-      item.getNamedImports().some((namedImport) => namedImport.getName() === name),
+      item
+        .getNamedImports()
+        .some((namedImport) => namedImport.getName() === name),
     );
   return (
     declaration
@@ -249,10 +267,13 @@ export function migrateBootstrapSourceFile(sourceFile: SourceFile): boolean {
     return false;
   }
   let changed = false;
-  for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of sourceFile.getDescendantsOfKind(
+    SyntaxKind.CallExpression,
+  )) {
     if (call.getExpression().getText() !== 'bootstrapApplication') continue;
     const config = call.getArguments()[1];
-    if (!Node.isIdentifier(config) || config.getText() !== 'appConfig') continue;
+    if (!Node.isIdentifier(config) || config.getText() !== 'appConfig')
+      continue;
     config.replaceWithText('toApplicationConfig(appConfig)');
     ensureValueImport(sourceFile, 'toApplicationConfig');
     changed = true;
@@ -262,9 +283,14 @@ export function migrateBootstrapSourceFile(sourceFile: SourceFile): boolean {
 
 function rewriteHybridLazyChildren(sourceFile: SourceFile): boolean {
   let changed = false;
-  for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of sourceFile.getDescendantsOfKind(
+    SyntaxKind.CallExpression,
+  )) {
     const thenAccess = call.getExpression();
-    if (!Node.isPropertyAccessExpression(thenAccess) || thenAccess.getName() !== 'then') {
+    if (
+      !Node.isPropertyAccessExpression(thenAccess) ||
+      thenAccess.getName() !== 'then'
+    ) {
       continue;
     }
     const importCall = thenAccess.getExpression();
@@ -292,7 +318,9 @@ function rewriteHybridLazyChildren(sourceFile: SourceFile): boolean {
       sourceFile.getProject().getSourceFile(`${base}.ts`) ??
       sourceFile.getProject().getSourceFile(join(base, 'index.ts'));
     if (!imported?.getFullText().includes('craftRoutes(')) continue;
-    callback.getBody().replaceWithText(`${callback.getBody().getText()}.toRoutes()`);
+    callback
+      .getBody()
+      .replaceWithText(`${callback.getBody().getText()}.toRoutes()`);
     changed = true;
   }
   return changed;
@@ -370,7 +398,11 @@ export function migrateRoutesSourceFile(
     ensureValueImport(sourceFile, 'craftRoutes');
     if (context.usedCraftRoute) ensureValueImport(sourceFile, 'craftRoute');
     if (context.usedCraftComponentLoader)
-      ensureValueImport(sourceFile, 'loadCraftComponent', '@craft-ts/component');
+      ensureValueImport(
+        sourceFile,
+        'loadCraftComponent',
+        '@craft-ts/component',
+      );
     if (options.parentMount) ensureTypeImport(sourceFile, 'ParentRoutes');
     addDiCheck(sourceFile, exportedName, collectionName, options.parentNames);
     removeUnusedAngularRoutesImport(sourceFile);
@@ -399,7 +431,10 @@ function getRoutesArray(
   declaration: VariableDeclaration,
 ): ArrayLiteralExpression | undefined {
   let initializer = declaration.getInitializer();
-  if (Node.isSatisfiesExpression(initializer) || Node.isAsExpression(initializer)) {
+  if (
+    Node.isSatisfiesExpression(initializer) ||
+    Node.isAsExpression(initializer)
+  ) {
     initializer = initializer.getExpression();
   }
   return Node.isArrayLiteralExpression(initializer) ? initializer : undefined;
@@ -413,10 +448,18 @@ function transformRoute(
   const pathProperty = getProperty(route, 'path');
   const pathInitializer = pathProperty?.getInitializer();
   const path = getStaticString(pathInitializer);
-  const routeLabel = path === undefined ? parentPath || '<unknown>' : joinRoute(parentPath, path);
+  const routeLabel =
+    path === undefined
+      ? parentPath || '<unknown>'
+      : joinRoute(parentPath, path);
 
   if (path === undefined) {
-    diagnose(context, 'DYNAMIC_PATH', routeLabel, 'Le path de la route n’est pas une chaîne statique.');
+    diagnose(
+      context,
+      'DYNAMIC_PATH',
+      routeLabel,
+      'Le path de la route n’est pas une chaîne statique.',
+    );
     return;
   }
 
@@ -432,7 +475,12 @@ function transformRoute(
 
   const redirect = getProperty(route, 'redirectTo');
   if (redirect && getStaticString(redirect.getInitializer()) === undefined) {
-    diagnose(context, 'DYNAMIC_REDIRECT', routeLabel, 'Le redirectTo est dynamique et doit être vérifié manuellement.');
+    diagnose(
+      context,
+      'DYNAMIC_REDIRECT',
+      routeLabel,
+      'Le redirectTo est dynamique et doit être vérifié manuellement.',
+    );
   }
 
   const hasComponent = Boolean(
@@ -441,7 +489,12 @@ function transformRoute(
   if (!hasComponent) return;
 
   if (getProperty(route, 'loadChildren')) {
-    diagnose(context, 'ROUTE_SPLIT_RECOMMENDED', routeLabel, 'La route combine un composant et loadChildren ; séparez-la en collections explicites.');
+    diagnose(
+      context,
+      'ROUTE_SPLIT_RECOMMENDED',
+      routeLabel,
+      'La route combine un composant et loadChildren ; séparez-la en collections explicites.',
+    );
     return;
   }
 
@@ -449,7 +502,12 @@ function transformRoute(
 
   const component = resolveComponent(route, context.sourceFile);
   if (!component) {
-    diagnose(context, 'COMPONENT_NOT_RESOLVABLE', routeLabel, 'Le composant routé ou son module ne peut pas être résolu sans ambiguïté.');
+    diagnose(
+      context,
+      'COMPONENT_NOT_RESOLVABLE',
+      routeLabel,
+      'Le composant routé ou son module ne peut pas être résolu sans ambiguïté.',
+    );
     context.blocked = true;
     return;
   }
@@ -484,7 +542,7 @@ function transformRoute(
     .filter((property) => {
       if (!Node.isPropertyAssignment(property)) return true;
       const name = property.getName();
-      return name !== 'path' && name !== 'loadComponent' && name !== 'componentDeps';
+      return name !== 'path' && name !== 'loadComponent';
     })
     .map((property) => property.getText());
   const definition = lazyLoader
@@ -507,7 +565,9 @@ function hasBlockingAngularRoute(
       getProperty(element, 'path')?.getInitializer(),
     );
     const routePath =
-      path === undefined ? parentPath || '<unknown>' : joinRoute(parentPath, path);
+      path === undefined
+        ? parentPath || '<unknown>'
+        : joinRoute(parentPath, path);
     if (getProperty(element, 'children')) {
       diagnose(
         context,
@@ -537,10 +597,23 @@ function hasAngularGuard(
       continue;
     }
     found = true;
-    if (Node.isArrayLiteralExpression(guard) && guard.getElements().length > 1) {
-      diagnose(context, 'MULTIPLE_GUARDS_REQUIRE_COMPOSITION', routePath, `${guardName} contient plusieurs guards ; leur composition craft-ts est une décision métier.`);
+    if (
+      Node.isArrayLiteralExpression(guard) &&
+      guard.getElements().length > 1
+    ) {
+      diagnose(
+        context,
+        'MULTIPLE_GUARDS_REQUIRE_COMPOSITION',
+        routePath,
+        `${guardName} contient plusieurs guards ; leur composition craft-ts est une décision métier.`,
+      );
     } else {
-      diagnose(context, 'ANGULAR_GUARD_REQUIRES_REWRITE', routePath, `${guardName} doit être réécrit en générateur craft (function* () {}).`);
+      diagnose(
+        context,
+        'ANGULAR_GUARD_REQUIRES_REWRITE',
+        routePath,
+        `${guardName} doit être réécrit en générateur craft (function* () {}).`,
+      );
     }
   }
   return found;
@@ -570,17 +643,21 @@ function resolveComponent(
     const importDeclaration = routeSourceFile
       .getImportDeclarations()
       .find((candidate) =>
-        candidate.getNamedImports().some(
-          (specifier) =>
-            (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
-            direct.getText(),
-        ),
+        candidate
+          .getNamedImports()
+          .some(
+            (specifier) =>
+              (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
+              direct.getText(),
+          ),
       );
-    const namedImport = importDeclaration?.getNamedImports().find(
-      (specifier) =>
-        (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
-        direct.getText(),
-    );
+    const namedImport = importDeclaration
+      ?.getNamedImports()
+      .find(
+        (specifier) =>
+          (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
+          direct.getText(),
+      );
     if (importDeclaration && namedImport) {
       return {
         moduleSpecifier: importDeclaration.getModuleSpecifierValue(),
@@ -596,11 +673,16 @@ function resolveComponent(
   }
 
   const lazy = getProperty(route, 'loadComponent')?.getInitializer();
-  if (!Node.isArrowFunction(lazy) && !Node.isFunctionExpression(lazy)) return undefined;
+  if (!Node.isArrowFunction(lazy) && !Node.isFunctionExpression(lazy))
+    return undefined;
   const body = lazy.getBody();
-  const expression = (Node.isBlock(body)
-    ? body.getDescendantsOfKind(SyntaxKind.ReturnStatement)[0]?.getExpression()
-    : body) as Expression | undefined;
+  const expression = (
+    Node.isBlock(body)
+      ? body
+          .getDescendantsOfKind(SyntaxKind.ReturnStatement)[0]
+          ?.getExpression()
+      : body
+  ) as Expression | undefined;
   if (!expression) return undefined;
   return resolveLazyComponent(expression, routeSourceFile);
 }
@@ -609,7 +691,8 @@ function resolveLazyComponent(
   expression: Expression,
   routeSourceFile: SourceFile,
 ): ComponentResolution | undefined {
-  if (Node.isAwaitExpression(expression)) expression = expression.getExpression();
+  if (Node.isAwaitExpression(expression))
+    expression = expression.getExpression();
   if (Node.isCallExpression(expression)) {
     const calledExpression = expression.getExpression();
     if (!Node.isPropertyAccessExpression(calledExpression)) {
@@ -619,7 +702,12 @@ function resolveLazyComponent(
     if (propertyAccess.getName() === 'then') {
       const importCall = propertyAccess.getExpression();
       const callback = expression.getArguments()[0];
-      if (!Node.isCallExpression(importCall) || importCall.getExpression().getText() !== 'import' || !Node.isArrowFunction(callback)) return undefined;
+      if (
+        !Node.isCallExpression(importCall) ||
+        importCall.getExpression().getText() !== 'import' ||
+        !Node.isArrowFunction(callback)
+      )
+        return undefined;
       const moduleSpecifier = getStaticString(importCall.getArguments()[0]);
       if (!moduleSpecifier) return undefined;
       const sourceFile = resolveModuleSourceFile(
@@ -668,19 +756,21 @@ function inferSingleComponentName(
 ): string | undefined {
   if (!sourceFile) return undefined;
   const angularClass = findAngularDecoratedClass(sourceFile);
-  if (!angularClass.skipped && angularClass.className) return angularClass.className;
-  return sourceFile
-    .getVariableDeclarations()
-    .find((declaration) => {
-      const statement = declaration.getVariableStatement();
-      const initializer = declaration.getInitializer();
-      return (
-        statement?.isExported() &&
-        Node.isCallExpression(initializer) &&
-        initializer.getExpression().getText() === 'craftComponent'
-      );
-    })
-    ?.getName() ??
+  if (!angularClass.skipped && angularClass.className)
+    return angularClass.className;
+  return (
+    sourceFile
+      .getVariableDeclarations()
+      .find((declaration) => {
+        const statement = declaration.getVariableStatement();
+        const initializer = declaration.getInitializer();
+        return (
+          statement?.isExported() &&
+          Node.isCallExpression(initializer) &&
+          initializer.getExpression().getText() === 'craftComponent'
+        );
+      })
+      ?.getName() ??
     (sourceFile.getExportAssignments().some((assignment) => {
       const expression = assignment.getExpression();
       return (
@@ -690,7 +780,8 @@ function inferSingleComponentName(
       );
     })
       ? 'default'
-      : undefined);
+      : undefined)
+  );
 }
 
 function isCraftComponent(
@@ -703,7 +794,8 @@ function isCraftComponent(
   if (
     Node.isCallExpression(initializer) &&
     initializer.getExpression().getText() === 'craftComponent'
-  ) return true;
+  )
+    return true;
   return (
     componentName === 'default' &&
     sourceFile.getExportAssignments().some((assignment) => {
@@ -724,7 +816,10 @@ function resolveBareImport(
   if (expression.getExpression().getText() === 'import') {
     const moduleSpecifier = getStaticString(expression.getArguments()[0]);
     if (!moduleSpecifier) return undefined;
-    const sourceFile = resolveModuleSourceFile(routeSourceFile, moduleSpecifier);
+    const sourceFile = resolveModuleSourceFile(
+      routeSourceFile,
+      moduleSpecifier,
+    );
     if (!sourceFile) return undefined;
     const componentName = inferSingleComponentName(sourceFile);
     if (componentName) {
@@ -782,10 +877,19 @@ function ensureValueImport(
 ): void {
   let declaration = sourceFile
     .getImportDeclarations()
-    .find((item) => item.getModuleSpecifierValue() === moduleSpecifier && !item.isTypeOnly());
+    .find(
+      (item) =>
+        item.getModuleSpecifierValue() === moduleSpecifier &&
+        !item.isTypeOnly(),
+    );
   if (!declaration) {
-    declaration = sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
-  } else if (!declaration.getNamedImports().some((item) => item.getName() === name)) {
+    declaration = sourceFile.addImportDeclaration({
+      moduleSpecifier,
+      namedImports: [name],
+    });
+  } else if (
+    !declaration.getNamedImports().some((item) => item.getName() === name)
+  ) {
     declaration.addNamedImport(name);
   }
 }
@@ -795,15 +899,22 @@ function ensureTypeImport(
   name: string,
   moduleSpecifier = '@craft-ts/core',
 ): void {
-  const alreadyImported = sourceFile.getImportDeclarations().some(
-    (item) =>
-      item.getModuleSpecifierValue() === moduleSpecifier &&
-      item.getNamedImports().some((specifier) => specifier.getName() === name),
-  );
+  const alreadyImported = sourceFile
+    .getImportDeclarations()
+    .some(
+      (item) =>
+        item.getModuleSpecifierValue() === moduleSpecifier &&
+        item
+          .getNamedImports()
+          .some((specifier) => specifier.getName() === name),
+    );
   if (alreadyImported) return;
   const declaration = sourceFile
     .getImportDeclarations()
-    .find((item) => item.getModuleSpecifierValue() === moduleSpecifier && item.isTypeOnly());
+    .find(
+      (item) =>
+        item.getModuleSpecifierValue() === moduleSpecifier && item.isTypeOnly(),
+    );
   if (!declaration) {
     sourceFile.addImportDeclaration({
       moduleSpecifier,
@@ -847,7 +958,10 @@ function getProperty(
 }
 
 function getStaticString(node: Node | undefined): string | undefined {
-  if (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)) {
+  if (
+    Node.isStringLiteral(node) ||
+    Node.isNoSubstitutionTemplateLiteral(node)
+  ) {
     return node.getLiteralValue();
   }
   return undefined;
@@ -875,12 +989,19 @@ function inferCollectionName(
   if (variableName !== 'routes' && variableName.endsWith('Routes')) {
     return variableName.slice(0, -'Routes'.length);
   }
-  const fileName = basename(sourceFile.getFilePath()).replace(/\.routes?\.ts$/, '');
-  return toCamelCase(fileName === basename(sourceFile.getFilePath()) ? 'app' : fileName);
+  const fileName = basename(sourceFile.getFilePath()).replace(
+    /\.routes?\.ts$/,
+    '',
+  );
+  return toCamelCase(
+    fileName === basename(sourceFile.getFilePath()) ? 'app' : fileName,
+  );
 }
 
 function toCamelCase(value: string): string {
-  return value.replace(/[-_.]+([a-zA-Z0-9])/g, (_, character: string) => character.toUpperCase());
+  return value.replace(/[-_.]+([a-zA-Z0-9])/g, (_, character: string) =>
+    character.toUpperCase(),
+  );
 }
 
 function toPascalCase(value: string): string {
@@ -928,7 +1049,11 @@ function logResult(
     log(`✓ ${file.filePath}: ${wrote ? 'migré' : 'migration proposée'}`);
   }
   for (const diagnostic of result.diagnostics) {
-    log(`! ${diagnostic.filePath}${diagnostic.routePath ? ` / ${diagnostic.routePath}` : ''}: ${diagnostic.code}\n  ${diagnostic.message}`);
+    log(
+      `! ${diagnostic.filePath}${diagnostic.routePath ? ` / ${diagnostic.routePath}` : ''}: ${diagnostic.code}\n  ${diagnostic.message}`,
+    );
   }
-  log(`summary changed=${result.changedFiles.length} manual=${result.diagnostics.length} remaining=${result.remainingLegacyCollections}`);
+  log(
+    `summary changed=${result.changedFiles.length} manual=${result.diagnostics.length} remaining=${result.remainingLegacyCollections}`,
+  );
 }

@@ -1,7 +1,7 @@
 import {
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   type Provider,
 } from './host/craft-compat';
 import {
@@ -50,11 +50,11 @@ const templateTraceService = ɵcraftValueService(
 };
 
 export const ɵinjectTemplateTraces = (
-  injector?: Injector,
+  injector?: CraftInjector,
 ): readonly TemplateTraceWrapper<unknown>[] => {
   const traces = ɵresolveOptionalService(
     templateTraceService.TEMPLATE_TRACES_META_DATA,
-    injector ?? inject(Injector),
+    injector ?? inject(CraftInjector),
   );
   return traces === ɵSERVICE_NOT_FOUND
     ? []
@@ -74,7 +74,7 @@ export function provideTemplateTrace(wrapper: TemplateTraceWrapper): Provider {
  * injector preserves access to component-scoped providers.
  */
 export function executeTemplateTrace<Children>(
-  injector: Injector,
+  injector: CraftInjector,
   context: TemplateTraceContext,
   next: () => Children,
 ): Children {
@@ -96,5 +96,5 @@ export function executeTemplateTrace<Children>(
     return wrapper(context, () => run(index + 1));
   };
 
-  return runInInjectionContext(injector, () => run(0));
+  return runInCraftContext(injector, () => run(0));
 }

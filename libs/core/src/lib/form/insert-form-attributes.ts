@@ -1,7 +1,7 @@
 import {
   computed,
   inject,
-  Injector,
+  CraftInjector,
   type Signal,
   untracked,
 } from '../host/craft-compat';
@@ -216,7 +216,7 @@ function applyFormAttributes<
     const brand = getValidatorBrand(validatorInput);
     if (brand) validatorBrands.push(brand);
 
-    const fieldInjector = inject(Injector);
+    const fieldInjector = inject(CraftInjector);
     const validatorInjector = ɵcreateHostTaggedInjector(
       fieldInjector,
       `validator:${brand ?? 'unknown'}`,
@@ -408,6 +408,3 @@ function matchesBrand(error: unknown, brands: ReadonlyArray<string>): boolean {
   if (typeof brand !== 'string') return false;
   return brands.includes(brand);
 }
-
-// Re-export untracked for backward compat (unused by current consumers)
-export { untracked };

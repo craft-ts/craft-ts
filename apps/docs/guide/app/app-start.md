@@ -50,7 +50,6 @@ Use a plain callback when startup logic does not need to `yield*` crafted depend
 
 <<< @/tests/snippets/guide/app/app-start/startupflag.spec.ts#startupflag
 
-
 ## Generator Callback
 
 Use a generator callback when startup logic needs to `yield*` crafted dependencies.
@@ -72,8 +71,6 @@ export const { AppStartLog } = craftService(
   },
 );
 ```
-
-
 
 The callback generator supports the same dependency-yield semantics as a normal crafted generator for:
 
@@ -118,7 +115,6 @@ Here it is end to end:
 
 <<< @/tests/snippets/guide/app/app-start/appconfig.spec.ts#appconfig
 
-
 ::: tip The registry augmentation is generated
 The `declare module` block is written for you by the craft-ts ESLint plugin —
 you rarely type it by hand.
@@ -129,6 +125,28 @@ It is not an error: `appStart: true` and `yield* onAppStart(...)` describe the
 service, the `appStart` map in `craftAppConfig` is what activates it. If startup
 logic silently doesn't happen, check the map first.
 :::
+
+## Without a service: `provideAppStart`
+
+Start work that no service owns — installing a bridge, warming a cache — is a
+plain function given to `provideAppStart(...)`. It joins the same start phase as
+the app-start services: the application renders once every start function and
+every `onAppStart` callback has settled.
+
+```typescript
+import { craftAppConfig, provideAppStart } from '@craft-ts/core';
+
+export const appConfig = craftAppConfig({
+  providers: [
+    provideAppStart(() => {
+      // runs before the first render; a returned Promise or Observable is awaited
+    }),
+  ],
+});
+```
+
+Prefer `onAppStart` when the work belongs to a service: its dependencies are
+then tracked and visible in the service graph.
 
 ## Dependency Tracking
 
@@ -180,4 +198,5 @@ Nested declarations are rejected at runtime.
 ## See Also
 
 - [`craftService`](/guide/app/craft-service)
+- [Service scopes](/guide/app/service-scopes)
 - [`Browser Boundaries`](/guide/testing/browser-boundaries)

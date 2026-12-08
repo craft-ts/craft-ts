@@ -1,4 +1,4 @@
-import { Injector } from './host/craft-compat';
+import { CraftInjector } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { provideCorrelationIdTracking } from './correlation-id-plugin';
@@ -26,7 +26,7 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     expect(service).not.toBeNull();
@@ -37,7 +37,7 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const wrappers = CraftTestBed.runInInjectionContext(
+    const wrappers = CraftTestBed.runInCraftContext(
       () => CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[],
     );
     expect(wrappers.length).toBe(1);
@@ -47,7 +47,7 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const hooks = CraftTestBed.runInInjectionContext(() =>
+    const hooks = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftDomEventHooks(),
     );
     expect(hooks).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     const first = new Event('click');
@@ -79,10 +79,10 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const [wrapper] = CraftTestBed.runInInjectionContext(
+    const [wrapper] = CraftTestBed.runInCraftContext(
       () => CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[],
     );
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     service?.generateAndSet('click');
@@ -107,10 +107,10 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const [wrapper] = CraftTestBed.runInInjectionContext(
+    const [wrapper] = CraftTestBed.runInCraftContext(
       () => CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[],
     );
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     const click = service?.generateAndSet('click');
@@ -126,7 +126,8 @@ describe('provideCorrelationIdTracking', () => {
 
     const iterator = wrapper(inner as never, undefined, []);
     let current = iterator.next();
-    while (!current.done && current.value !== pending) current = iterator.next(service ?? null);
+    while (!current.done && current.value !== pending)
+      current = iterator.next(service ?? null);
     expect(current.value).toBe(pending);
     // Suspended: whatever runs now is not the click's.
     expect(getCurrentStartCorrelationId()).toBeNull();
@@ -142,10 +143,10 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const [wrapper] = CraftTestBed.runInInjectionContext(
+    const [wrapper] = CraftTestBed.runInCraftContext(
       () => CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[],
     );
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
     service?.generateAndSet('click');
@@ -163,18 +164,24 @@ describe('provideCorrelationIdTracking', () => {
     const start = (): Generator<unknown, unknown, unknown> => {
       const iterator = wrapper(inner as never, undefined, []);
       let current = iterator.next();
-      while (!current.done && current.value !== pending) current = iterator.next(service ?? null);
+      while (!current.done && current.value !== pending)
+        current = iterator.next(service ?? null);
       return iterator;
     };
 
     const failing = start();
-    expect(() => failing.throw(new Error('request failed'))).toThrow('request failed');
+    expect(() => failing.throw(new Error('request failed'))).toThrow(
+      'request failed',
+    );
     expect(getCurrentStartCorrelationId()).toBeNull();
 
     const closed = start();
     expect(closed.return('closed')).toEqual({ done: true, value: 'closed' });
     expect(getCurrentStartCorrelationId()).toBeNull();
-    expect(cleanup).toEqual([service?.lastCorrelationId(), service?.lastCorrelationId()]);
+    expect(cleanup).toEqual([
+      service?.lastCorrelationId(),
+      service?.lastCorrelationId(),
+    ]);
   });
 
   // This wrapper runs inside EVERY craft factory execution, template bindings
@@ -188,10 +195,10 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const [wrapper] = CraftTestBed.runInInjectionContext(
+    const [wrapper] = CraftTestBed.runInCraftContext(
       () => CraftTestBed.inject(FN_WRAPPER) as readonly FnWrapper[],
     );
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
 
@@ -220,10 +227,10 @@ describe('provideCorrelationIdTracking', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCorrelationIdTracking()],
     });
-    const injector = CraftTestBed.runInInjectionContext(() =>
-      CraftTestBed.inject(Injector),
+    const injector = CraftTestBed.runInCraftContext(() =>
+      CraftTestBed.inject(CraftInjector),
     );
-    const service = CraftTestBed.runInInjectionContext(() =>
+    const service = CraftTestBed.runInCraftContext(() =>
       injectCorrelationIdService(),
     );
 
@@ -232,7 +239,7 @@ describe('provideCorrelationIdTracking', () => {
       runs += 1;
       const iterator = CorrelationId();
       const request = iterator.next().value as unknown as {
-        resolve: (injector: Injector) => unknown;
+        resolve: (injector: CraftInjector) => unknown;
       };
       request.resolve(injector);
     });
@@ -257,25 +264,33 @@ describe('the flow of a scheduled call, as a recorder reads it', () => {
       starts.push(getCurrentStartCorrelationId());
       return yield* factory.apply(thisArg, args);
     };
-    const { RecordedCountdown } = craftService({ name: 'RecordedCountdown', providedIn: 'global' }, function* () {
-      const now = yield* state('now', 0, function* ({ set }) {
-        yield* craftMethod('tick', (value: number) => set(value));
-      });
-      const tick = () => {
-        now.tick(clock.now());
+    const { RecordedCountdown } = craftService(
+      { name: 'RecordedCountdown', providedIn: 'global' },
+      function* () {
+        const now = yield* state('now', 0, function* ({ set }) {
+          yield* craftMethod('tick', (value: number) => set(value));
+        });
+        const tick = () => {
+          now.tick(clock.now());
+          clock.schedule(tick, 1_000);
+        };
         clock.schedule(tick, 1_000);
-      };
-      clock.schedule(tick, 1_000);
-    });
+      },
+    );
     CraftTestBed.configureTestingModule({
       providers: [
         provideCorrelationIdTracking(),
-        provideFnWrapper('Warning: dependency injection here is not type-safe and may fail at runtime', recorder),
+        provideFnWrapper(
+          'Warning: dependency injection here is not type-safe and may fail at runtime',
+          recorder,
+        ),
       ],
     });
-    const service = CraftTestBed.runInInjectionContext(() => injectCorrelationIdService());
+    const service = CraftTestBed.runInCraftContext(() =>
+      injectCorrelationIdService(),
+    );
     service?.generateAndSet('click');
-    CraftTestBed.runInInjectionContext(() => craftUse(RecordedCountdown()));
+    CraftTestBed.runInCraftContext(() => craftUse(RecordedCountdown()));
     starts.length = 0;
 
     await clock.advanceTo(2_000);

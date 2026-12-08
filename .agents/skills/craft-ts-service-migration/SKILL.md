@@ -61,7 +61,7 @@ Use this skill when a task touches dependency injection, service architecture, o
 
 6. Refresh generated artifacts:
    - Keep route DI checks tied to the migrated Craft component with `ComponentDepsOf`.
-   - Check route files still have `componentDeps` and per-route `RouteCheckedDI` checks.
+   - Check route files mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
    - If direct Angular tokens disappeared, remove them from `ProvidedValues`; prefer `never`.
 
 ## Route DI Rule

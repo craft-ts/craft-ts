@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { ɵcomputed as computed, craftExpose, type CraftServiceInput } from '@craft-ts/core';
+import { craftExpose, type CraftServiceInput } from '@craft-ts/core';
+import { ɵcomputed as computed } from '@craft-ts/core/internal';
 import { Context, Effect, Layer } from 'effect';
 import { expectTypeOf, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
@@ -315,7 +316,10 @@ it('extracts projection contracts and propagates projected dependencies', () => 
   const { TypedActionView, provideTypedActionView } = craftService(
     { name: 'typedActionView', providedIn: 'toProvide' },
     function* (input: {
-      readonly $provided: { readonly key: string; readonly trigger: () => void };
+      readonly $provided: {
+        readonly key: string;
+        readonly trigger: () => void;
+      };
     }) {
       yield* craftExpose('key', input.$provided.key);
       yield* craftExpose('contract', {
@@ -597,7 +601,10 @@ it('carries inferred dependencies from the component through the lazy route frag
   // withComponentProviders registers TrackedView and carries the dependency
   // needed by its provider factory into the component's DI requirements.
   type _ProviderAndFactoryDependenciesWereInferred = Expect<
-    Equal<keyof ComponentDependencies['deps'], 'trackedView' | 'TypeSpecService'>
+    Equal<
+      keyof ComponentDependencies['deps'],
+      'trackedView' | 'TypeSpecService'
+    >
   >;
   type _PublicInputWasInferred = Expect<
     Equal<keyof ComponentDependencies['publicProperties'], 'label'>
@@ -721,7 +728,8 @@ it('propagates a service used by state-machine transitions into the component DI
     { name: 'stateMachineTransitionDependencyView', providedIn: 'toProvide' },
     function* () {
       yield* craftStateMachine(
-        'machine', function* () {
+        'machine',
+        function* () {
           return {};
         },
         function* (_, transit) {
@@ -739,7 +747,6 @@ it('propagates a service used by state-machine transitions into the component DI
           return { idle: {} };
         },
       );
-
     },
   );
 
@@ -843,7 +850,8 @@ it('propagates an Effect service used by transitionGuardEffect into the route DI
     },
     function* () {
       yield* craftStateMachine(
-        'machine', function* () {
+        'machine',
+        function* () {
           return {};
         },
         function* (_, transit) {
@@ -867,7 +875,6 @@ it('propagates an Effect service used by transitionGuardEffect into the route DI
           return { idle: {} };
         },
       );
-
     },
   );
 
@@ -1066,14 +1073,14 @@ it('keeps the component props untouched when a directive is piped', () => {
     .pipe(withComponentProviders(({ user }) => [provideCardView({ user })]))
     .pipe(
       craftDirective(
-      'withPermission',
-      {},
-      {
-        service: overrideService(CardView, (base) => ({
-          ...base,
-          label: `${base.label} (restricted)`,
-        })),
-      },
+        'withPermission',
+        {},
+        {
+          service: overrideService(CardView, (base) => ({
+            ...base,
+            label: `${base.label} (restricted)`,
+          })),
+        },
       ),
     );
 
@@ -1622,7 +1629,9 @@ it('checks output callback arguments on a child component', () => {
     craftService(
       { name: 'contractOutputChildView', providedIn: 'toProvide' },
       function* (inputs: {
-        readonly $provided: { readonly onSelected: Output<(id: number) => void> };
+        readonly $provided: {
+          readonly onSelected: Output<(id: number) => void>;
+        };
       }) {
         const { onSelected } = inputs.$provided;
         yield* craftExpose('onSelected', onSelected);
@@ -2177,16 +2186,29 @@ it('accepts nullable each sources', () => {
 });
 
 it('rejects numeric render callbacks and accepts reactive component inputs', () => {
-  const Row = craftComponent('indexTypeContractRow', {}, (inputs: { position: Input<number> }) =>
-    p(function* () { return String(yield* inputs.position()); }),
+  const Row = craftComponent(
+    'indexTypeContractRow',
+    {},
+    (inputs: { position: Input<number> }) =>
+      p(function* () {
+        return String(yield* inputs.position());
+      }),
   );
-  forNode([1], { track: (value, index) => {
-    expectTypeOf(index).toEqualTypeOf<number>();
-    return value;
-  } }, (_item, index) => Row({ position: index }));
-  forNode([1], { track: value => value }, () => p('ignored'));
+  forNode(
+    [1],
+    {
+      track: (value, index) => {
+        expectTypeOf(index).toEqualTypeOf<number>();
+        return value;
+      },
+    },
+    (_item, index) => Row({ position: index }),
+  );
+  forNode([1], { track: (value) => value }, () => p('ignored'));
   if (false) {
     // @ts-expect-error The render callback receives a reader, never a number.
-    forNode([1], { track: value => value }, (_item, index: number) => p(String(index)));
+    forNode([1], { track: (value) => value }, (_item, index: number) =>
+      p(String(index)),
+    );
   }
 });

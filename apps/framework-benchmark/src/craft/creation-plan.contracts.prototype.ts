@@ -11,18 +11,20 @@ import {
   craftAppConfig,
   craftUse,
   AppSnapshotRegistry,
-  ɵinject,
-  ɵInjector,
-  ɵElementRef,
+  CraftInjector,
   DestroyRef,
   CraftRenderIdentity,
-  ɵcaptureCraftReplayTarget,
-  ɵresolveCraftReplayTarget,
   provideFnWrapObserver,
   provideTemplateTrace,
   createYieldableReactiveValue,
   provideReactiveReadObserver,
 } from '@craft-ts/core';
+import {
+  ɵinject,
+  ɵHostElementRef,
+  ɵcaptureCraftReplayTarget,
+  ɵresolveCraftReplayTarget,
+} from '@craft-ts/core/internal';
 import { createCreationFixtures } from './creation-plan-fixtures.prototype';
 export async function runCreationPlanContracts(recorded?: any) {
   const assert = (ok: unknown, msg: string) => {
@@ -43,12 +45,12 @@ export async function runCreationPlanContracts(recorded?: any) {
     identities: string[][] = [];
   const { Value, Pair, Event } = createCreationFixtures(() => clicks++);
   const value = function* () {
-    const owner = ɵinject(ɵInjector);
+    const owner = ɵinject(CraftInjector);
     assert(owner.get(token) === 'parent', 'DI parent');
     assert(ɵinject(token, { skipSelf: true }) === 'parent', 'skipSelf');
     assert(
-      ɵinject(ɵElementRef).nativeElement.id === 'compiled-parent',
-      'ElementRef',
+      ɵinject(ɵHostElementRef).nativeElement.id === 'compiled-parent',
+      'HostElementRef',
     );
     identities.push([...craftUse(CraftRenderIdentity()).path]);
     if (!owners.includes(owner)) {
@@ -174,7 +176,7 @@ export async function runCreationPlanContracts(recorded?: any) {
     Value({
       value: function* () {
         assert(
-          ɵinject(ɵElementRef).nativeElement.id === 'second-parent',
+          ɵinject(ɵHostElementRef).nativeElement.id === 'second-parent',
           'Cached parent leaked',
         );
         return { label: 'second', enabled: true };

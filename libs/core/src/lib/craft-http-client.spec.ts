@@ -1,7 +1,10 @@
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { vi } from 'vitest';
-import { provideCraftHttpTrace, type CraftHttpTraceContext } from './craft-http-trace';
+import {
+  provideCraftHttpTrace,
+  type CraftHttpTraceContext,
+} from './craft-http-trace';
 import {
   CraftBinaryHttpClient,
   CraftHttpClient,
@@ -136,7 +139,7 @@ describe('CraftHttpClient', () => {
       new Response(JSON.stringify({ ok: true }), { status: 200 }),
     );
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const api = craftUse(ReplayKeyApi());
       await api.load();
     });
@@ -188,7 +191,7 @@ describe('CraftHttpClient', () => {
       User[] | CraftHttpClientError
     >();
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const usersApi = craftUse(UsersApi());
       vi.mocked(fetch).mockResolvedValueOnce(
         new Response(
@@ -254,7 +257,7 @@ describe('CraftHttpClient', () => {
     >();
 
     const httpTesting = fetchTesting;
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const usersApi = craftUse(UsersDecodedApi());
       const resultPromise = usersApi.getUser();
       const request = httpTesting.expectOne('/api/user');
@@ -288,7 +291,7 @@ describe('CraftHttpClient', () => {
     );
 
     const httpTesting = fetchTesting;
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const api = craftUse(InvalidDecodedApi());
       const resultPromise = api.getUser();
       const request = httpTesting.expectOne('/api/user');
@@ -329,7 +332,7 @@ describe('CraftHttpClient', () => {
     );
 
     const httpTesting = fetchTesting;
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const api = craftUse(AsyncDecodedApi());
       const resultPromise = api.getValue();
       const request = httpTesting.expectOne('/api/value');
@@ -362,7 +365,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const usersApi = craftUse(UsersFilterApi());
       const resultPromise = usersApi.getUsers();
 
@@ -406,7 +409,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const usersApi = craftUse(UsersUrlSearchParamsApi());
       const resultPromise = usersApi.getUsers();
 
@@ -444,7 +447,7 @@ describe('CraftHttpClient', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const usersApi = craftUse(UsersParamsIdentityApi());
 
       expect(usersApi.getUsers.params).toEqual({
@@ -520,7 +523,7 @@ describe('CraftHttpClient', () => {
       observedExceptions.push(detail);
     };
     try {
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const usersApi = craftUse(UsersApiOnCustomError());
         const resultPromise = usersApi.getUsers();
 
@@ -571,7 +574,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const usersApi = craftUse(UsersApiOnError());
       const resultPromise = usersApi.getUsers();
 
@@ -627,7 +630,7 @@ describe('CraftHttpClient', () => {
       },
     );
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       vi.mocked(fetch).mockResolvedValueOnce(
         new Response(null, { status: 304, statusText: 'Not Modified' }),
       );
@@ -717,7 +720,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const authApi = craftUse(AuthApi());
       const resultPromise = authApi.login();
 
@@ -785,7 +788,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const authApi = craftUse(AuthApiOnBodyRule());
       const resultPromise = authApi.login();
 
@@ -849,7 +852,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const authApi = craftUse(AuthApiOnHeaderRule());
       const resultPromise = authApi.login();
 
@@ -923,7 +926,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const authApi = craftUse(AuthApiOnRulePriority());
       const resultPromise = authApi.login();
 
@@ -965,7 +968,7 @@ describe('CraftHttpClient', () => {
 
     const httpTesting = fetchTesting;
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const usersApi = craftUse(UsersApiPost());
       const resultPromise = usersApi.createUser();
 
@@ -1193,7 +1196,7 @@ describe('CraftHttpClient', () => {
         }
     >();
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const usersFeature = craftUse(UsersFeatureForDependencies());
 
       expect(
@@ -1267,7 +1270,7 @@ describe('CraftBinaryHttpClient', () => {
       },
     );
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const api = craftUse(UploadApi());
       const resultPromise = api.upload();
       const pending = fetchTesting.expectOne('/api/uploads/1');

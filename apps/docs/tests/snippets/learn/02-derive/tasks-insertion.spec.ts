@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { setupCraftServiceTestingByRegister, craftMethod } from '@craft-ts/core';
+import { craftMethod } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
 
@@ -22,13 +23,15 @@ export const { TaskList } = craftService(
         update((current) => [
           ...current,
           { id: nextTaskId(current), title, done: false },
-        ]));
+        ]),
+      );
       yield* craftMethod('toggle', (id: number) =>
         update((current) =>
           current.map((task) =>
             task.id === id ? { ...task, done: !task.done } : task,
           ),
-        ));
+        ),
+      );
       yield* craftMethod('remove', function* (id: number) {
         const current = yield* state();
         return yield* set(current.filter((task) => task.id !== id));

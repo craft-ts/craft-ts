@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { craftUse, setupCraftServiceTestingByRegister } from '@craft-ts/core';
+import { craftUse } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
 
@@ -16,7 +17,8 @@ const { UsersApi } = craftService(
       name: 'Ada',
     });
     yield* craftExpose('updateUser', (user: { id: string; name: string }) =>
-      Promise.resolve(user));
+      Promise.resolve(user),
+    );
   },
 );
 

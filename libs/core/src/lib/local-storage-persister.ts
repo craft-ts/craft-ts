@@ -1,7 +1,7 @@
 import {
   effect,
   inject,
-  Injector,
+  CraftInjector,
   linkedSignal,
   signal,
   untracked,
@@ -14,10 +14,7 @@ import {
   PersistedQueryById,
   QueriesPersister,
 } from './util/persister.type';
-import {
-  nestedEffect,
-  selfStoppingNestedEffect,
-} from './util/types/util';
+import { nestedEffect, selfStoppingNestedEffect } from './util/types/util';
 import { ResourceByIdRef } from './resource-by-id';
 import {
   ɵinjectPersistedStorageSnapshotRegistry,
@@ -37,30 +34,31 @@ import {
  */
 type NewKeys = { newKeys: string[]; allKeys: string[] } | undefined;
 
-function diffNewKeys(currentKeys: readonly string[], previous: NewKeys): NewKeys {
+function diffNewKeys(
+  currentKeys: readonly string[],
+  previous: NewKeys,
+): NewKeys {
   if (currentKeys.length === 0) {
     return undefined;
   }
   const previousKeys = previous?.allKeys ?? [];
   const newKeys = currentKeys.filter((key) => !previousKeys.includes(key));
-  return newKeys.length > 0
-    ? { newKeys, allKeys: [...currentKeys] }
-    : previous;
+  return newKeys.length > 0 ? { newKeys, allKeys: [...currentKeys] } : previous;
 }
 
 export function createStoragePersister(
   prefix: string,
   storage: StorageServiceApi,
 ): QueriesPersister {
-  let snapshotRegistry: ReturnType<
-    typeof ɵinjectPersistedStorageSnapshotRegistry
-  > | undefined;
+  let snapshotRegistry:
+    | ReturnType<typeof ɵinjectPersistedStorageSnapshotRegistry>
+    | undefined;
   try {
     snapshotRegistry = ɵinjectPersistedStorageSnapshotRegistry();
   } catch {
     // Standalone persister use outside a Craft app has no session registry.
   }
-  const _injector = inject(Injector);
+  const _injector = inject(CraftInjector);
   const queriesMap = signal(
     new Map<
       string,
@@ -68,7 +66,7 @@ export function createStoragePersister(
     >(),
     {
       equal: () => false,
-    }
+    },
   );
 
   const queriesByIdMap = signal(
@@ -78,7 +76,7 @@ export function createStoragePersister(
     >(),
     {
       equal: () => false,
-    }
+    },
   );
 
   const newQueryKeysForNestedEffect = linkedSignal<any, NewKeys>({
@@ -113,75 +111,82 @@ export function createStoragePersister(
               queryParams,
               queryValue,
               timestamp: Date.now(),
-            })
+            }),
           );
         });
       });
 
       if (data?.waitForParamsSrcToBeEqualToPreviousValue) {
-        selfStoppingNestedEffect(
-          _injector,
-          (stop) => {
-            const { queryResourceParamsSrc, storageKey, queryResource, staleTime, validate } = data;
-            const params = queryResourceParamsSrc();
-            if (params === undefined) {
-              return;
-            }
-            const storedValue = storage.getItem(storageKey);
-            if (!storedValue) {
-              stop();
-              return;
-            }
-            try {
-              const { queryValue, queryParams, timestamp } =
-                JSON.parse(storedValue);
-
-              if (validate && !validate(queryValue)) {
-                storage.removeItem(storageKey);
-                stop();
-                return;
-              }
-
-              // Check if cache is expired
-              if (
-                timestamp &&
-                data.cacheTime > 0 &&
-                isValueExpired(timestamp, data.cacheTime)
-              ) {
-                storage.removeItem(storageKey);
-                stop();
-                return;
-              }
-
-              const isEqualParams = isEqual(params, queryParams);
-              if (!isEqualParams) {
-                storage.removeItem(storageKey);
-                stop();
-                return;
-              }
-              if (isEqualParams) {
-                queryResource.set(queryValue);
-                snapshotRegistry?.recordRead({
-                  backend: prefix,
-                  storeName: data.persistedStoreName,
-                  key: data.key,
-                  kind: 'query',
-                  queryParams,
-                  value: queryValue,
-                  ...(typeof timestamp === 'number' ? { timestamp } : {}),
-                });
-                if (staleTime !== undefined && timestamp && isValueExpired(timestamp, staleTime)) {
-                  queryResource.reload();
-                }
-              }
-              stop();
-            } catch (e) {
-              console.error('Error parsing stored value from localStorage', e);
-              stop();
-              return;
-            }
+        selfStoppingNestedEffect(_injector, (stop) => {
+          const {
+            queryResourceParamsSrc,
+            storageKey,
+            queryResource,
+            staleTime,
+            validate,
+          } = data;
+          const params = queryResourceParamsSrc();
+          if (params === undefined) {
+            return;
           }
-        );
+          const storedValue = storage.getItem(storageKey);
+          if (!storedValue) {
+            stop();
+            return;
+          }
+          try {
+            const { queryValue, queryParams, timestamp } =
+              JSON.parse(storedValue);
+
+            if (validate && !validate(queryValue)) {
+              storage.removeItem(storageKey);
+              stop();
+              return;
+            }
+
+            // Check if cache is expired
+            if (
+              timestamp &&
+              data.cacheTime > 0 &&
+              isValueExpired(timestamp, data.cacheTime)
+            ) {
+              storage.removeItem(storageKey);
+              stop();
+              return;
+            }
+
+            const isEqualParams = isEqual(params, queryParams);
+            if (!isEqualParams) {
+              storage.removeItem(storageKey);
+              stop();
+              return;
+            }
+            if (isEqualParams) {
+              queryResource.set(queryValue);
+              snapshotRegistry?.recordRead({
+                backend: prefix,
+                storeName: data.persistedStoreName,
+                key: data.key,
+                kind: 'query',
+                queryParams,
+                value: queryValue,
+                ...(typeof timestamp === 'number' ? { timestamp } : {}),
+              });
+              if (
+                staleTime !== undefined &&
+                timestamp &&
+                isValueExpired(timestamp, staleTime)
+              ) {
+                queryResource.reload();
+              }
+            }
+            stop();
+          } catch (e) {
+            console.error('Error parsing stored value from localStorage', e);
+            stop();
+            return;
+          }
+        });
       }
     });
   });
@@ -225,9 +230,7 @@ export function createStoragePersister(
 
             let storedValue: QueryByIdStored | undefined;
             try {
-              storedValue = JSON.parse(
-                storage.getItem(storageKey) || 'null'
-              );
+              storedValue = JSON.parse(storage.getItem(storageKey) || 'null');
             } catch (e) {
               console.error('Error parsing stored value from localStorage', e);
               storage.removeItem(storageKey);
@@ -396,7 +399,8 @@ export function createStoragePersister(
       const storedValue = storage.getItem(storageKey);
       if (storedValue && !waitForParamsSrcToBeEqualToPreviousValue) {
         try {
-          const { queryValue, queryParams, timestamp } = JSON.parse(storedValue);
+          const { queryValue, queryParams, timestamp } =
+            JSON.parse(storedValue);
           if (validate && !validate(queryValue)) {
             storage.removeItem(storageKey);
           } else if (
@@ -416,7 +420,11 @@ export function createStoragePersister(
               value: queryValue,
               ...(typeof timestamp === 'number' ? { timestamp } : {}),
             });
-            if (staleTime !== undefined && timestamp && isValueExpired(timestamp, staleTime)) {
+            if (
+              staleTime !== undefined &&
+              timestamp &&
+              isValueExpired(timestamp, staleTime)
+            ) {
               queryResource.reload();
             }
           }
@@ -442,12 +450,23 @@ export function createStoragePersister(
     },
 
     addQueryByIdToPersist(data: PersistedQueryById): void {
-      const { key, storeName, queryByIdResource, queryResourceParamsSrc, cacheTime, staleTime, validate } =
-        data;
+      const {
+        key,
+        storeName,
+        queryByIdResource,
+        queryResourceParamsSrc,
+        cacheTime,
+        staleTime,
+        validate,
+      } = data;
 
-      const storageKey = getStorageKey(storeName ?? prefix, key, 'resourceById');
+      const storageKey = getStorageKey(
+        storeName ?? prefix,
+        key,
+        'resourceById',
+      );
       let storedValue: QueryByIdStored | undefined;
-        try {
+      try {
         storedValue = JSON.parse(storage.getItem(storageKey) || 'null');
       } catch (e) {
         console.error('Error parsing stored value from localStorage', e);
@@ -467,7 +486,10 @@ export function createStoragePersister(
         if (queryByIdValue && typeof queryByIdValue === 'object') {
           Object.entries(queryByIdValue).forEach(
             ([resourceKey, resourceValue]) => {
-              const isValueValid = !validate || resourceValue.value === undefined || validate(resourceValue.value);
+              const isValueValid =
+                !validate ||
+                resourceValue.value === undefined ||
+                validate(resourceValue.value);
               const resourceRef = queryByIdResource.addById(resourceKey, {
                 defaultParam: resourceValue.params,
                 defaultValue: isValueValid ? resourceValue.value : undefined,
@@ -486,12 +508,15 @@ export function createStoragePersister(
                     : {}),
                 });
               }
-              const isStale = staleTime !== undefined && resourceValue.timestamp && isValueExpired(resourceValue.timestamp, staleTime);
+              const isStale =
+                staleTime !== undefined &&
+                resourceValue.timestamp &&
+                isValueExpired(resourceValue.timestamp, staleTime);
               // The reload strategy can be improved to prioritize the current displayed resource
               if (resourceValue.reloadOnMount || (isValueValid && isStale)) {
                 resourceRef.reload();
               }
-            }
+            },
           );
         }
       }
@@ -630,7 +655,7 @@ function removeNotValidRecordsWithValidCacheTime(
       }
       return acc;
     },
-    {} as QueryByIdStored['queryByIdValue']
+    {} as QueryByIdStored['queryByIdValue'],
   );
 
   // update local storage
@@ -639,7 +664,7 @@ function removeNotValidRecordsWithValidCacheTime(
     JSON.stringify({
       ...storedValue,
       queryByIdValue: validQueryByIdValue,
-    })
+    }),
   );
 
   return {

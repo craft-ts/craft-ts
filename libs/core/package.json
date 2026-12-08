@@ -53,9 +53,17 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
-    "./dev-tools": {
-      "types": "./src/lib/dev-tools.d.ts",
-      "default": "./src/lib/dev-tools.js"
+    "./testing": {
+      "types": "./src/testing.d.ts",
+      "default": "./src/testing.js"
+    },
+    "./devtools": {
+      "types": "./src/devtools.d.ts",
+      "default": "./src/devtools.js"
+    },
+    "./internal": {
+      "types": "./src/internal.d.ts",
+      "default": "./src/internal.js"
     },
     "./server": {
       "types": "./src/server.d.ts",

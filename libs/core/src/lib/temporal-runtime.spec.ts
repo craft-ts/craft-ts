@@ -1,6 +1,4 @@
-import {
-  Injector,
-} from './host/craft-compat';
+import { CraftInjector } from './host/craft-compat';
 import { describe, expect, it, vi } from 'vitest';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import { FN_WRAP_OBSERVER, FN_WRAPPER } from './fn-wrapper';
@@ -24,7 +22,13 @@ describe('VirtualCraftTemporalRuntime', () => {
     try {
       const runtime = new SuspendableCraftTemporalRuntime();
       let ran = false;
-      runtime.schedule(() => { ran = true; }, 100, { owner: 'resume' });
+      runtime.schedule(
+        () => {
+          ran = true;
+        },
+        100,
+        { owner: 'resume' },
+      );
       await vi.advanceTimersByTimeAsync(30);
       expect(runtime.pause()).toBe(true);
       await vi.advanceTimersByTimeAsync(500);
@@ -41,7 +45,7 @@ describe('VirtualCraftTemporalRuntime', () => {
   });
 
   it('provides a cached real runtime when no runtime override is configured', () => {
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
 
     const runtime = injector.get(CRAFT_TEMPORAL_RUNTIME);
 
@@ -54,7 +58,9 @@ describe('VirtualCraftTemporalRuntime', () => {
     const replayClock = new VirtualCraftTemporalRuntime(100);
     const restore = activateCraftTemporalRuntime(replayClock);
     let ran = false;
-    capturedRuntime.schedule(() => { ran = true; }, 20);
+    capturedRuntime.schedule(() => {
+      ran = true;
+    }, 20);
     await replayClock.advanceBy(19);
     expect(ran).toBe(false);
     await replayClock.advanceBy(1);
@@ -63,7 +69,9 @@ describe('VirtualCraftTemporalRuntime', () => {
   });
 
   it('reads civil time from a date origin, apart from the virtual time it advances', async () => {
-    const clock = new VirtualCraftTemporalRuntime(250, { dateOrigin: 1_794_289_980_000 });
+    const clock = new VirtualCraftTemporalRuntime(250, {
+      dateOrigin: 1_794_289_980_000,
+    });
     expect([clock.now(), clock.dateNow()]).toEqual([250, 1_794_289_980_000]);
     await clock.advanceBy(1_000);
     expect([clock.now(), clock.dateNow()]).toEqual([1_250, 1_794_289_981_000]);
@@ -125,7 +133,7 @@ describe('VirtualCraftTemporalRuntime', () => {
 
   it('runs a sleep request through the async Craft driver', async () => {
     const clock = new VirtualCraftTemporalRuntime();
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftTemporalRuntime(clock),
         { provide: FN_WRAPPER, useValue: [] },
@@ -164,7 +172,7 @@ describe('VirtualCraftTemporalRuntime', () => {
   it('aborts a pending craftSleep when the program signal is aborted', async () => {
     const clock = new VirtualCraftTemporalRuntime();
     const abortController = new AbortController();
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftTemporalRuntime(clock),
         { provide: FN_WRAPPER, useValue: [] },

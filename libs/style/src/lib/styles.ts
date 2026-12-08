@@ -275,9 +275,6 @@ export const CRAFT_REPLAY_STATE_ATTRIBUTES = {
   active: 'data-craft-replay-active',
 } as const;
 
-/** @deprecated Use `CRAFT_REPLAY_STATE_ATTRIBUTES.hover`. */
-export const CRAFT_REPLAY_HOVER_ATTRIBUTE = CRAFT_REPLAY_STATE_ATTRIBUTES.hover;
-
 export const registeredClasses = (): readonly RegisteredClass[] => [
   ...classes.values(),
 ];

@@ -22,6 +22,18 @@ export default defineConfig({
       ],
       alias: {
         '@craft-ts/style': path.resolve(workspace, 'libs/style/src/index.ts'),
+        '@craft-ts/core/testing': path.resolve(
+          workspace,
+          'libs/core/src/testing.ts',
+        ),
+        '@craft-ts/core/devtools': path.resolve(
+          workspace,
+          'libs/core/src/devtools.ts',
+        ),
+        '@craft-ts/core/internal': path.resolve(
+          workspace,
+          'libs/core/src/internal.ts',
+        ),
         '@craft-ts/core/server': path.resolve(
           workspace,
           'libs/core/src/server.ts',

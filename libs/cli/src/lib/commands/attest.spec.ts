@@ -486,11 +486,11 @@ describe('craft-ts attest', () => {
     expect(out[0]).toContain('missing 0');
   });
 
-  it('excludes template obligations when template is false', async () => {
+  it('excludes template obligations from the status', async () => {
     const { root, io, out, err } = await workspace();
     await writeFile(
       join(root, 'review-attest.config.ts'),
-      `export default { template: false };
+      `export default {};
 `,
       'utf8',
     );
@@ -507,7 +507,7 @@ describe('craft-ts attest', () => {
     const { root, io, err } = await workspace();
     await writeFile(
       join(root, 'review-attest.config.ts'),
-      `export default { template: 'yes' };
+      `export default { visual: 'yes' };
 `,
       'utf8',
     );
@@ -517,7 +517,7 @@ describe('craft-ts attest', () => {
       dependencies(),
     );
     expect(code).toBe(1);
-    expect(err.join('\n')).toContain('template must be a boolean');
+    expect(err.join('\n')).toContain('visual must be an object');
   });
 
   it('lists eslint-disable directives, and re-asks only when the bypass changes', async () => {
@@ -608,11 +608,11 @@ describe('craft-ts attest', () => {
     expect(err.join('\n')).toContain('bypasses: false');
   });
 
-  it('does not derive template subjects even when a legacy config enables them', async () => {
+  it('does not derive template subjects', async () => {
     const { root, io, out, err } = await workspace();
     await writeFile(
       join(root, 'review-attest.config.ts'),
-      'export default { template: true };\n',
+      'export default {};\n',
       'utf8',
     );
     const loadSlices = async () => ({
@@ -640,7 +640,7 @@ describe('craft-ts attest', () => {
     const { root, io, out } = await workspace();
     await writeFile(
       join(root, 'review-attest.config.ts'),
-      'export default { template: true };\n',
+      'export default {};\n',
       'utf8',
     );
     await writeFile(
@@ -750,7 +750,7 @@ describe('craft-ts attest', () => {
 
     await writeFile(
       join(root, 'review-attest.config.ts'),
-      'export default { template: true };\n',
+      'export default {};\n',
       'utf8',
     );
     expect(
@@ -833,7 +833,7 @@ it('requires all configured application captures and observes changed image byte
   });
   await writeFile(
     join(w.root, 'review-attest.config.ts'),
-    `export default ${JSON.stringify({ visual: { app: config }, template: false })};`,
+    `export default ${JSON.stringify({ visual: { app: config } })};`,
   );
   const targets = visualAppCaptureTargets(config);
   const image = new PNG({ width: 30, height: 30 });

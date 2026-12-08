@@ -8,6 +8,9 @@ const workspaceRoot = resolve(root, '../../..');
 
 // As vite.config.ts resolves them, the more specific subpaths first.
 const aliases = {
+  '@craft-ts/core/testing': resolve(root, '../../core/src/testing.ts'),
+  '@craft-ts/core/devtools': resolve(root, '../../core/src/devtools.ts'),
+  '@craft-ts/core/internal': resolve(root, '../../core/src/internal.ts'),
   '@craft-ts/core/server': resolve(root, '../../core/src/server.ts'),
   '@craft-ts/core': resolve(root, '../../core/src/index.ts'),
   '@craft-ts/component': resolve(root, '../../component/src/index.ts'),

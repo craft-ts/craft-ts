@@ -120,6 +120,18 @@ export default defineConfig({
           import.meta.dirname,
           '../../libs/style/src/index.ts',
         ),
+        '@craft-ts/core/testing': path.resolve(
+          import.meta.dirname,
+          '../../libs/core/src/testing.ts',
+        ),
+        '@craft-ts/core/devtools': path.resolve(
+          import.meta.dirname,
+          '../../libs/core/src/devtools.ts',
+        ),
+        '@craft-ts/core/internal': path.resolve(
+          import.meta.dirname,
+          '../../libs/core/src/internal.ts',
+        ),
         '@craft-ts/core/server': path.resolve(
           import.meta.dirname,
           '../../libs/core/src/server.ts',

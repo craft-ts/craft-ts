@@ -8,12 +8,12 @@ CraftTS has a deliberate vocabulary. After you import `@craft-ts/core`, give
 the agent three layered entry points — `llms.txt`, the MCP server, and Agent
 Skills — so it can use the documented primitives and conventions.
 
-| Layer | What it is | When the agent uses it |
-| --- | --- | --- |
-| **LLM files** | [`/llms.txt`](https://craft-ts.github.io/craft/llms.txt), [`/llms-full.txt`](https://craft-ts.github.io/craft/llms-full.txt), and a `.md` sibling for every docs page | Discovery on the internet, no install |
-| **MCP server** | [`@craft-ts/mcp`](https://www.npmjs.com/package/@craft-ts/mcp) — `get_best_practices`, `search_documentation`, `find_examples`, skills | Live lookup in Cursor, Claude Code, VS Code, Copilot |
-| **Agent Skills** | `skills/` inside `@craft-ts/mcp`, plus an [Agent Plugin](https://agent-plugins.org/) manifest | Multi-step workflows (architecture tests, routes, spec → primitives, migration) |
-| **Live page MCP** | Local `@craft-ts/function-registry-mcp` tool `page` — fill, click, and inspect the development tab already open | Dev only, on the running app. Not shipped in `@craft-ts/mcp`. See [Live page MCP](/guide/ai/dev-page) |
+| Layer             | What it is                                                                                                                                                            | When the agent uses it                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **LLM files**     | [`/llms.txt`](https://craft-ts.github.io/craft/llms.txt), [`/llms-full.txt`](https://craft-ts.github.io/craft/llms-full.txt), and a `.md` sibling for every docs page | Discovery on the internet, no install                                                                 |
+| **MCP server**    | [`@craft-ts/mcp`](https://www.npmjs.com/package/@craft-ts/mcp) — `get_best_practices`, `search_documentation`, `find_examples`, skills                                | Live lookup in Cursor, Claude Code, VS Code, Copilot                                                  |
+| **Agent Skills**  | `skills/` inside `@craft-ts/mcp`, plus an [Agent Plugin](https://agent-plugins.org/) manifest                                                                         | Multi-step workflows (architecture tests, routes, spec → primitives, migration)                       |
+| **Live page MCP** | Local `@craft-ts/function-registry-mcp` tool `page` — fill, click, and inspect the development tab already open                                                       | Dev only, on the running app. Not shipped in `@craft-ts/mcp`. See [Live page MCP](/guide/ai/dev-page) |
 
 Do not scrape the HTML docs. Start from `llms.txt` or the MCP tools.
 
@@ -41,8 +41,8 @@ This application uses `@craft-ts/core`.
 
 `yield*` every Craft reader. Keep authored code within Craft's primitives and
 service model. Mount Craft components with `loadCraftComponent(...)` and keep a
-per-file `RouteCheckedDI` / `CanRun` proof. Use `componentDeps` only for legacy Angular
-component routes. The `architecture/` suite is the graph contract: scaffold
+per-file `RouteCheckedDI` / `CanRun` proof: the component carries its dependency
+contract into the route. The `architecture/` suite is the graph contract: scaffold
 at bootstrap, run it during a feature. Do not add an architecture rule for
 the feature.
 ```
@@ -77,14 +77,14 @@ claude mcp add craft-ts -- npx -y @craft-ts/mcp@beta
 
 ### Tools
 
-| Tool | Use it to |
-| --- | --- |
-| `get_best_practices` | Load the coding-agent guide and the `AGENTS.md` snippet |
-| `search_documentation` | Find a Guide / Learn / Reference page by API or task |
-| `get_documentation_page` | Read one page as markdown (`/guide/state/local-state`) |
-| `find_examples` | Find Learn + demo examples |
-| `list_skills` / `get_skill` | Load a workflow skill and its `references/*.md` |
-| `get_llms_txt` | Get the public `llms.txt` URLs and the bundled path index |
+| Tool                        | Use it to                                                 |
+| --------------------------- | --------------------------------------------------------- |
+| `get_best_practices`        | Load the coding-agent guide and the `AGENTS.md` snippet   |
+| `search_documentation`      | Find a Guide / Learn / Reference page by API or task      |
+| `get_documentation_page`    | Read one page as markdown (`/guide/state/local-state`)    |
+| `find_examples`             | Find Learn + demo examples                                |
+| `list_skills` / `get_skill` | Load a workflow skill and its `references/*.md`           |
+| `get_llms_txt`              | Get the public `llms.txt` URLs and the bundled path index |
 
 The server is **read-only**. It searches documentation bundled at publish time,
 so it works offline. It is not the runtime registry MCP used to mutate a live
@@ -97,14 +97,14 @@ Skills follow the [Agent Skills](https://agentskills.io/specification) layout
 (`SKILL.md` + optional `references/`). The package is also an Agent Plugin
 (`plugin.json` + `mcp.json` + `skills/`).
 
-| Skill | Trigger |
-| --- | --- |
-| `craft-ts` | Any authored Craft code; `TS2589` / `TS2321` / `TS7056` on components (`sealComponent`) |
-| `craft-ts-architecture-tests` | Scaffold or run `architecture/`, or freeze a graph smell |
-| `translate-spec-to-craft-ts` | Spec / CRUD / filters / forms → primitives |
-| `craft-ts-routes` | `craftRoutes`, `loadCraftComponent`, `TS2589` |
-| `craft-ts-service-migration` | legacy services → `craftService` |
-| `migrate-to-craft-ts` | `craft-migrate` then manual diagnostics |
+| Skill                         | Trigger                                                                                 |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `craft-ts`                    | Any authored Craft code; `TS2589` / `TS2321` / `TS7056` on components (`sealComponent`) |
+| `craft-ts-architecture-tests` | Scaffold or run `architecture/`, or freeze a graph smell                                |
+| `translate-spec-to-craft-ts`  | Spec / CRUD / filters / forms → primitives                                              |
+| `craft-ts-routes`             | `craftRoutes`, `loadCraftComponent`, `TS2589`                                           |
+| `craft-ts-service-migration`  | legacy services → `craftService`                                                        |
+| `migrate-to-craft-ts`         | `craft-migrate` then manual diagnostics                                                 |
 
 The [architecture suite](/guide/testing/architecture) is the app's graph
 contract (unique HTTP, unique identities, armed route DI proofs, folder

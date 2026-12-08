@@ -776,9 +776,7 @@ function routeHasComponent(
       .some(
         (property) =>
           Node.isPropertyAssignment(property) &&
-          ['component', 'componentDeps', 'loadComponent'].includes(
-            property.getName(),
-          ),
+          ['component', 'loadComponent'].includes(property.getName()),
       )
   ) {
     return true;
@@ -967,11 +965,11 @@ import { ProvidedDeps } from './support';
 export const { validRoutes } = craftRoutes('valid', [
   craftRoute('app-provider', {
     loadComponent: ({ withRetry }: import('@craft-ts/core').CraftRouteLazyLoadHelpers) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as import('./support').MissingDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<import('./support').MissingDeps>),
   }),
   craftRoute('exceptions', {
     loadComponent: ({ withRetry }: import('@craft-ts/core').CraftRouteLazyLoadHelpers) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
   }),
 ]);
 
@@ -1004,7 +1002,7 @@ import { MissingDeps, provideVerifyMissingService } from './support';
 export const { routeProviderRoutes } = craftRoutes('routeProvider', [
   craftRoute('provided', {
     loadComponent: ({ withRetry }: import('@craft-ts/core').CraftRouteLazyLoadHelpers) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as MissingDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<MissingDeps>),
     providers: [provideVerifyMissingService()],
   }),
 ]);
@@ -1026,7 +1024,7 @@ import { ProvidedDeps } from './support';
 export const { lazyChildRoutes } = craftRoutes('lazyChild', [
   craftRoute('page', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
   }),
 ]);
 
@@ -1042,7 +1040,7 @@ import { ProvidedDeps } from './support';
 export const { pendingRoutes } = craftRoutes('pending', [
   craftRoute('page', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
     pendingComponent: () => import('./pending-component'),
   }),
 ]);
@@ -1075,26 +1073,26 @@ import { ProvidedDeps, VerifyErrorComponent } from './support';
 export const { exceptionRoutes } = craftRoutes('exception', [
   craftRoute('page', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
     errorComponent: {
       component: VerifyErrorComponent,
-      componentDeps: {} as ProvidedDeps,
+      ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
     },
   }),
 ]);
 
 const globalError = withErrorComponent({
   component: VerifyErrorComponent,
-  componentDeps: {} as ProvidedDeps,
+  ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
 });
 const routeLoadError = withRouteLoadError({
   component: VerifyErrorComponent,
-  componentDeps: {} as ProvidedDeps,
+  ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
 });
 const renderedError = craftExceptionHandler(function* ({ renderComponent }) {
   return renderComponent({
     loadComponent: () => import('./support').then(({ VerifyErrorComponent }) => VerifyErrorComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
   });
 });
 void globalError;
@@ -1151,7 +1149,7 @@ import { MissingDeps } from './support';
 export const { missingProviderRoutes } = craftRoutes('missingProvider', [
   craftRoute('missing-provider', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as MissingDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<MissingDeps>),
   }),
 ]);
 
@@ -1167,7 +1165,7 @@ import { InputDeps } from './support';
 export const { missingInputRoutes } = craftRoutes('missingInput', [
   craftRoute('missing-input', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as InputDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<InputDeps>),
   }),
 ]);
 
@@ -1183,7 +1181,7 @@ import { ProvidedDeps } from './support';
 export const { pendingMissingRoutes } = craftRoutes('pendingMissing', [
   craftRoute('pending-missing', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
     pendingComponent: () => import('./pending-missing-component'),
   }),
 ]);
@@ -1225,7 +1223,7 @@ const verifyFailure = craftGen(function* () {
 export const { exceptionMissingRoutes } = craftRoutes('exceptionMissing', [
   craftRoute('missing-handler', {
     loadComponent: ({ withRetry }) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
     canActivate: function* () {
       return yield* verifyFailure();
     },
@@ -1249,7 +1247,7 @@ const verifyFailure = craftGen(function* () {
 export const { exceptionExtraRoutes } = craftRoutes('exceptionExtra', [
   craftRoute('extra-handler', {
     loadComponent: ({ withRetry }: import('@craft-ts/core').CraftRouteLazyLoadHelpers) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
-    componentDeps: {} as ProvidedDeps,
+    ...({} as import('@craft-ts/core').ComponentDepsCarrier<ProvidedDeps>),
     canActivate: function* () {
       return yield* verifyFailure();
     },

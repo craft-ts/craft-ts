@@ -1,8 +1,8 @@
 import {
   computed,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   signal,
   untracked,
   type Signal,
@@ -72,9 +72,9 @@ export const ɵinjectCorrelationIdService =
     }
   };
 export const ɵinjectCorrelationIdServiceIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): CorrelationIdServiceApi | null =>
-  runInInjectionContext(injector, () => ɵinjectCorrelationIdService());
+  runInCraftContext(injector, () => ɵinjectCorrelationIdService());
 
 /**
  * The id of the flow running now, read without tracking it. It changes on
@@ -225,7 +225,7 @@ export type CorrelationIdYield = Readonly<{
   [SERVICE_YIELD_REQUEST_MARKER]: true;
   providedIn: 'function';
   resolve: (
-    injector: Injector,
+    injector: CraftInjector,
     hostScope: ConcreteServiceScope,
   ) => CorrelationIdMetadata;
 }>;
@@ -238,7 +238,7 @@ export function* CorrelationId(): Generator<
   return (yield {
     [SERVICE_YIELD_REQUEST_MARKER]: true,
     providedIn: 'function' as const,
-    resolve: (injector: Injector) => {
+    resolve: (injector: CraftInjector) => {
       const service = ɵinjectCorrelationIdServiceIn(injector);
       // Untracked for the same reason as the correlation-id fn wrapper: this
       // metadata is read from inside whatever computation is logging, and it

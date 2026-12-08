@@ -1,5 +1,5 @@
 import { ɵcraftValueService, ɵprovideServiceReading } from './craft-service';
-import type { Injector } from './host/craft-compat';
+import type { CraftInjector } from './host/craft-compat';
 
 /** A deterministic address for one node in a Craft render tree. */
 export type CraftRenderIdentity = Readonly<{
@@ -42,7 +42,7 @@ export const ɵinjectCraftRenderIdentity =
  * that resolves it.
  */
 export const ɵprovideCraftRenderIdentityReading = (
-  read: (injector: Injector) => CraftRenderIdentity,
+  read: (injector: CraftInjector) => CraftRenderIdentity,
 ): unknown =>
   ɵprovideServiceReading(
     craftRenderIdentityService.CRAFT_RENDER_IDENTITY_META_DATA,

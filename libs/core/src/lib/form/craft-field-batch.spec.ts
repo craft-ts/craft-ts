@@ -18,11 +18,10 @@ function witness(read: () => string) {
 
 describe('a field publishing a change', () => {
   it('shows the new value with the dirty state it belongs to, and the parent with it', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       const { seen, stop } = witness(
-        () =>
-          `${form.email.value()}|${form.email.dirty()}|${form.dirty()}`,
+        () => `${form.email.value()}|${form.email.dirty()}|${form.dirty()}`,
       );
 
       form.email.set('a@b.c');
@@ -33,7 +32,7 @@ describe('a field publishing a change', () => {
   });
 
   it('marks a child touched and its parent in one step', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       const { seen, stop } = witness(
         () => `${form.email.touched()}|${form.touched()}`,
@@ -47,7 +46,7 @@ describe('a field publishing a change', () => {
   });
 
   it('clears touched on a child and its parent in one step', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       form.email.ɵmarkTouched();
       const { seen, stop } = witness(
@@ -62,7 +61,7 @@ describe('a field publishing a change', () => {
   });
 
   it('marks a child dirty and its parent in one step', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       const { seen, stop } = witness(
         () => `${form.email.dirty()}|${form.dirty()}`,
@@ -76,32 +75,33 @@ describe('a field publishing a change', () => {
   });
 
   it('puts a reset form back as one step: value, dirty and touched, children included', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '', name: '' });
       form.email.set('a@b.c');
       form.name.set('n');
       form.email.ɵmarkTouched();
-      const { seen, stop } = witness(
-        () =>
-          [
-            JSON.stringify(form.value()),
-            form.dirty(),
-            form.touched(),
-            form.email.dirty(),
-            form.email.touched(),
-            form.name.dirty(),
-          ].join('|'),
+      const { seen, stop } = witness(() =>
+        [
+          JSON.stringify(form.value()),
+          form.dirty(),
+          form.touched(),
+          form.email.dirty(),
+          form.email.touched(),
+          form.name.dirty(),
+        ].join('|'),
       );
 
       form.reset({ email: '', name: '' });
 
-      expect(seen).toEqual(['{"email":"","name":""}|false|false|false|false|false']);
+      expect(seen).toEqual([
+        '{"email":"","name":""}|false|false|false|false|false',
+      ]);
       stop();
     });
   });
 
   it('resets a child and tells its parent in the same step', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const form = craftField({ email: '' });
       form.email.set('a@b.c');
       form.email.ɵmarkTouched();

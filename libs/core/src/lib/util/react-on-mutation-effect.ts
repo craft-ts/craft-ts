@@ -1,6 +1,6 @@
 import {
   ResourceRef,
-  Injector,
+  CraftInjector,
   effect,
   untracked,
   Signal,
@@ -114,7 +114,7 @@ export function reactOnMutationEffect<
     >;
   }>,
 ) {
-  const _injector = inject(Injector);
+  const _injector = inject(CraftInjector);
   if (mutationTargeted.type === 'resourceLike') {
     const mutationResource = mutationTargeted;
     return effect(() => {

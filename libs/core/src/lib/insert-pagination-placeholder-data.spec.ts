@@ -1,23 +1,17 @@
-import {
-  computed,
-  signal,
-} from './host/craft-compat';
+import { computed, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { query } from './query';
 import { insertPaginationPlaceholderData } from './insert-pagination-placeholder-data';
 import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
-import {
-  CraftNotSettled,
-  type CraftSettledSourcesOf,
-} from './craft-settled';
+import { CraftNotSettled, type CraftSettledSourcesOf } from './craft-settled';
 import type { CraftResourceStatus } from './util/craft-resource-status';
 import type { YieldableReactiveValue } from './reactive-read';
 
 describe('insertPaginationPlaceholderData', () => {
   it('should return the data of the currentPage', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const finalResult = craftUse(
         query(
           'finalResult',
@@ -61,7 +55,7 @@ describe('insertPaginationPlaceholderData', () => {
 
   it('should return a placeholder data during loading', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const pagination = signal(1);
       const userQuery = craftUse(
         query(
@@ -115,7 +109,7 @@ describe('insertPaginationPlaceholderData', () => {
 
   it('should expose custom outputs via build and only mutate the current page', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       type Item = { id: string; name: string; completed: boolean };
       const pagination = signal(1);
       const userQuery = craftUse(
@@ -169,9 +163,7 @@ describe('insertPaginationPlaceholderData', () => {
 
       // load page 2
       pagination.set(2);
-      expect(() => craftUse(userQuery.settledCount())).toThrow(
-        CraftNotSettled,
-      );
+      expect(() => craftUse(userQuery.settledCount())).toThrow(CraftNotSettled);
       // While page 2 loads, the rows on screen are still page 1's — so
       // everything derived from `state` has to agree with them. Reporting the
       // incoming page's emptiness here is what put "0 on page" above four

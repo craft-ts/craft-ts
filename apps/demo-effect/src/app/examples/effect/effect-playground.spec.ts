@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { Cause, Effect } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,7 +93,9 @@ describe('demo: Effect playground', () => {
     (await control('Toggle Learn @craft-ts/effect')).click();
     CraftTestBed.tick();
     await vi.waitFor(() => {
-      expect(titleOf('Learn @craft-ts/effect')?.getAttribute('data-exampleTodo')).toBe('done');
+      expect(
+        titleOf('Learn @craft-ts/effect')?.getAttribute('data-exampleTodo'),
+      ).toBe('done');
     });
 
     (await control('Delete Learn @craft-ts/effect')).click();

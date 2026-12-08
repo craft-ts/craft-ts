@@ -1,4 +1,4 @@
-import { RouteHttpDepsByPath } from '@craft-ts/core';
+import { RouteHttpDepsByPath } from '@craft-ts/core/testing';
 
 type DemoAppMetaData =
   typeof import('../src/app/app.routes').demoRoutes.META_DATA;

@@ -1,14 +1,16 @@
-import { ɵcreateCraftCleanup } from '@craft-ts/core';
 import {
-  getCurrentStartCorrelationId,
-  isCraftControlFlow,
+  ɵcreateCraftCleanup,
   ɵinjectCorrelationIdServiceIn,
   ɵinjectCraftRuntimeMode,
   ɵinjectTakeAppSnapshotIn,
-  ɵInjector as Injector,
-  ɵrunInInjectionContext as runInInjectionContext,
+} from '@craft-ts/core/internal';
+import {
+  getCurrentStartCorrelationId,
+  isCraftControlFlow,
+  CraftInjector,
+  runInCraftContext,
   craftUntracked as untracked,
-  type ɵProvider as Provider,
+  type Provider,
   type Unsubscribable,
 } from '@craft-ts/core';
 import type { StreamContext, StreamSink } from './craft-stream';
@@ -104,7 +106,9 @@ export function ɵmarkDefectReported(error: unknown): void {
 
 let streamSequence = 0;
 
-function injectObservers(injector: Injector): readonly StreamTraceObserver[] {
+function injectObservers(
+  injector: CraftInjector,
+): readonly StreamTraceObserver[] {
   try {
     return (
       (injector.get(STREAM_TRACE as never, null as never) as unknown as
@@ -116,7 +120,7 @@ function injectObservers(injector: Injector): readonly StreamTraceObserver[] {
   }
 }
 
-function takeSnapshot(injector: Injector, error: unknown): void {
+function takeSnapshot(injector: CraftInjector, error: unknown): void {
   if (isCraftControlFlow(error)) return;
   if (
     typeof error === 'object' &&
@@ -132,9 +136,9 @@ function takeSnapshot(injector: Injector, error: unknown): void {
   }
 }
 
-function currentCorrelationId(injector: Injector): string | null {
+function currentCorrelationId(injector: CraftInjector): string | null {
   try {
-    return runInInjectionContext(
+    return runInCraftContext(
       injector,
       () =>
         getCurrentStartCorrelationId() ??
@@ -166,7 +170,7 @@ export function traceStreamRoot<A>(
   let development = true;
   try {
     development =
-      runInInjectionContext(injector, () => ɵinjectCraftRuntimeMode()) !==
+      runInCraftContext(injector, () => ɵinjectCraftRuntimeMode()) !==
       'production';
   } catch {
     development = true;
@@ -188,7 +192,7 @@ export function traceStreamRoot<A>(
     if (!traceContext) return;
     for (const observer of observers) {
       try {
-        runInInjectionContext(injector, () => observer(event, traceContext));
+        runInCraftContext(injector, () => observer(event, traceContext));
       } catch {
         // Observers are passive.
       }

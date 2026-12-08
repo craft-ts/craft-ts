@@ -14,14 +14,16 @@ import {
   craftAppConfig,
   CraftRenderIdentity,
   AppSnapshotRegistry,
-  ɵinject,
-  ɵInjector,
-  ɵElementRef,
+  CraftInjector,
   DestroyRef,
   HOST_TAG_LIST,
+} from '@craft-ts/core';
+import {
+  ɵinject,
+  ɵHostElementRef,
   ɵcaptureCraftReplayTarget,
   ɵresolveCraftReplayTarget,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 
 const params = new URLSearchParams(location.search);
 const pure = params.get('pure') === 'true';
@@ -54,7 +56,7 @@ const Row = craftComponent(
     const row = craftUse(inputs.row());
     const index = craftUse(inputs.position());
     const extra = readLate() ? craftUse(inputs.unused()) : '';
-    const owner = ɵinject(ɵInjector);
+    const owner = ɵinject(CraftInjector);
     expect(String(ɵinject(RootToken)) === 'root', 'Root provider resolution');
     expect(
       String(ɵinject(LocalToken)) === (providers ? 'child' : 'parent'),
@@ -66,8 +68,8 @@ const Row = craftComponent(
     );
     expect(owner.getOptional(class Missing {}) === null, 'Optional miss');
     expect(
-      ɵinject(ɵElementRef).nativeElement.id === 'contract-rows',
-      'ElementRef scope',
+      ɵinject(ɵHostElementRef).nativeElement.id === 'contract-rows',
+      'HostElementRef scope',
     );
     const identity = craftUse(CraftRenderIdentity());
     expect(

@@ -63,7 +63,7 @@ publishes the **output** type — the rest of your code sees the transformed sha
 not the raw one.
 
 ::: warning `response<User>()` is a claim, not a check
-With `CraftHttpClient`, the type parameter only *asserts* what the endpoint
+With `CraftHttpClient`, the type parameter only _asserts_ what the endpoint
 returns. Nothing verifies it at runtime:
 
 ```typescript
@@ -147,7 +147,7 @@ production. It can be replaced globally or locally:
 ```typescript
 provideCraftSchemaValidationPolicy(({ exception }) => {
   monitoring.captureException(exception);
-  return { action: isDevMode() ? 'reject' : 'accept' };
+  return { action: isCraftDevMode() ? 'reject' : 'accept' };
 });
 ```
 

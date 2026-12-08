@@ -1,5 +1,5 @@
 import {
-  ɵInjector as Injector,
+  CraftInjector,
   type CraftProvider,
   type NamedBrandedServiceProvider,
 } from '@craft-ts/core';
@@ -69,11 +69,11 @@ export function provideLayer<ROut, RIn>(
 ): CraftProvider &
   NamedBrandedServiceProvider<'CraftEffectLayer', 'toProvide', ROut> & {
     readonly provide: object;
-    readonly deps: [typeof Injector];
+    readonly deps: [typeof CraftInjector];
   } {
   const provider: CraftProvider & {
     readonly provide: object;
-    readonly deps: [typeof Injector];
+    readonly deps: [typeof CraftInjector];
   } = {
     token: CRAFT_EFFECT_LEVEL,
     // Keep the provider consumable by Angular-style route injectors as well
@@ -81,8 +81,8 @@ export function provideLayer<ROut, RIn>(
     provide: CRAFT_EFFECT_LEVEL,
     // Angular-style provider normalization passes declared dependencies to
     // `useFactory`; the native Craft injector still passes itself directly.
-    deps: [Injector],
-    useFactory: (injector: Injector): CraftEffectLevel => {
+    deps: [CraftInjector],
+    useFactory: (injector: CraftInjector): CraftEffectLevel => {
       const parent = getParentLevel(injector);
       const scope = Effect.runSync(Scope.make());
 
@@ -92,11 +92,9 @@ export function provideLayer<ROut, RIn>(
 
       // Feed the child the parent's ALREADY-BUILT context, not the parent's
       // layer. Passing the layer is what would rebuild it.
-      const composed = (
-        parent
-          ? Layer.provide(layer, Layer.succeedContext(parent.context))
-          : layer
-      ) as unknown as AnyLayer;
+      const composed = (parent
+        ? Layer.provide(layer, Layer.succeedContext(parent.context))
+        : layer) as unknown as AnyLayer;
 
       const own = buildLevel(composed, memoMap, scope);
       const context = parent ? Context.merge(parent.context, own) : own;
@@ -118,15 +116,18 @@ export function provideLayer<ROut, RIn>(
   return provider as unknown as CraftProvider &
     NamedBrandedServiceProvider<'CraftEffectLayer', 'toProvide', ROut> & {
       readonly provide: object;
-      readonly deps: [typeof Injector];
+      readonly deps: [typeof CraftInjector];
     };
 }
 
-type InjectorWithTeardown = Injector & {
+type InjectorWithTeardown = CraftInjector & {
   readonly ɵonDestroy?: (callback: () => void) => void;
 };
 
-function onInjectorDestroy(injector: Injector, callback: () => void): void {
+function onInjectorDestroy(
+  injector: CraftInjector,
+  callback: () => void,
+): void {
   const teardown = (injector as InjectorWithTeardown).ɵonDestroy;
   if (typeof teardown === 'function') {
     teardown.call(injector, callback);
@@ -139,8 +140,8 @@ function onInjectorDestroy(injector: Injector, callback: () => void): void {
   );
 }
 
-function getParentLevel(injector: Injector): CraftEffectLevel | null {
-  const parent = (injector as { ɵparent?: Injector | null }).ɵparent;
+function getParentLevel(injector: CraftInjector): CraftEffectLevel | null {
+  const parent = (injector as { ɵparent?: CraftInjector | null }).ɵparent;
   if (!parent) return null;
   return (parent.get(CRAFT_EFFECT_LEVEL as never, null) ??
     null) as CraftEffectLevel | null;
@@ -151,7 +152,7 @@ function getParentLevel(injector: Injector): CraftEffectLevel | null {
  * anywhere up the chain.
  */
 export function resolveEffectLevel(
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftEffectLevel | null {
   return (injector.get(CRAFT_EFFECT_LEVEL as never, null) ??
     null) as CraftEffectLevel | null;

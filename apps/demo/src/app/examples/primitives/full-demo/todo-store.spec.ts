@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { FullDemoView, provideFullDemoView } from './full-demo';
+import { craftUse, type ValidatedFormValue } from '@craft-ts/core';
 import {
   setupCraftServiceTestingByRegister,
   CraftTestBed,
-  craftUse,
-  type ValidatedFormValue,
-} from '@craft-ts/core';
+} from '@craft-ts/core/testing';
 
 const validatedTitle = (
   title: string,

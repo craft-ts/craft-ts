@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -24,7 +25,7 @@ describe('guide/components/customization.md #card', () => {
   it('merges the caller class with the host default', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    mountCraftComponent(FeaturedCard, host, CraftTestBed.inject(Injector));
+    mountCraftComponent(FeaturedCard, host, CraftTestBed.inject(CraftInjector));
     CraftTestBed.tick();
 
     const card = host.querySelector('[data-testid="featured-card"]');

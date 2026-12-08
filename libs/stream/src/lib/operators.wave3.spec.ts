@@ -1,7 +1,6 @@
 import { Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  CraftTestBed as TestBed,
   VirtualCraftTemporalRuntime,
   activateCraftTemporalRuntime,
   craftException,
@@ -10,6 +9,7 @@ import {
   subject,
   type Subject,
 } from '@craft-ts/core';
+import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
 import {
   StreamBufferOverflowError,
   buffer,
@@ -154,7 +154,7 @@ describe('switchMap', () => {
         yield* craftExpose('by', 1000);
       },
     );
-    TestBed.runInInjectionContext(() => {
+    TestBed.runInCraftContext(() => {
       const result = record(
         of(1, 2).pipe(
           switchMap(function* (n) {

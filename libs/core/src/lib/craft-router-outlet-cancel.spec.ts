@@ -11,16 +11,16 @@ import type {
   CraftCompiledRoute,
   CraftMatch,
 } from './host/craft-router-runtime';
-import { provideCraftRouter, type CraftRouterNavigationApi } from './craft-router';
+import {
+  provideCraftRouter,
+  type CraftRouterNavigationApi,
+} from './craft-router';
 import { provideCraftRouterRuntimeValue } from './craft-router-tokens';
 import {
   SERVICE_RUNTIME_OVERRIDES,
   type ServiceRuntimeOverride,
 } from './craft-service';
-import {
-  createEnvironmentInjector,
-  Injector,
-} from './host/craft-compat';
+import { createCraftChildInjector, CraftInjector } from './host/craft-compat';
 import { craftSignal } from './host/craft-signal';
 
 class TargetCmp {}
@@ -106,19 +106,22 @@ describe('CraftRouterOutlet cancel', () => {
     const overrides = new Map<string, ServiceRuntimeOverride>([
       ['CraftRouteChainRunner', { kind: 'useValue', value: runner }],
     ]);
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [
         ...provideCraftRouter([], withPendingComponent(TargetCmp)),
         provideCraftRouterRuntimeValue(router),
         { provide: SERVICE_RUNTIME_OVERRIDES, useValue: overrides },
       ],
-      Injector.NULL,
+      CraftInjector.NULL,
     );
     const outlet: CraftRouterOutletController = injector.run(() =>
       createCraftRouterOutletController(),
     );
 
-    outlet.activateMatch(makeMatch(makeMeta({ stayMs: 300, blankMs: 300 })), injector);
+    outlet.activateMatch(
+      makeMatch(makeMeta({ stayMs: 300, blankMs: 300 })),
+      injector,
+    );
     outlet.deactivate();
     await flush();
 

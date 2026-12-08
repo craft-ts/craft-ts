@@ -1,7 +1,5 @@
-import {
-  ɵinjectCraftTemporalRuntime,
-  type CraftTemporalRuntime,
-} from '@craft-ts/core';
+import { type CraftTemporalRuntime } from '@craft-ts/core';
+import { ɵinjectCraftTemporalRuntime } from '@craft-ts/core/internal';
 import { Clock, Duration, Effect, Layer } from 'effect';
 
 // ---------------------------------------------------------------------------

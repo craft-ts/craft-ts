@@ -1,7 +1,4 @@
-import {
-  computed,
-  inject,
-} from '../host/craft-compat';
+import { computed, inject } from '../host/craft-compat';
 import { HOST_TAG_LIST } from '../host-tag';
 import { insertNoopTypingAnchor } from '../insert-noop-typing-anchor';
 import { craftService, onAppStart } from '../craft-service';
@@ -22,8 +19,7 @@ import {
 import { craftExpose } from '../craft-primitive-gen';
 import { craftMethod } from '../craft-method';
 
-
-const runInInjectionContext = <T>(fn: () => T): T => {
+const runInCraftContext = <T>(fn: () => T): T => {
   const { injector } = setupCraftServiceTest();
   lastInjector = injector;
   return injector.run(fn);
@@ -52,7 +48,7 @@ type AddressBookFormValue = {
 
 describe('insertSelectFormTree', () => {
   it('composes two insertions directly and passes the first output to the second', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       type LoginData = { email: string };
 
       const loginForm = craftUse(
@@ -81,7 +77,7 @@ describe('insertSelectFormTree', () => {
   });
 
   it('selects a nested object form tree and exposes nested insertions', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -146,7 +142,7 @@ describe('insertSelectFormTree', () => {
   });
 
   it('tags object form tree select insertions with the select name', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -171,7 +167,7 @@ describe('insertSelectFormTree', () => {
   });
 
   it('selects a nested array form tree and adds insertions to its items', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const addressBookForm = craftUse(
         state(
           'addressBookForm',
@@ -237,7 +233,7 @@ describe('insertSelectFormTree', () => {
   });
 
   it('tags array form tree select insertions with the select name and selected identifier', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const addressBookForm = craftUse(
         state(
           'addressBookForm',
@@ -281,7 +277,7 @@ describe('insertSelectFormTree', () => {
   });
 
   it('exposes scalar (non-object) child fields as selectable form trees', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -315,7 +311,7 @@ describe('insertSelectFormTree', () => {
 
 describe('selectFormTree', () => {
   it('applies validators to a sibling property of a flat form via inline factory', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       type LoginData = { email: string; password: string };
 
       // `insertNoopTypingAnchor` anchors the sub-state type so that the
@@ -390,7 +386,7 @@ describe('selectFormTree', () => {
   });
 
   it('selects a nested object form tree and exposes nested insertions', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -450,7 +446,7 @@ describe('selectFormTree', () => {
   });
 
   it('selects a nested array form tree and adds insertions to its items', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const addressBookForm = craftUse(
         state(
           'addressBookForm',
@@ -510,7 +506,7 @@ describe('selectFormTree', () => {
   });
 
   it('tags object form tree select insertions with the property name', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -537,7 +533,7 @@ describe('selectFormTree', () => {
   });
 
   it('exposes scalar (non-object) child fields as selectable form trees', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -587,7 +583,7 @@ describe('insertSelectFormTree with generator insertions', () => {
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const profileForm = craftUse(
         state(
           'profileForm',
@@ -625,7 +621,7 @@ describe('insertSelectFormTree with generator insertions', () => {
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const addressBookForm = craftUse(
         state(
           'addressBookForm',
@@ -663,7 +659,7 @@ describe('insertSelectFormTree with generator insertions', () => {
   });
 
   it('should throw on onAppStart inside generator insertion on object form tree', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       craftUse(
         state(
           'profileForm',
@@ -682,7 +678,7 @@ describe('insertSelectFormTree with generator insertions', () => {
   });
 
   it('should throw on onAppStart inside generator insertion on array form tree items', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       craftUse(
         state(
           'addressBook',

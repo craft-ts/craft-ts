@@ -1,10 +1,4 @@
-import {
-  computed,
-  EnvironmentInjector,
-  inject,
-  Injector,
-  signal,
-} from '../host/craft-compat';
+import { computed, CraftInjector, inject, signal } from '../host/craft-compat';
 import { CraftTestBed } from '../host/craft-test-bed';
 import { craftException } from '../craft-exception';
 import { craftLinkedSignal } from '../host/craft-linked-signal';
@@ -29,7 +23,7 @@ type LoginData = {
 
 describe('insertForm', () => {
   it('creates a CraftFieldTree from a state and exposes insertions', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForm = craftUse(
         state(
           'loginForm',
@@ -50,7 +44,7 @@ describe('insertForm', () => {
   });
 
   it('chained insertions can read previous outputs via context.insertions', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForm = craftUse(
         state(
           'loginForm',
@@ -74,7 +68,7 @@ describe('insertForm', () => {
   });
 
   it('creates a parallel form tree from an array state', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const usersForm = craftUse(
         state(
           'usersForm',
@@ -147,17 +141,20 @@ describe('insertForm', () => {
         state(
           'usersForm',
           items,
-          insertForm({ identifier: ({ item }) => item.id }, function* ({ field }) {
-            const linked = craftLinkedSignal({
-              source: () => {
-                items();
-                return fieldWatches(field.value());
-              },
-              computation: (current) => current,
-              injector: inject(Injector),
-            });
-            linked();
-          }),
+          insertForm(
+            { identifier: ({ item }) => item.id },
+            function* ({ field }) {
+              const linked = craftLinkedSignal({
+                source: () => {
+                  items();
+                  return fieldWatches(field.value());
+                },
+                computation: (current) => current,
+                injector: inject(CraftInjector),
+              });
+              linked();
+            },
+          ),
         ),
       ),
     );
@@ -188,24 +185,27 @@ describe('insertForm', () => {
         state(
           'usersForm',
           items,
-          insertForm({ identifier: ({ item }) => item.id }, function* ({ field }) {
-            const linked = craftLinkedSignal({
-              source: () => {
-                items();
-                return fieldWatches(field.value());
-              },
-              computation: (current) => current,
-              injector: inject(Injector),
-            });
-            linked();
-          }),
+          insertForm(
+            { identifier: ({ item }) => item.id },
+            function* ({ field }) {
+              const linked = craftLinkedSignal({
+                source: () => {
+                  items();
+                  return fieldWatches(field.value());
+                },
+                computation: (current) => current,
+                injector: inject(CraftInjector),
+              });
+              linked();
+            },
+          ),
         ),
       ),
     );
 
     expect(craftUse(usersForm.forms()).length).toBe(3);
 
-    injector.run(() => inject(EnvironmentInjector).destroy());
+    injector.run(() => inject(CraftInjector).destroy());
 
     fieldWatches.mockClear();
     items.set([
@@ -217,7 +217,7 @@ describe('insertForm', () => {
   });
 
   it('applies set/update/patch through the form tree', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const userForm = craftUse(
         state('userForm', { name: 'a', count: 0 }, insertForm()),
       );
@@ -234,7 +234,7 @@ describe('insertForm', () => {
   });
 
   it('exposes hasAttemptedSubmit and submitting signals', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const userForm = craftUse(
         state(
           'userForm',
@@ -255,7 +255,7 @@ describe('insertForm', () => {
   });
 
   it('field is a CraftField at the root', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const userForm = craftUse(state('userForm', { name: 'a' }, insertForm()));
 
       expectTypeOf(userForm.form.value).toMatchTypeOf<
@@ -268,7 +268,7 @@ describe('insertForm', () => {
   });
 
   it('exposes validatedFormValue branded with the symbol when the form is valid', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForm = craftUse(
         state(
           'loginForm',
@@ -302,7 +302,7 @@ describe('insertForm', () => {
   });
 
   it('exposes setSubmitting from the insertion factory context', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const observedSubmitting: boolean[] = [];
       craftUse(
         state(
@@ -326,7 +326,7 @@ describe('insertForm', () => {
   });
 
   it('keeps hasAttemptedSubmit sticky across setSubmitting toggles and clears it on reset', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForm = craftUse(
         state(
           'loginForm',
@@ -360,7 +360,7 @@ describe('insertForm', () => {
   });
 
   it('setAttemptedSubmit marks attempted without toggling submitting', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForm = craftUse(
         state(
           'loginForm',
@@ -383,7 +383,7 @@ describe('insertForm', () => {
   });
 
   it('exposes setSubmitting for each parallel form independently', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const loginForms = craftUse(
         state(
           'loginForms',
@@ -416,7 +416,7 @@ describe('insertForm', () => {
   });
 
   it('exposes the form tree externally for direct sub-field access (simple and parallel)', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myState = craftUse(
         state('myState', { id: 1, name: '1', password: '' }, insertForm()),
       );
@@ -438,7 +438,7 @@ describe('insertForm', () => {
   });
 
   it('aggregates insertion-level has*Exceptions/*Exceptions into form.exceptions/hasExceptions', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const submitException = craftException(
         { _tag: 'NAME_ALREADY_EXISTS' },
         { message: 'Name already exists' as const },

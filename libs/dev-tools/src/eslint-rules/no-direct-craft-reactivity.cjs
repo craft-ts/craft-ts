@@ -1,4 +1,9 @@
 const FORBIDDEN_IMPORTS = new Set(['craftSignal', 'ɵcomputed']);
+// `craftSignal` is on the root entry, `ɵcomputed` on `@craft-ts/core/internal`.
+const CRAFT_CORE_MODULES = new Set([
+  '@craft-ts/core',
+  '@craft-ts/core/internal',
+]);
 
 function importedName(specifier) {
   const imported = specifier.imported;
@@ -22,7 +27,7 @@ module.exports = {
   create(context) {
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== '@craft-ts/core') return;
+        if (!CRAFT_CORE_MODULES.has(node.source.value)) return;
 
         for (const specifier of node.specifiers) {
           if (

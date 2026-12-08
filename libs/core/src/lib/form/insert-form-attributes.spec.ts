@@ -1,7 +1,4 @@
-import {
-  computed,
-  signal,
-} from '../host/craft-compat';
+import { computed, signal } from '../host/craft-compat';
 import { craftException } from '../craft-exception';
 import { provideFnWrapper } from '../fn-wrapper';
 import { insertNoopTypingAnchor } from '../insert-noop-typing-anchor';
@@ -30,16 +27,20 @@ const { FormAttributesSpecHost } = craftService(
   },
 );
 
-const runInInjectionContext = <T>(
+const runInCraftContext = <T>(
   fn: () => T,
   extraProviders: CraftServiceProvider[] = [],
 ): T => {
   const { injector } =
     extraProviders.length === 0
       ? setupCraftServiceTest()
-      : setupCraftServiceTest(FormAttributesSpecHost, {}, {
-          providers: extraProviders,
-        });
+      : setupCraftServiceTest(
+          FormAttributesSpecHost,
+          {},
+          {
+            providers: extraProviders,
+          },
+        );
   lastInjector = injector;
   return injector.run(fn);
 };
@@ -48,7 +49,7 @@ const flushHost = () => flushCraftTest(lastInjector);
 
 describe('insertFormAttributes', () => {
   it('binds disable, hidden and readonly signals to the field', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const disabled = signal(false);
       const hidden = signal(false);
       const readonly = signal(false);
@@ -83,7 +84,7 @@ describe('insertFormAttributes', () => {
   });
 
   it('composes with insertSelectFormTree on a nested form tree', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const hidden = signal(false);
 
       const profileForm = craftUse(
@@ -97,14 +98,13 @@ describe('insertFormAttributes', () => {
           insertForm(
             insertSelectFormTree('profile', function* (context) {
               yield* craftPipe(
-                  context,
-                  insertNoopTypingAnchor,
-                  insertFormAttributes(() => ({
-                    hidden: hidden.asReadonly(),
-                  })),
-                );
-            },
-            ),
+                context,
+                insertNoopTypingAnchor,
+                insertFormAttributes(() => ({
+                  hidden: hidden.asReadonly(),
+                })),
+              );
+            }),
           ),
         ),
       );
@@ -120,7 +120,7 @@ describe('insertFormAttributes', () => {
   });
 
   it('aggregates sync validator exceptions into list and byValidator', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const fieldState = signal<string>('');
       const fieldForm = craftUse(
         state(
@@ -170,43 +170,40 @@ describe('insertFormAttributes', () => {
   });
 
   it('runs validators when a global fn wrapper is provided', async () => {
-    await runInInjectionContext(
-      async () => {
-        const fieldState = signal<string>('');
-        const fieldForm = craftUse(
-          state(
-            'fieldForm',
-            fieldState,
-            insertForm(
-              insertFormAttributes(() => ({
-                validators: [cRequired()],
-              })),
-            ),
+    await runInCraftContext(async () => {
+      const fieldState = signal<string>('');
+      const fieldForm = craftUse(
+        state(
+          'fieldForm',
+          fieldState,
+          insertForm(
+            insertFormAttributes(() => ({
+              validators: [cRequired()],
+            })),
           ),
-        );
-
-        expect(craftUse(fieldForm.form.errors())[0]).toMatchObject({
-          _tag: 'required',
-        });
-
-        fieldState.set('ok');
-        flushHost();
-
-        expect(craftUse(fieldForm.form.errors())).toEqual([]);
-      },
-      [
-        provideFnWrapper(
-          'Warning: dependency injection here is not type-safe and may fail at runtime',
-          function* (factory, thisArg, args) {
-            return yield* factory.apply(thisArg, args);
-          },
         ),
-      ],
-    );
+      );
+
+      expect(craftUse(fieldForm.form.errors())[0]).toMatchObject({
+        _tag: 'required',
+      });
+
+      fieldState.set('ok');
+      flushHost();
+
+      expect(craftUse(fieldForm.form.errors())).toEqual([]);
+    }, [
+      provideFnWrapper(
+        'Warning: dependency injection here is not type-safe and may fail at runtime',
+        function* (factory, thisArg, args) {
+          return yield* factory.apply(thisArg, args);
+        },
+      ),
+    ]);
   });
 
   it('keeps exceptions hidden until the field is touched or submit is attempted', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const fieldForm = craftUse(
         state(
           'fieldForm',
@@ -233,7 +230,7 @@ describe('insertFormAttributes', () => {
   });
 
   it('shares a touched visibility policy across all visible helpers', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const fieldForm = craftUse(
         state(
           'touchedFieldForm',
@@ -272,7 +269,7 @@ describe('insertFormAttributes', () => {
 
   describe('firstLeftFailedValidation / lastRightFailedValidation', () => {
     it('exposes the first left and last right failing validator exceptions', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const fieldState = signal<string>('');
         const fieldForm = craftUse(
           state(
@@ -346,7 +343,7 @@ describe('insertFormAttributes', () => {
     });
 
     it('visible variants stay undefined until touched or submit attempted', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const fieldForm = craftUse(
           state(
             'fieldForm',
@@ -391,7 +388,7 @@ describe('insertFormAttributes', () => {
   });
 
   it('skips validators when the field is hidden, disabled, or readonly', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const hidden = signal(false);
       const fieldForm = craftUse(
         state(
@@ -417,7 +414,7 @@ describe('insertFormAttributes', () => {
 
   describe('insertion factory context', () => {
     it('receives state, field, set/update/patch, submission controls and previous insertions', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const seen: {
           insertionsHasUpperEmail?: boolean;
           upperEmail?: string;
@@ -481,7 +478,7 @@ describe('insertFormAttributes', () => {
     });
 
     it('chains insertion outputs through context.insertions', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const f = craftUse(
           state(
             'f',
@@ -516,7 +513,7 @@ describe('insertFormAttributes', () => {
 
   describe('parallel forms', () => {
     it('registers independent validators per parallel entry', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const usersForm = craftUse(
           state(
             'usersForm',
@@ -528,14 +525,13 @@ describe('insertFormAttributes', () => {
               { identifier: ({ item }) => item.id },
               insertSelectFormTree('email', function* (context) {
                 yield* craftPipe(
-                    context,
-                    insertNoopTypingAnchor,
-                    insertFormAttributes(() => ({
-                      validators: [cRequired(), cEmail()],
-                    })),
-                  );
-              },
-              ),
+                  context,
+                  insertNoopTypingAnchor,
+                  insertFormAttributes(() => ({
+                    validators: [cRequired(), cEmail()],
+                  })),
+                );
+              }),
             ),
           ),
         );
@@ -559,7 +555,7 @@ describe('insertFormAttributes', () => {
     });
 
     it('parallel entries receive their formIdentifier in the factory context', async () => {
-      await runInInjectionContext(async () => {
+      await runInCraftContext(async () => {
         const seenIdentifiers: string[] = [];
 
         const usersForm = craftUse(
@@ -573,15 +569,14 @@ describe('insertFormAttributes', () => {
               { identifier: ({ item }) => item.id },
               insertSelectFormTree('email', function* (context) {
                 yield* craftPipe(
-                    context,
-                    insertNoopTypingAnchor,
-                    insertFormAttributes(({ formIdentifier }) => {
-                      seenIdentifiers.push(formIdentifier);
-                      return { validators: [cRequired()] };
-                    }),
-                  );
-              },
-              ),
+                  context,
+                  insertNoopTypingAnchor,
+                  insertFormAttributes(({ formIdentifier }) => {
+                    seenIdentifiers.push(formIdentifier);
+                    return { validators: [cRequired()] };
+                  }),
+                );
+              }),
             ),
           ),
         );
@@ -598,7 +593,7 @@ describe('insertFormAttributes', () => {
 
 describe('formAttributes', () => {
   it('binds disable, hidden and readonly signals to the field', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const disabled = signal(false);
       const hidden = signal(false);
       const readonly = signal(false);
@@ -633,7 +628,7 @@ describe('formAttributes', () => {
   });
 
   it('aggregates sync validator exceptions into list and byValidator', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const fieldState = signal<string>('');
       const fieldForm = craftUse(
         state(
@@ -677,7 +672,7 @@ describe('formAttributes', () => {
   });
 
   it('composes with selectFormTree to validate sibling properties of a flat form', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       type LoginData = { email: string; password: string };
 
       const loginForm = craftUse(
@@ -740,7 +735,7 @@ describe('formAttributes', () => {
   });
 
   it('keeps formAttributes exceptions hidden until touched or submit is attempted', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const fieldForm = craftUse(
         state(
           'fieldForm',
@@ -765,7 +760,7 @@ describe('formAttributes', () => {
   });
 
   it('receives the parallel formIdentifier in its context', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const seenIdentifiers: string[] = [];
 
       const usersForm = craftUse(
@@ -775,12 +770,15 @@ describe('formAttributes', () => {
             { id: 'a', email: 'a@a.com' },
             { id: 'b', email: 'b@b.com' },
           ],
-          insertForm({ identifier: ({ item }) => item.id }, function* (context) {
-            yield* selectFormTree(context, 'email', function* (sub) {
-              seenIdentifiers.push(sub.formIdentifier);
-              yield* formAttributes(sub, { validators: [cRequired()] });
-            });
-          }),
+          insertForm(
+            { identifier: ({ item }) => item.id },
+            function* (context) {
+              yield* selectFormTree(context, 'email', function* (sub) {
+                seenIdentifiers.push(sub.formIdentifier);
+                yield* formAttributes(sub, { validators: [cRequired()] });
+              });
+            },
+          ),
         ),
       );
 
@@ -792,7 +790,7 @@ describe('formAttributes', () => {
   });
 
   it('exposes firstLeftFailedValidation and lastRightFailedValidation', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const fieldState = signal<string>('');
       const fieldForm = craftUse(
         state(

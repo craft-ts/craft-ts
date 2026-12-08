@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { setupCraftComponentTemplateTest } from '@craft-ts/component';
 import {
-  setupCraftServiceTestingByRegister,
   craftSleep,
   craftUse,
   deepYieldable,
@@ -12,6 +11,7 @@ import {
   type GetServiceDependencies,
   type GetServiceOutput,
 } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 import { describe, expect, it, vi } from 'vitest';
 import GranularMutation, {
@@ -24,7 +24,9 @@ type GranularLogic = GetServiceOutput<typeof GranularMutationView>;
 
 type _UsersQueryDependsOnApiService = Expect<
   Equal<
-    'ApiServiceGranularMutationApiService2' extends keyof ExtractDeps<GranularLogic['usersQuery']>
+    'ApiServiceGranularMutationApiService2' extends keyof ExtractDeps<
+      GranularLogic['usersQuery']
+    >
       ? true
       : false,
     true
@@ -42,7 +44,9 @@ type _UsersQueryDependsOnStoragePersister = Expect<
 
 type _ApiServiceGetDataListIsTracked = Expect<
   Equal<
-    ExtractDeps<GranularLogic['usersQuery']>['ApiServiceGranularMutationApiService2'] extends {
+    ExtractDeps<
+      GranularLogic['usersQuery']
+    >['ApiServiceGranularMutationApiService2'] extends {
       derivedPropertiesUsed: infer Used extends object;
     }
       ? 'getDataList' extends keyof Used
@@ -55,7 +59,9 @@ type _ApiServiceGetDataListIsTracked = Expect<
 
 type _ApiServiceUpdateItemIsTracked = Expect<
   Equal<
-    ExtractDeps<GranularLogic['updateUserName']>['ApiServiceGranularMutationApiService2'] extends {
+    ExtractDeps<
+      GranularLogic['updateUserName']
+    >['ApiServiceGranularMutationApiService2'] extends {
       derivedPropertiesUsed: infer Used extends object;
     }
       ? 'updateItem' extends keyof Used
@@ -70,7 +76,9 @@ type _ApiServiceDependencyMatches = Expect<
   Equal<
     ExtractDeps<
       GranularLogic['updateUserName']
-    >['ApiServiceGranularMutationApiService2'] extends GetServiceDependencies<typeof ApiService>
+    >['ApiServiceGranularMutationApiService2'] extends GetServiceDependencies<
+      typeof ApiService
+    >
       ? true
       : false,
     true
@@ -191,8 +199,9 @@ describe('primitive granular mutation template', () => {
     );
 
     try {
-      const button =
-        template.nativeElement.querySelector<HTMLButtonElement>('[data-testid="update-user"]');
+      const button = template.nativeElement.querySelector<HTMLButtonElement>(
+        '[data-testid="update-user"]',
+      );
       expect(button).not.toBeNull();
 
       button!.click();
@@ -218,7 +227,9 @@ describe('primitive granular mutation template', () => {
     );
 
     try {
-      expect(template.nativeElement.querySelector('[data-testid="update-user"]')).toBeNull();
+      expect(
+        template.nativeElement.querySelector('[data-testid="update-user"]'),
+      ).toBeNull();
     } finally {
       template.destroy();
     }
@@ -240,8 +251,9 @@ describe('primitive granular mutation template', () => {
     );
 
     try {
-      const button =
-        template.nativeElement.querySelector<HTMLButtonElement>('[data-testid="update-user"]');
+      const button = template.nativeElement.querySelector<HTMLButtonElement>(
+        '[data-testid="update-user"]',
+      );
       expect(button?.disabled).toBe(true);
     } finally {
       template.destroy();

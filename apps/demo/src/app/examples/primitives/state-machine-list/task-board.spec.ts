@@ -2,9 +2,9 @@
 import {
   provideStorageService,
   SessionStorageService,
-  CraftTestBed,
-  ɵInjector as Injector,
+  CraftInjector,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { beforeEach, describe, expect, it } from 'vitest';
 import TaskBoardStateMachineList from './task-board';
@@ -15,7 +15,7 @@ function mount() {
   const mounted = mountCraftComponent(
     TaskBoardStateMachineList,
     element,
-    CraftTestBed.inject(Injector),
+    CraftTestBed.inject(CraftInjector),
   );
   CraftTestBed.tick();
   return { element, mounted };

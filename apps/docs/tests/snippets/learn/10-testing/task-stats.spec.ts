@@ -7,9 +7,9 @@ import {
   createYieldableReactiveValue,
   craftService,
   craftUse,
-  setupCraftServiceTestingByRegister,
   state,
 } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
 

@@ -1,41 +1,42 @@
 import {
   DestroyRef as CraftDestroyRef,
-  ɵInjector as CraftInjectorToken,
-  ɵcomputed,
-  ɵcreateEnvironmentInjector,
-  ɵEffectScheduler as CraftEffectScheduler,
-  ɵElementRef,
-  ɵEnvironmentInjector,
-  ɵINJECTOR_SCOPE as CraftInjectorScope,
-  ɵinject,
-  ɵrunInInjectionContext,
+  CraftInjector as CraftInjectorToken,
+  runInCraftContext as coreRunInCraftContext,
   craftSignal,
   craftUntracked,
-  type CraftInjector,
-  type ɵEffectRef,
-  type ɵProvider,
+  type CraftInjector as CoreCraftInjector,
+  type EffectRef as CoreEffectRef,
+  type Provider as CoreProvider,
 } from '@craft-ts/core';
+import {
+  ɵcomputed,
+  ɵcreateCraftChildInjector,
+  ɵEffectScheduler as CraftEffectScheduler,
+  ɵHostElementRef,
+  ɵCRAFT_INJECTOR_SCOPE as CraftInjectorScope,
+  ɵinject,
+} from '@craft-ts/core/internal';
 
-export type EffectRef = ɵEffectRef;
-export type Provider = ɵProvider;
+export type EffectRef = CoreEffectRef;
+export type Provider = CoreProvider;
 export type DestroyRef = InstanceType<typeof CraftDestroyRef>;
-export type Injector = CraftInjector;
-export type EnvironmentInjector = CraftInjector;
-export type ElementRef<T = HTMLElement> = InstanceType<typeof ɵElementRef> & {
+export type CraftInjector = CoreCraftInjector;
+export type HostElementRef<T = HTMLElement> = InstanceType<
+  typeof ɵHostElementRef
+> & {
   nativeElement: T;
 };
 
 export const computed = ɵcomputed;
-export const createEnvironmentInjector = ɵcreateEnvironmentInjector;
+export const createCraftChildInjector = ɵcreateCraftChildInjector;
 export const DestroyRef = CraftDestroyRef;
-export const ElementRef = ɵElementRef;
-export const EnvironmentInjector: typeof ɵEnvironmentInjector =
-  ɵEnvironmentInjector;
-export const Injector: typeof CraftInjectorToken = CraftInjectorToken;
+export const HostElementRef = ɵHostElementRef;
+export const CraftInjector: typeof CraftInjectorToken = CraftInjectorToken;
 export const inject = ɵinject;
-export const runInInjectionContext = ɵrunInInjectionContext;
+export const runInCraftContext = coreRunInCraftContext;
 export const signal = craftSignal;
 export const untracked = craftUntracked;
 export const ɵEffectScheduler: typeof CraftEffectScheduler =
   CraftEffectScheduler;
-export const ɵINJECTOR_SCOPE: typeof CraftInjectorScope = CraftInjectorScope;
+export const ɵCRAFT_INJECTOR_SCOPE: typeof CraftInjectorScope =
+  CraftInjectorScope;

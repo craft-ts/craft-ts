@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { craftUse, setupCraftServiceTest } from '@craft-ts/core';
+import { craftUse } from '@craft-ts/core';
+import { setupCraftServiceTest } from '@craft-ts/core/testing';
 import { CartLogsPageState } from './cart-logs-state';
 
 function cart() {

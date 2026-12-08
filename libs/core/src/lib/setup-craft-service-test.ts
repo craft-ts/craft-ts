@@ -1,13 +1,12 @@
 import {
-  createEnvironmentInjector,
-  ErrorHandler,
+  createCraftChildInjector,
+  CraftErrorHandler,
   getCraftRootDefaultProviders,
-  type EnvironmentInjector,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   ɵEffectScheduler,
-  ɵINJECTOR_SCOPE,
+  ɵCRAFT_INJECTOR_SCOPE,
 } from './host/craft-compat';
 import {
   createExposedServiceValue,
@@ -17,11 +16,7 @@ import {
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
 import { ɵcraftTestProviders } from './craft-test-providers';
 import type { MockMember } from './craft-service.shared';
-import {
-  createCraftInjector,
-  type CraftInjector,
-  type CraftProvider,
-} from './host/craft-injector';
+import { createCraftInjector, type CraftProvider } from './host/craft-injector';
 import type {
   BrandedServiceProvider,
   CraftServiceProvider,
@@ -417,16 +412,16 @@ export function mock(
  */
 function createCraftTestInjector(
   extraProviders: readonly CraftServiceProvider[] = [],
-): { injector: CraftInjector; environmentInjector: EnvironmentInjector } {
-  const environmentInjector = createEnvironmentInjector(
+): { injector: CraftInjector; environmentInjector: CraftInjector } {
+  const environmentInjector = createCraftChildInjector(
     [
       ...getCraftRootDefaultProviders(),
-      { provide: ɵINJECTOR_SCOPE, useValue: 'root' },
-      { provide: ErrorHandler, useClass: ErrorHandler },
+      { provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' },
+      { provide: CraftErrorHandler, useClass: CraftErrorHandler },
       ...ɵcraftTestProviders(),
       ...extraProviders,
     ],
-    Injector.NULL as EnvironmentInjector,
+    CraftInjector.NULL as CraftInjector,
     'setupCraftServiceTest',
   );
   return {
@@ -570,11 +565,10 @@ export function setupCraftServiceTest(
     useValue: runtimeOverrides,
   });
 
-  const { environmentInjector, injector } =
-    createCraftTestInjector(providers);
+  const { environmentInjector, injector } = createCraftTestInjector(providers);
 
   return injector.run(() =>
-    runInInjectionContext(environmentInjector, () => ({
+    runInCraftContext(environmentInjector, () => ({
       sut:
         options?.bindings === undefined
           ? internalMetaData.inject()

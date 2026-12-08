@@ -213,6 +213,15 @@ exit 1
           moduleResolution: 'bundler',
           allowImportingTsExtensions: true,
           paths: {
+            '@craft-ts/core/testing': [
+              coreIndexPath.replace(/index\.ts$/, 'testing.ts'),
+            ],
+            '@craft-ts/core/devtools': [
+              coreIndexPath.replace(/index\.ts$/, 'devtools.ts'),
+            ],
+            '@craft-ts/core/internal': [
+              coreIndexPath.replace(/index\.ts$/, 'internal.ts'),
+            ],
             '@craft-ts/core': [coreIndexPath],
             '@craft-ts/component': [componentIndexPath],
             '@craft-ts/style': [styleIndexPath],

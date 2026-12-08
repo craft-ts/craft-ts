@@ -1,11 +1,11 @@
 import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   craftAppConfig,
-  provideAppInitializer,
+  provideAppStart,
   provideCraftRouter,
-  provideCraftDevTools,
   type AppProvidedDependencyValuesOf,
 } from '@craft-ts/core';
+import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { Layer } from 'effect';
 import { App } from './app';
@@ -26,7 +26,7 @@ export const appConfig = craftAppConfig({
     provideLayer(Layer.mergeAll(AccessPolicyLive, SessionLive)),
     // Effect support is an application capability, not a concern of each
     // loader. Install it once for the dedicated Effect demo.
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       installCraftEffectBridge();
     }),
   ],

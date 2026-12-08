@@ -3,7 +3,7 @@ import {
   createCraftRandomSeed,
   craftService,
   type EffectRef,
-  type ɵInjector as Injector,
+  type CraftInjector,
   craftUse,
 } from '@craft-ts/core';
 import { craftEffect } from '@craft-ts/core';
@@ -133,7 +133,7 @@ export function startFunctionRegistryBridge({
   // eslint-disable-next-line craft-ts/prefer-browser-boundaries
   getDocument = () => globalThis.document,
 }: {
-  injector: Injector;
+  injector: CraftInjector;
   url: string;
   clientId: string;
   registry?: FunctionRegistry;
@@ -173,16 +173,18 @@ export function startFunctionRegistryBridge({
     });
   };
 
-  const snapshotEffect: EffectRef = craftUse(craftEffect(
-    'snapshotEffect',
-    () => {
-      const snapshot = createSnapshot(registry, clientId, getPageInfo());
-      if (socket?.readyState === SOCKET_OPEN && handshakeComplete) {
-        sendJson(socket, snapshot);
-      }
-    },
-    { injector },
-  ));
+  const snapshotEffect: EffectRef = craftUse(
+    craftEffect(
+      'snapshotEffect',
+      () => {
+        const snapshot = createSnapshot(registry, clientId, getPageInfo());
+        if (socket?.readyState === SOCKET_OPEN && handshakeComplete) {
+          sendJson(socket, snapshot);
+        }
+      },
+      { injector },
+    ),
+  );
 
   const observer = new MutationObserver(scheduleSurface);
 

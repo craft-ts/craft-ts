@@ -1,6 +1,4 @@
-import {
-  CraftTitleStrategy,
-} from './host/craft-router-model';
+import { CraftTitleStrategy } from './host/craft-router-model';
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { isCraftLoadingFeature } from './craft-pending';
@@ -22,7 +20,9 @@ describe('craft a11y navigation', () => {
     const feature = withA11yNavigationFocus();
     expect(isCraftLoadingFeature(feature)).toBe(true);
     CraftTestBed.configureTestingModule({ providers: [...feature.providers] });
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftA11yNavigationFocus())).toBe(true);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftA11yNavigationFocus()),
+    ).toBe(true);
   });
 
   it('writes the Angular route title through BrowserDocument', async () => {
@@ -39,8 +39,10 @@ describe('craft a11y navigation', () => {
         { provide: CraftTitleStrategy, useFactory: createCraftTitleStrategy },
       ],
     });
-    CraftTestBed.runInInjectionContext(() => ɵinjectCraftMatch());
-    const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+    CraftTestBed.runInCraftContext(() => ɵinjectCraftMatch());
+    const router = CraftTestBed.runInCraftContext(
+      () => ɵinjectCraftRouterRuntime()!,
+    );
     await router.navigateByUrl('/hello');
     expect(document.title).toBe('Hello page');
   });

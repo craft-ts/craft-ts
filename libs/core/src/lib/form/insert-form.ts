@@ -2,11 +2,10 @@ import {
   computed,
   DestroyRef,
   inject,
-  Injector,
-  runInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
   Signal,
   untracked,
-  type EnvironmentInjector,
 } from '../host/craft-compat';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
 import {
@@ -123,7 +122,7 @@ function buildSimpleForm<Model>(
     unknown
   >[],
   inheritedInsertions: Record<string, unknown>,
-  injector: Injector,
+  injector: CraftInjector,
   formIdentifier: string | number | unknown,
 ): FormWithInsertions<Model, Record<string, unknown>> {
   const submission = createSubmissionController();
@@ -319,12 +318,16 @@ export function insertForm<
     StateType,
     unknown,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
 >;
@@ -354,19 +357,27 @@ export function insertForm<
     StateType,
     unknown,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
     InsertionOutputs<Insertion4Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded>,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded> &
+    InsertionOutputs<Insertion4Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
@@ -397,14 +408,19 @@ export function insertForm<
     StateType,
     unknown,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
     InsertionOutputs<Insertion4Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
@@ -420,7 +436,11 @@ export function insertForm<
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded> & InsertionOutputs<Insertion5Yielded>,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded> &
+    InsertionOutputs<Insertion4Yielded> &
+    InsertionOutputs<Insertion5Yielded>,
   PreviousInsertionsOutputs,
   | Insertion1Yielded
   | Insertion2Yielded
@@ -456,14 +476,19 @@ export function insertForm<
     StateType,
     unknown,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
     InsertionOutputs<Insertion4Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
@@ -491,7 +516,12 @@ export function insertForm<
   >,
 ): InsertFormSimpleReturn<
   StateType,
-  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded> & InsertionOutputs<Insertion5Yielded> & InsertionOutputs<Insertion6Yielded>,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded> &
+    InsertionOutputs<Insertion4Yielded> &
+    InsertionOutputs<Insertion5Yielded> &
+    InsertionOutputs<Insertion6Yielded>,
   PreviousInsertionsOutputs,
   | Insertion1Yielded
   | Insertion2Yielded
@@ -529,14 +559,19 @@ export function insertForm<
     StateType,
     unknown,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
     InsertionOutputs<Insertion4Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
@@ -623,14 +658,19 @@ export function insertForm<
     StateType,
     unknown,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     StateType,
     unknown,
     InsertionOutputs<Insertion4Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
   insertion5: InsertionsFormFactory<
@@ -782,12 +822,16 @@ export function insertForm<
     ExtractItemType<StateType>,
     GroupIdentifier,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
 ): InsertFormParallelReturn<
   StateType,
-  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded>,
   PreviousInsertionsOutputs,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
 >;
@@ -819,19 +863,27 @@ export function insertForm<
     ExtractItemType<StateType>,
     GroupIdentifier,
     InsertionOutputs<Insertion3Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded>,
     Insertion3Yielded
   >,
   insertion4: InsertionsFormFactory<
     ExtractItemType<StateType>,
     GroupIdentifier,
     InsertionOutputs<Insertion4Yielded>,
-    PreviousInsertionsOutputs & InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded>,
+    PreviousInsertionsOutputs &
+      InsertionOutputs<Insertion1Yielded> &
+      InsertionOutputs<Insertion2Yielded> &
+      InsertionOutputs<Insertion3Yielded>,
     Insertion4Yielded
   >,
 ): InsertFormParallelReturn<
   StateType,
-  InsertionOutputs<Insertion1Yielded> & InsertionOutputs<Insertion2Yielded> & InsertionOutputs<Insertion3Yielded> & InsertionOutputs<Insertion4Yielded>,
+  InsertionOutputs<Insertion1Yielded> &
+    InsertionOutputs<Insertion2Yielded> &
+    InsertionOutputs<Insertion3Yielded> &
+    InsertionOutputs<Insertion4Yielded>,
   PreviousInsertionsOutputs
 >;
 
@@ -866,7 +918,10 @@ export function insertForm(...args: any[]): any {
   ): Record<string, unknown> {
     const inheritedInsertions =
       (context.insertions as Record<string, unknown> | undefined) ?? {};
-    const formInjector = ɵcreateHostTaggedInjector(inject(Injector), 'form');
+    const formInjector = ɵcreateHostTaggedInjector(
+      inject(CraftInjector),
+      'form',
+    );
 
     if (!parallelConfig) {
       const form = buildSimpleForm<unknown>(
@@ -883,7 +938,7 @@ export function insertForm(...args: any[]): any {
       formIdentifier: string | number;
       form: FormWithInsertions<unknown, Record<string, unknown>>;
       itemState: CraftLinkedSignal<unknown>;
-      itemInjector: EnvironmentInjector;
+      itemInjector: CraftInjector;
     };
 
     const formsByIdentifier = new Map<string | number, ParallelEntry>();
@@ -971,7 +1026,7 @@ export function insertForm(...args: any[]): any {
       const itemInjector = ɵcreateHostTaggedInjector(
         formInjector,
         `formItem:${formIdentifier}`,
-      ) as EnvironmentInjector;
+      ) as CraftInjector;
       // `getOrCreateEntry` runs in the `formsSignal` computation, so
       // `ɵcreateHostTaggedInjector` cannot see an ambient DestroyRef.
       // Bind remaining rows to the form injector so host teardown
@@ -988,7 +1043,7 @@ export function insertForm(...args: any[]): any {
       // We wrap construction in `untracked` to detach from the surrounding
       // reactive context.
       const form = untracked(() =>
-        runInInjectionContext(itemInjector, () =>
+        runInCraftContext(itemInjector, () =>
           buildSimpleForm(
             itemContext,
             formInsertions,
@@ -1050,5 +1105,5 @@ export function insertForm(...args: any[]): any {
         },
       ),
     };
-  };
+  }
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSendContextSession } from './send-context-to-ai.tokens';
-import { Injector, type Provider } from './host/craft-compat';
+import { CraftInjector, type Provider } from './host/craft-compat';
 import {
   craftWebSocketReplay,
   craftWorkerReplay,
@@ -38,14 +38,14 @@ describe('injectCraftReplayTransports', () => {
   });
 
   it('returns no adapter only when none is provided', () => {
-    const injector = Injector.create({ providers: [] });
+    const injector = CraftInjector.create({ providers: [] });
     expect(injectCraftReplayTransports(injector)).toEqual([]);
     expect(injector.run(() => injectCraftReplayTransports())).toEqual([]);
     injector.destroy();
   });
 
   it('returns the provided adapters', () => {
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: provideCraftReplayTransports(adapter),
     });
     expect(injectCraftReplayTransports(injector)).toEqual([adapter]);
@@ -66,7 +66,7 @@ describe('injectCraftReplayTransports', () => {
           throw failure;
         },
       })) as unknown as Provider[];
-    const parent = Injector.create({ providers: throwing });
+    const parent = CraftInjector.create({ providers: throwing });
     const child = parent.createChild([]);
     expect(() => injectCraftReplayTransports(child)).toThrow(failure);
     expect(() => child.run(() => injectCraftReplayTransports())).toThrow(
@@ -140,8 +140,14 @@ describe('the time of a captured message', () => {
       elapsedMs: 2,
     });
     const events = session.events.filter((event) => event.kind === 'transport');
-    expect(events.map((event) => (event.payload as { elapsedMs: number }).elapsedMs)).toEqual([2]);
-    const replay = installCraftReplayTransports([adapter], events, () => undefined);
+    expect(
+      events.map((event) => (event.payload as { elapsedMs: number }).elapsedMs),
+    ).toEqual([2]);
+    const replay = installCraftReplayTransports(
+      [adapter],
+      events,
+      () => undefined,
+    );
     replay.advanceTo(2);
     expect(replayed).toHaveBeenCalledOnce();
     replay.restore();

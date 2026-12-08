@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Context, Data, Effect, Layer, Schema } from 'effect';
-import { craftHandshake, CraftTestBed } from '@craft-ts/core';
+import { craftHandshake } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import {
   clientContext,
   craftMiddleware,

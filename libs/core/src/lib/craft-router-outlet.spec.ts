@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import {
-  createEnvironmentInjector,
-  EnvironmentInjector,
+  createCraftChildInjector,
+  CraftInjector,
   inject,
-  InjectionToken,
-  runInInjectionContext,
+  CraftToken,
+  runInCraftContext,
   signal,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
@@ -22,7 +22,10 @@ import type { RouteChainOutcome } from './craft-guard-runtime';
 import { ɵinjectCraftGlobalError } from './craft-route-exceptions';
 import { CRAFT_ROUTE_META, type CraftRouteMeta } from './craft-route-meta';
 import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
-import { craftRouteTarget, provideCraftRouteTarget } from './craft-route-target';
+import {
+  craftRouteTarget,
+  provideCraftRouteTarget,
+} from './craft-route-target';
 import {
   SERVICE_RUNTIME_OVERRIDES,
   type ServiceRuntimeOverride,
@@ -57,18 +60,19 @@ import {
 import { craftExpose } from './craft-primitive-gen';
 
 function craftHistory() {
-  return CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory()!);
+  return CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory()!);
 }
 
 function craftRouter() {
-  return CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+  return CraftTestBed.runInCraftContext(() => ɵinjectCraftRouterRuntime()!);
 }
 
-function serviceRuntimeOverrides(
-  values: Readonly<Record<string, unknown>>,
-) {
+function serviceRuntimeOverrides(values: Readonly<Record<string, unknown>>) {
   const overrides = new Map<string, ServiceRuntimeOverride>(
-    Object.entries(values).map(([name, value]) => [name, { kind: 'useValue', value }]),
+    Object.entries(values).map(([name, value]) => [
+      name,
+      { kind: 'useValue', value },
+    ]),
   );
   return { provide: SERVICE_RUNTIME_OVERRIDES, useValue: overrides };
 }
@@ -200,7 +204,7 @@ describe('CraftRouterOutlet', () => {
     });
 
     return {
-      outlet: CraftTestBed.runInInjectionContext(() =>
+      outlet: CraftTestBed.runInCraftContext(() =>
         createCraftRouterOutletController(),
       ),
       router,
@@ -211,7 +215,7 @@ describe('CraftRouterOutlet', () => {
     outlet: CraftRouterOutletController,
     meta: CraftRouteMeta | undefined,
   ) {
-    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
   }
 
   beforeEach(() => {
@@ -232,7 +236,7 @@ describe('CraftRouterOutlet', () => {
 
   it('publishes route activation only after an asynchronous component is loaded', async () => {
     const { outlet } = setup();
-    const tracker = CraftTestBed.runInInjectionContext(() =>
+    const tracker = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftRouteActivationTracker(),
     );
     let resolveComponent!: (component: typeof TargetCmp) => void;
@@ -253,7 +257,7 @@ describe('CraftRouterOutlet', () => {
         component: undefined,
         loadComponent,
       }),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     await flushChain();
 
@@ -273,7 +277,7 @@ describe('CraftRouterOutlet', () => {
   });
 
   it('uses a nonzero default timeout when waiting for the next route activation', async () => {
-    const tracker = CraftTestBed.runInInjectionContext(() =>
+    const tracker = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftRouteActivationTracker(),
     );
     const waiter = tracker.waitForNext('/query/1');
@@ -293,7 +297,7 @@ describe('CraftRouterOutlet', () => {
 
   it('rejects the route activation barrier when asynchronous component loading fails', async () => {
     const { outlet } = setup();
-    const tracker = CraftTestBed.runInInjectionContext(() =>
+    const tracker = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftRouteActivationTracker(),
     );
     const waiter = tracker.waitFor('/', 500);
@@ -306,7 +310,7 @@ describe('CraftRouterOutlet', () => {
         component: undefined,
         loadComponent,
       }),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     await flushChain();
 
@@ -317,7 +321,7 @@ describe('CraftRouterOutlet', () => {
 
   it('correlates route activation with its router navigation id', () => {
     const { outlet, router } = setup();
-    const tracker = CraftTestBed.runInInjectionContext(() =>
+    const tracker = CraftTestBed.runInCraftContext(() =>
       ɵinjectCraftRouteActivationTracker(),
     );
     const events: unknown[] = [];
@@ -341,7 +345,7 @@ describe('CraftRouterOutlet', () => {
       injector: unknown;
       props: Readonly<Record<string, unknown>>;
     }> = [];
-    const watch = CraftTestBed.runInInjectionContext(() =>
+    const watch = CraftTestBed.runInCraftContext(() =>
       craftWatch(() => {
         if (outlet.displayedTarget()) {
           observations.push({
@@ -363,7 +367,7 @@ describe('CraftRouterOutlet', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCraftRouter([{ path: 'a', component: TargetCmp }])],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/a');
@@ -381,7 +385,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -415,7 +419,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     await flush();
@@ -428,7 +432,7 @@ describe('CraftRouterOutlet', () => {
 
   it('follows an inject-backed redirectTo through the Craft injector', async () => {
     window.history.replaceState(null, '', '/');
-    const DEST = new InjectionToken<string>('redirect-dest');
+    const DEST = new CraftToken<string>('redirect-dest');
     CraftTestBed.configureTestingModule({
       providers: [
         { provide: DEST, useValue: '/home' },
@@ -441,7 +445,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     await flush();
@@ -467,7 +471,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     expect(outlet.targetComponent()).toBe(ErrCmp);
@@ -488,7 +492,7 @@ describe('CraftRouterOutlet', () => {
       resolveHome = resolve;
     });
     const { outlet } = setup();
-    const injector = CraftTestBed.inject(EnvironmentInjector);
+    const injector = CraftTestBed.inject(CraftInjector);
     const first = makeMatch(undefined, TargetCmp, {
       component: undefined,
       loadComponent: () => pending,
@@ -507,14 +511,14 @@ describe('CraftRouterOutlet', () => {
     const { outlet } = setup();
     outlet.activateMatch(
       makeMatch(
-        makeMeta({ errorComponent: { component: ErrCmp, componentDeps: {} } }),
+        makeMeta({ errorComponent: { component: ErrCmp } }),
         TargetCmp,
         {
           component: undefined,
           loadComponent: () => Promise.reject(new Error('chunk failed')),
         },
       ),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     await flush();
 
@@ -537,7 +541,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -569,7 +573,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     const router = craftRouter();
@@ -594,7 +598,9 @@ describe('CraftRouterOutlet', () => {
     await flush();
 
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toEqual(payload);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toEqual(payload);
     window.history.replaceState(null, '', '/');
   });
 
@@ -608,7 +614,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     const router = craftRouter();
@@ -618,11 +624,15 @@ describe('CraftRouterOutlet', () => {
       state: { [CRAFT_VIEW_TRANSITION_STATE_KEY]: payload },
     });
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toEqual(payload);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toEqual(payload);
 
     await router.navigateByUrl('/about');
     expect(outlet.targetComponent()).toBe(ParentCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toBeNull();
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toBeNull();
     window.history.replaceState(null, '', '/');
   });
 
@@ -636,7 +646,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     const router = craftRouter();
@@ -646,11 +656,15 @@ describe('CraftRouterOutlet', () => {
       state: { [CRAFT_VIEW_TRANSITION_STATE_KEY]: payload },
     });
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toEqual(payload);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toEqual(payload);
 
     await router.navigateByUrl('/about', { skipLocationChange: true });
     expect(outlet.targetComponent()).toBe(ParentCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toBeNull();
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toBeNull();
     expect(window.location.pathname).toBe('/photos');
     window.history.replaceState(null, '', '/');
   });
@@ -662,7 +676,7 @@ describe('CraftRouterOutlet', () => {
         provideCraftRouter([{ path: 'photos', component: TargetCmp }]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     const router = craftRouter();
@@ -672,11 +686,15 @@ describe('CraftRouterOutlet', () => {
       state: { [CRAFT_VIEW_TRANSITION_STATE_KEY]: payload },
     });
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toEqual(payload);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toEqual(payload);
 
     await router.navigateByUrl('/photos?tab=info');
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toBeNull();
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toBeNull();
     window.history.replaceState(null, '', '/');
   });
 
@@ -690,7 +708,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     const router = craftRouter();
@@ -701,7 +719,9 @@ describe('CraftRouterOutlet', () => {
       state: { [CRAFT_VIEW_TRANSITION_STATE_KEY]: payload },
     });
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toEqual(payload);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toEqual(payload);
 
     window.history.replaceState(null, '', '/about');
     window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
@@ -709,7 +729,9 @@ describe('CraftRouterOutlet', () => {
 
     expect(craftHistory().get().pathname).toBe('/about');
     expect(outlet.targetComponent()).toBe(ParentCmp);
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftViewTransition()())).toBeNull();
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),
+    ).toBeNull();
     window.history.replaceState(null, '', '/');
   });
 
@@ -724,7 +746,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -749,7 +771,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -764,13 +786,15 @@ describe('CraftRouterOutlet', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCraftRouter([{ path: 'a', component: TargetCmp }])],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/a');
     expect(outlet.state()).toBe('loaded');
     const injector = outlet.displayedInjector();
-    const matchSignal = injector ? runInInjectionContext(injector, () => ɵinjectCraftMatch()) : undefined;
+    const matchSignal = injector
+      ? runInCraftContext(injector, () => ɵinjectCraftMatch())
+      : undefined;
 
     craftHistory().push('/a?tab=info');
 
@@ -798,7 +822,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -834,7 +858,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -873,7 +897,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -903,14 +927,14 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/parent/child');
 
     expect(outlet.targetComponent()).toBe(ParentCmp);
 
-    const nested = runInInjectionContext(outlet.displayedInjector()!, () =>
+    const nested = runInCraftContext(outlet.displayedInjector()!, () =>
       createCraftRouterOutletController(),
     );
 
@@ -930,14 +954,14 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/layout');
 
     expect(outlet.targetComponent()).toBe(ParentCmp);
 
-    const nested = runInInjectionContext(outlet.displayedInjector()!, () =>
+    const nested = runInCraftContext(outlet.displayedInjector()!, () =>
       createCraftRouterOutletController(),
     );
 
@@ -956,7 +980,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
 
@@ -965,7 +989,7 @@ describe('CraftRouterOutlet', () => {
 
     expect(outlet.targetComponent()).toBe(ParentCmp);
 
-    const nested = runInInjectionContext(outlet.displayedInjector()!, () =>
+    const nested = runInCraftContext(outlet.displayedInjector()!, () =>
       createCraftRouterOutletController(),
     );
 
@@ -984,14 +1008,14 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/layout/t1/users/1');
 
     expect(outlet.targetComponent()).toBe(ParentCmp);
     const injector = outlet.displayedInjector();
-    const nested = runInInjectionContext(injector!, () =>
+    const nested = runInCraftContext(injector!, () =>
       createCraftRouterOutletController(),
     );
     expect(nested.targetComponent()).toBe(ChildCmp);
@@ -1016,7 +1040,7 @@ describe('CraftRouterOutlet', () => {
         provideCraftRouter([{ path: 'query/:userId', component: TargetCmp }]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/query/1');
@@ -1049,7 +1073,7 @@ describe('CraftRouterOutlet', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     craftHistory().push('/query/1');
@@ -1069,9 +1093,9 @@ describe('CraftRouterOutlet', () => {
   it('publishes a route-scoped Craft target without replacing the Craft route config', () => {
     const { outlet } = setup();
     const component = { name: 'FunctionalRoute' };
-    const routeInjector = createEnvironmentInjector(
+    const routeInjector = createCraftChildInjector(
       [provideCraftRouteTarget(craftRouteTarget(component))],
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
 
     outlet.activateMatch(makeMatch(undefined), routeInjector);
@@ -1248,7 +1272,7 @@ describe('CraftRouterOutlet', () => {
           stayMs: 300,
           blankMs: 300,
           pendingMinMs: 400,
-          errorComponent: { component: ErrCmp, componentDeps: {} },
+          errorComponent: { component: ErrCmp },
         }),
       );
 
@@ -1263,26 +1287,23 @@ describe('CraftRouterOutlet', () => {
     },
   );
 
-  it(
-    'ignores a late chain resolution after navigation cancellation',
-    async () => {
-      const { outlet } = setup();
-      activate(outlet, makeMeta({ stayMs: 300, blankMs: 300 }));
-      outlet.deactivate();
-      await flush();
+  it('ignores a late chain resolution after navigation cancellation', async () => {
+    const { outlet } = setup();
+    activate(outlet, makeMeta({ stayMs: 300, blankMs: 300 }));
+    outlet.deactivate();
+    await flush();
 
-      deferred.resolve({
-        kind: 'data',
-        guardData: undefined,
-        resolveData: undefined,
-      });
-      await flush();
+    deferred.resolve({
+      kind: 'data',
+      guardData: undefined,
+      resolveData: undefined,
+    });
+    await flush();
 
-      expect(outlet.state()).toBe('idle');
-      expect(outlet.targetComponent()).toBeNull();
-      expect(outlet.displayedComponent()).toBeNull();
-    },
-  );
+    expect(outlet.state()).toBe('idle');
+    expect(outlet.targetComponent()).toBeNull();
+    expect(outlet.displayedComponent()).toBeNull();
+  });
 
   it('redirect outcome navigates and never renders the target', async () => {
     const { outlet, router } = setup();
@@ -1301,13 +1322,13 @@ describe('CraftRouterOutlet', () => {
     const previous = makeMatch(undefined);
     previous.pathname = '/home';
     (router as { url: string }).url = '/home';
-    outlet.activateMatch(previous, CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(previous, CraftTestBed.inject(CraftInjector));
     expect(outlet.state()).toBe('loaded');
 
     (router as { url: string }).url = '/secret';
     outlet.activateMatch(
       makeMatch(makeMeta(), TargetCmp, {}, { pathname: '/secret' }),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     deferred.resolve({ kind: 'stay' });
     await flush();
@@ -1320,13 +1341,12 @@ describe('CraftRouterOutlet', () => {
   it('global outcome feeds CRAFT_GLOBAL_ERROR and renders the error component', async () => {
     const { outlet } = setup();
     const exception = craftException({ _tag: 'USER_DISABLED' });
-    activate(
-      outlet,
-      makeMeta({ errorComponent: { component: ErrCmp, componentDeps: {} } }),
-    );
+    activate(outlet, makeMeta({ errorComponent: { component: ErrCmp } }));
     deferred.resolve({ kind: 'global', exception });
     await flush();
-    expect(CraftTestBed.runInInjectionContext(() => ɵinjectCraftGlobalError()())).toBe(exception);
+    expect(
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftGlobalError()()),
+    ).toBe(exception);
     expect(outlet.errorComponent()).toBe(ErrCmp);
     expect(outlet.state()).toBe('error');
     expect(outlet.targetComponent()).toBeNull();
@@ -1342,7 +1362,7 @@ describe('CraftRouterOutlet', () => {
     activate(outlet, makeMeta({ exceptionSinks: { USER_DISABLED: sink } }));
     deferred.resolve({
       kind: 'render',
-      component: { component: ErrCmp, componentDeps: {} },
+      component: { component: ErrCmp },
       exception,
     });
     await flush();
@@ -1386,7 +1406,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
       ],
     });
     return {
-      outlet: CraftTestBed.runInInjectionContext(() =>
+      outlet: CraftTestBed.runInCraftContext(() =>
         createCraftRouterOutletController(),
       ),
       router,
@@ -1404,7 +1424,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
       },
     });
 
-    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
     await flushChain();
 
     expect(meta.guardDataSink?.()).toEqual({ id: 42, name: 'Alice' });
@@ -1423,7 +1443,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
       },
     });
 
-    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
     await flushChain();
 
     expect(router.navigateByUrl).not.toHaveBeenCalled();
@@ -1459,7 +1479,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     });
     const router = craftRouter();
     const navigate = vi.spyOn(router, 'navigateByUrl');
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     await flushChain();
@@ -1511,7 +1531,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
         ]),
       ],
     });
-    const outlet = CraftTestBed.runInInjectionContext(() =>
+    const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     await flushChain();
@@ -1544,7 +1564,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
 
     outlet.activateMatch(
       makeMatch(meta, TargetCmp, { providers: [provideOutletAuth()] }),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     await flushChain();
 
@@ -1591,14 +1611,14 @@ describe('CraftRouterOutlet (view transitions)', () => {
     });
 
     return {
-      outlet: CraftTestBed.runInInjectionContext(() =>
+      outlet: CraftTestBed.runInCraftContext(() =>
         createCraftRouterOutletController(),
       ),
     };
   }
 
   function activate(outlet: CraftRouterOutletController, meta: CraftRouteMeta) {
-    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
   }
 
   beforeEach(() => {
@@ -1634,9 +1654,9 @@ describe('CraftRouterOutlet (view transitions)', () => {
     };
     const second = makeMatch(undefined, ParentCmp, { path: '' });
 
-    outlet.activateMatch(first, CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(first, CraftTestBed.inject(CraftInjector));
     await flush();
-    outlet.activateMatch(second, CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(second, CraftTestBed.inject(CraftInjector));
     await flush();
 
     expect(vtCalls).toHaveLength(2);
@@ -1708,12 +1728,12 @@ describe('CraftRouterOutlet (view transitions)', () => {
       ],
     });
 
-    outlet = CraftTestBed.runInInjectionContext(() =>
+    outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
     outlet.activateMatch(
       makeMatch(undefined),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     expect(host.textContent).toBe('target');
     host.remove();
@@ -1774,16 +1794,15 @@ describe('collectMatchProps', () => {
 
 describe('resolveComponentInput', () => {
   it('passes through an eager component type', async () => {
-    expect(
-      await resolveComponentInput({ component: TargetCmp, componentDeps: {} }),
-    ).toBe(TargetCmp);
+    expect(await resolveComponentInput({ component: TargetCmp })).toBe(
+      TargetCmp,
+    );
   });
 
   it('resolves a lazy () => import() loader to its default export', async () => {
     expect(
       await resolveComponentInput({
         loadComponent: () => Promise.resolve({ default: TargetCmp }),
-        componentDeps: {},
       }),
     ).toBe(TargetCmp);
   });
@@ -1815,17 +1834,19 @@ describe('CraftRouterOutlet publishing a change', () => {
       providers: [
         ...provideCraftRouter([]),
         provideCraftRouterRuntimeValue(stubRouter()),
-        serviceRuntimeOverrides({ CraftRouteChainRunner: () => deferred.promise }),
+        serviceRuntimeOverrides({
+          CraftRouteChainRunner: () => deferred.promise,
+        }),
       ],
     });
-    return CraftTestBed.runInInjectionContext(() =>
+    return CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
   }
 
   function witness(read: () => string): { seen: string[]; stop(): void } {
     const seen: string[] = [];
-    const watch = CraftTestBed.runInInjectionContext(() =>
+    const watch = CraftTestBed.runInCraftContext(() =>
       craftWatch(() => {
         seen.push(read());
       }),
@@ -1854,7 +1875,7 @@ describe('CraftRouterOutlet publishing a change', () => {
 
     outlet.activateMatch(
       makeMatch(undefined),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
 
     expect(seen).toEqual(['TargetCmp:loaded']);
@@ -1864,12 +1885,17 @@ describe('CraftRouterOutlet publishing a change', () => {
   it('publishes both data sinks of a route before the page uses either', async () => {
     const outlet = setup();
     const meta = makeMeta({ stayMs: 0, blankMs: 0 });
-    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
     const { seen, stop } = witness(
-      () => `${String(meta.guardDataSink?.())}/${String(meta.resolveDataSink?.())}`,
+      () =>
+        `${String(meta.guardDataSink?.())}/${String(meta.resolveDataSink?.())}`,
     );
 
-    deferred.resolve({ kind: 'data', guardData: 'guard', resolveData: 'resolve' });
+    deferred.resolve({
+      kind: 'data',
+      guardData: 'guard',
+      resolveData: 'resolve',
+    });
     await flush();
 
     expect(seen).toEqual(['guard/resolve']);
@@ -1885,7 +1911,7 @@ describe('CraftRouterOutlet publishing a change', () => {
       () => `${String(first())}/${String(second())}`,
     );
 
-    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(EnvironmentInjector));
+    outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
 
     expect(seen).toEqual(['null/null']);
     stop();
@@ -1896,7 +1922,7 @@ describe('CraftRouterOutlet publishing a change', () => {
     outlet.displayedComponent.set(ErrCmp);
     outlet.activateMatch(
       makeMatch(makeMeta({ stayMs: 300, blankMs: 300 })),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     const { seen, stop } = witness(
       () => `${outlet.state()}:${name(outlet.displayedComponent())}`,
@@ -1915,10 +1941,10 @@ describe('CraftRouterOutlet publishing a change', () => {
         makeMeta({
           stayMs: 0,
           blankMs: 0,
-          errorComponent: { component: ErrCmp, componentDeps: {} },
+          errorComponent: { component: ErrCmp },
         }),
       ),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
     const { seen, stop } = witness(
       () =>
@@ -1939,16 +1965,15 @@ describe('CraftRouterOutlet publishing a change', () => {
     const outlet = setup();
     outlet.activateMatch(
       makeMatch(undefined),
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
-    const { seen, stop } = witness(
-      () =>
-        [
-          outlet.state(),
-          name(outlet.displayedComponent()),
-          outlet.displayedTarget() ? 'target' : '-',
-          name(outlet.targetComponent()),
-        ].join(':'),
+    const { seen, stop } = witness(() =>
+      [
+        outlet.state(),
+        name(outlet.displayedComponent()),
+        outlet.displayedTarget() ? 'target' : '-',
+        name(outlet.targetComponent()),
+      ].join(':'),
     );
 
     outlet.deactivate();

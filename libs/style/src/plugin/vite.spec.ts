@@ -21,6 +21,9 @@ import {
 const root = join(process.cwd(), 'libs/style/example');
 const alias = {
   '@craft-ts/style': join(process.cwd(), 'libs/style/src/index.ts'),
+  '@craft-ts/core/testing': join(process.cwd(), 'libs/core/src/testing.ts'),
+  '@craft-ts/core/devtools': join(process.cwd(), 'libs/core/src/devtools.ts'),
+  '@craft-ts/core/internal': join(process.cwd(), 'libs/core/src/internal.ts'),
   '@craft-ts/core': join(process.cwd(), 'libs/core/src/index.ts'),
 };
 
@@ -84,6 +87,9 @@ describe('the plugin evaluates the style modules and emits the sheet', () => {
     // points it at the package it ships in (issue #36).
     const files = await findStyleModules(root);
     const { dump } = await emitStyles(files, {
+      '@craft-ts/core/testing': alias['@craft-ts/core/testing'],
+      '@craft-ts/core/devtools': alias['@craft-ts/core/devtools'],
+      '@craft-ts/core/internal': alias['@craft-ts/core/internal'],
       '@craft-ts/core': alias['@craft-ts/core'],
     });
 

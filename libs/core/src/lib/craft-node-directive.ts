@@ -1,4 +1,8 @@
-import { runInInjectionContext, type EffectRef, type Injector } from './host/craft-compat';
+import {
+  runInCraftContext,
+  type EffectRef,
+  type CraftInjector,
+} from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 import {
   CRAFT_REGISTRATION_TARGET,
@@ -21,19 +25,27 @@ const craftNodeEffectFactoryService = ɵcraftValueService(
   { name: 'CraftNodeEffectFactory', providedIn: 'toProvide' },
   (inputs: { $provided: CraftNodeEffectFactory }) => inputs.$provided,
 ) as unknown as {
-  CraftNodeEffectFactory: () => Generator<never, CraftNodeEffectFactory, unknown>;
-  provideCraftNodeEffectFactory: (value: CraftNodeEffectFactory) => CraftServiceProvider;
+  CraftNodeEffectFactory: () => Generator<
+    never,
+    CraftNodeEffectFactory,
+    unknown
+  >;
+  provideCraftNodeEffectFactory: (
+    value: CraftNodeEffectFactory,
+  ) => CraftServiceProvider;
   CRAFT_NODE_EFFECT_FACTORY_META_DATA: { inject(): CraftNodeEffectFactory };
 };
 
-export const CraftNodeEffectFactory = craftNodeEffectFactoryService.CraftNodeEffectFactory;
+export const CraftNodeEffectFactory =
+  craftNodeEffectFactoryService.CraftNodeEffectFactory;
 export const provideCraftNodeEffectFactory = (
   value: CraftNodeEffectFactory,
-): CraftServiceProvider => craftNodeEffectFactoryService.provideCraftNodeEffectFactory(value);
+): CraftServiceProvider =>
+  craftNodeEffectFactoryService.provideCraftNodeEffectFactory(value);
 export const ɵinjectCraftNodeEffectFactoryIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftNodeEffectFactory =>
-  runInInjectionContext(injector, () =>
+  runInCraftContext(injector, () =>
     craftNodeEffectFactoryService.CRAFT_NODE_EFFECT_FACTORY_META_DATA.inject(),
   );
 
@@ -44,7 +56,7 @@ export interface CraftNodeDirectiveContext<
   >,
 > {
   readonly element: Element;
-  readonly injector: Injector;
+  readonly injector: CraftInjector;
   readonly renderer: CraftDomAdapter;
   /**
    * The current directive inputs. Reading this property inside an effect tracks

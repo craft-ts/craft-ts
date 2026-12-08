@@ -4,11 +4,8 @@ import {
   TemplateRendersNamedElementWhen,
 } from '@craft-ts/component';
 import type { ExtractDeps, GetServiceDependencies } from '@craft-ts/core';
-import {
-  setupCraftServiceTestingByRegister,
-  craftUse,
-  type GetServiceOutput,
-} from '@craft-ts/core';
+import { craftUse, type GetServiceOutput } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 import { describe, expect, it, vi } from 'vitest';
 import GlobalQuery, { GlobalQueryView, provideGlobalQueryView } from './query';

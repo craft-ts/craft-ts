@@ -56,9 +56,7 @@ export type VisualAppPage = {
   readonly url: string;
   /** Dependency-graph component id used to fingerprint the capture. */
   readonly component: string;
-  /** @deprecated Prefer explicit scenarios. */
-  readonly mocks?: HappyPathHttpMocks;
-  readonly scenarios?: readonly VisualAppScenario[];
+  readonly scenarios: readonly VisualAppScenario[];
   /** Shared shell components whose code and endpoints affect this page. */
   readonly dependencies?: readonly string[];
 };
@@ -236,9 +234,9 @@ export function defineVisualAppConfig<const Input extends VisualAppConfigInput>(
       typeof page.route !== 'string'
     )
       throw new Error(`Invalid page '${page.id}'.`);
-    if (!page.scenarios && !page.mocks)
-      throw new Error(`Page '${page.id}' needs scenarios or legacy mocks.`);
-    const scenarios = visualAppScenarios(page);
+    if (!Array.isArray(page.scenarios))
+      throw new Error(`Page '${page.id}' needs scenarios.`);
+    const scenarios: readonly VisualAppScenario[] = page.scenarios;
     if (!scenarios.some((s) => s.category === 'happy-path'))
       throw new Error(`Page '${page.id}' needs a happy path.`);
     const scenarioIds = new Set<string>();
@@ -538,28 +536,6 @@ export function defineVisualHttpMocks(
 export const visualHttpSources = (
   mocks: VisualHttpMocks | HappyPathHttpMocks,
 ): readonly string[] => ('sources' in mocks ? mocks.sources : [mocks.source]);
-/** Legacy happy paths are adapted, retaining their historical ids. */
-export function visualAppScenarios(
-  page: VisualAppPage,
-): readonly VisualAppScenario[] {
-  if (page.scenarios) return page.scenarios;
-  if (!page.mocks) return [];
-  return [
-    {
-      id: 'happy-path',
-      label: 'Happy path',
-      category: 'happy-path',
-      mocks: page.mocks,
-      steps: [
-        {
-          action: 'capture',
-          id: 'page',
-          expect: [{ kind: 'url', url: page.url }],
-        },
-      ],
-    },
-  ];
-}
 /** The single identity/product function shared by producers, status and review. */
 export function visualAppCaptureTargets(
   config: VisualAppConfig,
@@ -567,16 +543,14 @@ export function visualAppCaptureTargets(
   const encode = (part: string) =>
     encodeURIComponent(part).replace(/-/g, '%2D');
   return config.pages.flatMap((page) =>
-    visualAppScenarios(page).flatMap((scenario) =>
+    page.scenarios.flatMap((scenario) =>
       scenario.steps
         .filter(
           (step): step is VisualAppCaptureStep => step.action === 'capture',
         )
         .flatMap((capture) =>
           Object.entries(config.viewports).map(([viewportName, viewport]) => {
-            const id = page.scenarios
-              ? `app--${[page.id, scenario.id, capture.id, viewportName].map(encode).join('--')}`
-              : `${page.id}--happy-path--${viewportName}`;
+            const id = `app--${[page.id, scenario.id, capture.id, viewportName].map(encode).join('--')}`;
             return {
               id,
               subject: `visual:${page.component}#${id}`,

@@ -1,16 +1,24 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  CraftTestBed,
   createServerFunctionFetchTransport,
   provideCraftRouter,
   provideServerFunctionTransport,
-  ɵInjector as Injector,
-  ɵinjectCraftRouterRuntime,
-  ɵrunInInjectionContext,
+  CraftInjector,
+  runInCraftContext,
 } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
-import { afterEach, beforeEach, describe, expect, inject, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from 'vitest';
 import { provideClaimedUserId } from '../shared/claimed-user-id';
 import { AppShell } from './app-shell';
 import { appRoutes } from './app.routes';
@@ -49,7 +57,11 @@ describe('demo with server function pages', () => {
     });
     element = document.createElement('div');
     document.body.append(element);
-    mounted = mountCraftComponent(AppShell, element, CraftTestBed.inject(Injector));
+    mounted = mountCraftComponent(
+      AppShell,
+      element,
+      CraftTestBed.inject(CraftInjector),
+    );
     CraftTestBed.tick();
   });
 
@@ -60,7 +72,7 @@ describe('demo with server function pages', () => {
   });
 
   const open = (url: string) => {
-    const router = ɵrunInInjectionContext(CraftTestBed.inject(Injector), () =>
+    const router = runInCraftContext(CraftTestBed.inject(CraftInjector), () =>
       ɵinjectCraftRouterRuntime(),
     );
     if (!router) throw new Error('Craft router was not provided');
@@ -68,17 +80,23 @@ describe('demo with server function pages', () => {
     CraftTestBed.tick();
   };
   const shows = (text: string) =>
-    vi.waitFor(() => expect(element.textContent).toContain(text), { timeout: 5_000 });
+    vi.waitFor(() => expect(element.textContent).toContain(text), {
+      timeout: 5_000,
+    });
   const search = async (input: string, value: string) => {
     const field = await vi.waitFor(() => {
-      const found = element.querySelector<HTMLInputElement>(`input[data-craft-name="${input}"]`);
+      const found = element.querySelector<HTMLInputElement>(
+        `input[data-craft-name="${input}"]`,
+      );
       expect(found).not.toBeNull();
       return found!;
     });
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true }));
     CraftTestBed.tick();
-    field.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    field.form!.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
     CraftTestBed.tick();
   };
 

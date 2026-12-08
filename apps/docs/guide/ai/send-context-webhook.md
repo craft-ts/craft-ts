@@ -175,7 +175,7 @@ import {
   SEND_CONTEXT_RECORD_CONTROLLER,
   SEND_CONTEXT_SESSION,
 } from '@craft-ts/component';
-import { ɵinject as inject } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
 
 const record = inject(SEND_CONTEXT_RECORD_CONTROLLER);
 record.startRecord('Checkout failure');
@@ -199,11 +199,11 @@ emission, subscription, clearing, and programmatic export.
 
 There are four levels of UI customization:
 
-| Provider                                                                  | What it replaces or adds                  | When to use it                                                     |
-| ------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
-| `provideSendContextToAi({ launcherLabel: 'Share context' })`              | The default launcher text                 | Change the visible button label                                    |
-| `provideSendContextChatComponent(() => MyChat)`                           | The default chat panel                    | Keep the built-in launcher and context menu, but replace the panel |
-| `provideSendContextUiRenderer(() => MyRenderer)`                          | The complete renderer                     | Own the launcher/chat lifecycle and render the whole experience    |
+| Provider                                                                                                         | What it replaces or adds                  | When to use it                                                     |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
+| `provideSendContextToAi({ launcherLabel: 'Share context' })`                                                     | The default launcher text                 | Change the visible button label                                    |
+| `provideSendContextChatComponent(() => MyChat)`                                                                  | The default chat panel                    | Keep the built-in launcher and context menu, but replace the panel |
+| `provideSendContextUiRenderer(() => MyRenderer)`                                                                 | The complete renderer                     | Own the launcher/chat lifecycle and render the whole experience    |
 | `provideSendContextLauncherComponent(() => MyLauncher)` / `provideSendContextContextMenuComponent(() => MyMenu)` | The floating launcher or right-click menu | Match the application's controls or visual language                |
 
 The complete renderer receives `SendContextUiContext`. It exposes the live

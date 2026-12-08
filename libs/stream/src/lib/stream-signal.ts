@@ -1,18 +1,20 @@
 import {
-  ɵrunCraftCleanups,
   DestroyRef,
   craftSignal,
-  ɵHOST_TAG_LIST as HOST_TAG_LIST,
-  ɵcreateHostTaggedInjector as createHostTaggedInjector,
-  ɵinjectAppSnapshotRegistry as injectAppSnapshotRegistry,
   createNamedPrimitiveGen,
-  ɵInjector as Injector,
-  ɵinject as inject,
+  CraftInjector,
   type CompleteServiceDependencyMapFromYielded,
   type NamedCraftPrimitiveGen,
   type Signal,
   type SERVICE_HELPER_DEPENDENCIES,
 } from '@craft-ts/core';
+import {
+  ɵrunCraftCleanups,
+  ɵHOST_TAG_LIST as HOST_TAG_LIST,
+  ɵcreateHostTaggedInjector as createHostTaggedInjector,
+  ɵinjectAppSnapshotRegistry as injectAppSnapshotRegistry,
+  ɵinject as inject,
+} from '@craft-ts/core/internal';
 import {
   captureStreamContext,
   createSink,
@@ -80,7 +82,7 @@ export function streamSignal<const Name extends string, A, Y>(
   Name,
   StreamSignalRef<A, StreamExceptions<Y>, ServiceDependencies<Y>>
 > {
-  const injector = inject(Injector);
+  const injector = inject(CraftInjector);
   const destroyRef = inject(DestroyRef);
 
   const value = craftSignal<A | undefined>(undefined);

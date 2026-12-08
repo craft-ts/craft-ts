@@ -1,14 +1,16 @@
-import type { Injector } from './host-runtime';
+import type { CraftInjector } from './host-runtime';
 import {
-  ɵdestroyCraftOwner,
   type CraftServiceProvider,
   type CraftTemporalRuntime,
   type TemporalTaskHandle,
+} from '@craft-ts/core';
+import {
+  ɵdestroyCraftOwner,
   ɵcraftValueService,
   ɵonCraftTemporalRuntimeOverride,
   ɵresolveOptionalService,
   ɵSERVICE_NOT_FOUND,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import { craftDirective } from './directive';
 import type { CraftDirective } from './types';
 
@@ -100,7 +102,7 @@ export const provideForScheduler = (
   value: ForScheduler,
 ): CraftServiceProvider => forSchedulerService.provideForScheduler(value);
 export const ɵinjectForSchedulerIn = (
-  injector: Injector,
+  injector: CraftInjector,
 ): ForScheduler | null => {
   try {
     // Asked with a fallback: most lists have no scheduler provided, and an

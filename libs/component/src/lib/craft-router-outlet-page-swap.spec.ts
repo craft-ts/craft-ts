@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-import {
-  provideCraftRouter,
-  ɵinjectCraftRouterRuntime,
-} from '@craft-ts/core';
-import { runInInjectionContext } from './host-runtime';
+import { provideCraftRouter } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { runInCraftContext } from './host-runtime';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { craftComponent } from './component';
 import { CraftRouterOutlet } from './craft-router-outlet';
@@ -35,8 +33,9 @@ describe('the router outlet swapping one page for another', () => {
         { path: 'b/:slug', component: PageB as never },
       ]) as never,
     });
-    const router = runInInjectionContext(rendered.injector, () =>
-      ɵinjectCraftRouterRuntime()!,
+    const router = runInCraftContext(
+      rendered.injector,
+      () => ɵinjectCraftRouterRuntime()!,
     );
     await router.navigateByUrl('/a/1');
     await rendered.flush();

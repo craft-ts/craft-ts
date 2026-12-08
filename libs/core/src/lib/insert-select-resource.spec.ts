@@ -1,7 +1,4 @@
-import {
-  computed,
-  type Signal,
-} from './host/craft-compat';
+import { computed, type Signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { asyncProcess } from './async-process';
 import { craftUse } from './craft-use';
@@ -33,7 +30,7 @@ describe('insertSelectResource types', () => {
   afterEach(() => vi.useRealTimers());
 
   it('preserves array item and nested object types for query', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _users = craftUse(
         query(
           'users',
@@ -77,7 +74,7 @@ describe('insertSelectResource types', () => {
   });
 
   it('preserves object property types for mutation', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _saveUser = craftUse(
         mutation(
           'saveUser',
@@ -108,7 +105,7 @@ describe('insertSelectResource types', () => {
   });
 
   it('preserves array item types for asyncProcess', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const _processUsers = craftUse(
         asyncProcess(
           'processUsers',
@@ -142,7 +139,7 @@ describe('insertSelectResource types', () => {
   });
 
   it('updates a selected query array item and keeps the query runtime kind', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const users = craftUse(
         query(
           'runtimeUsers',
@@ -205,7 +202,7 @@ describe('insertSelectResource types', () => {
   });
 
   it('updates a selected mutation object property and keeps the mutation runtime kind', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const saveUser = craftUse(
         mutation(
           'runtimeSaveUser',
@@ -246,7 +243,7 @@ describe('insertSelectResource types', () => {
   });
 
   it('updates a selected asyncProcess array item and keeps the asyncProcess runtime kind', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const processUsers = craftUse(
         asyncProcess(
           'runtimeProcessUsers',
@@ -290,7 +287,7 @@ describe('insertSelectResource types', () => {
   });
 
   it('does not accept grouped resources until per-resource selection is defined', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftUse(
           query(
@@ -321,7 +318,7 @@ describe('insertSelectResource types', () => {
 
 describe('resource select aliases', () => {
   it('keeps the selector factory type on all aliases', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const users = craftUse(
         query(
           'querySelectAlias',

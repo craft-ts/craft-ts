@@ -77,8 +77,8 @@ export async function applyMountShapePrototype(
     );
     await patch(
       paths.compat,
-      '  _debugName?: string,\n): EnvironmentInjector & CraftInjector {',
-      '  _debugName?: string,\n  prototypeLayoutKey?: object,\n): EnvironmentInjector & CraftInjector {',
+      '  _debugName?: string,\n): CraftInjector & CraftInjector {',
+      '  _debugName?: string,\n  prototypeLayoutKey?: object,\n): CraftInjector & CraftInjector {',
     );
     await patch(
       paths.compat,
@@ -87,8 +87,8 @@ export async function applyMountShapePrototype(
     );
     await patch(
       paths.render,
-      "    ], context.injector as EnvironmentInjector, 'CraftComponent');",
-      "    ], context.injector as EnvironmentInjector, 'CraftComponent', node.component);",
+      "    ], context.injector as CraftInjector, 'CraftComponent');",
+      "    ], context.injector as CraftInjector, 'CraftComponent', node.component);",
     );
   } else if (name === 'slots') {
     await applyMountShapePrototype('layout', { paths, patch, scratch });

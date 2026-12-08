@@ -1,6 +1,4 @@
-import {
-  signal,
-} from '../host/craft-compat';
+import { signal } from '../host/craft-compat';
 import { CraftTestBed } from '../host/craft-test-bed';
 import { resourceById } from '../resource-by-id';
 import {
@@ -11,7 +9,7 @@ import {
 describe('resourceByIdChangesTracker', () => {
   it('should return hasChange false and empty arrays for the first read', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const params = signal({ id: '1' });
       const resourceByIdRef = resourceById({
         params,
@@ -38,7 +36,7 @@ describe('resourceByIdChangesTracker', () => {
 
   it('should track resolved resources', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const params = signal({ id: '1' });
       const resourceByIdRef = resourceById({
         params,
@@ -68,7 +66,7 @@ describe('resourceByIdChangesTracker', () => {
 
   it('should track multiple resolved resources in same cycle', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const params = signal({ id: '1' });
       const resourceByIdRef = resourceById({
         params,
@@ -101,7 +99,7 @@ describe('resourceByIdChangesTracker', () => {
 
   it('should track loading resources', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const params = signal({ id: '1' });
       const resourceByIdRef = resourceById({
         params,
@@ -129,7 +127,7 @@ describe('resourceByIdChangesTracker', () => {
 
   it('should track error resources', async () => {
     vi.useFakeTimers();
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const params = signal({ id: '1' });
       const resourceByIdRef = resourceById({
         params,

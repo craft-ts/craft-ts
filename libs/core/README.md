@@ -15,6 +15,16 @@ The current beta requires Node.js 20.19+ (or 22.12+). CraftTS has no
 framework runtime dependency: reactivity is built on
 [alien-signals](https://github.com/stackblitz/alien-signals).
 
+## Entry points
+
+| Import                    | What it holds                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `@craft-ts/core`          | The application API                                                                   |
+| `@craft-ts/core/server`   | Server functions and their adapters (needs `effect`)                                  |
+| `@craft-ts/core/testing`  | `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`                   |
+| `@craft-ts/core/devtools` | `provideCraftDevTools` and the dev-tools bridge — development builds only             |
+| `@craft-ts/core/internal` | `ɵ` hooks for the other `@craft-ts/*` packages — no stability guarantee, not for apps |
+
 ## Quick start
 
 ```ts

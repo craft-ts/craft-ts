@@ -3,7 +3,7 @@ import {
   CraftGenShortCircuit,
   setForeignSyncYieldBridge,
   type ForeignSyncYieldContext,
-  ɵInjector as Injector,
+  CraftInjector,
 } from '@craft-ts/core';
 import { Cause, Effect, Exit, Option } from 'effect';
 import { resolveEffectLevel } from './effect-level';
@@ -165,7 +165,7 @@ export function syncEffect<A, E, R>(
  */
 function runSyncEffectRequest(
   request: SyncEffectRequest,
-  injector: Injector,
+  injector: CraftInjector,
 ): unknown {
   const level = resolveEffectLevel(injector);
   const run = level

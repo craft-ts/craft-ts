@@ -83,9 +83,27 @@ resolved. `appStart: true` makes the service eager during app initialization.
   including when a global service must depend on a configured provider.
 - Use `abstract` when the implementation should be chosen by the mounting site.
 - For startup-only logic that should run when the app boots but is not injected
-  elsewhere, prefer `function` together with `provideAppInitializer(...)`. If
+  elsewhere, prefer `function` together with `provideAppStart(...)`. If
   the same instance also needs to be injected by other services, use `global`
   instead.
+
+## The injector
+
+Every scope above lives in a `CraftInjector`. Inside a service, a component or
+a route, Craft already runs in the right one. Code outside them — a test, a
+bootstrap script — runs a function in an injector's context with
+`runInCraftContext(injector, fn)`; `CraftInjector` is also the token that
+resolves to the injector asking for it:
+
+```typescript
+import { CraftInjector, runInCraftContext } from '@craft-ts/core';
+
+const injector = CraftInjector.create({ providers: [] });
+const same = runInCraftContext(injector, () => injector.get(CraftInjector));
+```
+
+A `provide…` helper that returns several providers at once returns
+`CraftProviders`; spread it into any `providers` array.
 
 ## See Also
 

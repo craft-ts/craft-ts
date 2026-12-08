@@ -1,4 +1,4 @@
-import { inject, InjectionToken, type Provider } from './host/craft-compat';
+import { inject, CraftToken, type Provider } from './host/craft-compat';
 
 /** Randomness used by Craft code, so a recording or replay can replace it. */
 export interface CraftRandomRuntime {
@@ -9,7 +9,7 @@ export interface CraftRandomRuntime {
   uuid(): string;
 }
 
-export const CRAFT_RANDOM_RUNTIME = new InjectionToken<CraftRandomRuntime>(
+export const CRAFT_RANDOM_RUNTIME = new CraftToken<CraftRandomRuntime>(
   'CRAFT_RANDOM_RUNTIME',
   {
     providedIn: 'root',

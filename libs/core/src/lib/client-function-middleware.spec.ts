@@ -3,8 +3,8 @@ import {
   craftUse,
   flattenClientMiddlewares,
   runClientMiddlewareChain,
-  CraftTestBed,
 } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { craftMiddleware } from '@craft-ts/core/server';
 
 const trace: string[] = [];

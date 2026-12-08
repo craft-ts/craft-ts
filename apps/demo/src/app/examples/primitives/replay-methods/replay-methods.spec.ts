@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { beforeEach, describe, expect, it } from 'vitest';
 import ReplayMethods from './replay-methods';
@@ -16,7 +17,7 @@ describe('ReplayMethods example', () => {
     const mounted = mountCraftComponent(
       ReplayMethods,
       element,
-      CraftTestBed.inject(Injector),
+      CraftTestBed.inject(CraftInjector),
     );
     CraftTestBed.tick();
 
@@ -31,24 +32,24 @@ describe('ReplayMethods example', () => {
 
     click('record-cell-action-0');
     click('record-cell-action-1');
-    expect(element.querySelector('[data-testid="cell-0"]')?.textContent).toContain(
-      '1 action(s)',
-    );
-    expect(element.querySelector('[data-testid="cell-1"]')?.textContent).toContain(
-      '1 action(s)',
-    );
+    expect(
+      element.querySelector('[data-testid="cell-0"]')?.textContent,
+    ).toContain('1 action(s)');
+    expect(
+      element.querySelector('[data-testid="cell-1"]')?.textContent,
+    ).toContain('1 action(s)');
 
     click('pipe-add-one');
     click('pipe-add-through-previous');
-    expect(element.querySelector('[data-testid="craft-pipe-case"]')?.textContent).toContain(
-      'Compteur : 2',
-    );
+    expect(
+      element.querySelector('[data-testid="craft-pipe-case"]')?.textContent,
+    ).toContain('Compteur : 2');
 
     click('source-emit');
     click('source-emit');
-    expect(element.querySelector('[data-testid="source-case"]')?.textContent).toContain(
-      'Événements reçus : 2',
-    );
+    expect(
+      element.querySelector('[data-testid="source-case"]')?.textContent,
+    ).toContain('Événements reçus : 2');
 
     mounted.destroy();
   });

@@ -9,7 +9,7 @@ import {
   getCurrentCraftInjector,
   ɵcreateChildFromProviderSet,
   ɵprepareCraftProviders,
-  type CraftInjector,
+  type CraftInjector as CraftInjectorApi,
   type CraftInjectToken,
   type CraftProvider,
   type ɵCraftProviderSet,
@@ -32,25 +32,19 @@ export type Type<T> = new (...args: any[]) => T;
 export type AbstractType<T> = abstract new (...args: any[]) => T;
 export type ValueEqualityFn<T> = (a: T, b: T) => boolean;
 
+/**
+ * A Craft injector: it resolves providers, runs code in its context and owns
+ * what it created until it is destroyed. As a value, `CraftInjector` is also
+ * the token that resolves to the injector asking for it.
+ */
+export type CraftInjector = CraftInjectorApi;
+
 /** Narrow injector shape for option bags that leak into the public type graph. */
 export type InjectorHandle = CraftInjector;
 
-export interface Injector extends CraftInjector {
-  get<T>(token: ProviderToken<T>): T;
-  get<T>(token: ProviderToken<T>, notFoundValue: null): T | null;
-  get<T>(token: ProviderToken<T>, notFoundValue: T): T;
-  get<T>(
-    token: ProviderToken<T>,
-    notFoundValue?: T | null,
-    flags?: object,
-  ): T | null;
-}
-export interface EnvironmentInjector extends Injector {
-  destroy(): void;
-  readonly destroyed: boolean;
-}
-export type EnvironmentProviders = {
-  ɵbrand: 'EnvironmentProviders';
+/** Providers grouped by a `provide…` helper, accepted wherever providers are. */
+export type CraftProviders = {
+  ɵbrand: 'CraftProviders';
 };
 export type ValueProvider = {
   provide: object;
@@ -84,11 +78,11 @@ export type CraftProviderValue =
   | FactoryProvider
   | ClassProvider
   | ExistingProvider
-  | EnvironmentProviders
+  | CraftProviders
   | any[];
 export type Provider = CraftProviderValue;
-export type ApplicationConfig = {
-  providers: Array<Provider | EnvironmentProviders>;
+export type CraftApplicationConfig = {
+  providers: Array<Provider | CraftProviders>;
 };
 
 export type ResourceStatus =
@@ -151,7 +145,7 @@ export type CreateEffectOptions = {
 };
 
 export type ProviderToken<T> =
-  | InjectionToken<T>
+  | CraftToken<T>
   | Type<T>
   | AbstractType<T>
   | CraftInjectToken<T>;
@@ -160,7 +154,11 @@ export type EffectRef = { destroy(): void };
 
 const rootDefaultProviders: Provider[] = [];
 
-export class InjectionToken<T> {
+/**
+ * A dependency key that is not a class: a token's value comes from a
+ * provider, or from its default `factory` when nothing provides it.
+ */
+export class CraftToken<T> {
   readonly debugName: string;
   readonly ɵfactory?: () => T;
   constructor(
@@ -231,12 +229,9 @@ export function ɵdestroyCraftDestroyRef(ref: DestroyRef): void {
   runCraftCleanups(state.callbacks.splice(0));
 }
 
-const INJECTOR_TOKEN = new InjectionToken<CraftInjector>('Injector');
-const ENVIRONMENT_INJECTOR_TOKEN = new InjectionToken<CraftInjector>(
-  'EnvironmentInjector',
-);
+const INJECTOR_TOKEN = new CraftToken<CraftInjector>('CraftInjector');
 
-export const Injector = Object.assign(INJECTOR_TOKEN, {
+export const CraftInjector = Object.assign(INJECTOR_TOKEN, {
   NULL: createCraftInjector([]),
   create(options: {
     providers: readonly unknown[];
@@ -244,36 +239,34 @@ export const Injector = Object.assign(INJECTOR_TOKEN, {
     name?: string;
   }): CraftInjector {
     const parent = options.parent ?? createCraftInjector([]);
-    return createEnvironmentInjector(
-      options.providers,
-      parent as CraftInjector | Injector,
-      options.name,
-    );
+    return createCraftChildInjector(options.providers, parent, options.name);
   },
 });
 
-export const EnvironmentInjector = ENVIRONMENT_INJECTOR_TOKEN;
-
-export const DOCUMENT = new InjectionToken<Document>('DOCUMENT', {
+export const CRAFT_DOCUMENT = new CraftToken<Document>('CRAFT_DOCUMENT', {
   factory: () => globalThis.document,
 });
 
-export const LOCALE_ID = new InjectionToken<string>('LOCALE_ID', {
+export const CRAFT_LOCALE_ID = new CraftToken<string>('CRAFT_LOCALE_ID', {
   factory: () => 'en-US',
 });
 
-export const APP_INITIALIZER = new InjectionToken<Array<() => unknown>>(
-  'APP_INITIALIZER',
+/**
+ * The application's start work: `craftAppConfig` adds one entry per app-start
+ * service, {@link provideAppStart} adds a plain function.
+ */
+export const CRAFT_APP_START = new CraftToken<Array<() => unknown>>(
+  'CRAFT_APP_START',
   { factory: () => [], multi: true },
 );
 
 /**
- * Initializers are invoked synchronously when the status is first resolved;
+ * Start functions are invoked synchronously when the status is first resolved;
  * the promise only represents completion of any asynchronous results they
  * return. That keeps startup side effects observable immediately while still
  * giving hosts one completion point to await.
  */
-export class ApplicationInitStatus {
+export class AppStartStatus {
   private _done = false;
   readonly donePromise: Promise<void>;
 
@@ -304,7 +297,7 @@ export class ApplicationInitStatus {
   }
 }
 
-export class ErrorHandler {
+export class CraftErrorHandler {
   handleError(error: unknown): void {
     console.error(error);
   }
@@ -316,7 +309,7 @@ export function ɵsetCraftDevMode(isDev: boolean | undefined): void {
   craftDevMode = isDev;
 }
 
-export function isDevMode(): boolean {
+export function isCraftDevMode(): boolean {
   if (craftDevMode !== undefined) {
     return craftDevMode;
   }
@@ -329,7 +322,8 @@ export function isDevMode(): boolean {
   );
 }
 
-export class ElementRef<T = HTMLElement> {
+/** The host element of the component being created. */
+export class HostElementRef<T = HTMLElement> {
   nativeElement: T;
   constructor(nativeElement: T) {
     this.nativeElement = nativeElement;
@@ -375,18 +369,14 @@ export class EventEmitter<T> {
 }
 
 function isInjectorToken(token: unknown): boolean {
-  return (
-    token === Injector ||
-    token === EnvironmentInjector ||
-    token === INJECTOR_TOKEN
-  );
+  return token === INJECTOR_TOKEN;
 }
 
 function isDestroyRefToken(token: unknown): boolean {
   return token === DestroyRef;
 }
 
-export function inject<T>(token: InjectionToken<T>): T;
+export function inject<T>(token: CraftToken<T>): T;
 export function inject<T>(token: Type<T>): T;
 export function inject<T>(token: AbstractType<T>): T;
 export function inject<T>(token: ProviderToken<T>): T;
@@ -437,16 +427,14 @@ export function inject<T>(
   return injector.get(token as object) as T;
 }
 
-export function assertInInjectionContext(
+export function assertInCraftContext(
   _fn?: (...args: never[]) => unknown,
 ): void {
-  inject(Injector);
+  inject(CraftInjector);
 }
 
-export function runInInjectionContext<T>(
-  injector: CraftInjector,
-  fn: () => T,
-): T {
+/** Runs `fn` in the context of `injector`, where `yield*` and `inject` resolve. */
+export function runInCraftContext<T>(injector: CraftInjector, fn: () => T): T {
   return injector.run(fn);
 }
 
@@ -551,7 +539,7 @@ export function toCraftProviders(
   });
 }
 
-// Declarations every environment injector carries. Each factory builds its
+// Declarations every child injector carries. Each factory builds its
 // value from the injector that resolves it, and records, results and caches
 // stay per injector, so the declarations themselves can be shared.
 const STANDARD_ENVIRONMENT_PROVIDERS: readonly CraftProvider[] = [
@@ -561,24 +549,23 @@ const STANDARD_ENVIRONMENT_PROVIDERS: readonly CraftProvider[] = [
     ɵtransient: true,
   },
   {
-    token: ENVIRONMENT_INJECTOR_TOKEN,
-    useFactory: (injector) => injector,
-    ɵtransient: true,
-  },
-  {
-    token: ApplicationInitStatus,
+    token: AppStartStatus,
     useFactory: (injector) =>
-      new ApplicationInitStatus(injector.get(APP_INITIALIZER, []), (fn) =>
+      new AppStartStatus(injector.get(CRAFT_APP_START, []), (fn) =>
         injector.run(fn),
       ),
   },
 ];
 
-export function createEnvironmentInjector(
+/**
+ * A child of `parent` holding `providers`, with its own `DestroyRef`: the
+ * application, test and component roots are created this way.
+ */
+export function createCraftChildInjector(
   providers: readonly unknown[],
   parent: CraftInjector,
   _debugName?: string,
-): EnvironmentInjector & CraftInjector {
+): CraftInjector {
   const destroyRef = new DestroyRef();
   const child = parent.createChild([
     { token: DestroyRef, useValue: destroyRef },
@@ -592,7 +579,7 @@ export function createEnvironmentInjector(
   return child;
 }
 
-// The DestroyRef of a prepared environment injector is the one attached to
+// The DestroyRef of a prepared child injector is the one attached to
 // it when it is created: the declaration is shared, the value is not.
 const ATTACHED_DESTROY_REF: CraftProvider = {
   token: DestroyRef,
@@ -602,12 +589,12 @@ const ATTACHED_DESTROY_REF: CraftProvider = {
 };
 
 /**
- * The providers of an environment injector, prepared once for every injector
- * {@link ɵcreatePreparedEnvironmentInjector} creates from them. The providers
+ * The providers of a child injector, prepared once for every injector
+ * {@link ɵcreatePreparedChildInjector} creates from them. The providers
  * must hold nothing that belongs to one injector: what differs from one to
  * the next is attached to it and read through {@link ɵinjectorInstance}.
  */
-export function ɵprepareEnvironmentProviders(
+export function ɵprepareChildInjectorProviders(
   providers: readonly unknown[],
 ): ɵCraftProviderSet {
   return ɵprepareCraftProviders([
@@ -618,14 +605,14 @@ export function ɵprepareEnvironmentProviders(
 }
 
 /**
- * {@link createEnvironmentInjector} from prepared providers. `instance` is
+ * {@link createCraftChildInjector} from prepared providers. `instance` is
  * what the creator attaches to this injector for its providers to read.
  */
-export function ɵcreatePreparedEnvironmentInjector(
+export function ɵcreatePreparedChildInjector(
   prepared: ɵCraftProviderSet,
   parent: CraftInjector,
   instance?: unknown,
-): EnvironmentInjector & CraftInjector {
+): CraftInjector {
   const destroyRef = new DestroyRef();
   const child = ɵcreateChildFromProviderSet(
     parent,
@@ -646,15 +633,23 @@ export function ɵinjectorInstance(injector: CraftInjector): unknown {
   return (injector as CraftInjector & { ɵinstance?: unknown }).ɵinstance;
 }
 
-export function provideAppInitializer(fn: () => unknown): Provider {
-  return { provide: APP_INITIALIZER, useValue: fn, multi: true };
+/**
+ * Runs `fn` when the application starts, before it renders. The application
+ * waits for a returned promise or stream to settle. A service that owns its
+ * start work declares it with `onAppStart` instead.
+ */
+export function provideAppStart(fn: () => unknown): Provider {
+  return { provide: CRAFT_APP_START, useValue: fn, multi: true };
 }
 
-export const ɵINJECTOR_SCOPE = new InjectionToken<string>('INJECTOR_SCOPE', {
-  factory: () => 'root',
-});
+export const ɵCRAFT_INJECTOR_SCOPE = new CraftToken<string>(
+  'CRAFT_INJECTOR_SCOPE',
+  {
+    factory: () => 'root',
+  },
+);
 
-export const ɵEffectScheduler = new InjectionToken<{ flush(): void }>(
+export const ɵEffectScheduler = new CraftToken<{ flush(): void }>(
   'EffectScheduler',
   {
     factory: () => ({

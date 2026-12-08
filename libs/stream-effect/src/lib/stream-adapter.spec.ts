@@ -5,7 +5,7 @@ import {
   fixedTemporalSchedule,
   sequenceTemporalSchedule,
   subject,
-  ɵInjector as Injector,
+  CraftInjector,
   type CraftException,
 } from '@craft-ts/core';
 import { provideLayer } from '@craft-ts/effect';
@@ -56,7 +56,7 @@ type Recorded<A> = {
 
 function record<A, Y>(
   stream: CraftStream<A, Y>,
-  options?: { injector?: Injector },
+  options?: { injector?: CraftInjector },
 ): Recorded<A> {
   const recorded: Recorded<A> = {
     values: [],

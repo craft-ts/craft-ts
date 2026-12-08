@@ -1,16 +1,16 @@
 import {
-  assertInInjectionContext,
+  assertInCraftContext,
   computed,
   batch as craftBatch,
   DestroyRef,
   inject,
-  Injector,
+  CraftInjector,
   isSignal,
   Provider,
   ResourceLoaderParams,
   ResourceOptions,
   ResourceStreamingLoader,
-  runInInjectionContext,
+  runInCraftContext,
   Signal,
   signal,
   untracked,
@@ -1218,7 +1218,7 @@ function createAsyncProcessRef<
     provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
     ...(AsyncProcessConfig.providers ?? []),
   ];
-  let injector: Injector | undefined;
+  let injector: CraftInjector | undefined;
   if (
     [
       'params' in AsyncProcessConfig ? AsyncProcessConfig.params : undefined,
@@ -1228,9 +1228,9 @@ function createAsyncProcessRef<
       ...insertions,
     ].some((value) => isGeneratorFunction(value))
   ) {
-    assertInInjectionContext(asyncProcess);
+    assertInCraftContext(asyncProcess);
     injector = ɵcreateHostTaggedInjector(
-      inject(Injector),
+      inject(CraftInjector),
       `asyncProcess:${name}`,
       asyncExtraProviders,
     );
@@ -1238,9 +1238,9 @@ function createAsyncProcessRef<
 
   const getInjector = () => {
     if (!injector) {
-      assertInInjectionContext(asyncProcess);
+      assertInCraftContext(asyncProcess);
       injector = ɵcreateHostTaggedInjector(
-        inject(Injector),
+        inject(CraftInjector),
         `asyncProcess:${name}`,
         asyncExtraProviders,
       );
@@ -1688,7 +1688,7 @@ function createAsyncProcessRef<
       });
   }
 
-  runInInjectionContext(getInjector(), () =>
+  runInCraftContext(getInjector(), () =>
     ɵobservePrimitiveResourceRuntimeContext(
       isUsingIdentifier
         ? ɵcreatePrimitiveResourceByIdRuntimeContext(
@@ -2119,8 +2119,14 @@ function createAsyncProcessRef<
     >[]
   )?.reduce(
     (acc, insert) => {
-      const insertionInjector = ɵcreateInsertionInjector(getInjector(), (method) =>
-        ɵprovidePrimitiveMethodRuntimeContext('asyncProcess', asyncProcessMethodRuntimeContext, method),
+      const insertionInjector = ɵcreateInsertionInjector(
+        getInjector(),
+        (method) =>
+          ɵprovidePrimitiveMethodRuntimeContext(
+            'asyncProcess',
+            asyncProcessMethodRuntimeContext,
+            method,
+          ),
       );
       const rawResult = ɵoutsideBehaviorProof(() =>
         ɵexecuteInsertion(
@@ -2224,7 +2230,7 @@ function createAsyncProcessRef<
                 ),
               ],
             );
-            const wrappedFn = runInInjectionContext(methodInjector, () =>
+            const wrappedFn = runInCraftContext(methodInjector, () =>
               injectFnWrapper()(value as (...args: unknown[]) => unknown),
             );
             const exposedMethod = createYieldableInsertionMethod(wrappedFn, {
@@ -2237,7 +2243,7 @@ function createAsyncProcessRef<
                 ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
             });
             ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
-              const result = runInInjectionContext(methodInjector, () =>
+              const result = runInCraftContext(methodInjector, () =>
                 exposedMethod(...args),
               );
               return isGenerator(result)

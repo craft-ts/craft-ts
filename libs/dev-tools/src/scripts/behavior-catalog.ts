@@ -501,7 +501,6 @@ export function behaviorRatchet(options: {
 const REGISTER_AS_SECOND_ARGUMENT = new Set([
   'setupCraftServiceTest',
   'setupCraftServiceTestingByRegister',
-  'setupTestingService',
 ]);
 
 export type BehaviorTestMock = {

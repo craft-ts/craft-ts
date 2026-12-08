@@ -19,9 +19,6 @@ import {
 import {
   afterRecomputation,
   asyncProcess,
-  // Insertion helpers must return an Angular computed signal.
-  // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
-  ɵcomputed as computed,
   craftComputed,
   craftException,
   craftGen,
@@ -36,6 +33,9 @@ import {
   craftExpose,
   craftMethod,
 } from '@craft-ts/core';
+// Insertion helpers must return a computed signal.
+// eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+import { ɵcomputed as computed } from '@craft-ts/core/internal';
 import { eventValue } from '../../../event-value';
 import { StatusComponent } from '../../../ui/status.component';
 import { example } from '../../shared/example.style';

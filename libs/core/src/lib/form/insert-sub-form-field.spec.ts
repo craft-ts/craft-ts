@@ -11,8 +11,7 @@ import {
   setupCraftServiceTest,
 } from '../setup-craft-service-test';
 
-
-const runInInjectionContext = <T>(fn: () => T): T => {
+const runInCraftContext = <T>(fn: () => T): T => {
   const { injector } = setupCraftServiceTest();
   lastInjector = injector;
   return injector.run(fn);
@@ -22,7 +21,7 @@ const flushHost = () => flushCraftTest(lastInjector);
 
 describe('insertSubFormField', () => {
   it('exposes a derived sub-field that reads from the parent', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -37,7 +36,7 @@ describe('insertSubFormField', () => {
   });
 
   it('writes back to the parent through the lens.write function', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -60,7 +59,7 @@ describe('insertSubFormField', () => {
   });
 
   it('reflects external parent updates in the sub-field value', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -79,7 +78,7 @@ describe('insertSubFormField', () => {
   });
 
   it('runs validators registered via nested insertFormAttributes', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -104,7 +103,7 @@ describe('insertSubFormField', () => {
   });
 
   it('marks the parent dirty when the sub-field is edited', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -121,7 +120,7 @@ describe('insertSubFormField', () => {
   });
 
   it('round-trips through splitLens (read → set → read)', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -144,7 +143,7 @@ describe('insertSubFormField', () => {
   });
 
   it('supports two derived sub-fields on the same parent without collision', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -162,7 +161,7 @@ describe('insertSubFormField', () => {
   });
 
   it('caches the derived form so repeated calls return the same instance', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',
@@ -178,7 +177,7 @@ describe('insertSubFormField', () => {
   });
 
   it('mapLens converts string ↔ number for nested numeric editing', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const form = craftUse(
         state(
           'form',

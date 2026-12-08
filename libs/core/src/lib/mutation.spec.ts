@@ -1,8 +1,4 @@
-import {
-  Signal,
-  signal,
-  WritableSignal,
-} from './host/craft-compat';
+import { Signal, signal, WritableSignal } from './host/craft-compat';
 import { CraftResourceStatus } from './util/craft-resource-status';
 import { afterRecomputation } from './after-recomputation';
 import { signalSource } from './signal-source';
@@ -33,14 +29,11 @@ import type {
   YieldableReactiveSignal,
   YieldableReactiveValue,
 } from './reactive-read';
-import {
-  setupCraftServiceTest,
-} from './setup-craft-service-test';
+import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 
-
-const runInInjectionContext = <T>(fn: () => T): T =>
+const runInCraftContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
 
 type EmptyMutationExceptions = {
@@ -65,7 +58,7 @@ describe('mutation', () => {
     vi.resetAllMocks();
   });
   it('should enable to define a mutation that can be call with the method', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationInstance = craftUse(
         mutation('mutationInstance', {
           method: ({
@@ -104,7 +97,7 @@ describe('mutation', () => {
   });
 
   it('should enable to define async method bind to a source', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const searchSource = signalSource<{
         searchChange: string;
         timeToWait: number;
@@ -157,7 +150,7 @@ describe('mutation', () => {
   });
 
   it('preserves the previous value while a new mutation is loading when configured', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           method: (value: string) => value,
@@ -183,7 +176,7 @@ describe('mutation', () => {
   });
 
   it('should return undefined with value when status is error', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationInstance = craftUse(
         mutation('mutationInstance', {
           method: (shouldFail: boolean) => shouldFail,
@@ -213,14 +206,19 @@ describe('mutation', () => {
     const { MutationParams } = craftService(
       { name: 'MutationParams', providedIn: 'global' },
       function* () {
-        yield* craftExpose('mapUserId', (userId: string): string => userId.trim());
+        yield* craftExpose('mapUserId', (userId: string): string =>
+          userId.trim(),
+        );
       },
     );
     const { MutationApi } = craftService(
       { name: 'MutationApi', providedIn: 'global' },
       function* () {
-        yield* craftExpose('save', (userId: string): Promise<{ userId: string }> =>
-          Promise.resolve({ userId }));
+        yield* craftExpose(
+          'save',
+          (userId: string): Promise<{ userId: string }> =>
+            Promise.resolve({ userId }),
+        );
       },
     );
     const { MutationTools } = craftService(
@@ -230,7 +228,7 @@ describe('mutation', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const mutationRef = craftUse(
         mutation(
           'mutationRef',
@@ -272,13 +270,16 @@ describe('mutation', () => {
     const { MutationApiRuntime } = craftService(
       { name: 'MutationApiRuntime', providedIn: 'global' },
       function* () {
-        yield* craftExpose('save', async (userId: string): Promise<{ userId: string }> => ({
-          userId,
-        }));
+        yield* craftExpose(
+          'save',
+          async (userId: string): Promise<{ userId: string }> => ({
+            userId,
+          }),
+        );
       },
     );
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation(
           'mutationRef',
@@ -313,7 +314,7 @@ describe('mutation', () => {
 
 describe('mutation types without identifier', () => {
   it('should infer correctly the types of mutation', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const { Mutations } = craftService(
         { name: 'Mutations', providedIn: 'function' },
         function* () {
@@ -451,7 +452,7 @@ describe('mutation types without identifier', () => {
   });
 
   it('should infer correctly the mutation bind to a source type, and not exposed the method bind to a source', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const searchSource = signalSource<{ searchChangeText: string }>(
         'searchSource',
       );
@@ -571,7 +572,7 @@ describe('mutation types without identifier', () => {
   });
 
   it('should infer correctly the mutation bind to a method', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const _mutationsOutput = craftUse(
         mutation('_mutationsOutput', {
           method: (searchChange: string) => {
@@ -603,7 +604,7 @@ describe('mutation types without identifier', () => {
   });
 
   it('exposes mutate for an imperative method whose argument is unknown', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const mutationRef = craftUse(
         mutation('unknownArgMutation', {
           method: (value: unknown) => value,
@@ -617,7 +618,7 @@ describe('mutation types without identifier', () => {
   });
 
   it('should infer correctly the mutation bind to a source', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const searchSource = signalSource<{ searchChange: string }>(
         'searchSource',
       );
@@ -660,7 +661,7 @@ describe('mutation types without identifier', () => {
 
 describe('mutation types with identifier', () => {
   it('selectOrCreate returns an idle resource without changing select', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           method: (id: string) => id,
@@ -679,7 +680,7 @@ describe('mutation types with identifier', () => {
   });
 
   it('should infer correctly the types of mutation', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const { Mutations } = craftService(
         { name: 'Mutations', providedIn: 'function' },
         function* () {
@@ -818,7 +819,7 @@ describe('mutation types with identifier', () => {
   });
 
   it('should infer correctly the mutation bind to a source type, and not exposed the method bind to a source', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const searchSource = signalSource<{ searchChangeText: string }>(
         'searchSource',
       );
@@ -930,7 +931,7 @@ describe('mutation types with identifier', () => {
   });
 
   it('should infer correctly the mutation bind to a method', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const _mutationsOutput = craftUse(
         mutation('_mutationsOutput', {
           method: (searchChange: string) => {
@@ -962,7 +963,7 @@ describe('mutation types with identifier', () => {
   });
 
   it('should infer correctly the mutation bind to a source', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const searchSource = signalSource<{ searchChange: string }>(
         'searchSource',
       );
@@ -997,7 +998,7 @@ describe('mutation exceptions', () => {
   });
 
   it('typing: exposes exceptions in insertions context', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const shouldFail = signal(true);
 
       craftUse(
@@ -1025,76 +1026,74 @@ describe('mutation exceptions', () => {
             },
           },
           function* ({ exceptions, hasException, state }) {
-              const _state = yield* state();
-                      expectTypeOf(_state).toEqualTypeOf<{
-                        id: string;
-                        name: string;
-                        email: string;
-                      }>();
-              const _exceptions4 = yield* exceptions();
-                      expectTypeOf(_exceptions4).toEqualTypeOf<{
-                        list: (
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Param';
-                                scope: 'params';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Loader';
-                                scope: 'loader';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                        )[];
-                        params?:
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Param';
-                                scope: 'params';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                          | undefined;
-                        loader?:
-                          | CraftExceptionResult<
-                              {
-                                _tag: 'INVALID_USER_ID_Loader';
-                                scope: 'loader';
-                              },
-                              {
-                                reason: 'missing';
-                              }
-                            >
-                          | undefined;
-                      }>();
-              const _hasException = yield* hasException();
-                      expectTypeOf(_hasException).toEqualTypeOf<boolean>();
-                      expectTypeOf(exceptions).toBeFunction();
-              const _exceptions3 = yield* exceptions();
-                      expectTypeOf(_exceptions3)
-                        .toHaveProperty('list')
-                        .toBeArray();
-              const _exceptions2 = yield* exceptions();
-                      expectTypeOf(_exceptions2).toHaveProperty('params');
-              const _exceptions = yield* exceptions();
-                      expectTypeOf(_exceptions).toHaveProperty('loader');
+            const _state = yield* state();
+            expectTypeOf(_state).toEqualTypeOf<{
+              id: string;
+              name: string;
+              email: string;
+            }>();
+            const _exceptions4 = yield* exceptions();
+            expectTypeOf(_exceptions4).toEqualTypeOf<{
+              list: (
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Param';
+                      scope: 'params';
                     },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Loader';
+                      scope: 'loader';
+                    },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+              )[];
+              params?:
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Param';
+                      scope: 'params';
+                    },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+                | undefined;
+              loader?:
+                | CraftExceptionResult<
+                    {
+                      _tag: 'INVALID_USER_ID_Loader';
+                      scope: 'loader';
+                    },
+                    {
+                      reason: 'missing';
+                    }
+                  >
+                | undefined;
+            }>();
+            const _hasException = yield* hasException();
+            expectTypeOf(_hasException).toEqualTypeOf<boolean>();
+            expectTypeOf(exceptions).toBeFunction();
+            const _exceptions3 = yield* exceptions();
+            expectTypeOf(_exceptions3).toHaveProperty('list').toBeArray();
+            const _exceptions2 = yield* exceptions();
+            expectTypeOf(_exceptions2).toHaveProperty('params');
+            const _exceptions = yield* exceptions();
+            expectTypeOf(_exceptions).toHaveProperty('loader');
+          },
         ),
       );
     });
   });
 
   it('typing: captures exception returned by method and loader', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFail = signal(true);
       const mutationRef = craftUse(
         mutation('mutationRef', {
@@ -1147,7 +1146,7 @@ describe('mutation exceptions', () => {
   });
 
   it('typing with identifier: captures exception returned by method and loader', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const shouldFailMethod = signal(true);
       const shouldFailLoader = signal(true);
 
@@ -1237,7 +1236,7 @@ describe('mutation exceptions', () => {
   });
 
   it('typing with identifier: return a select exceptions for an identifier', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           method: (value: string) => value,
@@ -1294,7 +1293,7 @@ describe('mutation exceptions', () => {
   });
 
   it('typing with identifier: return a select exceptions for an identifier', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const failed = signal(true);
       const mutationRef = craftUse(
         mutation('mutationRef', {
@@ -1357,7 +1356,7 @@ describe('mutation exceptions', () => {
   });
 
   it('captures exception returned by method and does not trigger loader', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const loader = vi.fn(async ({ params }: { params: string }) => ({
         id: params,
       }));
@@ -1391,7 +1390,7 @@ describe('mutation exceptions', () => {
   });
 
   it('captures exception returned by loader without exposing a value', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           method: (value: string) => value,
@@ -1417,7 +1416,7 @@ describe('mutation exceptions', () => {
   });
 
   it('keeps method exceptions global in parallel mutation', async () => {
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           method: (id: 'A' | 'B') =>
@@ -1457,7 +1456,7 @@ describe('mutation — providers', () => {
       },
     );
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const mutationRef = craftUse(
         mutation(
           'mutationRef',
@@ -1493,7 +1492,7 @@ describe('mutation — providers', () => {
   it('exposes the mutation resource context to runtime observers', async () => {
     let resourceContext: PrimitiveResourceRuntimeContext | undefined;
 
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           providers: [
@@ -1524,7 +1523,7 @@ describe('mutation — providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
           providers: [
@@ -1556,7 +1555,7 @@ describe('mutation — providers', () => {
       ).apply(thisArg as object, args);
     };
 
-    await runInInjectionContext(async () => {
+    await runInCraftContext(async () => {
       const withProvider = craftUse(
         mutation('withProvider', {
           providers: [
@@ -1598,9 +1597,13 @@ describe('mutation — providers', () => {
       },
     );
 
-    setupCraftServiceTest(MethodService, {}, {
-      providers: [provideMethodService()],
-    }).injector.run(() => {
+    setupCraftServiceTest(
+      MethodService,
+      {},
+      {
+        providers: [provideMethodService()],
+      },
+    ).injector.run(() => {
       const withoutProviders = craftUse(
         mutation('withoutProviders', {
           params: function* () {
@@ -1628,7 +1631,7 @@ describe('mutation — providers', () => {
   });
 
   it('should accepts this', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const registerPizzeriaOwner = craftUse(
         mutation('registerPizzeriaOwner', {
           method: ({
@@ -1654,7 +1657,7 @@ describe('mutation — providers', () => {
   });
 
   it('typing: loader generator can return null or primitive sync values', async () => {
-    runInInjectionContext(() => {
+    runInCraftContext(() => {
       const withNull = craftUse(
         mutation('withNull', {
           method: (id: string) => id,

@@ -1,8 +1,4 @@
-import {
-  computed,
-  DestroyRef,
-  runInInjectionContext,
-} from './host/craft-compat';
+import { computed, DestroyRef, runInCraftContext } from './host/craft-compat';
 import type { CraftInjector } from './host/craft-injector';
 import { waitUntilTrue } from './stream-kernel';
 import type { AnyCraftException } from './craft-exception';
@@ -294,7 +290,7 @@ export function awaitCraftProgramRequest(
   if (isTemporalAwaitRequest(request)) {
     const runtime =
       temporalRuntime ??
-      runInInjectionContext(injector, () => ɵinjectCraftTemporalRuntime());
+      runInCraftContext(injector, () => ɵinjectCraftTemporalRuntime());
     return runtime.sleep(request.delayMs, {
       kind: 'sleep',
       owner: request.owner,
@@ -349,7 +345,7 @@ export async function driveCraftProgramAsync(
     if (options.abortSignal?.aborted) {
       throw new TemporalCancelledError();
     }
-    current = runInInjectionContext(injector, () =>
+    current = runInCraftContext(injector, () =>
       pumpCraftProgramSync(iterator, injector, options, value),
     );
   }
@@ -392,7 +388,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
     appStartNotSupportedErrorMessage,
     abortSignal,
   };
-  const wrappedFactory = runInInjectionContext(injector, () =>
+  const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),
   );
   const result = wrappedFactory.apply(thisArg, args);
@@ -401,7 +397,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
     return { kind: 'done', value: await result };
   }
 
-  const first = runInInjectionContext(injector, () =>
+  const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(result, injector, options),
   );
   const settled = await driveCraftProgramAsync(

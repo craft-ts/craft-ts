@@ -1,13 +1,13 @@
 import {
-  // Query insertion helpers return a host computed signal.
-  // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
-  ɵcomputed as computed,
   CraftHttpClient,
   craftService,
   craftUse,
   query,
   craftExpose,
 } from '@craft-ts/core';
+// Query insertion helpers return a host computed signal.
+// eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+import { ɵcomputed as computed } from '@craft-ts/core/internal';
 import { behaviorCoverageDecoder } from '../util/behavior-coverage';
 
 const SESSION_ARCHIVE_URL =

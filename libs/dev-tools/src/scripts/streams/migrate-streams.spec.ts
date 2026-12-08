@@ -922,6 +922,9 @@ describe('streams migration', () => {
         types: [],
         customConditions: ['@craft-ts/source'],
         paths: {
+          '@craft-ts/core/testing': [join(repo, 'libs/core/src/testing.ts')],
+          '@craft-ts/core/devtools': [join(repo, 'libs/core/src/devtools.ts')],
+          '@craft-ts/core/internal': [join(repo, 'libs/core/src/internal.ts')],
           '@craft-ts/core': [join(repo, 'libs/core/src/index.ts')],
           '@craft-ts/stream': [join(repo, 'libs/stream/src/index.ts')],
         },

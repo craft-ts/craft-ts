@@ -1,6 +1,4 @@
-import {
-  signal,
-} from '../host/craft-compat';
+import { signal } from '../host/craft-compat';
 import { ɵinjectCraftMethodReplayRegistry } from '../craft-method-replay-registry';
 import { CraftTestBed } from '../host/craft-test-bed';
 import { craftException } from '../craft-exception';
@@ -42,7 +40,7 @@ describe('insertFormSubmit', () => {
   });
 
   it('submits without config (no second argument) — stays clean of exceptions', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {
           method: (validatedLogin: ValidatedFormValue<LoginData>) => {
@@ -83,7 +81,7 @@ describe('insertFormSubmit', () => {
   });
 
   it('registers the exposed form submit method for deterministic replay', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {
           method: (value: ValidatedFormValue<LoginData>) => value,
@@ -111,7 +109,7 @@ describe('insertFormSubmit', () => {
   });
 
   it('reflects mutation exceptions on the form', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {
           method: (login: ValidatedFormValue<LoginData>) => login,
@@ -146,7 +144,7 @@ describe('insertFormSubmit', () => {
   });
 
   it('marks hasAttemptedSubmit on submit()', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {
           method: (login: ValidatedFormValue<LoginData>) => login,
@@ -168,7 +166,7 @@ describe('insertFormSubmit', () => {
   });
 
   it('does not call the loader when the form is invalid', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loaderSpy = vi.fn();
       const submitRef = craftUse(
         mutation('submitRef', {
@@ -206,7 +204,7 @@ describe('insertFormSubmit', () => {
   // submit() bails out when a sub-field validator (e.g. cRequired on `name`
   // via insertSelectFormTree('name', insertFormAttributes(...))) fails.
   it('does not call the loader when a sub-field validator fails', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loaderSpy = vi.fn();
       const submitRef = craftUse(
         mutation('submitRef', {
@@ -227,14 +225,13 @@ describe('insertFormSubmit', () => {
             insertFormSubmit(submitRef),
             insertSelectFormTree('name', function* (context) {
               yield* craftPipe(
-                  context,
-                  insertNoopTypingAnchor,
-                  insertFormAttributes(() => ({
-                    validators: [cRequired()],
-                  })),
-                );
-            },
-            ),
+                context,
+                insertNoopTypingAnchor,
+                insertFormAttributes(() => ({
+                  validators: [cRequired()],
+                })),
+              );
+            }),
           ),
         ),
       );
@@ -257,7 +254,7 @@ describe('insertFormSubmit', () => {
 
   describe('config callbacks', () => {
     it('success callback adds exceptions on resolved (no mutation exception)', async () => {
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const submitRef = craftUse(
           mutation('submitRef', {
             method: (login: ValidatedFormValue<LoginData>) => login,
@@ -301,7 +298,7 @@ describe('insertFormSubmit', () => {
     });
 
     it('exceptions rules can omit mutation exceptions and add typed form submit exceptions', async () => {
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const submitRef = craftUse(
           mutation('submitRef', {
             method: (login: ValidatedFormValue<LoginData>) => login,
@@ -359,7 +356,7 @@ describe('insertFormSubmit', () => {
     });
 
     it('exceptions rules can omit specific mutation exceptions', async () => {
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const submitRef = craftUse(
           mutation('submitRef', {
             method: (login: ValidatedFormValue<LoginData>) => login,
@@ -397,7 +394,7 @@ describe('insertFormSubmit', () => {
     });
 
     it('success callback does NOT fire when the mutation returned an exception', async () => {
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const successSpy = vi.fn(() => undefined);
         const submitRef = craftUse(
           mutation('submitRef', {
@@ -424,7 +421,7 @@ describe('insertFormSubmit', () => {
     });
 
     it('resets the form after a successful resolved mutation', async () => {
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const submitRef = craftUse(
           mutation('submitRef', {
             method: (login: ValidatedFormValue<LoginData>) => login,
@@ -463,7 +460,7 @@ describe('insertFormSubmit — parallel forms', () => {
   });
 
   it('each parallel form has its own submitting state', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {
           method: (validatedLogin: ValidatedFormValue<LoginData>) => {
@@ -523,7 +520,7 @@ describe('insertFormSubmit — parallel forms', () => {
   });
 
   it('each parallel form has its own exceptions and override callbacks', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {
           method: (validatedLogin: ValidatedFormValue<LoginData>) =>
@@ -618,14 +615,15 @@ describe('insertFormSubmit — parallel forms', () => {
         },
       );
 
-      expectTypeOf<keyof GetServiceDependencies<typeof View>['dependencies']>()
-        .toEqualTypeOf<'Store'>();
+      expectTypeOf<
+        keyof GetServiceDependencies<typeof View>['dependencies']
+      >().toEqualTypeOf<'Store'>();
 
       CraftTestBed.configureTestingModule({
         providers: [provideStore(), provideView()],
       });
 
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const view = craftUse(View());
         const add = craftUse(Store()).add;
 
@@ -660,15 +658,18 @@ describe('insertFormSubmit — parallel forms', () => {
           yield* state(
             'titleForm',
             '',
-            insertForm(insertFormSubmit(Lists.add({ listId: signal('groceries') }))),
+            insertForm(
+              insertFormSubmit(Lists.add({ listId: signal('groceries') })),
+            ),
           );
         },
       );
 
-      expectTypeOf<keyof GetServiceDependencies<typeof Form>['dependencies']>()
-        .toEqualTypeOf<'Lists'>();
+      expectTypeOf<
+        keyof GetServiceDependencies<typeof Form>['dependencies']
+      >().toEqualTypeOf<'Lists'>();
 
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const form = craftUse(Form());
 
         form.titleForm.form.set('milk');
@@ -711,14 +712,15 @@ describe('insertFormSubmit — parallel forms', () => {
         },
       );
 
-      expectTypeOf<keyof GetServiceDependencies<typeof Logins>['dependencies']>()
-        .toEqualTypeOf<'Store'>();
+      expectTypeOf<
+        keyof GetServiceDependencies<typeof Logins>['dependencies']
+      >().toEqualTypeOf<'Store'>();
 
       CraftTestBed.configureTestingModule({
         providers: [provideStore(), provideLogins()],
       });
 
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const { loginForms } = craftUse(Logins());
 
         // The shortcut is resolved for each form, not only the first one.
@@ -763,7 +765,7 @@ describe('insertFormSubmit — parallel forms', () => {
         },
       );
 
-      await CraftTestBed.runInInjectionContext(async () => {
+      await CraftTestBed.runInCraftContext(async () => {
         const { loginForms } = craftUse(Logins());
 
         loginForms.select('1')!.submit();

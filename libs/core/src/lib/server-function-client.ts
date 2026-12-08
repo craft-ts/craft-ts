@@ -22,7 +22,7 @@ import {
 } from './client-function-middleware';
 import type { UnionToIntersection } from './middleware-schema-shared';
 
-import { inject, Injector } from './host/craft-compat';
+import { inject, CraftInjector } from './host/craft-compat';
 import {
   abstract,
   craftService,
@@ -395,11 +395,11 @@ function* awaitServerFunctionResult<Result>(
   }) as Result;
 }
 
-function captureInjector(): Injector {
+function captureInjector(): CraftInjector {
   try {
-    return inject(Injector);
+    return inject(CraftInjector);
   } catch {
-    return Injector.create({ providers: [] });
+    return CraftInjector.create({ providers: [] });
   }
 }
 

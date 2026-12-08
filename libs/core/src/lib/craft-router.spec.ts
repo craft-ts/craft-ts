@@ -14,10 +14,7 @@ import {
   shouldHandleCraftRouterLinkClick,
   withHashLocation,
 } from './craft-router';
-import {
-  ɵinjectCraftHistory,
-  ɵinjectCraftMatch,
-} from './craft-router-tokens';
+import { ɵinjectCraftHistory, ɵinjectCraftMatch } from './craft-router-tokens';
 import { CraftActivatedRoute } from './craft-activated-route';
 import { craftWatch } from './host/craft-signal';
 import { CRAFT_NODE_DIRECTIVE } from './craft-node-directive';
@@ -33,17 +30,14 @@ const { craftRouterTestRoutes } = craftRoutes('craftRouterTest', [
   {
     path: '',
     component: BlankComponent,
-    componentDeps: {},
   },
   {
     path: 'users/:userId',
     component: BlankComponent,
-    componentDeps: {},
   },
   {
     path: 'users/:userId/page/:page',
     component: BlankComponent,
-    componentDeps: {},
     pathParams: {
       page: pathParams('page', {
         fallbackValue: 1,
@@ -57,23 +51,19 @@ const { craftRouterTestRoutes } = craftRoutes('craftRouterTest', [
   {
     path: 'articles/:slug',
     component: BlankComponent,
-    componentDeps: {},
     pathParams: { slug: pathParams('slug') },
   },
   {
     path: 'list',
     component: BlankComponent,
-    componentDeps: {},
   },
   {
     path: 'auth/login',
     component: BlankComponent,
-    componentDeps: {},
   },
   {
     path: 'query-params',
     component: BlankComponent,
-    componentDeps: {},
     queryParams: function* () {
       const pagination = yield* queryParams('pagination', {
         state: {
@@ -99,7 +89,6 @@ const { craftRouterTestRoutes } = craftRoutes('craftRouterTest', [
   {
     path: '**',
     component: BlankComponent,
-    componentDeps: {},
   },
 ]);
 
@@ -112,7 +101,6 @@ const { craftRouterNestedTestRoutes } = craftRoutes('craftRouterNestedTest', [
     // (or an explicit `null` opt-out).
     path: 'media/:mediaId',
     component: BlankComponent,
-    componentDeps: {},
     withLoaderViewTransitionImage: viewTransitionPayload<{
       name: string;
       image: string | null;
@@ -121,14 +109,12 @@ const { craftRouterNestedTestRoutes } = craftRoutes('craftRouterNestedTest', [
   {
     path: 'parent/:teamId',
     component: BlankComponent,
-    componentDeps: {},
     loadChildren: () =>
       Promise.resolve(
         craftRoutes('craftRouterNestedTestChildren', [
           {
             path: 'child/:userId',
             component: BlankComponent,
-            componentDeps: {},
           },
         ]).craftRouterNestedTestChildrenRoutes,
       ),
@@ -150,7 +136,6 @@ const { craftRouterNestedTestRoutes } = craftRoutes('craftRouterNestedTest', [
           {
             path: 'child/:userId',
             component: BlankComponent,
-            componentDeps: {},
           },
         ]).craftRouterTypedNestedChildrenRoutes,
       ),
@@ -183,7 +168,7 @@ describe('CraftRouter', () => {
       providers: [provideCraftRouter(craftRouterTestRoutes.toRoutes())],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const router = craftUse(CraftRouter());
 
       if (false) {
@@ -289,7 +274,7 @@ describe('CraftRouter', () => {
       providers: [provideCraftRouter(craftRouterTestRoutes.toRoutes())],
     }).compileComponents();
 
-    const craftRouter = CraftTestBed.runInInjectionContext(() =>
+    const craftRouter = CraftTestBed.runInCraftContext(() =>
       craftUse(CraftRouter()),
     );
 
@@ -316,9 +301,7 @@ describe('CraftRouter', () => {
       to: 'articles/:slug',
       params: { slug: 'hello-world' },
     });
-    expect(craftRouter.serializeUrl(articleTree)).toBe(
-      '/articles/hello-world',
-    );
+    expect(craftRouter.serializeUrl(articleTree)).toBe('/articles/hello-world');
 
     const queryTree = craftRouter.createUrlTree({
       to: 'query-params',
@@ -362,7 +345,9 @@ describe('CraftRouter', () => {
       ],
     }).compileComponents();
 
-    const router = CraftTestBed.runInInjectionContext(() => craftUse(CraftRouter()));
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
     const userTree = router.createUrlTree({
       to: 'users/:userId',
       params: { userId: '42' },
@@ -390,7 +375,7 @@ describe('CraftRouter', () => {
     // A root service reads the route before any outlet asked for the match:
     // it must run again once the match exists, not stay on the empty route.
     const seen: unknown[] = [];
-    const watch = CraftTestBed.runInInjectionContext(() => {
+    const watch = CraftTestBed.runInCraftContext(() => {
       const route = craftUse(CraftActivatedRoute());
       return craftWatch(() => {
         seen.push(route.snapshot.params['userId']);
@@ -398,7 +383,7 @@ describe('CraftRouter', () => {
     });
     expect(seen).toEqual([undefined]);
 
-    CraftTestBed.runInInjectionContext(() => ɵinjectCraftMatch());
+    CraftTestBed.runInCraftContext(() => ɵinjectCraftMatch());
     expect(seen.at(-1)).toBe('42');
 
     watch.destroy();
@@ -411,7 +396,7 @@ describe('CraftRouter', () => {
       providers: [provideCraftRouter(craftRouterTestRoutes.toRoutes())],
     }).compileComponents();
 
-    const craftRouter = CraftTestBed.runInInjectionContext(() =>
+    const craftRouter = CraftTestBed.runInCraftContext(() =>
       craftUse(CraftRouter()),
     );
 
@@ -420,7 +405,7 @@ describe('CraftRouter', () => {
     expect(craftRouter.url).toBe('/users/42');
     expect(window.location.pathname).toBe('/');
     expect(
-      CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory()!).get()
+      CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory()!).get()
         .pathname,
     ).toBe('/users/42');
     expect(
@@ -466,7 +451,7 @@ describe('CraftRouter', () => {
     expect(NestedHost).toBeDefined();
 
     if (false) {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const router = craftUse(CraftRouter());
         // Joined path resolves at the type level
         router.navigate({
@@ -572,7 +557,7 @@ describe('CraftRouter', () => {
     CraftTestBed.configureTestingModule({
       providers: [provideCraftRouter([])],
     });
-    CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory());
+    CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory());
     CraftTestBed.resetTestingModule();
 
     expect(removeSpy.mock.calls.some((call) => call[0] === 'popstate')).toBe(

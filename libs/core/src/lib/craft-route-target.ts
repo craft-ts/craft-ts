@@ -1,7 +1,4 @@
-import {
-  runInInjectionContext,
-  type Injector,
-} from './host/craft-compat';
+import { runInCraftContext, type CraftInjector } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 
 /**
@@ -40,7 +37,8 @@ const craftRouteTargetService = ɵcraftValueService(
 export const CraftRouteTarget = craftRouteTargetService.CraftRouteTarget;
 export const provideCraftRouteTarget = (
   value: CraftRouteTarget | null | (() => CraftRouteTarget | null),
-): CraftServiceProvider => craftRouteTargetService.provideCraftRouteTarget(value);
+): CraftServiceProvider =>
+  craftRouteTargetService.provideCraftRouteTarget(value);
 
 export function ɵinjectCraftRouteTarget(): CraftRouteTarget | null {
   try {
@@ -51,9 +49,9 @@ export function ɵinjectCraftRouteTarget(): CraftRouteTarget | null {
 }
 
 export function ɵinjectCraftRouteTargetIn(
-  injector: Injector,
+  injector: CraftInjector,
 ): CraftRouteTarget | null {
-  return runInInjectionContext(injector, () => ɵinjectCraftRouteTarget());
+  return runInCraftContext(injector, () => ɵinjectCraftRouteTarget());
 }
 
 export function craftRouteTarget(component: unknown): CraftRouteTarget {

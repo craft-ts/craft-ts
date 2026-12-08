@@ -28,7 +28,7 @@ describe('method re-trigger (nonce)', () => {
   });
 
   it('mutation: `() => undefined` re-runs the loader on every mutate', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => undefined);
       const logout = craftUse(
         mutation('logout', {
@@ -56,7 +56,7 @@ describe('method re-trigger (nonce)', () => {
   });
 
   it('mutation: calling with the same value twice re-runs the loader', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async ({ params }: { params: string }) => params);
       const search = craftUse(
         mutation('search', {
@@ -76,7 +76,7 @@ describe('method re-trigger (nonce)', () => {
   });
 
   it('mutation: loader receives raw params, never the nonce wrapper', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const seen: unknown[] = [];
       const m = craftUse(
         mutation('m', {
@@ -99,7 +99,7 @@ describe('method re-trigger (nonce)', () => {
   });
 
   it('query: `() => undefined` re-runs the loader on every call', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => ({ value: 'ok' }));
       const q = craftUse(
         query('q', {
@@ -122,7 +122,7 @@ describe('method re-trigger (nonce)', () => {
   });
 
   it('asyncProcess: `() => undefined` re-runs the loader on every call', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const loader = vi.fn(async () => undefined);
       const p = craftUse(
         asyncProcess('p', {

@@ -98,7 +98,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
   });
 
   it('resolves to the lazily-loaded module', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const moduleValue = { greet: () => 'hi' };
       const ref = craftUse(
         asyncProcess('ref', {
@@ -126,7 +126,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
       providers: [provideCraftLazyLoadRetry({ attempts: 1, delayMs: 0 })],
     });
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const load = vi.fn(({ withRetry }: CraftLazyLoadHelpers) =>
         withRetry(Promise.reject<{ never: true }>(new Error('offline'))),
       );
@@ -161,7 +161,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
       providers: [provideCraftLazyLoadRetry({ attempts: 2, delayMs: 0 })],
     });
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       let calls = 0;
       const ref = craftUse(
         asyncProcess('ref', {
@@ -193,7 +193,7 @@ describe('craftLazy (inside an asyncProcess)', () => {
       providers: [provideCraftLazyLoadRetry({ attempts: 1, delayMs: 0 })],
     });
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const ref = craftUse(
         asyncProcess('ref', {
           method: (v: string) => v,

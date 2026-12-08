@@ -1,4 +1,4 @@
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { expect, inject, it, vi } from 'vitest';
 import { archivedIds, openDashboard } from '../../../test/dashboard-page';
 
@@ -17,14 +17,18 @@ it('deletes a session, then cleans the old and the incompatible ones', async () 
   row.querySelector<HTMLButtonElement>('[data-lab="delete-session"]')!.click();
   CraftTestBed.tick();
   await click('confirm-delete-session');
-  await vi.waitFor(async () => expect(await archivedIds()).not.toContain(disposableId));
+  await vi.waitFor(async () =>
+    expect(await archivedIds()).not.toContain(disposableId),
+  );
 
   // One session ages past the retention while the archive runs.
   const before = await archivedIds();
   const [cleanup] = await shown('cleanup-old-sessions', undefined, 10_000);
   cleanup!.click();
   CraftTestBed.tick();
-  await vi.waitFor(async () => expect(await archivedIds()).toHaveLength(before.length - 1));
+  await vi.waitFor(async () =>
+    expect(await archivedIds()).toHaveLength(before.length - 1),
+  );
   expect(confirm).toHaveBeenCalledTimes(1);
 
   await click('delete-incompatible-sessions');

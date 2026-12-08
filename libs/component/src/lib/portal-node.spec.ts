@@ -6,8 +6,8 @@ import {
   craftService,
   craftSignal,
   DestroyRef,
-  ɵinject as inject,
 } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
 import {
   a,
   button,

@@ -303,7 +303,8 @@ function testSource(name: string, type: string, advanced: boolean): string {
   const formName = `${name}Form`;
   return `// @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftTestBed, ɵInjector as Injector } from '@craft-ts/core';
+import { CraftInjector } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import ${formName} from './${name}-form';
 
@@ -316,7 +317,7 @@ describe('${type} form', () => {
   it('renders the generated form and exposes validation controls', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    const mounted = mountCraftComponent(${formName}, host, CraftTestBed.inject(Injector));
+    const mounted = mountCraftComponent(${formName}, host, CraftTestBed.inject(CraftInjector));
     CraftTestBed.tick();
     expect(host.querySelector('form')).not.toBeNull();
     expect(host.querySelectorAll('input').length).toBeGreaterThanOrEqual(${advanced ? 2 : 2});
@@ -326,7 +327,7 @@ describe('${type} form', () => {
   it('submits through the form boundary and renders validation feedback', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    const mounted = mountCraftComponent(${formName}, host, CraftTestBed.inject(Injector));
+    const mounted = mountCraftComponent(${formName}, host, CraftTestBed.inject(CraftInjector));
     CraftTestBed.tick();
     host.querySelector('form')?.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
     CraftTestBed.tick();

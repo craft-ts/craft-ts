@@ -14,7 +14,9 @@ describe('queryParams following the URL', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     window.history.replaceState(null, '', '/');
-    CraftTestBed.configureTestingModule({ providers: [provideCraftRouter([])] });
+    CraftTestBed.configureTestingModule({
+      providers: [provideCraftRouter([])],
+    });
   });
 
   afterEach(() => {
@@ -22,7 +24,7 @@ describe('queryParams following the URL', () => {
   });
 
   it('moves the state and its parse exceptions together', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const router = ɵinjectCraftRouterRuntime()!;
       const filters = craftUse(
         queryParams('filters', {

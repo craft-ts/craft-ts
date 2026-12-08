@@ -127,11 +127,9 @@ describe('template agent boundary', () => {
       ),
     ).rejects.toThrow('JSON');
   });
-  it('validates template review configuration and ignores the legacy switch', () => {
-    expect(defineReviewAttestConfig({ template: true }).template).toBe(false);
+  it('validates template review configuration', () => {
     expect(
       defineReviewAttestConfig({
-        template: true,
         templateReview: { defaultPolicy: 'agent-allowed' },
       }).templateReview?.defaultPolicy,
     ).toBe('agent-allowed');
@@ -141,7 +139,7 @@ describe('template agent boundary', () => {
       { rules: [{ policy: 'auto' }] },
     ])
       expect(() =>
-        defineReviewAttestConfig({ template: true, templateReview } as never),
+        defineReviewAttestConfig({ templateReview } as never),
       ).toThrow();
   });
 });

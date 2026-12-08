@@ -22,23 +22,29 @@ export async function applyFinePlanPrototype(name, { paths, patch, scratch }) {
   await patch(
     paths.render,
     `  return untracked(() =>
-    runInInjectionContext(injector, () =>
+    runInCraftContext(injector, () =>
       prototypeCreateEffectRef(name, effectFn, { manualCleanup: true }),
     ),
   );`,
     `  const factory=prototypeFineEffectFactories.get(injector);
-  if(factory)return untracked(()=>runInInjectionContext(injector,()=>factory(name,effectFn)));
-  return untracked(() =>runInInjectionContext(injector,()=>prototypeCreateEffectRef(name,effectFn,{manualCleanup:true})));`,
+  if(factory)return untracked(()=>runInCraftContext(injector,()=>factory(name,effectFn)));
+  return untracked(() =>runInCraftContext(injector,()=>prototypeCreateEffectRef(name,effectFn,{manualCleanup:true})));`,
   );
   const shared = name !== 'direct',
     grouped = ['grouped', 'records', 'manager', 'watch'].includes(name);
   if (['records', 'manager'].includes(name))
     await applyBindingManagerPrototype(name, { paths, patch, scratch });
   if (name === 'watch') {
-    await patch(paths.effect, '/** PROTOTYPE: fixed-owner plain renderer bindings.',
-      "import {craftWatch as prototypePlainWatch} from './host/craft-signal';\n/** PROTOTYPE: fixed-owner plain renderer bindings.");
-    await patch(paths.effect, 'const native=effect(body,{injector:ownerInjector,manualCleanup:true});',
-      'const native=prototypePlainWatch(()=>{body();},{manualCleanup:true});');
+    await patch(
+      paths.effect,
+      '/** PROTOTYPE: fixed-owner plain renderer bindings.',
+      "import {craftWatch as prototypePlainWatch} from './host/craft-signal';\n/** PROTOTYPE: fixed-owner plain renderer bindings.",
+    );
+    await patch(
+      paths.effect,
+      'const native=effect(body,{injector:ownerInjector,manualCleanup:true});',
+      'const native=prototypePlainWatch(()=>{body();},{manualCleanup:true});',
+    );
   }
   const path = join(scratch, paths.coarse);
   await writeFile(

@@ -3,7 +3,7 @@ import {
   type ɵinjectCraftMethodReplayRegistry,
   type ɵinjectCraftPrimitiveRegistry,
   type ɵinjectPersistedStorageSnapshotRegistry,
-} from '@craft-ts/core';
+} from '@craft-ts/core/internal';
 import {
   isDebugAppSnapshot,
   type DebugAppSnapshot,
@@ -113,7 +113,9 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 async function relaunchInFlightWork(
   work: DebugInFlightWork,
   options: DebugSnapshotRestoreOptions,
-): Promise<Readonly<{ relaunched: readonly string[]; failed: readonly string[] }>> {
+): Promise<
+  Readonly<{ relaunched: readonly string[]; failed: readonly string[] }>
+> {
   const relaunched: string[] = [];
   const failed: string[] = [];
   const deadline = Date.now() + RELAUNCH_WAIT_MS;
@@ -219,10 +221,16 @@ export function startDebugSnapshotLaunch(
         return finish();
       }
       try {
-        const restored = await restoreDebugAppSnapshot(snapshot, launchId, options);
+        const restored = await restoreDebugAppSnapshot(
+          snapshot,
+          launchId,
+          options,
+        );
         if (restored === 'reloading') return;
         send('snapshot-restored', { warnings: restored.warnings });
-        void restored.inFlight?.then((result) => send('snapshot-inflight', result));
+        void restored.inFlight?.then((result) =>
+          send('snapshot-inflight', result),
+        );
       } catch (error) {
         send('snapshot-error', {
           message: error instanceof Error ? error.message : String(error),
@@ -234,7 +242,8 @@ export function startDebugSnapshotLaunch(
     window.addEventListener('message', onMessage);
     const timeout = setTimeout(() => {
       send('snapshot-error', {
-        message: 'Le dashboard n’a pas envoyé le snapshot : l’app démarre à son état normal.',
+        message:
+          'Le dashboard n’a pas envoyé le snapshot : l’app démarre à son état normal.',
       });
       finish();
     }, SNAPSHOT_WAIT_MS);

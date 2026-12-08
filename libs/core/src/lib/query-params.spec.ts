@@ -19,10 +19,11 @@ import {
   type PrimitiveResourceRuntimeContext,
 } from './primitive-resource-runtime-context';
 import { craftUse } from './craft-use';
+import { provideCraftRouter } from './craft-router';
 import {
-  provideCraftRouter,
-} from './craft-router';
-import { ɵinjectCraftHistory, ɵinjectCraftRouterRuntime } from './craft-router-tokens';
+  ɵinjectCraftHistory,
+  ɵinjectCraftRouterRuntime,
+} from './craft-router-tokens';
 import { Schema } from 'effect';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
@@ -79,7 +80,7 @@ describe('queryParams', () => {
   });
 
   it('should create a query params', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams('myQueryParams', {
           state: {
@@ -105,7 +106,7 @@ describe('queryParams', () => {
   });
 
   it('should create a query params and can expose state and basic methods (set, update, patch)', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -172,7 +173,7 @@ describe('queryParams', () => {
       resourceContext = context;
     };
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams('myQueryParams', {
           state: {
@@ -219,7 +220,7 @@ describe('queryParams', () => {
       runtimeContext = context;
     };
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -259,7 +260,7 @@ describe('queryParams', () => {
       },
     );
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -297,7 +298,7 @@ describe('queryParams', () => {
   });
 
   it('should create a query params and  basic methods (set, update, patch) should not be exposed implicitly', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams('myQueryParams', {
           state: {
@@ -330,7 +331,7 @@ describe('queryParams', () => {
   });
 
   it('should create a query params and methods', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -372,7 +373,7 @@ describe('queryParams', () => {
   });
 
   it('should expose basic methods in insertions', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -441,7 +442,7 @@ describe('queryParams', () => {
   });
 
   it('should accept options and not loosing insertions inference', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -503,7 +504,7 @@ describe('queryParams', () => {
   });
 
   it('should not expose methods bind to a source', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = signalSource<number>('mySource');
       const myQueryParams = craftUse(
         queryParams(
@@ -549,8 +550,10 @@ describe('queryParams', () => {
   });
 
   it('should remove query params from URL when reset to fallback values', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+    await CraftTestBed.runInCraftContext(async () => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -624,8 +627,10 @@ describe('queryParams codecs', () => {
   });
 
   it('decodes and encodes values through a synchronous codec', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+    await CraftTestBed.runInCraftContext(async () => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
       const filters = craftUse(
         queryParams(
           'filters',
@@ -658,8 +663,10 @@ describe('queryParams codecs', () => {
   });
 
   it('accepts synchronous Effect Schema decode and encode adapters', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+    await CraftTestBed.runInCraftContext(async () => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
       const filters = craftUse(
         queryParams(
           'filters',
@@ -689,8 +696,10 @@ describe('queryParams codecs', () => {
   });
 
   it('merges with the other params of the URL, and drops its own once back to the fallback', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+    await CraftTestBed.runInCraftContext(async () => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
       const filters = craftUse(
         queryParams(
           'filters',
@@ -724,9 +733,13 @@ describe('queryParams codecs', () => {
   });
 
   it('skipLocationChange updates url without changing the address bar', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
-      const history = CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory()!);
+    await CraftTestBed.runInCraftContext(async () => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
+      const history = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftHistory()!,
+      );
       const filters = craftUse(
         queryParams(
           'filters',
@@ -760,8 +773,10 @@ describe('queryParams codecs', () => {
   it('falls back and exposes native codec decode errors', async () => {
     const nativeError = new Error('invalid page');
 
-    await CraftTestBed.runInInjectionContext(async () => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
+    await CraftTestBed.runInCraftContext(async () => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
       const filters = craftUse(
         queryParams('filters', {
           state: {
@@ -793,9 +808,14 @@ describe('queryParams codecs', () => {
   });
 
   it('throws a QueryParamEncodeError before navigation', () => {
-    CraftTestBed.runInInjectionContext(() => {
-      const router = CraftTestBed.runInInjectionContext(() => ɵinjectCraftRouterRuntime()!);
-      const navigate = vi.spyOn(CraftTestBed.runInInjectionContext(() => ɵinjectCraftHistory()!), 'push');
+    CraftTestBed.runInCraftContext(() => {
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()!,
+      );
+      const navigate = vi.spyOn(
+        CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory()!),
+        'push',
+      );
       const filters = craftUse(
         queryParams(
           'filters',
@@ -826,7 +846,7 @@ describe('queryParams codecs', () => {
 
   describe('an explicitly exposed source keeps the shape its type gives', () => {
     it('exposes a yielded source$ as the source itself, with emit', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const pings: number[] = [];
         const params = craftUse(
           queryParams('params', { state: {} }, function* () {
@@ -850,7 +870,7 @@ describe('queryParams codecs', () => {
     });
 
     it('exposes a yielded fromEventToSource$ as a readonly source with dispose', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const target = new EventTarget();
         const params = craftUse(
           queryParams('params', { state: {} }, function* () {
@@ -870,7 +890,7 @@ describe('queryParams codecs', () => {
     });
 
     it('still hides a derived source reader given to craftExpose', () => {
-      CraftTestBed.runInInjectionContext(() => {
+      CraftTestBed.runInCraftContext(() => {
         const trigger = signalSource<number>('trigger');
         const params = craftUse(
           queryParams('params', { state: {} }, function* () {

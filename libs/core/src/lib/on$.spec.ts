@@ -1,8 +1,8 @@
 import {
-  createEnvironmentInjector,
-  EnvironmentInjector,
+  createCraftChildInjector,
+  CraftInjector,
   EventEmitter,
-  runInInjectionContext,
+  runInCraftContext,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { on$ } from './on$';
@@ -20,7 +20,7 @@ describe('on$', () => {
   });
 
   it('should call the callback when the source emits a value', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = source$<string>('mySource');
       const callbackResults: string[] = [];
 
@@ -40,7 +40,7 @@ describe('on$', () => {
   });
 
   it('should return a branded source', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = source$<number>('mySource');
 
       const brandedSource = on$(mySource, (value) => value * 2);
@@ -58,11 +58,11 @@ describe('on$', () => {
 
     // Was an @Component destroyed through a CraftTestBed fixture. What the test is
     // actually about is the injection context's lifetime, so own one directly.
-    const injector = createEnvironmentInjector(
+    const injector = createCraftChildInjector(
       [],
-      CraftTestBed.inject(EnvironmentInjector),
+      CraftTestBed.inject(CraftInjector),
     );
-    runInInjectionContext(injector, () => {
+    runInCraftContext(injector, () => {
       mySource = source$<string>('mySource');
       on$(mySource, (value) => {
         callbackResults.push(value);
@@ -81,7 +81,7 @@ describe('on$', () => {
   });
 
   it('should work with complex objects', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       interface User {
         id: number;
         name: string;
@@ -106,7 +106,7 @@ describe('on$', () => {
   });
 
   it('should allow the callback to perform side effects', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySource = source$<number>('mySource');
       let total = 0;
 
@@ -127,7 +127,7 @@ describe('on$', () => {
   });
 
   it('should allow to pass an EventEmitter as source', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySourceEventEmitter = new EventEmitter<number>();
 
       const callbackResults: number[] = [];
@@ -145,7 +145,7 @@ describe('on$', () => {
     });
   });
   it('should allow to pass an Observable as source', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const mySourceEventEmitter = new Subject<number>();
 
       const callbackResults: number[] = [];

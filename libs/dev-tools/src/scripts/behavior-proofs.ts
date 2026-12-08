@@ -9,7 +9,7 @@
  *
  * Matching is by name, like the catalog ids: the runtime writes into each
  * invocation step the name the catalog gives it (`detail.behavior`,
- * `cart.addLine`, from `ɵbehaviorTarget` of `@craft-ts/core`), and that step
+ * `cart.addLine`, from `ɵbehaviorTarget` of `@craft-ts/core/internal`), and that step
  * proves `mutation:cart.addLine#success`. The primitive kind is not compared,
  * only the owner and the name, so that a primitive the runtime tags
  * differently from the graph is still found. When
@@ -76,7 +76,8 @@ export function behaviorProofSteps(
   const ids = new Set<string>();
   for (const entry of catalog.behaviors) {
     ids.add(entry.id);
-    if (INVOKED_KINDS.has(entry.kind)) push(invoked, ownerAndName(entry.id), entry.id);
+    if (INVOKED_KINDS.has(entry.kind))
+      push(invoked, ownerAndName(entry.id), entry.id);
     if (entry.kind === 'route') push(routes, routePath(entry.id), entry.id);
     if (entry.kind === 'http-exception')
       push(exceptions, entry.id.slice(entry.id.lastIndexOf('#') + 1), entry.id);
@@ -91,7 +92,10 @@ export function behaviorProofSteps(
     if (!keys.includes(key)) keys.push(key);
     proven.set(id, keys);
   };
-  const observed = trace.steps.slice(0, trace.observedSteps ?? trace.steps.length);
+  const observed = trace.steps.slice(
+    0,
+    trace.observedSteps ?? trace.steps.length,
+  );
   for (const step of observed) {
     if (step.kind === 'invocation' && step.key.startsWith('invocation:')) {
       // The runtime names the invocation as the catalog does (`cart.add`).
@@ -101,7 +105,10 @@ export function behaviorProofSteps(
         for (const id of invoked.get(target) ?? []) prove(id, step.key);
       }
       if (step.detail['outcome'] === 'failed') {
-        prove(unique(exceptions.get(String(step.detail['exception']))), step.key);
+        prove(
+          unique(exceptions.get(String(step.detail['exception']))),
+          step.key,
+        );
       }
     }
     if (
@@ -128,7 +135,10 @@ export function behaviorProofSteps(
       if (typeof named === 'string') {
         if (ids.has(`route:${named}`)) prove(`route:${named}`, step.key);
       } else {
-        prove(unique(routes.get(step.key.slice('route-activation:'.length))), step.key);
+        prove(
+          unique(routes.get(step.key.slice('route-activation:'.length))),
+          step.key,
+        );
       }
     }
   }
@@ -164,17 +174,29 @@ export function behaviorStepMatches(
   };
   const tag = (id: string) => id.slice(id.lastIndexOf('#') + 1);
   const routes = count(
-    catalog.behaviors.filter((entry) => entry.kind === 'route').map((entry) => routePath(entry.id)),
+    catalog.behaviors
+      .filter((entry) => entry.kind === 'route')
+      .map((entry) => routePath(entry.id)),
   );
   const tags = count(
-    catalog.behaviors.filter((entry) => entry.kind === 'http-exception').map((entry) => tag(entry.id)),
+    catalog.behaviors
+      .filter((entry) => entry.kind === 'http-exception')
+      .map((entry) => tag(entry.id)),
   );
   const matches = new Map<string, BehaviorStepMatch>();
   for (const entry of catalog.behaviors) {
     if (INVOKED_KINDS.has(entry.kind))
-      matches.set(entry.id, { step: 'invocation', outcome: 'succeeded', target: ownerAndName(entry.id) });
+      matches.set(entry.id, {
+        step: 'invocation',
+        outcome: 'succeeded',
+        target: ownerAndName(entry.id),
+      });
     if (entry.kind === 'http-exception' && tags.get(tag(entry.id)) === 1)
-      matches.set(entry.id, { step: 'invocation', outcome: 'failed', exception: tag(entry.id) });
+      matches.set(entry.id, {
+        step: 'invocation',
+        outcome: 'failed',
+        exception: tag(entry.id),
+      });
     if (entry.kind === 'route')
       matches.set(entry.id, {
         step: 'route',
@@ -183,7 +205,10 @@ export function behaviorStepMatches(
         uniquePath: routes.get(routePath(entry.id)) === 1,
       });
     if (entry.kind === 'server-function')
-      matches.set(entry.id, { step: 'server-fn', id: entry.id.slice('server-function:'.length) });
+      matches.set(entry.id, {
+        step: 'server-fn',
+        id: entry.id.slice('server-function:'.length),
+      });
   }
   return matches;
 }

@@ -1,14 +1,14 @@
 import {
   CraftGenShortCircuit,
   GUARD_AWAIT_REQUEST_MARKER,
-  ɵcreateCraftProgram as createCraftProgram,
   type AnyCraftException,
   type CompleteServiceDependencyMapFromYielded,
   type CraftPipeableProgram,
   type RuntimeGuardAwaitRequest,
   type Unsubscribable,
-  ɵInjector as Injector,
+  CraftInjector,
 } from '@craft-ts/core';
+import { ɵcreateCraftProgram as createCraftProgram } from '@craft-ts/core/internal';
 import {
   captureStreamContext,
   createSink,
@@ -239,7 +239,7 @@ export type SubscribeObserver<A, Y> = {
 } & ExceptionObserverFor<StreamExceptions<Y>>;
 
 export type SubscribeOptions = {
-  readonly injector?: Injector;
+  readonly injector?: CraftInjector;
   /** Label shown in stream traces (`provideStreamTrace`). */
   readonly name?: string;
 };
@@ -257,7 +257,7 @@ export type MissingStreamInjector<Services extends string> = {
 
 type InjectorCheck<Y, Options> = [ServiceNamesOf<Y>] extends [never]
   ? unknown
-  : Options extends { readonly injector: Injector }
+  : Options extends { readonly injector: CraftInjector }
     ? unknown
     : MissingStreamInjector<ServiceNamesOf<Y>>;
 

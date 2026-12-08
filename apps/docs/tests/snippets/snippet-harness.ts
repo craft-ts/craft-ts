@@ -1,9 +1,8 @@
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { beforeAll, beforeEach } from 'vitest';
 
 export const useSnippetHarness = () => {
-  beforeAll(() => {
-  });
+  beforeAll(() => {});
 
   beforeEach(() => {
     CraftTestBed.resetTestingModule();

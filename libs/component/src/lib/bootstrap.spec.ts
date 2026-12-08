@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-import {
-  craftAppConfig,
-  provideCraftDevTools,
-  SERVICE_RUNTIME_OVERRIDES,
-} from '@craft-ts/core';
+import { craftAppConfig, SERVICE_RUNTIME_OVERRIDES } from '@craft-ts/core';
+import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootstrapCraft, type CraftAppRef } from './bootstrap';
 import { craftComponent } from './component';
@@ -40,7 +37,9 @@ describe('bootstrapCraft', () => {
     app = bootstrapCraft({
       config: craftAppConfig({
         providers: [
-          ...provideCraftDevTools({ logServerUrl: 'http://127.0.0.1:9999/logs' }),
+          ...provideCraftDevTools({
+            logServerUrl: 'http://127.0.0.1:9999/logs',
+          }),
           provideCraftRootComponent(App),
         ],
       }),
@@ -65,7 +64,9 @@ describe('bootstrapCraft', () => {
     app = bootstrapCraft({
       config: craftAppConfig({
         providers: [
-          ...provideCraftDevTools({ logServerUrl: 'http://127.0.0.1:9999/logs' }),
+          ...provideCraftDevTools({
+            logServerUrl: 'http://127.0.0.1:9999/logs',
+          }),
           provideCraftRootComponent(App),
         ],
       }),
@@ -85,12 +86,16 @@ describe('bootstrapCraft', () => {
       app = bootstrapCraft({
         config: craftAppConfig({
           providers: [
-            ...provideCraftDevTools({ logServerUrl: 'http://127.0.0.1:9999/logs' }),
+            ...provideCraftDevTools({
+              logServerUrl: 'http://127.0.0.1:9999/logs',
+            }),
             provideCraftRootComponent(App),
           ],
         }),
       });
-      const overrides = app.injector.get(SERVICE_RUNTIME_OVERRIDES) as ReadonlyMap<string, { value: { log(...args: unknown[]): void } }>;
+      const overrides = app.injector.get(
+        SERVICE_RUNTIME_OVERRIDES,
+      ) as ReadonlyMap<string, { value: { log(...args: unknown[]): void } }>;
       overrides.get('ConsoleService')?.value.log('hello');
 
       vi.advanceTimersByTime(1000);
@@ -124,9 +129,7 @@ describe('bootstrapCraft', () => {
 
     expect(thrown).toBeInstanceOf(Error);
     const reported = thrown as Error;
-    expect(
-      reported === failure || reported.cause === failure,
-    ).toBe(true);
+    expect(reported === failure || reported.cause === failure).toBe(true);
     expect(reported.message).toContain('root component factory failed');
     expect(reported.message).not.toContain('found no root component');
   });

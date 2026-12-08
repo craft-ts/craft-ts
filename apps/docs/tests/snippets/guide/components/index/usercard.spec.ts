@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CraftTestBed } from '@craft-ts/core';
+import { CraftTestBed } from '@craft-ts/core/testing';
 import { setupCraftComponentTemplateTest } from '@craft-ts/component';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 

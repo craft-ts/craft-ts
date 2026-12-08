@@ -1,4 +1,4 @@
-import { Injector } from './host/craft-compat';
+import { CraftInjector } from './host/craft-compat';
 import { describe, expect, it, vi } from 'vitest';
 import {
   executeCraftHttpTrace,
@@ -17,17 +17,34 @@ describe('craft http trace', () => {
     const restore = ɵinstallCraftHttpResumeBarrier({
       decide: ({ url }) => {
         if (url === '/live') return { kind: 'live' };
-        if (url === '/patch') return { kind: 'live+patch', patch: (value) => ({ ...(value as object), patched: true }) };
-        if (url === '/recorded') return { kind: 'recorded', response: { value: 3 } };
+        if (url === '/patch')
+          return {
+            kind: 'live+patch',
+            patch: (value) => ({ ...(value as object), patched: true }),
+          };
+        if (url === '/recorded')
+          return { kind: 'recorded', response: { value: 3 } };
         return { kind: 'held', wait: releaseHeld };
       },
     });
     try {
-      const injector = Injector.create({ providers: [] });
-      await expect(executeCraftHttpTrace(injector, { method: 'GET', url: '/live' }, next)).resolves.toEqual({ value: 2 });
-      await expect(executeCraftHttpTrace(injector, { method: 'GET', url: '/patch' }, next)).resolves.toEqual({ value: 2, patched: true });
-      await expect(executeCraftHttpTrace(injector, { method: 'GET', url: '/recorded' }, next)).resolves.toEqual({ value: 3 });
-      await expect(executeCraftHttpTrace(injector, { method: 'POST', url: '/held' }, next)).resolves.toEqual({ value: 4 });
+      const injector = CraftInjector.create({ providers: [] });
+      await expect(
+        executeCraftHttpTrace(injector, { method: 'GET', url: '/live' }, next),
+      ).resolves.toEqual({ value: 2 });
+      await expect(
+        executeCraftHttpTrace(injector, { method: 'GET', url: '/patch' }, next),
+      ).resolves.toEqual({ value: 2, patched: true });
+      await expect(
+        executeCraftHttpTrace(
+          injector,
+          { method: 'GET', url: '/recorded' },
+          next,
+        ),
+      ).resolves.toEqual({ value: 3 });
+      await expect(
+        executeCraftHttpTrace(injector, { method: 'POST', url: '/held' }, next),
+      ).resolves.toEqual({ value: 4 });
       expect(next).toHaveBeenCalledTimes(2);
     } finally {
       restore();
@@ -41,7 +58,7 @@ describe('craft http trace', () => {
     try {
       await expect(
         executeCraftHttpTrace(
-          Injector.create({ providers: [] }),
+          CraftInjector.create({ providers: [] }),
           { method: 'GET', url: '/unrecorded' },
           next,
         ),
@@ -60,7 +77,7 @@ describe('craft http trace', () => {
     try {
       await expect(
         executeCraftHttpTrace(
-          Injector.create({ providers: [provideCraftProduction()] }),
+          CraftInjector.create({ providers: [provideCraftProduction()] }),
           { method: 'GET', url: '/unrecorded' },
           next,
         ),
@@ -80,11 +97,23 @@ describe('craft http trace', () => {
     let restore = () => undefined as void;
     try {
       let settled = false;
-      const result = executeCraftHttpTrace(Injector.create({ providers: [] }), { method: 'POST', url: '/catalog' }, next)
-        .finally(() => { settled = true; });
+      const result = executeCraftHttpTrace(
+        CraftInjector.create({ providers: [] }),
+        { method: 'POST', url: '/catalog' },
+        next,
+      ).finally(() => {
+        settled = true;
+      });
       await Promise.resolve();
       expect(settled).toBe(false);
-      restore = ɵinstallCraftHttpReplay([{ context: { method: 'POST', url: '/catalog' }, elapsedMs: 0, phase: 'succeeded', response: 'recorded catalog' }]);
+      restore = ɵinstallCraftHttpReplay([
+        {
+          context: { method: 'POST', url: '/catalog' },
+          elapsedMs: 0,
+          phase: 'succeeded',
+          response: 'recorded catalog',
+        },
+      ]);
       await expect(result).resolves.toBe('recorded catalog');
       expect(next).not.toHaveBeenCalled();
     } finally {
@@ -96,7 +125,11 @@ describe('craft http trace', () => {
   it('fails a held call when the replay session ends without results, never going live', async () => {
     const next = vi.fn(async () => 'live response');
     ɵsetCraftReplayMode(true);
-    const result = executeCraftHttpTrace(Injector.create({ providers: [] }), { method: 'GET', url: '/catalog' }, next);
+    const result = executeCraftHttpTrace(
+      CraftInjector.create({ providers: [] }),
+      { method: 'GET', url: '/catalog' },
+      next,
+    );
     ɵsetCraftReplayMode(false);
     await expect(result).rejects.toThrow('no recorded Craft HTTP result');
     expect(next).not.toHaveBeenCalled();
@@ -105,7 +138,7 @@ describe('craft http trace', () => {
   it('wraps a CraftHttpClient request and preserves its result', async () => {
     const calls: string[] = [];
 
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftHttpTrace(async (context, next) => {
           calls.push(JSON.stringify(context));
@@ -127,7 +160,7 @@ describe('craft http trace', () => {
 
   it('skips trace wrappers in production mode', async () => {
     const calls: string[] = [];
-    const injector = Injector.create({
+    const injector = CraftInjector.create({
       providers: [
         provideCraftProduction(),
         provideCraftHttpTrace(async (_context, next) => {
@@ -165,7 +198,7 @@ describe('craft http trace', () => {
     try {
       let settled = false;
       const result = executeCraftHttpTrace(
-        Injector.create({ providers: [] }),
+        CraftInjector.create({ providers: [] }),
         { method: 'POST', url: '/users', payload: { id: 7 } },
         next,
       ).then((value) => {
@@ -197,7 +230,7 @@ describe('craft http trace', () => {
     const next = vi.fn(async () => 'live response');
     try {
       const request = executeCraftHttpTrace(
-        Injector.create({ providers: [] }),
+        CraftInjector.create({ providers: [] }),
         { method: 'GET', url: '/failure' },
         next,
       );
@@ -230,7 +263,7 @@ describe('craft http trace', () => {
     ]);
     const next = vi.fn(async () => ({ result: 'live response' }));
     try {
-      const injector = Injector.create({ providers: [] });
+      const injector = CraftInjector.create({ providers: [] });
       let firstSettled = false;
       const first = executeCraftHttpTrace(injector, context, next).then(
         (response) => {
@@ -278,7 +311,7 @@ describe('craft http trace', () => {
     ]);
     const next = vi.fn(async () => ({ profile: 'live' }));
     try {
-      const injector = Injector.create({ providers: [] });
+      const injector = CraftInjector.create({ providers: [] });
       const profileB = executeCraftHttpTrace(
         injector,
         { method: 'GET', url: '/same-request', replayKey: 'profile-b' },
@@ -314,7 +347,7 @@ describe('craft http trace', () => {
       const next = vi.fn(async () => ({ user: 'live' }));
       await expect(
         executeCraftHttpTrace(
-          Injector.create({ providers: [] }),
+          CraftInjector.create({ providers: [] }),
           { method: 'POST', url: '/users', payload: { id: 8 } },
           next,
         ),

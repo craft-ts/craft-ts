@@ -25,27 +25,28 @@ import {
   query,
   SendContextSession as SendContextSessionService,
   state,
-  ɵinjectCraftNodeEffectFactoryIn,
-  ɵresolveCraftDeferReplayTarget,
-  ɵsetCraftReplayMode,
   type CraftDomEvent,
   type CraftServiceInput,
 } from '@craft-ts/core';
+import {
+  ɵinjectCraftNodeEffectFactoryIn,
+  ɵresolveCraftDeferReplayTarget,
+  ɵsetCraftReplayMode,
+} from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from '../component';
 import { withComponentProviders, withHostProps } from '../composition';
 import { craftDirective } from '../directive';
 import {
   computed,
-  createEnvironmentInjector,
+  createCraftChildInjector,
   DestroyRef,
-  ElementRef,
-  EnvironmentInjector,
+  HostElementRef,
+  CraftInjector,
   inject,
-  Injector,
   signal,
   ɵEffectScheduler,
-  ɵINJECTOR_SCOPE,
+  ɵCRAFT_INJECTOR_SCOPE,
 } from '../host-runtime';
 
 import { catchNode } from '../catch-node';
@@ -2302,7 +2303,7 @@ describe('functional component interpreter', () => {
       ['marker'],
       (context) => {
         mountedElements.push(context.element);
-        expect(inject(ElementRef).nativeElement).toBe(context.element);
+        expect(inject(HostElementRef).nativeElement).toBe(context.element);
         // Craft directives render through `context.renderer` (the DOM adapter);
         // this path uses the Craft renderer.
         inject(DestroyRef).onDestroy(destroyRefCleanups);
@@ -3419,9 +3420,9 @@ describe('functional component interpreter', () => {
       },
     );
     const fragment = document.createDocumentFragment();
-    const parent = createEnvironmentInjector(
-      [{ provide: ɵINJECTOR_SCOPE, useValue: 'root' }],
-      Injector.NULL as EnvironmentInjector,
+    const parent = createCraftChildInjector(
+      [{ provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' }],
+      CraftInjector.NULL as CraftInjector,
       'interpreter-fragment-spec',
     );
     const mounted = mountInterpretedComponent(

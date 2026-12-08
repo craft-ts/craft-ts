@@ -1,5 +1,8 @@
 import { CraftTestBed } from './host/craft-test-bed';
-import { LocalStorageService, SessionStorageService } from './browser-boundaries';
+import {
+  LocalStorageService,
+  SessionStorageService,
+} from './browser-boundaries';
 import {
   GlobalPersisterHandlerService,
   provideGlobalPersisterHandlerService,
@@ -26,13 +29,13 @@ describe('global persister handler service', () => {
         }),
       ],
     });
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       craftUse(LocalStorageService()).clear();
     });
   });
 
   it('clears only @craft-ts persisted entries', () => {
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const storage = craftUse(LocalStorageService());
       const persisterHandler = craftUse(GlobalPersisterHandlerService());
 
@@ -61,7 +64,7 @@ describe('global persister handler service', () => {
       ],
     });
 
-    CraftTestBed.runInInjectionContext(() => {
+    CraftTestBed.runInCraftContext(() => {
       const localStorage = craftUse(LocalStorageService());
       const sessionStorage = craftUse(SessionStorageService());
       const persisterHandler = craftUse(GlobalPersisterHandlerService());

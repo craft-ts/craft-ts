@@ -25,12 +25,14 @@ describe('craftLiteral', () => {
     const drawerClosed = craftLiteral('closed');
     const open = craftSignal(false);
 
-    const drawerState = CraftTestBed.runInInjectionContext(() =>
+    const drawerState = CraftTestBed.runInCraftContext(() =>
       craftUse(
-        craftComputed('drawerState', () => (open() ? drawerOpen : drawerClosed)),
+        craftComputed('drawerState', () =>
+          open() ? drawerOpen : drawerClosed,
+        ),
       ),
     );
-    const drawerStateFromGenerator = CraftTestBed.runInInjectionContext(() =>
+    const drawerStateFromGenerator = CraftTestBed.runInCraftContext(() =>
       craftUse(
         craftComputed('drawerStateFromGenerator', function* () {
           return open() ? drawerOpen : drawerClosed;

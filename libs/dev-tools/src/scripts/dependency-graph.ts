@@ -2450,9 +2450,7 @@ function routeHasTargetComponent(object: ObjectLiteralExpression): boolean {
       .some(
         (property) =>
           Node.isPropertyAssignment(property) &&
-          ['component', 'componentDeps', 'loadComponent'].includes(
-            property.getName(),
-          ),
+          ['component', 'loadComponent'].includes(property.getName()),
       )
   ) {
     return true;
@@ -5307,7 +5305,10 @@ function templateHandlerIdOf(node: Node): string | undefined {
   let current: Node | undefined = node;
   while (current) {
     if (Node.isPropertyAssignment(current)) {
-      const propertyName = current.getNameNode().getText().replace(/['"]/g, '');
+      const propertyName = current
+        .getNameNode()
+        .getText()
+        .replace(/['"]/g, '');
       const options = current.getParentIfKind(
         SyntaxKind.ObjectLiteralExpression,
       );

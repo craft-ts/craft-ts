@@ -1,6 +1,4 @@
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asyncProcess } from './async-process';
@@ -77,7 +75,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('restores a cached query value at runtime when waitForParams is disabled', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resource-myTestQuery',
         JSON.stringify({
@@ -97,12 +95,15 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myTestQuery',
-          }), {
-            waitForParamsSrcToBeEqualToPreviousValue: false,
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myTestQuery',
+            }),
+            {
+              waitForParamsSrcToBeEqualToPreviousValue: false,
+            },
+          ),
         ),
       );
 
@@ -121,10 +122,12 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myTestQueryById',
-          })),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myTestQueryById',
+            }),
+          ),
         ),
       );
 
@@ -152,7 +155,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('persists mutation results at runtime for resource and resourceById modes', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myMutation = craftUse(
         mutation(
           'myMutation',
@@ -163,10 +166,12 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myMutation',
-          })),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myMutation',
+            }),
+          ),
         ),
       );
 
@@ -181,10 +186,12 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myMutationById',
-          })),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myMutationById',
+            }),
+          ),
         ),
       );
 
@@ -199,7 +206,9 @@ describe('insertStoragePersister', () => {
       expect(craftUse(myMutation.status())).toBe('resolved');
       expect(craftUse(myMutation.value())).toEqual({ data: 'm-1' });
       expect(craftUse(myMutationById.select('m-2')?.status())).toBe('resolved');
-      expect(craftUse(myMutationById.select('m-2')?.value())).toEqual({ data: 'm-2' });
+      expect(craftUse(myMutationById.select('m-2')?.value())).toEqual({
+        data: 'm-2',
+      });
 
       expect(localStorage.setItem).toHaveBeenCalledWith(
         'craft-ts-myTestStore-resource-myMutation',
@@ -213,7 +222,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('persists async process results at runtime for resource and resourceById modes', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myAsyncProcess = craftUse(
         asyncProcess(
           'myAsyncProcess',
@@ -224,10 +233,12 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myAsyncProcess',
-          })),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myAsyncProcess',
+            }),
+          ),
         ),
       );
 
@@ -242,10 +253,12 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myAsyncProcessById',
-          })),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myAsyncProcessById',
+            }),
+          ),
         ),
       );
 
@@ -259,7 +272,9 @@ describe('insertStoragePersister', () => {
 
       expect(craftUse(myAsyncProcess.status())).toBe('resolved');
       expect(craftUse(myAsyncProcess.value())).toEqual({ data: 'a-1' });
-      expect(craftUse(myAsyncProcessById.select('a-2')?.status())).toBe('resolved');
+      expect(craftUse(myAsyncProcessById.select('a-2')?.status())).toBe(
+        'resolved',
+      );
       expect(craftUse(myAsyncProcessById.select('a-2')?.value())).toEqual({
         data: 'a-2',
       });
@@ -278,7 +293,7 @@ describe('insertStoragePersister', () => {
   // --- staleTime integration tests ---
 
   it('staleTime: restores fresh cached query value without triggering reload', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resource-myStaleQuery',
         JSON.stringify({
@@ -297,14 +312,17 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myStaleQuery',
-          }), {
-            waitForParamsSrcToBeEqualToPreviousValue: false,
-            cacheTime: 60000,
-            staleTime: 5000,
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myStaleQuery',
+            }),
+            {
+              waitForParamsSrcToBeEqualToPreviousValue: false,
+              cacheTime: 60000,
+              staleTime: 5000,
+            },
+          ),
         ),
       );
 
@@ -315,7 +333,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('staleTime: restores stale cached query value AND triggers background reload (SWR)', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resource-mySWRQuery',
         JSON.stringify({
@@ -335,14 +353,17 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'mySWRQuery',
-          }), {
-            waitForParamsSrcToBeEqualToPreviousValue: false,
-            cacheTime: 60000,
-            staleTime: 5000,
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'mySWRQuery',
+            }),
+            {
+              waitForParamsSrcToBeEqualToPreviousValue: false,
+              cacheTime: 60000,
+              staleTime: 5000,
+            },
+          ),
         ),
       );
 
@@ -357,7 +378,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('staleTime: restores stale queryById value AND triggers reload per resource', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resourceById-myStaleQueryById',
         JSON.stringify({
@@ -385,13 +406,16 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myStaleQueryById',
-          }), {
-            cacheTime: 60000,
-            staleTime: 5000,
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myStaleQueryById',
+            }),
+            {
+              cacheTime: 60000,
+              staleTime: 5000,
+            },
+          ),
         ),
       );
 
@@ -402,12 +426,14 @@ describe('insertStoragePersister', () => {
 
       await vi.runAllTimersAsync();
       expect(craftUse(myQuery.select('id-1')?.status())).toBe('resolved');
-      expect(craftUse(myQuery.select('id-1')?.value())).toEqual({ data: 'server:id-1' });
+      expect(craftUse(myQuery.select('id-1')?.value())).toEqual({
+        data: 'server:id-1',
+      });
     });
   });
 
   it('staleTime: fresh queryById value restored without reload', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resourceById-myFreshQueryById',
         JSON.stringify({
@@ -435,26 +461,31 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myFreshQueryById',
-          }), {
-            cacheTime: 60000,
-            staleTime: 5000,
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myFreshQueryById',
+            }),
+            {
+              cacheTime: 60000,
+              staleTime: 5000,
+            },
+          ),
         ),
       );
 
       // Fresh: no reload, status stays local
       expect(craftUse(myQuery.select('id-1')?.status())).toBe('local');
-      expect(craftUse(myQuery.select('id-1')?.value())).toEqual({ data: 'cached-1' });
+      expect(craftUse(myQuery.select('id-1')?.value())).toEqual({
+        data: 'cached-1',
+      });
     });
   });
 
   // --- validate integration tests ---
 
   it('validate: discards cached value and loads fresh when validate returns false', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resource-myValidatedQuery',
         JSON.stringify({
@@ -474,15 +505,18 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}`, version: 2 };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myValidatedQuery',
-          }), {
-            waitForParamsSrcToBeEqualToPreviousValue: false,
-            // validate rejects the old shape (missing 'version' field)
-            validate: (v): v is { data: string; version: number } =>
-              typeof (v as any)?.version === 'number',
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myValidatedQuery',
+            }),
+            {
+              waitForParamsSrcToBeEqualToPreviousValue: false,
+              // validate rejects the old shape (missing 'version' field)
+              validate: (v): v is { data: string; version: number } =>
+                typeof (v as any)?.version === 'number',
+            },
+          ),
         ),
       );
 
@@ -502,7 +536,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('validate: restores cached value when validate returns true', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resource-myValidatedQuery2',
         JSON.stringify({
@@ -521,14 +555,17 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}`, version: 1 };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myValidatedQuery2',
-          }), {
-            waitForParamsSrcToBeEqualToPreviousValue: false,
-            validate: (v): v is { data: string; version: number } =>
-              typeof (v as any)?.version === 'number',
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myValidatedQuery2',
+            }),
+            {
+              waitForParamsSrcToBeEqualToPreviousValue: false,
+              validate: (v): v is { data: string; version: number } =>
+                typeof (v as any)?.version === 'number',
+            },
+          ),
         ),
       );
 
@@ -538,7 +575,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('validate: queryById discards resource value and loads fresh when validate fails', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resourceById-myValidatedQueryById',
         JSON.stringify({
@@ -566,13 +603,16 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}`, version: 2 };
             },
           },
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myValidatedQueryById',
-          }), {
-            validate: (v): v is { data: string; version: number } =>
-              typeof (v as any)?.version === 'number',
-          }),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myValidatedQueryById',
+            }),
+            {
+              validate: (v): v is { data: string; version: number } =>
+                typeof (v as any)?.version === 'number',
+            },
+          ),
         ),
       );
 
@@ -589,7 +629,7 @@ describe('insertStoragePersister', () => {
   });
 
   it('persists and restores state at runtime', async () => {
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       const myState = craftUse(
         state('myState', 0, function* (context) {
           yield* craftPipe(
@@ -597,10 +637,12 @@ describe('insertStoragePersister', () => {
             function* ({ set }) {
               yield* craftMethod('setValue', (value: number) => set(value));
             },
-            insertStoragePersister(craftUnique({
-              storeName: 'myTestStore',
-              key: 'myState',
-            })),
+            insertStoragePersister(
+              craftUnique({
+                storeName: 'myTestStore',
+                key: 'myState',
+              }),
+            ),
           );
         }),
       );
@@ -622,7 +664,7 @@ describe('insertStoragePersister', () => {
       expect(persistedState.queryValue).toBe(42);
     });
 
-    await CraftTestBed.runInInjectionContext(async () => {
+    await CraftTestBed.runInCraftContext(async () => {
       localStorage.setItem(
         'craft-ts-myTestStore-resource-myStateRestored',
         JSON.stringify({
@@ -635,10 +677,12 @@ describe('insertStoragePersister', () => {
         state(
           'restoredState',
           0,
-          insertStoragePersister(craftUnique({
-            storeName: 'myTestStore',
-            key: 'myStateRestored',
-          })),
+          insertStoragePersister(
+            craftUnique({
+              storeName: 'myTestStore',
+              key: 'myStateRestored',
+            }),
+          ),
         ),
       );
 

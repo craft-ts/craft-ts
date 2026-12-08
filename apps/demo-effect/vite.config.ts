@@ -59,6 +59,18 @@ export default defineConfig({
       include: [path.resolve(root, '../../libs/component/src')],
       alias: {
         '@craft-ts/style': path.resolve(root, '../../libs/style/src/index.ts'),
+        '@craft-ts/core/testing': path.resolve(
+          root,
+          '../../libs/core/src/testing.ts',
+        ),
+        '@craft-ts/core/devtools': path.resolve(
+          root,
+          '../../libs/core/src/devtools.ts',
+        ),
+        '@craft-ts/core/internal': path.resolve(
+          root,
+          '../../libs/core/src/internal.ts',
+        ),
         '@craft-ts/core/server': path.resolve(
           root,
           '../../libs/core/src/server.ts',

@@ -1,11 +1,8 @@
 import {
-  ɵrunCraftCleanups,
-  ɵinjectCraftPrimitiveRegistry,
   provideCraftPlatform,
   provideCraftSecurityPolicy,
   provideCraftCspNonce,
   provideCraftSsrRuntime,
-  ɵinjectCraftSecurityPolicy,
   captureCraftTransferSnapshot,
   createCraftSecurityPolicy,
   createCraftRenderIdentity,
@@ -18,10 +15,15 @@ import {
   type CraftTransferSnapshot,
 } from '@craft-ts/core';
 import {
+  ɵrunCraftCleanups,
+  ɵinjectCraftPrimitiveRegistry,
+  ɵinjectCraftSecurityPolicy,
+} from '@craft-ts/core/internal';
+import {
   ɵcreateCraftApplicationInjector,
   ɵrunCraftAppInitializers,
 } from './bootstrap';
-import { ɵrunInInjectionContext } from '@craft-ts/core';
+import { runInCraftContext } from '@craft-ts/core';
 import {
   ɵinjectCraftRootComponent,
   provideCraftRootComponent,
@@ -95,11 +97,11 @@ export async function renderCraft(
   );
   let mounted: MountedCraftComponent<object> | undefined;
   try {
-    const securityPolicy = ɵrunInInjectionContext(injector, () =>
+    const securityPolicy = runInCraftContext(injector, () =>
       ɵinjectCraftSecurityPolicy(),
     );
     await Promise.all(ɵrunCraftAppInitializers(injector));
-    const root = ɵrunInInjectionContext(
+    const root = runInCraftContext(
       injector,
       () => ɵinjectCraftRootComponent() as CraftComponent<object>,
     );
@@ -127,7 +129,7 @@ export async function renderCraft(
 
     await coordinator.untilSettled(timeoutMs, controller.signal);
 
-    const registry = ɵrunInInjectionContext(injector, () =>
+    const registry = runInCraftContext(injector, () =>
       ɵinjectCraftPrimitiveRegistry(),
     );
     const snapshot = captureCraftTransferSnapshot(registry, {

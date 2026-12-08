@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
-import {
-  setupCraftServiceTestingByRegister,
-  state,
-  craftExpose,
-  craftPrivate,
-} from '@craft-ts/core';
+import { state, craftExpose, craftPrivate } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
 
@@ -16,9 +12,7 @@ import { craftService, type CraftServiceInput } from '@craft-ts/core';
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'function' },
   function* (inputs: { initialValue?: CraftServiceInput<number> }) {
-    const initialValue = inputs.initialValue
-      ? yield* inputs.initialValue()
-      : 0;
+    const initialValue = inputs.initialValue ? yield* inputs.initialValue() : 0;
     yield* craftExpose('count', initialValue);
   },
 );
