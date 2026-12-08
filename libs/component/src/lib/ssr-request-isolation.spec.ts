@@ -95,6 +95,7 @@ describe('SSR request isolation', () => {
         'craft-untouched',
       ]),
     );
+    expect(first.rootHtml).toMatch(/<input[^>]* required[ >]/);
     expect(first.rootHtml).toContain('Required.');
     expect(second.rootHtml).toBe(first.rootHtml);
     expect(third.rootHtml).toBe(first.rootHtml);

@@ -392,6 +392,12 @@ function asParent(node: Node): StringParentNode {
   return node as unknown as StringParentNode;
 }
 
+/** DOM properties whose reflected attribute has another name. */
+const REFLECTED_ATTRIBUTES: ReadonlyMap<string, string> = new Map([
+  ['htmlFor', 'for'],
+  ['readOnly', 'readonly'],
+]);
+
 function setStringProperty(
   element: StringElement,
   name: string,
@@ -413,7 +419,7 @@ function setStringProperty(
     return;
   }
   Reflect.set(element, name, value);
-  const attribute = name === 'htmlFor' ? 'for' : name;
+  const attribute = REFLECTED_ATTRIBUTES.get(name) ?? name;
   if (typeof value === 'boolean') {
     if (value) element.setAttribute(attribute, '');
     else element.removeAttribute(attribute);
