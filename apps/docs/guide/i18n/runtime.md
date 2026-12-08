@@ -6,6 +6,13 @@ translates through. It holds one active locale, and it is deliberately small:
 
 <<< @/tests/snippets/guide/i18n/runtime/runtime.spec.ts#create
 
+Because it holds one active locale, the runtime belongs to one application:
+create it inside a `providedIn: 'global'` service, as in
+[Reactive translation](#reactive-translation), not at module level. A server
+renders every request through the same modules, so a module-level runtime would
+share its locale between requests (see
+[Per-request state](../advanced/ssr-hydration.md#per-request-state)).
+
 `strict` defaults to **on**. At construction, every catalogue is validated and
 every locale is checked for parity against the first one — so a catalogue built
 in a way the types could not see still fails at startup rather than at the
@@ -32,7 +39,7 @@ means the app is about to render the wrong language.
 The other codes it raises, all for the same reason — rendering something wrong
 is worse than not rendering:
 
-| code                       | when                                                              |
+| code                       | when                                                               |
 | -------------------------- | ------------------------------------------------------------------ |
 | `MISSING_PARAM`            | a token's parameter is absent from the params object               |
 | `INVALID_PARAM`            | a guard rejected the value, or a schema's issues, quoted verbatim  |

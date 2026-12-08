@@ -3,13 +3,14 @@ import { createI18nRuntime } from '@craft-ts/i18n';
 import { locales } from '../catalog/order-catalog';
 
 // #region layer
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { provideI18nRuntime, translateEffect } from '@craft-ts/i18n-effect';
 
-const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
-
-// One Layer, built from the runtime the rest of the app already uses.
-export const i18nLayer = provideI18nRuntime(runtime);
+// Suspended: the runtime is created when an application builds the Layer, not
+// when the module loads, so two requests of one server never share a locale.
+export const i18nLayer = Layer.suspend(() =>
+  provideI18nRuntime(createI18nRuntime({ locales, defaultLocale: 'en-US' })),
+);
 // #endregion layer
 
 // #region bind
@@ -46,6 +47,7 @@ const summary = Effect.gen(function* () {
 
 describe('guide/i18n/effect.md', () => {
   it('returns exactly what runtime.t returns', async () => {
+    const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
     const result = await Effect.runPromise(
       summary.pipe(Effect.provide(i18nLayer)),
     );

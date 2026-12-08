@@ -1891,37 +1891,64 @@ function i18nRuntimeTs(context: TemplateContext): string {
   const localeValues = context.locales
     .map((locale) => locale.replace(/[^a-zA-Z0-9]/g, ''))
     .join(', ');
-  return `import { createI18nRuntime } from '@craft-ts/i18n';
+  return `import { craftExpose, craftMethod, craftService, state } from '@craft-ts/core';
+import { createI18nRuntime, type I18nRuntime, type LocaleId } from '@craft-ts/i18n';
 ${localeImports}
 
 export const locales = [${localeValues}] satisfies readonly [${context.locales
     .map((locale) => `typeof ${locale.replace(/[^a-zA-Z0-9]/g, '')}`)
     .join(', ')}];
 
-export const i18n = createI18nRuntime<typeof locales>({
-  locales,
-  defaultLocale: '${context.defaultLocale}',
-  strict: ${context.i18nStrict},
-});
-
-export function setLocale(locale: typeof i18n.locale extends () => infer Id ? Id : never): void {
-  i18n.setLocale(locale);
-  if (typeof document !== 'undefined') {
-    document.documentElement.lang = locale;
-    document.documentElement.dir = /^ar|he|fa|ur/.test(locale) ? 'rtl' : 'ltr';
-  }
-}
-
-type StarterLocaleId = Parameters<typeof setLocale>[0];
+export type StarterLocaleId = LocaleId<(typeof locales)[number]>;
 
 function isLocale(value: string): value is StarterLocaleId {
   return locales.some((locale) => locale.id === value);
 }
 
-const requestedLocale = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('locale') : null;
-if (requestedLocale && isLocale(requestedLocale)) {
-  setLocale(requestedLocale);
+function applyDocumentLocale(locale: StarterLocaleId): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = locale;
+  document.documentElement.dir = /^ar|he|fa|ur/.test(locale) ? 'rtl' : 'ltr';
 }
+
+/**
+ * A new runtime, on the locale the page URL asks for. A runtime holds one
+ * active locale, so it is never created when a module loads: a server renders
+ * every request of the process through the same modules, and they would all
+ * share it. Create it per application instead — through \`I18n\` below.
+ */
+export function createStarterI18nRuntime(): I18nRuntime<typeof locales> {
+  const runtime = createI18nRuntime<typeof locales>({
+    locales,
+    defaultLocale: '${context.defaultLocale}',
+    strict: ${context.i18nStrict},
+  });
+  const requestedLocale = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('locale') : null;
+  if (requestedLocale && isLocale(requestedLocale)) {
+    runtime.setLocale(requestedLocale);
+    applyDocumentLocale(requestedLocale);
+  }
+  return runtime;
+}
+
+// \`providedIn: 'global'\` lives on the root injector of one application, that
+// is one server request: the active locale of a request never leaks into
+// another. Templates read \`I18n.translate('key')\`, which re-reads when
+// \`I18n.language.setLocale(next)\` switches the locale.
+export const { I18n } = craftService(
+  { name: 'I18n', providedIn: 'global' },
+  function* () {
+    const runtime = createStarterI18nRuntime();
+    const language = yield* state('language', runtime.locale(), function* ({ set }) {
+      yield* craftMethod('setLocale', function* (next: StarterLocaleId) {
+        runtime.setLocale(next);
+        applyDocumentLocale(next);
+        yield* set(next);
+      });
+    });
+    yield* craftExpose('translate', runtime.bind(language));
+  },
+);
 `;
 }
 
@@ -1946,9 +1973,11 @@ export const translateEffect = <Key extends StaticTranslationKey<AppLocales[numb
 `;
 
 const effectLayerTs = `import { provideI18nRuntime } from '@craft-ts/i18n-effect';
-import { i18n } from './runtime';
+import { Layer } from 'effect';
+import { createStarterI18nRuntime } from './runtime';
 
-export const i18nLayer = provideI18nRuntime(i18n);
+// Suspended: each application that builds the layer gets its own runtime.
+export const i18nLayer = Layer.suspend(() => provideI18nRuntime(createStarterI18nRuntime()));
 `;
 
 /**
@@ -2120,9 +2149,9 @@ export const link = craftStyles(
 function uiComponentsTs(context: TemplateContext): string {
   const styleImport = "import { link, surface } from './ui.style';";
   const hasI18n = context.config.i18n.enabled;
-  const i18nImport = hasI18n ? "\nimport { i18n } from '../../i18n';" : '';
+  const i18nImport = hasI18n ? "\nimport { I18n } from '../../i18n';" : '';
   const continueLabel = hasI18n
-    ? "i18n.t('ui.components.continue')"
+    ? "I18n.translate('ui.components.continue')"
     : "'Continue'";
   return `import { a, button, craftComponent } from '@craft-ts/component';
 ${styleImport}${i18nImport}
@@ -2147,7 +2176,14 @@ bootstrapCraft({ config: appConfig });
 
 function typecheckIndicatorTs(context: TemplateContext): string {
   const i18nEnabled = context.config.i18n.enabled;
-  const i18nImport = i18nEnabled ? "import { i18n } from './i18n';\n" : '';
+  const i18nImport = i18nEnabled
+    ? "import { createStarterI18nRuntime } from './i18n';\n"
+    : '';
+  // Outside the Craft tree, and only ever in one browser page: the indicator
+  // reads a runtime of its own rather than the application's I18n service.
+  const i18nRuntime = i18nEnabled
+    ? '\n  const i18n = createStarterI18nRuntime();'
+    : '';
   const text = (key: string, literal: string) =>
     i18nEnabled ? `i18n.t('ui.typecheck.${key}')` : `'${literal}'`;
   return `/// <reference types="vite/client" />
@@ -2156,7 +2192,7 @@ ${i18nImport}import { ɵinjectCraftTemporalRuntime } from '@craft-ts/core/intern
 
 /* eslint-disable craft-ts/prefer-browser-boundaries, craft-ts/prefer-craft-http-transport, craft-ts/no-async-await -- Dev-server bootstrap adapter, intentionally outside the Craft component tree. */
 export function startCraftTypecheckIndicator(): void {
-  if (!import.meta.env.DEV) return;
+  if (!import.meta.env.DEV) return;${i18nRuntime}
 
   const indicator = document.createElement('div');
   const message = document.createElement('span');
@@ -2220,8 +2256,8 @@ function appTs(context: TemplateContext): string {
   const themeClose = designSystem ? '])' : '])';
   const i18nEnabled = context.config.i18n.enabled;
   const text = (key: string, literal: string) =>
-    i18nEnabled ? `i18n.t('${key}')` : `'${literal}'`;
-  const i18nImport = i18nEnabled ? "import { i18n } from '../i18n';\n" : '';
+    i18nEnabled ? `I18n.translate('${key}')` : `'${literal}'`;
+  const i18nImport = i18nEnabled ? "import { I18n } from '../i18n';\n" : '';
   const badge = context.config.demoPages
     ? `        span({ class: shell.badge }, ${text('ui.badge', 'Experimental · feedback welcome')}),`
     : '';
@@ -2669,7 +2705,7 @@ ${effect ? "export { runtimeLayer } from './application';\n" : ''}export { handl
     ...(effect && context.config.i18n.enabled
       ? {
           'src/server/i18n.ts':
-            "import { provideI18nRuntime } from '@craft-ts/i18n-effect';\nimport { i18n } from '../i18n/runtime';\n\nexport const serverI18nLayer = provideI18nRuntime(i18n);\n",
+            "import { provideI18nRuntime } from '@craft-ts/i18n-effect';\nimport { Layer } from 'effect';\nimport { createStarterI18nRuntime } from '../i18n/runtime';\n\n// Suspended: the runtime is built with the layer, not when the module loads.\nexport const serverI18nLayer = Layer.suspend(() => provideI18nRuntime(createStarterI18nRuntime()));\n",
         }
       : {}),
     ...(effect
@@ -3042,17 +3078,17 @@ function aboutPageTs(context: TemplateContext): string {
     : '{ class: shell.content }, ';
   const sample = context.config.i18n.enabled
     ? [
-        "p(i18n.t('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),",
+        "p(I18n.translate('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),",
       ]
     : [];
   const title = context.config.i18n.enabled
-    ? "i18n.t('ui.about.title')"
+    ? "I18n.translate('ui.about.title')"
     : "'About this starter'";
   const body = context.config.i18n.enabled
-    ? "i18n.t('ui.about.body')"
+    ? "I18n.translate('ui.about.body')"
     : "'This page proves that Craft routing and lazy component loading are wired.'";
   const i18nImport = context.config.i18n.enabled
-    ? "import { i18n } from '../i18n';\n"
+    ? "import { I18n } from '../i18n';\n"
     : '';
   const children = [
     `heading({ 'aria-label': ${title} }, ${title}),`,
@@ -3077,11 +3113,11 @@ function domainPageTs(context: TemplateContext): string {
   const type = typeNameForTemplate(domain);
   const i18nEnabled = context.config.i18n.enabled;
   const i18nImport = i18nEnabled
-    ? "import { i18n } from '../../../i18n';\n"
+    ? "import { I18n } from '../../../i18n';\n"
     : '';
-  const title = i18nEnabled ? "i18n.t('ui.domain.title')" : `'${type}'`;
+  const title = i18nEnabled ? "I18n.translate('ui.domain.title')" : `'${type}'`;
   const body = i18nEnabled
-    ? "i18n.t('ui.domain.body')"
+    ? "I18n.translate('ui.domain.body')"
     : `'This is the ${domain} feature boundary. Add the domain flow here.'`;
   return `import { craftComponent, div, heading, p } from '@craft-ts/component';
 import { shell } from '../../app.style';
@@ -3170,23 +3206,23 @@ function servicesPageTs(context: TemplateContext): string {
     : '{ class: shell.content }, ';
   const i18n =
     context.config.i18n.enabled && context.config.frontendRuntime !== 'effect'
-      ? "import { i18n } from '../i18n';\n"
+      ? "import { I18n } from '../i18n';\n"
       : '';
   const effectI18n =
     context.config.frontendRuntime === 'effect' && context.config.i18n.enabled
-      ? "import { i18n } from '../i18n';\n"
+      ? "import { I18n } from '../i18n';\n"
       : '';
   const hasI18n = context.config.i18n.enabled;
-  const title = hasI18n ? "i18n.t('ui.services.title')" : "'Services'";
+  const title = hasI18n ? "I18n.translate('ui.services.title')" : "'Services'";
   const effectLead = hasI18n
-    ? "p(i18n.t('ui.services.effect')),"
+    ? "p(I18n.translate('ui.services.effect')),"
     : "p('Effect service: Context.Service + Layer + provideLayer are installed at app scope.'),";
   const body =
     context.config.frontendRuntime === 'effect'
       ? `${effectLead}
-      ${hasI18n ? "p(i18n.t('order.items', { count: 2 }))," : "p('The service contract is isolated from the page.'),"}`
+      ${hasI18n ? "p(I18n.translate('order.items', { count: 2 }))," : "p('The service contract is isolated from the page.'),"}`
       : `p(function* () { return (yield* StarterService()).label; }),
-      ${hasI18n ? "p(i18n.t('ui.services.plain'))," : "p('The service is resolved through Craft DI.'),"}`;
+      ${hasI18n ? "p(I18n.translate('ui.services.plain'))," : "p('The service is resolved through Craft DI.'),"}`;
   const service =
     context.config.frontendRuntime === 'effect'
       ? ''
@@ -3223,18 +3259,24 @@ function plainHomePageTs(context: TemplateContext): string {
     ? "{ class: surface.message, 'data-tone': 'danger' }, "
     : '';
   const i18n = context.config.i18n.enabled
-    ? "import { i18n } from '../i18n';\n"
+    ? "import { I18n } from '../i18n';\n"
     : '';
   const hasI18n = context.config.i18n.enabled;
   const summary = hasI18n
-    ? "p(i18n.t('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),"
+    ? "p(I18n.translate('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),"
     : "p('A framework-independent starter with a typed API boundary.'),";
-  const title = hasI18n ? "i18n.t('ui.home.title')" : "'Welcome to CraftTS'";
-  const loading = hasI18n ? "i18n.t('ui.home.loading')" : "'Loading API…'";
-  const apiTitle = hasI18n ? "i18n.t('ui.home.apiTitle')" : "'API title'";
-  const apiBody = hasI18n ? "i18n.t('ui.home.apiBody')" : "'API body'";
+  const title = hasI18n
+    ? "I18n.translate('ui.home.title')"
+    : "'Welcome to CraftTS'";
+  const loading = hasI18n
+    ? "I18n.translate('ui.home.loading')"
+    : "'Loading API…'";
+  const apiTitle = hasI18n
+    ? "I18n.translate('ui.home.apiTitle')"
+    : "'API title'";
+  const apiBody = hasI18n ? "I18n.translate('ui.home.apiBody')" : "'API body'";
   const apiError = hasI18n
-    ? "i18n.t('ui.home.apiError')"
+    ? "I18n.translate('ui.home.apiError')"
     : "'The API request failed. Check the network tab.'";
   return `import {
   craftComponent,
@@ -3367,7 +3409,7 @@ function effectHomePageTs(context: TemplateContext): string {
     ? "{ class: surface.message, 'data-tone': 'danger' }, "
     : '';
   const i18nImports = context.config.i18n.enabled
-    ? "import { i18n } from '../i18n';\n"
+    ? "import { I18n } from '../i18n';\n"
     : '';
   const effectImport =
     context.config.backendRuntime === 'none'
@@ -3375,14 +3417,18 @@ function effectHomePageTs(context: TemplateContext): string {
       : "import { Effect } from 'effect';\n";
   const hasI18n = context.config.i18n.enabled;
   const summary = hasI18n
-    ? "p(i18n.t('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),"
+    ? "p(I18n.translate('order.summary', { amount: 1234.5, count: 2, date: Date.UTC(2026, 0, 15) })),"
     : "p('The page uses queryEffect over a typed repository Layer.'),";
   const title = hasI18n
-    ? "i18n.t('ui.home.titleEffect')"
+    ? "I18n.translate('ui.home.titleEffect')"
     : "'Welcome to CraftTS + Effect v4'";
-  const loading = hasI18n ? "i18n.t('ui.home.loading')" : "'Loading API…'";
-  const apiTitle = hasI18n ? "i18n.t('ui.home.apiTitle')" : "'API title'";
-  const apiBody = hasI18n ? "i18n.t('ui.home.apiBody')" : "'API body'";
+  const loading = hasI18n
+    ? "I18n.translate('ui.home.loading')"
+    : "'Loading API…'";
+  const apiTitle = hasI18n
+    ? "I18n.translate('ui.home.apiTitle')"
+    : "'API title'";
+  const apiBody = hasI18n ? "I18n.translate('ui.home.apiBody')" : "'API body'";
   const effectLoader =
     context.config.backendRuntime === 'none'
       ? 'loadWelcome()'
@@ -3392,11 +3438,11 @@ function effectHomePageTs(context: TemplateContext): string {
       ? 'WelcomeApiError'
       : 'EffectFailure';
   const translatedError = hasI18n
-    ? "i18n.t('ui.home.apiErrorDetail', { errorMessage })"
+    ? "yield* (yield* I18n()).translate('ui.home.apiErrorDetail', { errorMessage })()"
     : "'API error: ' + errorMessage";
   if (context.config.backendRuntime !== 'none') {
     const apiError = hasI18n
-      ? "i18n.t('ui.home.apiError')"
+      ? "I18n.translate('ui.home.apiError')"
       : "'The API request failed. Check the network tab.'";
     return `import {
   craftComponent,
