@@ -81,7 +81,7 @@ type RegisterForProjectionResult<Result> =
     ? { yielded: Yielded; output: Output }
     : { yielded: never; output: Result };
 
-type RegisterForDirectValue<Value, Derived> = RegisterForSignal<Value> &
+export type RegisterForDirectValue<Value, Derived> = RegisterForSignal<Value> &
   ([Derived] extends [never] ? {} : Derived);
 
 type RegisterForTargetHelper<Value, Derived = never> = {

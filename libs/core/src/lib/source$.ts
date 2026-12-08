@@ -11,7 +11,7 @@ import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
 import { getCurrentStartCorrelationId } from './correlation-id';
 import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
 import type {
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceDependencies,
 } from './craft-service';
 import {
@@ -45,9 +45,8 @@ export type SourceDependency<Name extends string> = {
   [K in Name]: ServiceDependencies<'function', {}>;
 };
 
-type SourceDependencyCarrier<Name extends string> = {
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: SourceDependency<Name>;
-};
+export type SourceDependencyCarrier<Name extends string> =
+  ServiceHelperDependencies<SourceDependency<Name>>;
 
 export type SourceSubscribe<T> = {
   subscribe: SourceSubscribeFn<T>;

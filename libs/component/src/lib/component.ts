@@ -124,7 +124,7 @@ type ValidHeadingNeed<Template> =
             readonly ERROR_child_heading_rendered_outside_a_headingSection: 'heading-from-child';
           };
 
-type ComponentOf<
+export type ComponentOf<
   Name extends string,
   Meta extends ComponentMeta,
   Template extends ComponentFactory,

@@ -9,7 +9,7 @@ import {
 } from './host/craft-compat';
 import { craftComputed as createCraftComputed } from './host/craft-signal';
 import type {
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceDependencyMapFromYielded,
 } from './craft-service';
 import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
@@ -62,13 +62,13 @@ type SettledBrandFromYielded<Yielded> = [
       ExtractCraftGenExceptions<Yielded>
     >;
 
-type TrackedCraftComputed<
+export type TrackedCraftComputed<
   Name extends string,
   T,
   Yielded,
-> = YieldableReactiveValue<T, Name> & {
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: ServiceDependencyMapFromYielded<Yielded>;
-} & ([ReactiveDependencyMapFromYielded<Yielded>] extends [never]
+> = YieldableReactiveValue<T, Name> &
+  ServiceHelperDependencies<ServiceDependencyMapFromYielded<Yielded>> &
+  ([ReactiveDependencyMapFromYielded<Yielded>] extends [never]
     ? {}
     : {
         readonly [REACTIVE_DEPENDENCIES]?: ReactiveDependencyMapFromYielded<Yielded>;

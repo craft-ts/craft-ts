@@ -43,6 +43,7 @@ import {
   REACTIVE_VALUE_TYPE,
   YIELDABLE_VALUE,
   type ReactiveReadRequest,
+  type YieldableValueName,
   type YieldableReactiveProperties,
   type YieldableReactiveValue,
 } from './reactive-read';
@@ -183,9 +184,17 @@ export type ServiceDependencies<
   } & (Derived extends undefined ? {} : Derived)
 >;
 
-type WithTrackedDependencies<Helper, Metadata> = Helper & {
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: Metadata;
+/**
+ * The phantom property carrying the dependencies of a primitive or a service
+ * helper. Named so the declaration file of a library built on Craft references
+ * it instead of spelling out its `unique symbol` key.
+ */
+export type ServiceHelperDependencies<Dependencies> = {
+  readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
 };
+
+type WithTrackedDependencies<Helper, Metadata> = Helper &
+  ServiceHelperDependencies<Metadata>;
 
 type ExtractTrackedMetadata<Helper> = Helper extends {
   readonly [SERVICE_HELPER_DEPENDENCIES]?: infer Metadata;
@@ -426,9 +435,14 @@ type AnyServiceMetaData = {
 type WithServiceRuntimeMeta<
   Helper,
   MetaData extends AnyServiceMetaData,
-> = Helper & {
+> = Helper & ServiceRuntimeMetaCarrier<MetaData>;
+
+/** The phantom property carrying a service's {@link ServiceMetaData}. */
+export interface ServiceRuntimeMetaCarrier<
+  MetaData extends AnyServiceMetaData,
+> {
   readonly [SERVICE_RUNTIME_META]?: MetaData;
-};
+}
 
 type ExtractServiceRuntimeMeta<ServiceReference> = ServiceReference extends {
   readonly [SERVICE_RUNTIME_META]?: infer MetaData extends AnyServiceMetaData;
@@ -480,7 +494,7 @@ type ValueFactoryOutput<Factory> =
     ? Result
     : FactoryReturn<Factory>;
 
-type FactoryYields<Factory> =
+export type FactoryYields<Factory> =
   FactoryReturn<Factory> extends Generator<infer Yielded, any, any>
     ? Yielded
     : never;
@@ -639,7 +653,7 @@ type PublicInputBindings<
   Scope extends ConcreteServiceScope,
 > = InputBindings<ServiceCallInputs<Scope, Inputs>, Scope>;
 
-type StrictBindings<Shape extends object, Candidate extends object> =
+export type StrictBindings<Shape extends object, Candidate extends object> =
   Exclude<keyof Candidate, keyof Shape> extends never ? Candidate : never;
 
 type AllowedProvidedElsewhere<Scope extends ConcreteServiceScope> =
@@ -752,11 +766,11 @@ type MaterializeExposureResult<Value> = Value extends object
     }
   : MaterializeExposureValue<Value>;
 
-type ServiceDependencyAccessRequest<Key extends string, Result> = Readonly<{
-  [SERVICE_DEPENDENCY_ACCESS_MARKER]: true;
-  key: Key;
-  resolve: () => Result;
-}>;
+export interface ServiceDependencyAccessRequest<Key extends string, Result> {
+  readonly [SERVICE_DEPENDENCY_ACCESS_MARKER]: true;
+  readonly key: Key;
+  readonly resolve: () => Result;
+}
 
 type ExposureYield<Output extends object> = {
   [Key in ExposureTokenKeys<Output>]: ServiceDependencyAccessRequest<
@@ -1350,7 +1364,7 @@ type BuildFlattenedTrackedDependencyNodeMap<
     >
   : Simplify<Accumulator>;
 
-type ServiceHelperMetadata<
+export type ServiceHelperMetadata<
   Name extends string,
   Scope extends ConcreteServiceScope,
   Factory extends AnyFactory,
@@ -1395,27 +1409,36 @@ type WithDerivedProperties<
       >
     : never;
 
-export type ServiceYieldRequest<
+export interface ServiceYieldRequest<
   Scope extends ConcreteServiceScope,
   Result,
   Metadata extends AnyServiceTrackingMetadata = AnyServiceTrackingMetadata,
   ExposureName extends string = never,
   Exposure = unknown,
-> = Readonly<{
-  [SERVICE_YIELD_REQUEST_MARKER]: true;
-  name: string;
+> {
+  readonly [SERVICE_YIELD_REQUEST_MARKER]: true;
+  readonly name: string;
   readonly exposure?: [ExposureName] extends [never]
     ? never
-    : {
-        readonly name: ExposureName;
-        readonly internal?: boolean;
-        readonly value?: Exposure;
-        readonly resolve?: any;
-      };
+    : ServiceYieldExposureRequest<ExposureName, Exposure>;
   readonly [SERVICE_YIELD_METADATA]?: Metadata;
-  providedIn: Scope;
-  resolve: (injector: CraftInjector, hostScope: ConcreteServiceScope) => Result;
-}>;
+  readonly providedIn: Scope;
+  readonly resolve: (
+    injector: CraftInjector,
+    hostScope: ConcreteServiceScope,
+  ) => Result;
+}
+
+/** The exposure a {@link ServiceYieldRequest} carries, by name. */
+export interface ServiceYieldExposureRequest<
+  ExposureName extends string,
+  Exposure,
+> {
+  readonly name: ExposureName;
+  readonly internal?: boolean;
+  readonly value?: Exposure;
+  readonly resolve?: any;
+}
 
 type ServiceYieldExposure<Yielded> = [Yielded] extends [never]
   ? {}
@@ -1577,7 +1600,7 @@ type InjectHelper<
   >;
 };
 
-type SinglePropertyDerivedProperties<
+export type SinglePropertyDerivedProperties<
   Output extends object,
   Key extends OutputDependencyKeys<Output>,
 > = DerivedPropertiesTracking<
@@ -1622,7 +1645,7 @@ type NestedPropertyValue<V, NestedKey> = V extends object
     : never
   : never;
 
-type NestedPropertyDerivedProperties<
+export type NestedPropertyDerivedProperties<
   Output extends object,
   Key extends OutputDependencyKeys<Output>,
   NestedKey extends keyof (Output[Key] extends object ? Output[Key] : never),
@@ -1707,7 +1730,7 @@ type ShortcutRead<Member> = [Member] extends [{ readonly type: string }]
     ? Value
     : Member;
 
-type SinglePropertyShortcutGenerator<
+export type SinglePropertyShortcutGenerator<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
@@ -1871,7 +1894,7 @@ type NestedInjectPropertyShortcuts<
     }
   : {};
 
-type YieldPropertyShortcut<
+export type YieldPropertyShortcut<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
@@ -1975,7 +1998,7 @@ type YieldPropertyShortcut<
  * The member a shortcut designates, neither read nor called: what
  * `craftExpose('save', View.save)` exposes.
  */
-type ShortcutMember<
+export type ShortcutMember<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
@@ -1990,7 +2013,7 @@ type ShortcutMember<
   Member
 >;
 
-type NestedYieldPropertyShortcut<
+export type NestedYieldPropertyShortcut<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
@@ -2151,7 +2174,7 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
 type ShortcutName<Value, Name extends string> = [Value] extends [
   { readonly [YIELDABLE_VALUE]: string },
 ]
-  ? { readonly [YIELDABLE_VALUE]: Name }
+  ? YieldableValueName<Name>
   : {};
 
 /** How many levels below `service.key.nested` a shortcut chain keeps typing. */
@@ -2207,7 +2230,7 @@ type DeepYieldPropertyShortcuts<
  * One node of a shortcut chain below `service.key.nested`: reads the member it
  * designates, calls it when it is a method, and exposes its own members.
  */
-type DeepYieldPropertyShortcut<
+export type DeepYieldPropertyShortcut<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
@@ -2311,29 +2334,38 @@ type DeepYieldPropertyShortcut<
   WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>
 >;
 
-type NestedYieldPropertyShortcuts<
+export type NestedYieldPropertyShortcuts<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
   Metadata extends AnyServiceTrackingMetadata,
   Key extends OutputDependencyKeys<Output>,
 > = Output[Key] extends object
-  ? {
-      [NestedKey in Exclude<
-        keyof Output[Key],
-        Exclude<keyof Function, 'call'> | 'then'
-      >]: NestedYieldPropertyShortcut<
-        Scope,
-        Inputs,
-        Output,
-        Metadata,
-        Key,
-        NestedKey
-      >;
-    }
+  ? NestedYieldPropertyShortcutsOf<Scope, Inputs, Output, Metadata, Key>
   : {};
 
-type YieldPropertyShortcuts<
+/** The members of {@link NestedYieldPropertyShortcuts}; its own alias for declaration files. */
+export type NestedYieldPropertyShortcutsOf<
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Output extends object,
+  Metadata extends AnyServiceTrackingMetadata,
+  Key extends OutputDependencyKeys<Output>,
+> = {
+  [NestedKey in Exclude<
+    keyof Output[Key],
+    Exclude<keyof Function, 'call'> | 'then'
+  >]: NestedYieldPropertyShortcut<
+    Scope,
+    Inputs,
+    Output,
+    Metadata,
+    Key,
+    NestedKey
+  >;
+};
+
+export type YieldPropertyShortcuts<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output,
@@ -2394,7 +2426,7 @@ type OmitInputsInjectShortcuts<
     }
   : {};
 
-type OmitInputsYieldPropertyShortcut<
+export type OmitInputsYieldPropertyShortcut<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output extends object,
@@ -2414,7 +2446,7 @@ type OmitInputsYieldPropertyShortcut<
   WithSinglePropertyDerivedProperties<Metadata, Output, Key>
 >;
 
-type OmitInputsYieldShortcuts<
+export type OmitInputsYieldShortcuts<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
   Output,
@@ -2438,151 +2470,163 @@ type YieldHelper<
   ProvidedInput = ServiceProvidedInput<Inputs>,
   ProvideArgs extends unknown[] = ProvideArguments<ProvidedInput>,
 > = {
-  [Key in Capitalize<Name>]: WithTrackedDependencies<
-    WithServiceRuntimeMeta<
-      {
-        (): Generator<
-          ServiceYieldRequest<
-            Scope,
-            MaybeErrorOutput<
-              ServiceCallInputs<Scope, Inputs>,
-              undefined,
-              Output
-            >,
-            Metadata,
-            Uncapitalize<Name>,
-            MaybeErrorOutput<
-              ServiceCallInputs<Scope, Inputs>,
-              undefined,
-              Output
-            >
-          >,
-          MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
-          unknown
-        >;
-        <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
-          bindings: StrictBindings<
-            Partial<PublicInputBindings<Inputs, Scope>>,
-            Config
-          >,
-        ): Generator<
-          ServiceYieldRequest<
-            Scope,
-            MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
-            Metadata,
-            Uncapitalize<Name>,
-            MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>
-          >,
-          MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
-          unknown
-        >;
-        <
-          Exposed extends object,
-          Yielded extends ExposureYield<
-            SelectableOutput<
-              ServiceCallInputs<Scope, Inputs>,
-              undefined,
-              Output
-            >
-          > = never,
-        >(
-          bindings: undefined,
-          expose: ExposureSelector<
-            SelectableOutput<
-              ServiceCallInputs<Scope, Inputs>,
-              undefined,
-              Output
-            >,
-            Exposed,
-            Yielded
-          >,
-        ): Generator<
-          | ServiceYieldRequest<
-              Scope,
-              SelectableOutput<
-                ServiceCallInputs<Scope, Inputs>,
-                undefined,
-                Output
-              >,
-              WithDerivedProperties<Metadata, Exposed, Yielded>
-            >
-          | ExposureYield<
-              SelectableOutput<
-                ServiceCallInputs<Scope, Inputs>,
-                undefined,
-                Output
-              >
-            >,
-          ExposedOutput<
-            SelectableOutput<
-              ServiceCallInputs<Scope, Inputs>,
-              undefined,
-              Output
-            >,
-            MaterializeExposureResult<ValidateRootExposure<Exposed>>
-          >,
-          unknown
-        >;
-        <
-          Config extends Partial<PublicInputBindings<Inputs, Scope>>,
-          Exposed extends object,
-          Yielded extends ExposureYield<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>
-          > = never,
-        >(
-          bindings: StrictBindings<
-            Partial<PublicInputBindings<Inputs, Scope>>,
-            Config
-          >,
-          expose: ExposureSelector<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
-            Exposed,
-            Yielded
-          >,
-        ): Generator<
-          | ServiceYieldRequest<
-              Scope,
-              SelectableOutput<
-                ServiceCallInputs<Scope, Inputs>,
-                Config,
-                Output
-              >,
-              WithDerivedProperties<Metadata, Exposed, Yielded>
-            >
-          | ExposureYield<
-              SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>
-            >,
-          ExposedOutput<
-            SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
-            MaterializeExposureResult<ValidateRootExposure<Exposed>>
-          >,
-          unknown
-        >;
-      } & YieldPropertyShortcuts<Scope, Inputs, Output, Metadata> &
-        (keyof ServiceCallInputs<Scope, Inputs> extends never
-          ? {}
-          : {
-              OmitInputs: OmitInputsYieldShortcuts<
-                Scope,
-                Inputs,
-                Output,
-                Metadata
-              >;
-            }),
-      ServiceRuntimeMetaDefinition<
-        Name,
-        Scope,
-        Inputs,
-        Output,
-        Metadata,
-        AppStart,
-        ProvidedInput,
-        ProvideArgs
-      >
-    >,
-    Metadata
+  [Key in Capitalize<Name>]: ServiceAccessor<
+    Name,
+    Scope,
+    Inputs,
+    Output,
+    Metadata,
+    AppStart,
+    ProvidedInput,
+    ProvideArgs
   >;
 };
+
+/**
+ * What `craftService` returns under the service's capitalized name: the
+ * accessor a generator yields (`yield* Counter()`), with its property
+ * shortcuts, its runtime metadata and its dependencies.
+ *
+ * Named, like each of its parts, so the declaration file of a library built on
+ * Craft refers to it instead of spelling it out: the expansion carries
+ * `unique symbol` keys a `.d.ts` outside core cannot name (TS4023), and grows
+ * past what TypeScript serializes (TS7056).
+ */
+export type ServiceAccessor<
+  Name extends string,
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Output,
+  Metadata extends AnyServiceTrackingMetadata,
+  AppStart extends boolean = false,
+  ProvidedInput = ServiceProvidedInput<Inputs>,
+  ProvideArgs extends unknown[] = ProvideArguments<ProvidedInput>,
+> = ServiceAccessorCalls<Scope, Inputs, Output, Metadata, Uncapitalize<Name>> &
+  YieldPropertyShortcuts<Scope, Inputs, Output, Metadata> &
+  ServiceAccessorOmitInputs<Scope, Inputs, Output, Metadata> &
+  ServiceRuntimeMetaCarrier<
+    ServiceRuntimeMetaDefinition<
+      Name,
+      Scope,
+      Inputs,
+      Output,
+      Metadata,
+      AppStart,
+      ProvidedInput,
+      ProvideArgs
+    >
+  > &
+  ServiceHelperDependencies<Metadata>;
+
+/** `Accessor.OmitInputs`, present when the service has inputs. */
+export type ServiceAccessorOmitInputs<
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Output,
+  Metadata extends AnyServiceTrackingMetadata,
+> = keyof ServiceCallInputs<Scope, Inputs> extends never
+  ? {}
+  : {
+      OmitInputs: OmitInputsYieldShortcuts<Scope, Inputs, Output, Metadata>;
+    };
+
+/**
+ * The call signatures of a {@link ServiceAccessor}: without arguments, with
+ * input bindings, with an exposure selector, or both.
+ */
+export interface ServiceAccessorCalls<
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Output,
+  Metadata extends AnyServiceTrackingMetadata,
+  ExposureName extends string,
+> {
+  (): Generator<
+    ServiceYieldRequest<
+      Scope,
+      MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+      Metadata,
+      ExposureName,
+      MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+    >,
+    MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+    unknown
+  >;
+  <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
+    bindings: StrictBindings<
+      Partial<PublicInputBindings<Inputs, Scope>>,
+      Config
+    >,
+  ): Generator<
+    ServiceYieldRequest<
+      Scope,
+      MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+      Metadata,
+      ExposureName,
+      MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>
+    >,
+    MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+    unknown
+  >;
+  <
+    Exposed extends object,
+    Yielded extends ExposureYield<
+      SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+    > = never,
+  >(
+    bindings: undefined,
+    expose: ExposureSelector<
+      SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+      Exposed,
+      Yielded
+    >,
+  ): Generator<
+    | ServiceYieldRequest<
+        Scope,
+        SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+        WithDerivedProperties<Metadata, Exposed, Yielded>
+      >
+    | ExposureYield<
+        SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>
+      >,
+    ExposedOutput<
+      SelectableOutput<ServiceCallInputs<Scope, Inputs>, undefined, Output>,
+      MaterializeExposureResult<ValidateRootExposure<Exposed>>
+    >,
+    unknown
+  >;
+  <
+    Config extends Partial<PublicInputBindings<Inputs, Scope>>,
+    Exposed extends object,
+    Yielded extends ExposureYield<
+      SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>
+    > = never,
+  >(
+    bindings: StrictBindings<
+      Partial<PublicInputBindings<Inputs, Scope>>,
+      Config
+    >,
+    expose: ExposureSelector<
+      SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+      Exposed,
+      Yielded
+    >,
+  ): Generator<
+    | ServiceYieldRequest<
+        Scope,
+        SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+        WithDerivedProperties<Metadata, Exposed, Yielded>
+      >
+    | ExposureYield<
+        SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>
+      >,
+    ExposedOutput<
+      SelectableOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+      MaterializeExposureResult<ValidateRootExposure<Exposed>>
+    >,
+    unknown
+  >;
+}
 
 type ExtractServiceTrackingYielded<Metadata> =
   Metadata extends ServiceTrackingMetadata<
@@ -2683,7 +2727,7 @@ export type CraftServiceApi<
   AppStart extends boolean = false,
 > = ConcreteServiceApi<Name, Scope, Inputs, Output, Metadata, AppStart>;
 
-type AbstractProvideFactory<Contract> =
+export type AbstractProvideFactory<Contract> =
   | (() => Contract)
   | (() => Generator<any, Contract, any>);
 

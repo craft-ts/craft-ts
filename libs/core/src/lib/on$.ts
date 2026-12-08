@@ -12,7 +12,7 @@ import type {
   CompleteServiceDependencyMapFromYielded,
   ExtractServiceHelperDependencyMap,
   GetServiceOutput,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceReference,
 } from './craft-service';
 import type { ExtractCraftGenExceptions } from './craft-gen';
@@ -80,9 +80,8 @@ type TrackedOnSource<Dependencies extends object> =
   keyof Dependencies extends never
     ? SourceBranded & OnListener<Dependencies>
     : SourceBranded &
-        OnListener<Dependencies> & {
-          readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-        };
+        OnListener<Dependencies> &
+        ServiceHelperDependencies<Dependencies>;
 
 type IsUnion<Value, Whole = Value> = Value extends unknown
   ? [Whole] extends [Value]

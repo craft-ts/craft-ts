@@ -36,7 +36,7 @@ import {
 import type {
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceDependencyMapFromValues,
 } from './craft-service';
 import {
@@ -180,10 +180,7 @@ export type QueryParamsOutput<
           hasException: Signal<boolean>;
           exceptions: Signal<QueryParamsExceptions<QueryParamsType>>;
         },
-        {
-          _config: QueryParamsType;
-          readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-        },
+        { _config: QueryParamsType } & ServiceHelperDependencies<Dependencies>,
       ]
     >
   >;

@@ -113,7 +113,7 @@ type SelectedItem<StateType> = StateType extends readonly (infer Item)[]
   ? Extract<Item, object>
   : never;
 
-type ArraySelectedOutput<StateType, Insertions> = MergeObject<
+export type ArraySelectedOutput<StateType, Insertions> = MergeObject<
   SelectedItem<StateType>,
   ExposedInsertions<Insertions>
 >;

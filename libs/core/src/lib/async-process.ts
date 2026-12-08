@@ -93,7 +93,7 @@ import {
 } from './resource-exception';
 import type {
   BrandedServiceProvider,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
   ServiceDependencyMapFromValues,
@@ -183,9 +183,7 @@ type AsyncProcessDependenciesMetadata<Dependencies> = [
   keyof Dependencies,
 ] extends [never]
   ? {}
-  : {
-      readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-    };
+  : ServiceHelperDependencies<Dependencies>;
 
 const ASYNC_PROCESS_INVALID_YIELD_ERROR_MESSAGE =
   'asyncProcess generators can only yield craftService dependencies or exposed dependency helpers.';

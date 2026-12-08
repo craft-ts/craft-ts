@@ -5,6 +5,7 @@ import {
   headingRoot,
   p,
   renderContent,
+  sealComponent,
   type ContentSlot,
   type Input,
   type Output,
@@ -34,11 +35,12 @@ export interface DialogInput {
  * Keeping it mounted, rather than creating it on open, is what lets a control
  * inside it (the field of a search) already exist when the browser looks for
  * something to focus; and it keeps what was typed while the dialog is closed.
+ *
+ * Sealed: its type keeps its inputs and contracts, not the tree it renders,
+ * which outgrows what a declaration file serializes (TS7056).
  */
-export const DocDialog = craftComponent(
-  'DocDialog',
-  {},
-  function* (props: DialogInput) {
+export const DocDialog = sealComponent(
+  craftComponent('DocDialog', {}, function* (props: DialogInput) {
     const open = yield* props.open();
     const headingText = yield* props.heading();
     const id = yield* props.dialogId();
@@ -81,5 +83,5 @@ export const DocDialog = craftComponent(
         ]),
       ),
     ]);
-  },
+  }),
 );

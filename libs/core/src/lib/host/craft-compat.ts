@@ -26,7 +26,7 @@ import {
   type CraftWritableSignal,
 } from './craft-signal';
 
-export type Signal<T> = (() => T) & CraftSignal<T>;
+export type Signal<T> = CraftSignal<T>;
 export type WritableSignal<T> = Signal<T> & CraftWritableSignal<T>;
 export type Type<T> = new (...args: any[]) => T;
 export type AbstractType<T> = abstract new (...args: any[]) => T;

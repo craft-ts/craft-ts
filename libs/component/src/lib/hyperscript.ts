@@ -65,11 +65,11 @@ export type StyleValue =
   | (() => StyleValueResult)
   | YieldableRenderCallback<StyleValueResult>;
 
-type ElementEventHandler<E extends Event> = (
+export type ElementEventHandler<E extends Event> = (
   event: E,
 ) => unknown | Generator<any, any, any>;
 
-type TypedDomEvent<
+export type TypedDomEvent<
   El extends EventTarget,
   EventName extends keyof GlobalEventHandlersEventMap,
 > = GlobalEventHandlersEventMap[EventName] & {
@@ -77,7 +77,7 @@ type TypedDomEvent<
   readonly currentTarget: El;
 };
 
-interface CommonDomEventMethods<El extends EventTarget> {
+export interface CommonDomEventMethods<El extends EventTarget> {
   input?(event: TypedDomEvent<El, 'input'>): unknown | Generator<any, any, any>;
   change?(
     event: TypedDomEvent<El, 'change'>,
@@ -105,7 +105,7 @@ type DomEvents<El extends EventTarget> = CommonDomEventMethods<El> & {
   >]?: ElementEventHandler<TypedDomEvent<El, EventName>>;
 };
 
-type OnDomEvents<El extends EventTarget> = {
+export type OnDomEvents<El extends EventTarget> = {
   [EventName in keyof GlobalEventHandlersEventMap as `on${Capitalize<EventName>}`]?: ElementEventHandler<
     TypedDomEvent<El, EventName>
   >;
@@ -122,7 +122,7 @@ type PrimitivePropertyKeys<Element> = {
     : never;
 }[keyof Element];
 
-type PrimitiveElementProps<Element> = {
+export type PrimitiveElementProps<Element> = {
   [Key in PrimitivePropertyKeys<Element>]?:
     | Element[Key]
     | (() => Element[Key])
@@ -376,7 +376,7 @@ function tagHelper<Tag extends ElementTagName>(tag: Tag): TagHelper<Tag> {
   }) as unknown as TagHelper<Tag>;
 }
 
-type TextInputTypes =
+export type TextInputTypes =
   | 'text'
   | 'search'
   | 'email'
@@ -390,7 +390,7 @@ type TextInputTypes =
   | 'reset'
   | 'image';
 
-type NumericInputTypes = 'number' | 'range';
+export type NumericInputTypes = 'number' | 'range';
 type TemporalInputTypes = 'date' | 'time' | 'datetime-local' | 'month' | 'week';
 
 type RestrictedInputElement<
@@ -401,11 +401,11 @@ type RestrictedInputElement<
   type: Type;
 } & Extra;
 
-type TextInputElement = RestrictedInputElement<
+export type TextInputElement = RestrictedInputElement<
   TextInputTypes,
   'checked' | 'files' | 'indeterminate'
 >;
-type CheckboxInputElement = RestrictedInputElement<
+export type CheckboxInputElement = RestrictedInputElement<
   'checkbox',
   'files' | 'valueAsNumber' | 'valueAsDate'
 >;
@@ -418,7 +418,7 @@ type FileInputElement = RestrictedInputElement<
   'checked' | 'indeterminate' | 'valueAsNumber' | 'valueAsDate',
   { files: FileList }
 >;
-type NumericInputElement = RestrictedInputElement<
+export type NumericInputElement = RestrictedInputElement<
   NumericInputTypes,
   'checked' | 'files' | 'indeterminate' | 'valueAsDate'
 >;
@@ -441,7 +441,7 @@ type InputElementForType<Type> = Type extends 'checkbox'
             ? TextInputElement
             : HTMLInputElement;
 
-type LoosePrimitiveProps<El> = {
+export type LoosePrimitiveProps<El> = {
   [K in PrimitivePropertyKeys<El>]?:
     | El[K]
     | (() => El[K])
@@ -451,7 +451,7 @@ type LoosePrimitiveProps<El> = {
 
 type InputTypeArg = string | (() => string) | YieldableRenderCallback<string>;
 
-type InputCallProps<T extends InputTypeArg> = Omit<
+export type InputCallProps<T extends InputTypeArg> = Omit<
   LoosePrimitiveProps<InputElementForType<T>>,
   'type'
 > &
@@ -459,7 +459,7 @@ type InputCallProps<T extends InputTypeArg> = Omit<
     readonly type?: T;
   };
 
-type InputNode<
+export type InputNode<
   Props extends object,
   Children extends CraftNodeChildren,
   Name extends string | undefined = string | undefined,

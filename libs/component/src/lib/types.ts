@@ -121,13 +121,24 @@ type HasComponentDependencies<Value> =
  * it with `yield* input()`. Its reactive-read contract is also accepted by
  * CraftServiceInput<T> when passed through a provider's configuration.
  */
-export type Input<T> = Yieldable<[], T, ReactiveReadRequest<T>> & {
-  readonly [INPUT_BRAND]?: T;
-};
+export type Input<T> = Yieldable<[], T, ReactiveReadRequest<T>> & InputBrand<T>;
 
-export type Output<Handler extends (...args: any[]) => unknown> = Handler & {
+/**
+ * The brands of {@link Input} and {@link Output}. Interfaces, so the declaration
+ * file of a library built on Craft names them instead of spelling out their
+ * `unique symbol` keys, which no other package can reference.
+ */
+export interface InputBrand<T> {
+  readonly [INPUT_BRAND]?: T;
+}
+
+export type Output<Handler extends (...args: any[]) => unknown> = Handler &
+  OutputBrand<Handler>;
+
+/** See {@link InputBrand}. */
+export interface OutputBrand<Handler> {
   readonly [OUTPUT_BRAND]: Handler;
-};
+}
 
 /** A callback that a Craft template may delegate with `yield*`. */
 export type YieldableTemplateCallback<
@@ -139,9 +150,9 @@ export type YieldableTemplateCallback<
   ...args: Args
 ) => Generator<Yielded | TemplateMethodUse<ContextMethod>, Result, unknown>;
 
-export type TemplateMethodUse<ContextMethod extends string> = {
+export interface TemplateMethodUse<ContextMethod extends string> {
   readonly [TEMPLATE_METHOD_USE]: ContextMethod;
-};
+}
 
 /**
  * Projects branded Craft methods and outputs to generator callbacks only while
@@ -342,9 +353,13 @@ export type InputValue<T> = Yieldable<[], T>;
 export type RenderableContent<
   Output extends CraftNodeChildren = CraftNodeChildren,
 > = (() => Output) &
-  CraftNodeDepsCarrier<CraftNodeChildrenDependencies<Output>> & {
-    readonly [CONTENT_RENDERABLE]: true;
-  };
+  CraftNodeDepsCarrier<CraftNodeChildrenDependencies<Output>> &
+  RenderableContentBrand;
+
+/** The mark of {@link RenderableContent}; named for declaration files. */
+export interface RenderableContentBrand {
+  readonly [CONTENT_RENDERABLE]: true;
+}
 
 export type ContentSlot<Output extends CraftNodeChildren = CraftNodeChildren> =
   RenderableContent<Output>;
@@ -785,14 +800,14 @@ export type ComponentOperator<
             });
 };
 
-type PublicComponentProps<Props extends object> = {
+export type PublicComponentProps<Props extends object> = {
   [Key in keyof Props]: NonNullable<Props[Key]> extends RenderableContent
     ? () => CraftNodeChildren
     : Props[Key];
 };
 
-type ComponentCallProps<Props extends object> = PublicComponentProps<Props> &
-  HostProps;
+export type ComponentCallProps<Props extends object> =
+  PublicComponentProps<Props> & HostProps;
 
 type CraftInputExceptionsOf<Value> =
   Value extends CraftInputExceptionsCarrier<infer Exceptions extends string>

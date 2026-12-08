@@ -125,25 +125,25 @@ export type CraftHttpClientExceptionRuleDependencies = {
   dependencies: readonly CraftHttpClientExceptionDependency[];
 };
 
-type CraftHttpClientExceptionDependencies =
+export type CraftHttpClientExceptionDependencies =
   readonly CraftHttpClientExceptionRuleDependencies[];
-type CraftHttpClientExceptionDependenciesMetadata = {
+export type CraftHttpClientExceptionDependenciesMetadata = {
   value?: CraftHttpClientExceptionDependencies;
   resolve: () => CraftHttpClientExceptionDependencies;
 };
 
-type CraftHttpClientExceptionDependencyRequest<
+export interface CraftHttpClientExceptionDependencyRequest<
   Dependency extends
     CraftHttpClientExceptionDependency = CraftHttpClientExceptionDependency,
   Result = unknown,
-> = Readonly<{
-  [CRAFT_HTTP_CLIENT_EXCEPTION_DEPENDENCY_REQUEST_MARKER]: true;
-  dependency: Dependency;
-  evaluate: (error: CraftHttpClientErrorResponse) => Result;
-  preview: () => Result;
-}>;
+> {
+  readonly [CRAFT_HTTP_CLIENT_EXCEPTION_DEPENDENCY_REQUEST_MARKER]: true;
+  readonly dependency: Dependency;
+  readonly evaluate: (error: CraftHttpClientErrorResponse) => Result;
+  readonly preview: () => Result;
+}
 
-type CraftHttpClientStatusExceptionHelper = {
+export type CraftHttpClientStatusExceptionHelper = {
   (): Generator<
     CraftHttpClientExceptionDependencyRequest<
       {
@@ -171,7 +171,7 @@ type CraftHttpClientStatusExceptionHelper = {
   >;
 };
 
-type CraftHttpClientCodeExceptionHelper = {
+export type CraftHttpClientCodeExceptionHelper = {
   (): Generator<
     CraftHttpClientExceptionDependencyRequest<
       {
@@ -197,7 +197,7 @@ type CraftHttpClientCodeExceptionHelper = {
   >;
 };
 
-type CraftHttpClientContentExceptionHelper = {
+export type CraftHttpClientContentExceptionHelper = {
   (): Generator<
     CraftHttpClientExceptionDependencyRequest<
       {
@@ -225,7 +225,7 @@ type CraftHttpClientContentExceptionHelper = {
   >;
 };
 
-type CraftHttpClientHeaderExceptionHelper = {
+export type CraftHttpClientHeaderExceptionHelper = {
   <const HeaderName extends string>(
     name: HeaderName,
   ): Generator<
@@ -285,10 +285,13 @@ export type CraftHttpClientExceptionRule<
 
 type AttachCraftHttpClientExceptionDependencies<Exception, Dependencies> =
   Exception extends AnyCraftException
-    ? Exception & {
-        readonly [CRAFT_HTTP_CLIENT_EXCEPTION_TYPE_DEPENDENCIES_MARKER]?: Dependencies;
-      }
+    ? Exception & CraftHttpClientExceptionTypeDependencies<Dependencies>
     : never;
+
+/** The dependencies an HTTP client exception carries, at the type level only. */
+export type CraftHttpClientExceptionTypeDependencies<Dependencies> = {
+  readonly [CRAFT_HTTP_CLIENT_EXCEPTION_TYPE_DEPENDENCIES_MARKER]?: Dependencies;
+};
 
 export type ExtractCraftHttpClientExceptionDependencies<Exception> =
   Exception extends {
@@ -312,7 +315,7 @@ export type ExtractCraftHttpClientExceptionBodyType<Exception> =
     >
   >;
 
-type CraftHttpClientSuccessToken<Success> = {
+export type CraftHttpClientSuccessToken<Success> = {
   readonly [CRAFT_HTTP_CLIENT_SUCCESS_MARKER]?: Success;
 };
 
@@ -448,7 +451,7 @@ type AnyCraftHttpRequest = CraftHttpRequest<
   AnyCraftException
 >;
 
-type CraftHttpTrackedRequest<
+export type CraftHttpTrackedRequest<
   Request extends AnyCraftHttpRequest,
   ClientName extends string = 'CraftHttpClient',
 > = ServiceYieldRequest<
@@ -472,7 +475,7 @@ type CraftHttpTrackedRequest<
   >
 >;
 
-type CraftHttpRequestFromConfig<
+export type CraftHttpRequestFromConfig<
   Method extends string,
   Config extends CraftHttpClientBaseConfig,
 > = CraftHttpRequest<

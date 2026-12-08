@@ -128,7 +128,7 @@ type Route = {
   providers?: readonly unknown[];
 };
 
-type Type<T> = new (...args: never[]) => T;
+export type Type<T> = new (...args: never[]) => T;
 
 export function provideCraftComponent(
   component: CraftComponent<any>,

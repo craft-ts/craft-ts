@@ -36,7 +36,7 @@ import type {
   BrandedServiceProvider,
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceDependencyMapFromValues,
 } from './craft-service';
 import {
@@ -205,8 +205,7 @@ export type StateOutput<
               },
               'exceptions'
             >;
-            readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-          }
+          } & ServiceHelperDependencies<Dependencies>
         >
       >
     >
@@ -216,7 +215,7 @@ export type StateOutput<
         BrandReactiveProperties<ExposedStateInsertions<Insertions>>,
         MergeObject<
           StateDeepYieldablePropertyOutput<StateType, Insertions>,
-          { readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies }
+          ServiceHelperDependencies<Dependencies>
         >
       >
     >;

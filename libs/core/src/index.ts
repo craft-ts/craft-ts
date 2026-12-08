@@ -1,3 +1,8 @@
+// Loads the internal entry's declarations wherever the root's are loaded: a
+// library built on Craft then names the types its inferred declarations need
+// through `@craft-ts/core/internal` (see the end of `internal.ts`). Type-only,
+// so nothing of it reaches the JavaScript.
+export type {} from './internal';
 export * from './lib/after-recomputation';
 export * from './lib/app-checked-di';
 export * from './lib/route-checked-di';
@@ -54,7 +59,30 @@ export {
   BrowserWindow,
 } from './lib/browser-boundaries';
 export * from './lib/computed-source';
-export * from './lib/craft-http-client';
+export {
+  CraftBinaryHttpClient,
+  CraftHttpClient,
+  type CraftHttpClientBodyExceptionDependency,
+  type CraftHttpClientError,
+  type CraftHttpClientErrorPayload,
+  type CraftHttpClientErrorResponse,
+  type CraftHttpClientExceptionDependency,
+  type CraftHttpClientExceptionRule,
+  type CraftHttpClientExceptionRuleDependencies,
+  type CraftHttpClientJsonOptions,
+  type CraftHttpClientJsonRequestOptions,
+  type CraftHttpClientParams,
+  type CraftHttpClientResolved,
+  type CraftHttpClientResult,
+  type CraftHttpRequest,
+  type CraftHttpResponseDecodeErrorPayload,
+  type ExtractCraftHttpClientExceptionBodyType,
+  type ExtractCraftHttpClientExceptionBodyTypeFromDependency,
+  type ExtractCraftHttpClientExceptionDependencies,
+  getCraftHttpRequestExceptionDependencies,
+  type HttpResponseDecodeError,
+  response,
+} from './lib/craft-http-client';
 export * from './lib/craft-codec';
 export {
   createCraftSecurityPolicy,
@@ -74,7 +102,20 @@ export {
   type CraftSecurityException,
   CraftSecurityError,
 } from './lib/craft-security';
-export * from './lib/craft-exception';
+export {
+  type AnyCraftException,
+  CRAFT_EXCEPTION_SYMBOL,
+  craftException,
+  type CraftException,
+  type CraftExceptionMeta,
+  type CraftExceptionResult,
+  type ExcludeByCode,
+  type ExtractCodeFromCraftResultUnion,
+  type ExtractCraftException,
+  type InsertMetaInCraftExceptionIfExists,
+  isCraftException,
+  type StripCraftException,
+} from './lib/craft-exception';
 export {
   isCraftGenShortCircuit,
   craftGen,
@@ -140,7 +181,13 @@ export * from './lib/craft-match';
 export * from './lib/insert-storage-persister';
 export * from './lib/craft-unique';
 export * from './lib/insert-noop-typing-anchor';
-export * from './lib/insert-select';
+export {
+  type ExposeRequestsOf,
+  insertSelect,
+  type InsertSelectOutput,
+  type InsertSelectYielded,
+  type SelectedTarget,
+} from './lib/insert-select';
 export * from './lib/insert-select-resource';
 export * from './lib/linked-source';
 export * from './lib/mutation';
@@ -267,12 +314,12 @@ export * from './lib/storage-persister.service';
 export type { PersistedStorageSnapshotEntry } from './lib/persisted-storage-snapshot';
 export * from './lib/global-persister-handler.service';
 export * from './lib/util/entities-util';
-export * from './lib/craft-method';
+export { craftMethod, type TrackedCraftMethod } from './lib/craft-method';
 export type {
   CraftReplayMethod,
   CraftMethodReplayRegistry,
 } from './lib/craft-method-replay-registry';
-export * from './lib/craft-computed';
+export { craftComputed } from './lib/craft-computed';
 export * from './lib/craft-literal';
 export {
   type CraftPrimitiveKind,
@@ -627,7 +674,15 @@ export {
   COMPONENT_REGISTER,
   provideComponentRegister,
 } from './lib/component-register';
-export * from './lib/craft-register-for';
+export {
+  craftRegisterFor,
+  type CraftRegisterForApi,
+  type RegisterForDerivedSelector,
+  type RegisterForExposureSelector,
+  type RegisterForExposureTokens,
+  type RegisterForGroups,
+  type RegisterForOptions,
+} from './lib/craft-register-for';
 export {
   provideRegisterForRegistry,
   createRegisterForRegistry,
@@ -704,7 +759,18 @@ export {
 export * from './lib/host-tag';
 export * from './lib/stream-kernel';
 export * from './lib/resource-method-stream';
-export * from './lib/source$';
+export {
+  type ReadonlySource$,
+  source$,
+  type Source$,
+  type SourceDependency,
+  type SourceInstance,
+  type SourceOptions,
+  type SourceStreamYielded,
+  type SourceSubscribe,
+  type SourceSubscribeFn,
+  type SourceWithInitial$,
+} from './lib/source$';
 export * from './lib/from-event-to-source$';
 export * from './lib/on$';
 export {
@@ -757,14 +823,78 @@ export * from './lib/form/insert-sub-form-field';
 export * from './lib/form/make-form-tree-insert';
 export * from './lib/form/field-lens';
 export * from './lib/form/insert-form-submit';
-export * from './lib/form/validator';
+export {
+  cAsyncValidate,
+  cAsyncValidator,
+  cEmail,
+  type CEmailException,
+  cMax,
+  type CMaxException,
+  cMaxLength,
+  type CMaxLengthException,
+  cMin,
+  type CMinException,
+  cMinLength,
+  type CMinLengthException,
+  cPattern,
+  cRequired,
+  type CRequiredException,
+  cValidate,
+  cValidator,
+  VALIDATOR_OUTPUT_SYMBOL,
+  type ValidatorOutput,
+  type ValidatorPending,
+  type ValidatorSuccess,
+  type ValidatorType,
+  type ValidatorUtilBrand,
+} from './lib/form/validator';
 export * from './lib/insert-entities';
-export * from './lib/branded-component/branded-component';
+export {
+  type ComponentDepsCarrier,
+  type ComponentDepsOf,
+  type ComponentExceptionsCarrier,
+  type ComponentExceptionsOf,
+  CRAFT_COMPONENT_DEPS,
+  CRAFT_COMPONENT_EXCEPTIONS,
+  type CraftComponentDependencies,
+  type DerivedService,
+  type EmptyComponentDependencies,
+  type ExtractDeps,
+  type GetDeps,
+  type GetPublicComponentProperties,
+  type MissingProvidersFromDepsMap,
+  type SealComponentDependencies,
+  type SealDependencyMap,
+  type UnknownComponentContractKey,
+  type UnknownComponentContractRequirement,
+  type UnknownComponentDependencies,
+} from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
 export * from './lib/craft-router';
 export * from './lib/craft-activated-route';
 export type { CraftRouteContext } from './lib/host/craft-router-model';
-export * from './lib/craft-routes';
+export {
+  type AnyCraftRouteDefinition,
+  assertChildRouteMounts,
+  type AssertChildRouteMounts,
+  CRAFT_ROUTE_ADDITIONAL_PROVIDERS,
+  type CraftLazyRouteDefinition,
+  craftRoute,
+  type CraftRouteAdditionalProvidersCarrier,
+  type CraftRouteAdditionalProvidersOf,
+  type CraftRouteDefinition,
+  type CraftRouteInjectHelper,
+  craftRoutes,
+  type CraftRoutesApp,
+  type CraftRoutesMetaData,
+  type CraftRoutesPathRegistry,
+  type CraftRoutesPublicPropertiesErrors,
+  type CraftRoutesResult,
+  type CraftRouteYieldHelper,
+  type ParentRoutes,
+  type ResolveCraftRouteComponentDeps,
+  type RouteExceptionHandlerDepsMap,
+} from './lib/craft-routes';
 export * from './lib/craft-resolve';
 export {
   craftExceptionHandler,

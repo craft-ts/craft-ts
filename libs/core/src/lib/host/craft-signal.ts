@@ -12,9 +12,10 @@ import { RAW_REACTIVE_VALUE } from '../reactive-read';
 // swaps also run CRAFT_SYNC_TEMPLATE_FLUSH inside startViewTransition.
 export const CRAFT_SIGNAL = Symbol('craft-signal');
 
-export type CraftSignal<T> = (() => T) & {
+export interface CraftSignal<T> {
+  (): T;
   readonly [CRAFT_SIGNAL]: true;
-};
+}
 
 export type CraftWritableSignal<T> = CraftSignal<T> & {
   set(value: T): void;

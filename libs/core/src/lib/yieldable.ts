@@ -108,7 +108,7 @@ export type NonYieldableInsertionMethod<
   readonly [NON_YIELDABLE_INSERTION_METHOD]: true;
 };
 
-type YieldableInsertionMethodOf<Fn> =
+export type YieldableInsertionMethodOf<Fn> =
   Fn extends NonYieldableInsertionMethod<any, any>
     ? Fn
     : Fn extends YieldableReactiveValue<any, any>
@@ -145,12 +145,13 @@ type YieldableInsertionMethodOf<Fn> =
 export type YieldableInsertionMethods<Shape> = Shape extends (
   ...args: infer Args
 ) => infer Result
-  ? ((...args: Args) => Result) & {
-      [Key in keyof Shape]: YieldableInsertionMethodOf<Shape[Key]>;
-    }
-  : {
-      [Key in keyof Shape]: YieldableInsertionMethodOf<Shape[Key]>;
-    };
+  ? ((...args: Args) => Result) & YieldableInsertionMethodsOf<Shape>
+  : YieldableInsertionMethodsOf<Shape>;
+
+/** The members of {@link YieldableInsertionMethods}; its own alias for declaration files. */
+export type YieldableInsertionMethodsOf<Shape> = {
+  [Key in keyof Shape]: YieldableInsertionMethodOf<Shape[Key]>;
+};
 
 /**
  * Keeps an already-resolved primitive trigger result composable with `yield*`.

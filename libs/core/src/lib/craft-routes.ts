@@ -2015,7 +2015,7 @@ type ExceptionInjectHelpers<
 // factory tracks it as a dependency. The cascade strips that base name per route
 // via `RouteSelfProvidedBaseNames`; any non-route yield (e.g. a global service)
 // keeps its own name and surfaces as a missing provider.
-type CraftRouteHelper<Name extends string, Output> = () => Generator<
+export type CraftRouteHelper<Name extends string, Output> = () => Generator<
   ServiceYieldRequest<
     'toProvide',
     Output,
@@ -2114,7 +2114,7 @@ type RouteSelfProvidedBaseNames<RouteDefinition> =
 // type fully before contextually typing `cb`, so the route-scoped helpers are
 // fully typed (this is impossible with an inline object-literal callback, where the
 // callback parameter cannot depend on the same literal's inferred type).
-type RouteWithProvidersBuilder<RouteDefinition> = RouteDefinition & {
+export type RouteWithProvidersBuilder<RouteDefinition> = RouteDefinition & {
   withProviders: <Providers extends CraftHostRouteProviders>(
     factory: (helpers: RouteProviderHelpers<RouteDefinition>) => Providers,
   ) => Simplify<

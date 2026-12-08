@@ -108,7 +108,7 @@ type ValidatorConfig = {
   when?: ValidatorOption<boolean>;
 };
 
-type ValueWithLengthOrSize =
+export type ValueWithLengthOrSize =
   | {
       length: number;
     }

@@ -59,13 +59,13 @@ export interface CraftTemporalRuntime {
   cancelAll(owner?: string): void;
 }
 
-export type RuntimeTemporalAwaitRequest = Readonly<{
-  [TEMPORAL_AWAIT_REQUEST_MARKER]: true;
-  kind: 'sleep' | 'promise';
-  delayMs: number;
-  owner?: string;
-  signal?: AbortSignal;
-}>;
+export interface RuntimeTemporalAwaitRequest {
+  readonly [TEMPORAL_AWAIT_REQUEST_MARKER]: true;
+  readonly kind: 'sleep' | 'promise';
+  readonly delayMs: number;
+  readonly owner?: string;
+  readonly signal?: AbortSignal;
+}
 
 export function createTemporalSleepRequest(
   delayMs: number,

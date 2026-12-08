@@ -11,7 +11,7 @@ import {
 } from './host/craft-compat';
 import { runCraftCleanups } from './lifecycle';
 import type {
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceDependencyMapFromYielded,
 } from './craft-service';
 import {
@@ -42,9 +42,8 @@ type CraftEffectGenerator<This, Yielded> = (
   this: This,
 ) => Generator<Yielded, CraftEffectFn, unknown>;
 
-type TrackedCraftEffect<E, Yielded> = E & {
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: ServiceDependencyMapFromYielded<Yielded>;
-};
+type TrackedCraftEffect<E, Yielded> = E &
+  ServiceHelperDependencies<ServiceDependencyMapFromYielded<Yielded>>;
 
 /**
  * A named effect, created eagerly and consumed like every craft primitive —

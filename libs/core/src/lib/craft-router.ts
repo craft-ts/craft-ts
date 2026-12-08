@@ -26,7 +26,7 @@ import { provideCraftActivatedRoute } from './craft-activated-route';
 import {
   type ServiceTrackingMetadata,
   type ServiceYieldRequest,
-  type SERVICE_HELPER_DEPENDENCIES,
+  type ServiceHelperDependencies,
   ɵcraftValueService,
 } from './craft-service';
 import type { Simplify } from './craft-service.shared';
@@ -310,15 +310,12 @@ export type CraftRouter = {
   getCurrentNavigation(): CraftNavigation | null;
 };
 
-type HelperDependencies<Helper> = Helper extends {
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: infer Metadata;
-}
-  ? Metadata
-  : never;
+type HelperDependencies<Helper> =
+  Helper extends ServiceHelperDependencies<infer Metadata> ? Metadata : never;
 
-type WithInternalHelperDependencies<Helper> = {
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: HelperDependencies<Helper>;
-};
+type WithInternalHelperDependencies<Helper> = ServiceHelperDependencies<
+  HelperDependencies<Helper>
+>;
 
 type CraftRouterInputWithOptionalQueryParams = {
   to: string;

@@ -7,7 +7,7 @@ import {
 } from './host/craft-compat';
 import type {
   BrandedServiceProvider,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   ServiceDependencyMapFromYielded,
 } from './craft-service';
 import { ɵcreateHostTaggedInjector } from './craft-service';
@@ -39,12 +39,12 @@ type CraftMethodGenerator<This, Args extends unknown[], Yielded, Result> = (
   ...args: Args
 ) => Generator<Yielded, Result, unknown>;
 
-type CraftMethodWithReceiver<This, Args extends unknown[], Result> = (
+export type CraftMethodWithReceiver<This, Args extends unknown[], Result> = (
   this: This,
   ...args: Args
 ) => Result;
 
-type CraftMethodWithoutReceiver<Args extends unknown[], Result> = (
+export type CraftMethodWithoutReceiver<Args extends unknown[], Result> = (
   ...args: Args
 ) => Result;
 
@@ -75,24 +75,37 @@ export type TrackedCraftMethod<
   Yielded,
   Config = never,
   Name extends string = CraftMethodNameOf<Config>,
-> = Callable & {
+> = Callable &
+  CraftMethodBrand<
+    Name,
+    Yielded,
+    [CraftMethodConfigProviderNames<Config>] extends [never]
+      ? ServiceDependencyMapFromYielded<Yielded>
+      : SatisfyDependencies<
+          ServiceDependencyMapFromYielded<Yielded>,
+          CraftMethodConfigProviderNames<Config>
+        >
+  >;
+
+/**
+ * What `craftMethod` adds to the callable. An interface, so the declaration
+ * file of a library built on Craft names it instead of spelling out its
+ * `unique symbol` keys.
+ */
+export interface CraftMethodBrand<Name extends string, Yielded, Dependencies>
+  extends ServiceHelperDependencies<Dependencies> {
   // The name travels with the method: a template binding is how a reader finds
   // out which member of a service it is looking at.
   readonly [YIELDABLE_VALUE]: Name;
   // Named like a reader, but a shortcut call runs it.
   readonly [CRAFT_METHOD]: true;
-  readonly [YIELDABLE_METHOD]: {
-    readonly yielded?: Yielded;
-  };
-  readonly [SERVICE_HELPER_DEPENDENCIES]?: [
-    CraftMethodConfigProviderNames<Config>,
-  ] extends [never]
-    ? ServiceDependencyMapFromYielded<Yielded>
-    : SatisfyDependencies<
-        ServiceDependencyMapFromYielded<Yielded>,
-        CraftMethodConfigProviderNames<Config>
-      >;
-};
+  readonly [YIELDABLE_METHOD]: YieldableMethodYields<Yielded>;
+}
+
+/** The yields a craft method carries, at the type level only. */
+export interface YieldableMethodYields<Yielded> {
+  readonly yielded?: Yielded;
+}
 
 function resolveCraftMethodName<Name extends string>(
   nameOrConfig: CraftMethodNameConfig<Name>,
@@ -160,11 +173,7 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   nameOrConfig: CraftMethodNameConfig<string>,
   selfOrFactory: This | CraftMethodGenerator<This, Args, Yielded, Result>,
   maybeFactory?: CraftMethodGenerator<This, Args, Yielded, Result>,
-): NamedCraftPrimitiveGen<
-  string,
-  | TrackedCraftMethod<CraftMethodWithReceiver<This, Args, Result>, Yielded>
-  | TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, Yielded>
-> {
+): Generator<unknown, unknown, unknown> {
   assertInCraftContext(craftMethod);
   const injector = inject(CraftInjector);
   const resolvedName = resolveCraftMethodName(nameOrConfig);

@@ -4,6 +4,7 @@ import {
   div,
   forNode,
   liveRegion,
+  sealComponent,
   span,
   type Input,
   type Output,
@@ -96,28 +97,33 @@ export const DocToast = craftComponent('DocToast', {}, (props: ToastInput) =>
  * The corner of the screen where toasts appear. It is a polite live region, so
  * a screen reader announces each message without taking focus from what the
  * reader is doing. It reads the queue from the layout above it.
+ *
+ * Sealed: its type keeps the queue it needs, not the tree of every toast it
+ * renders, which outgrows what a declaration file serializes (TS7056).
  */
-export const DocToastRegion = craftComponent('DocToastRegion', {}, function* () {
-  const queue = yield* DocToastQueue();
-  return div(
-    { class: toastUi.region, role: 'region', 'aria-label': 'Notifications' },
-    [
-      liveRegion([
-        forNode(queue.toasts, { track: (toast) => toast.id }, (toast) =>
-          DocToast({
-            toastId: function* () {
-              return (yield* toast()).id;
-            },
-            tone: function* () {
-              return (yield* toast()).tone;
-            },
-            message: function* () {
-              return (yield* toast()).text;
-            },
-            dismiss: queue.dismiss as never,
-          }),
-        ),
-      ]),
-    ],
-  );
-});
+export const DocToastRegion = sealComponent(
+  craftComponent('DocToastRegion', {}, function* () {
+    const queue = yield* DocToastQueue();
+    return div(
+      { class: toastUi.region, role: 'region', 'aria-label': 'Notifications' },
+      [
+        liveRegion([
+          forNode(queue.toasts, { track: (toast) => toast.id }, (toast) =>
+            DocToast({
+              toastId: function* () {
+                return (yield* toast()).id;
+              },
+              tone: function* () {
+                return (yield* toast()).tone;
+              },
+              message: function* () {
+                return (yield* toast()).text;
+              },
+              dismiss: queue.dismiss as never,
+            }),
+          ),
+        ]),
+      ],
+    );
+  }),
+);

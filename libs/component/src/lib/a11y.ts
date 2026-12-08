@@ -20,7 +20,7 @@ import {
 } from './render/vnode';
 import { craftSkipLink } from './craft-defaults.style';
 
-type HeadingProps = {
+export type HeadingProps = {
   readonly class?: unknown;
   readonly style?: unknown;
   readonly id?: string | (() => string) | Yieldable<[], string, unknown>;
@@ -153,10 +153,7 @@ export function headingRoot<const Children extends CraftNodeChildren>(
 /**
  * Skip link for the application shell. Pair with `main({ id: targetId }, …)`.
  */
-export function skipLink(
-  targetId = 'main',
-  label = 'Skip to main content',
-) {
+export function skipLink(targetId = 'main', label = 'Skip to main content') {
   return a({ href: `#${targetId}`, class: craftSkipLink.link }, label);
 }
 

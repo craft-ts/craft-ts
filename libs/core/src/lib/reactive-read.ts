@@ -74,13 +74,13 @@ export type YieldableDependency<Source, Path extends string> = {
   };
 };
 
-type DeepYieldableReadRequest<
+export type DeepYieldableReadRequest<
   Value,
   Source,
   Path extends string,
 > = ReactiveReadRequest<Value> & YieldableDependency<Source, Path>;
 
-type DeepYieldableObject<
+export type DeepYieldableObject<
   Value extends object,
   Source,
   Path extends string,
@@ -91,21 +91,29 @@ type DeepYieldableObject<
     ? {}
     : Value extends (...args: any[]) => any
       ? {}
-      : {
-          readonly [Key in keyof Value as Key extends
-            | typeof YIELDABLE_VALUE
-            | typeof RAW_REACTIVE_VALUE
-            | typeof REACTIVE_VALUE_TYPE
-            | typeof YIELDABLE_DEPENDENCY
-            | typeof DEEP_YIELDABLE
-            ? never
-            : Key]: DeepYieldableValue<
-            Value[Key],
-            Source,
-            `${Path}.${Extract<Key, string>}`,
-            Depth extends readonly [unknown, ...infer Rest] ? Rest : readonly []
-          >;
-        };
+      : DeepYieldableProperties<Value, Source, Path, Depth>;
+
+/** The members of a {@link DeepYieldableObject}; its own alias, like {@link YieldableReactiveObject}. */
+export type DeepYieldableProperties<
+  Value extends object,
+  Source,
+  Path extends string,
+  Depth extends readonly unknown[],
+> = {
+  readonly [Key in keyof Value as Key extends
+    | typeof YIELDABLE_VALUE
+    | typeof RAW_REACTIVE_VALUE
+    | typeof REACTIVE_VALUE_TYPE
+    | typeof YIELDABLE_DEPENDENCY
+    | typeof DEEP_YIELDABLE
+    ? never
+    : Key]: DeepYieldableValue<
+    Value[Key],
+    Source,
+    `${Path}.${Extract<Key, string>}`,
+    Depth extends readonly [unknown, ...infer Rest] ? Rest : readonly []
+  >;
+};
 
 /** A lazily projected, yieldable view of one value property. */
 export type DeepYieldableValue<
@@ -162,9 +170,13 @@ export type DeepYieldableReaderOf<Reader> = Reader &
       unknown,
     ]
   > &
-  DeepYieldableMarker & {
-    readonly [DEEP_YIELDABLE]: true;
-  };
+  DeepYieldableMarker &
+  DeepYieldableBrand;
+
+/** The runtime mark of a {@link DeepYieldableReaderOf}. */
+export type DeepYieldableBrand = {
+  readonly [DEEP_YIELDABLE]: true;
+};
 
 /**
  * A reactive reader whose object-valued result can be projected property by
@@ -192,29 +204,37 @@ export type ReactiveDependencyMapFromYielded<Yielded> = Yielded extends {
  * marker is carried, at runtime, by the insertion function itself, which is
  * what the primitives read.
  */
-type MarkerInsertion<Marker extends object> = Marker &
+export type MarkerInsertion<Marker extends object> = Marker &
   ((
     context: unknown,
   ) => Generator<CraftInsertionMarkerRequest<Marker>, void, unknown>);
 
-export type DeepYieldableInsertion = MarkerInsertion<{
+export type DeepYieldableInsertion =
+  MarkerInsertion<DeepYieldableInsertionMarker>;
+
+/** The marker of {@link DeepYieldableInsertion}; named for declaration files. */
+export interface DeepYieldableInsertionMarker {
   readonly [DEEP_YIELDABLE_INSERTION]: true;
-}>;
+}
 
 export type DeepYieldablePropertyInsertion<Property extends string = string> =
-  MarkerInsertion<{
-    readonly [DEEP_YIELDABLE_INSERTION]: true;
-    readonly [DEEP_YIELDABLE_PROPERTY_INSERTION]: Property;
-  }>;
+  MarkerInsertion<DeepYieldablePropertyInsertionMarker<Property>>;
+
+/** The marker of {@link DeepYieldablePropertyInsertion}. */
+export interface DeepYieldablePropertyInsertionMarker<
+  Property extends string = string,
+> extends DeepYieldableInsertionMarker {
+  readonly [DEEP_YIELDABLE_PROPERTY_INSERTION]: Property;
+}
 
 /**
  * Insertion marker for resources whose resolved `value` should expose lazy
  * deep projections. The owning primitive applies the marker to its resource
  * shape, including each selected resource of an identified query.
  */
-export type DeepYieldableValueInsertion = {
+export interface DeepYieldableValueInsertion {
   readonly [DEEP_YIELDABLE_VALUE_INSERTION]: true;
-};
+}
 
 /**
  * Adapts a primitive's root reader, or exposes one named state property as a
@@ -306,7 +326,10 @@ export function hasDeepYieldableValueInsertion(
 export type NamedYieldableValue<
   Name extends string = string,
   Value = unknown,
-> = Value & {
+> = Value & YieldableValueName<Name>;
+
+/** The name a yieldable value carries. See {@link YieldableReactiveValue}. */
+export type YieldableValueName<Name extends string = string> = {
   readonly [YIELDABLE_VALUE]: Name;
 };
 
@@ -324,11 +347,11 @@ export type ReactiveReadIdentity = Readonly<{
 }>;
 
 /** A request emitted by a public reactive reader and resolved by Craft. */
-export type ReactiveReadRequest<T = unknown> = Readonly<{
-  [REACTIVE_READ_REQUEST]: true;
-  identity: ReactiveReadIdentity;
-  read: () => T;
-}>;
+export interface ReactiveReadRequest<T = unknown> {
+  readonly [REACTIVE_READ_REQUEST]: true;
+  readonly identity: ReactiveReadIdentity;
+  readonly read: () => T;
+}
 
 /** Public contract of every reactive value exposed by Craft. */
 export type YieldableReactiveValue<
@@ -337,11 +360,21 @@ export type YieldableReactiveValue<
   Yielded = never,
 > = NamedYieldableValue<
   Name,
-  (() => Generator<ReactiveReadRequest<T> | Yielded, T, unknown>) & {
-    readonly [RAW_REACTIVE_VALUE]: Signal<T>;
-    readonly [REACTIVE_VALUE_TYPE]: T;
-  } & Signal<T>
+  (() => Generator<ReactiveReadRequest<T> | Yielded, T, unknown>) &
+    ReactiveValueCarrier<T> &
+    Signal<T>
 >;
+
+/**
+ * The raw signal and the value type a {@link YieldableReactiveValue} carries.
+ * Named, like each part of that intersection, so a declaration file of a
+ * library built on Craft refers to it instead of spelling out its
+ * `unique symbol` keys, which no other package can reference.
+ */
+export type ReactiveValueCarrier<T> = {
+  readonly [RAW_REACTIVE_VALUE]: Signal<T>;
+  readonly [REACTIVE_VALUE_TYPE]: T;
+};
 
 export type YieldableReactiveSignal<
   Value extends Signal<any>,
@@ -350,7 +383,19 @@ export type YieldableReactiveSignal<
   Value extends Signal<infer State> ? State : never,
   Name
 > &
-  Omit<Value, keyof Signal<any>>;
+  SignalExtraMembers<Value>;
+
+/**
+ * The members of a signal beside its {@link Signal} contract. A mapped type
+ * over `keyof Value` rather than `Omit`, whose `Pick` over an `Exclude` makes
+ * the checker expand the keys of a still generic `Value` into their cross
+ * product (TS2590 in the primitives' overloads).
+ */
+export type SignalExtraMembers<Value> = {
+  [Key in keyof Value as Key extends keyof Signal<any>
+    ? never
+    : Key]: Value[Key];
+};
 
 export type YieldableReactiveAction<Action extends (...args: any[]) => any> = ((
   ...args: Parameters<Action>
@@ -388,45 +433,47 @@ export type YieldableReactiveProperties<Shape> = Shape extends SourceBranded
       : Shape extends (...args: any[]) => any
         ? Shape
         : Shape extends object
-          ? {
-              // A deep reader is already the member's final shape: re-branding
-              // it as a plain reactive signal would drop the deep item readers
-              // a `forNode` over it relies on.
-              [Key in keyof Shape]: Shape[Key] extends {
-                readonly [DEEP_YIELDABLE]: true;
-              }
-                ? Shape[Key]
-                : Shape[Key] extends SourceBranded
-                  ? Shape[Key] extends Signal<any>
-                    ? YieldableReactiveSignal<
-                        Shape[Key],
-                        Key extends string ? Key : string
-                      >
-                    : Shape[Key]
-                  : Shape[Key] extends Signal<any>
-                    ? Shape[Key] extends YieldableReactiveValue<any, any>
-                      ? Shape[Key]
-                      : YieldableReactiveSignal<
-                          Shape[Key],
-                          Key extends string ? Key : string
-                        >
-                    : Shape[Key] extends YieldableReactiveValue<any, any>
-                      ? Shape[Key]
-                      : Shape[Key] extends (...args: any[]) => any
-                        ? Key extends 'select' | 'selectOrCreate'
-                          ? (
-                              ...args: Parameters<Shape[Key]>
-                            ) => YieldableReactiveProperties<
-                              ReturnType<Shape[Key]>
-                            >
-                          : Key extends 'reload' | 'refresh'
-                            ? YieldableReactiveAction<Shape[Key]>
-                            : Shape[Key]
-                        : Shape[Key] extends object
-                          ? YieldableReactiveProperties<Shape[Key]>
-                          : Shape[Key];
-            }
+          ? YieldableReactiveObject<Shape>
           : Shape;
+
+/**
+ * {@link YieldableReactiveProperties} of an object, member by member. Its own
+ * alias so a declaration file names it instead of copying the members, some
+ * keyed by a `unique symbol` no other package can reference.
+ */
+export type YieldableReactiveObject<Shape> = {
+  // A deep reader is already the member's final shape: re-branding
+  // it as a plain reactive signal would drop the deep item readers
+  // a `forNode` over it relies on.
+  [Key in keyof Shape]: Shape[Key] extends {
+    readonly [DEEP_YIELDABLE]: true;
+  }
+    ? Shape[Key]
+    : Shape[Key] extends SourceBranded
+      ? Shape[Key] extends Signal<any>
+        ? YieldableReactiveSignal<Shape[Key], Key extends string ? Key : string>
+        : Shape[Key]
+      : Shape[Key] extends Signal<any>
+        ? Shape[Key] extends YieldableReactiveValue<any, any>
+          ? Shape[Key]
+          : YieldableReactiveSignal<
+              Shape[Key],
+              Key extends string ? Key : string
+            >
+        : Shape[Key] extends YieldableReactiveValue<any, any>
+          ? Shape[Key]
+          : Shape[Key] extends (...args: any[]) => any
+            ? Key extends 'select' | 'selectOrCreate'
+              ? (
+                  ...args: Parameters<Shape[Key]>
+                ) => YieldableReactiveProperties<ReturnType<Shape[Key]>>
+              : Key extends 'reload' | 'refresh'
+                ? YieldableReactiveAction<Shape[Key]>
+                : Shape[Key]
+            : Shape[Key] extends object
+              ? YieldableReactiveProperties<Shape[Key]>
+              : Shape[Key];
+};
 
 export type ReactiveReadEdge = Readonly<{
   reader?: ReactiveReadIdentity;

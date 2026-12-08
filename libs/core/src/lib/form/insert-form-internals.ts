@@ -116,7 +116,7 @@ type HasFormExceptionSignalPair<
       : false
     : false;
 
-type FormExceptionMap<Insertions> = {
+export type FormExceptionMap<Insertions> = {
   [K in keyof ExposedFormInsertions<Insertions> as K extends string
     ? K extends `has${infer Name}Exceptions`
       ? HasFormExceptionSignalPair<Insertions, Name, K> extends true
@@ -189,10 +189,13 @@ export type InsertionsFormFactory<
 
 export const validatedFormValueSymbol = Symbol('validatedFormValue');
 export type ValidatedFormValue<FormValue> =
-  | (FormValue & {
-      [validatedFormValueSymbol]: true;
-    })
+  | (FormValue & ValidatedFormValueBrand)
   | undefined;
+
+/** The mark of a form value that passed validation. */
+export type ValidatedFormValueBrand = {
+  [validatedFormValueSymbol]: true;
+};
 
 function isSource$(value: unknown): value is SourceDollarType<unknown> {
   return (

@@ -37,17 +37,16 @@ export type HelperDependencyMap<Helper> = Helper extends {
  * `craftService` folds it into its own dependency tree. At runtime it is a
  * no-op (see `runCraftGenerator`).
  */
-export type ServiceTrackedDepsRequest<DepMap extends object = object> =
-  Readonly<{
-    [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true;
-    /** Phantom carrier — never read at runtime. */
-    readonly depMap?: DepMap;
-    providedIn: ConcreteServiceScope;
-    resolve: (
-      injector: CraftInjector,
-      hostScope: ConcreteServiceScope,
-    ) => unknown;
-  }>;
+export interface ServiceTrackedDepsRequest<DepMap extends object = object> {
+  readonly [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true;
+  /** Phantom carrier — never read at runtime. */
+  readonly depMap?: DepMap;
+  readonly providedIn: ConcreteServiceScope;
+  readonly resolve: (
+    injector: CraftInjector,
+    hostScope: ConcreteServiceScope,
+  ) => unknown;
+}
 
 /**
  * The generator returned by the craft primitives (`state`, `query`, `mutation`,
@@ -118,11 +117,23 @@ export type NamedPrimitive<Name extends string, Ref> = Ref extends {
   : Ref extends { readonly [DEEP_YIELDABLE]: true }
     ? Ref
     : Ref extends YieldableReactiveValue<infer State, any>
-      ? Omit<Ref, keyof YieldableReactiveValue<State, any>> &
-          YieldableReactiveValue<State, Name>
+      ? RenamedReactiveValueMembers<Ref> & YieldableReactiveValue<State, Name>
       : Ref extends Signal<any>
         ? Ref & { readonly [YIELDABLE_VALUE]: Name }
         : Ref;
+
+/**
+ * The members a {@link NamedPrimitive} keeps from a renamed reactive value:
+ * all but the {@link YieldableReactiveValue} brand it replaces. Named, so a
+ * declaration file refers to it instead of spelling out that brand's
+ * `unique symbol` keys; a mapped type over `keyof Ref` rather than `Omit`, for
+ * the reason given on `SignalExtraMembers` (reactive-read.ts).
+ */
+export type RenamedReactiveValueMembers<Ref> = {
+  [Key in keyof Ref as Key extends keyof YieldableReactiveValue<unknown, any>
+    ? never
+    : Key]: Ref[Key];
+};
 
 /**
  * Request yielded by a NAMED primitive generator, beside its tracked
@@ -134,11 +145,11 @@ export type NamedPrimitive<Name extends string, Ref> = Ref extends {
  * The literal `Name` keeps two requests apart in an inferred `Yielded` union,
  * so none of them is subtype-reduced away (see `EmptyDepMapToNever`).
  */
-export type CraftExposeRequest<Name extends string, Ref> = Readonly<{
-  [CRAFT_EXPOSE_MARKER]: true;
-  name: Name;
-  ref: Ref;
-}>;
+export interface CraftExposeRequest<Name extends string, Ref> {
+  readonly [CRAFT_EXPOSE_MARKER]: true;
+  readonly name: Name;
+  readonly ref: Ref;
+}
 
 /**
  * Return type of the named craft primitives: a {@link CraftPrimitiveGen}
@@ -276,9 +287,9 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
 export const SHORTCUT_MEMBER = Symbol('craft-shortcut-member');
 
 /** The type-level side of {@link SHORTCUT_MEMBER}. */
-export type ShortcutMemberCarrier<Request, Member> = {
+export interface ShortcutMemberCarrier<Request, Member> {
   readonly [SHORTCUT_MEMBER]: () => Generator<Request, Member, unknown>;
-};
+}
 
 function shortcutMemberOf(
   value: unknown,

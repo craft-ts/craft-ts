@@ -1,5 +1,22 @@
+// Loads the internal entry's declarations wherever the root's are loaded: a
+// library built on Craft then names the types its inferred declarations need
+// through `@craft-ts/component/internal`. Type-only, so nothing of it reaches
+// the JavaScript.
+export type {} from './internal';
 export * from './lib/assert-defined-input';
-export * from './lib/bridge';
+export {
+  craftComponentRouteData,
+  type CraftMountRef,
+  craftPendingComponentRouteData,
+  loadCraftComponent,
+  mountCraftComponent,
+  mountCraftComponentOnHost,
+  provideCraftComponent,
+  provideCraftGlobalErrorComponent,
+  provideCraftPendingComponent,
+  provideCraftRootComponent,
+  provideCraftRouteLoadErrorComponent,
+} from './lib/bridge';
 export {
   bootstrapCraft,
   bootstrapCraftOnHost,
@@ -46,7 +63,7 @@ export {
 // Registers Craft's default pending loader and lazy-route recovery host.
 // Side-effect only: the router resolves them through the generated services.
 import './lib/craft-defaults';
-export * from './lib/component';
+export { craftComponent } from './lib/component';
 export * from './lib/sealed-component';
 export * from './lib/security';
 export * from './lib/composition';
@@ -65,11 +82,88 @@ export * from './lib/defer-node';
 export * from './lib/for-node';
 export * from './lib/for-scheduling';
 export * from './lib/if-node';
-export * from './lib/project';
+export { content, renderContent } from './lib/project';
 export * from './lib/portal-node';
 export * from './lib/template';
-export * from './lib/hyperscript';
-export * from './lib/a11y';
+export {
+  a,
+  area,
+  article,
+  aside,
+  button,
+  caption,
+  circle,
+  type ClassValue,
+  customElement,
+  defs,
+  details,
+  dialog,
+  div,
+  type ElementProps,
+  type ElementTagName,
+  ellipse,
+  fieldset,
+  figcaption,
+  figure,
+  footer,
+  foreignObject,
+  form,
+  g,
+  h,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  header,
+  type HostProps,
+  iframe,
+  img,
+  input,
+  type InputTagHelper,
+  label,
+  legend,
+  li,
+  line,
+  main,
+  nav,
+  ol,
+  option,
+  p,
+  path,
+  polygon,
+  polyline,
+  pre,
+  rect,
+  type RequiredAltTagHelper,
+  section,
+  select,
+  small,
+  span,
+  strong,
+  type StyleValue,
+  summary,
+  svg,
+  table,
+  type TagHelper,
+  tbody,
+  td,
+  textarea,
+  th,
+  thead,
+  tr,
+  ul,
+  use,
+  type YieldableRenderCallback,
+} from './lib/hyperscript';
+export {
+  heading,
+  headingRoot,
+  headingSection,
+  liveRegion,
+  skipLink,
+} from './lib/a11y';
 export * from './lib/a11y-control';
 export * from './lib/testing';
 export * from './lib/testing-stability';

@@ -47,6 +47,10 @@
     "./testing": {
       "types": "./testing/public-api.d.ts",
       "default": "./testing/public-api.js"
+    },
+    "./internal": {
+      "types": "./src/internal.d.ts",
+      "default": "./src/internal.js"
     }
   }
 }

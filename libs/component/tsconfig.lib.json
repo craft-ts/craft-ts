@@ -9,7 +9,12 @@
     "types": []
   },
   "include": ["**/*.ts"],
-  "exclude": ["**/*.spec.ts", "**/*.test.ts", "vitest.config.ts"],
+  "exclude": [
+    "**/*.spec.ts",
+    "**/*.test.ts",
+    "vitest.config.ts",
+    "declaration-emit/**"
+  ],
   "references": [
     {
       "path": "../effect/tsconfig.lib.json"

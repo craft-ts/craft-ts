@@ -244,7 +244,7 @@ type ComponentProviderNames<Providers> =
         : never
       : never;
 
-type ComponentProvidedMap<Providers> = {
+export type ComponentProvidedMap<Providers> = {
   [Name in ComponentProviderNames<Providers>]: true;
 };
 
@@ -273,7 +273,7 @@ type ComponentContextDeps<Context> = Context extends object
  * reference to it carries nothing but those arguments, so instantiating it
  * never walks back into the types the pair was read from.
  */
-interface SealedDependencyEntry<Key, Value> {
+export interface SealedDependencyEntry<Key, Value> {
   readonly key: Key;
   readonly value: Value;
 }
@@ -282,7 +282,7 @@ type SealedDependencyEntries<Map> = {
   [Key in keyof Map]: SealedDependencyEntry<Key, Map[Key]>;
 }[keyof Map];
 
-type DependencyMapFromSealedEntries<Entries> = {
+export type DependencyMapFromSealedEntries<Entries> = {
   [Entry in Entries as Entry extends SealedDependencyEntry<
     infer Key extends PropertyKey,
     unknown
@@ -316,12 +316,12 @@ export type SealDependencyMap<Map> =
         ? // An index signature (a degraded map): nothing to keep apart.
           SealDependencyMapOf<Map>
         : UnknownComponentContractKey extends keyof Map
-        ? // The unknown-contract entry stays optional through the seal: every
-          // real contract must remain assignable to the contract it marks,
-          // including after `.pipe(...)` recomputed both.
-          SealDependencyMapOf<Omit<Map, UnknownComponentContractKey>> &
-            UnknownComponentDependencies['missingProvider']
-        : SealDependencyMapOf<Map>;
+          ? // The unknown-contract entry stays optional through the seal: every
+            // real contract must remain assignable to the contract it marks,
+            // including after `.pipe(...)` recomputed both.
+            SealDependencyMapOf<Omit<Map, UnknownComponentContractKey>> &
+              UnknownComponentDependencies['missingProvider']
+          : SealDependencyMapOf<Map>;
 
 // The entries are built by an inline conditional, not through
 // `SealedDependencyEntries<Map>`: a union produced by a type alias keeps that
@@ -340,7 +340,7 @@ type SealDependencyMapOf<Map> =
     ? Sealed
     : never;
 
-type ComponentDependencyContract<
+export type ComponentDependencyContract<
   Deps,
   PropertiesDeps,
   Provided,

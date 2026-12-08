@@ -102,7 +102,7 @@ import {
 } from './take-app-snapshot';
 import type {
   BrandedServiceProvider,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
   ServiceDependencyMapFromValues,
@@ -192,9 +192,7 @@ type MutationDependenciesMetadata<Dependencies> = [keyof Dependencies] extends [
   never,
 ]
   ? {}
-  : {
-      readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-    };
+  : ServiceHelperDependencies<Dependencies>;
 
 const MUTATION_INVALID_YIELD_ERROR_MESSAGE =
   'mutation generators can only yield craftService dependencies or exposed dependency helpers.';

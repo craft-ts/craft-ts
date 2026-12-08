@@ -90,7 +90,7 @@ import {
 } from './take-app-snapshot';
 import type {
   BrandedServiceProvider,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
   ServiceDependencyMapFromValues,
@@ -193,9 +193,7 @@ type QueryDependenciesMetadata<Dependencies> = [keyof Dependencies] extends [
   never,
 ]
   ? {}
-  : {
-      readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies;
-    };
+  : ServiceHelperDependencies<Dependencies>;
 
 const QUERY_INVALID_YIELD_ERROR_MESSAGE =
   'query generators can only yield craftService dependencies or exposed dependency helpers.';

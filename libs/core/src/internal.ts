@@ -173,3 +173,102 @@ export {
   ɵinjectDebugSessionRecorder,
   ɵsetDebugSessionRecorderLookup,
 } from './lib/debug-session-recorder';
+
+/*
+ * Types the declaration files of a library built on Craft refer to.
+ *
+ * A `craftService`, a primitive or a component declared outside core has an
+ * inferred type made of these. TypeScript writes them in the library's `.d.ts`
+ * as `import("@craft-ts/core/internal").ɵName<…>` rather than spelling out
+ * their structure, whose `unique symbol` keys no other package can name
+ * (TS4023, TS4118) and whose expansion outgrows what it serializes (TS7056).
+ * Not for application code: they are named, not stable.
+ */
+export type {
+  ComponentDependencyContract as ɵComponentDependencyContract,
+  ComponentProvidedMap as ɵComponentProvidedMap,
+  DependencyMapFromSealedEntries as ɵDependencyMapFromSealedEntries,
+  SealedDependencyEntry as ɵSealedDependencyEntry,
+} from './lib/branded-component/branded-component';
+export type { TrackedCraftComputed as ɵTrackedCraftComputed } from './lib/craft-computed';
+export type { CraftExceptionBrand as ɵCraftExceptionBrand } from './lib/craft-exception';
+export type {
+  CraftHttpClientCodeExceptionHelper as ɵCraftHttpClientCodeExceptionHelper,
+  CraftHttpClientContentExceptionHelper as ɵCraftHttpClientContentExceptionHelper,
+  CraftHttpClientExceptionDependencies as ɵCraftHttpClientExceptionDependencies,
+  CraftHttpClientExceptionDependenciesMetadata as ɵCraftHttpClientExceptionDependenciesMetadata,
+  CraftHttpClientExceptionDependencyRequest as ɵCraftHttpClientExceptionDependencyRequest,
+  CraftHttpClientExceptionTypeDependencies as ɵCraftHttpClientExceptionTypeDependencies,
+  CraftHttpClientHeaderExceptionHelper as ɵCraftHttpClientHeaderExceptionHelper,
+  CraftHttpClientStatusExceptionHelper as ɵCraftHttpClientStatusExceptionHelper,
+  CraftHttpClientSuccessToken as ɵCraftHttpClientSuccessToken,
+  CraftHttpRequestFromConfig as ɵCraftHttpRequestFromConfig,
+  CraftHttpTrackedRequest as ɵCraftHttpTrackedRequest,
+} from './lib/craft-http-client';
+export type {
+  CraftMethodBrand as ɵCraftMethodBrand,
+  CraftMethodWithReceiver as ɵCraftMethodWithReceiver,
+  CraftMethodWithoutReceiver as ɵCraftMethodWithoutReceiver,
+  YieldableMethodYields as ɵYieldableMethodYields,
+} from './lib/craft-method';
+export type {
+  RenamedReactiveValueMembers as ɵRenamedReactiveValueMembers,
+  ShortcutMemberCarrier as ɵShortcutMemberCarrier,
+} from './lib/craft-primitive-gen';
+export type { RegisterForDirectValue as ɵRegisterForDirectValue } from './lib/craft-register-for';
+export type {
+  CraftRouteHelper as ɵCraftRouteHelper,
+  RouteWithProvidersBuilder as ɵRouteWithProvidersBuilder,
+} from './lib/craft-routes';
+export type {
+  AbstractProvideFactory as ɵAbstractProvideFactory,
+  DeepYieldPropertyShortcut as ɵDeepYieldPropertyShortcut,
+  FactoryYields as ɵFactoryYields,
+  NestedPropertyDerivedProperties as ɵNestedPropertyDerivedProperties,
+  NestedYieldPropertyShortcut as ɵNestedYieldPropertyShortcut,
+  NestedYieldPropertyShortcuts as ɵNestedYieldPropertyShortcuts,
+  NestedYieldPropertyShortcutsOf as ɵNestedYieldPropertyShortcutsOf,
+  OmitInputsYieldPropertyShortcut as ɵOmitInputsYieldPropertyShortcut,
+  OmitInputsYieldShortcuts as ɵOmitInputsYieldShortcuts,
+  ServiceAccessor as ɵServiceAccessor,
+  ServiceAccessorCalls as ɵServiceAccessorCalls,
+  ServiceAccessorOmitInputs as ɵServiceAccessorOmitInputs,
+  ServiceDependencyAccessRequest as ɵServiceDependencyAccessRequest,
+  ServiceHelperDependencies as ɵServiceHelperDependencies,
+  ServiceHelperMetadata as ɵServiceHelperMetadata,
+  ServiceRuntimeMetaCarrier as ɵServiceRuntimeMetaCarrier,
+  ServiceYieldExposureRequest as ɵServiceYieldExposureRequest,
+  ShortcutMember as ɵShortcutMember,
+  SinglePropertyDerivedProperties as ɵSinglePropertyDerivedProperties,
+  SinglePropertyShortcutGenerator as ɵSinglePropertyShortcutGenerator,
+  StrictBindings as ɵStrictBindings,
+  YieldPropertyShortcut as ɵYieldPropertyShortcut,
+  YieldPropertyShortcuts as ɵYieldPropertyShortcuts,
+} from './lib/craft-service';
+export type { MergeObjectUnion as ɵMergeObjectUnion } from './lib/craft-service.shared';
+export type {
+  FormExceptionMap as ɵFormExceptionMap,
+  ValidatedFormValueBrand as ɵValidatedFormValueBrand,
+} from './lib/form/insert-form-internals';
+export type { ValueWithLengthOrSize as ɵValueWithLengthOrSize } from './lib/form/validator';
+export type { CraftSignal as ɵCraftSignal } from './lib/host/craft-signal';
+export type { ArraySelectedOutput as ɵArraySelectedOutput } from './lib/insert-select';
+export type {
+  DeepYieldableBrand as ɵDeepYieldableBrand,
+  DeepYieldableInsertionMarker as ɵDeepYieldableInsertionMarker,
+  DeepYieldableObject as ɵDeepYieldableObject,
+  DeepYieldableProperties as ɵDeepYieldableProperties,
+  DeepYieldablePropertyInsertionMarker as ɵDeepYieldablePropertyInsertionMarker,
+  DeepYieldableReadRequest as ɵDeepYieldableReadRequest,
+  MarkerInsertion as ɵMarkerInsertion,
+  ReactiveValueCarrier as ɵReactiveValueCarrier,
+  SignalExtraMembers as ɵSignalExtraMembers,
+  YieldableReactiveObject as ɵYieldableReactiveObject,
+  YieldableValueName as ɵYieldableValueName,
+} from './lib/reactive-read';
+export type { SourceDependencyCarrier as ɵSourceDependencyCarrier } from './lib/source$';
+export type { MergeObject as ɵMergeObject } from './lib/util/types/util.type';
+export type {
+  YieldableInsertionMethodOf as ɵYieldableInsertionMethodOf,
+  YieldableInsertionMethodsOf as ɵYieldableInsertionMethodsOf,
+} from './lib/yieldable';

@@ -36,6 +36,7 @@
       "@craft-ts/core/behavior-proofs-setup": [
         "./libs/core/src/behavior-proofs.vitest-setup.ts"
       ],
+      "@craft-ts/component/internal": ["./libs/component/src/internal.ts"],
       "@craft-ts/component": ["./libs/component/src/index.ts"],
       "@craft-ts/ai/style": ["./libs/ai/src/style.ts"],
       "@craft-ts/ai": ["./libs/ai/src/index.ts"],

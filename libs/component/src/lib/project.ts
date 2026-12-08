@@ -23,14 +23,20 @@ type RenderableContentOutput<Value> =
     ? ContentOutput<Value>
     : CraftNodeChildren;
 
+/** What {@link content} returns: the content, its declaration context and its output. */
+export type DeclaredContent<Output extends CraftNodeChildren> =
+  RenderableContent<Output> & DeclaredContentBrand<Output>;
+
+/** See {@link DeclaredContent}; named for declaration files. */
+export interface DeclaredContentBrand<Output> {
+  readonly [CONTENT_DECLARATION_CONTEXT]: unknown;
+  readonly [CONTENT_OUTPUT]: Output;
+}
+
 /** Brands deferred DOM content and records the context it was declared in. */
 export function content<Output extends CraftNodeChildren>(
   renderer: () => Output,
-): RenderableContent<Output> & {
-  readonly [CONTENT_RENDERABLE]: true;
-  readonly [CONTENT_DECLARATION_CONTEXT]: unknown;
-  readonly [CONTENT_OUTPUT]: Output;
-} {
+): DeclaredContent<Output> {
   Object.defineProperty(renderer, CONTENT_DECLARATION_CONTEXT, {
     value: currentCraftRenderContext(),
     enumerable: false,

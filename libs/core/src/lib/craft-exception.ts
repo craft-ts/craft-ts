@@ -10,13 +10,20 @@ export type CraftExceptionMeta<
   identifier?: Identifier;
 };
 
+/**
+ * What every Craft exception carries besides its tag. A type literal, not an
+ * interface: an exception stays assignable to a string-indexed record.
+ */
+export type CraftExceptionBrand<Payload = unknown> = {
+  readonly [CRAFT_EXCEPTION_SYMBOL]: true;
+  readonly payload: Payload;
+};
+
 export type CraftExceptionResult<
   Meta extends CraftExceptionMeta,
   Payload = unknown,
-> = {
-  readonly [CRAFT_EXCEPTION_SYMBOL]: true;
-  readonly payload: Payload;
-} & Meta & {
+> = CraftExceptionBrand<Payload> &
+  Meta & {
     [key in Meta['_tag']]: Payload;
   };
 

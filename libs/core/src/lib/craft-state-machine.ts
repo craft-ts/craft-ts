@@ -15,7 +15,7 @@ import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
 import type {
   CompleteServiceDependencyMapFromYielded,
-  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
 } from './craft-service';
 import {
   createNamedPrimitiveGen,
@@ -379,7 +379,7 @@ export type CraftStateMachineOutput<
   },
   MergeObject<
     BrandReactiveProperties<YieldableInsertionMethods<Insertions>>,
-    { readonly [SERVICE_HELPER_DEPENDENCIES]?: Dependencies }
+    ServiceHelperDependencies<Dependencies>
   >
 >;
 

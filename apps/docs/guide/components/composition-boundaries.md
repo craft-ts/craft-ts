@@ -17,7 +17,7 @@ grows with the depth of the tree, and some composition sites re-expand it:
   against a generic constraint;
 - the declaration (`.d.ts`) of an exported component, which may fail with
   `TS7056: The inferred type of this node exceeds the maximum length the
-  compiler will serialize`.
+compiler will serialize`.
 
 `sealComponent` keeps the contracts and drops the shape.
 
@@ -56,8 +56,30 @@ remembers, so there is nothing to change at runtime. Keeping the definition
 unsealed keeps its own tests able to reach into its template (see
 [Testing a sealed component](#testing-a-sealed-component)).
 
-A library that publishes declaration files seals in its public index instead,
-so the `.d.ts` no longer has to spell the template out (TS7056):
+## Publishing a library
+
+A library built on Craft emits its declaration files (`tsc --declaration`,
+`@nx/js:tsc`) with the inferred types of its exports, no annotation needed:
+
+- a `craftService` — `state`, `craftMethod`, `craftExpose`, `query`,
+  `mutation`, `craftComputed` — and the `provide*` function of a service
+  declared `providedIn: 'toProvide'`;
+- a component that consumes such a service, with inputs and outputs
+  (`Input<T>`, `Output<…>`);
+- a sealed component, with or without a service, including one that reads a
+  service through its shortcuts in its template.
+
+The `.d.ts` names Craft's types through the packages, never through their
+sources: `import("@craft-ts/core").YieldableReactiveValue<…>`, and for the
+building blocks of an inferred type, `import("@craft-ts/core/internal").ɵServiceAccessor<…>`
+or `import("@craft-ts/component/internal").ɵElementNode<…>`. Those `ɵ` names
+exist for declaration files only: never import them in application code. The
+root entries load them, so a library needs no extra import.
+
+What a declaration still cannot hold is the tree of a large template: an
+exported component whose type spells out that tree may exceed what TypeScript
+serializes (TS7056). Seal it, in its definition or in the public index of the
+library, so the `.d.ts` keeps the contracts and drops the tree:
 
 ```ts
 // index.ts of the library
@@ -67,18 +89,30 @@ import { sealComponent } from '@craft-ts/component';
 export const WorkspaceBrowser = sealComponent(WorkspaceBrowserComponent);
 ```
 
+Sealing also keeps the declaration files small: a sealed component weighs a
+few kilobytes, an unsealed one carries its whole template, child components
+included — and, for each service shortcut it reads (`TodoList.count`), the
+output of that service again.
+
+One shape stays out of reach: an exported object literal that spreads a value
+carrying Craft's brands, such as a route table written
+`{ path, ...loadCraftComponent(…) }`. TypeScript copies the brands, keyed by
+symbols the library cannot name, into the literal (TS4023): keep such a table
+unexported, or export the `craftRoutes(…)` result built from it in an
+application rather than a library.
+
 ## What a sealed component keeps
 
-| Contract | Still checked on a sealed component |
-| --- | --- |
-| Props and required inputs | yes: a missing input is still a compile error |
-| Dependency contract (`ComponentDepsOf`, `RouteCheckedDI`) | yes: the component and every parent rendering it |
-| Initialization exceptions | yes: rendering it without `catchNode` is still refused |
-| Field exceptions | yes |
-| `heading()` need | yes: the parent must still wrap it in `headingSection` |
-| Style channels and content requirements | yes |
-| `.pipe(...)` | yes, with the same operators and checks |
-| Typed locators / template contracts reaching *into* it | no, they stop at the sealed boundary |
+| Contract                                                  | Still checked on a sealed component                    |
+| --------------------------------------------------------- | ------------------------------------------------------ |
+| Props and required inputs                                 | yes: a missing input is still a compile error          |
+| Dependency contract (`ComponentDepsOf`, `RouteCheckedDI`) | yes: the component and every parent rendering it       |
+| Initialization exceptions                                 | yes: rendering it without `catchNode` is still refused |
+| Field exceptions                                          | yes                                                    |
+| `heading()` need                                          | yes: the parent must still wrap it in `headingSection` |
+| Style channels and content requirements                   | yes                                                    |
+| `.pipe(...)`                                              | yes, with the same operators and checks                |
+| Typed locators / template contracts reaching _into_ it    | no, they stop at the sealed boundary                   |
 
 ## When to seal
 
@@ -88,7 +122,7 @@ it when TypeScript reports one of these on a component tree:
 - `TS2589: Type instantiation is excessively deep and possibly infinite`;
 - `TS2321: Excessive stack depth comparing types`;
 - `TS7056: The inferred type of this node exceeds the maximum length the
-  compiler will serialize`;
+compiler will serialize`;
 
 or when `tsc --extendedDiagnostics` shows composition dominating the
 instantiation count. Seal at the boundary the error points to: a node

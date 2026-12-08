@@ -303,7 +303,7 @@ export type CraftNodeChildrenChannels<Value> = MergeChannelUnion<
  * `provides(...)` arrive — an element that answers its child's demand does so
  * through a prop, and the answer has to meet the demand here.
  */
-type ElementNodeChannels<
+export type ElementNodeChannels<
   Props extends object,
   Children extends CraftNodeChildren,
 > = MergeChannelUnion<
@@ -602,7 +602,7 @@ type PipedNodeWithoutPending<
           Channels
         >;
 
-type PipedCraftNodeDirective<
+export type PipedCraftNodeDirective<
   Dependencies extends object,
   Exceptions extends string,
   FieldExceptions,
