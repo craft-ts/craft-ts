@@ -332,6 +332,11 @@ export class ComponentRenderedNode implements RenderedNode {
     }
 
     const environmentInjector = this.environmentInjector!;
+    // A first render that throws must not leave a live effect behind: the
+    // kernel hands back the stop only once that run returns, so its failure
+    // is held until then, the effect is stopped, and the failure rethrown.
+    let initialRender = true;
+    let initialFailure: { readonly error: unknown } | undefined;
     // The same effect a binding gets: owned and destroyed by this node. Like
     // `craftEffect`, it also stops with the injector it renders in.
     const renderEffect = new ɵCraftRenderEffect(
@@ -382,15 +387,21 @@ export class ComponentRenderedNode implements RenderedNode {
             this.view.patchChildren([]);
             return;
           }
-          if (isCraftGenShortCircuit(error)) {
-            throw new CraftUnhandledExceptionError(error.exception);
-          }
-          throw error;
+          const failure = isCraftGenShortCircuit(error)
+            ? new CraftUnhandledExceptionError(error.exception)
+            : error;
+          if (!initialRender) throw failure;
+          initialFailure = { error: failure };
         }
       },
       environmentInjector,
       this.ownAmbient ?? new RenderAmbient(environmentInjector, undefined),
     );
+    initialRender = false;
+    if (initialFailure !== undefined) {
+      renderEffect.destroy();
+      throw initialFailure.error;
+    }
     const stopWithInjector = () => renderEffect.destroy();
     const owner = environmentInjector as CraftInjector & {
       ɵonDestroy?: (callback: () => void) => void;

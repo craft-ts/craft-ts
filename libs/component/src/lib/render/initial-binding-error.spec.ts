@@ -90,6 +90,37 @@ describe('a binding whose first evaluation throws', () => {
     },
   );
 
+  it('stops a component render whose first run throws', () => {
+    const value = signal(1);
+    const failure = new Error('initial component render failed');
+    const read = vi.fn(() => {
+      value();
+      throw failure;
+    });
+    const App = craftComponent('InitialComponentRenderFailure', () => {
+      read();
+      return div('row');
+    });
+    const injector = rootInjector('initial-component-render');
+
+    expect(() =>
+      mountInterpretedComponentWithOptions(
+        App,
+        document.createElement('div'),
+        injector,
+        {},
+        { renderer: createBrowserDomAdapter(document) },
+      ),
+    ).toThrow(failure);
+    expect(read).toHaveBeenCalledOnce();
+    read.mockClear();
+    expect(() => {
+      value.set(2);
+      injector.get(ɵEffectScheduler).flush();
+    }).not.toThrow();
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('still propagates later binding failures and stops on destruction', () => {
     const value = signal(1);
     const failure = new Error('later binding failed');
