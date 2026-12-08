@@ -5305,10 +5305,7 @@ function templateHandlerIdOf(node: Node): string | undefined {
   let current: Node | undefined = node;
   while (current) {
     if (Node.isPropertyAssignment(current)) {
-      const propertyName = current
-        .getNameNode()
-        .getText()
-        .replace(/['"]/g, '');
+      const propertyName = current.getNameNode().getText().replace(/['"]/g, '');
       const options = current.getParentIfKind(
         SyntaxKind.ObjectLiteralExpression,
       );
