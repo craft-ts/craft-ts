@@ -12,6 +12,9 @@
   "exclude": ["**/*.spec.ts", "vitest.config.ts"],
   "references": [
     {
+      "path": "../session-trace"
+    },
+    {
       "path": "../../libs/dev-tools/tsconfig.lib.json"
     }
   ]

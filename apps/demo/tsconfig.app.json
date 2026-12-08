@@ -15,10 +15,16 @@
       "path": "../../libs/i18n/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/component/tsconfig.lib.json"
+      "path": "../../libs/stream/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/ui/tsconfig.lib.json"
     },
     {
       "path": "../../libs/ai/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/component/tsconfig.lib.json"
     },
     {
       "path": "../../libs/style-testing/tsconfig.lib.json"

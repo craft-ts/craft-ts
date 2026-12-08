@@ -59,6 +59,12 @@
     },
     {
       "path": "./libs/ui"
+    },
+    {
+      "path": "./packages/session-trace"
+    },
+    {
+      "path": "./apps/log-server"
     }
   ]
 }

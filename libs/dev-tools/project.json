@@ -4,6 +4,7 @@
   "sourceRoot": "libs/dev-tools/src",
   "projectType": "library",
   "tags": ["type:lib", "publish:public"],
+  "implicitDependencies": ["!playwright-sessions"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

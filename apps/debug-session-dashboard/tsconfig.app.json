@@ -6,13 +6,28 @@
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"],
   "references": [
     {
+      "path": "../log-server"
+    },
+    {
+      "path": "../../libs/i18n/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/stream/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/ui/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/ai/tsconfig.lib.json"
     },
     {
       "path": "../../libs/component/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/ai/tsconfig.lib.json"
+      "path": "../../packages/session-trace"
     },
     {
       "path": "../../libs/style/tsconfig.lib.json"
