@@ -55,7 +55,7 @@ The registry compiles source with `new Function`. This is capability-limited by 
 
 ## Primitive value runtime context
 
-Root primitive values from `query`, `asyncProcess`, `mutation`, and `queryParams` are published through `libs/core/src/lib/primitive-resource-runtime-context.ts`. The demo app registers these contexts as active registry entries with the same ancestry-derived key as the root primitive, for example:
+Root primitive values from `query`, `asyncProcess`, `mutation`, and `queryParams` are published through `libs/core/src/lib/primitive-resource-runtime-context.ts`. `provideCraftDevTools` registers these contexts as active registry entries with the same ancestry-derived key as the root primitive, for example:
 
 ```text
 query <= route:list-with-pagination#6 > component:ListWithPagination#7
@@ -82,19 +82,18 @@ For non-identified primitives, including `queryParams`, `id` is rejected. For id
 
 Each browser tab is a WebSocket client with a `clientId` persisted in `sessionStorage`. The separate Node package listens by default at `ws://127.0.0.1:3333`, keeps a connection and snapshot per client, and exposes an MCP server over stdio. A reconnect with the same `clientId` replaces only that client's socket and starts with an empty snapshot.
 
-| MCP tool            | WebSocket method    | Mutates runtime |
-| ------------------- | ------------------- | --------------- |
-| `registry.clients`  | Broker-local        | No              |
-| `registry.list`     | `registry/list`     | No              |
-| `registry.get`      | `registry/get`      | No              |
-| `registry.call`     | `registry/call`     | Yes             |
-| `registry.query.get/set/update/patch` | `registry/resource/get/set/update/patch` with `kind: "query"` | set/update/patch |
-| `registry.mutation.get/set/update/patch` | `registry/resource/get/set/update/patch` with `kind: "mutation"` | set/update/patch |
-| `registry.asyncProcess.get/set/update/patch` | `registry/resource/get/set/update/patch` with `kind: "asyncProcess"` | set/update/patch |
-| `registry.queryParams.get/set/update/patch` | `registry/resource/get/set/update/patch` with `kind: "queryParams"` | set/update/patch |
-| `registry.override` | `registry/override` | Yes             |
-| `registry.restore`  | `registry/restore`  | Yes             |
-| `registry.logs`     | `registry/logs`     | No              |
+| MCP tool                           | WebSocket method                                                    | Mutates runtime  |
+| ---------------------------------- | ------------------------------------------------------------------- | ---------------- |
+| `registry.clients`                 | Broker-local                                                        | No               |
+| `registry.list`                    | `registry/list`                                                     | No               |
+| `registry.get`                     | `registry/get`                                                      | No               |
+| `registry.call`                    | `registry/call`                                                     | Yes              |
+| `registry.resource` `{ kind, op }` | `registry/resource/<op>` with `{ key, id?, value?, source?, kind }` | set/update/patch |
+| `registry.override`                | `registry/override`                                                 | Yes              |
+| `registry.restore`                 | `registry/restore`                                                  | Yes              |
+| `registry.logs`                    | `registry/logs`                                                     | No               |
+
+`registry.resource` checks its arguments before sending: `set` needs `value`, `update` / `patch` need `source`, and `queryParams` rejects `id`. When the tab answers `This app does not answer registry/...`, the MCP server reports `This tab has no registry bridge` and points to `app.state` and `page`.
 
 WebSocket request and response messages use the same `callId`. Responses contain either `result` or `{ error: { message } }`. Registry snapshots publish both entries and logs whenever their signals change.
 
@@ -121,9 +120,10 @@ The registry records:
 - `libs/core/src/lib/query.ts`: query insertion-method provider.
 - `libs/core/src/lib/async-process.ts`: asyncProcess insertion-method provider.
 - `libs/core/src/lib/mutation.ts`: mutation insertion-method provider.
-- `apps/demo/src/app/app.config.ts`: dynamic wrapper dispatch.
-- `apps/demo/src/app/function-registry.ts`: entry, override, compilation, and log storage.
-- `apps/demo/src/app/function-registry-bridge.ts`: browser WebSocket protocol.
+- `libs/core/src/lib/dev-tools-function-registry.ts`: entry, override, compilation, and log storage; `ɵanswerCraftRegistryRequest` answers every `registry/*` method.
+- `libs/core/src/lib/dev-tools-registry.ts`: wrapper dispatch and primitive value registration installed by `provideCraftDevTools`.
+- `libs/core/src/lib/dev-tools.ts`: page bridge socket, registry snapshots (batched every 250 ms).
+- `apps/demo/src/app/function-registry*.ts`: the demo's own registry and bridge; it delegates `registry/*` to the core handler.
 - `packages/function-registry-mcp/src/bridge-broker.ts`: Node bridge correlation and snapshots.
 - `packages/function-registry-mcp/src/mcp-server.ts`: MCP tool definitions.
 - `apps/demo/e2e/function-registry-override.spec.ts`: no-reload end-to-end scenario.

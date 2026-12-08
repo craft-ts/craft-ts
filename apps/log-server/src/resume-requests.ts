@@ -13,6 +13,11 @@ export type ResumeRequest = Readonly<{
   beforeSequence?: number;
   eventId?: string;
   note?: string;
+  /**
+   * What the person wants to observe or check, typed in the « Reprendre ici »
+   * dialog. The agent reads it instead of asking again.
+   */
+  intent?: string;
   createdAt: string;
 }>;
 
@@ -150,11 +155,17 @@ export function parseResumeRequestInput(
     if (typeof text !== 'string' || text.length > MAX_TEXT) return undefined;
     texts[key] = text;
   }
+  const rawIntent = record['intent'];
+  if (rawIntent !== undefined && typeof rawIntent !== 'string')
+    return undefined;
+  const intent = rawIntent?.trim();
+  if (intent !== undefined && intent.length > MAX_TEXT) return undefined;
   return {
     sessionId,
     ...(typeof id === 'string' ? { id } : {}),
     ...(beforeSequence === undefined ? {} : { beforeSequence }),
     ...texts,
+    ...(intent ? { intent } : {}),
   };
 }
 

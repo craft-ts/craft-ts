@@ -31,32 +31,147 @@ const eventId = defineToken({
   kind: 'text',
   format: (value: unknown) => String(value),
 });
-const findingLabel = defineToken({ name: 'findingLabel', kind: 'text', format: (value: unknown) => String(value) });
-const findingDetails = defineToken({ name: 'findingDetails', kind: 'text', format: (value: unknown) => String(value) });
-const derivation = defineToken({ name: 'derivation', kind: 'text', format: (value: unknown) => String(value) });
-const participant = defineToken({ name: 'participant', kind: 'text', format: (value: unknown) => String(value) });
-const eventDiagnostic = defineToken({ name: 'eventDiagnostic', kind: 'text', format: (value: unknown) => String(value) });
-const elapsed = defineToken({ name: 'elapsed', kind: 'text', format: (value: unknown) => String(value) });
-const actionLabel = defineToken({ name: 'actionLabel', kind: 'text', format: (value: unknown) => String(value) });
-const observationCount = defineToken({ name: 'observationCount', kind: 'text', format: (value: unknown) => String(value) });
-const issueCount = defineToken({ name: 'issueCount', kind: 'text', format: (value: unknown) => String(value) });
-const commandState = defineToken({ name: 'commandState', kind: 'text', format: (value: unknown) => String(value) });
-const expectedCount = defineToken({ name: 'expectedCount', kind: 'text', format: (value: unknown) => String(value) });
-const dependencyText = defineToken({ name: 'dependencyText', kind: 'text', format: (value: unknown) => String(value) });
-const deadline = defineToken({ name: 'deadline', kind: 'text', format: (value: unknown) => String(value) });
-const recipeInfo = defineToken({ name: 'recipeInfo', kind: 'text', format: (value: unknown) => String(value) });
-const recipeAvailability = defineToken({ name: 'recipeAvailability', kind: 'text', format: (value: unknown) => String(value) });
-const recipeNames = defineToken({ name: 'recipeNames', kind: 'text', format: (value: unknown) => String(value) });
-const replayPronoun = defineToken({ name: 'replayPronoun', kind: 'text', format: (value: unknown) => String(value) });
-const sessionCount = defineToken({ name: 'sessionCount', kind: 'text', format: (value: unknown) => String(value) });
-const storageSize = defineToken({ name: 'storageSize', kind: 'text', format: (value: unknown) => String(value) });
-const retentionDays = defineToken({ name: 'retentionDays', kind: 'text', format: (value: unknown) => String(value) });
+const findingLabel = defineToken({
+  name: 'findingLabel',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const findingDetails = defineToken({
+  name: 'findingDetails',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const derivation = defineToken({
+  name: 'derivation',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const participant = defineToken({
+  name: 'participant',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const eventDiagnostic = defineToken({
+  name: 'eventDiagnostic',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const elapsed = defineToken({
+  name: 'elapsed',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const actionLabel = defineToken({
+  name: 'actionLabel',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const observationCount = defineToken({
+  name: 'observationCount',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const issueCount = defineToken({
+  name: 'issueCount',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const commandState = defineToken({
+  name: 'commandState',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const expectedCount = defineToken({
+  name: 'expectedCount',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const dependencyText = defineToken({
+  name: 'dependencyText',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const deadline = defineToken({
+  name: 'deadline',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const recipeInfo = defineToken({
+  name: 'recipeInfo',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const recipeAvailability = defineToken({
+  name: 'recipeAvailability',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const recipeNames = defineToken({
+  name: 'recipeNames',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const replayPronoun = defineToken({
+  name: 'replayPronoun',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const sessionCount = defineToken({
+  name: 'sessionCount',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const storageSize = defineToken({
+  name: 'storageSize',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const retentionDays = defineToken({
+  name: 'retentionDays',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
 
-const count = defineToken({ name: 'count', kind: 'text', format: (value: unknown) => String(value) });
-const total = defineToken({ name: 'total', kind: 'text', format: (value: unknown) => String(value) });
-const date = defineToken({ name: 'date', kind: 'text', format: (value: unknown) => String(value) });
-const detail = defineToken({ name: 'detail', kind: 'text', format: (value: unknown) => String(value) });
-const name = defineToken({ name: 'name', kind: 'text', format: (value: unknown) => String(value) });
+const count = defineToken({
+  name: 'count',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const total = defineToken({
+  name: 'total',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const date = defineToken({
+  name: 'date',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const detail = defineToken({
+  name: 'detail',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const name = defineToken({
+  name: 'name',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const subject = defineToken({
+  name: 'subject',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const owner = defineToken({
+  name: 'owner',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
+const stepValue = defineToken({
+  name: 'value',
+  kind: 'text',
+  format: (value: unknown) => String(value),
+});
 
 const englishCatalog = defineCatalog({
   findingHeading: msg`Première divergence · ${findingLabel}`,
@@ -97,6 +212,8 @@ const englishCatalog = defineCatalog({
   coverageSeenMany: msg`${count} vus en session sans test`,
   momentEndOfRecording: msg`fin de l’enregistrement`,
   momentBeforeEvent: msg`avant l’événement ${count}`,
+  resumeMomentBeforeEvent: msg`Reprise juste avant l’événement ${count} : l’agent reprendra l’application à ce moment précis.`,
+  resumeBeforeEvent: msg`Reprendre avant cet événement`,
   checkpointExpired: msg`expiré`,
   checkpointValidUntil: msg`valable jusqu’au ${date}`,
   recipeLatestRun: msg`dernière ${detail}`,
@@ -106,16 +223,36 @@ const englishCatalog = defineCatalog({
   resumeRecording: msg`en cours`,
   recipeSessionOf: msg`Session du ${date}`,
   recipeSessionDeleted: msg`Session supprimée`,
-  conditionVisibleText: msg`le texte « ${detail} » est visible`,
-  conditionRoute: msg`la page est ${detail}`,
-  recipeStepMockedNetwork: msg`Réseau simulé : aucune écriture sur le serveur.`,
-  recipeStepRealNetwork: msg`Réseau réel.`,
-  recipeStepGoto: msg`Aller sur ${detail}.`,
-  recipeStepHandoff: msg`À vous : ${detail}`,
-  recipeStepHandoffDefault: msg`une action manuelle.`,
-  recipeStepExpect: msg`Vérifier que ${detail}.`,
-  recipeStepExpectEssential: msg`Vérifier que ${detail} (indispensable).`,
-  recipeStepCheckpoint: msg`Figer un point de reprise à cet état.`,
+  conditionVisibleText: msg`la page affiche « ${detail} »`,
+  conditionRoute: msg`la route est ${detail}`,
+  conditionOfSubject: msg`${detail} de ${subject}`,
+  conditionOfResponse: msg`${detail} de la réponse ${subject}`,
+  conditionEquals: msg`${subject} vaut ${stepValue}`,
+  conditionNotEquals: msg`${subject} ne vaut pas ${stepValue}`,
+  conditionExists: msg`${subject} existe`,
+  conditionMissing: msg`${subject} est vide`,
+  conditionMatches: msg`${subject} correspond à /${stepValue}/`,
+  conditionUnmasked: msg`${subject} est une vraie valeur, non masquée`,
+  recipeStepMockedNetwork: msg`Réseau simulé : aucune écriture sur le serveur`,
+  recipeStepRealNetwork: msg`Réseau réel`,
+  recipeStepGoto: msg`Aller sur ${detail}`,
+  recipeStepHandoff: msg`Pause : ${detail}`,
+  recipeStepHandoffUntil: msg`Pause : ${detail} (jusqu’à ce que ${subject})`,
+  recipeStepWaitPerson: msg`Attendre la personne jusqu’à ce que ${subject}`,
+  recipeStepHandoffDefault: msg`une action manuelle`,
+  recipeStepInvoke: msg`Appeler ${name}`,
+  recipeStepInvokeOn: msg`Appeler ${name} (${owner})`,
+  recipeStepCreate: msg`Créer avec ${name}`,
+  recipeStepCreateOn: msg`Créer avec ${name} (${owner})`,
+  recipeStepArgs: msg`${detail} : ${stepValue}`,
+  recipeStepThenWait: msg`${detail}, puis attendre que ${subject}`,
+  recipeStepEnsure: msg`S’assurer que ${detail}`,
+  recipeStepClick: msg`Cliquer sur « ${name} »`,
+  recipeStepFill: msg`Remplir « ${name} » avec ${stepValue}`,
+  recipeStepPress: msg`Appuyer sur ${stepValue} dans « ${name} »`,
+  recipeStepExpect: msg`Vérifier que ${detail}`,
+  recipeStepExpectEssential: msg`Vérifier que ${detail} (indispensable)`,
+  recipeStepCheckpoint: msg`Figer un point de reprise à cet état`,
   recipeRunStep: msg`étape ${count}`,
   recipeFailureStep: msg`Étape ${count} : ${detail}`,
   recipeMayWrite: msg`Peut écrire sur le serveur`,
@@ -317,7 +454,7 @@ const englishCatalog = defineCatalog({
     copy128: msg`Fermer`,
     copy129: msg`Pause`,
     copy130: msg`Reprendre`,
-    copy131: msg`Recommencer`,
+    copy131: msg`Rejouer`,
     copy132: msg`Lecture`,
     copy133: msg`Retour accéléré à l’étape choisie`,
     copy134: msg`Annuler`,
@@ -325,7 +462,7 @@ const englishCatalog = defineCatalog({
     copy136: msg`Diagnostic`,
     copy137: msg`Mettre le replay en pause`,
     copy138: msg`Reprendre le replay`,
-    copy139: msg`Recommencer le replay depuis le début`,
+    copy139: msg`Rejouer le replay depuis le début`,
     copy140: msg`Lecture à vitesse réelle`,
     copy141: msg`Recommencer le replay depuis le début`,
     copy142: msg`Recommencer`,
@@ -382,6 +519,9 @@ const englishCatalog = defineCatalog({
 });
 
 const englishLocale = defineLocale('en-US', englishCatalog);
-const runtime = createI18nRuntime({ locales: [englishLocale], defaultLocale: 'en-US' });
+const runtime = createI18nRuntime({
+  locales: [englishLocale],
+  defaultLocale: 'en-US',
+});
 
 export const i18n = { t: runtime.t };

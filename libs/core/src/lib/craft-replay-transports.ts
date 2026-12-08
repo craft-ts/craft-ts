@@ -12,6 +12,10 @@ import {
 } from './correlation-id';
 import { isCraftReplaying } from './craft-replay';
 import { ɵisCraftHttpTransportActive } from './craft-http-trace';
+import {
+  isCraftDevToolingSocket,
+  isMarkedDevToolingSocket,
+} from './craft-dev-tooling-sockets';
 
 export type CraftReplayTransportKind =
   | 'websocket'
@@ -294,10 +298,12 @@ export function connectCraftReplayTransportCapture(
     const Wrapped = new Proxy(Native, {
       construct(target, args, newTarget) {
         const url = String(args[0] ?? '');
-        if (isCraftReplaying())
+        if (isCraftReplaying() || isMarkedDevToolingSocket(url, args[1]))
           return Reflect.construct(target, args, newTarget);
+        // A declared adapter wins over the default dev-tool addresses: an app
+        // socket may well live on `/sessions/ws` too.
         const adapter = findMatching(sockets, url);
-        if (!adapter)
+        if (!adapter && !isCraftDevToolingSocket(url, args[1]))
           captureCoverageFailure(session, 'websocket', 'no-matching-adapter');
         const socket = Reflect.construct(target, args, newTarget) as WebSocket;
         if (adapter) observeSocket(session, adapter, url, socket);
@@ -1082,10 +1088,10 @@ export function installCraftReplayTransports(
     onerror: ((event: Event) => unknown) | null = null;
     onclose: ((event: CloseEvent) => unknown) | null = null;
     private endpoint: ReplayTransportInstance;
-    constructor(url: string) {
+    constructor(url: string, devTooling = false) {
       super();
       this.url = url;
-      this.endpoint = findNext('websocket', url);
+      this.endpoint = findNext('websocket', url, devTooling);
       activeInstances.set(this.endpoint.id, this);
       advanceTo(elapsedMs);
     }
@@ -1188,6 +1194,8 @@ export function installCraftReplayTransports(
   function findNext(
     kind: 'websocket' | 'worker',
     url: string,
+    /** A dev tool's socket: blocked like the others, but no difference. */
+    devTooling = false,
   ): ReplayTransportInstance {
     const adapter = definitions.find(
       (entry) => entry.kind === kind && safeMatch(entry, url),
@@ -1210,6 +1218,7 @@ export function installCraftReplayTransports(
         createdAt: elapsedMs,
         blocked: true,
       };
+      if (devTooling) return synthetic;
       onDivergence({
         transportId: synthetic.adapterId,
         instanceId: synthetic.id,
@@ -1226,7 +1235,10 @@ export function installCraftReplayTransports(
   const WrappedWebSocket = new Proxy(
     (nativeWebSocket ?? class {}) as new (...args: never[]) => unknown,
     {
-      construct: (_target, args) => new ReplayWebSocket(String(args[0] ?? '')),
+      construct: (_target, args) => {
+        const url = String(args[0] ?? '');
+        return new ReplayWebSocket(url, isCraftDevToolingSocket(url, args[1]));
+      },
     },
   );
   const WrappedWorker = new Proxy(

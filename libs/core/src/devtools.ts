@@ -17,4 +17,14 @@ export type {
   CraftDevToolsPrimitiveKind,
 } from './lib/dev-tools-hook';
 export type { CraftMcpBridgeMethod } from './lib/dev-tools-bridge-methods';
+export { CRAFT_REGISTRY_BRIDGE_METHODS } from './lib/dev-tools-function-registry';
+export type {
+  CraftFunctionRegistry,
+  CraftFunctionRegistryEntry,
+  CraftFunctionRegistryEntryDetails,
+  CraftFunctionRegistryLog,
+  CraftOverrideExecution,
+  CraftRegistryBridgeMethod,
+  CraftRegistryRequestTarget,
+} from './lib/dev-tools-function-registry';
 export * from './lib/dev-tools-page-actor';

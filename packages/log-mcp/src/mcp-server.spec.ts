@@ -81,6 +81,8 @@ describe('logs MCP server', () => {
       'session.target',
       'session.prerequisites',
       'session.recordedCall',
+      'session.execute',
+      'recipe.compose',
     ]);
   });
 

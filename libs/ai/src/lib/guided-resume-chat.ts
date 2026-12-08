@@ -1,6 +1,7 @@
 import { provideAppStart } from '@craft-ts/core';
 import type { Provider } from './host-runtime';
 import { CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM } from './guided-resume';
+import { GUIDED_RESUME_OBSERVATION_EVENT } from './guided-resume-handoff';
 
 type ResumeMessage = Readonly<{
   id: number;
@@ -38,12 +39,16 @@ export function provideCraftGuidedResumeChat(
         CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM,
       );
       if (!requestId) return;
-      mountResumeChat(logServerUrl, requestId);
+      ɵmountGuidedResumeChat(logServerUrl, requestId);
     }),
   ];
 }
 
-function mountResumeChat(logServerUrl: string, requestId: string): void {
+/** Mounts the panel for one resume request; returns what unmounts it. */
+export function ɵmountGuidedResumeChat(
+  logServerUrl: string,
+  requestId: string,
+): () => void {
   const document = globalThis.document;
   document.querySelector(`[${CHAT_ATTRIBUTE}]`)?.remove();
 
@@ -160,6 +165,12 @@ function mountResumeChat(logServerUrl: string, requestId: string): void {
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let activeRequest: AbortController | undefined;
   let didAutoOpen = false;
+  /**
+   * While the person observes the page (a hand-off without condition) the
+   * panel stays folded so it does not cover what they must see; the launcher
+   * still reopens it. `toggled` records that they did.
+   */
+  let observation: { wasOpen: boolean; toggled: boolean } | undefined;
 
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
@@ -177,13 +188,33 @@ function mountResumeChat(logServerUrl: string, requestId: string): void {
       ? `Messages de l’agent (${unread})`
       : 'Messages de l’agent';
   };
-  launcher.addEventListener('click', () =>
-    setOpen(panel.style.display !== 'flex'),
-  );
+  launcher.addEventListener('click', () => {
+    if (observation) observation.toggled = true;
+    setOpen(panel.style.display !== 'flex');
+  });
   close.addEventListener('click', () => {
+    if (observation) observation.toggled = true;
     setOpen(false);
     launcher.focus();
   });
+  const onObservation = (event: Event) => {
+    const observing =
+      (event as CustomEvent<{ observing?: unknown }>).detail?.observing ===
+      true;
+    if (observing) {
+      observation ??= {
+        wasOpen: panel.style.display === 'flex',
+        toggled: false,
+      };
+      setOpen(false);
+      return;
+    }
+    const ended = observation;
+    observation = undefined;
+    // What the person chose during the observation wins over the state the
+    // panel had before it.
+    if (ended && !ended.toggled) setOpen(ended.wasOpen);
+  };
 
   const append = (message: ResumeMessage) => {
     if (message.from !== 'ai') return false;
@@ -242,7 +273,7 @@ function mountResumeChat(logServerUrl: string, requestId: string): void {
       updateLauncher();
       shouldOpen ||= !didAutoOpen;
     }
-    if (shouldOpen) {
+    if (shouldOpen && !observation) {
       didAutoOpen = true;
       setOpen(true);
     }
@@ -310,12 +341,23 @@ function mountResumeChat(logServerUrl: string, requestId: string): void {
     if (pollTimer) clearTimeout(pollTimer);
     activeRequest?.abort();
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    document.removeEventListener(
+      GUIDED_RESUME_OBSERVATION_EVENT,
+      onObservation,
+    );
     globalThis.removeEventListener('pagehide', dispose);
     root.remove();
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
+  document.addEventListener(GUIDED_RESUME_OBSERVATION_EVENT, onObservation);
   globalThis.addEventListener('pagehide', dispose, { once: true });
+  // A hand-off shown before the panel mounted (a reload during it).
+  if (
+    document.querySelector('[data-craft-guided-resume-handoff="observation"]')
+  )
+    observation = { wasOpen: false, toggled: false };
   void poll();
+  return dispose;
 }
 
 function readMessages(value: unknown): readonly ResumeMessage[] {

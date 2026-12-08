@@ -166,6 +166,22 @@ export type ResumePoint = Readonly<{
   participantId?: string;
 }>;
 
+/** The archive refuses a longer intention; the prompt keeps it whole. */
+const MAX_RESUME_INTENT = 2_000;
+
+/**
+ * The body of a resume request: the point, the id copied into the prompt and
+ * what the person wants to observe, which the agent reads instead of asking.
+ */
+export function resumeRequestPayload(
+  point: ResumePoint,
+  requestId: string,
+  intent: string | undefined,
+): Readonly<Record<string, unknown>> {
+  const trimmed = intent?.trim().slice(0, MAX_RESUME_INTENT).trim();
+  return { ...point, id: requestId, ...(trimmed ? { intent: trimmed } : {}) };
+}
+
 const resumeRequestDecoder = {
   decode(input: unknown): Readonly<{ id: string }> | undefined {
     const request = isRecord(input) ? input['request'] : undefined;
@@ -458,12 +474,21 @@ export const { SessionArchive } = craftService(
     const resumeRequest = yield* mutation(
       'resumeRequest',
       {
-        method: (input: Readonly<{ point: ResumePoint; requestId: string }>) =>
-          input,
+        method: (
+          input: Readonly<{
+            point: ResumePoint;
+            requestId: string;
+            intent?: string;
+          }>,
+        ) => input,
         loader: function* ({ params: input }) {
           return yield* CraftHttpClient.post(({ response }) => ({
             url: `${SESSION_ARCHIVE_URL}/sessions/resume-requests`,
-            payload: { ...input.point, id: input.requestId },
+            payload: resumeRequestPayload(
+              input.point,
+              input.requestId,
+              input.intent,
+            ),
             success: response(resumeRequestDecoder),
           }));
         },
@@ -609,9 +634,14 @@ export const { SessionArchive } = craftService(
         prompt: string,
         appUrl: string,
         appTabOpened: boolean,
+        intent?: string,
       ) {
         resumeNotice.dismiss();
-        yield* resumeRequest.mutate({ point, requestId });
+        yield* resumeRequest.mutate({
+          point,
+          requestId,
+          ...(intent === undefined ? {} : { intent }),
+        });
         const sent = !(yield* resumeRequest.hasException());
         if (sent) {
           resumeNotice.show({

@@ -28,7 +28,7 @@ import {
   type NativeElement,
   domView,
 } from './host-nodes';
-import type { RenderContext } from './render-context';
+import { repeatedItemOf, type RenderContext } from './render-context';
 import { renderDeferChildren } from './template-bindings';
 import type { RenderedNode } from './rendered-children';
 import { interactionName, executeDomEventHooks } from './element-attributes';
@@ -213,6 +213,7 @@ export class DeferRenderedNode implements RenderedNode {
               localName,
               this.context.componentName,
             ),
+            repeatedItem: repeatedItemOf(this.context),
           };
           runInCraftContext(this.context.injector, () =>
             executeDomEventHooks(hooks, interaction, () =>

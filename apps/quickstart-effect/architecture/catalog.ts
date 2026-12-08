@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "22fc515c861f4b89",
+  "graphHash": "0605cd4750b5ba05",
   "routes": [],
   "services": [
     "CraftFieldCheckboxControl",

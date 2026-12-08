@@ -25,6 +25,7 @@ import {
   type FieldExceptionBoundaryRegistration,
   type TemplateTraceContext,
   type CraftRenderIdentity,
+  type CraftDomEvent,
   runInCraftContext,
 } from '@craft-ts/core';
 import type { CraftInjector } from '../../host-runtime';
@@ -70,6 +71,8 @@ export interface RenderContext {
   readonly identity: CraftRenderIdentity;
   /** False when the current repeated item is addressed by its position. */
   readonly replayTargetStable?: boolean;
+  /** The nearest `forNode` row, read by DOM event hooks when an event fires. */
+  readonly repeatedItem?: RepeatedItem;
   readonly hydration?: HydrationCursor;
   readonly emitHydrationKeys?: boolean;
   readonly ssr?: CraftSsrCoordinator;
@@ -224,6 +227,7 @@ class RenderContextState implements RenderContext {
   replayTargetStable: boolean | undefined;
   rootScope: string | undefined;
   traceState: TemplateTraceState | undefined;
+  repeatedItem: RepeatedItem | undefined;
 
   constructor(
     environment: RenderEnvironment,
@@ -231,12 +235,14 @@ class RenderContextState implements RenderContext {
     replayTargetStable: boolean | undefined,
     rootScope: string | undefined,
     traceState: TemplateTraceState | undefined,
+    repeatedItem: RepeatedItem | undefined,
   ) {
     this.environment = environment;
     this.identity = identity;
     this.replayTargetStable = replayTargetStable;
     this.rootScope = rootScope;
     this.traceState = traceState;
+    this.repeatedItem = repeatedItem;
   }
 
   get renderer(): Renderer {
@@ -311,6 +317,7 @@ function stateOf(context: RenderContext): RenderContextState {
         context.replayTargetStable,
         context.rootScope,
         context.traceState,
+        context.repeatedItem,
       );
 }
 
@@ -325,6 +332,26 @@ export function rootRenderContext(
 
 export interface TemplateTraceState {
   renderCount: number;
+}
+
+/**
+ * One `forNode` row as its entry keeps it: the key it is tracked by and its
+ * current position, updated when the list moves it.
+ */
+interface RepeatedItem {
+  readonly key: unknown;
+  readonly index: number;
+}
+
+/** The row an interaction happened in, as DOM event hooks receive it. */
+export function repeatedItemOf(
+  context: RenderContext,
+): CraftDomEvent['repeatedItem'] {
+  const item = context.repeatedItem;
+  if (item === undefined) return undefined;
+  return typeof item.key === 'string' || typeof item.key === 'number'
+    ? { track: item.key, index: item.index }
+    : { index: item.index };
 }
 
 /**
@@ -349,6 +376,7 @@ export function childContext(
     source.replayTargetStable,
     source.rootScope,
     source.traceState,
+    source.repeatedItem,
   );
   if (overrides === undefined) return next;
   // The environment is copied the first time an override belongs to it.
@@ -367,6 +395,9 @@ export function childContext(
         break;
       case 'traceState':
         next.traceState = value as TemplateTraceState | undefined;
+        break;
+      case 'repeatedItem':
+        next.repeatedItem = value as RepeatedItem | undefined;
         break;
       default:
         if (environment === undefined) {
@@ -429,6 +460,7 @@ export function childNodeContext(
     source.replayTargetStable,
     clearRootScope ? undefined : source.rootScope,
     source.traceState,
+    source.repeatedItem,
   );
 }
 

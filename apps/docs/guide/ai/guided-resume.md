@@ -15,19 +15,22 @@ dashboard does that without touching a server.
 
 ## What the person does
 
-1. In the debug session dashboard, on an event of the replay: **Reprendre ici**.
-   The replay stays open. The dashboard opens a fresh application tab on the
-   recorded route, marks it with an immutable request id and copies a prompt
-   naming the exact session, event, request and tab—even when a checkpoint or
-   recipe already exists.
+1. In the debug session dashboard, on an event of the replay: **Reprendre ici**
+   (where the replay is), or **Reprendre avant cet événement** on a row of the
+   replay journal. The dialog asks « Que voulez-vous observer ou vérifier ? »;
+   the answer is stored with the request (`intent`). The replay stays open. The
+   dashboard opens a fresh application tab on the recorded route, marks it
+   with an immutable request id and copies a prompt naming the exact session,
+   event, request and tab—even when a checkpoint or recipe already exists.
 2. Paste the prompt into the agent conversation. The agent reads the recording
-   and asks what you want to observe there. Answer in that conversation for
+   and your intention, and asks only what remains unclear. Answer in that conversation for
    now; the dedicated app tab has a read-only **Messages de l’agent** panel for
    progress, instructions, blockers and completion, so you can follow the run
    without switching back. The AI also shows an « À vous » banner when it needs
    the person, with the field highlighted.
 3. The **Reprise** tab of the dashboard shows progress, saved recipes and
-   their latest runs. A recipe’s detail page also lists the recorded sessions
+   their latest runs. A recipe’s detail page shows its steps in plain French
+   and lists the recorded sessions
    started from that recipe; those sessions carry an **Issue d’une recette**
    tag in the sessions list.
 
@@ -47,7 +50,9 @@ providers: [
     ? [
         ...provideCraftDevTools(),
         ...provideCraftGuidedResume({ logServerUrl: 'http://127.0.0.1:4319' }),
-        ...provideCraftGuidedResumeChat({ logServerUrl: 'http://127.0.0.1:4319' }),
+        ...provideCraftGuidedResumeChat({
+          logServerUrl: 'http://127.0.0.1:4319',
+        }),
       ]
     : []),
 ];
@@ -64,9 +69,10 @@ the prompt `reprise-guidee` of the logs MCP says the same:
 
 1. run `resume.doctor({ requestId })` to select the marked app tab, then read
    `resume.request({ requestId })` and the point without acting in the app;
-2. **ask the person what they want to observe** in the active agent
-   conversation, proposing what must be exact and whether the server can be
-   written; use only questions the conversation has not already answered;
+2. **start from what the person wants to observe**: `request.intent` when the
+   dialog was filled, otherwise ask in the active agent conversation, proposing
+   what must be exact and whether the server can be written; use only
+   questions the conversation has not already answered;
 3. restore a valid point, or execute its recipe, before starting a guided
    resume;
 4. check the data the goal depends on, then use Craft state/methods first,
@@ -85,20 +91,117 @@ the prompt `reprise-guidee` of the logs MCP says the same:
 | `session.story`, `session.target`, `session.prerequisites`, `session.recordedCall` | log-mcp  | inspect the exact request's history, state, identity, entities, probes and calls                                                                                       |
 | `resume.doctor`                                                                    | registry | check the log server and bridge, and select the app tab marked with this request id                                                                                    |
 | `app.launch`, `app.diff`                                                           | registry | reload the tab on the recorded state; compare it with the point                                                                                                        |
+| `app.state`                                                                        | registry | read live values and replayable method addresses as the recipe runner sees them, filtered by address; works without `registry.list`                                    |
 | `app.replay`                                                                       | registry | invoke a recorded gesture with arguments adapted to live data                                                                                                          |
-| `app.handoff`                                                                      | registry | « À vous » banner, highlighted field, wait for a condition on the live state                                                                                           |
+| `app.handoff`                                                                      | registry | « À vous » banner, highlighted field, wait for a route, page text or live state condition                                                                              |
 | `app.writes`                                                                       | registry | writes made since the resume started, allowed or held                                                                                                                  |
 | `checkpoint.save`, `list`, `restore`, `validate`, `cleanup`                        | registry | freeze, find, reopen, check and clean up a resume point                                                                                                                |
-| `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step                                                                                      |
+| `recipe.save`, `recipe.run`, `recipe.repair`                                       | registry | save a deterministic path, execute it in the tab, or repair it from a failed step (answers validation, step count and the next call)                                   |
 | `recipe.network`                                                                   | registry | activate a recipe's functional or mocked HTTP mode after restoring its linked checkpoint                                                                               |
 | `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                             | logs     | list and read recipes stored with the session archive, or export an exploratory Playwright scaffold                                                                    |
+| `session.execute`                                                                  | log-mcp  | run one read-only script in an isolated sandbox to filter, count or join the recording; only its return value reaches the AI                                           |
+| `recipe.compose`                                                                   | log-mcp  | write a recipe as code with a typed builder and the `session.*` reads, then save the resulting plain recipe                                                            |
+
+`session.story` names each interaction after what it acted on:
+`Page:button:add-product[croissant]:click`, the subject coming from the row
+the recorder captured (`payload.target`: `track`, `index`, accessible `name`,
+never a field value, nothing for a sensitive field), else the ids the click's
+first invocation received, else the route parameters it opened. The raw name
+stays in `detail.interaction`, and `detail.act` passes as is to `recipe.act`
+or a `page` action: a click `{ id, match? }` (`match.track` when the recorder
+knew the row), a typed value `{ id, fill }` (never a masked one) or a key
+`{ id, press }`; other events (focus, hover) have none. `detail.row`
+(`{ track, index }`) tells where the row sat in its list; that index is not the
+instance index `match.index` means. An invocation with `detail.nested` was caused by
+another one and must not be replayed alone.
+
+## Code mode
+
+Reading a long recording through `session.story`, `session.recordedCall` and
+friends passes every result through the AI's context, and a recipe of dozens of
+steps is a large JSON document to write by hand. Two tools of the logs server
+let the AI send a short script instead (the technique known as _code mode_).
+The script runs in a QuickJS (WebAssembly) interpreter created for that call:
+no network, file system, process or environment, a time limit, a memory limit,
+capped output, and only the functions listed in the tool description.
+
+`session.execute` is read-only. It reads, filters and combines `session.*`,
+`recipes.*` and the app scenario catalog (`scenarios.search` / `scenarios.get`,
+fetched from `<app origin>/__craft/scenarios`, loopback origins only); the AI
+receives what the script returns. `structuredClone` is available:
+
+```js
+async () => {
+  const [{ steps }, calls] = await Promise.all([
+    session.story({ limit: 1000 }),
+    session.events({ kind: 'http' }),
+  ]);
+  return {
+    gestures: steps.filter((step) => step.kind === 'interaction').length,
+    serverCalls: calls.length,
+  };
+};
+```
+
+`recipe.compose` builds a recipe with a `recipe` builder instead of JSON. The
+script runs once, when the recipe is written. What the log server stores is the
+resulting plain list of typed steps, validated as for `recipe.save`: it stays
+`draft` until a fresh-tab run verifies it, and `recipe.run`, `recipe.repair`
+and the checkpoint link work unchanged.
+
+```js
+async () => {
+  const { steps } = await session.story();
+  const signIn = (r) =>
+    r.goto('/connexion').handoff('Connectez-vous', {
+      until: {
+        address: 'service:session / state:currentSession',
+        path: 'token',
+        unmasked: true,
+      },
+    });
+  recipe.use(signIn);
+  for (const step of steps.filter((step) => step.kind === 'interaction'))
+    recipe.act({ id: step.detail.id });
+  recipe
+    .expect('essential', { route: '/admin' })
+    .handoff('Observez le résultat')
+    .checkpoint();
+};
+```
+
+The builder refuses a `create` that has no `cleanup` (pass `{ cleanup: null }`
+when nothing outlives the run), and secrets never enter a script: raw events
+have authorization, cookie and credential-like fields masked, and credentials
+still go through a `handoff`. Pass `dryRun` to read the steps without saving.
+
+Two helpers cover the usual simulated recipe:
+
+- `recipe.fromInvocations(steps, /^service:cart \//, { only?, nested? })` adds
+  one `invoke` per recorded invocation whose address matches. It skips
+  invocations with masked arguments (with a console warning) and nested ones,
+  caused by another invocation, whose replay would happen twice.
+- `recipe.mockAll(calls, { success, catalogVersion?, scenarios?, exceptions?, defaults? })`
+  mocks each call (operation ids or `call` story steps) with its success (a
+  `{ scenarioId }` of the catalog, a full reference or `{ response }`), the
+  other catalog scenarios listed in `scenarios` (case id = scenario id), an
+  `offline` failure and the given exceptions; the default case is the success
+  unless `defaults` names another. The tab resolves a `business-error`
+  scenario into its tagged Craft exception (payload = the catalog `failure`
+  without its `tag`, as the server sends it) and a `transport-failure` into a
+  failure, so a refusal comes from the catalog instead of a hand-written payload.
+
+`recipe.compose` checks every scenario reference of the mocked profile against
+the catalog: a dry run lists stale or unknown ones in `issues`, a save refuses
+them, and an unreachable catalog only adds a warning.
 
 ## Safety
 
 - **Secrets stay with the person.** `page` never shows the value of a password,
   one-time code or payment field (`type="password"`, `autocomplete`, or
   `data-craft-sensitive`) and refuses to fill it. Recorded tokens are masked
-  (`[REDACTED]` in state, `craft-ref:…` in calls), so a recorded session
+  (`[REDACTED]` in state, `craft-ref:…` in calls; readable catalog ids such
+  as `pause-pastry` stay plain), so a recorded session
   never opens as such: the AI hands the sign-in back and waits for the
   condition `session.prerequisites` gives (`signedInWhen`, a real token).
 - **Write barrier.** Once launched, the tab holds writes (`fetch` or
@@ -154,10 +257,23 @@ value itself.
 
 A recipe binds its session and event to an objective interview and a sequence
 of typed steps. The tab runner supports `handoff`, `create`, `ensure`, `goto`,
-`invoke`, `act`, `expect` and `checkpoint`. Conditions are read from Craft
-state or the current route; methods and server function calls are awaited, and
-condition checks have a per-step time limit. `act` uses named page controls;
-passwords, OTPs and similarly marked controls still require a human hand-off.
+`invoke`, `act`, `expect` and `checkpoint`. A condition (also a hand-off
+`until`) is `{ route }`, `{ text }` (a regular expression on the visible page
+text, agent panels excluded) or
+`{ address, path?, equals | notEquals | exists | matches | unmasked }` on Craft
+state (`matches` tests an object or a list on its JSON); methods and server
+function calls are awaited, and condition checks have a per-step time limit.
+`ensure` gives the page a moment to render before it applies its remedy. A query or mutation that ended in a Craft
+exception is captured as `{ $craftException: '<Tag>', scope?, identifier?,
+payload }` (never written back on restore), so
+`{ address: 'route:paiement / query:placeOrderProcess', path: 'payload.message',
+matches: 'Stock insuffisant' }` or `path: '$craftException', equals:
+'StoreError'` asserts a refusal. `act` uses named page controls; passwords,
+OTPs and similarly marked controls still require a human hand-off. A read-only
+objective (`mayWrite: false`) allows `act`, `invoke` and remedies only while
+the mocked network is active at that step; `create` always needs `mayWrite`.
+During an observation hand-off (no `until`) the agent panel folds and is
+restored afterwards.
 
 An `expect` is `essential` or `accessory`. The runner applies its declared
 remedy when one exists, records accessory deviations, and stops on an
@@ -168,7 +284,8 @@ records the producing recipe id. If that point later fails its probes, the app
 starts its linked recipe. `resume.request` includes the latest failed recipe
 run so the AI can repair it from the failing step. The Playwright export is a
 reviewable scaffold: human hand-offs and Craft-specific operations are marked
-as TODOs for a test-specific implementation.
+as TODOs for a test-specific implementation; `{ text }` and `{ route }`
+expectations become Playwright assertions.
 
 For a repeatable resume, the recipe is the script and the checkpoint is only
 the temporary fast path. A typical flow opens `/connexion`, waits at a
@@ -193,10 +310,13 @@ To make a result observable in a later dashboard run, add a `handoff` without
 fait ».
 Saving returns a server-owned `draft` or `validation-failed` status with any
 static issues. It cannot mark a recipe verified. Use the dashboard action to
-open a fresh application tab for prevalidation. The recipe becomes `verified`
-only after every essential expectation passes, its unconditioned observation
-handoff is reached, and `app.writes` is empty when `objective.mayWrite` is
-`false`. The dashboard shows the latest status and failed step/error; repair
+open a fresh application tab for prevalidation (`freshTab` is true only for a
+tab the dashboard launched). Every run activates the write journal before its
+first step; its `writes-checked` event carries the write count and
+`journalActive`. The recipe becomes `verified` only after every essential
+expectation passes, its unconditioned observation handoff is reached, and,
+when `objective.mayWrite` is `false`, the journal was active and recorded no
+write (older runs without `journalActive` no longer verify). The dashboard shows the latest status and failed step/error; repair
 the recipe from that step without weakening essential expectations.
 For a behavioral test, add `network: { mode: "mocked", mocks: [...] }` with
 one entry per server-function id or Craft HTTP endpoint and its named cases.
@@ -234,9 +354,26 @@ at the first recipe step.
         "call": "ecommerce.cart.addLine",
         "defaultCaseId": "added",
         "cases": [
-          { "id": "added", "kind": "success", "response": "{\"id\":\"cart-1\"}" },
-          { "id": "store-error", "kind": "exception", "tag": "StoreError", "payload": { "code": "STORE_ERROR", "status": 400, "message": "Cart is full" } },
-          { "id": "offline", "kind": "failure", "message": "Simulated offline transport" }
+          {
+            "id": "added",
+            "kind": "success",
+            "response": "{\"id\":\"cart-1\"}"
+          },
+          {
+            "id": "store-error",
+            "kind": "exception",
+            "tag": "StoreError",
+            "payload": {
+              "code": "STORE_ERROR",
+              "status": 400,
+              "message": "Cart is full"
+            }
+          },
+          {
+            "id": "offline",
+            "kind": "failure",
+            "message": "Simulated offline transport"
+          }
         ]
       }
     ]

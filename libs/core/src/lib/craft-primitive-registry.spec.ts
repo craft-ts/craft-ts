@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { craftUse } from './craft-use';
 import {
   CraftPrimitiveRegistry,
+  ɵisCraftExceptionMarker,
   ɵregisterCraftPrimitive,
 } from './craft-primitive-registry';
+import { craftException } from './craft-exception';
 import { craftService, ɵcreateHostTaggedInjector } from './craft-service';
 import { craftSignal } from './host/craft-signal';
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { state } from './state';
+import { query } from './query';
 import { craftMethod } from './craft-method';
 
 const { Counter } = craftService(
@@ -125,6 +128,151 @@ describe('craft primitive registry', () => {
     expect(currentError).toEqual({ message: 'recorded' });
   });
 
+  describe('Craft exceptions', () => {
+    const stockException = () =>
+      craftException(
+        { _tag: 'StoreError', scope: 'loader' },
+        { message: 'Stock insuffisant', cause: new Error('stock') },
+      );
+
+    const registerProcess = (
+      options: Partial<Parameters<typeof ɵregisterCraftPrimitive>[0]>,
+    ) => {
+      const writes: unknown[] = [];
+      injector.run(() =>
+        ɵregisterCraftPrimitive({
+          kind: 'query',
+          name: 'placeOrderProcess',
+          read: () => undefined,
+          write: (next) => writes.push(next),
+          injector,
+          ...options,
+        }),
+      );
+      const entry = registry
+        .list()
+        .find((candidate) => candidate.name === 'placeOrderProcess')!;
+      return { entry, writes };
+    };
+
+    it('captures an exception exposed by the primitive as a JSON-safe marker', () => {
+      const { entry } = registerProcess({ exception: () => stockException() });
+
+      const snapshot = registry.capture();
+
+      expect(snapshot[entry.address]).toEqual({
+        $craftException: 'StoreError',
+        scope: 'loader',
+        payload: {
+          message: 'Stock insuffisant',
+          cause: { name: 'Error', message: 'stock' },
+        },
+      });
+      expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot);
+      expect(ɵisCraftExceptionMarker(snapshot[entry.address])).toBe(true);
+    });
+
+    it('captures an exception thrown or returned by read()', () => {
+      const thrown = registerProcess({
+        read: () => {
+          throw stockException();
+        },
+      }).entry;
+      const returned = injector.run(() => {
+        ɵregisterCraftPrimitive({
+          kind: 'mutation',
+          name: 'pay',
+          read: () => stockException(),
+          write: () => undefined,
+          injector,
+        });
+        return registry.list().find((candidate) => candidate.name === 'pay')!;
+      });
+
+      const snapshot = registry.capture();
+
+      expect(snapshot[thrown.address]).toMatchObject({
+        $craftException: 'StoreError',
+        payload: { message: 'Stock insuffisant' },
+      });
+      expect(snapshot[returned.address]).toMatchObject({
+        $craftException: 'StoreError',
+      });
+    });
+
+    it('captures an invalid Date in an exception payload as "Invalid Date" and keeps the other primitives', () => {
+      injector.run(() => craftUse(Counter()));
+      const { entry } = registerProcess({
+        exception: () =>
+          craftException(
+            { _tag: 'StoreError' },
+            { message: 'Créneau inconnu', at: new Date(Number.NaN) },
+          ),
+      });
+
+      const snapshot = registry.capture();
+
+      expect(snapshot[entry.address]).toMatchObject({
+        payload: { message: 'Créneau inconnu', at: 'Invalid Date' },
+      });
+      const count = registry
+        .list()
+        .find((candidate) => candidate.name === 'count')!;
+      expect(snapshot[count.address]).toBe(0);
+    });
+
+    it('still skips a primitive whose read() throws a technical error', () => {
+      const { entry } = registerProcess({
+        read: () => {
+          throw new Error('suspended');
+        },
+      });
+
+      expect(entry.address in registry.capture()).toBe(false);
+    });
+
+    it('captures the exception a real query loader ended in', async () => {
+      const { Checkout } = craftService(
+        { name: 'Checkout', providedIn: 'function' },
+        function* () {
+          yield* query('placeOrderProcess', {
+            params: () => 'order',
+            loader: async () =>
+              craftException(
+                { _tag: 'StoreError' },
+                { message: 'Stock insuffisant' },
+              ),
+          });
+        },
+      );
+      injector.run(() => craftUse(Checkout()));
+      for (let index = 0; index < 5; index++) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      const entry = registry
+        .list()
+        .find((candidate) => candidate.name === 'placeOrderProcess')!;
+
+      expect(registry.capture()[entry.address]).toMatchObject({
+        $craftException: 'StoreError',
+        payload: { message: 'Stock insuffisant' },
+      });
+    });
+
+    it('never writes a captured exception marker back into a primitive', () => {
+      const { entry, writes } = registerProcess({
+        exception: () => stockException(),
+      });
+      const snapshot = registry.capture();
+
+      registry.restore(snapshot);
+      registry.prime(snapshot);
+      entry.write(snapshot[entry.address]);
+
+      expect(writes).toEqual([]);
+    });
+  });
+
   it('captures and restores a snapshot', () => {
     const store = injector.run(() => craftUse(Counter()));
 
@@ -151,18 +299,15 @@ describe('craft primitive registry', () => {
 
   it('does not carry a replay snapshot into a newly created primitive after release', () => {
     let current = ['Ada Lovelace', 'Grace Hopper'];
-    const first = registry.register(
-      'component:componentDemo#1 / state:users',
-      {
-        kind: 'state',
-        name: 'users',
-        hostTags: ['component:componentDemo#1'],
-        read: () => current,
-        write: (next) => {
-          current = next as string[];
-        },
+    const first = registry.register('component:componentDemo#1 / state:users', {
+      kind: 'state',
+      name: 'users',
+      hostTags: ['component:componentDemo#1'],
+      read: () => current,
+      write: (next) => {
+        current = next as string[];
       },
-    );
+    });
     const recordedAddress = first.address
       .replace('componentDemo#1', 'componentDemo#99')
       .replace(/#\d+$/, '#99');
@@ -187,18 +332,15 @@ describe('craft primitive registry', () => {
 
   it('does not restore an old instance snapshot while its primitive is still registered', () => {
     let previous = ['Ada Lovelace', 'Grace Hopper'];
-    const first = registry.register(
-      'component:componentDemo#1 / state:users',
-      {
-        kind: 'state',
-        name: 'users',
-        hostTags: ['component:componentDemo#1'],
-        read: () => previous,
-        write: (next) => {
-          previous = next as string[];
-        },
+    const first = registry.register('component:componentDemo#1 / state:users', {
+      kind: 'state',
+      name: 'users',
+      hostTags: ['component:componentDemo#1'],
+      read: () => previous,
+      write: (next) => {
+        previous = next as string[];
       },
-    );
+    });
     const recordedAddress = first.address
       .replace('componentDemo#1', 'componentDemo#99')
       .replace(/#\d+$/, '#99');
@@ -310,7 +452,9 @@ describe('craft primitive registry', () => {
     const entry = registry
       .list()
       .find((candidate) => candidate.name === 'draft');
-    expect(entry?.address).toBe('service:LateDesk / state:draft / state:draft#1');
+    expect(entry?.address).toBe(
+      'service:LateDesk / state:draft / state:draft#1',
+    );
     expect(entry?.read()).toBe('espresso');
   });
 });

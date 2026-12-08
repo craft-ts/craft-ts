@@ -35,7 +35,7 @@ export const ResumeDialog = craftComponent('ResumeDialog', function* () {
     body: content(() => [
       div({ class: ui.importFields }, [
         p({ class: ui.lede, 'data-lab': 'resume-moment' }, function* () {
-          return yield* (yield* ResumeRequest()).momentText();
+          return yield* (yield* ResumeRequest()).pinnedPoint.momentText();
         }),
         ol({ class: ui.howToSteps }, [
           li('Un onglet de l’application s’ouvre, réservé à l’agent.'),
@@ -51,11 +51,14 @@ export const ResumeDialog = craftComponent('ResumeDialog', function* () {
             class: ui.dialogNote,
             'data-lab': 'resume-existing',
             hidden: function* () {
-              return (yield* (yield* ResumeRequest()).existingText()) === '';
+              return (
+                (yield* (yield* ResumeRequest()).pinnedPoint.existingText()) ===
+                ''
+              );
             },
           },
           function* () {
-            return yield* (yield* ResumeRequest()).existingText();
+            return yield* (yield* ResumeRequest()).pinnedPoint.existingText();
           },
         ),
         label(

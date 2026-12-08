@@ -186,9 +186,7 @@ describe('RegistryBridgeBroker', () => {
       ]),
     );
 
-    await expect(
-      broker.request('page', { timeoutMs: 80 }),
-    ).rejects.toThrow(
+    await expect(broker.request('page', { timeoutMs: 80 })).rejects.toThrow(
       /page reloading since .+s, last url \/login-form, generation 1 → still 1/,
     );
   });
@@ -276,9 +274,7 @@ describe('RegistryBridgeBroker', () => {
     });
 
     app.close();
-    await expect(
-      broker.request('page', { timeoutMs: 80 }),
-    ).rejects.toThrow(
+    await expect(broker.request('page', { timeoutMs: 80 })).rejects.toThrow(
       /page reloading since .+s, last url \/login-form, generation 1 → still 1/,
     );
   });
@@ -389,7 +385,9 @@ describe('RegistryBridgeBroker', () => {
   it('relays app methods to the ready tab with their own timeout', async () => {
     publishSurface(app, { clientId: 'app-a', url: '/admin', controls: [] });
     await vi.waitFor(async () => {
-      await expect(broker.request('page')).resolves.toMatchObject({ status: 'ready' });
+      await expect(broker.request('page')).resolves.toMatchObject({
+        status: 'ready',
+      });
     });
     app.on('message', (rawData) => {
       const request = JSON.parse(rawData.toString()) as {
@@ -412,7 +410,11 @@ describe('RegistryBridgeBroker', () => {
 
     await expect(
       broker.request('app/diff', { sessionId: 's', timeoutMs: 2_000 }),
-    ).resolves.toEqual({ differences: [], params: { sessionId: 's' } });
+      // The tab gets the timeout too: a hand-off or a page settle is bounded by it.
+    ).resolves.toEqual({
+      differences: [],
+      params: { sessionId: 's', timeoutMs: 2_000 },
+    });
   });
 
   it('uses the ready tab when another card is still reloading', async () => {

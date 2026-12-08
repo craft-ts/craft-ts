@@ -277,6 +277,17 @@ export class ForRenderedNode implements RenderedNode {
         const traceState = { renderCount: 0 };
         const indexSignal = ɵcraftPrivateCell(index);
         const indexReader = createForIndexReader(indexSignal);
+        const created: ForRenderedEntry = {
+          key,
+          item,
+          index,
+          indexSignal,
+          indexReader,
+          traceState,
+          rendered: false,
+          pendingContext: undefined,
+          view: undefined as unknown as FragmentRenderedNode,
+        };
         const entryContext = childContext(this.context, {
           identity: ɵchildCraftRenderIdentity(
             this.context.identity,
@@ -285,26 +296,21 @@ export class ForRenderedNode implements RenderedNode {
           replayTargetStable:
             this.context.replayTargetStable !== false &&
             String(key) !== String(index),
+          // The entry itself: an event reads its position when it fires.
+          repeatedItem: created,
         });
-        entry = {
-          key,
-          item,
-          index,
-          indexSignal,
-          indexReader,
-          traceState,
-          rendered: false,
-          pendingContext: createInPlace ? entryContext : undefined,
-          view: createInPlace
-            ? (undefined as unknown as FragmentRenderedNode)
-            : createFragment(
-                this.parent,
-                this.end,
-                entryContext,
-                [],
-                `craft-for:${String(key)}`,
-              ),
-        };
+        if (createInPlace) {
+          created.pendingContext = entryContext;
+        } else {
+          created.view = createFragment(
+            this.parent,
+            this.end,
+            entryContext,
+            [],
+            `craft-for:${String(key)}`,
+          );
+        }
+        entry = created;
         entriesToRender.push(entry);
       }
 

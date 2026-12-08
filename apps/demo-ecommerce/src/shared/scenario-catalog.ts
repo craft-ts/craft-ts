@@ -20,9 +20,15 @@ export type JsonTextCodec<Value> = Readonly<{
   decode(transport: string): Value;
 }>;
 
-function jsonTextCodec<Value>(schema: Schema.Schema<Value>): JsonTextCodec<Value> {
-  const encode = Schema.encodeSync(schema as never) as unknown as (value: Value) => unknown;
-  const decode = Schema.decodeUnknownSync(schema as never) as unknown as (value: unknown) => Value;
+function jsonTextCodec<Value>(
+  schema: Schema.Schema<Value>,
+): JsonTextCodec<Value> {
+  const encode = Schema.encodeSync(schema as never) as unknown as (
+    value: Value,
+  ) => unknown;
+  const decode = Schema.decodeUnknownSync(schema as never) as unknown as (
+    value: unknown,
+  ) => Value;
   return {
     encode: (value) => JSON.stringify(encode(value)),
     decode: (value) => decode(JSON.parse(value) as unknown),
@@ -111,7 +117,9 @@ const okResult = Schema.Struct({ ok: Schema.Boolean });
 
 export const ecommerceCodecs = {
   catalog: jsonTextCodec(catalog),
-  products: jsonTextCodec<Product[]>(Schema.Array(product) as unknown as Schema.Schema<Product[]>),
+  products: jsonTextCodec<Product[]>(
+    Schema.Array(product) as unknown as Schema.Schema<Product[]>,
+  ),
   cart: jsonTextCodec(serverCart),
   accountSession: jsonTextCodec(accountSession),
   okResult: jsonTextCodec(okResult),
@@ -119,25 +127,178 @@ export const ecommerceCodecs = {
   store: jsonTextCodec(storeData),
 } as const;
 
-/** Complete boundary inventory for the e-commerce pilot. These ids are the
- * same ids used by serverFunction declarations and recipe network matching. */
-export const ecommerceOperations = [
-  { operationId: 'ecommerce.catalog', title: 'Lire le catalogue public', route: '/', codec: 'catalog', mutates: false, exposedErrors: ['StoreError'] },
-  { operationId: 'ecommerce.catalog.search', title: 'Rechercher des produits', route: '/', codec: 'products', mutates: false, exposedErrors: ['StoreError'] },
-  { operationId: 'ecommerce.cart.create', title: 'Créer un panier serveur', route: '/cart', codec: 'cart', mutates: true, exposedErrors: [] },
-  { operationId: 'ecommerce.cart.addLine', title: 'Modifier une ligne du panier', route: '/cart', codec: 'cart', mutates: true, exposedErrors: ['StoreError'] },
-  { operationId: 'ecommerce.cart.get', title: 'Lire un panier serveur', route: '/cart', codec: 'cart', mutates: false, exposedErrors: ['StoreError'] },
-  { operationId: 'ecommerce.auth.login', title: 'Ouvrir une session', route: '/login', codec: 'accountSession', mutates: true, exposedErrors: ['AuthError'] },
-  { operationId: 'ecommerce.auth.me', title: 'Lire la session courante', route: '/account', codec: 'accountSession', mutates: false, exposedErrors: ['AuthError'] },
-  { operationId: 'ecommerce.auth.logout', title: 'Fermer une session', route: '/account', codec: 'okResult', mutates: true, exposedErrors: [] },
-  { operationId: 'ecommerce.admin.overview', title: 'Lire l’administration', route: '/admin', codec: 'store', mutates: false, exposedErrors: ['AuthError', 'StoreError'] },
-  { operationId: 'ecommerce.product.save', title: 'Enregistrer un produit', route: '/admin', codec: 'store', mutates: true, exposedErrors: ['AuthError', 'StoreError'] },
-  { operationId: 'ecommerce.product.delete', title: 'Supprimer un produit', route: '/admin', codec: 'store', mutates: true, exposedErrors: ['AuthError', 'StoreError'] },
-  { operationId: 'ecommerce.category.save', title: 'Enregistrer une catégorie', route: '/admin', codec: 'store', mutates: true, exposedErrors: ['AuthError', 'StoreError'] },
-  { operationId: 'ecommerce.category.delete', title: 'Supprimer une catégorie', route: '/admin', codec: 'store', mutates: true, exposedErrors: ['AuthError', 'StoreError'] },
-  { operationId: 'ecommerce.checkout', title: 'Valider une commande fictive', route: '/checkout', codec: 'order', mutates: true, exposedErrors: ['StoreError'] },
-  { operationId: 'ecommerce.reset', title: 'Réinitialiser le magasin de démo', route: '/admin', codec: 'store', mutates: true, exposedErrors: ['AuthError', 'StoreError'] },
+/** Routes of `client/app.routes.ts`, as the browser shows them. A route with a
+ * parameter keeps its pattern (`/produit/:productId`); the search matches any
+ * concrete path such as `/produit/croissant`. */
+const shopRoutes = [
+  '/',
+  '/catalogue',
+  '/produit/:productId',
+  '/formule/:productId',
+  '/panier',
+  '/paiement',
 ] as const;
+const allRoutes = [
+  ...shopRoutes,
+  '/panier-logs',
+  '/connexion',
+  '/admin',
+] as const;
+const accountRoutes = ['/connexion', '/admin'] as const;
+
+type EcommerceOperation = Readonly<{
+  operationId: string;
+  title: string;
+  route: string;
+  routes: readonly string[];
+  codec: keyof typeof ecommerceCodecs;
+  mutates: boolean;
+  exposedErrors: readonly string[];
+}>;
+
+/** Complete boundary inventory for the e-commerce pilot. These ids are the
+ * same ids used by serverFunction declarations and recipe network matching.
+ * `route` is the page that owns the operation; `routes` lists every page that
+ * may call it (the primary route included), so a page-scoped mock profile
+ * knows every call it must answer. */
+export const ecommerceOperations = [
+  {
+    operationId: 'ecommerce.catalog',
+    title: 'Lire le catalogue public',
+    route: '/',
+    routes: shopRoutes,
+    codec: 'catalog',
+    mutates: false,
+    exposedErrors: ['StoreError'],
+  },
+  {
+    operationId: 'ecommerce.catalog.search',
+    title: 'Rechercher des produits',
+    route: '/catalogue',
+    routes: ['/catalogue'],
+    codec: 'products',
+    mutates: false,
+    exposedErrors: ['StoreError'],
+  },
+  {
+    operationId: 'ecommerce.cart.create',
+    title: 'Créer un panier serveur',
+    route: '/panier',
+    routes: shopRoutes,
+    codec: 'cart',
+    mutates: true,
+    exposedErrors: [],
+  },
+  {
+    operationId: 'ecommerce.cart.addLine',
+    title: 'Modifier une ligne du panier',
+    route: '/panier',
+    routes: shopRoutes,
+    codec: 'cart',
+    mutates: true,
+    exposedErrors: ['StoreError'],
+  },
+  {
+    operationId: 'ecommerce.cart.get',
+    title: 'Lire un panier serveur',
+    route: '/panier',
+    routes: shopRoutes,
+    codec: 'cart',
+    mutates: false,
+    exposedErrors: ['StoreError'],
+  },
+  {
+    operationId: 'ecommerce.auth.login',
+    title: 'Ouvrir une session',
+    route: '/connexion',
+    routes: accountRoutes,
+    codec: 'accountSession',
+    mutates: true,
+    exposedErrors: ['AuthError'],
+  },
+  // The app shell reads the current session on every page.
+  {
+    operationId: 'ecommerce.auth.me',
+    title: 'Lire la session courante',
+    route: '/connexion',
+    routes: allRoutes,
+    codec: 'accountSession',
+    mutates: false,
+    exposedErrors: ['AuthError'],
+  },
+  {
+    operationId: 'ecommerce.auth.logout',
+    title: 'Fermer une session',
+    route: '/connexion',
+    routes: accountRoutes,
+    codec: 'okResult',
+    mutates: true,
+    exposedErrors: [],
+  },
+  {
+    operationId: 'ecommerce.admin.overview',
+    title: 'Lire l’administration',
+    route: '/admin',
+    routes: ['/admin'],
+    codec: 'store',
+    mutates: false,
+    exposedErrors: ['AuthError', 'StoreError'],
+  },
+  {
+    operationId: 'ecommerce.product.save',
+    title: 'Enregistrer un produit',
+    route: '/admin',
+    routes: ['/admin'],
+    codec: 'store',
+    mutates: true,
+    exposedErrors: ['AuthError', 'StoreError'],
+  },
+  {
+    operationId: 'ecommerce.product.delete',
+    title: 'Supprimer un produit',
+    route: '/admin',
+    routes: ['/admin'],
+    codec: 'store',
+    mutates: true,
+    exposedErrors: ['AuthError', 'StoreError'],
+  },
+  {
+    operationId: 'ecommerce.category.save',
+    title: 'Enregistrer une catégorie',
+    route: '/admin',
+    routes: ['/admin'],
+    codec: 'store',
+    mutates: true,
+    exposedErrors: ['AuthError', 'StoreError'],
+  },
+  {
+    operationId: 'ecommerce.category.delete',
+    title: 'Supprimer une catégorie',
+    route: '/admin',
+    routes: ['/admin'],
+    codec: 'store',
+    mutates: true,
+    exposedErrors: ['AuthError', 'StoreError'],
+  },
+  {
+    operationId: 'ecommerce.checkout',
+    title: 'Valider une commande fictive',
+    route: '/paiement',
+    routes: ['/paiement'],
+    codec: 'order',
+    mutates: true,
+    exposedErrors: ['StoreError'],
+  },
+  {
+    operationId: 'ecommerce.reset',
+    title: 'Réinitialiser le magasin de démo',
+    route: '/admin',
+    routes: ['/admin'],
+    codec: 'store',
+    mutates: true,
+    exposedErrors: ['AuthError', 'StoreError'],
+  },
+] as const satisfies readonly EcommerceOperation[];
 
 export type ScenarioCategory =
   | 'success'
@@ -165,6 +326,50 @@ const cart: ServerCart = {
   id: 'recipe-cart-atelier',
   lines: [{ productId: 'croissant', quantity: 2 }],
 };
+/** The checkout story: two croissants and a coffee break composed of a cookie,
+ * a chocolatine and an iced tea, as a customer builds it in the live app. */
+const coffeeBreakCart: ServerCart = {
+  id: 'recipe-cart-pause-cafe',
+  lines: [
+    { productId: 'croissant', quantity: 2 },
+    {
+      productId: 'pause-cafe',
+      quantity: 1,
+      selections: [
+        { groupId: 'pause-pastry', productIds: ['cookie', 'chocolatine'] },
+        { groupId: 'pause-drink', productIds: ['iced-tea'] },
+      ],
+    },
+  ],
+};
+/** The live catalogue during the pastries week: the demo products plus the
+ * chocolatine of the live store, and a promotion that stays active until
+ * 2099. A fixed end keeps every build identical, hence a stable
+ * `catalogVersion`; the client still applies the discount through its own
+ * clock (`promoNow`), so the price is 2,40 € for any date before that end. */
+const pastriesWeekCatalog: Catalog = {
+  categories: initialStore.categories,
+  products: [
+    ...initialStore.products,
+    {
+      kind: 'simple',
+      id: 'chocolatine',
+      name: 'Chocolatine',
+      description: 'Feuilletage pur beurre, deux barres de chocolat.',
+      categoryId: 'pastries',
+      price: 2,
+      stock: 11,
+      emoji: '🍫',
+    },
+  ],
+  promotion: {
+    id: 'semaine-patisseries-recette',
+    title: 'La semaine des pâtisseries',
+    categoryId: 'pastries',
+    percentOff: 20,
+    endsAt: '2099-12-31T22:59:59.000Z',
+  },
+};
 const staffSession: AccountSession = {
   token: 'synthetic-recipe-token-staff',
   user: {
@@ -188,13 +393,24 @@ export const ecommerceScenarios = [
     build: () => structuredClone(catalogData),
   },
   {
+    operationId: 'ecommerce.catalog',
+    scenarioId: 'catalog-with-pastries-promotion',
+    title: 'Vitrine pendant la semaine des pâtisseries',
+    intent:
+      'La remise de 20 % sur les pâtisseries est active : le croissant coûte 2,40 € au lieu de 3,00 €, comme dans l’application réelle.',
+    category: 'success',
+    codec: 'catalog',
+    build: () => structuredClone(pastriesWeekCatalog),
+  },
+  {
     operationId: 'ecommerce.catalog.search',
     scenarioId: 'search-espresso',
     title: 'Recherche espresso',
     intent: 'La recherche « espresso » retourne le double espresso du jour.',
     category: 'success',
     codec: 'products',
-    build: () => catalogData.products.filter((product) => product.id === 'espresso'),
+    build: () =>
+      catalogData.products.filter((product) => product.id === 'espresso'),
   },
   {
     operationId: 'ecommerce.catalog.search',
@@ -209,10 +425,21 @@ export const ecommerceScenarios = [
     operationId: 'ecommerce.cart.get',
     scenarioId: 'cart-with-croissants',
     title: 'Panier avec deux croissants',
-    intent: 'Le panier serveur contient deux croissants liés au même identifiant.',
+    intent:
+      'Le panier serveur contient deux croissants liés au même identifiant.',
     category: 'success',
     codec: 'cart',
     build: () => structuredClone(cart),
+  },
+  {
+    operationId: 'ecommerce.cart.get',
+    scenarioId: 'cart-with-croissants-and-coffee-break',
+    title: 'Panier avec deux croissants et une pause café',
+    intent:
+      'Le panier serveur contient deux croissants et « La pause café » composée d’un cookie, d’une chocolatine et d’un thé glacé.',
+    category: 'success',
+    codec: 'cart',
+    build: () => structuredClone(coffeeBreakCart),
   },
   {
     operationId: 'ecommerce.cart.create',
@@ -233,10 +460,21 @@ export const ecommerceScenarios = [
     build: () => structuredClone(cart),
   },
   {
+    operationId: 'ecommerce.cart.addLine',
+    scenarioId: 'cart-with-croissants-and-coffee-break',
+    title: 'Pause café ajoutée aux croissants',
+    intent:
+      'Après l’ajout, le panier serveur contient deux croissants et « La pause café » (cookie, chocolatine, thé glacé).',
+    category: 'success',
+    codec: 'cart',
+    build: () => structuredClone(coffeeBreakCart),
+  },
+  {
     operationId: 'ecommerce.auth.login',
     scenarioId: 'staff-signed-in',
     title: 'Session product manager de démonstration',
-    intent: 'Une identité synthétique peut consulter les commandes, sans pouvoir modifier le catalogue.',
+    intent:
+      'Une identité synthétique peut consulter les commandes, sans pouvoir modifier le catalogue.',
     category: 'success',
     codec: 'accountSession',
     build: () => structuredClone(staffSession),
@@ -254,7 +492,8 @@ export const ecommerceScenarios = [
     operationId: 'ecommerce.auth.logout',
     scenarioId: 'session-closed',
     title: 'Session fermée',
-    intent: 'La déconnexion confirme la fermeture sans exposer de donnée de compte.',
+    intent:
+      'La déconnexion confirme la fermeture sans exposer de donnée de compte.',
     category: 'success',
     codec: 'okResult',
     build: () => ({ ok: true }),
@@ -272,63 +511,97 @@ export const ecommerceScenarios = [
     operationId: 'ecommerce.product.save',
     scenarioId: 'staff-cannot-save-product',
     title: 'Modification refusée au product manager',
-    intent: 'Le product manager peut lire les produits, mais seule la gérante peut les enregistrer.',
+    intent:
+      'Le product manager peut lire les produits, mais seule la gérante peut les enregistrer.',
     category: 'craft-exception',
     codec: 'store',
     build: () => structuredClone(staffOverview),
-    failure: { tag: 'AuthError', code: 'FORBIDDEN', message: 'Modification réservée à la gérante.' },
+    failure: {
+      tag: 'AuthError',
+      code: 'FORBIDDEN',
+      message: 'Modification réservée à la gérante.',
+    },
   },
   {
     operationId: 'ecommerce.product.save',
     scenarioId: 'admin-saves-espresso-price',
     title: 'Gérante modifie le prix de l’espresso',
-    intent: 'Une gérante autorisée enregistre le prix de 3,75 € et reçoit le magasin actualisé.',
+    intent:
+      'Une gérante autorisée enregistre le prix de 3,75 € et reçoit le magasin actualisé.',
     category: 'success',
     codec: 'store',
     build: () => {
       const data = structuredClone(initialStore);
-      return { ...data, products: data.products.map((item) => item.id === 'espresso' ? { ...item, price: 3.75 } : item) };
+      return {
+        ...data,
+        products: data.products.map((item) =>
+          item.id === 'espresso' ? { ...item, price: 3.75 } : item,
+        ),
+      };
     },
   },
   {
     operationId: 'ecommerce.product.delete',
     scenarioId: 'admin-deletes-croissant',
     title: 'Gérante supprime le croissant',
-    intent: 'Une gérante autorisée supprime le croissant et la vitrine reçoit le catalogue mis à jour.',
+    intent:
+      'Une gérante autorisée supprime le croissant et la vitrine reçoit le catalogue mis à jour.',
     category: 'success',
     codec: 'store',
     build: () => {
       const data = structuredClone(initialStore);
-      return { ...data, products: data.products.filter((item) => item.id !== 'croissant') };
+      return {
+        ...data,
+        products: data.products.filter((item) => item.id !== 'croissant'),
+      };
     },
   },
   {
     operationId: 'ecommerce.category.save',
     scenarioId: 'admin-adds-seasonal-category',
     title: 'Gérante ajoute une catégorie saisonnière',
-    intent: 'La nouvelle catégorie vide apparaît dans le magasin retourné après enregistrement.',
+    intent:
+      'La nouvelle catégorie vide apparaît dans le magasin retourné après enregistrement.',
     category: 'success',
     codec: 'store',
-    build: () => ({ ...structuredClone(initialStore), categories: [...initialStore.categories, { id: 'seasonal', name: 'Saison', description: 'Sélection de saison' }] }),
+    build: () => ({
+      ...structuredClone(initialStore),
+      categories: [
+        ...initialStore.categories,
+        { id: 'seasonal', name: 'Saison', description: 'Sélection de saison' },
+      ],
+    }),
   },
   {
     operationId: 'ecommerce.category.delete',
     scenarioId: 'admin-removes-empty-category',
     title: 'Gérante supprime une catégorie vide',
-    intent: 'La gérante peut supprimer la catégorie saisonnière lorsqu’aucun produit ne la référence.',
+    intent:
+      'La gérante peut supprimer la catégorie saisonnière lorsqu’aucun produit ne la référence.',
     category: 'success',
     codec: 'store',
-    build: () => ({ ...structuredClone(initialStore), categories: [...initialStore.categories, { id: 'seasonal', name: 'Saison', description: 'Sélection de saison' }].filter((item) => item.id !== 'seasonal') }),
+    build: () => ({
+      ...structuredClone(initialStore),
+      categories: [
+        ...initialStore.categories,
+        { id: 'seasonal', name: 'Saison', description: 'Sélection de saison' },
+      ].filter((item) => item.id !== 'seasonal'),
+    }),
   },
   {
     operationId: 'ecommerce.category.delete',
     scenarioId: 'category-delete-blocked-by-products',
     title: 'Suppression refusée tant que la catégorie contient des produits',
-    intent: 'La catégorie Pâtisseries ne peut pas être supprimée tant que des produits y sont rattachés.',
+    intent:
+      'La catégorie Pâtisseries ne peut pas être supprimée tant que des produits y sont rattachés.',
     category: 'business-error',
     codec: 'store',
     build: () => structuredClone(initialStore),
-    failure: { tag: 'StoreError', code: 'STORE_ERROR', message: 'La catégorie contient encore des produits.' },
+    failure: {
+      tag: 'StoreError',
+      code: 'STORE_ERROR',
+      message: 'La catégorie contient encore des produits.',
+    },
   },
   {
     operationId: 'ecommerce.checkout',
@@ -337,7 +610,12 @@ export const ecommerceScenarios = [
     intent: 'La commande fictive contient deux croissants et un total de 6 €.',
     category: 'success',
     codec: 'order',
-    build: () => ({ id: 'recipe-order-1', createdAt: '2026-10-30T09:00:00.000Z', lines: [{ productId: 'croissant', quantity: 2 }], total: 6 }),
+    build: () => ({
+      id: 'recipe-order-1',
+      createdAt: '2026-10-30T09:00:00.000Z',
+      lines: [{ productId: 'croissant', quantity: 2 }],
+      total: 6,
+    }),
   },
   {
     operationId: 'ecommerce.reset',
@@ -352,62 +630,144 @@ export const ecommerceScenarios = [
     operationId: 'ecommerce.checkout',
     scenarioId: 'checkout-business-rejection',
     title: 'Commande refusée pour une formule incomplète',
-    intent: 'Une sélection qui ne respecte pas les groupes requis est refusée par le métier.',
+    intent:
+      'Une sélection qui ne respecte pas les groupes requis est refusée par le métier.',
     category: 'business-error',
     codec: 'order',
-    build: () => ({ id: 'unused', createdAt: '2000-01-01T00:00:00.000Z', lines: [], total: 0 }),
-    failure: { tag: 'StoreError', code: 'STORE_ERROR', message: 'La sélection de la formule ne respecte pas les groupes requis.' },
+    build: () => ({
+      id: 'unused',
+      createdAt: '2000-01-01T00:00:00.000Z',
+      lines: [],
+      total: 0,
+    }),
+    failure: {
+      tag: 'StoreError',
+      code: 'STORE_ERROR',
+      message: 'La sélection de la formule ne respecte pas les groupes requis.',
+    },
+  },
+  {
+    operationId: 'ecommerce.checkout',
+    scenarioId: 'checkout-out-of-stock',
+    title: 'Commande refusée : rupture de stock',
+    intent:
+      'Le croissant n’est plus en stock au moment de payer : le métier refuse la commande et le panier reste intact.',
+    category: 'business-error',
+    codec: 'order',
+    build: () => ({
+      id: 'unused',
+      createdAt: '2000-01-01T00:00:00.000Z',
+      lines: [],
+      total: 0,
+    }),
+    failure: {
+      tag: 'StoreError',
+      code: 'STORE_ERROR',
+      message: 'Stock insuffisant : Croissant pur beurre.',
+    },
   },
   {
     operationId: 'ecommerce.catalog',
     scenarioId: 'catalog-transport-unavailable',
     title: 'Catalogue indisponible',
-    intent: 'Le transport échoue et la vitrine présente son erreur de chargement.',
+    intent:
+      'Le transport échoue et la vitrine présente son erreur de chargement.',
     category: 'transport-failure',
     codec: 'catalog',
     build: () => structuredClone(catalogData),
-    failure: { message: 'Le service catalogue est momentanément indisponible.' },
+    failure: {
+      message: 'Le service catalogue est momentanément indisponible.',
+    },
   },
 ] as const satisfies readonly EcommerceScenario[];
 
-export function findEcommerceScenarios(query: {
-  route?: string;
-  operationId?: string;
-  text?: string;
-} = {}) {
+export function findEcommerceScenarios(
+  query: {
+    route?: string;
+    operationId?: string;
+    text?: string;
+  } = {},
+) {
   const needle = query.text?.trim().toLocaleLowerCase('fr-FR');
   return ecommerceScenarios
-    .filter((scenario) => !query.operationId || scenario.operationId === query.operationId)
-    .filter((scenario) => !needle || `${scenario.title} ${scenario.intent} ${scenario.operationId}`.toLocaleLowerCase('fr-FR').includes(needle))
-    .filter((scenario) => !query.route || routeOwnsOperation(query.route, scenario.operationId))
-    .map(({ operationId, scenarioId, title, intent, category, codec }) => ({ operationId, scenarioId, title, intent, category, codec }));
+    .filter(
+      (scenario) =>
+        !query.operationId || scenario.operationId === query.operationId,
+    )
+    .filter(
+      (scenario) =>
+        !needle ||
+        `${scenario.title} ${scenario.intent} ${scenario.operationId}`
+          .toLocaleLowerCase('fr-FR')
+          .includes(needle),
+    )
+    .filter(
+      (scenario) =>
+        !query.route || operationServesRoute(scenario.operationId, query.route),
+    )
+    .map(({ operationId, scenarioId, title, intent, category, codec }) => ({
+      operationId,
+      scenarioId,
+      title,
+      intent,
+      category,
+      codec,
+    }));
 }
 
-export function findEcommerceOperations(query: {
-  route?: string;
-  operationId?: string;
-  text?: string;
-} = {}) {
+export function findEcommerceOperations(
+  query: {
+    route?: string;
+    operationId?: string;
+    text?: string;
+  } = {},
+) {
   const needle = query.text?.trim().toLocaleLowerCase('fr-FR');
-  return ecommerceOperations.filter((operation) => !query.operationId || operation.operationId === query.operationId)
-    .filter((operation) => !query.route || routeMatches(query.route, operation.route))
-    .filter((operation) => !needle || `${operation.title} ${operation.operationId}`.toLocaleLowerCase('fr-FR').includes(needle));
+  return ecommerceOperations
+    .filter(
+      (operation) =>
+        !query.operationId || operation.operationId === query.operationId,
+    )
+    .filter(
+      (operation) =>
+        !query.route ||
+        operationServesRoute(operation.operationId, query.route),
+    )
+    .filter(
+      (operation) =>
+        !needle ||
+        `${operation.title} ${operation.operationId}`
+          .toLocaleLowerCase('fr-FR')
+          .includes(needle),
+    );
 }
 
 export function getEcommerceScenario(operationId: string, scenarioId: string) {
-  return ecommerceScenarios.find((scenario) => scenario.operationId === operationId && scenario.scenarioId === scenarioId);
+  return ecommerceScenarios.find(
+    (scenario) =>
+      scenario.operationId === operationId &&
+      scenario.scenarioId === scenarioId,
+  );
 }
 
-export function encodeEcommerceScenario(operationId: string, scenarioId: string) {
+export function encodeEcommerceScenario(
+  operationId: string,
+  scenarioId: string,
+) {
   const scenario = getEcommerceScenario(operationId, scenarioId);
-  if (!scenario) throw new Error(`Scénario inconnu : ${operationId}/${scenarioId}.`);
+  if (!scenario)
+    throw new Error(`Scénario inconnu : ${operationId}/${scenarioId}.`);
   return {
     catalogVersion: ECOMMERCE_CATALOG_VERSION,
     operationId,
     scenarioId,
     category: scenario.category,
     ...(scenario.category === 'success'
-      ? { response: ecommerceCodecs[scenario.codec].encode(scenario.build() as never) }
+      ? {
+          response: ecommerceCodecs[scenario.codec].encode(
+            scenario.build() as never,
+          ),
+        }
       : { failure: scenario.failure }),
   };
 }
@@ -422,24 +782,38 @@ const catalogFingerprintInput = JSON.stringify({
     category: scenario.category,
     codec: scenario.codec,
     ...(scenario.category === 'success'
-      ? { response: ecommerceCodecs[scenario.codec].encode(scenario.build() as never) }
+      ? {
+          response: ecommerceCodecs[scenario.codec].encode(
+            scenario.build() as never,
+          ),
+        }
       : { failure: scenario.failure }),
   })),
 });
 export const ECOMMERCE_CATALOG_VERSION = `ecommerce-${stableFingerprint(catalogFingerprintInput)}`;
 
-function routeOwnsOperation(route: string, operationId: string): boolean {
-  const domain = operationId.split('.')[1];
-  if (route.startsWith('/admin')) return ['admin', 'product', 'category', 'reset'].includes(domain ?? '');
-  if (route.startsWith('/catalog') || route === '/') return ['catalog'].includes(domain ?? '');
-  if (route.startsWith('/cart') || route.startsWith('/checkout')) return ['cart', 'checkout'].includes(domain ?? '');
-  if (route.startsWith('/account') || route.startsWith('/login')) return ['auth'].includes(domain ?? '');
-  return false;
+function operationServesRoute(operationId: string, route: string): boolean {
+  const operation = ecommerceOperations.find(
+    (item) => item.operationId === operationId,
+  );
+  return (
+    operation?.routes.some((declared) => routeMatches(route, declared)) ?? false
+  );
 }
 
+/** `/produit/croissant?x=1` matches `/produit/:productId`; query, hash and a
+ * trailing slash are ignored. */
 function routeMatches(requested: string, declared: string): boolean {
-  if (declared === '/') return requested === '/' || requested === '/catalog';
-  return requested === declared || requested.startsWith(`${declared}/`);
+  const segments = (path: string) =>
+    (path.split(/[?#]/)[0] ?? '').split('/').filter(Boolean);
+  const actual = segments(requested);
+  const pattern = segments(declared);
+  return (
+    actual.length === pattern.length &&
+    pattern.every(
+      (segment, index) => segment.startsWith(':') || segment === actual[index],
+    )
+  );
 }
 
 function stableFingerprint(value: string): string {

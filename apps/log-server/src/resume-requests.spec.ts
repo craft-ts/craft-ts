@@ -102,6 +102,34 @@ describe('resume requests', () => {
     ).toBe(404);
   });
 
+  it('stores the trimmed intention of the person with the request', async () => {
+    const created = await post({
+      id: REQUEST,
+      sessionId: SESSION,
+      beforeSequence: 12,
+      intent: '  vérifier le total du panier  ',
+    });
+    expect(created.status).toBe(201);
+    await expect(created.json()).resolves.toMatchObject({
+      request: { id: REQUEST, intent: 'vérifier le total du panier' },
+    });
+    const exact = await fetch(`${baseUrl}/sessions/resume-requests/${REQUEST}`);
+    await expect(exact.json()).resolves.toMatchObject({
+      request: { intent: 'vérifier le total du panier' },
+    });
+  });
+
+  it('drops a blank intention and rejects an invalid one', async () => {
+    const blank = (await (
+      await post({ sessionId: SESSION, intent: '   ' })
+    ).json()) as { request: Record<string, unknown> };
+    expect(blank.request).not.toHaveProperty('intent');
+    expect((await post({ sessionId: SESSION, intent: 42 })).status).toBe(400);
+    expect(
+      (await post({ sessionId: SESSION, intent: 'x'.repeat(2_001) })).status,
+    ).toBe(400);
+  });
+
   it('answers null when nobody asked', async () => {
     const latest = await fetch(`${baseUrl}/sessions/resume-requests/latest`);
     await expect(latest.json()).resolves.toEqual({

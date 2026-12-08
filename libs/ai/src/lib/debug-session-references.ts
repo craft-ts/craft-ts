@@ -14,6 +14,8 @@ const UUID_PATTERN =
 const TOKEN_PATTERN = /^(?:bearer\s+)?[A-Za-z0-9_~+/=-]{20,}$/i;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
 const CODE_NAME_PATTERN = /^[A-Za-z][a-z]+(?:[A-Z][a-z]+)+$/;
+/** Lowercase words joined by `-` or `_`: `pause-pastry`, `viennoiseries_du_jour`. */
+const WORDS_PATTERN = /^[a-z]+(?:[-_][a-z]+)*$/;
 /** `id`, `cartId`, `cart_id`, `productID`. */
 const IDENTIFIER_FIELD_PATTERN = /^(?:id|.*[a-z0-9]I[dD]|.*_id)$/;
 const SENSITIVE_HEADER_PATTERN =
@@ -305,6 +307,11 @@ function isReferenceValue(value: string, path = ''): boolean {
   // Prose is never an identifier; words joined by dashes (a slug) or by
   // case (a code name) only are in a field that names an identifier.
   if (/\s/.test(value.replace(/^bearer\s+/i, ''))) return false;
+  // Words alone are a catalog or static id a person can read (a product, a
+  // formula group, a scenario): the client chose it, it is plain in the
+  // method arguments, and a server never generates it. Only an id with digits
+  // or entropy (a UUID, `cart_7f1a…`, `order-1796…`) was made by a server.
+  if (WORDS_PATTERN.test(value) || CODE_NAME_PATTERN.test(value)) return false;
   if (
     (SLUG_PATTERN.test(value) || CODE_NAME_PATTERN.test(value)) &&
     !IDENTIFIER_FIELD_PATTERN.test(field)

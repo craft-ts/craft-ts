@@ -54,39 +54,41 @@ contract, client selection, and `page` actions.
 
 ### Browser surface
 
-| Tool               | Purpose                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------- |
-| `page`             | Read named controls, then `goto`, `fill`, `click`, or `press` and return the new state |
-| `registry.clients` | List connected tabs and their `ready`, `connecting`, or `reloading` state              |
+| Tool               | Purpose                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `page`             | Read named controls and notices, then `goto`, `fill`, `click`, or `press` and return the settled state |
+| `registry.clients` | List connected tabs and their `ready`, `connecting`, or `reloading` state                              |
 
 If multiple tabs are ready, pass the explicit `clientId`. Never guess based on
 which tab connected most recently.
 
 ### Registry surface
 
-| Tool                     | Purpose                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| `registry.list`          | List active registry entries                                                 |
-| `registry.get`           | Read one registry entry                                                      |
-| `registry.call`          | Invoke an active registry entry                                              |
-| `registry.logs`          | Read registry and bridge events                                              |
-| `registry.override`      | Replace a primitive method at runtime for development                        |
-| `registry.restore`       | Remove a runtime override                                                    |
-| `registry.<primitive>.*` | Read or mutate `query`, `mutation`, `asyncProcess`, and `queryParams` values |
+| Tool                | Purpose                                                                      |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `registry.list`     | List active registry entries                                                 |
+| `registry.get`      | Read one registry entry                                                      |
+| `registry.call`     | Invoke an active registry entry                                              |
+| `registry.logs`     | Read registry and bridge events                                              |
+| `registry.override` | Replace a primitive method at runtime for development                        |
+| `registry.restore`  | Remove a runtime override                                                    |
+| `registry.resource` | Read or mutate `query`, `mutation`, `asyncProcess`, and `queryParams` values |
+| `app.state`         | Read live values and method addresses (apps with the guided resume)          |
 
-The primitive-specific tools are:
-
-```text
-registry.query.get / set / update / patch
-registry.mutation.get / set / update / patch
-registry.asyncProcess.get / set / update / patch
-registry.queryParams.get / set / update / patch
-```
-
-`query`, `mutation`, and `asyncProcess` support an optional `id` for grouped
-instances. `queryParams` does not use grouped instance IDs. Runtime overrides
+`registry.resource` takes `kind` (`query`, `mutation`, `asyncProcess`,
+`queryParams`), `op` (`get`, `set` with `value`, `update` / `patch` with
+`source`, JavaScript evaluating to `(current) => next` or a partial object) and
+the entry `key`. `query`, `mutation`, and `asyncProcess` support an optional
+`id` for grouped instances; `queryParams` does not. Every app with
+`provideCraftDevTools` answers these tools; a tab without the registry bridge
+is reported as such, and `app.state` and `page` still work. Runtime overrides
 and mutating value tools are development-only operations and should never be
 connected to an untrusted or production browser.
+
+`registry.resource` replaces the former per-kind tools: `registry.query.update
+{ key, source }` is now `registry.resource { kind: 'query', op: 'update', key,
+source }`. Set `CRAFT_REGISTRY_LEGACY_TOOLS=1` on the registry server to keep
+the 16 old names as deprecated aliases for an older client.
 
 ## Logs MCP: `@craft-ts/log-mcp`
 
@@ -134,31 +136,31 @@ project, add it to `.mcp.json`:
 }
 ```
 
-| Tool               | Purpose                                                                          |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `graph.status`     | Source and build time of the graph, counts per kind, diagnostics                 |
-| `graph.rebuild`    | Re-analyse the program and overwrite the graph file                              |
-| `graph.search`     | Find nodes by label or id                                                        |
-| `graph.node`       | One node: metrics, relations with their proofs, optionally its source            |
-| `graph.neighbors`  | The subgraph around a node, up to three relations away                           |
-| `graph.path`       | The shortest relation chains between two nodes                                   |
-| `graph.impact`     | Every node whose output may change when this node changes                        |
-| `graph.hotspots`   | God nodes and hotspots, optionally weighted by git churn                         |
-| `graph.report`     | The [graph report](/guide/testing/graph-insights#report) as JSON                 |
-| `graph.violations` | The rules `assertArchitecture` enforces, by name, with their messages            |
+| Tool               | Purpose                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| `graph.status`     | Source and build time of the graph, counts per kind, diagnostics      |
+| `graph.rebuild`    | Re-analyse the program and overwrite the graph file                   |
+| `graph.search`     | Find nodes by label or id                                             |
+| `graph.node`       | One node: metrics, relations with their proofs, optionally its source |
+| `graph.neighbors`  | The subgraph around a node, up to three relations away                |
+| `graph.path`       | The shortest relation chains between two nodes                        |
+| `graph.impact`     | Every node whose output may change when this node changes             |
+| `graph.hotspots`   | God nodes and hotspots, optionally weighted by git churn              |
+| `graph.report`     | The [graph report](/guide/testing/graph-insights#report) as JSON      |
+| `graph.violations` | The rules `assertArchitecture` enforces, by name, with their messages |
 
 Every answer carries `stale`: `true` when a source file changed after the graph
 was built, `unknown` when no tsconfig is available to check. An agent calls
 `graph.rebuild` before answering about recent code.
 
-| Variable               | Default                                                               |
-| ---------------------- | --------------------------------------------------------------------- |
-| `CRAFT_GRAPH_ROOT`     | The current directory                                                 |
+| Variable               | Default                                                              |
+| ---------------------- | -------------------------------------------------------------------- |
+| `CRAFT_GRAPH_ROOT`     | The current directory                                                |
 | `CRAFT_GRAPH_TSCONFIG` | First of `tsconfig.graph.json`, `tsconfig.app.json`, `tsconfig.json` |
-| `CRAFT_GRAPH_FILE`     | `craft-dependency-graph.json`                                         |
-| `CRAFT_GRAPH_COVERAGE` | Unset; a `coverage-final.json` to attach coverage per node and route  |
-| `CRAFT_GRAPH_DOCS`     | Unset; comma-separated Markdown globs linked to the nodes they cite   |
-| `CRAFT_GRAPH_READONLY` | Unset; `1` removes `graph.rebuild`, for CI or shared environments     |
+| `CRAFT_GRAPH_FILE`     | `craft-dependency-graph.json`                                        |
+| `CRAFT_GRAPH_COVERAGE` | Unset; a `coverage-final.json` to attach coverage per node and route |
+| `CRAFT_GRAPH_DOCS`     | Unset; comma-separated Markdown globs linked to the nodes they cite  |
+| `CRAFT_GRAPH_READONLY` | Unset; `1` removes `graph.rebuild`, for CI or shared environments    |
 
 All tools except `graph.rebuild` are read-only, and `graph.rebuild` only writes
 the graph file.
@@ -186,12 +188,12 @@ Do not use `craft create --force` for this: it rewrites every generated file,
 
 ## Which server should an agent use?
 
-| Situation                                   | Server                                                  |
-| ------------------------------------------- | ------------------------------------------------------- |
-| “How should I write this Craft code?”       | Documentation MCP                                       |
-| “What is visible on the running page?”      | Function registry MCP → `page`                          |
-| “What value does this query have?”          | Function registry MCP → `registry.query.get`            |
-| “What happened during this flow?”           | Logs MCP → `logs.stats`, then `logs.search`             |
-| “What does this service depend on?”         | Graph MCP → `graph.search`, then `graph.node`           |
-| “What can this change break?”               | Graph MCP → `graph.impact`                              |
-| “What context should I send to an AI?”      | `provideSendContextToAi`, then copy or send the payload |
+| Situation                              | Server                                                     |
+| -------------------------------------- | ---------------------------------------------------------- |
+| “How should I write this Craft code?”  | Documentation MCP                                          |
+| “What is visible on the running page?” | Function registry MCP → `page`                             |
+| “What value does this query have?”     | Function registry MCP → `app.state` or `registry.resource` |
+| “What happened during this flow?”      | Logs MCP → `logs.stats`, then `logs.search`                |
+| “What does this service depend on?”    | Graph MCP → `graph.search`, then `graph.node`              |
+| “What can this change break?”          | Graph MCP → `graph.impact`                                 |
+| “What context should I send to an AI?” | `provideSendContextToAi`, then copy or send the payload    |

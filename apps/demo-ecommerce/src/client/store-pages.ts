@@ -1445,7 +1445,10 @@ const CheckoutPage = craftComponent('EcommerceCheckoutPage', function* () {
                 checkout.confirmLabel,
               ),
               ifNode(placeOrderProcess.hasException, () =>
-                p({ class: 'notice error' }, checkout.failureLabel),
+                p(
+                  { class: 'notice error', role: 'alert' },
+                  checkout.failureLabel,
+                ),
               ),
               a(
                 'cancel-checkout',

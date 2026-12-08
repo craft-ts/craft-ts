@@ -60,7 +60,10 @@ export class RegistryBridgeBroker {
   readonly #clients = new Map<string, ClientConnection>();
   readonly #timings: BridgeTiming[] = [];
   readonly #socketClientIds = new WeakMap<WebSocket, string>();
-  readonly #heartbeats = new WeakMap<WebSocket, ReturnType<typeof setInterval>>();
+  readonly #heartbeats = new WeakMap<
+    WebSocket,
+    ReturnType<typeof setInterval>
+  >();
   readonly #requestTimeoutMs: number;
   readonly #heartbeatIntervalMs: number;
   readonly #heartbeatTimeoutMs: number;
@@ -189,7 +192,8 @@ export class RegistryBridgeBroker {
         this.#requestTimeoutMs,
       );
     } finally {
-      timing.tabRoundTripMs = Math.round((performance.now() - forwardStartedAt) * 100) / 100;
+      timing.tabRoundTripMs =
+        Math.round((performance.now() - forwardStartedAt) * 100) / 100;
     }
   }
 
@@ -223,9 +227,9 @@ export class RegistryBridgeBroker {
     timing?: { pageReadyMs?: number; tabRoundTripMs?: number },
   ): Promise<unknown> {
     const timeoutMs = pageTimeoutMs(params);
-    const { clientId, forwardedParams } = splitTargetParams(params, [
-      'timeoutMs',
-    ]);
+    // timeoutMs bounds the call here and is forwarded: the tab bounds a
+    // hand-off or the settling of a page by it.
+    const { clientId, forwardedParams } = splitTargetParams(params);
     const client = this.#resolvePageClient(clientId);
     const deadline = Date.now() + timeoutMs;
     const clientIdForWait = client.clientId;
@@ -236,10 +240,11 @@ export class RegistryBridgeBroker {
         await this.#waitUntilPageReady(clientIdForWait, deadline);
       } finally {
         if (timing) {
-          timing.pageReadyMs = Math.round(
-            ((timing.pageReadyMs ?? 0) + performance.now() - readyStartedAt) *
-              100,
-          ) / 100;
+          timing.pageReadyMs =
+            Math.round(
+              ((timing.pageReadyMs ?? 0) + performance.now() - readyStartedAt) *
+                100,
+            ) / 100;
         }
       }
       const current = this.#clients.get(clientIdForWait);
@@ -260,12 +265,13 @@ export class RegistryBridgeBroker {
             : result;
         } finally {
           if (timing) {
-            timing.tabRoundTripMs = Math.round(
-              ((timing.tabRoundTripMs ?? 0) +
-                performance.now() -
-                forwardStartedAt) *
-                100,
-            ) / 100;
+            timing.tabRoundTripMs =
+              Math.round(
+                ((timing.tabRoundTripMs ?? 0) +
+                  performance.now() -
+                  forwardStartedAt) *
+                  100,
+              ) / 100;
           }
         }
       } catch (error) {
@@ -278,7 +284,11 @@ export class RegistryBridgeBroker {
 
   #waitUntilPageReady(clientId: string, deadline: number): Promise<void> {
     const client = this.#clients.get(clientId);
-    if (client !== undefined && client.status === 'ready' && client.surface !== undefined) {
+    if (
+      client !== undefined &&
+      client.status === 'ready' &&
+      client.surface !== undefined
+    ) {
       return Promise.resolve();
     }
     const remaining = deadline - Date.now();
@@ -319,12 +329,17 @@ export class RegistryBridgeBroker {
       return result;
     }
     const record = result as Record<string, unknown>;
-    if (Array.isArray(record['controls']) && typeof record['url'] === 'string') {
+    if (
+      Array.isArray(record['controls']) &&
+      typeof record['url'] === 'string'
+    ) {
       this.#acceptSurface(client, {
         type: 'page/surface',
         clientId: client.clientId,
         url: record['url'],
-        ...(typeof record['title'] === 'string' ? { title: record['title'] } : {}),
+        ...(typeof record['title'] === 'string'
+          ? { title: record['title'] }
+          : {}),
         controls: record['controls'] as PageSurface['controls'],
       });
     }
@@ -389,7 +404,9 @@ export class RegistryBridgeBroker {
       (error: unknown) =>
         sendRelayAnswer(socket, {
           callId: record.callId,
-          error: { message: error instanceof Error ? error.message : String(error) },
+          error: {
+            message: error instanceof Error ? error.message : String(error),
+          },
         }),
     );
   }
@@ -801,7 +818,9 @@ type RelayRequest = Readonly<{
   params?: Readonly<Record<string, unknown>>;
 }>;
 
-function isRelayRequest(record: Record<string, unknown>): record is RelayRequest {
+function isRelayRequest(
+  record: Record<string, unknown>,
+): record is RelayRequest {
   return (
     record['type'] === 'relay/request' &&
     typeof record['callId'] === 'string' &&
@@ -811,7 +830,10 @@ function isRelayRequest(record: Record<string, unknown>): record is RelayRequest
   );
 }
 
-function sendRelayAnswer(socket: WebSocket, answer: Record<string, unknown>): void {
+function sendRelayAnswer(
+  socket: WebSocket,
+  answer: Record<string, unknown>,
+): void {
   if (socket.readyState !== WebSocket.OPEN) return;
   socket.send(JSON.stringify({ type: 'relay/response', ...answer }));
 }
@@ -825,7 +847,11 @@ function pageTimeoutMs(params?: Readonly<Record<string, unknown>>): number {
   if (timeoutMs === undefined) {
     return DEFAULT_PAGE_TIMEOUT_MS;
   }
-  if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs < 0) {
+  if (
+    typeof timeoutMs !== 'number' ||
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs < 0
+  ) {
     throw new Error('params.timeoutMs must be a non-negative number');
   }
   return timeoutMs;

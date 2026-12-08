@@ -1,6 +1,6 @@
 ---
 name: craft-ts-runtime-change-web-mcp
-description: Explain, inspect, install, verify, and remove craft-ts runtime overrides, direct primitive value mutations, and direct function calls for state, insertSelect, query, asyncProcess, mutation, and queryParams through the function-registry MCP bridge. Use when a user asks how the registry, observable logs, WebSocket bridge, injectable primitive runtime contexts, registry.call, registry.override, registry.restore, registry.query.*, registry.mutation.*, registry.asyncProcess.*, or registry.queryParams.* works; wants a primitive method or primitive value changed without editing TypeScript or reloading the page; or needs to diagnose a call/override/primitive mutation that is unavailable, invalid, or failing.
+description: Explain, inspect, install, verify, and remove craft-ts runtime overrides, direct primitive value mutations, and direct function calls for state, insertSelect, query, asyncProcess, mutation, and queryParams through the function-registry MCP bridge. Use when a user asks how the registry, observable logs, WebSocket bridge, injectable primitive runtime contexts, registry.call, registry.override, registry.restore, or registry.resource works; wants a primitive method or primitive value changed without editing TypeScript or reloading the page; or needs to diagnose a call/override/primitive mutation that is unavailable, invalid, or failing.
 ---
 
 # CraftTS Runtime Change Web MCP
@@ -11,12 +11,12 @@ Explain the mechanism from the browser method call to the MCP server, or operate
 
 Use this path when the user asks to change the rows currently displayed by a query, while keeping the current page loaded. This is an operational request, not an implementation investigation: do **not** read source files, `architecture.md`, the README, or `registry.logs` before attempting the mutation.
 
-When `registry.query.update` is exposed, make exactly these calls in order:
+When `registry.resource` is exposed, make exactly these calls in order:
 
 1. `registry.clients` and select the page by URL.
 2. `registry.list` with that `clientId`; select the root `query <= ...` entry, never a `method:*` entry.
 3. `registry.get` with that `clientId` and key. For a grouped query, select one exact value from `primitive.ids` as `id`. For example, `"1-4"` is the current page query instance, not four separate ids.
-4. Immediately call `registry.query.update` with the same `clientId`, key, and selected `id`. For an array list, use this source shape:
+4. Immediately call `registry.resource` with `{ kind: "query", op: "update" }`, the same `clientId`, key, and selected `id`. For an array list, use this `source` shape:
 
 ```js
 (current) =>
@@ -26,9 +26,9 @@ When `registry.query.update` is exposed, make exactly these calls in order:
   }));
 ```
 
-5. Report the value returned by `registry.query.update` as the changed list. That return value is the post-mutation value.
+5. Report the value returned by that update as the changed list. That return value is the post-mutation value.
 
-Do not call `registry.query.get` for individual row ids such as `"1"`, `"2"`, `"3"`, or `"4"`. Do not call `registry.get` or `registry.logs` again after a successful update. Only leave this fast path when `registry.query.update` itself returns an error; then use the failure diagnosis section below.
+Do not read individual row ids such as `"1"`, `"2"`, `"3"`, or `"4"`. Do not call `registry.get` or `registry.logs` again after a successful update. Only leave this fast path when the update itself returns an error; then use the failure diagnosis section below.
 
 ## Choose the workflow
 
@@ -38,6 +38,7 @@ Do not call `registry.query.get` for individual row ids such as `"1"`, `"2"`, `"
 - For a direct primitive value change, follow the primitive value mutation workflow below.
 - For implementation changes, inspect the source files listed in the architecture reference and update tests at the matching layer.
 - For failures from a mutation tool, inspect `registry.get` and `registry.logs` before proposing a code change.
+- Every app with `provideCraftDevTools` answers `registry/*` (the core dev tools hold the registry, not only `apps/demo`). If a call fails with `This tab has no registry bridge`, use `app.state` to read live values and method addresses and `page` to drive the UI.
 - If the session does not expose the `registry.*` MCP tools, stop pretending to operate the registry. State the limitation plainly and switch to one of these fallbacks:
   - ask the user to open a session that includes the function-registry MCP connector;
   - use the browser to inspect the local demo UI and recover the active `clientId`/entry key;
@@ -98,7 +99,8 @@ For a query insertion method:
 For a queryParams insertion method:
 
 ```js
-({ queryParams }) => queryParams.patch((current) => ({ page: current.page + 1 }));
+({ queryParams }) =>
+  queryParams.patch((current) => ({ page: current.page + 1 }));
 ```
 
 ## Mutate a primitive value directly
@@ -109,14 +111,10 @@ Use this workflow when the user wants to change the current value held by a prim
 2. Call `registry.list` with `clientId` and select the root primitive value entry, for example `query <= route:list#1 > component:List#2` or `queryParams <= route:list#1 > component:List#2`, not a `method:*` entry.
 3. Call `registry.get` with `clientId` and `key`. Confirm that `primitive.kind` is present and that capabilities include `query.get/set/update/patch`, `asyncProcess.*`, `mutation.*`, or `queryParams.*`.
 4. For grouped primitives, use an exact value from `primitive.ids` as `id`, equivalent to `queryRef.select(id)`. An id such as `1-4` identifies the query instance; it is not a list-item id, so do not probe `1`, `2`, `3`, or `4` separately.
-5. Use:
-   - `registry.query.get/set/update/patch` for `query`;
-   - `registry.mutation.get/set/update/patch` for `mutation`;
-   - `registry.asyncProcess.get/set/update/patch` for `asyncProcess`;
-   - `registry.queryParams.get/set/update/patch` for `queryParams`.
+5. Call `registry.resource` with `kind` (`query`, `mutation`, `asyncProcess`, `queryParams`) matching `primitive.kind` and `op`: `get`; `set` with `value`; `update` / `patch` with `source`, JavaScript evaluating to `(current) => next` or `(current) => partialObject`. `id` is rejected for `queryParams`.
 6. Treat the return value from `set`, `update`, or `patch` as the post-mutation value. Read the primitive again only when a later asynchronous operation could have replaced it. Read `registry.logs` only to diagnose a failed mutation or when an audit trail is specifically requested.
 
-For an array value, use `registry.query.update`: `patch` only merges object values and must not be used to replace list items.
+For an array value, use `op: "update"`: `patch` only merges object values and must not be used to replace list items.
 
 ```js
 (current) =>
@@ -139,7 +137,7 @@ Example for changing URL query params:
 
 - Every supported method context exposes `get()`, `set(value)`, `update(updater)`, and `patch(updater)` under its own primitive name.
 - Method overrides are supported for `state`, `insertSelect` state contexts, `query`, `asyncProcess`, `mutation`, and `queryParams` insertion methods.
-- Root value entries from `query`, `asyncProcess`, `mutation`, and `queryParams` expose direct primitive-specific operations: `registry.query.*`, `registry.mutation.*`, `registry.asyncProcess.*`, and `registry.queryParams.*`. Grouped `query`/`asyncProcess`/`mutation` primitives accept an optional `id` to target one selected instance.
+- Root value entries from `query`, `asyncProcess`, `mutation`, and `queryParams` expose direct value operations through `registry.resource` (`kind` + `op`). Grouped `query`/`asyncProcess`/`mutation` primitives accept an optional `id` to target one selected instance.
 - Treat `args` as read-only input.
 - Install overrides only on active entries exposing primitive capabilities.
 - Always keep the selected `clientId` attached to reads and mutations when multiple tabs are connected.
@@ -166,8 +164,9 @@ Distinguish names by boundary:
 - `Registry client ... is not connected`: refresh `registry.clients`; the tab disconnected or reloaded with a different session.
 - `does not expose primitive runtime capabilities`: the entry is not a supported insertion method; do not override it with this mechanism.
 - `does not expose primitive value capabilities`: the entry is not a root `query`, `asyncProcess`, `mutation`, or `queryParams` value entry; use `registry.list`/`registry.get` to select the root primitive entry.
-- `exposes ... capabilities, not ...`: the chosen primitive-specific tool does not match the entry kind. For example, use `registry.query.update` only on a `query` entry.
-- `Grouped primitive value "... " is not available`: the selected `id` is not currently instantiated. Use the matching primitive `.set` tool with `id` to create it with a value, or trigger the UI path that creates the selected instance.
+- `exposes ... capabilities, not ...`: the `kind` passed to `registry.resource` does not match the entry kind. For example, use `kind: "query"` only on a `query` entry.
+- `This tab has no registry bridge`: the app lacks `provideCraftDevTools`; use `app.state` and `page`.
+- `Grouped primitive value "... " is not available`: the selected `id` is not currently instantiated. Use `registry.resource` with `op: "set"` and `id` to create it with a value, or trigger the UI path that creates the selected instance.
 - `Invalid override source`: correct the JavaScript expression and reinstall it.
 - `Invalid primitive value update source` / `Invalid primitive value patch source`: correct the JavaScript expression so it evaluates to a function.
 - `must evaluate to a function`: wrap the implementation as a function expression.
