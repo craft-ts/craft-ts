@@ -12,6 +12,9 @@
       "path": "../../libs/component/tsconfig.lib.json"
     },
     {
+      "path": "../../libs/ai/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/style/tsconfig.lib.json"
     },
     {

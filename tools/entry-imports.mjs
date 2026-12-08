@@ -120,5 +120,29 @@ export function packagesOfEntry(entry, { typesToo = false } = {}) {
   return packages;
 }
 
+/**
+ * Every workspace source file `entry` loads at run time through its relative
+ * imports, `entry` included. Bare specifiers stop the walk: a check on one
+ * package reads that package's own modules.
+ */
+export function modulesOfEntry(entry) {
+  const seen = new Set();
+  const pending = [entry];
+  while (pending.length > 0) {
+    const file = pending.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const specifier of specifiersOfSource(
+      file,
+      readFileSync(file, 'utf8'),
+    )) {
+      if (!specifier.runtime || !specifier.text.startsWith('.')) continue;
+      const target = resolveRelative(file, specifier.text);
+      if (target) pending.push(target);
+    }
+  }
+  return seen;
+}
+
 /** `@craft-ts/core` and `@craft-ts/component`, and their subpaths. */
 export const CRAFT_RENDERER_PACKAGE = /^@craft-ts\/(core|component)(\/|$)/;

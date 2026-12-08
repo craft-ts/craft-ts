@@ -10,6 +10,9 @@
       "path": "./libs/component"
     },
     {
+      "path": "./libs/ai"
+    },
+    {
       "path": "./libs/core"
     },
     {

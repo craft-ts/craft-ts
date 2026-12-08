@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["vitest/globals", "node"],
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "lib": ["es2022", "dom"],
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "customConditions": ["@craft-ts/source"],
+    "paths": {
+      "@craft-ts/core/testing": ["../../libs/core/src/testing.ts"],
+      "@craft-ts/core/devtools": ["../../libs/core/src/devtools.ts"],
+      "@craft-ts/core/internal": ["../../libs/core/src/internal.ts"],
+      "@craft-ts/core/server": ["../../libs/core/src/server.ts"],
+      "@craft-ts/core": ["../../libs/core/src/index.ts"],
+      "@craft-ts/component": ["../../libs/component/src/index.ts"],
+      "@craft-ts/ai/style": ["../../libs/ai/src/style.ts"],
+      "@craft-ts/ai": ["../../libs/ai/src/index.ts"],
+      "@craft-ts/effect": ["../../libs/effect/src/index.ts"],
+      "@craft-ts/style": ["../../libs/style/src/index.ts"],
+      "test-type": ["../../libs/test-type/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.d.ts"]
+}

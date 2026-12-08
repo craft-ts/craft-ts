@@ -15,6 +15,8 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 | `@craft-ts/core/testing`  | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`         |
 | `@craft-ts/core/devtools` | `provideCraftDevTools`, the MCP bridge methods and the page actor — development builds only   |
 | `@craft-ts/core/internal` | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code       |
+| `@craft-ts/ai`            | The AI overlay, debug-session recording, replay and guided resume — never loaded by core      |
+| `@craft-ts/ai/style`      | The AI launcher's style tokens, importable from a `*.style.ts`                                |
 
 ## Primitives
 
@@ -293,6 +295,16 @@ parameter with a Standard Schema. The package imports core for types only.
 | `npx nx architecture <app>`                        | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | Live page MCP `page`                               | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
 | Template migrator                                  | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
+
+## AI tooling
+
+| Symbol                                                                      | What it does                                                   | Page                                                 |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------- |
+| `provideSendContextToAi` (`@craft-ts/ai`)                                   | Adds the context overlay that copies or sends context to an AI | [Send context to AI](/guide/ai/send-context-webhook) |
+| `provideSendContextLauncherComponent` (`@craft-ts/ai`)                      | Replaces the overlay's floating launcher                       | [Send context to AI](/guide/ai/send-context-webhook) |
+| `provideSendContextEventEnricher` (`@craft-ts/ai`)                          | Adds application data to every recorded event                  | [Send context to AI](/guide/ai/send-context-webhook) |
+| `provideCraftDebugSessionCapture` (`@craft-ts/ai`)                          | Records a portable debug session without the overlay           | [Send context to AI](/guide/ai/send-context-webhook) |
+| `provideCraftGuidedResume`, `provideCraftGuidedResumeChat` (`@craft-ts/ai`) | Resumes a recorded session in the live app with an agent       | [Guided resume](/guide/ai/guided-resume)             |
 
 ## Deployment
 

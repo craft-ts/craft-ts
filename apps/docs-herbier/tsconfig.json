@@ -18,6 +18,9 @@
       "path": "../../libs/component"
     },
     {
+      "path": "../../libs/ai"
+    },
+    {
       "path": "../../libs/dev-tools"
     }
   ]

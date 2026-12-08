@@ -16,6 +16,7 @@ export default defineConfig({
       // (AI overlay, pending indicator) in libs/component.
       include: [
         path.resolve(root, '../../libs/component/src'),
+        path.resolve(root, '../../libs/ai/src'),
         path.resolve(root, '../../libs/ui/src'),
       ],
       alias: {
@@ -47,6 +48,8 @@ export default defineConfig({
           root,
           '../../packages/session-trace/src/index.ts',
         ),
+        '@craft-ts/ai/style': path.resolve(root, '../../libs/ai/src/style.ts'),
+        '@craft-ts/ai': path.resolve(root, '../../libs/ai/src/index.ts'),
         '@craft-ts/component': path.resolve(
           root,
           '../../libs/component/src/index.ts',
@@ -85,6 +88,8 @@ export default defineConfig({
         root,
         '../../packages/session-trace/src/index.ts',
       ),
+      '@craft-ts/ai/style': path.resolve(root, '../../libs/ai/src/style.ts'),
+      '@craft-ts/ai': path.resolve(root, '../../libs/ai/src/index.ts'),
       '@craft-ts/component': path.resolve(
         root,
         '../../libs/component/src/index.ts',

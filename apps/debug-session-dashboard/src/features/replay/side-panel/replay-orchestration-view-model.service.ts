@@ -1,5 +1,5 @@
 import { craftComputed, craftService } from '@craft-ts/core';
-import type { ReplayCommand } from '@craft-ts/component';
+import type { ReplayCommand } from '@craft-ts/ai';
 import {
   replayIndex,
   replayPlan,
@@ -19,9 +19,7 @@ function replayPlanSummary(): string {
   return `Plan de replay · ${planState} · ${plan.commands.length} commande(s)`;
 }
 
-function replayPlanStateMessage(
-  plan: ReturnType<typeof replayPlan>,
-): string {
+function replayPlanStateMessage(plan: ReturnType<typeof replayPlan>): string {
   return plan
     ? i18n.t('replayPlanSummary', {
         observationCount: plan.observations.length,

@@ -12,6 +12,8 @@ export default defineConfig({
       '@craft-ts/core/internal': resolve(root, 'libs/core/src/internal.ts'),
       '@craft-ts/core/server': resolve(root, 'libs/core/src/server.ts'),
       '@craft-ts/core': resolve(root, 'libs/core/src/index.ts'),
+      '@craft-ts/ai/style': resolve(root, 'libs/ai/src/style.ts'),
+      '@craft-ts/ai': resolve(root, 'libs/ai/src/index.ts'),
       '@craft-ts/component': resolve(root, 'libs/component/src/index.ts'),
       '@craft-ts/dev-tools': resolve(root, 'libs/dev-tools/src/index.ts'),
       '@craft-ts/style/vite': resolve(root, 'libs/style/src/plugin/vite.ts'),

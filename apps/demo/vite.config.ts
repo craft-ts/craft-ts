@@ -64,6 +64,7 @@ export default defineConfig({
       // indicator, skip link): outside the app root, so listed by path.
       include: [
         path.resolve(root, '../../libs/component/src'),
+        path.resolve(root, '../../libs/ai/src'),
         path.resolve(root, '../../libs/ui/src'),
       ],
       alias: {
@@ -91,6 +92,8 @@ export default defineConfig({
           root,
           '../../libs/component/src/style.ts',
         ),
+        '@craft-ts/ai/style': path.resolve(root, '../../libs/ai/src/style.ts'),
+        '@craft-ts/ai': path.resolve(root, '../../libs/ai/src/index.ts'),
         '@craft-ts/component': path.resolve(
           root,
           '../../libs/component/src/index.ts',

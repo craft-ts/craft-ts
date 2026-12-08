@@ -1,4 +1,4 @@
-import { getReplaySteps } from '@craft-ts/component';
+import { getReplaySteps } from '@craft-ts/ai';
 import { craftExpose, craftService, craftUse } from '@craft-ts/core';
 import {
   after,

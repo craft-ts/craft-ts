@@ -32,6 +32,7 @@ const baselinePath = 'apps/docs/reference/undocumented-exports.json';
 const COVERED_PACKAGES = [
   '@craft-ts/core',
   '@craft-ts/component',
+  '@craft-ts/ai',
   '@craft-ts/style',
   '@craft-ts/i18n',
   '@craft-ts/stream',

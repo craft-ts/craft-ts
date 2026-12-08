@@ -10,7 +10,7 @@ import {
   ValueEqualityFn,
 } from './host/craft-compat';
 import { SourceBranded } from './util/util';
-import { ɵinjectSendContextSession } from './send-context-to-ai.tokens';
+import { ɵinjectDebugSessionRecorder } from './debug-session-recorder';
 import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
 import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
 import { injectFnWrapper } from './fn-wrapper';
@@ -431,7 +431,7 @@ export function signalSource<T>(
     `signal-source:${name}`,
   );
   const destroyRef = inject(DestroyRef);
-  const sendContextSession = ɵinjectSendContextSession();
+  const sendContextSession = ɵinjectDebugSessionRecorder();
 
   const sourceState = signal<T | undefined>(undefined, {
     ...(options?.equal && { equal: options?.equal }), // add the equal function here, it may helps to detect changes when using scalar values

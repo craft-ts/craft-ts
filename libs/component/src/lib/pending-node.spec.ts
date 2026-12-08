@@ -3,8 +3,6 @@ import {
   craftService,
   craftSignal as signal,
   craftPrivate,
-  provideSendContextSession,
-  SendContextSession as SendContextSessionService,
   craftMethod,
 } from '@craft-ts/core';
 import {
@@ -14,8 +12,15 @@ import {
   expect,
   expectTypeOf,
   it,
+  onTestFinished,
   vi,
 } from 'vitest';
+import {
+  ɵsetDebugSessionRecorderLookup,
+  type ɵDebugSessionEventDetails,
+  type ɵDebugSessionEventPhase,
+  type ɵDebugSessionRecorder,
+} from '@craft-ts/core/internal';
 import {
   craftComputed,
   craftException,
@@ -42,6 +47,31 @@ import type {
   CraftNodeChildrenSettledExceptions,
 } from './render/vnode';
 
+/** Records what the renderer reports to a debug session, without `@craft-ts/ai`. */
+function recordRuntimeEvents() {
+  const events: Array<
+    Readonly<{ id: string; kind: string; phase: ɵDebugSessionEventPhase }> &
+      ɵDebugSessionEventDetails
+  > = [];
+  const recorder: ɵDebugSessionRecorder = {
+    activeClip: {},
+    elapsedTime: () => 0,
+    capture: (kind, phase, details = {}) => {
+      const event = {
+        id: `event-${events.length + 1}`,
+        kind,
+        phase,
+        ...details,
+      };
+      events.push(event);
+      return event;
+    },
+  };
+  ɵsetDebugSessionRecorderLookup(() => recorder);
+  onTestFinished(() => ɵsetDebugSessionRecorderLookup(() => null));
+  return { events };
+}
+
 interface User {
   readonly id: string;
   readonly name: string;
@@ -66,7 +96,7 @@ describe('pendingNode', () => {
   });
 
   it('shows the fallback until the source settles, then the subtree', async () => {
-    let session!: import('@craft-ts/core').SendContextSession;
+    const session = recordRuntimeEvents();
     const { PendingRootView, providePendingRootView } = craftService(
       { name: 'pendingRootView', providedIn: 'toProvide' },
       function* () {
@@ -89,11 +119,9 @@ describe('pendingNode', () => {
     const root = craftComponent(
       'pendingRoot',
       {
-        providers: [providePendingRootView(), ...provideSendContextSession()],
+        providers: [providePendingRootView()],
       },
       function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('pending transition');
         const { firstName } = yield* PendingRootView();
         return section([
           div([span(firstName)]).pipe(
@@ -195,7 +223,7 @@ describe('pendingNode', () => {
   });
 
   it('shows the reloading slot while a settled source refetches', async () => {
-    let session!: import('@craft-ts/core').SendContextSession;
+    const session = recordRuntimeEvents();
     const { PendingReloadingView, providePendingReloadingView } = craftService(
       { name: 'pendingReloadingView', providedIn: 'toProvide' },
       function* () {
@@ -224,14 +252,9 @@ describe('pendingNode', () => {
     const root = craftComponent(
       'pendingReloading',
       {
-        providers: [
-          providePendingReloadingView(),
-          ...provideSendContextSession(),
-        ],
+        providers: [providePendingReloadingView()],
       },
       function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('pending reload transitions');
         const { firstName, reload } = yield* PendingReloadingView();
         return section([
           button({ click: reload.again }, 'recharger'),
@@ -299,7 +322,7 @@ describe('pendingNode', () => {
   });
 
   it('routes a source exception to the catchNode, not to the fallback', async () => {
-    let session!: import('@craft-ts/core').SendContextSession;
+    const session = recordRuntimeEvents();
     const { PendingWithExceptionView, providePendingWithExceptionView } =
       craftService(
         { name: 'pendingWithExceptionView', providedIn: 'toProvide' },
@@ -324,14 +347,9 @@ describe('pendingNode', () => {
     const root = craftComponent(
       'pendingWithException',
       {
-        providers: [
-          providePendingWithExceptionView(),
-          ...provideSendContextSession(),
-        ],
+        providers: [providePendingWithExceptionView()],
       },
       function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('pending source exception');
         const { firstName } = yield* PendingWithExceptionView();
         return section([
           div([span(firstName)])

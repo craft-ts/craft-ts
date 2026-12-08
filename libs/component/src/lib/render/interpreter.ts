@@ -28,7 +28,7 @@ import {
   type ɵCraftReplayTargetTree,
   ɵregisterCraftDeferReplayTarget,
   ɵcaptureCraftReplayTarget,
-  ɵinjectSendContextSession,
+  ɵinjectDebugSessionRecorder,
   ɵinjectCorrelationIdService,
   ɵinjectCraftSsrPolicy,
   ɵinjectCraftSecurityPolicy,
@@ -4872,7 +4872,7 @@ class PendingRenderedNode implements RenderedNode {
       return;
 
     const session = runInCraftContext(this.context.injector, () =>
-      ɵinjectSendContextSession(),
+      ɵinjectDebugSessionRecorder(),
     );
     if (!session?.activeClip) return;
     const correlationId = runInCraftContext(
@@ -4926,7 +4926,7 @@ class PendingRenderedNode implements RenderedNode {
     const pending = this.pendingOperation;
     if (!pending) return;
     const session = runInCraftContext(this.context.injector, () =>
-      ɵinjectSendContextSession(),
+      ɵinjectDebugSessionRecorder(),
     );
     if (session?.activeClip)
       session.capture('pending', 'failed', {
@@ -6776,7 +6776,7 @@ class DeferRenderedNode implements RenderedNode {
     }
     if (isCraftReplaying() && !replay) return Promise.resolve('error');
     const session = runInCraftContext(this.context.injector, () =>
-      ɵinjectSendContextSession(),
+      ɵinjectDebugSessionRecorder(),
     );
     const activation =
       session && !replay

@@ -13,6 +13,8 @@ export default defineConfig({
       '@craft-ts/core/internal': path.join(root, 'libs/core/src/internal.ts'),
       '@craft-ts/core/server': path.join(root, 'libs/core/src/server.ts'),
       '@craft-ts/core': path.join(root, 'libs/core/src/index.ts'),
+      '@craft-ts/ai/style': path.join(root, 'libs/ai/src/style.ts'),
+      '@craft-ts/ai': path.join(root, 'libs/ai/src/index.ts'),
       '@craft-ts/component': path.join(root, 'libs/component/src/index.ts'),
       '@craft-ts/style': path.join(root, 'libs/style/src/index.ts'),
       '@craft-ts/style-testing': path.join(

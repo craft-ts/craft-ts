@@ -7,7 +7,7 @@ import type {
   SendContextReplayExport,
   SendContextReplaySnapshot,
   SendContextSessionParticipant,
-} from '@craft-ts/core';
+} from '@craft-ts/ai';
 
 /**
  * What the replay knows about a recording, with no state and no browser: the
@@ -799,7 +799,10 @@ export type E2eComparisonResponse = Readonly<{
   sessionId: string;
   observed: Readonly<Record<string, unknown>>;
   observedSource?: string;
-  baselines: readonly Readonly<{ source: string; session: Readonly<Record<string, unknown>> }>[];
+  baselines: readonly Readonly<{
+    source: string;
+    session: Readonly<Record<string, unknown>>;
+  }>[];
   /** Computed by the log server with the shared module; absent from older servers. */
   comparison?: SessionTraceComparison;
 }>;
@@ -839,9 +842,9 @@ export function parseE2eComparisonResponse(
 }
 
 /** The portable session's events, in the shape the trace normalizer reads. */
-export function portableEvents(
-  session: Readonly<Record<string, unknown>>,
-): { events: Readonly<Record<string, unknown>>[] } {
+export function portableEvents(session: Readonly<Record<string, unknown>>): {
+  events: Readonly<Record<string, unknown>>[];
+} {
   const events = session['events'];
   return { events: Array.isArray(events) ? events.filter(isRecord) : [] };
 }

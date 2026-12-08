@@ -1,4 +1,4 @@
-import type { SendContextEvent } from '@craft-ts/core';
+import type { SendContextEvent } from '@craft-ts/ai';
 import {
   clockLabel,
   countdownLabel,

@@ -1,8 +1,8 @@
+import { provideCraftRootComponent } from '@craft-ts/component';
 import {
-  provideCraftRootComponent,
   provideSendContextLauncherComponent,
   provideSendContextToAi,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import {
   RealCraftTemporalRuntime,
   craftAppConfig,

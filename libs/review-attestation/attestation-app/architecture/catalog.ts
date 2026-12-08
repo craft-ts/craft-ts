@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "6f5d66f1bf69bbd6",
+  "graphHash": "b1272ed08b0d9cf7",
   "routes": [
     "",
     "application",
@@ -506,7 +506,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:259>"
+      "url": "<unresolved:ai-send-context-chat.ts:264>"
     }
   ],
   "uniques": [],
@@ -584,21 +584,21 @@ export const architectureCatalog = {
       {
         "kind": "component",
         "name": "AiContextMenu",
-        "file": "libs/component/src/lib/ai/ai-context-menu.ts"
+        "file": "libs/ai/src/lib/ai-context-menu.ts"
       }
     ],
     "aiSendContextChatState": [
       {
         "kind": "component",
         "name": "AiSendContextChat",
-        "file": "libs/component/src/lib/ai/ai-send-context-chat.ts"
+        "file": "libs/ai/src/lib/ai-send-context-chat.ts"
       }
     ],
     "aiSendDialogState": [
       {
         "kind": "component",
         "name": "AiSendDialog",
-        "file": "libs/component/src/lib/ai/ai-send-dialog.ts"
+        "file": "libs/ai/src/lib/ai-send-dialog.ts"
       }
     ],
     "craftRouterOutletState": [

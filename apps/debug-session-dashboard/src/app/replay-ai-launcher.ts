@@ -1,9 +1,6 @@
 import { i18n } from '../shared/util/catalog';
-import {
-  AiSendContextLauncher,
-  craftComponent,
-  type Output,
-} from '@craft-ts/component';
+import { craftComponent, type Output } from '@craft-ts/component';
+import { AiSendContextLauncher } from '@craft-ts/ai';
 import { AiChatBridge } from './replay-ai-bridge.service';
 import { ReplayState } from '../shared/state/replay-state';
 
@@ -22,6 +19,9 @@ export const AiChatLauncherBridge = craftComponent(
     // or the read would see the starting value and never follow it.
     yield* ReplayState();
     yield* (yield* AiChatBridge()).register(() => inputs.onOpen());
-    return AiSendContextLauncher({ onOpen: inputs.onOpen, label: i18n.t('aiLauncherLabel') });
+    return AiSendContextLauncher({
+      onOpen: inputs.onOpen,
+      label: i18n.t('aiLauncherLabel'),
+    });
   },
 );

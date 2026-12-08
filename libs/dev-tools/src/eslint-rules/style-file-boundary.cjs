@@ -2,12 +2,14 @@ const { existsSync } = require('node:fs');
 const { basename, dirname, resolve } = require('node:path');
 
 // `@craft-ts/component/style` carries only tokens declared in the framework's
-// own sheets (the AI launcher's position), so it is safe to evaluate in Node.
+// own sheets (the pending loader, the skip link), so it is safe to evaluate in
+// Node. `@craft-ts/ai/style` does the same for the AI launcher's position.
 // `@craft-ts/ui/style` is the same kind of entry for the design system: the theme
 // and the sheets, no component.
 const ALLOWED_MODULES = [
   '@craft-ts/style',
   '@craft-ts/component/style',
+  '@craft-ts/ai/style',
   '@craft-ts/ui/style',
 ];
 

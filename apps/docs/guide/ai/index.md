@@ -12,6 +12,14 @@ There are three complementary layers:
    assemble a selected screen, timeline, snapshot, and optional DOM/CSS capture
    before copying or sending it to an AI service.
 
+The application-side tools — the context overlay, debug-session recording,
+replay and guided resume — ship in their own package, so `@craft-ts/core` and
+`@craft-ts/component` never load them:
+
+```bash
+npm install @craft-ts/ai@beta
+```
+
 ## Choose the right surface
 
 | Need                                                        | Start here                                           | Access                                     |

@@ -12,6 +12,8 @@ const aliases = {
   '@craft-ts/core/internal': resolve(root, '../../core/src/internal.ts'),
   '@craft-ts/core/server': resolve(root, '../../core/src/server.ts'),
   '@craft-ts/core': resolve(root, '../../core/src/index.ts'),
+  '@craft-ts/ai/style': resolve(root, '../../ai/src/style.ts'),
+  '@craft-ts/ai': resolve(root, '../../ai/src/index.ts'),
   '@craft-ts/component': resolve(root, '../../component/src/index.ts'),
   '@craft-ts/style': resolve(root, '../../style/src/index.ts'),
   '@craft-ts/style-testing/review/frame': resolve(

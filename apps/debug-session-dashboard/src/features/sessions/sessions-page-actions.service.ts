@@ -7,7 +7,7 @@ import {
 import {
   supportsDebugSessionExportVersion,
   supportsDebugSessionReplayVersion,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import { plural } from '../../shared/util/replay-model';
 import { ReplayState, routeSessionId } from '../../shared/state/replay-state';
 import {
@@ -29,7 +29,9 @@ export const { SessionPageActions } = craftService(
     const { pendingDeleteSessionId } = (yield* ReplayState()).imperative;
     yield* craftExpose('deleteIncompatibleSessions', function* () {
       const ids = (yield* archive.sessions.savedSessions())
-        .filter((item) => item.status !== 'recording' && !hasSupportedVersions(item))
+        .filter(
+          (item) => item.status !== 'recording' && !hasSupportedVersions(item),
+        )
         .map((item) => item.id);
       if (ids.length === 0) return;
       if (

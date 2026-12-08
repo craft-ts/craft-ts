@@ -3,7 +3,7 @@ import {
   splitPageReloads,
   validateDebugSessionExport,
   type ReplayTailCut,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import { craftExpose, craftService, craftUse } from '@craft-ts/core';
 import {
   after,
@@ -724,7 +724,10 @@ export const { ReplaySession } = craftService(
     yield* craftExpose('toggleReplay', toggleReplay);
     yield* craftExpose('stepNextReplayAction', stepNextReplayAction);
     yield* craftExpose('skipReplayWait', skipReplayWait);
-    yield* craftExpose('dismissWarningsAndSkipReplayWait', dismissWarningsAndSkipReplayWait);
+    yield* craftExpose(
+      'dismissWarningsAndSkipReplayWait',
+      dismissWarningsAndSkipReplayWait,
+    );
     yield* craftExpose('seekReplayToWarning', seekReplayToWarning);
     yield* craftExpose('seekReplayToIndex', seekReplayToIndex);
     yield* craftExpose('seekReplayToEvent', seekReplayToEvent);

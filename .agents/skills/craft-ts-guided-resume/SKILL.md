@@ -242,8 +242,8 @@ as MCP, bridge, or provider diagnostics unless they need to change something.
   whose URL carries this request id. Pass its `clientId` to `app.*` and `page`;
   leave the replay dashboard open and do not drive it as the target app.
 - **guided-resume** missing in the app: say which providers to add
-  (`provideCraftGuidedResume` and `provideCraftGuidedResumeChat` next to
-  `provideCraftDevTools`) and stop there.
+  (`provideCraftGuidedResume` and `provideCraftGuidedResumeChat` from
+  `@craft-ts/ai`, next to `provideCraftDevTools`) and stop there.
 - **bridge** held by another session: nothing to do, calls are relayed.
 
 Never kill a process or edit the person's configuration to get there; ask.

@@ -3,7 +3,7 @@ import {
   CRAFT_DEBUG_SNAPSHOT_QUERY_PARAM,
   CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM,
   type DebugAppSnapshot,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import { craftExpose, craftService, craftUse } from '@craft-ts/core';
 import {
   newUuid,

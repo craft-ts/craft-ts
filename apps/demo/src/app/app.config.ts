@@ -2,11 +2,14 @@ import {
   provideCraftGlobalErrorComponent,
   provideCraftRootComponent,
   provideCraftRouteLoadErrorComponent,
-  provideCraftDebugSessionCapture,
-  provideCraftDebugReplayBridge,
   provideCraftLoopGuard,
-  provideSendContextToAi,
 } from '@craft-ts/component';
+import {
+  provideCraftDebugReplayBridge,
+  provideCraftDebugSessionCapture,
+  provideSendContextEventEnricher,
+  provideSendContextToAi,
+} from '@craft-ts/ai';
 import {
   Console,
   CraftCircularDependencyError,
@@ -15,7 +18,6 @@ import {
   isCraftNotSettled,
   provideCorrelationIdTracking,
   provideCraftRouter,
-  provideSendContextEventEnricher,
   provideGlobalPersisterHandlerService,
   provideLocalStoragePersister,
   provideSessionStoragePersister,

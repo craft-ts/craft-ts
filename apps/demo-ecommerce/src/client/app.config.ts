@@ -1,10 +1,10 @@
+import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   provideCraftDebugReplayBridge,
   provideCraftDebugSessionCapture,
   provideCraftGuidedResumeChat,
   provideCraftGuidedResume,
-  provideCraftRootComponent,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import {
   craftAppConfig,
   provideCraftRouter,

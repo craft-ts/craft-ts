@@ -8,8 +8,8 @@ import {
   pre,
   withComponentProviders,
   type Input,
-  isCraftDebugReplayLaunch,
 } from '@craft-ts/component';
+import { isCraftDebugReplayLaunch } from '@craft-ts/ai';
 import {
   craftService,
   craftMethod,
@@ -103,7 +103,8 @@ const GlobalQuery = craftComponent(
         button(
           'GoToPreviousUser',
           {
-            class: buttonUi.root, 'data-variant': 'secondary',
+            class: buttonUi.root,
+            'data-variant': 'secondary',
             type: 'button',
             click: function* () {
               (yield* GlobalQueryView()).navigatePrevious();

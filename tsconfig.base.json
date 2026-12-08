@@ -37,6 +37,8 @@
         "./libs/core/src/behavior-proofs.vitest-setup.ts"
       ],
       "@craft-ts/component": ["./libs/component/src/index.ts"],
+      "@craft-ts/ai/style": ["./libs/ai/src/style.ts"],
+      "@craft-ts/ai": ["./libs/ai/src/index.ts"],
       "@craft-ts/session-trace": ["./packages/session-trace/src/index.ts"],
       "@craft-ts/playwright-sessions": [
         "./libs/playwright-sessions/src/index.ts"

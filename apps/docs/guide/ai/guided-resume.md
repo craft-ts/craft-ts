@@ -39,7 +39,7 @@ The app opts in, in development only:
 import {
   provideCraftGuidedResume,
   provideCraftGuidedResumeChat,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 
 providers: [

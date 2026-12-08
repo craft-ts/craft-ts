@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "6914572091e6be51",
+  "graphHash": "69f5a6c6ba365c35",
   "routes": [],
   "services": [
     "CraftFieldCheckboxControl",
@@ -13,55 +13,23 @@ export const architectureCatalog = {
     "StoragePersister",
     "StorageService",
     "TaskRepositoryService",
-    "aiContextMenuDismissal",
-    "aiSendContextChatState",
-    "aiSendDialogState",
     "craftRouterOutletState",
     "quickstartTaskPageView"
   ],
   "components": [
-    "AiContextMenu",
-    "AiSendContextChat",
-    "AiSendContextLauncher",
-    "AiSendDialog",
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
     "CraftRouterOutlet",
     "QuickstartTaskPage",
     "craftPending"
   ],
   "primitives": [
-    "busy",
-    "captureError",
-    "captureInProgress",
     "clearAllCache",
-    "error",
     "exception",
     "exceptionTag",
     "hasTask",
     "hasTaskException",
-    "panelOffset",
-    "sendContextInstruction",
-    "sendContextPromptOptions",
-    "sendContextToAi",
-    "sendDialogCopied",
-    "sendDialogInstruction",
-    "sendDialogPromptOptions",
-    "setBusy",
-    "setCaptureError",
-    "setCaptureInProgress",
-    "setCopied",
-    "setError",
-    "setExpanded",
-    "setInstruction",
-    "setOptions",
-    "setPanelOffset",
-    "setPromptOptions",
-    "setStatus",
-    "setTimelineExpanded",
-    "status",
     "taskQuery",
     "taskStatus",
-    "timelineExpanded",
     "title"
   ],
   "sources": [
@@ -69,17 +37,9 @@ export const architectureCatalog = {
     "source$ (source$)"
   ],
   "serverFunctionFamilies": [],
-  "httpEndpoints": [
-    {
-      "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:259>"
-    }
-  ],
+  "httpEndpoints": [],
   "uniques": [],
   "providers": [
-    "aiContextMenuDismissal",
-    "aiSendContextChatState",
-    "aiSendDialogState",
     "craftRouterOutletState",
     "quickstartTaskPageView"
   ],
@@ -87,15 +47,6 @@ export const architectureCatalog = {
   "componentProviders": {
     "QuickstartTaskPage": [
       "quickstartTaskPageView"
-    ],
-    "AiContextMenu": [
-      "aiContextMenuDismissal"
-    ],
-    "AiSendContextChat": [
-      "aiSendContextChatState"
-    ],
-    "AiSendDialog": [
-      "aiSendDialogState"
     ],
     "CraftRouterOutlet": [
       "craftRouterOutletState"
@@ -107,27 +58,6 @@ export const architectureCatalog = {
         "kind": "component",
         "name": "QuickstartTaskPage",
         "file": "apps/quickstart-effect/src/app/task-page.ts"
-      }
-    ],
-    "aiContextMenuDismissal": [
-      {
-        "kind": "component",
-        "name": "AiContextMenu",
-        "file": "libs/component/src/lib/ai/ai-context-menu.ts"
-      }
-    ],
-    "aiSendContextChatState": [
-      {
-        "kind": "component",
-        "name": "AiSendContextChat",
-        "file": "libs/component/src/lib/ai/ai-send-context-chat.ts"
-      }
-    ],
-    "aiSendDialogState": [
-      {
-        "kind": "component",
-        "name": "AiSendDialog",
-        "file": "libs/component/src/lib/ai/ai-send-dialog.ts"
       }
     ],
     "craftRouterOutletState": [
@@ -155,9 +85,6 @@ export const architectureCatalog = {
   "browserBoundaryServices": [],
   "scopes": {
     "quickstartTaskPageView": "toProvide",
-    "aiContextMenuDismissal": "toProvide",
-    "aiSendContextChatState": "toProvide",
-    "aiSendDialogState": "toProvide",
     "craftRouterOutletState": "toProvide",
     "StorageService": "abstract",
     "CraftLogServerUrl": "abstract",

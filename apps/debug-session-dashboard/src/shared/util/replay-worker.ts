@@ -2,7 +2,7 @@ import {
   planThumbnailCapturePoints,
   type ReplayTailCut,
   type ThumbnailCapturePoint,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import { exposeReplayWorkerSurface } from './replay-browser';
 import {
   activeReplayParticipantId,
@@ -132,7 +132,8 @@ export function installReplayWorkerSurface(
 ): void {
   const surface: ReplayWorkerSurface = {
     snapshot,
-    plan: (options) => planThumbnailCapturePoints(replayedEvents(visibleEvents()), options),
+    plan: (options) =>
+      planThumbnailCapturePoints(replayedEvents(visibleEvents()), options),
     advanceTo: () => {
       // Keep the application on the recorded clock. Fast-forward seeking can
       // overlap async queries and compare a later checkpoint with stale data.

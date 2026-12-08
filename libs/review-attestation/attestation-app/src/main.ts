@@ -1,14 +1,13 @@
+import { bootstrapCraft, provideCraftRootComponent } from '@craft-ts/component';
 import {
-  bootstrapCraft,
-  provideCraftRootComponent,
+  provideSendContextEventEnricher,
   provideSendContextToAi,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 import {
   craftAppConfig,
   provideCraftRouter,
   provideCraftSchemaValidationPolicy,
   provideFnWrapper,
-  provideSendContextEventEnricher,
   withHashLocation,
 } from '@craft-ts/core';
 import { ReviewApp } from './review-app';

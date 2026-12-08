@@ -13,6 +13,8 @@ const aliases = {
   '@craft-ts/core/internal': resolve(root, '../../core/src/internal.ts'),
   '@craft-ts/core/server': resolve(root, '../../core/src/server.ts'),
   '@craft-ts/core': resolve(root, '../../core/src/index.ts'),
+  '@craft-ts/ai/style': resolve(root, '../../ai/src/style.ts'),
+  '@craft-ts/ai': resolve(root, '../../ai/src/index.ts'),
   '@craft-ts/component': resolve(root, '../../component/src/index.ts'),
   // The review server's own plugin, before the bare entry swallows it.
   '@craft-ts/style/vite': resolve(root, '../../style/src/plugin/vite.ts'),

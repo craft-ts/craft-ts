@@ -43,6 +43,8 @@ export default defineConfig({
         workspaceRoot,
         'packages/session-trace/src/index.ts',
       ),
+      '@craft-ts/ai/style': path.join(workspaceRoot, 'libs/ai/src/style.ts'),
+      '@craft-ts/ai': path.join(workspaceRoot, 'libs/ai/src/index.ts'),
       '@craft-ts/component': path.join(
         workspaceRoot,
         'libs/component/src/index.ts',

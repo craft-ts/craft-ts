@@ -10,12 +10,11 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
+import { CraftTemporalRuntime, CraftRouter } from '@craft-ts/core';
 import {
-  CraftTemporalRuntime,
-  CraftRouter,
   DEBUG_SESSION_EXPORT_VERSION,
   DEBUG_SESSION_REPLAY_VERSION,
-} from '@craft-ts/core';
+} from '@craft-ts/ai';
 import { DocCallout } from '@craft-ts/ui';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import {
@@ -68,11 +67,14 @@ function* sessionOverview(): Generator<unknown, SessionsOverview, unknown> {
   const visibleSessions =
     current === 'all'
       ? sessions
-      : sessions.filter((item) => isDerivedSession(item) === (current === 'derived'));
+      : sessions.filter(
+          (item) => isDerivedSession(item) === (current === 'derived'),
+        );
   const days = yield* archive.sessions.retentionDays();
   const cutoff = (yield* CraftTemporalRuntime()).dateNow() - days * 86400000;
   const expiredCount = sessions.filter(
-    (item) => item.status !== 'recording' && Date.parse(item.createdAt) < cutoff,
+    (item) =>
+      item.status !== 'recording' && Date.parse(item.createdAt) < cutoff,
   ).length;
   const incompatibleCount = sessions.filter(
     (item) => item.status !== 'recording' && !hasSupportedVersions(item),
@@ -97,10 +99,7 @@ function* sessionOverview(): Generator<unknown, SessionsOverview, unknown> {
  * person made; the sessions the resume tooling recorded from them sit in their
  * own view, and each recording says what came out of it.
  */
-export const SessionsPage = craftComponent(
-  'SessionsPage',
-  {},
-  function* () {
+export const SessionsPage = craftComponent('SessionsPage', {}, function* () {
   const head = div({ class: ui.listHead }, [
     div([
       heading({ class: ui.title }, i18n.t('copy.copy168')),
@@ -142,7 +141,8 @@ export const SessionsPage = craftComponent(
         },
       },
       function* () {
-        const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
+        const _savedSessions =
+          yield* (yield* SessionArchive()).sessions.savedSessions();
         const sessions = _savedSessions;
         const _recordingCountValue = (yield* sessionOverview()).recordingCount;
         const count =
@@ -177,7 +177,8 @@ export const SessionsPage = craftComponent(
     },
     [
       span(function* () {
-        const _retentionDays = yield* (yield* SessionArchive()).sessions.retentionDays();
+        const _retentionDays =
+          yield* (yield* SessionArchive()).sessions.retentionDays();
         const overview = yield* sessionOverview();
         const _expiredCount = overview.expiredCount;
         const _incompatibleCount = overview.incompatibleCount;
@@ -208,11 +209,13 @@ export const SessionsPage = craftComponent(
             'data-variant': 'secondary',
             'data-lab': 'delete-incompatible-sessions',
             hidden: function* () {
-              const _incompatibleCount = (yield* sessionOverview()).incompatibleCount;
+              const _incompatibleCount = (yield* sessionOverview())
+                .incompatibleCount;
               return _incompatibleCount === 0;
             },
             disabled: function* () {
-              const _reachable = yield* (yield* SessionArchive()).sessions.reachable();
+              const _reachable =
+                yield* (yield* SessionArchive()).sessions.reachable();
               return !_reachable;
             },
             'data-tooltip':
@@ -235,16 +238,22 @@ export const SessionsPage = craftComponent(
               return _expiredCount === 0;
             },
             disabled: function* () {
-              const _reachable = yield* (yield* SessionArchive()).sessions.reachable();
+              const _reachable =
+                yield* (yield* SessionArchive()).sessions.reachable();
               return !_reachable;
             },
             click: function* () {
               const overview = yield* sessionOverview();
               const _expiredCount = overview.expiredCount;
               const count = _expiredCount;
-              const _retentionDays = yield* (yield* SessionArchive()).sessions.retentionDays();
+              const _retentionDays =
+                yield* (yield* SessionArchive()).sessions.retentionDays();
               const days = _retentionDays;
-              if (count > 0) yield* (yield* SessionPageActions()).pruneExpiredSessions(count, days);
+              if (count > 0)
+                yield* (yield* SessionPageActions()).pruneExpiredSessions(
+                  count,
+                  days,
+                );
             },
           },
           i18n.t('copy.copy171'),
@@ -253,282 +262,318 @@ export const SessionsPage = craftComponent(
     ],
   );
 
-  const unreachable = div({ class: ui.gap, hidden: function* () {
-    return yield* (yield* SessionArchive()).sessions.reachable();
-  } }, [
-    DocCallout({
-      tone: lit('warning'),
-      caption: lit('Archive injoignable'),
-      body: content(() => [
-        p(
-          { 'data-lab': 'archive-status', role: 'status' },
-          i18n.t('copy.copy172'),
-        ),
-      ]),
-    }),
-  ]);
+  const unreachable = div(
+    {
+      class: ui.gap,
+      hidden: function* () {
+        return yield* (yield* SessionArchive()).sessions.reachable();
+      },
+    },
+    [
+      DocCallout({
+        tone: lit('warning'),
+        caption: lit('Archive injoignable'),
+        body: content(() => [
+          p(
+            { 'data-lab': 'archive-status', role: 'status' },
+            i18n.t('copy.copy172'),
+          ),
+        ]),
+      }),
+    ],
+  );
 
   const rows = ul(
     { class: ui.sessions },
-    forNode(function* () {
-      return (yield* sessionOverview()).visibleSessions;
-    }, { track: (saved) => saved.id }, (saved) =>
-      li({ class: ui.row }, [
-        button(
-          'savedSession',
-          {
-            type: 'button',
-            class: ui.rowOpen,
-            'data-lab': 'saved-session',
-            click: function* () {
-              const item = yield* saved();
-              yield* CraftRouter.navigate({
-                to: 'sessions/:sessionId',
-                params: { sessionId: item.id },
-              });
-            },
-          },
-          [
-            span({ class: ui.rowTitle }, [
-              span(function* () {
+    forNode(
+      function* () {
+        return (yield* sessionOverview()).visibleSessions;
+      },
+      { track: (saved) => saved.id },
+      (saved) =>
+        li({ class: ui.row }, [
+          button(
+            'savedSession',
+            {
+              type: 'button',
+              class: ui.rowOpen,
+              'data-lab': 'saved-session',
+              click: function* () {
                 const item = yield* saved();
-                return sessionDate.format(new Date(item.createdAt));
-              }),
-              span(
-                {
-                  class: badgeUi.root,
-                  'data-tone': function* () {
+                yield* CraftRouter.navigate({
+                  to: 'sessions/:sessionId',
+                  params: { sessionId: item.id },
+                });
+              },
+            },
+            [
+              span({ class: ui.rowTitle }, [
+                span(function* () {
+                  const item = yield* saved();
+                  return sessionDate.format(new Date(item.createdAt));
+                }),
+                span(
+                  {
+                    class: badgeUi.root,
+                    'data-tone': function* () {
+                      const item = yield* saved();
+                      return item.status === 'recording'
+                        ? 'tip'
+                        : item.status === 'interrupted'
+                          ? 'warning'
+                          : 'important';
+                    },
+                    hidden: function* () {
+                      const item = yield* saved();
+                      return item.status === 'completed' && !item.truncated;
+                    },
+                  },
+                  function* () {
                     const item = yield* saved();
                     return item.status === 'recording'
-                      ? 'tip'
+                      ? i18n.t('copy.copy173')
                       : item.status === 'interrupted'
-                        ? 'warning'
-                        : 'important';
+                        ? i18n.t('copy.copy174')
+                        : i18n.t('copy.copy175');
                   },
+                ),
+                span(
+                  {
+                    class: badgeUi.root,
+                    'data-tone': 'danger',
+                    'data-lab': 'replay-compatibility',
+                    'data-tooltip': function* () {
+                      const item = yield* saved();
+                      return `Format v${item.recordingVersion}, replay v${item.replayVersion}. Ce dashboard rejoue le format v${DEBUG_SESSION_EXPORT_VERSION}, replay v${DEBUG_SESSION_REPLAY_VERSION}.`;
+                    },
+                    hidden: function* () {
+                      const savedItem = yield* saved();
+                      return hasSupportedVersions(savedItem);
+                    },
+                  },
+                  i18n.t('copy.copy176'),
+                ),
+              ]),
+              span({ class: ui.rowMeta }, function* () {
+                const item = yield* saved();
+                return [
+                  shortUrl(item.startUrl),
+                  plural(item.participantCount ?? 1, 'onglet'),
+                  plural(item.eventCount, 'événement'),
+                ].join(' · ');
+              }),
+              // The same browser's previous session, when this one began after a pause.
+              span(
+                {
+                  class: ui.rowLineage,
+                  'data-lab': 'session-continuation',
                   hidden: function* () {
-                    const item = yield* saved();
-                    return item.status === 'completed' && !item.truncated;
+                    const savedItem = yield* saved();
+                    return !savedItem.continuesFrom;
                   },
                 },
                 function* () {
-                  const item = yield* saved();
-                  return item.status === 'recording'
-                    ? i18n.t('copy.copy173')
-                    : item.status === 'interrupted'
-                      ? i18n.t('copy.copy174')
-                      : i18n.t('copy.copy175');
+                  const _savedSessions =
+                    yield* (yield* SessionArchive()).sessions.savedSessions();
+                  return `↳ ${continuationLabel(yield* saved(), _savedSessions)}`;
                 },
               ),
+              // Where it came from, for a session the resume tooling recorded.
               span(
                 {
-                  class: badgeUi.root,
-                  'data-tone': 'danger',
-                  'data-lab': 'replay-compatibility',
-                  'data-tooltip': function* () {
-                    const item = yield* saved();
-                    return `Format v${item.recordingVersion}, replay v${item.replayVersion}. Ce dashboard rejoue le format v${DEBUG_SESSION_EXPORT_VERSION}, replay v${DEBUG_SESSION_REPLAY_VERSION}.`;
-                  },
+                  class: ui.rowLineage,
+                  'data-lab': 'session-derivation',
                   hidden: function* () {
                     const savedItem = yield* saved();
-                    return hasSupportedVersions(savedItem);
+                    return !isDerivedSession(savedItem);
                   },
                 },
-                i18n.t('copy.copy176'),
+                function* () {
+                  const _savedRecipes =
+                    yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
+                  const _savedSessions =
+                    yield* (yield* SessionArchive()).sessions.savedSessions();
+                  return `↳ ${derivationLabel(yield* saved(), _savedSessions, _savedRecipes)}`;
+                },
               ),
-            ]),
-            span({ class: ui.rowMeta }, function* () {
-              const item = yield* saved();
-              return [
-                shortUrl(item.startUrl),
-                plural(item.participantCount ?? 1, 'onglet'),
-                plural(item.eventCount, 'événement'),
-              ].join(' · ');
-            }),
-            // The same browser's previous session, when this one began after a pause.
-            span(
-              {
-                class: ui.rowLineage,
-                'data-lab': 'session-continuation',
-                hidden: function* () {
-                  const savedItem = yield* saved();
-                  return !savedItem.continuesFrom;
-                },
-              },
-              function* () {
-                const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
-                return `↳ ${continuationLabel(yield* saved(), _savedSessions)}`;
-              },
-            ),
-            // Where it came from, for a session the resume tooling recorded.
-            span(
-              {
-                class: ui.rowLineage,
-                'data-lab': 'session-derivation',
-                hidden: function* () {
-                  const savedItem = yield* saved();
-                  return !isDerivedSession(savedItem);
-                },
-              },
-              function* () {
-                const _savedRecipes = yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
-                const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
-                return `↳ ${derivationLabel(yield* saved(), _savedSessions, _savedRecipes)}`;
-              },
-            ),
-            // What came out of it, for a recording.
-            span(
-              {
-                class: ui.rowChips,
-                hidden: function* () {
-                  const item = yield* saved();
-                  const _savedRecipes = yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
-                  const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
-                  return (
-                    isDerivedSession(item) ||
-                    ((item.resumeCount ?? 0) === 0 &&
-                      (item.recipeCount ?? 0) === 0 &&
-                      derivedSessionsOf(item.id, _savedSessions, _savedRecipes)
-                        .length === 0)
-                  );
-                },
-              },
-              [
-                span(
-                  {
-                    class: badgeUi.root,
-                    'data-tone': 'tip',
-                    'data-lab': 'resume-count',
-                    hidden: function* () {
-                      const savedItem = yield* saved();
-                      return (savedItem.resumeCount ?? 0) === 0;
-                    },
-                  },
-                  function* () {
-                    const savedItem = yield* saved();
-                    return plural(
-                      savedItem.resumeCount ?? 0,
-                      'point de reprise',
-                      'points de reprise',
-                    );
-                  },
-                ),
-                span(
-                  {
-                    class: badgeUi.root,
-                    'data-tone': 'tip',
-                    'data-lab': 'recipe-count',
-                    hidden: function* () {
-                      const savedItem = yield* saved();
-                      return (savedItem.recipeCount ?? 0) === 0;
-                    },
-                  },
-                  function* () {
-                    const savedItem = yield* saved();
-                    return plural(savedItem.recipeCount ?? 0, 'recette');
-                  },
-                ),
-                span(
-                  {
-                    class: badgeUi.root,
-                    'data-tone': 'info',
-                    'data-lab': 'derived-count',
-                    hidden: function* () {
-                      const item = yield* saved();
-                      const _savedRecipes = yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
-                      const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
-                      return (
+              // What came out of it, for a recording.
+              span(
+                {
+                  class: ui.rowChips,
+                  hidden: function* () {
+                    const item = yield* saved();
+                    const _savedRecipes =
+                      yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
+                    const _savedSessions =
+                      yield* (yield* SessionArchive()).sessions.savedSessions();
+                    return (
+                      isDerivedSession(item) ||
+                      ((item.resumeCount ?? 0) === 0 &&
+                        (item.recipeCount ?? 0) === 0 &&
                         derivedSessionsOf(
                           item.id,
                           _savedSessions,
                           _savedRecipes,
-                        ).length === 0
-                      );
-                    },
-                  },
-                  function* () {
-                    const item = yield* saved();
-                    const _savedRecipes = yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
-                    const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
-                    return plural(
-                      derivedSessionsOf(item.id, _savedSessions, _savedRecipes)
-                        .length,
-                      'session issue',
-                      'sessions issues',
+                        ).length === 0)
                     );
                   },
-                ),
-              ],
-            ),
-          ],
-        ),
-        div({ class: ui.rowActions }, [
-          button(
-            'deleteSavedSession',
-            {
-              type: 'button',
-              class: buttonUi.root,
-              'data-lab': 'delete-session',
-              'data-variant': 'link',
-              hidden: function* () {
-                const item = yield* saved();
-                return (yield* (yield* ReplayState()).imperative.pendingDeleteSessionId()) === item.id;
-              },
-              'aria-label': function* () {
-                const item = yield* saved();
-                return i18n.t('sessionDeleteLabel', { sessionId: item.id });
-              },
-              'data-tooltip': 'Supprime cette session de l’archive locale.',
-              click: function* () {
-                const item = yield* saved();
-                (yield* ReplayState()).imperative.setStates({ pendingDeleteSessionId: item.id });
-              },
-            },
-            i18n.t('copy.copy178'),
-          ),
-          div(
-            {
-              class: ui.confirm,
-              'data-lab': 'delete-confirmation',
-              role: 'group',
-              'aria-label': 'Confirmer la suppression de la session',
-              hidden: function* () {
-                const item = yield* saved();
-                return (yield* (yield* ReplayState()).imperative.pendingDeleteSessionId()) !== item.id;
-              },
-            },
-            [
-              span(i18n.t('copy.copy179')),
-              button(
-                'cancelDeleteSession',
-                {
-                  type: 'button',
-                  class: buttonUi.root,
-                  'data-variant': 'secondary',
-                  'data-lab': 'cancel-delete-session',
-                  click: function* () {
-                    (yield* ReplayState()).imperative.setStates({ pendingDeleteSessionId: undefined });
-                  },
                 },
-                i18n.t('copy.copy180'),
-              ),
-              button(
-                'confirmDeleteSession',
-                {
-                  type: 'button',
-                  class: buttonUi.root,
-                  'data-variant': 'danger',
-                  'data-lab': 'confirm-delete-session',
-                  click: function* () {
-                    const item = yield* saved();
-                    yield* (yield* SessionPageActions()).confirmDeleteSession(item.id);
-                  },
-                },
-                i18n.t('copy.copy181'),
+                [
+                  span(
+                    {
+                      class: badgeUi.root,
+                      'data-tone': 'tip',
+                      'data-lab': 'resume-count',
+                      hidden: function* () {
+                        const savedItem = yield* saved();
+                        return (savedItem.resumeCount ?? 0) === 0;
+                      },
+                    },
+                    function* () {
+                      const savedItem = yield* saved();
+                      return plural(
+                        savedItem.resumeCount ?? 0,
+                        'point de reprise',
+                        'points de reprise',
+                      );
+                    },
+                  ),
+                  span(
+                    {
+                      class: badgeUi.root,
+                      'data-tone': 'tip',
+                      'data-lab': 'recipe-count',
+                      hidden: function* () {
+                        const savedItem = yield* saved();
+                        return (savedItem.recipeCount ?? 0) === 0;
+                      },
+                    },
+                    function* () {
+                      const savedItem = yield* saved();
+                      return plural(savedItem.recipeCount ?? 0, 'recette');
+                    },
+                  ),
+                  span(
+                    {
+                      class: badgeUi.root,
+                      'data-tone': 'info',
+                      'data-lab': 'derived-count',
+                      hidden: function* () {
+                        const item = yield* saved();
+                        const _savedRecipes =
+                          yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
+                        const _savedSessions =
+                          yield* (yield* SessionArchive()).sessions.savedSessions();
+                        return (
+                          derivedSessionsOf(
+                            item.id,
+                            _savedSessions,
+                            _savedRecipes,
+                          ).length === 0
+                        );
+                      },
+                    },
+                    function* () {
+                      const item = yield* saved();
+                      const _savedRecipes =
+                        yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
+                      const _savedSessions =
+                        yield* (yield* SessionArchive()).sessions.savedSessions();
+                      return plural(
+                        derivedSessionsOf(
+                          item.id,
+                          _savedSessions,
+                          _savedRecipes,
+                        ).length,
+                        'session issue',
+                        'sessions issues',
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
+          div({ class: ui.rowActions }, [
+            button(
+              'deleteSavedSession',
+              {
+                type: 'button',
+                class: buttonUi.root,
+                'data-lab': 'delete-session',
+                'data-variant': 'link',
+                hidden: function* () {
+                  const item = yield* saved();
+                  return (
+                    (yield* (yield* ReplayState()).imperative.pendingDeleteSessionId()) ===
+                    item.id
+                  );
+                },
+                'aria-label': function* () {
+                  const item = yield* saved();
+                  return i18n.t('sessionDeleteLabel', { sessionId: item.id });
+                },
+                'data-tooltip': 'Supprime cette session de l’archive locale.',
+                click: function* () {
+                  const item = yield* saved();
+                  (yield* ReplayState()).imperative.setStates({
+                    pendingDeleteSessionId: item.id,
+                  });
+                },
+              },
+              i18n.t('copy.copy178'),
+            ),
+            div(
+              {
+                class: ui.confirm,
+                'data-lab': 'delete-confirmation',
+                role: 'group',
+                'aria-label': 'Confirmer la suppression de la session',
+                hidden: function* () {
+                  const item = yield* saved();
+                  return (
+                    (yield* (yield* ReplayState()).imperative.pendingDeleteSessionId()) !==
+                    item.id
+                  );
+                },
+              },
+              [
+                span(i18n.t('copy.copy179')),
+                button(
+                  'cancelDeleteSession',
+                  {
+                    type: 'button',
+                    class: buttonUi.root,
+                    'data-variant': 'secondary',
+                    'data-lab': 'cancel-delete-session',
+                    click: function* () {
+                      (yield* ReplayState()).imperative.setStates({
+                        pendingDeleteSessionId: undefined,
+                      });
+                    },
+                  },
+                  i18n.t('copy.copy180'),
+                ),
+                button(
+                  'confirmDeleteSession',
+                  {
+                    type: 'button',
+                    class: buttonUi.root,
+                    'data-variant': 'danger',
+                    'data-lab': 'confirm-delete-session',
+                    click: function* () {
+                      const item = yield* saved();
+                      yield* (yield* SessionPageActions()).confirmDeleteSession(
+                        item.id,
+                      );
+                    },
+                  },
+                  i18n.t('copy.copy181'),
+                ),
+              ],
+            ),
+          ]),
         ]),
-      ]),
     ),
   );
 
@@ -537,8 +582,10 @@ export const SessionsPage = craftComponent(
       class: ui.empty,
       'data-lab': 'empty',
       hidden: function* () {
-        const _reachable = yield* (yield* SessionArchive()).sessions.reachable();
-        const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
+        const _reachable =
+          yield* (yield* SessionArchive()).sessions.reachable();
+        const _savedSessions =
+          yield* (yield* SessionArchive()).sessions.savedSessions();
         return _savedSessions.length > 0 || !_reachable;
       },
     },
@@ -549,8 +596,10 @@ export const SessionsPage = craftComponent(
       class: ui.empty,
       'data-lab': 'empty-resume-filter',
       hidden: function* () {
-        const _visibleSessionsValue = (yield* sessionOverview()).visibleSessions;
-        const _savedSessions = yield* (yield* SessionArchive()).sessions.savedSessions();
+        const _visibleSessionsValue = (yield* sessionOverview())
+          .visibleSessions;
+        const _savedSessions =
+          yield* (yield* SessionArchive()).sessions.savedSessions();
         return _savedSessions.length === 0 || _visibleSessionsValue.length > 0;
       },
     },

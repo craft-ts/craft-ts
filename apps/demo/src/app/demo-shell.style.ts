@@ -8,7 +8,7 @@
  * defaults (focus ring, reduced motion) come from craft-ts itself — see
  * `craftStyle()` in `vite.config.ts`.
  */
-import { craftAiLauncherPosition } from '@craft-ts/component/style';
+import { craftAiLauncherPosition } from '@craft-ts/ai/style';
 import {
   alignContent,
   columnGap,
@@ -193,7 +193,12 @@ export const demoShell = craftStyles('demoShell', {
     p(space(3)),
     maxBlockSize(unit.vh(72)),
     provides(scrollPort.block),
-    when(bp.medium, [left(space(8)), right(space(8)), gap(space(5)), p(space(5))]),
+    when(bp.medium, [
+      left(space(8)),
+      right(space(8)),
+      gap(space(5)),
+      p(space(5)),
+    ]),
     borderWidth(lineWidth.hairline),
     borderStyle.solid,
     borderColor(theme.line),

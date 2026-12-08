@@ -1,6 +1,6 @@
 /**
  * `@craft-ts/core/internal` — the runtime hooks the other `@craft-ts/*`
- * packages build on (renderer, streams, effect bridge, debug sessions). Every
+ * packages build on (renderer, streams, effect bridge, AI debug sessions). Every
  * name is `ɵ`-prefixed: no stability guarantee, not for application code.
  */
 export {
@@ -82,6 +82,7 @@ export {
 export { ɵsettledReader, ɵsettledValueReader } from './lib/yieldable';
 export { RAW_REACTIVE_VALUE as ɵRAW_REACTIVE_VALUE } from './lib/reactive-read';
 export {
+  ɵcorrelationIdForDomEvent,
   ɵcurrentCorrelationId,
   ɵinjectCorrelationIdService,
   ɵinjectCorrelationIdServiceIn,
@@ -92,6 +93,7 @@ export {
   ɵisCraftHttpTransportActive,
   ɵinstallCraftHttpReplay,
   ɵadvanceCraftHttpReplay,
+  ɵinvokeCraftHttpTransport,
 } from './lib/craft-http-trace';
 export {
   ɵchildCraftRenderIdentity,
@@ -140,9 +142,18 @@ export {
 export { ɵinjectCraftRouteActivationTracker } from './lib/craft-route-activation';
 export { ɵwithSettledReadObserver } from './lib/craft-settled';
 export {
-  ɵinjectSendContextToAiBuffer,
   ɵwasReplayDomEventCaptured,
   ɵmarkReplayDomEventCaptured,
+  ɵreplayScrollAncestors,
   ɵstableReplaySelector,
-  ɵinjectSendContextSession,
-} from './lib/send-context-to-ai';
+} from './lib/replay-dom-selector';
+export type {
+  ɵDebugSessionEventDetails,
+  ɵDebugSessionEventPhase,
+  ɵDebugSessionEventTarget,
+  ɵDebugSessionRecorder,
+} from './lib/debug-session-recorder';
+export {
+  ɵinjectDebugSessionRecorder,
+  ɵsetDebugSessionRecorderLookup,
+} from './lib/debug-session-recorder';

@@ -20,10 +20,8 @@ import {
   provideCorrelationIdTracking,
   provideCraftDomEventHook,
   provideCraftLazyLoadRetry,
-  provideSendContextSession,
   provideTemplateTrace,
   query,
-  SendContextSession as SendContextSessionService,
   state,
   type CraftDomEvent,
   type CraftServiceInput,
@@ -32,8 +30,12 @@ import {
   ɵinjectCraftNodeEffectFactoryIn,
   ɵresolveCraftDeferReplayTarget,
   ɵsetCraftReplayMode,
+  ɵsetDebugSessionRecorderLookup,
+  type ɵDebugSessionEventDetails,
+  type ɵDebugSessionEventPhase,
+  type ɵDebugSessionRecorder,
 } from '@craft-ts/core/internal';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { craftComponent } from '../component';
 import { withComponentProviders, withHostProps } from '../composition';
 import { craftDirective } from '../directive';
@@ -84,6 +86,31 @@ const renderCraftComponentForSpec = renderCraftComponent as unknown as (
   flush: () => Promise<void>;
   destroy: () => void;
 }>;
+
+/** Records what the renderer reports to a debug session, without `@craft-ts/ai`. */
+function recordRuntimeEvents() {
+  const events: Array<
+    Readonly<{ id: string; kind: string; phase: ɵDebugSessionEventPhase }> &
+      ɵDebugSessionEventDetails
+  > = [];
+  const recorder: ɵDebugSessionRecorder = {
+    activeClip: {},
+    elapsedTime: () => 0,
+    capture: (kind, phase, details = {}) => {
+      const event = {
+        id: `event-${events.length + 1}`,
+        kind,
+        phase,
+        ...details,
+      };
+      events.push(event);
+      return event;
+    },
+  };
+  ɵsetDebugSessionRecorderLookup(() => recorder);
+  onTestFinished(() => ɵsetDebugSessionRecorderLookup(() => null));
+  return { events };
+}
 
 function host(): HTMLElement {
   const element = document.createElement('div');
@@ -1431,67 +1458,6 @@ describe('functional component interpreter', () => {
     await flush();
 
     expect(element.querySelector('p')?.textContent).toBe('1');
-    destroy();
-  });
-
-  it('passes each native click correlation id through to its Craft method', async () => {
-    let session!: import('@craft-ts/core').SendContextSession;
-    const methodCorrelationIds: (string | null)[] = [];
-    const { CorrelatedClickView, provideCorrelatedClickView } = craftService(
-      { name: 'correlatedClickView', providedIn: 'toProvide' },
-      function* () {
-        yield* craftMethod('save', function* () {
-          methodCorrelationIds.push(
-            injectCorrelationIdService()?.lastCorrelationId() ?? null,
-          );
-        });
-      },
-    );
-    const component = craftComponent(
-      'correlatedClick',
-      {
-        providers: [
-          provideCorrelatedClickView(),
-          ...provideSendContextSession(),
-        ],
-      },
-      function* () {
-        session = yield* SendContextSessionService();
-        const { save } = yield* CorrelatedClickView();
-        return button({ click: save }, 'Save');
-      },
-    );
-    const {
-      nativeElement: element,
-      flush,
-      destroy,
-    } = await renderCraftComponentForSpec(component, {
-      providers: [provideCorrelationIdTracking()] as never,
-    });
-    session.startRecord('correlated DOM clicks');
-
-    const target = element.querySelector('button')!;
-    target.click();
-    await flush();
-    target.click();
-    await flush();
-
-    const clicks = session.events.filter(
-      (event) =>
-        event.kind === 'dom' &&
-        event.payload !== undefined &&
-        event.payload !== null &&
-        Object.hasOwn(event.payload, 'action') &&
-        Reflect.get(event.payload, 'action') === 'click',
-    );
-    expect(clicks).toHaveLength(2);
-    expect(clicks.map((event) => event.correlationId)).toEqual(
-      methodCorrelationIds,
-    );
-    expect(clicks[0]?.correlationId).toEqual(expect.any(String));
-    expect(clicks[1]?.correlationId).toEqual(expect.any(String));
-    expect(clicks[0]?.correlationId).not.toBe(clicks[1]?.correlationId);
-
     destroy();
   });
 
@@ -3045,28 +3011,22 @@ describe('functional component interpreter', () => {
   });
 
   it('replays a deferred loader whose recorded lazy import recovered by retrying', async () => {
-    let session!: import('@craft-ts/core').SendContextSession;
+    const session = recordRuntimeEvents();
     let imports = 0;
-    const component = craftComponent(
-      'recordedDeferRetry',
-      { providers: provideSendContextSession() },
-      function* () {
-        session = yield* SendContextSessionService();
-        session.startRecord('defer retry');
-        return deferNode(
-          ({ withRetry }) =>
-            withRetry(
-              imports++ === 0
-                ? Promise.reject(new Error('offline'))
-                : Promise.resolve('Recovered'),
-            ),
-          {
-            trigger: 'immediate',
-            resolve: (value) => p({ class: 'retry-defer-loaded' }, value),
-          },
-        );
-      },
-    );
+    const component = craftComponent('recordedDeferRetry', {}, function* () {
+      return deferNode(
+        ({ withRetry }) =>
+          withRetry(
+            imports++ === 0
+              ? Promise.reject(new Error('offline'))
+              : Promise.resolve('Recovered'),
+          ),
+        {
+          trigger: 'immediate',
+          resolve: (value) => p({ class: 'retry-defer-loaded' }, value),
+        },
+      );
+    });
     const providers = [provideCraftLazyLoadRetry({ attempts: 1, delayMs: 0 })];
     const recorded = await renderCraftComponentForSpec(component, {
       providers,
@@ -3210,13 +3170,12 @@ describe('functional component interpreter', () => {
   it.each(['click', 'keydown'] as const)(
     'records and replays deferred interaction activation from %s without redispatch',
     async (interaction) => {
-      let recordedSession!: import('@craft-ts/core').SendContextSession;
+      const recordedSession = recordRuntimeEvents();
       const loader = vi.fn(async () => 'Ready');
       const component = craftComponent(
         `recordedDefer${interaction}`,
-        { providers: provideSendContextSession() },
+        {},
         function* () {
-          recordedSession = yield* SendContextSessionService();
           return deferNode(loader, {
             trigger: 'interaction',
             resolve: (value) => p({ class: 'recorded-defer-loaded' }, value),
@@ -3226,7 +3185,6 @@ describe('functional component interpreter', () => {
       );
       const { nativeElement, destroy } =
         await renderCraftComponentForSpec(component);
-      recordedSession.startRecord('defer replay');
 
       const trigger = nativeElement.querySelector('button')!;
       if (interaction === 'click') trigger.click();
@@ -3291,7 +3249,6 @@ describe('functional component interpreter', () => {
       } finally {
         ɵsetCraftReplayMode(false);
       }
-      recordedSession.destroy();
     },
   );
 
@@ -3335,14 +3292,12 @@ describe('functional component interpreter', () => {
       );
 
       try {
-        let session!: import('@craft-ts/core').SendContextSession;
+        const session = recordRuntimeEvents();
         const loader = vi.fn(async () => 'Loaded');
         const component = craftComponent(
           `recorded-${trigger}-defer`,
-          { providers: provideSendContextSession() },
+          {},
           function* () {
-            session = yield* SendContextSessionService();
-            session.startRecord(`${trigger} defer`);
             return deferNode(loader, {
               trigger,
               resolve: (value) => p({ class: 'automatic-defer-loaded' }, value),

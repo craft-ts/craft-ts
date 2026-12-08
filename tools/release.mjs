@@ -29,6 +29,13 @@ export const releasePackages = [
     distRoot: 'dist/libs/component',
   },
   {
+    key: 'ai',
+    name: '@craft-ts/ai',
+    project: 'craft-ts-ai',
+    sourceManifest: 'libs/ai/package.json',
+    distRoot: 'dist/libs/ai',
+  },
+  {
     key: 'effect',
     name: '@craft-ts/effect',
     project: 'craft-ts-effect',

@@ -2,7 +2,7 @@ import { runInCraftContext, type CraftInjector } from './host/craft-compat';
 import { ɵinjectCorrelationIdServiceIn } from './correlation-id';
 import { isCraftReplaying } from './craft-replay';
 import { ɵcaptureCraftReplayTarget } from './craft-replay-target';
-import { ɵinjectSendContextSession } from './send-context-to-ai.tokens';
+import { ɵinjectDebugSessionRecorder } from './debug-session-recorder';
 
 export type CraftReplayTrigger = Readonly<{
   name: string;
@@ -18,7 +18,7 @@ export function runCraftReplayTrigger<Result>(
   handler: (correlationId?: string) => Result,
 ): Result {
   const { session, correlationId } = runInCraftContext(injector, () => {
-    const activeSession = ɵinjectSendContextSession();
+    const activeSession = ɵinjectDebugSessionRecorder();
     const service = ɵinjectCorrelationIdServiceIn(injector);
     const active =
       !isCraftReplaying() && activeSession?.activeClip !== undefined;

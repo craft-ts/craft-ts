@@ -84,6 +84,7 @@
     "projects": [
       "craft-ts-core",
       "craft-ts-component",
+      "craft-ts-ai",
       "craft-ts-effect",
       "craft-ts-stream",
       "craft-ts-stream-effect",

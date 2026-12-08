@@ -4,7 +4,11 @@ import {
   environmentDifferences,
   getReplaySteps,
   type ReplayTailCut,
-} from '@craft-ts/component';
+  type SendContextEnvironmentProfile,
+  type SendContextEvent,
+  type SendContextReplayExport,
+  type SendContextSessionParticipant,
+} from '@craft-ts/ai';
 import {
   BrowserDocumentService,
   craftComputed,
@@ -18,10 +22,6 @@ import {
   source$,
   state,
   type InsertionStateFactoryContext,
-  type SendContextEnvironmentProfile,
-  type SendContextEvent,
-  type SendContextReplayExport,
-  type SendContextSessionParticipant,
   type YieldableReactiveValue,
   craftMethod,
 } from '@craft-ts/core';

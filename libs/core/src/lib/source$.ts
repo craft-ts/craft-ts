@@ -21,13 +21,13 @@ import {
 } from './craft-primitive-gen';
 import { yieldableInvocation } from './yieldable';
 import { SourceBranded } from './util/util';
+import { ɵinjectDebugSessionRecorder } from './debug-session-recorder';
 import {
-  ɵinjectSendContextSession,
   ɵmarkReplayDomEventCaptured,
   ɵreplayScrollAncestors,
   ɵstableReplaySelector,
   ɵwasReplayDomEventCaptured,
-} from './send-context-to-ai.tokens';
+} from './replay-dom-selector';
 
 export type SourceDependency<Name extends string> = {
   [K in Name]: ServiceDependencies<'function', {}>;
@@ -200,7 +200,7 @@ export function source$<T, Name extends string = string>(
   );
   const history: T[] = hasInitial ? [options.initial as T] : [];
   const sourceAsSignal = signal<T | undefined>(options.initial);
-  const sendContextSession = ɵinjectSendContextSession();
+  const sendContextSession = ɵinjectDebugSessionRecorder();
 
   const registry = ɵinjectAppSnapshotRegistry();
   if (registry) {

@@ -33,6 +33,8 @@ const styleAlias = {
     workspaceRoot,
     'libs/component/src/style.ts',
   ),
+  '@craft-ts/ai/style': join(workspaceRoot, 'libs/ai/src/style.ts'),
+  '@craft-ts/ai': join(workspaceRoot, 'libs/ai/src/index.ts'),
   '@craft-ts/component': join(workspaceRoot, 'libs/component/src/index.ts'),
   '@craft-ts/ui/style': join(workspaceRoot, 'libs/ui/src/style.ts'),
 };
@@ -58,6 +60,7 @@ export async function loadDemoArchitectureGraph() {
     // examples are written with live outside the demo's own source.
     include: [
       join(workspaceRoot, 'libs/component/src'),
+      join(workspaceRoot, 'libs/ai/src'),
       join(workspaceRoot, 'libs/ui/src'),
     ],
   });

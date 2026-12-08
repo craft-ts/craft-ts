@@ -19,4 +19,6 @@ export declare function packagesOfEntry(
   options?: { readonly typesToo?: boolean },
 ): Map<string, string>;
 
+export declare function modulesOfEntry(entry: string): Set<string>;
+
 export declare const CRAFT_RENDERER_PACKAGE: RegExp;

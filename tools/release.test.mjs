@@ -153,6 +153,7 @@ test('release PRs are limited to manifests and changelog', () => {
   assert.deepEqual(releaseTrackedFiles, [
     'CHANGELOG.md',
     'apps/log-server/package.json',
+    'libs/ai/package.json',
     'libs/attest/package.json',
     'libs/cli/package.json',
     'libs/component/package.json',
@@ -331,6 +332,7 @@ test('releases all public CraftTS packages as one fixed group', () => {
     [
       '@craft-ts/core',
       '@craft-ts/component',
+      '@craft-ts/ai',
       '@craft-ts/effect',
       '@craft-ts/stream',
       '@craft-ts/stream-effect',

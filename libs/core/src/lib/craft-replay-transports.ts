@@ -5,7 +5,7 @@ import {
   ɵresolveOptionalService,
   ɵSERVICE_NOT_FOUND,
 } from './craft-service';
-import type { SendContextSession } from './send-context-to-ai.tokens';
+import type { ɵDebugSessionRecorder } from './debug-session-recorder';
 import {
   ɵinjectCorrelationIdService,
   ɵcurrentCorrelationId,
@@ -271,7 +271,7 @@ export function isCraftReplayTransportValue(
 
 /** @internal Installs capture-only wrappers and restores them when the session ends. */
 export function connectCraftReplayTransportCapture(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   definitions: readonly CraftReplayTransportDefinition[],
 ): () => void {
   const cleanups: Array<() => void> = [];
@@ -338,7 +338,7 @@ export function connectCraftReplayTransportCapture(
 
 /** Records an application-owned transport event after applying its app codec and redactor. */
 export function captureCraftReplayTransportEvent(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   adapter: CraftReplayTransportDefinition,
   context: Omit<CraftReplayTransportHookContext, 'elapsedMs'> & {
     elapsedMs?: number;
@@ -390,13 +390,13 @@ export function captureCraftReplayTransportEvent(
 }
 
 const customTransportSequences = new WeakMap<
-  SendContextSession,
+  ɵDebugSessionRecorder,
   Map<string, number>
 >();
 
 /** Browser APIs without a registered deterministic codec are explicitly marked. */
 function installCoverageCapture(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   definitions: readonly CraftReplayTransportDefinition[],
   cleanups: Array<() => void>,
 ): void {
@@ -684,7 +684,7 @@ function installCoverageCapture(
 }
 
 function captureCoverageFailure(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   api: string,
   reason: string,
 ): void {
@@ -708,7 +708,7 @@ function findMatching(
 }
 
 function observeSocket(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   adapter: CraftReplayTransportDefinition,
   rawUrl: string,
   socket: WebSocket,
@@ -762,7 +762,7 @@ function observeSocket(
 }
 
 function observeWorker(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   adapter: CraftReplayTransportDefinition,
   rawUrl: string,
   worker: Worker,
@@ -821,7 +821,7 @@ function observeWorker(
 }
 
 function captureTransport(
-  session: SendContextSession,
+  session: ɵDebugSessionRecorder,
   adapter: CraftReplayTransportDefinition,
   instanceId: string,
   sequence: number,

@@ -1,25 +1,3 @@
-export type {
-  SendContextTheme,
-  SendContextColors,
-} from './lib/ai/send-context-theme';
-export * from './lib/ai/ai-context-menu';
-export * from './lib/ai/ai-send-dialog';
-export * from './lib/ai/ai-send-context-chat';
-export * from './lib/ai/ai-send-context-launcher';
-export * from './lib/ai/send-context-prompt';
-export * from './lib/ai/debug-session-replay';
-export * from './lib/ai/debug-session-orchestrator';
-export * from './lib/ai/debug-session-app-snapshot';
-export * from './lib/ai/debug-session-thumbnail-plan';
-export * from './lib/ai/debug-session-scenario';
-export * from './lib/ai/debug-session-replay-signals';
-export * from './lib/ai/debug-session-replay-bridge';
-export * from './lib/ai/guided-resume';
-export * from './lib/ai/guided-resume-chat';
-export * from './lib/ai/guided-resume-handoff';
-export * from './lib/ai/guided-resume-checkpoints';
-export * from './lib/ai/send-context-ui.tokens';
-export * from './lib/ai/send-context-to-ai';
 export * from './lib/assert-defined-input';
 export * from './lib/bridge';
 export {
@@ -96,11 +74,6 @@ export * from './lib/a11y-control';
 export * from './lib/testing';
 export * from './lib/testing-stability';
 export * from './lib/loop-guard-banner';
-export {
-  captureDebugSessionEnvironment,
-  environmentDifferences,
-  identifyBrowser,
-} from './lib/ai/debug-session-environment';
 export type {
   CraftLocatorResult,
   CraftTemplateLocatorApi,

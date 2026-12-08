@@ -103,7 +103,10 @@ export default defineConfig({
     craftTextLoaderPlugin(),
     serverFunctionsPlugin(),
     craftStyle({
-      include: [path.resolve(root, '../../libs/component/src')],
+      include: [
+        path.resolve(root, '../../libs/component/src'),
+        path.resolve(root, '../../libs/ai/src'),
+      ],
       alias: {
         '@craft-ts/style': path.resolve(root, '../../libs/style/src/index.ts'),
         '@craft-ts/core/testing': path.resolve(
@@ -123,6 +126,8 @@ export default defineConfig({
           '../../libs/core/src/server.ts',
         ),
         '@craft-ts/core': path.resolve(root, '../../libs/core/src/index.ts'),
+        '@craft-ts/ai/style': path.resolve(root, '../../libs/ai/src/style.ts'),
+        '@craft-ts/ai': path.resolve(root, '../../libs/ai/src/index.ts'),
         '@craft-ts/component': path.resolve(
           root,
           '../../libs/component/src/index.ts',

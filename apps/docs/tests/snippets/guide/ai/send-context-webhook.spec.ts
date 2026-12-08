@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { provideSendContextToAi } from '@craft-ts/component';
+import { provideSendContextToAi } from '@craft-ts/ai';
 import { useSnippetHarness } from '../../snippet-harness';
 
 useSnippetHarness();
 
 // #region minimal
-export const minimalAiContextProviders = [
-  provideSendContextToAi({}),
-];
+export const minimalAiContextProviders = [provideSendContextToAi({})];
 // #endregion minimal
 
 // #region configuration

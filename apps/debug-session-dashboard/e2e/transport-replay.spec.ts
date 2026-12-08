@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 const demoOrigin = process.env['CRAFT_E2E_DEMO_ORIGIN']!;
 const workspacePath = process.cwd();
 const transportsModuleUrl = `/@fs/${workspacePath}/libs/core/src/lib/craft-replay-transports.ts`;
-const sessionModuleUrl = `/@fs/${workspacePath}/libs/core/src/lib/send-context-to-ai.tokens.ts`;
-const replayModuleUrl = `/@fs/${workspacePath}/libs/component/src/lib/ai/debug-session-replay.ts`;
+const sessionModuleUrl = `/@fs/${workspacePath}/libs/ai/src/lib/send-context-session.ts`;
+const replayModuleUrl = `/@fs/${workspacePath}/libs/ai/src/lib/debug-session-replay.ts`;
 
 test('keeps replay moving and shows recorded coordinates when a hover target is missing', async ({
   page,

@@ -35,7 +35,7 @@ import {
   ɵcurrentCorrelationId,
 } from './correlation-id';
 import { isCraftReplaying } from './craft-replay';
-import { ɵinjectSendContextSession } from './send-context-to-ai.tokens';
+import { ɵinjectDebugSessionRecorder } from './debug-session-recorder';
 
 const CRAFT_ROUTE_DYNAMIC_IMPORT_RETRY_PARAM = '__craft_route_retry';
 // Route-load operation ids count per application, not per process.
@@ -328,7 +328,7 @@ export function loadRouteWithRetry<T>(
   return (async () => {
     const captureContext = dependencies
       ? runInCraftContext(dependencies.injector, () => {
-          const session = ɵinjectSendContextSession();
+          const session = ɵinjectDebugSessionRecorder();
           return {
             session: session?.activeClip ? session : null,
             correlationId:

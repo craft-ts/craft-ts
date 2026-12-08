@@ -1,7 +1,7 @@
 # Send application context to AI
 
-`provideSendContextToAi` adds a developer-oriented context inspector to a Craft
-application. It is useful when an AI assistant needs more than a copied error
+`provideSendContextToAi` (from `@craft-ts/ai`) adds a developer-oriented context
+inspector to a Craft application. It is useful when an AI assistant needs more than a copied error
 message: the selected component, the recent user journey, the relevant app
 state, and optionally the DOM and computed CSS.
 
@@ -74,9 +74,9 @@ a large prompt. JSON export and replay controls are kept out of this panel.
 fresh clip so the next interactions form a focused reproduction. Clearing keeps
 the instruction and selected targets. A stopped recording stays stopped.
 
-Programmatic session exports and replay APIs remain available for debugging
-integrations. Use `session.exportSessionJson()` to obtain a portable session;
-the AI panel's **Copy prompt** action produces the context for an assistant.
+The AI panel's **Copy prompt** action produces the context for an assistant.
+To keep portable sessions for replay, record them with
+`provideCraftDebugSessionCapture` and open them in the debug-session dashboard.
 
 ## Match the application's colours
 
@@ -92,7 +92,7 @@ palette applies to the launcher, context menu, and panel.
 
 The most common keys are `bg`, `surface`, `surface-muted`, `control-bg`, `text`,
 `text-muted`, `border`, `border-subtle`, `accent`, `accent-hover`, `accent-text`,
-`on-accent`, and `focus`. `SendContextColors` exposes all supported colour keys.
+`on-accent`, and `focus`.
 CSS variables can point directly to the application's existing theme, so its
 colours can change without replacing this provider.
 
@@ -168,133 +168,56 @@ Treat that URL as public application configuration. Put authentication,
 redaction, and any tenant-specific policy in a protected same-origin proxy or
 agent gateway; never put credentials in the browser bundle.
 
-The session and its record controller are also injectable:
+## Replace the launcher
+
+`provideSendContextToAi({ launcherLabel: 'Share context' })` changes the
+default launcher text. To match the application's controls or visual language,
+replace the floating launcher with `provideSendContextLauncherComponent`; the
+context menu and the chat panel stay the built-in ones.
 
 ```ts
+import { craftComponent, button, type Output } from '@craft-ts/component';
 import {
-  SEND_CONTEXT_RECORD_CONTROLLER,
-  SEND_CONTEXT_SESSION,
-} from '@craft-ts/component';
-import { ɵinject as inject } from '@craft-ts/core/internal';
+  provideSendContextLauncherComponent,
+  provideSendContextToAi,
+} from '@craft-ts/ai';
 
-const record = inject(SEND_CONTEXT_RECORD_CONTROLLER);
-record.startRecord('Checkout failure');
-
-// Later, from the same application flow:
-record.stopRecord();
-const summary = record.exportSummary();
-const json = record.exportJson();
-
-const session = inject(SEND_CONTEXT_SESSION);
-session.capture('custom', 'emitted', {
-  name: 'checkout.validation',
-  state: { step: 'payment' },
-});
-```
-
-Use the record controller for clips and the session for low-level event
-emission, subscription, clearing, and programmatic export.
-
-## Customize the UI with DI
-
-There are four levels of UI customization:
-
-| Provider                                                                                                         | What it replaces or adds                  | When to use it                                                     |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
-| `provideSendContextToAi({ launcherLabel: 'Share context' })`                                                     | The default launcher text                 | Change the visible button label                                    |
-| `provideSendContextChatComponent(() => MyChat)`                                                                  | The default chat panel                    | Keep the built-in launcher and context menu, but replace the panel |
-| `provideSendContextUiRenderer(() => MyRenderer)`                                                                 | The complete renderer                     | Own the launcher/chat lifecycle and render the whole experience    |
-| `provideSendContextLauncherComponent(() => MyLauncher)` / `provideSendContextContextMenuComponent(() => MyMenu)` | The floating launcher or right-click menu | Match the application's controls or visual language                |
-
-The complete renderer receives `SendContextUiContext`. It exposes the live
-session, events, clips, selected targets, captured payload, DOM capture element,
-recording state, endpoint, and operations such as `addTarget`, `removeTarget`,
-`selectClip`, `pickTarget`, `cancelTargetSelection`, and `close`. The optional
-`selectingTarget` property reports whether the picker is active.
-
-```ts
-import {
-  provideSendContextChatComponent,
-  provideSendContextUiRenderer,
-  type SendContextUiContext,
-} from '@craft-ts/component';
-
-// A chat replacement keeps the default surrounding behavior.
-provideSendContextChatComponent(() => MyChat);
-
-// A complete renderer receives the live context as its `context` input.
-provideSendContextUiRenderer(() => MyRenderer);
-
-// MyRenderer's input contract is:
-// { context: Input<SendContextUiContext>; onClose: Output<() => void> }
-```
-
-`provideSendContextChatSection`, `provideSendContextChatAction`, and
-`provideSendContextExportSection` are multi providers intended for a custom
-renderer. They let feature libraries contribute sections, commands, or export
-views without depending on one global renderer. The built-in chat does not
-render those extension entries itself; a custom renderer reads them from
-`SendContextUiContext`.
-
-For example, a feature can contribute an action that starts a named clip:
-
-```ts
-import { provideSendContextChatAction } from '@craft-ts/component';
-
-const providers = [
-  provideSendContextChatAction({
-    id: 'record-checkout',
-    label: 'Record checkout flow',
-    run: (context) => context.session.startRecord('Checkout flow'),
-  }),
-];
-```
-
-The UI provider tokens are regular DI contracts, so a custom launcher or menu
-can be registered directly:
-
-```ts
-import {
-  SEND_CONTEXT_CONTEXT_MENU_COMPONENT,
-  SEND_CONTEXT_LAUNCHER_COMPONENT,
-} from '@craft-ts/component';
-
-const providers = [
-  {
-    provide: SEND_CONTEXT_LAUNCHER_COMPONENT,
-    useValue: MyLauncher,
+const MyLauncher = craftComponent(
+  'myLauncher',
+  {},
+  function* (inputs: { readonly onOpen: Output<() => void> }) {
+    return button({ type: 'button', click: () => inputs.onOpen() }, 'Report');
   },
-  {
-    provide: SEND_CONTEXT_CONTEXT_MENU_COMPONENT,
-    useValue: MyContextMenu,
-  },
+);
+
+export const providers = [
+  ...provideSendContextToAi({ recording: true }),
+  provideSendContextLauncherComponent(() => MyLauncher),
 ];
 ```
 
 ## Complete integration example
 
-An application can combine the default UI, a protected endpoint, stricter
-retention, and application-specific event filtering:
+An application can combine the default UI, a protected endpoint, and
+application-specific data on every recorded event:
 
 ```ts
 import { craftAppConfig } from '@craft-ts/core';
 import {
-  provideSendContextEventFilter,
+  provideSendContextEventEnricher,
   provideSendContextToAi,
-  SEND_CONTEXT_RETENTION_POLICY,
-} from '@craft-ts/component';
+} from '@craft-ts/ai';
 
 export const appConfig = craftAppConfig({
   providers: [
-    provideSendContextToAi({
+    ...provideSendContextToAi({
       recording: true,
       endpoint: '/internal/ai/context',
     }),
-    {
-      provide: SEND_CONTEXT_RETENTION_POLICY,
-      useValue: { maxEvents: 250, maxBytes: 1024 * 1024 },
-    },
-    provideSendContextEventFilter((event) => event.name !== 'healthcheck'),
+    provideSendContextEventEnricher((event) => ({
+      ...event,
+      application: 'checkout',
+    })),
   ],
 });
 ```

@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "3909100063638a31",
+  "graphHash": "32f2039c7abb44dc",
   "routes": [
     "",
     "access",
@@ -29,9 +29,6 @@ export const architectureCatalog = {
     "StreamInteropClock",
     "TeamContextService",
     "TodoStore",
-    "aiContextMenuDismissal",
-    "aiSendContextChatState",
-    "aiSendDialogState",
     "craftRouterOutletState",
     "effectFunctionView",
     "effectI18nView",
@@ -43,10 +40,6 @@ export const architectureCatalog = {
     "effectYieldView"
   ],
   "components": [
-    "AiContextMenu",
-    "AiSendContextChat",
-    "AiSendContextLauncher",
-    "AiSendDialog",
     "AnonymousComponent@setupCraftDirectiveTemplateTestImpl/synthetic",
     "App",
     "CraftRouterOutlet",
@@ -66,16 +59,12 @@ export const architectureCatalog = {
     "accessReason",
     "add",
     "addTodo",
-    "busy",
-    "captureError",
-    "captureInProgress",
     "clearAllCache",
     "clearTitle",
     "collected",
     "dataQuery",
     "decrement",
     "englishPressed",
-    "error",
     "formattedPreview",
     "frenchPressed",
     "hasData",
@@ -88,7 +77,6 @@ export const architectureCatalog = {
     "linesEffectEffectSyncMembers",
     "locale",
     "memberNames",
-    "panelOffset",
     "placed",
     "profileName",
     "profileQuery",
@@ -96,34 +84,14 @@ export const architectureCatalog = {
     "quoteLabel",
     "receiptQuery",
     "removeTodoMutation",
-    "sendContextInstruction",
-    "sendContextPromptOptions",
-    "sendContextToAi",
-    "sendDialogCopied",
-    "sendDialogInstruction",
-    "sendDialogPromptOptions",
-    "setBusy",
-    "setCaptureError",
-    "setCaptureInProgress",
-    "setCopied",
-    "setError",
-    "setExpanded",
-    "setInstruction",
-    "setOptions",
-    "setPanelOffset",
     "setPreview",
-    "setPromptOptions",
-    "setStatus",
-    "setTimelineExpanded",
     "setTitle",
     "shippingQuery",
     "showUnknown",
-    "status",
     "summary",
     "teamName",
     "teamOverviewQuery",
     "ticksText",
-    "timelineExpanded",
     "titleInput",
     "todosQuery",
     "toggleTodoMutation",
@@ -139,17 +107,9 @@ export const architectureCatalog = {
     "source$ (source$)"
   ],
   "serverFunctionFamilies": [],
-  "httpEndpoints": [
-    {
-      "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:259>"
-    }
-  ],
+  "httpEndpoints": [],
   "uniques": [],
   "providers": [
-    "aiContextMenuDismissal",
-    "aiSendContextChatState",
-    "aiSendDialogState",
     "craftRouterOutletState",
     "effectFunctionView",
     "effectI18nView",
@@ -185,15 +145,6 @@ export const architectureCatalog = {
     ],
     "EffectLayerScopeComponent": [
       "effectLayerScopeView"
-    ],
-    "AiContextMenu": [
-      "aiContextMenuDismissal"
-    ],
-    "AiSendContextChat": [
-      "aiSendContextChatState"
-    ],
-    "AiSendDialog": [
-      "aiSendDialogState"
     ],
     "CraftRouterOutlet": [
       "craftRouterOutletState"
@@ -256,27 +207,6 @@ export const architectureCatalog = {
         "file": "apps/demo-effect/src/app/examples/effect/effect-team-overview-layer-scope.ts"
       }
     ],
-    "aiContextMenuDismissal": [
-      {
-        "kind": "component",
-        "name": "AiContextMenu",
-        "file": "libs/component/src/lib/ai/ai-context-menu.ts"
-      }
-    ],
-    "aiSendContextChatState": [
-      {
-        "kind": "component",
-        "name": "AiSendContextChat",
-        "file": "libs/component/src/lib/ai/ai-send-context-chat.ts"
-      }
-    ],
-    "aiSendDialogState": [
-      {
-        "kind": "component",
-        "name": "AiSendDialog",
-        "file": "libs/component/src/lib/ai/ai-send-dialog.ts"
-      }
-    ],
     "craftRouterOutletState": [
       {
         "kind": "component",
@@ -337,9 +267,6 @@ export const architectureCatalog = {
     "effectStreamInteropView": "toProvide",
     "effectSyncMembersView": "toProvide",
     "effectLayerScopeView": "toProvide",
-    "aiContextMenuDismissal": "toProvide",
-    "aiSendContextChatState": "toProvide",
-    "aiSendDialogState": "toProvide",
     "craftRouterOutletState": "toProvide",
     "StorageService": "abstract",
     "CraftLogServerUrl": "abstract",

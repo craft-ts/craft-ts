@@ -117,6 +117,7 @@ export default defineConfig(({ command }) => ({
       // The sheets of the framework and of the docs theme live outside this app's root.
       include: [
         path.resolve(workspace, 'libs/component/src'),
+        path.resolve(workspace, 'libs/ai/src'),
         path.resolve(workspace, 'libs/ui/src'),
         path.resolve(workspace, 'libs/docs-ui/src'),
       ],
@@ -143,6 +144,8 @@ export default defineConfig(({ command }) => ({
           workspace,
           'libs/component/src/style.ts',
         ),
+        '@craft-ts/ai/style': path.resolve(workspace, 'libs/ai/src/style.ts'),
+        '@craft-ts/ai': path.resolve(workspace, 'libs/ai/src/index.ts'),
         '@craft-ts/component': path.resolve(
           workspace,
           'libs/component/src/index.ts',

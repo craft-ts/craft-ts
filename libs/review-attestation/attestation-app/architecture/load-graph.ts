@@ -27,6 +27,8 @@ const styleAlias = {
   '@craft-ts/core/internal': join(workspaceRoot, 'libs/core/src/internal.ts'),
   '@craft-ts/core/server': join(workspaceRoot, 'libs/core/src/server.ts'),
   '@craft-ts/core': join(workspaceRoot, 'libs/core/src/index.ts'),
+  '@craft-ts/ai/style': join(workspaceRoot, 'libs/ai/src/style.ts'),
+  '@craft-ts/ai': join(workspaceRoot, 'libs/ai/src/index.ts'),
   '@craft-ts/component': join(workspaceRoot, 'libs/component/src/index.ts'),
 };
 
@@ -49,7 +51,10 @@ export async function loadArchitectureGraph() {
     join(workspaceRoot, 'libs/review-attestation/attestation-app/src'),
     {
       alias: styleAlias,
-      include: [join(workspaceRoot, 'libs/component/src')],
+      include: [
+        join(workspaceRoot, 'libs/component/src'),
+        join(workspaceRoot, 'libs/ai/src'),
+      ],
     },
   );
   cached = createArchitectureGraph(
