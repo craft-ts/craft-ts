@@ -42,6 +42,36 @@ rejects pending SSR work with the signal reason. A blocking render that exceeds
 `timeoutMs` rejects with `CraftSsrTimeoutError` and lists the pending sources.
 A route policy may set a shorter `timeoutMs` for the sources it blocks.
 
+## Per-request state
+
+One Node process renders many requests, often at the same time. Everything a
+request builds lives on the root injector of its own application and is dropped
+with it: `providedIn: 'global'` services, query results, the transfer registry,
+`CRAFT_LOCALE_ID`, `CraftGlobalError`, and the runtime counters whose values
+reach the HTML, such as `craft-field-exception-<n>` ids. Two concurrent requests
+render the same ids and never see each other's services, flows or template
+flushers.
+
+An object your own module creates is shared the same way by every request. An
+`I18nRuntime` keeps one active locale: create it inside a `providedIn: 'global'`
+service, not at module level, when requests render different locales.
+
+What stays process-wide on purpose is written once, when modules load, and
+only read afterwards:
+
+- definitions: services registered by `craftService` (and the appStart services
+  `craftAppConfig` picks up), request contexts, style sheets, fonts, keyframes
+  and CSS variables, component style scopes;
+- hooks a package installs on import, such as the default pending and
+  route-load recovery components;
+- caches keyed by an object that belongs to one request, held weakly, and
+  name caches capped at 4096 entries;
+- retried dynamic imports, keyed by chunk URL: modules are shared by the whole
+  process anyway;
+- browser-only debug tooling (session replay, page bridge, loop-guard banner,
+  `activateCraftTemporalRuntime` and `activateCraftRandomRuntime`), which acts
+  on the one page of a browser and is not used by a server render.
+
 ## Hydrate the existing DOM
 
 Serve the generated `<craft-root>`, style element, and transfer script without

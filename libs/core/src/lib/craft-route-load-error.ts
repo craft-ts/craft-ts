@@ -1,4 +1,8 @@
 import {
+  ɵcraftAppSequence,
+  ɵinjectCraftAppState,
+} from './host/craft-app-state';
+import {
   computed,
   CraftInjector,
   inject,
@@ -34,7 +38,9 @@ import { isCraftReplaying } from './craft-replay';
 import { ɵinjectSendContextSession } from './send-context-to-ai.tokens';
 
 const CRAFT_ROUTE_DYNAMIC_IMPORT_RETRY_PARAM = '__craft_route_retry';
-let routeLoadSequence = 0;
+// Route-load operation ids count per application, not per process.
+const ROUTE_LOAD_SEQUENCE = ɵcraftAppSequence('CraftRouteLoadSequence');
+let detachedRouteLoadSequence = 0;
 
 export const CRAFT_ROUTE_LOAD_ERROR_CODE = 'CRAFT_ROUTE_LOAD_ERROR' as const;
 export const CRAFT_ROUTE_LOAD_ERROR_PATH = '__craft/route-load-error';
@@ -332,7 +338,13 @@ export function loadRouteWithRetry<T>(
           };
         })
       : { session: null, correlationId: undefined };
-    const operationId = `route-load:${++routeLoadSequence}`;
+    const sequence = dependencies
+      ? ɵinjectCraftAppState(
+          ROUTE_LOAD_SEQUENCE,
+          dependencies.injector,
+        ).next() + 1
+      : ++detachedRouteLoadSequence;
+    const operationId = `route-load:${sequence}`;
     const targetUrl = dependencies?.router.url ?? '';
     const capture = (
       phaseName: 'started' | 'succeeded' | 'failed',

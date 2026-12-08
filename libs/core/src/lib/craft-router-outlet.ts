@@ -7,6 +7,7 @@ import {
   type Type,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
+import { ɵcraftAppState, ɵinjectCraftAppState } from './host/craft-app-state';
 import { CRAFT_DOCUMENT } from './host/craft-compat';
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
@@ -145,20 +146,27 @@ export const ɵinjectCraftRouteChainRunner =
   (): typeof runCraftRouteChainAsync =>
     craftRouteChainRunnerService.CRAFT_ROUTE_CHAIN_RUNNER_META_DATA.inject();
 
-const syncTemplateFlushers = new Set<() => void>();
+// One set per application: a view-transition commit patches the templates of
+// its own app, never those another request is rendering in the same process.
+const SYNC_TEMPLATE_FLUSHERS = ɵcraftAppState(
+  'CraftSyncTemplateFlushers',
+  () => new Set<() => void>(),
+);
 
-/** Registers a synchronous template patch invoked from view-transition commits. */
-export function registerCraftSyncTemplateFlush(fn: () => void): () => void {
-  syncTemplateFlushers.add(fn);
+/**
+ * Registers a synchronous template patch invoked from the view-transition
+ * commits of the application `injector` belongs to (by default, the current
+ * one).
+ */
+export function registerCraftSyncTemplateFlush(
+  fn: () => void,
+  injector: CraftInjector = inject(CraftInjector),
+): () => void {
+  const flushers = ɵinjectCraftAppState(SYNC_TEMPLATE_FLUSHERS, injector);
+  flushers.add(fn);
   return () => {
-    syncTemplateFlushers.delete(fn);
+    flushers.delete(fn);
   };
-}
-
-function runRegisteredSyncTemplateFlush(): void {
-  for (const flush of syncTemplateFlushers) {
-    flush();
-  }
 }
 
 /**
@@ -168,7 +176,12 @@ function runRegisteredSyncTemplateFlush(): void {
  */
 const craftSyncTemplateFlushService = ɵcraftValueService(
   { name: 'CraftSyncTemplateFlush', providedIn: 'global' },
-  () => runRegisteredSyncTemplateFlush,
+  () => {
+    const flushers = ɵinjectCraftAppState(SYNC_TEMPLATE_FLUSHERS);
+    return () => {
+      for (const flush of flushers) flush();
+    };
+  },
 ) as unknown as {
   CraftSyncTemplateFlush: () => Generator<never, () => void, unknown>;
   CRAFT_SYNC_TEMPLATE_FLUSH_META_DATA: { inject(): () => void };

@@ -38,6 +38,8 @@ import {
   ɵcurrentCorrelationId,
   ɵcraftPrivateCell,
   type ɵCraftPrivateCell,
+  ɵcraftAppSequence,
+  ɵinjectCraftAppState,
 } from '@craft-ts/core/internal';
 import {
   CRAFT_SERVICE_PROVIDER_BRAND,
@@ -4398,8 +4400,13 @@ const fieldExceptionAccessibility = new WeakMap<
   FieldExceptionAccessibilityState
 >();
 
-let nextFieldExceptionBoundaryId = 0;
-let nextPendingBoundaryId = 0;
+// Boundary ids reach the HTML (`craft-field-exception-<id>-<n>`) and the
+// pending operation ids: they count per application, so a server request
+// renders the same ids whatever the process rendered before or alongside it.
+const FIELD_EXCEPTION_BOUNDARY_IDS = ɵcraftAppSequence(
+  'CraftFieldExceptionBoundaryIds',
+);
+const PENDING_BOUNDARY_IDS = ɵcraftAppSequence('CraftPendingBoundaryIds');
 
 function componentFieldExceptionSources(
   value: unknown,
@@ -4532,7 +4539,7 @@ function hasLiveRegion(children: CraftNodeChildren): boolean {
  */
 class PendingRenderedNode implements RenderedNode {
   readonly kind = 'pending';
-  private readonly boundaryId = nextPendingBoundaryId++;
+  private readonly boundaryId: number;
   private readonly start: NativeAnchor;
   private readonly end: NativeAnchor;
   private readonly sourceView: FragmentRenderedNode;
@@ -4569,6 +4576,10 @@ class PendingRenderedNode implements RenderedNode {
     before: NativeNode | null,
     context: RenderContext,
   ) {
+    this.boundaryId = ɵinjectCraftAppState(
+      PENDING_BOUNDARY_IDS,
+      context.injector,
+    ).next();
     this.node = node;
     this.parent = parent;
     this.context = context;
@@ -4994,7 +5005,7 @@ class PendingRenderedNode implements RenderedNode {
 
 class FieldErrorRenderedNode implements RenderedNode {
   readonly kind = 'field-error';
-  private readonly boundaryId = nextFieldExceptionBoundaryId++;
+  private readonly boundaryId: number;
   private readonly descriptor;
   private readonly sourcesVersion = signal(0);
   private readonly sources = new Set<RegisteredFieldExceptionSource>();
@@ -5011,6 +5022,10 @@ class FieldErrorRenderedNode implements RenderedNode {
     before: NativeNode | null,
     context: RenderContext,
   ) {
+    this.boundaryId = ɵinjectCraftAppState(
+      FIELD_EXCEPTION_BOUNDARY_IDS,
+      context.injector,
+    ).next();
     this.node = node;
     this.context = context;
     this.descriptor = signal(node);
@@ -6072,7 +6087,7 @@ class ComponentRenderedNode implements RenderedNode {
         context,
         hostTarget,
       );
-    });
+    }, renderInjector);
   }
 
   private installComponentExceptionEffect(

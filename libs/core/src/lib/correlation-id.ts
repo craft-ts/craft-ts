@@ -8,6 +8,7 @@ import {
   type Signal,
   type WritableSignal,
 } from './host/craft-compat';
+import { ɵcraftAppState, ɵcurrentCraftAppState } from './host/craft-app-state';
 import { SERVICE_YIELD_REQUEST_MARKER } from './craft-generator-runtime';
 import type { ConcreteServiceScope } from './craft-service.shared';
 import {
@@ -88,12 +89,37 @@ export function ɵcurrentCorrelationId(
   return untracked(() => service?.lastCorrelationId()) ?? undefined;
 }
 
+type CorrelationFlows = Set<WeakRef<WritableSignal<string | null>>>;
+
 /**
  * The flow of every live correlation service, so that a scheduled callback
  * runs in the flow that scheduled it: a countdown started at load is not the
  * last click's, a retry is still its own click's.
+ *
+ * The flows are kept per application: a callback scheduled by one SSR request
+ * carries, and restores, only the flows of that request. Only work scheduled
+ * outside every application (no injection context) sees them all.
  */
-const liveCorrelationFlows = new Set<WeakRef<WritableSignal<string | null>>>();
+const APP_CORRELATION_FLOWS = ɵcraftAppState(
+  'CraftCorrelationFlows',
+  (): CorrelationFlows => {
+    const flows: CorrelationFlows = new Set();
+    allCorrelationFlows.add(new WeakRef(flows));
+    return flows;
+  },
+);
+/** Flows of correlation services created outside every application. */
+const detachedCorrelationFlows: CorrelationFlows = new Set();
+/** Every application's flows, held weakly: a destroyed app takes its own. */
+const allCorrelationFlows = new Set<WeakRef<CorrelationFlows>>([
+  new WeakRef(detachedCorrelationFlows),
+]);
+
+function registerCorrelationFlow(flow: WritableSignal<string | null>): void {
+  (
+    ɵcurrentCraftAppState(APP_CORRELATION_FLOWS) ?? detachedCorrelationFlows
+  ).add(new WeakRef(flow));
+}
 
 ɵcarryAcrossTemporalTasks<
   ReadonlyArray<readonly [WritableSignal<string | null>, string | null]>
@@ -119,21 +145,39 @@ const liveCorrelationFlows = new Set<WeakRef<WritableSignal<string | null>>>();
   },
 });
 
+/** The flows of the current application, or of every one outside them. */
 function liveFlows(): WritableSignal<string | null>[] {
+  const own = ɵcurrentCraftAppState(APP_CORRELATION_FLOWS);
   const flows: WritableSignal<string | null>[] = [];
-  for (const reference of liveCorrelationFlows) {
-    const flow = reference.deref();
-    if (flow) flows.push(flow);
-    else liveCorrelationFlows.delete(reference);
+  if (own) {
+    collectLiveFlows(own, flows);
+    collectLiveFlows(detachedCorrelationFlows, flows);
+    return flows;
+  }
+  for (const reference of allCorrelationFlows) {
+    const set = reference.deref();
+    if (set) collectLiveFlows(set, flows);
+    else allCorrelationFlows.delete(reference);
   }
   return flows;
+}
+
+function collectLiveFlows(
+  set: CorrelationFlows,
+  into: WritableSignal<string | null>[],
+): void {
+  for (const reference of set) {
+    const flow = reference.deref();
+    if (flow) into.push(flow);
+    else set.delete(reference);
+  }
 }
 
 export function createCorrelationIdService(
   temporalRuntime?: CraftTemporalRuntime,
 ): CorrelationIdServiceApi {
   const _lastCorrelationId = signal<string | null>(null);
-  liveCorrelationFlows.add(new WeakRef(_lastCorrelationId));
+  registerCorrelationFlow(_lastCorrelationId);
   const _inFlightIds = signal<ReadonlySet<string>>(new Set());
   const _mayCorrelatedIds = computed(() => [..._inFlightIds()]);
   const runtime = temporalRuntime ?? new RealCraftTemporalRuntime();

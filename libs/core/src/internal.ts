@@ -57,6 +57,16 @@ export {
   ɵCRAFT_INJECTOR_SCOPE,
 } from './lib/host/craft-compat';
 export {
+  ɵcraftAppState,
+  ɵcraftAppSequence,
+  ɵinjectCraftAppState,
+  ɵcurrentCraftAppState,
+} from './lib/host/craft-app-state';
+export type {
+  ɵCraftAppState,
+  ɵCraftAppSequence,
+} from './lib/host/craft-app-state';
+export {
   craftBatch as ɵcraftBatch,
   craftWatch as ɵcraftWatch,
   ɵcraftPrivateCell,

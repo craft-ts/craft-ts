@@ -13,6 +13,7 @@ import {
   Type,
   untracked,
 } from './host/craft-compat';
+import { ɵcraftAppState, ɵinjectCraftAppState } from './host/craft-app-state';
 import type { Subscribable } from './stream-kernel/subscribable';
 import {
   isGeneratorFunction,
@@ -106,6 +107,62 @@ const SERVICE_RUNTIME_META_GLOBAL = Symbol.for(
 const SERVICE_RUNTIME_DEFINITION = Symbol('service-runtime-definition');
 const REGISTERED_SERVICES = new Map<string, ServiceReference>();
 const REGISTERED_APP_START_SERVICES = new Map<string, ServiceReference>();
+
+/**
+ * What one application learned about a service definition. A definition is
+ * shared by every application of the process (every SSR request): the inputs
+ * its first call passed and its started appStart hooks belong to the app.
+ */
+type AppServiceState = {
+  initialBindings?: Record<string, unknown>;
+  readonly appStartHooks: Map<unknown, () => AppStartResult>;
+  readonly startedAppStartServices: Set<unknown>;
+};
+
+const APP_SERVICE_STATES = ɵcraftAppState(
+  'CraftAppServiceStates',
+  () => new WeakMap<ConcreteRuntimeDefinition, AppServiceState>(),
+);
+
+/**
+ * Definitions some application passed inputs to. A process-wide hint only:
+ * a service no app ever called with inputs skips the per-app lookup.
+ */
+const definitionsWithInitialBindings = new WeakSet<ConcreteRuntimeDefinition>();
+
+function appServiceState(
+  definition: ConcreteRuntimeDefinition,
+  injector: CraftInjector,
+): AppServiceState {
+  const states = ɵinjectCraftAppState(APP_SERVICE_STATES, injector);
+  let state = states.get(definition);
+  if (!state) {
+    state = { appStartHooks: new Map(), startedAppStartServices: new Set() };
+    states.set(definition, state);
+  }
+  return state;
+}
+
+/** Keeps the first inputs an application passed to a service. */
+function rememberInitialBindings(
+  definition: ConcreteRuntimeDefinition,
+  injector: CraftInjector,
+  bindings: ConcreteServiceBindings | undefined,
+): void {
+  if (bindings === undefined || bindings === OMIT_INPUTS_BINDINGS) return;
+  const state = appServiceState(definition, injector);
+  state.initialBindings ??= bindings;
+  definitionsWithInitialBindings.add(definition);
+}
+
+function initialBindingsOf(
+  definition: ConcreteRuntimeDefinition,
+  injector: CraftInjector,
+): Record<string, unknown> | undefined {
+  return definitionsWithInitialBindings.has(definition)
+    ? appServiceState(definition, injector).initialBindings
+    : undefined;
+}
 
 type DerivedPropertiesTracking<
   Used extends object = {},
@@ -2672,11 +2729,8 @@ type ConcreteRuntimeDefinition = {
   collection: boolean;
   token?: object;
   requirement?: ServiceRequirement<unknown>;
-  initialBindings?: Record<string, unknown>;
   hasPublicInput: boolean;
   hasProvidedInput: boolean;
-  appStartHooks: Map<unknown, () => AppStartResult>;
-  startedAppStartServices: Set<unknown>;
   /** `'auto'` exposes yielded primitives; `'value'` exposes the factory result. */
   exposure: ServiceExposure;
 };
@@ -3241,8 +3295,6 @@ function createCraftServiceApi(
       requirement,
       hasPublicInput: false,
       hasProvidedInput: false,
-      appStartHooks: new Map(),
-      startedAppStartServices: new Set(),
       exposure: 'value',
     };
 
@@ -3274,8 +3326,6 @@ function createCraftServiceApi(
           requirement,
           hasPublicInput: false,
           hasProvidedInput: factoryUsesProvidedInput(factory),
-          appStartHooks: new Map(),
-          startedAppStartServices: new Set(),
           exposure: 'value',
         };
         return createProviders(abstractRuntimeDefinition);
@@ -3317,8 +3367,6 @@ function createCraftServiceApi(
     hasPublicInput:
       options.providedIn === 'function' && concreteFactory.length > 0,
     hasProvidedInput: factoryUsesProvidedInput(concreteFactory),
-    appStartHooks: new Map(),
-    startedAppStartServices: new Set(),
     exposure,
   };
 
@@ -4244,13 +4292,7 @@ function resolveConcreteService(
       );
     }
 
-    if (
-      bindings !== undefined &&
-      bindings !== OMIT_INPUTS_BINDINGS &&
-      definition.initialBindings === undefined
-    ) {
-      definition.initialBindings = bindings;
-    }
+    rememberInitialBindings(definition, injector, bindings);
 
     if (serviceOverride.instance === undefined) {
       serviceOverride.instance = createConcreteServiceInstance(
@@ -4278,13 +4320,7 @@ function resolveConcreteService(
     );
   }
 
-  if (
-    bindings !== undefined &&
-    bindings !== OMIT_INPUTS_BINDINGS &&
-    definition.initialBindings === undefined
-  ) {
-    definition.initialBindings = bindings;
-  }
+  rememberInitialBindings(definition, injector, bindings);
 
   // Hand this call's inputs to the provider for the duration of resolution.
   // Supplying a fallback avoids constructing an error for an absent token;
@@ -4406,7 +4442,7 @@ function buildConcreteServiceInstance(
         ? {}
         : (bindingsOverride ??
           PENDING_SERVICE_BINDINGS.get(definition.name) ??
-          definition.initialBindings ??
+          initialBindingsOf(definition, injector) ??
           {});
       const inputs = createInputProxy(
         bindings,
@@ -4473,7 +4509,10 @@ function buildConcreteServiceInstance(
           );
         }
 
-        definition.appStartHooks.set(instance, resolved.appStartHook);
+        appServiceState(definition, injector).appStartHooks.set(
+          instance,
+          resolved.appStartHook,
+        );
       }
 
       return instance;
@@ -4749,11 +4788,12 @@ export function runServiceAppStart(
     );
   }
 
-  if (definition.startedAppStartServices.has(serviceValue)) {
+  const state = appServiceState(definition, inject(CraftInjector));
+  if (state.startedAppStartServices.has(serviceValue)) {
     return;
   }
 
-  const hook = definition.appStartHooks.get(serviceValue);
+  const hook = state.appStartHooks.get(serviceValue);
 
   if (!hook) {
     throw new Error(
@@ -4761,7 +4801,7 @@ export function runServiceAppStart(
     );
   }
 
-  definition.startedAppStartServices.add(serviceValue);
+  state.startedAppStartServices.add(serviceValue);
 
   return hook();
 }
