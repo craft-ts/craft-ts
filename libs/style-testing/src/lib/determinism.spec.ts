@@ -25,7 +25,9 @@ const fakePage = () => {
 describe('makeDeterministic', () => {
   it('pins the clock, the randomness, the motion and the network', async () => {
     const { page, scripts, media, routes } = fakePage();
-    const record = await makeDeterministic(page, { browser: { name: 'chromium', version: '131' } });
+    const record = await makeDeterministic(page, {
+      browser: { name: 'chromium', version: '131' },
+    });
 
     expect(scripts[0]).toContain('FrozenDate');
     expect(scripts[0]).toContain('Math.random');

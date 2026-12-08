@@ -17,7 +17,8 @@ export const RetirementReasonPicker = craftComponent(
       label(
         { class: decisionColumn.retirementLabel, htmlFor: 'retirement-reason' },
         function* () {
-          return (yield* (yield* ReviewPreferences()).locale.messages()).retirementReason;
+          return (yield* (yield* ReviewPreferences()).locale.messages())
+            .retirementReason;
         },
       ),
       select(
@@ -35,13 +36,16 @@ export const RetirementReasonPicker = craftComponent(
         },
         [
           option({ value: 'superseded' }, function* () {
-            return (yield* (yield* ReviewPreferences()).locale.messages()).superseded;
+            return (yield* (yield* ReviewPreferences()).locale.messages())
+              .superseded;
           }),
           option({ value: 'defect' }, function* () {
-            return (yield* (yield* ReviewPreferences()).locale.messages()).defect;
+            return (yield* (yield* ReviewPreferences()).locale.messages())
+              .defect;
           }),
           option({ value: 'derivation' }, function* () {
-            return (yield* (yield* ReviewPreferences()).locale.messages()).derivation;
+            return (yield* (yield* ReviewPreferences()).locale.messages())
+              .derivation;
           }),
         ],
       ),

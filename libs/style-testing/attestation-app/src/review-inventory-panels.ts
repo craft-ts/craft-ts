@@ -71,14 +71,20 @@ type Inputs = {
   selectedVisualAsset: Input<VisualAsset | undefined>;
   /** A generator, like every reader of the model: read it with `yield*`. */
   sourceUrl: Output<
-    (reference: string, line?: number) => Generator<unknown, string | undefined, unknown>
+    (
+      reference: string,
+      line?: number,
+    ) => Generator<unknown, string | undefined, unknown>
   >;
   visualReviewCard: Input<ReviewCard | undefined>;
   openVisualReview: Output<() => unknown>;
   templateObligations: Input<ReviewApiQueue['templateObligations']>;
   queueValue: Input<ReviewApiQueue | undefined>;
   fileUrl: Output<
-    (file: string | undefined, line?: number) => Generator<unknown, string | undefined, unknown>
+    (
+      file: string | undefined,
+      line?: number,
+    ) => Generator<unknown, string | undefined, unknown>
   >;
   locale: Input<Locale>;
 };
@@ -386,9 +392,9 @@ export const ReviewInventoryPanels = craftComponent(
                       'data-navigation': 'external',
                       'data-testid': 'source-link',
                       href: function* () {
-                      return safeUrl(
-                        yield* (yield* ReviewInventoryPanelsView()).selectedSourceHref(),
-                      );
+                        return safeUrl(
+                          yield* (yield* ReviewInventoryPanelsView()).selectedSourceHref(),
+                        );
                       },
                       hidden: function* () {
                         return yield* (yield* ReviewInventoryPanelsView()).selectedSourceHidden();
@@ -521,15 +527,15 @@ export const ReviewInventoryPanels = craftComponent(
                       'data-testid': 'source-link',
                       href: function* () {
                         return safeUrl(
-                          (yield* sourceUrl((yield* obligation()).subject)) ?? '',
+                          (yield* sourceUrl((yield* obligation()).subject)) ??
+                            '',
                         );
                       },
                       hidden: function* () {
                         return (
                           Boolean(
                             yield* sourceUrl((yield* obligation()).subject),
-                          ) ===
-                          false
+                          ) === false
                         );
                       },
                     },

@@ -51,7 +51,9 @@ test('a snapshot replays as the render that was measured', async ({
   await source.emulateMedia({ colorScheme: 'light' });
   await source.setContent(CONDITIONAL);
 
-  const { digest } = await collectCapture(source, { root: '[data-testid=card]' });
+  const { digest } = await collectCapture(source, {
+    root: '[data-testid=card]',
+  });
   const snapshot = await snapshotPage(source, { root: '[data-testid=card]' });
   await source.close();
 
@@ -82,7 +84,9 @@ test('the frozen moment survives a reviewer whose machine disagrees', async ({
   await source.setViewportSize({ width: 375, height: 700 });
   await source.emulateMedia({ colorScheme: 'dark' });
   await source.setContent(CONDITIONAL);
-  const { digest } = await collectCapture(source, { root: '[data-testid=card]' });
+  const { digest } = await collectCapture(source, {
+    root: '[data-testid=card]',
+  });
   const snapshot = await snapshotPage(source, { root: '[data-testid=card]' });
   await source.close();
 
@@ -106,9 +110,7 @@ test('the snapshot carries no script and marks the attested subtree', async ({
   browser,
 }) => {
   const source = await browser.newPage();
-  await source.setContent(
-    `${CONDITIONAL}<script>window.ran = true;</script>`,
-  );
+  await source.setContent(`${CONDITIONAL}<script>window.ran = true;</script>`);
   const snapshot = await snapshotPage(source, { root: '[data-testid=card]' });
   await source.close();
 
@@ -117,7 +119,9 @@ test('the snapshot carries no script and marks the attested subtree', async ({
 
   const viewer = await browser.newPage();
   await replay(viewer, snapshot.html);
-  expect(await viewer.evaluate(() => (window as { ran?: boolean }).ran)).toBeUndefined();
+  expect(
+    await viewer.evaluate(() => (window as { ran?: boolean }).ran),
+  ).toBeUndefined();
   await viewer.close();
 });
 
@@ -146,7 +150,9 @@ test('an unfaithful replay is reported, not passed off as the original', async (
   const source = await browser.newPage();
   await source.setViewportSize({ width: 375, height: 700 });
   await source.setContent(CONDITIONAL);
-  const { digest } = await collectCapture(source, { root: '[data-testid=card]' });
+  const { digest } = await collectCapture(source, {
+    root: '[data-testid=card]',
+  });
   const snapshot = await snapshotPage(source, { root: '[data-testid=card]' });
   await source.close();
 

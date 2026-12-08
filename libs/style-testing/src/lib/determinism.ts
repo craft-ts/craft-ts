@@ -20,7 +20,10 @@
  */
 
 export interface DeterministicPage {
-  addInitScript(script: string | ((argument: unknown) => unknown), argument?: unknown): Promise<unknown>;
+  addInitScript(
+    script: string | ((argument: unknown) => unknown),
+    argument?: unknown,
+  ): Promise<unknown>;
   emulateMedia(options: Readonly<Record<string, string>>): Promise<unknown>;
   route?(
     pattern: string,

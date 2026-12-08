@@ -282,116 +282,122 @@ export const ReviewActionDialogs = craftComponent(
           ),
         ]),
       ),
-      ifNode('folderLayoutApplyDialogOpen', inputs.folderLayoutApplyDialogOpen, () =>
-        div({ class: dialog.backdrop }, [
-          section(
-            'FolderLayoutApplyDialog',
-            {
-              class: dialog.root,
-              role: 'dialog',
-              'aria-modal': 'true',
-              'aria-labelledby': 'folder-layout-apply-title',
-              'aria-describedby': 'folder-layout-apply-description',
-            },
-            [
-              small({ class: reviewBits.eyebrow }, 'Git'),
-              heading(
-                { class: dialog.title, id: 'folder-layout-apply-title' },
-                function* () {
-                  return (yield* t()).folderLayoutApplyTitle;
-                },
-              ),
-              p(
-                { class: dialog.body, id: 'folder-layout-apply-description' },
-                function* () {
-                  return yield* (yield* ReviewActionDialogsView()).folderApplyDescription();
-                },
-              ),
-              p({ class: dialog.staged }, function* () {
-                return (yield* t()).folderLayoutApplyStaged;
-              }),
-              small({ class: dialog.commandLabel }, function* () {
-                return (yield* t()).folderLayoutApplyCommand;
-              }),
-              pre({ class: dialog.command }, function* () {
-                return (yield* queueValue())?.folderLayoutApply?.command ?? '';
-              }),
-              details({ class: dialog.disclosure }, [
-                summary({ class: dialog.disclosureSummary }, function* () {
-                  return (yield* t()).folderLayoutApplyCommands;
+      ifNode(
+        'folderLayoutApplyDialogOpen',
+        inputs.folderLayoutApplyDialogOpen,
+        () =>
+          div({ class: dialog.backdrop }, [
+            section(
+              'FolderLayoutApplyDialog',
+              {
+                class: dialog.root,
+                role: 'dialog',
+                'aria-modal': 'true',
+                'aria-labelledby': 'folder-layout-apply-title',
+                'aria-describedby': 'folder-layout-apply-description',
+              },
+              [
+                small({ class: reviewBits.eyebrow }, 'Git'),
+                heading(
+                  { class: dialog.title, id: 'folder-layout-apply-title' },
+                  function* () {
+                    return (yield* t()).folderLayoutApplyTitle;
+                  },
+                ),
+                p(
+                  { class: dialog.body, id: 'folder-layout-apply-description' },
+                  function* () {
+                    return yield* (yield* ReviewActionDialogsView()).folderApplyDescription();
+                  },
+                ),
+                p({ class: dialog.staged }, function* () {
+                  return (yield* t()).folderLayoutApplyStaged;
+                }),
+                small({ class: dialog.commandLabel }, function* () {
+                  return (yield* t()).folderLayoutApplyCommand;
                 }),
                 pre({ class: dialog.command }, function* () {
                   return (
-                    (yield* queueValue())?.folderLayoutApply?.gitCommands ?? ''
+                    (yield* queueValue())?.folderLayoutApply?.command ?? ''
                   );
                 }),
-              ]),
-              ifNode(
-                'isApplyError',
-                function* () {
-                  return (yield* inputs.applyStatus()) === 'exception';
-                },
-                () =>
-                p(
-                  {
-                    class: dialog.error,
-                    role: 'alert',
-                  },
+                details({ class: dialog.disclosure }, [
+                  summary({ class: dialog.disclosureSummary }, function* () {
+                    return (yield* t()).folderLayoutApplyCommands;
+                  }),
+                  pre({ class: dialog.command }, function* () {
+                    return (
+                      (yield* queueValue())?.folderLayoutApply?.gitCommands ??
+                      ''
+                    );
+                  }),
+                ]),
+                ifNode(
+                  'isApplyError',
                   function* () {
-                    return (yield* t()).folderLayoutApplyFailed;
+                    return (yield* inputs.applyStatus()) === 'exception';
                   },
+                  () =>
+                    p(
+                      {
+                        class: dialog.error,
+                        role: 'alert',
+                      },
+                      function* () {
+                        return (yield* t()).folderLayoutApplyFailed;
+                      },
+                    ),
                 ),
-              ),
-              ifNode('folderLayoutApplyCopied', isApplyCopied, () =>
-                p(
-                  { class: dialog.status, 'aria-live': 'polite' },
-                  function* () {
-                    return (yield* t()).folderLayoutApplyCopied;
-                  },
+                ifNode('folderLayoutApplyCopied', isApplyCopied, () =>
+                  p(
+                    { class: dialog.status, 'aria-live': 'polite' },
+                    function* () {
+                      return (yield* t()).folderLayoutApplyCopied;
+                    },
+                  ),
                 ),
-              ),
-              div({ class: dialog.actions }, [
-                button(
-                  'CancelFolderLayoutApply',
-                  {
-                    type: 'button',
-                    class: dialog.button,
-                    'data-hotkey': 'escape',
-                    autofocus: true,
-                    click: dismissFolderLayoutApply,
-                  },
-                  function* () {
-                    return (yield* t()).folderLayoutApplyCancel;
-                  },
-                ),
-                button(
-                  'CopyFolderLayoutGitCommands',
-                  {
-                    type: 'button',
-                    class: dialog.copy,
-                    click: copyFolderLayoutCommand,
-                  },
-                  function* () {
-                    return (yield* t()).folderLayoutApplyCopy;
-                  },
-                ),
-                button(
-                  'RunFolderLayoutGitCommands',
-                  {
-                    type: 'button',
-                    class: dialog.button,
-                    'data-reviewAction': 'primary',
-                    disabled: applyingLayout,
-                    click: confirmFolderLayoutApply,
-                  },
-                  function* () {
-                    return yield* (yield* ReviewActionDialogsView()).folderApplyLabel();
-                  },
-                ),
-              ]),
-            ],
-          ),
-        ]),
+                div({ class: dialog.actions }, [
+                  button(
+                    'CancelFolderLayoutApply',
+                    {
+                      type: 'button',
+                      class: dialog.button,
+                      'data-hotkey': 'escape',
+                      autofocus: true,
+                      click: dismissFolderLayoutApply,
+                    },
+                    function* () {
+                      return (yield* t()).folderLayoutApplyCancel;
+                    },
+                  ),
+                  button(
+                    'CopyFolderLayoutGitCommands',
+                    {
+                      type: 'button',
+                      class: dialog.copy,
+                      click: copyFolderLayoutCommand,
+                    },
+                    function* () {
+                      return (yield* t()).folderLayoutApplyCopy;
+                    },
+                  ),
+                  button(
+                    'RunFolderLayoutGitCommands',
+                    {
+                      type: 'button',
+                      class: dialog.button,
+                      'data-reviewAction': 'primary',
+                      disabled: applyingLayout,
+                      click: confirmFolderLayoutApply,
+                    },
+                    function* () {
+                      return yield* (yield* ReviewActionDialogsView()).folderApplyLabel();
+                    },
+                  ),
+                ]),
+              ],
+            ),
+          ]),
       ),
       ifNode('iterationDialogOpen', iterationDialogOpen, () =>
         div({ class: dialog.backdrop }, [
@@ -407,59 +413,63 @@ export const ReviewActionDialogs = craftComponent(
               small({ class: reviewBits.eyebrow }, function* () {
                 return (yield* t()).iterationModalEyebrow;
               }),
-              ifNode('iterationPreparationNotStarted', iterationPreparationNotStarted, () => [
-                heading(
-                  { class: dialog.title, id: 'iteration-dialog-title' },
-                  function* () {
-                    return (yield* t()).iterationModalTitle;
-                  },
-                ),
-                p(
-                  { class: dialog.body, id: 'iteration-dialog-description' },
-                  function* () {
-                    return yield* (yield* ReviewActionDialogsView()).rejectedIterationDescription();
-                  },
-                ),
-                ul({ class: dialog.consequences }, [
-                  li(function* () {
-                    return (yield* t()).iterationModalWritesFiles;
-                  }),
-                  li(function* () {
-                    return (yield* t()).iterationModalStaysOpen;
-                  }),
-                  li(function* () {
-                    return (yield* t()).iterationModalStopsServer;
-                  }),
-                ]),
-                div({ class: dialog.actions }, [
-                  button(
-                    'CancelIteration',
-                    {
-                      type: 'button',
-                      class: dialog.button,
-                      'data-hotkey': 'escape',
-                      autofocus: true,
-                      click: closeIterationDialog,
-                    },
+              ifNode(
+                'iterationPreparationNotStarted',
+                iterationPreparationNotStarted,
+                () => [
+                  heading(
+                    { class: dialog.title, id: 'iteration-dialog-title' },
                     function* () {
-                      return (yield* t()).cancelRegeneration;
+                      return (yield* t()).iterationModalTitle;
                     },
                   ),
-                  button(
-                    'ConfirmIterationHandoff',
-                    {
-                      type: 'button',
-                      class: dialog.button,
-                      'data-reviewAction': 'primary',
-                      disabled: handoffBusy,
-                      click: confirmIterationHandoff,
-                    },
+                  p(
+                    { class: dialog.body, id: 'iteration-dialog-description' },
                     function* () {
-                      return (yield* t()).iterationConfirm;
+                      return yield* (yield* ReviewActionDialogsView()).rejectedIterationDescription();
                     },
                   ),
-                ]),
-              ]),
+                  ul({ class: dialog.consequences }, [
+                    li(function* () {
+                      return (yield* t()).iterationModalWritesFiles;
+                    }),
+                    li(function* () {
+                      return (yield* t()).iterationModalStaysOpen;
+                    }),
+                    li(function* () {
+                      return (yield* t()).iterationModalStopsServer;
+                    }),
+                  ]),
+                  div({ class: dialog.actions }, [
+                    button(
+                      'CancelIteration',
+                      {
+                        type: 'button',
+                        class: dialog.button,
+                        'data-hotkey': 'escape',
+                        autofocus: true,
+                        click: closeIterationDialog,
+                      },
+                      function* () {
+                        return (yield* t()).cancelRegeneration;
+                      },
+                    ),
+                    button(
+                      'ConfirmIterationHandoff',
+                      {
+                        type: 'button',
+                        class: dialog.button,
+                        'data-reviewAction': 'primary',
+                        disabled: handoffBusy,
+                        click: confirmIterationHandoff,
+                      },
+                      function* () {
+                        return (yield* t()).iterationConfirm;
+                      },
+                    ),
+                  ]),
+                ],
+              ),
               ifNode('handoffBusy', handoffBusy, () =>
                 p(
                   { class: dialog.status, 'aria-live': 'polite' },

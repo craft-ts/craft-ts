@@ -1,9 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
-import type { DependencyGraph, DependencyGraphNode } from '@craft-ts/dev-tools/dependency-graph';
+import type {
+  DependencyGraph,
+  DependencyGraphNode,
+} from '@craft-ts/dev-tools/dependency-graph';
 import { DEPENDENCY_FORWARD } from '@craft-ts/dev-tools/graph-metrics';
-import { createSliceIndex, impactOf, PRODUCES_BACKWARD } from '@craft-ts/dev-tools/scripts/code-slice.js';
+import {
+  createSliceIndex,
+  impactOf,
+  PRODUCES_BACKWARD,
+} from '@craft-ts/dev-tools/scripts/code-slice.js';
 
 /**
  * The recorded sessions a change touches: the ones to replay after an edit,
@@ -21,11 +28,18 @@ import { createSliceIndex, impactOf, PRODUCES_BACKWARD } from '@craft-ts/dev-too
  * every session relevant.
  */
 export type GoldenSetForImpact = Readonly<{
-  sessions: readonly Readonly<{ sessionId: string; recordedAt: string; units: readonly string[] }>[];
+  sessions: readonly Readonly<{
+    sessionId: string;
+    recordedAt: string;
+    units: readonly string[];
+  }>[];
 }>;
 
 /** A changed file, relative to the graph's root or absolute; `lines` absent means the whole file. */
-export type FileChange = Readonly<{ file: string; lines?: readonly (readonly [number, number])[] }>;
+export type FileChange = Readonly<{
+  file: string;
+  lines?: readonly (readonly [number, number])[];
+}>;
 
 export type RelevantSession = Readonly<{
   sessionId: string;
@@ -71,7 +85,8 @@ const IMPACT_BACKWARD = PRODUCES_BACKWARD.filter((kind) => kind !== 'provides');
 const CODE_FILE = /\.(c|m)?[jt]sx?$/;
 /** A stylesheet changes what every page shows, and the graph has no node for it. */
 const STYLE_FILE = /\.(css|scss|sass|less)$/;
-const NOT_RUN = /(\.spec|\.test|\.e2e)\.[cm]?[jt]sx?$|\.d\.ts$|(^|\/)(e2e|architecture|test|tests)\//;
+const NOT_RUN =
+  /(\.spec|\.test|\.e2e)\.[cm]?[jt]sx?$|\.d\.ts$|(^|\/)(e2e|architecture|test|tests)\//;
 
 export function relevantGoldenSessions(
   graph: DependencyGraph,
@@ -95,8 +110,12 @@ export function relevantGoldenSessions(
   const unmappedFiles: string[] = [];
   const ignoredFiles: string[] = [];
   for (const change of changes) {
-    const file = canonical(isAbsolute(change.file) ? change.file : resolve(rootDir, change.file));
-    const relative = file.startsWith(`${rootDir}/`) ? file.slice(rootDir.length + 1) : file;
+    const file = canonical(
+      isAbsolute(change.file) ? change.file : resolve(rootDir, change.file),
+    );
+    const relative = file.startsWith(`${rootDir}/`)
+      ? file.slice(rootDir.length + 1)
+      : file;
     if (STYLE_FILE.test(file) && !NOT_RUN.test(relative)) {
       unmappedFiles.push(relative);
       continue;
@@ -111,13 +130,20 @@ export function relevantGoldenSessions(
       continue;
     }
     const covering = change.lines
-      ? inFile.filter((node) => change.lines!.some(([from, to]) => overlaps(node, from, to)))
+      ? inFile.filter((node) =>
+          change.lines!.some(([from, to]) => overlaps(node, from, to)),
+        )
       : inFile;
     // Lines outside any node (an import, a module helper): the whole file.
-    for (const node of covering.length > 0 ? covering : inFile) changed.set(node.id, node);
+    for (const node of covering.length > 0 ? covering : inFile)
+      changed.set(node.id, node);
   }
 
-  const index = createSliceIndex(graph, { readFile: () => undefined, forward: DEPENDENCY_FORWARD, backward: IMPACT_BACKWARD });
+  const index = createSliceIndex(graph, {
+    readFile: () => undefined,
+    forward: DEPENDENCY_FORWARD,
+    backward: IMPACT_BACKWARD,
+  });
   const impacted = new Map<string, DependencyGraphNode>();
   for (const id of changed.keys())
     for (const reached of impactOf(index, id)) {
@@ -125,18 +151,37 @@ export function relevantGoldenSessions(
       if (node && !changed.has(reached)) impacted.set(reached, node);
     }
 
-  const direct = [...changed.values()].flatMap((node) => needlesOf(node, nodesById));
-  const wide = [...impacted.values()].flatMap((node) => needlesOf(node, nodesById));
+  const direct = [...changed.values()].flatMap((node) =>
+    needlesOf(node, nodesById),
+  );
+  const wide = [...impacted.values()].flatMap((node) =>
+    needlesOf(node, nodesById),
+  );
   const sessions: RelevantSession[] = [];
   for (const session of goldenSet.sessions) {
     const match = (needles: readonly Needle[]) => {
-      const units = session.units.filter((unit) => needles.some((needle) => needle.test.test(unit)));
-      const because = [...new Set(needles.filter((needle) => units.some((unit) => needle.test.test(unit))).map((needle) => needle.node))];
+      const units = session.units.filter((unit) =>
+        needles.some((needle) => needle.test.test(unit)),
+      );
+      const because = [
+        ...new Set(
+          needles
+            .filter((needle) => units.some((unit) => needle.test.test(unit)))
+            .map((needle) => needle.node),
+        ),
+      ];
       return { units, because };
     };
     const directHits = match(direct);
     const impactHits = directHits.units.length > 0 ? directHits : match(wide);
-    const hit = directHits.units.length > 0 ? 'direct' : impactHits.units.length > 0 ? 'impact' : unmappedFiles.length > 0 ? 'unmapped' : undefined;
+    const hit =
+      directHits.units.length > 0
+        ? 'direct'
+        : impactHits.units.length > 0
+          ? 'impact'
+          : unmappedFiles.length > 0
+            ? 'unmapped'
+            : undefined;
     if (!hit) continue;
     sessions.push({
       sessionId: session.sessionId,
@@ -147,10 +192,18 @@ export function relevantGoldenSessions(
     });
   }
   const rank = { direct: 0, impact: 1, unmapped: 2 } as const;
-  sessions.sort((a, b) => rank[a.hit] - rank[b.hit] || (a.recordedAt < b.recordedAt ? 1 : a.recordedAt > b.recordedAt ? -1 : 0));
+  sessions.sort(
+    (a, b) =>
+      rank[a.hit] - rank[b.hit] ||
+      (a.recordedAt < b.recordedAt ? 1 : a.recordedAt > b.recordedAt ? -1 : 0),
+  );
   return {
     sessions,
-    changed: [...changed.values()].map((node) => ({ kind: node.kind, label: node.label, ...(node.filePath ? { file: node.filePath } : {}) })),
+    changed: [...changed.values()].map((node) => ({
+      kind: node.kind,
+      label: node.label,
+      ...(node.filePath ? { file: node.filePath } : {}),
+    })),
     impacted: impacted.size,
     unmappedFiles,
     ignoredFiles,
@@ -161,46 +214,83 @@ export function relevantGoldenSessions(
 type Needle = Readonly<{ node: string; test: RegExp }>;
 
 /** The units a session shows when it runs this node. */
-export function needlesOf(node: DependencyGraphNode, nodesById: ReadonlyMap<string, DependencyGraphNode>): Needle[] {
+export function needlesOf(
+  node: DependencyGraphNode,
+  nodesById: ReadonlyMap<string, DependencyGraphNode>,
+): Needle[] {
   const details = node.details ?? {};
-  const text = (key: string) => (typeof details[key] === 'string' ? (details[key] as string) : undefined);
+  const text = (key: string) =>
+    typeof details[key] === 'string' ? (details[key] as string) : undefined;
   const name = `${node.kind}:${node.label}`;
-  const needle = (pattern: string): Needle => ({ node: name, test: new RegExp(pattern) });
-  const owner = (id: string | undefined) => (id ? nodesById.get(id) : undefined);
+  const needle = (pattern: string): Needle => ({
+    node: name,
+    test: new RegExp(pattern),
+  });
+  const owner = (id: string | undefined) =>
+    id ? nodesById.get(id) : undefined;
   switch (node.kind) {
     case 'service':
-      return [needle(`^invocation:${escape(node.label)}\\.`), needle(`service:${escape(node.label)} /`)];
+      return [
+        needle(`^invocation:${escape(node.label)}\\.`),
+        needle(`service:${escape(node.label)} /`),
+      ];
     case 'component':
-      return [needle(`^interaction:${escape(node.label)}:`), needle(`component:${escape(node.label)}( |$)`)];
+      return [
+        needle(`^interaction:${escape(node.label)}:`),
+        needle(`component:${escape(node.label)}( |$)`),
+      ];
     case 'template-element': {
       const component = text('component');
       const tag = text('tag');
       const local = text('localName');
-      return component && tag && local ? [needle(`^interaction:${escape(component)}:${escape(tag)}:${escape(local)}:`)] : [];
+      return component && tag && local
+        ? [
+            needle(
+              `^interaction:${escape(component)}:${escape(tag)}:${escape(local)}:`,
+            ),
+          ]
+        : [];
     }
     case 'primitive': {
       const host = owner(text('ownerId'));
       const primitive = text('name');
-      if (!host || !primitive || (host.kind !== 'service' && host.kind !== 'component')) return [];
+      if (
+        !host ||
+        !primitive ||
+        (host.kind !== 'service' && host.kind !== 'component')
+      )
+        return [];
       return [
-        needle(`${host.kind}:${escape(host.label)} / ${escape(node.label)}( |$)`),
+        needle(
+          `${host.kind}:${escape(host.label)} / ${escape(node.label)}( |$)`,
+        ),
         needle(`^invocation:${escape(host.label)}\\.${escape(primitive)}(:|$)`),
       ];
     }
     case 'property': {
       const member = text('member');
       // property:<primitive id>:<member>
-      const primitive = owner(node.id.slice('property:'.length, node.id.lastIndexOf(':')));
+      const primitive = owner(
+        node.id.slice('property:'.length, node.id.lastIndexOf(':')),
+      );
       const host = owner(primitive?.details?.['ownerId'] as string | undefined);
-      return member && host ? [needle(`^invocation:${escape(host.label)}\\.${escape(member)}(:|$)`)] : [];
+      return member && host
+        ? [needle(`^invocation:${escape(host.label)}\\.${escape(member)}(:|$)`)]
+        : [];
     }
     case 'route': {
       // `collection:path` in the label when the details do not say.
       const separator = node.label.indexOf(':');
-      const path = text('path') ?? (separator >= 0 ? node.label.slice(separator + 1) : node.label);
-      const collection = text('collection') ?? (separator >= 0 ? node.label.slice(0, separator) : undefined);
+      const path =
+        text('path') ??
+        (separator >= 0 ? node.label.slice(separator + 1) : node.label);
+      const collection =
+        text('collection') ??
+        (separator >= 0 ? node.label.slice(0, separator) : undefined);
       return [
-        needle(`^route-activation:(${collection ? `${escape(collection)}:` : ''})?${escape(path)}(:failed)?$`),
+        needle(
+          `^route-activation:(${collection ? `${escape(collection)}:` : ''})?${escape(path)}(:failed)?$`,
+        ),
         needle(`^route:/${escape(path)}(:[a-z]+)?$`),
       ];
     }
@@ -226,7 +316,10 @@ function canonical(path: string): string {
       known = realpathSync.native(path);
     } catch {
       const parent = path.slice(0, path.lastIndexOf('/'));
-      known = parent && parent !== path ? `${canonical(parent)}${path.slice(parent.length)}` : path;
+      known =
+        parent && parent !== path
+          ? `${canonical(parent)}${path.slice(parent.length)}`
+          : path;
     }
     canonicalPaths.set(path, known);
   }
@@ -234,7 +327,11 @@ function canonical(path: string): string {
 }
 
 /** Whether the node's lines meet `[from, to]`; an empty range (`from > to`) is met by the nodes around it. */
-function overlaps(node: DependencyGraphNode, from: number, to: number): boolean {
+function overlaps(
+  node: DependencyGraphNode,
+  from: number,
+  to: number,
+): boolean {
   if (node.line === undefined) return false;
   const end = node.endLine ?? node.line;
   return node.line <= to && from <= end;
@@ -249,7 +346,10 @@ function escape(value: string): string {
  * A deleted file is reported whole under its old path.
  */
 export function changesFromUnifiedDiff(diff: string): FileChange[] {
-  const changes = new Map<string, { lines: [number, number][]; whole: boolean }>();
+  const changes = new Map<
+    string,
+    { lines: [number, number][]; whole: boolean }
+  >();
   let current: string | undefined;
   let oldPath: string | undefined;
   for (const line of diff.split('\n')) {
@@ -258,10 +358,12 @@ export function changesFromUnifiedDiff(diff: string): FileChange[] {
       const target = line.slice(4);
       if (target === '/dev/null') {
         current = undefined;
-        if (oldPath && oldPath !== '/dev/null') changes.set(oldPath, { lines: [], whole: true });
+        if (oldPath && oldPath !== '/dev/null')
+          changes.set(oldPath, { lines: [], whole: true });
       } else {
         current = target.replace(/^b\//, '');
-        if (!changes.has(current)) changes.set(current, { lines: [], whole: false });
+        if (!changes.has(current))
+          changes.set(current, { lines: [], whole: false });
       }
     } else if (line.startsWith('@@') && current) {
       const match = /\+(\d+)(?:,(\d+))?/.exec(line);
@@ -273,10 +375,16 @@ export function changesFromUnifiedDiff(diff: string): FileChange[] {
       // lines overlap. Counting the two lines themselves made a node that
       // merely ends above (a call on the line before) changed, and its impact
       // could reach the whole app.
-      changes.get(current)!.lines.push(count === 0 ? [start + 1, start] : [start, start + count - 1]);
+      changes
+        .get(current)!
+        .lines.push(
+          count === 0 ? [start + 1, start] : [start, start + count - 1],
+        );
     }
   }
-  return [...changes].map(([file, change]) => (change.whole ? { file } : { file, lines: change.lines }));
+  return [...changes].map(([file, change]) =>
+    change.whole ? { file } : { file, lines: change.lines },
+  );
 }
 
 /** Reads an app's golden set (`.craft/golden-set.json`), checking only what the impact needs. */
@@ -285,16 +393,25 @@ export function readGoldenSetForImpact(file: string): GoldenSetForImpact {
   try {
     parsed = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    throw new Error(`Aucun golden set lisible à ${file} (${error instanceof Error ? error.message : String(error)}) : le proposer d’abord avec sessions.goldenSet du MCP des logs.`);
+    throw new Error(
+      `Aucun golden set lisible à ${file} (${error instanceof Error ? error.message : String(error)}) : le proposer d’abord avec sessions.goldenSet du MCP des logs.`,
+    );
   }
-  const sessions = typeof parsed === 'object' && parsed !== null ? (parsed as { sessions?: unknown }).sessions : undefined;
+  const sessions =
+    typeof parsed === 'object' && parsed !== null
+      ? (parsed as { sessions?: unknown }).sessions
+      : undefined;
   if (
     !Array.isArray(sessions) ||
-    !sessions.every((session) =>
-      typeof session === 'object' && session !== null &&
-      typeof (session as Record<string, unknown>)['sessionId'] === 'string' &&
-      typeof (session as Record<string, unknown>)['recordedAt'] === 'string' &&
-      Array.isArray((session as Record<string, unknown>)['units']))
+    !sessions.every(
+      (session) =>
+        typeof session === 'object' &&
+        session !== null &&
+        typeof (session as Record<string, unknown>)['sessionId'] === 'string' &&
+        typeof (session as Record<string, unknown>)['recordedAt'] ===
+          'string' &&
+        Array.isArray((session as Record<string, unknown>)['units']),
+    )
   )
     throw new Error(`${file} n’est pas un golden set (craft-golden-set).`);
   return { sessions: sessions as GoldenSetForImpact['sessions'] };
@@ -308,12 +425,24 @@ export function readGoldenSetForImpact(file: string): GoldenSetForImpact {
  * relevant.
  */
 export function gitChanges(scope: string, since = 'HEAD'): FileChange[] {
-  const git = (args: readonly string[]) => execFileSync('git', ['-C', scope, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const git = (args: readonly string[]) =>
+    execFileSync('git', ['-C', scope, ...args], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
   const top = git(['rev-parse', '--show-toplevel']).trim();
   const absolute = (file: string) => resolve(top, file);
-  const changed = changesFromUnifiedDiff(git(['diff', '-U0', '--no-color', '--no-ext-diff', since, '--', '.']))
-    .map((change) => ({ ...change, file: absolute(change.file) }));
-  const untracked = git(['ls-files', '--others', '--exclude-standard', '--full-name', '--', '.'])
+  const changed = changesFromUnifiedDiff(
+    git(['diff', '-U0', '--no-color', '--no-ext-diff', since, '--', '.']),
+  ).map((change) => ({ ...change, file: absolute(change.file) }));
+  const untracked = git([
+    'ls-files',
+    '--others',
+    '--exclude-standard',
+    '--full-name',
+    '--',
+    '.',
+  ])
     .split('\n')
     .filter(Boolean)
     .map((file) => ({ file: absolute(file) }));

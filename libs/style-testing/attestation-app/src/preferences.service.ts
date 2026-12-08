@@ -45,7 +45,6 @@ export const { ReviewPreferences } = craftService(
       yield* craftMethod('choose', (value: Ide) => set(value));
     });
 
-
     // Take the raw select value and no-op on anything unexpected, so the
     // template's change handler stays a single yield with no local guard.
     yield* craftMethod('chooseLocale', function* (value: string) {

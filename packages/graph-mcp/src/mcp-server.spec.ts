@@ -30,7 +30,13 @@ function fixtureGraph(root: string): DependencyGraph {
         filePath: file('home.ts'),
         line: 1,
         endLine: 3,
-        metrics: { cyclomaticOwn: 2, cyclomaticTotal: 2, lines: 3, fanIn: 1, fanOut: 1 },
+        metrics: {
+          cyclomaticOwn: 2,
+          cyclomaticTotal: 2,
+          lines: 3,
+          fanIn: 1,
+          fanOut: 1,
+        },
       },
       {
         id: `component:${file('profile.ts')}:Profile`,
@@ -45,7 +51,13 @@ function fixtureGraph(root: string): DependencyGraph {
         label: 'UserService',
         filePath: file('user.service.ts'),
         line: 1,
-        metrics: { cyclomaticOwn: 1, cyclomaticTotal: 4, lines: 9, fanIn: 2, fanOut: 0 },
+        metrics: {
+          cyclomaticOwn: 1,
+          cyclomaticTotal: 4,
+          lines: 9,
+          fanIn: 2,
+          fanOut: 0,
+        },
       },
       {
         id: `primitive:${file('user.service.ts')}#query:users`,
@@ -67,7 +79,11 @@ function fixtureGraph(root: string): DependencyGraph {
         to: `service:${file('user.service.ts')}:UserService`,
         kind: 'depends-on',
         evidence: 'type',
-        proof: { filePath: file('home.ts'), line: 2, symbol: 'injectUserService' },
+        proof: {
+          filePath: file('home.ts'),
+          line: 2,
+          symbol: 'injectUserService',
+        },
       },
       {
         from: `component:${file('profile.ts')}:Profile`,
@@ -97,7 +113,10 @@ describe('graph MCP server', () => {
       'export const Home = craftComponent(\n  injectUserService,\n);\n// after\n',
     );
     graph = fixtureGraph(root);
-    writeFileSync(join(root, 'craft-dependency-graph.json'), JSON.stringify(graph));
+    writeFileSync(
+      join(root, 'craft-dependency-graph.json'),
+      JSON.stringify(graph),
+    );
   });
 
   afterEach(() => {
@@ -113,7 +132,8 @@ describe('graph MCP server', () => {
     });
     const server = createGraphMcpServer(store);
     const client = new Client({ name: 'test-client', version: '1.0.0' });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
     await Promise.all([
       server.connect(serverTransport),
       client.connect(clientTransport),
@@ -134,7 +154,9 @@ describe('graph MCP server', () => {
   }
 
   it('exposes the graph tools, and hides rebuild when read-only', async () => {
-    const tools = (await (await connect()).listTools()).tools.map(({ name }) => name);
+    const tools = (await (await connect()).listTools()).tools.map(
+      ({ name }) => name,
+    );
     expect(tools).toEqual([
       'graph.status',
       'graph.rebuild',
@@ -156,21 +178,52 @@ describe('graph MCP server', () => {
   });
 
   it('names the recorded sessions an uncommitted change touches, with a link that replays each', async () => {
-    const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], { stdio: 'pipe' });
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        [
+          '-C',
+          root,
+          '-c',
+          'user.name=test',
+          '-c',
+          'user.email=test@example.com',
+          ...args,
+        ],
+        { stdio: 'pipe' },
+      );
     git('init', '-q');
     git('add', '.');
     git('commit', '-q', '-m', 'base');
     mkdirSync(join(root, '.craft'));
-    writeFileSync(join(root, '.craft', 'golden-set.json'), JSON.stringify({
-      format: 'craft-golden-set',
-      sessions: [
-        { sessionId: 'home-click', recordedAt: '2026-11-01', units: ['interaction:Home:button:go:click'] },
-        { sessionId: 'home-route', recordedAt: '2026-11-02', units: ['route:/home'] },
-        { sessionId: 'profile', recordedAt: '2026-11-03', units: ['interaction:Profile:a:edit:click'] },
-      ],
-    }));
+    writeFileSync(
+      join(root, '.craft', 'golden-set.json'),
+      JSON.stringify({
+        format: 'craft-golden-set',
+        sessions: [
+          {
+            sessionId: 'home-click',
+            recordedAt: '2026-11-01',
+            units: ['interaction:Home:button:go:click'],
+          },
+          {
+            sessionId: 'home-route',
+            recordedAt: '2026-11-02',
+            units: ['route:/home'],
+          },
+          {
+            sessionId: 'profile',
+            recordedAt: '2026-11-03',
+            units: ['interaction:Profile:a:edit:click'],
+          },
+        ],
+      }),
+    );
     // Line 2 is inside the Home component (lines 1-3); the route that loads it is impacted.
-    writeFileSync(join(root, 'src', 'home.ts'), 'export const Home = craftComponent(\n  injectUserService, changed,\n);\n// after\n');
+    writeFileSync(
+      join(root, 'src', 'home.ts'),
+      'export const Home = craftComponent(\n  injectUserService, changed,\n);\n// after\n',
+    );
 
     const relevant = await call(await connect(), 'sessions.relevant');
     expect(relevant).toMatchObject({
@@ -178,15 +231,29 @@ describe('graph MCP server', () => {
       changed: [{ kind: 'component', label: 'Home' }],
       untouched: 1,
       sessions: [
-        { sessionId: 'home-click', hit: 'direct', units: ['interaction:Home:button:go:click'], because: ['component:Home'] },
+        {
+          sessionId: 'home-click',
+          hit: 'direct',
+          units: ['interaction:Home:button:go:click'],
+          because: ['component:Home'],
+        },
         { sessionId: 'home-route', hit: 'impact', units: ['route:/home'] },
       ],
     });
-    expect(relevant['sessions'][0].replay).toBe('http://localhost:4210/?replay-state=recomputed&replay-mode=interaction#/sessions/home-click');
+    expect(relevant['sessions'][0].replay).toBe(
+      'http://localhost:4210/?replay-state=recomputed&replay-mode=interaction#/sessions/home-click',
+    );
 
     // The service both pages depend on: every session runs a node it feeds, newest first.
-    const named = await call(await connect(), 'sessions.relevant', { files: ['src/user.service.ts'] });
-    expect(named['sessions'].map((session: { sessionId: string; hit: string }) => [session.sessionId, session.hit])).toEqual([
+    const named = await call(await connect(), 'sessions.relevant', {
+      files: ['src/user.service.ts'],
+    });
+    expect(
+      named['sessions'].map((session: { sessionId: string; hit: string }) => [
+        session.sessionId,
+        session.hit,
+      ]),
+    ).toEqual([
       ['profile', 'impact'],
       ['home-route', 'impact'],
       ['home-click', 'impact'],
@@ -209,12 +276,14 @@ describe('graph MCP server', () => {
     const client = await connect();
 
     const found = await call(client, 'graph.search', { text: 'user' });
-    expect(found['nodes'].map((node: { label: string }) => node.label)).toEqual([
-      'UserService',
-      'query:users',
-    ]);
+    expect(found['nodes'].map((node: { label: string }) => node.label)).toEqual(
+      ['UserService', 'query:users'],
+    );
 
-    const limited = await call(client, 'graph.search', { text: 'user', limit: 1 });
+    const limited = await call(client, 'graph.search', {
+      text: 'user',
+      limit: 1,
+    });
     expect(limited).toMatchObject({ total: 2, truncated: true });
   });
 
@@ -231,7 +300,10 @@ describe('graph MCP server', () => {
     });
     expect(result['incoming']).toEqual({
       edges: [
-        expect.objectContaining({ kind: 'loads', node: expect.objectContaining({ label: 'home' }) }),
+        expect.objectContaining({
+          kind: 'loads',
+          node: expect.objectContaining({ label: 'home' }),
+        }),
       ],
       total: 1,
       truncated: false,
@@ -274,11 +346,9 @@ describe('graph MCP server', () => {
       direction: 'in',
     });
 
-    expect(result['nodes'].map((node: { label: string }) => node.label)).toEqual([
-      'UserService',
-      'Home',
-      'Profile',
-    ]);
+    expect(
+      result['nodes'].map((node: { label: string }) => node.label),
+    ).toEqual(['UserService', 'Home', 'Profile']);
     expect(result['edges']).toHaveLength(2);
   });
 
@@ -289,11 +359,9 @@ describe('graph MCP server', () => {
     });
 
     expect(result).toMatchObject({ reachable: true, total: 1 });
-    expect(result['paths'][0]['nodes'].map((node: { label: string }) => node.label)).toEqual([
-      'home',
-      'Home',
-      'UserService',
-    ]);
+    expect(
+      result['paths'][0]['nodes'].map((node: { label: string }) => node.label),
+    ).toEqual(['home', 'Home', 'UserService']);
     expect(result['paths'][0]['edges'][1]['proof']).toEqual({
       location: 'src/home.ts:2',
       symbol: 'injectUserService',
@@ -311,19 +379,19 @@ describe('graph MCP server', () => {
       id: 'primitive:src/user.service.ts#query:users',
     });
 
-    expect(result['impacted'].map((node: { label: string }) => node.label)).toEqual([
-      'Home',
-      'Profile',
-      'home',
-      'UserService',
-    ]);
+    expect(
+      result['impacted'].map((node: { label: string }) => node.label),
+    ).toEqual(['Home', 'Profile', 'home', 'UserService']);
   });
 
   it('returns hotspots, the report and the violations', async () => {
     const client = await connect();
 
     const hotspots = await call(client, 'graph.hotspots');
-    expect(hotspots['godNodes'][0]).toMatchObject({ label: 'UserService', fanIn: 2 });
+    expect(hotspots['godNodes'][0]).toMatchObject({
+      label: 'UserService',
+      fanIn: 2,
+    });
 
     const report = await call(client, 'graph.report');
     expect(report).toMatchObject({ version: 1, summary: { nodes: 5 } });

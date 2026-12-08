@@ -8,7 +8,10 @@ import {
 } from './transitions.ts';
 import type { LayoutSignature } from './digest.ts';
 
-const signature = (lines: number, extra: Partial<LayoutSignature> = {}): LayoutSignature => ({
+const signature = (
+  lines: number,
+  extra: Partial<LayoutSignature> = {},
+): LayoutSignature => ({
   columns: {},
   lines: { title: lines },
   wrapped: [],
@@ -79,7 +82,9 @@ describe('findTransitions', () => {
       max: 100,
       gridSize: 10,
     });
-    expect(search.transitions.map((transition) => transition.at)).toEqual([30, 60]);
+    expect(search.transitions.map((transition) => transition.at)).toEqual([
+      30, 60,
+    ]);
   });
 
   it('finds nothing when the signature never moves', async () => {
@@ -135,11 +140,14 @@ describe('grids', () => {
 
 describe('samplingAssumption', () => {
   it('records what the search actually looked at', async () => {
-    const search = await findTransitions((value) => signature(value >= 34 ? 2 : 1), {
-      axis: 'title',
-      min: 0,
-      max: 100,
-    });
+    const search = await findTransitions(
+      (value) => signature(value >= 34 ? 2 : 1),
+      {
+        axis: 'title',
+        min: 0,
+        max: 100,
+      },
+    );
     const assumption = samplingAssumption(search);
     expect(assumption.kind).toBe('sampling');
     expect(assumption.axis).toBe('title');

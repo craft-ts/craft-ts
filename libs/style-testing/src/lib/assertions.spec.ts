@@ -68,7 +68,11 @@ describe('findViolations', () => {
       element({
         path: 'card/label',
         parent: 'card',
-        styles: { ...blank, color: '#bbbbbb', 'background-color': 'transparent' },
+        styles: {
+          ...blank,
+          color: '#bbbbbb',
+          'background-color': 'transparent',
+        },
         text: { content: 'Subtle', lines: 1, clipped: 0 },
       }),
     ]);
@@ -81,7 +85,10 @@ describe('findViolations', () => {
 
   it('says nothing about text that clears the ratio', () => {
     const digest = layoutDigest([
-      element({ path: 'card', styles: { ...blank, 'background-color': '#ffffff' } }),
+      element({
+        path: 'card',
+        styles: { ...blank, 'background-color': '#ffffff' },
+      }),
       element({
         path: 'card/label',
         parent: 'card',
@@ -110,7 +117,10 @@ describe('findSmallTargets', () => {
   it('checks only the elements the caller says are interactive', () => {
     const digest = layoutDigest([
       element({ path: 'icon', rect: { x: 0, y: 0, width: 16, height: 16 } }),
-      element({ path: 'decoration', rect: { x: 0, y: 0, width: 8, height: 8 } }),
+      element({
+        path: 'decoration',
+        rect: { x: 0, y: 0, width: 8, height: 8 },
+      }),
     ]);
     const small = findSmallTargets(digest, ['icon']);
     expect(small).toHaveLength(1);
@@ -128,15 +138,17 @@ describe('assertNoLayoutViolations', () => {
         scroll: { width: 134, height: 20, clientWidth: 100, clientHeight: 20 },
       }),
     ]);
-    expect(() => assertNoLayoutViolations(digest, { scenario: 'locale=de' })).toThrow(
-      /userCard\/title hides 34px/,
-    );
-    expect(() => assertNoLayoutViolations(digest, { scenario: 'locale=de' })).toThrow(
-      /locale=de/,
-    );
+    expect(() =>
+      assertNoLayoutViolations(digest, { scenario: 'locale=de' }),
+    ).toThrow(/userCard\/title hides 34px/);
+    expect(() =>
+      assertNoLayoutViolations(digest, { scenario: 'locale=de' }),
+    ).toThrow(/locale=de/);
   });
 
   it('passes silently on a clean digest', () => {
-    expect(() => assertNoLayoutViolations(layoutDigest([element({ path: 'a' })]))).not.toThrow();
+    expect(() =>
+      assertNoLayoutViolations(layoutDigest([element({ path: 'a' })])),
+    ).not.toThrow();
   });
 });

@@ -9,9 +9,11 @@ it('keeps an accepted layout unapplied when its command is declined', async () =
   await click('CancelFolderLayoutApply');
   await vi.waitFor(() =>
     expect(
-      [...document.querySelectorAll('[data-craft-name="RunFolderLayoutGitCommands"]')].filter(
-        (button) => button.closest('[hidden]') === null,
-      ),
+      [
+        ...document.querySelectorAll(
+          '[data-craft-name="RunFolderLayoutGitCommands"]',
+        ),
+      ].filter((button) => button.closest('[hidden]') === null),
     ).toHaveLength(0),
   );
   expect((await queue()).folderLayoutApply?.applied).toBe(false);

@@ -40,7 +40,9 @@ export interface AssertionOptions {
   /** Minimum touch target, in CSS pixels. */
   readonly touchTarget?: number;
   /** Paths excluded from a rule, with the reason kept in the code. */
-  readonly ignore?: Readonly<Partial<Record<LayoutViolation['rule'], readonly string[]>>>;
+  readonly ignore?: Readonly<
+    Partial<Record<LayoutViolation['rule'], readonly string[]>>
+  >;
 }
 
 /**
@@ -114,7 +116,10 @@ export function findViolations(
   const minimumContrast = options.contrast ?? AA_CONTRAST;
 
   for (const node of digest.nodes) {
-    if (node.overflow.inline && !isIgnored(options, 'overflow-inline', node.path)) {
+    if (
+      node.overflow.inline &&
+      !isIgnored(options, 'overflow-inline', node.path)
+    ) {
       const amount = node.text?.clipped ?? 0;
       violations.push({
         rule: 'overflow-inline',
@@ -123,7 +128,10 @@ export function findViolations(
         message: `${node.path} overflows its box by ${amount}px horizontally.`,
       });
     }
-    if (node.overflow.block && !isIgnored(options, 'overflow-block', node.path)) {
+    if (
+      node.overflow.block &&
+      !isIgnored(options, 'overflow-block', node.path)
+    ) {
       violations.push({
         rule: 'overflow-block',
         path: node.path,
@@ -162,7 +170,10 @@ export function findViolations(
   }
 
   for (const [left, right] of digest.signature.overlaps) {
-    if (isIgnored(options, 'overlap', left) || isIgnored(options, 'overlap', right)) {
+    if (
+      isIgnored(options, 'overlap', left) ||
+      isIgnored(options, 'overlap', right)
+    ) {
       continue;
     }
     violations.push({
@@ -175,7 +186,8 @@ export function findViolations(
 
   return violations.sort(
     (left, right) =>
-      left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule),
+      left.path.localeCompare(right.path) ||
+      left.rule.localeCompare(right.rule),
   );
 }
 

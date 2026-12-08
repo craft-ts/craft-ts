@@ -69,7 +69,11 @@ const promise = (
 
 /** Two components' template promises, one of them for a human only. */
 export const profileName = promise('Profile', 'Name');
-export const profilePermissions = promise('Profile', 'Permissions', 'human-required');
+export const profilePermissions = promise(
+  'Profile',
+  'Permissions',
+  'human-required',
+);
 export const orderTotal = promise('Order', 'Total');
 
 /** A screenshot to decide on, from the application overview or the visual tests. */
@@ -136,7 +140,11 @@ export const reviewScenarios = {
     cards: [profileName, profilePermissions, orderTotal],
     // The ledger's answer: the card now carries the decision just made.
     onDecision: (() => {
-      let cards: readonly AttestationReviewCard[] = [profileName, profilePermissions, orderTotal];
+      let cards: readonly AttestationReviewCard[] = [
+        profileName,
+        profilePermissions,
+        orderTotal,
+      ];
       return (decision: ReviewDecisionRequest) => {
         cards = cards.map((card) =>
           card.id === decision.id
@@ -171,7 +179,8 @@ export const reviewScenarios = {
     model: reviewAppHappyPathModel,
     folderLayoutApply: {
       command: 'npx craft-ts organize --apply',
-      gitCommands: 'git mv src/app/orders/order-page.ts src/features/orders/order-page.ts',
+      gitCommands:
+        'git mv src/app/orders/order-page.ts src/features/orders/order-page.ts',
       moves: 2,
       deletions: 1,
       manualReviews: 1,
@@ -184,7 +193,8 @@ export const reviewScenarios = {
     model: reviewAppHappyPathModel,
     folderLayoutApply: {
       command: 'npx craft-ts organize --apply',
-      gitCommands: 'git mv src/app/orders/order-page.ts src/features/orders/order-page.ts',
+      gitCommands:
+        'git mv src/app/orders/order-page.ts src/features/orders/order-page.ts',
       moves: 2,
       deletions: 1,
       manualReviews: 1,
@@ -197,8 +207,12 @@ export const reviewScenarios = {
     model: {
       ...reviewAppHappyPathModel,
       // The mobile capture changed: the one to look at next.
-      applicationCaptures: (reviewAppHappyPathModel.applicationCaptures ?? []).map((capture) =>
-        capture.subject === profileMobileCapture.subject ? { ...capture, state: 'review' as const } : capture,
+      applicationCaptures: (
+        reviewAppHappyPathModel.applicationCaptures ?? []
+      ).map((capture) =>
+        capture.subject === profileMobileCapture.subject
+          ? { ...capture, state: 'review' as const }
+          : capture,
       ),
       bypasses: [
         {

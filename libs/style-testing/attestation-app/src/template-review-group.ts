@@ -248,7 +248,8 @@ export const TemplateReviewGroupView = craftComponent(
     writeNote: Output<(value: string) => void>;
     locale: Input<Locale>;
     t: Input<Messages>;
-  }) => article({ class: templateReviewGroup.root, 'aria-busy': inputs.busy }, [
+  }) =>
+    article({ class: templateReviewGroup.root, 'aria-busy': inputs.busy }, [
       header(
         {
           class: templateReviewGroup.header,
@@ -259,11 +260,14 @@ export const TemplateReviewGroupView = craftComponent(
             small({ class: reviewBits.eyebrow }, function* () {
               return (yield* inputs.t()).templateGroupEyebrow;
             }),
-            headingSection(heading(function* () {
-              return yield* (yield* TemplateReviewGroupState()).viewTitle();
-            })),
+            headingSection(
+              heading(function* () {
+                return yield* (yield* TemplateReviewGroupState()).viewTitle();
+              }),
+            ),
             p(function* () {
-              return (yield* (yield* TemplateReviewGroupState()).view()).context;
+              return (yield* (yield* TemplateReviewGroupState()).view())
+                .context;
             }),
             strong(function* () {
               return (yield* (yield* TemplateReviewGroupState()).view()).lead;
@@ -271,7 +275,8 @@ export const TemplateReviewGroupView = craftComponent(
           ]),
           div({ class: templateReviewGroup.headerControls }, [
             small(function* () {
-              return (yield* (yield* TemplateReviewGroupState()).view()).progress;
+              return (yield* (yield* TemplateReviewGroupState()).view())
+                .progress;
             }),
             button(
               'PreviousTemplateGroup',
@@ -280,7 +285,8 @@ export const TemplateReviewGroupView = craftComponent(
                 type: 'button',
                 click: inputs.previousGroup,
                 disabled: function* () {
-                  return (yield* (yield* TemplateReviewGroupState()).view()).previousDisabled;
+                  return (yield* (yield* TemplateReviewGroupState()).view())
+                    .previousDisabled;
                 },
               },
               function* () {
@@ -294,7 +300,8 @@ export const TemplateReviewGroupView = craftComponent(
                 type: 'button',
                 click: inputs.nextGroup,
                 disabled: function* () {
-                  return (yield* (yield* TemplateReviewGroupState()).view()).nextDisabled;
+                  return (yield* (yield* TemplateReviewGroupState()).view())
+                    .nextDisabled;
                 },
               },
               function* () {
@@ -302,7 +309,8 @@ export const TemplateReviewGroupView = craftComponent(
               },
             ),
             span({ class: reviewBits.chip }, function* () {
-              return (yield* (yield* TemplateReviewGroupState()).view()).remaining;
+              return (yield* (yield* TemplateReviewGroupState()).view())
+                .remaining;
             }),
           ]),
         ],
@@ -324,12 +332,14 @@ export const TemplateReviewGroupView = craftComponent(
                 return (yield* inputs.t()).templateGroupSelect;
               },
               *change() {
-                if (yield* (yield* TemplateReviewGroupState()).allSelected()) inputs.clearSelection();
+                if (yield* (yield* TemplateReviewGroupState()).allSelected())
+                  inputs.clearSelection();
                 else inputs.selectAll();
               },
             }),
             span(function* () {
-              return (yield* (yield* TemplateReviewGroupState()).view()).selectLabel;
+              return (yield* (yield* TemplateReviewGroupState()).view())
+                .selectLabel;
             }),
           ]),
           button(
@@ -361,95 +371,95 @@ export const TemplateReviewGroupView = craftComponent(
           },
           { track: (row) => row.id },
           (row) =>
-          li(
-            {
-              class: templateReviewGroup.obligation,
-              'data-review-status': function* () {
-                return (yield* row()).status;
+            li(
+              {
+                class: templateReviewGroup.obligation,
+                'data-review-status': function* () {
+                  return (yield* row()).status;
+                },
               },
-            },
-            [
-              input('SelectTemplateObligation', {
-                class: templateReviewGroup.obligationCheckbox,
-                type: 'checkbox',
-                checked: function* () {
-                  return (yield* row()).selected;
-                },
-                disabled: function* () {
-                  return (yield* row()).disabled;
-                },
-                'aria-label': function* () {
-                  return (yield* row()).selectionLabel;
-                },
-                *change() {
-                  inputs.toggleCard((yield* row()).id);
-                },
-              }),
-              div(
-                {
-                  class: templateReviewGroup.obligationCopy,
-                  'data-testid': 'template-obligation-copy',
-                },
-                [
-                  strong(function* () {
-                    return (yield* row()).variable;
-                  }),
-                  div({ class: templateReviewGroup.obligationMeta }, [
-                    span({ class: reviewBits.chip }, function* () {
-                      return (yield* row()).policy;
+              [
+                input('SelectTemplateObligation', {
+                  class: templateReviewGroup.obligationCheckbox,
+                  type: 'checkbox',
+                  checked: function* () {
+                    return (yield* row()).selected;
+                  },
+                  disabled: function* () {
+                    return (yield* row()).disabled;
+                  },
+                  'aria-label': function* () {
+                    return (yield* row()).selectionLabel;
+                  },
+                  *change() {
+                    inputs.toggleCard((yield* row()).id);
+                  },
+                }),
+                div(
+                  {
+                    class: templateReviewGroup.obligationCopy,
+                    'data-testid': 'template-obligation-copy',
+                  },
+                  [
+                    strong(function* () {
+                      return (yield* row()).variable;
                     }),
-                    span({ class: reviewBits.chip }, function* () {
-                      return (yield* row()).state;
-                    }),
-                    small(function* () {
-                      return (yield* row()).author;
-                    }),
-                  ]),
-                  div(
-                    {
-                      class: templateReviewGroup.agentResult,
-                      'data-testid': 'template-agent-result',
-                      'aria-live': 'polite',
-                      hidden: function* () {
-                        return (yield* row()).hideResult;
-                      },
-                    },
-                    [
-                      strong(function* () {
-                        return (yield* row()).resultLabel;
+                    div({ class: templateReviewGroup.obligationMeta }, [
+                      span({ class: reviewBits.chip }, function* () {
+                        return (yield* row()).policy;
                       }),
-                      p(function* () {
-                        return (yield* row()).rationale;
+                      span({ class: reviewBits.chip }, function* () {
+                        return (yield* row()).state;
                       }),
                       small(function* () {
-                        return (yield* row()).references;
+                        return (yield* row()).author;
                       }),
-                    ],
-                  ),
-                  details({ class: templateReviewGroup.obligationDetails }, [
-                    summary(function* () {
-                      return (yield* inputs.t()).templateDetails;
-                    }),
-                    p(function* () {
-                      return (yield* row()).statement;
-                    }),
-                    small({ class: reviewBits.code }, function* () {
-                      return (yield* row()).subject;
-                    }),
-                    p(function* () {
-                      return (yield* row()).changes;
-                    }),
-                    p(function* () {
-                      return (yield* row()).previousNote;
-                    }),
-                    small(function* () {
-                      return (yield* row()).previousReferences;
-                    }),
-                  ]),
-                ],
-              ),
-            ],
-          ),
+                    ]),
+                    div(
+                      {
+                        class: templateReviewGroup.agentResult,
+                        'data-testid': 'template-agent-result',
+                        'aria-live': 'polite',
+                        hidden: function* () {
+                          return (yield* row()).hideResult;
+                        },
+                      },
+                      [
+                        strong(function* () {
+                          return (yield* row()).resultLabel;
+                        }),
+                        p(function* () {
+                          return (yield* row()).rationale;
+                        }),
+                        small(function* () {
+                          return (yield* row()).references;
+                        }),
+                      ],
+                    ),
+                    details({ class: templateReviewGroup.obligationDetails }, [
+                      summary(function* () {
+                        return (yield* inputs.t()).templateDetails;
+                      }),
+                      p(function* () {
+                        return (yield* row()).statement;
+                      }),
+                      small({ class: reviewBits.code }, function* () {
+                        return (yield* row()).subject;
+                      }),
+                      p(function* () {
+                        return (yield* row()).changes;
+                      }),
+                      p(function* () {
+                        return (yield* row()).previousNote;
+                      }),
+                      small(function* () {
+                        return (yield* row()).previousReferences;
+                      }),
+                    ]),
+                  ],
+                ),
+              ],
+            ),
         ),
       ),
       section({ class: templateReviewGroup.actions }, [
@@ -482,7 +492,11 @@ export const TemplateReviewGroupView = craftComponent(
             div([
               button(
                 'CancelTemplateGroupReject',
-                { type: 'button', click: inputs.cancelReject, disabled: inputs.busy },
+                {
+                  type: 'button',
+                  click: inputs.cancelReject,
+                  disabled: inputs.busy,
+                },
                 function* () {
                   return (yield* inputs.t()).cancel;
                 },
@@ -499,7 +513,8 @@ export const TemplateReviewGroupView = craftComponent(
                   click: inputs.submitReject,
                 },
                 function* () {
-                  return (yield* (yield* TemplateReviewGroupState()).view()).rejectLabel;
+                  return (yield* (yield* TemplateReviewGroupState()).view())
+                    .rejectLabel;
                 },
               ),
             ]),
@@ -509,7 +524,8 @@ export const TemplateReviewGroupView = craftComponent(
           {
             class: templateReviewGroup.actionButtons,
             hidden: inputs.rejectionOpen,
-          }, [
+          },
+          [
             button(
               'DelegateTemplateGroup',
               {
@@ -517,7 +533,8 @@ export const TemplateReviewGroupView = craftComponent(
                 type: 'button',
                 click: inputs.delegate,
                 disabled: function* () {
-                  return (yield* (yield* TemplateReviewGroupState()).view()).delegateDisabled;
+                  return (yield* (yield* TemplateReviewGroupState()).view())
+                    .delegateDisabled;
                 },
               },
               function* () {
@@ -536,7 +553,8 @@ export const TemplateReviewGroupView = craftComponent(
                 click: inputs.requestReject,
               },
               function* () {
-                return (yield* (yield* TemplateReviewGroupState()).view()).rejectLabel;
+                return (yield* (yield* TemplateReviewGroupState()).view())
+                  .rejectLabel;
               },
             ),
             button(
@@ -552,12 +570,14 @@ export const TemplateReviewGroupView = craftComponent(
               },
               [
                 function* () {
-                  return (yield* (yield* TemplateReviewGroupState()).view()).acceptLabel;
+                  return (yield* (yield* TemplateReviewGroupState()).view())
+                    .acceptLabel;
                 },
                 span({ class: reviewBits.key, 'data-testid': 'key' }, 'A'),
               ],
             ),
-          ]),
+          ],
+        ),
         ifNode(
           'agentAvailable',
           inputs.agentAvailable,

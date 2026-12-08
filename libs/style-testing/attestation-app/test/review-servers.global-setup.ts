@@ -17,10 +17,9 @@ export default async function setup(project: TestProject) {
   );
   project.provide(
     'reviewServers',
-    Object.fromEntries(running.map(([name, server]) => [name, server.url])) as Record<
-      ReviewScenario,
-      string
-    >,
+    Object.fromEntries(
+      running.map(([name, server]) => [name, server.url]),
+    ) as Record<ReviewScenario, string>,
   );
   return async () => {
     await Promise.all(running.map(([, server]) => server.close()));

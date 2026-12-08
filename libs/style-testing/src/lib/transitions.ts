@@ -122,7 +122,8 @@ export async function findTransitions(
 ): Promise<TransitionSearch> {
   const precision = options.precision ?? 1;
   const grid =
-    options.grid ?? defaultGrid(options.min, options.max, options.gridSize ?? 8);
+    options.grid ??
+    defaultGrid(options.min, options.max, options.gridSize ?? 8);
 
   let samples = 0;
   const cache = new Map<number, string>();
@@ -155,7 +156,10 @@ export async function findTransitions(
     transitions.push({
       before: low,
       at: high,
-      change: describeChange(cache.get(low) ?? lowKey, cache.get(high) ?? highKey),
+      change: describeChange(
+        cache.get(low) ?? lowKey,
+        cache.get(high) ?? highKey,
+      ),
     });
   }
 
@@ -174,14 +178,19 @@ export async function findTransitions(
  * structural diff of two JSON documents.
  */
 export function describeChange(before: string, after: string): string {
-  const [beforeColumns, beforeLines, beforeWrapped, beforeClipped, beforeScroll] =
-    JSON.parse(before) as [
-      [string, number][],
-      [string, number][],
-      string[],
-      string[],
-      string[],
-    ];
+  const [
+    beforeColumns,
+    beforeLines,
+    beforeWrapped,
+    beforeClipped,
+    beforeScroll,
+  ] = JSON.parse(before) as [
+    [string, number][],
+    [string, number][],
+    string[],
+    string[],
+    string[],
+  ];
   const [afterColumns, afterLines, afterWrapped, afterClipped, afterScroll] =
     JSON.parse(after) as [
       [string, number][],

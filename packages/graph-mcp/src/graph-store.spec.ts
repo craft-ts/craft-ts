@@ -20,7 +20,12 @@ describe('GraphStore', () => {
     writeFileSync(
       join(root, 'tsconfig.json'),
       JSON.stringify({
-        compilerOptions: { target: 'ES2022', module: 'ESNext', strict: true, skipLibCheck: true },
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          strict: true,
+          skipLibCheck: true,
+        },
         include: ['src/**/*.ts'],
       }),
     );
@@ -49,7 +54,9 @@ export const Panel = craftComponent('Panel', {}, function* () {
     const loaded = store.get();
 
     expect(loaded.source).toBe('analysis');
-    expect(loaded.graph.nodes.some((node) => node.label === 'Panel')).toBe(true);
+    expect(loaded.graph.nodes.some((node) => node.label === 'Panel')).toBe(
+      true,
+    );
     expect(store.freshness()).toEqual({ stale: false });
     expect(existsSync(join(root, 'craft-dependency-graph.json'))).toBe(false);
   });
@@ -82,7 +89,10 @@ export const Panel = craftComponent('Panel', {}, function* () {
   });
 
   it('reads its configuration from the environment', () => {
-    writeFileSync(join(root, 'tsconfig.app.json'), '{ "extends": "./tsconfig.json" }');
+    writeFileSync(
+      join(root, 'tsconfig.app.json'),
+      '{ "extends": "./tsconfig.json" }',
+    );
 
     expect(options({ CRAFT_GRAPH_FILE: 'out/graph.json' })).toEqual({
       rootDir: root,
@@ -91,14 +101,22 @@ export const Panel = craftComponent('Panel', {}, function* () {
       readonly: false,
     });
     expect(
-      options({ CRAFT_GRAPH_TSCONFIG: 'tsconfig.json', CRAFT_GRAPH_READONLY: 'true' }),
-    ).toMatchObject({ tsConfigFilePath: join(root, 'tsconfig.json'), readonly: true });
+      options({
+        CRAFT_GRAPH_TSCONFIG: 'tsconfig.json',
+        CRAFT_GRAPH_READONLY: 'true',
+      }),
+    ).toMatchObject({
+      tsConfigFilePath: join(root, 'tsconfig.json'),
+      readonly: true,
+    });
   });
 
   it('explains what to set when there is neither a graph nor a tsconfig', () => {
     rmSync(join(root, 'tsconfig.json'));
 
-    expect(() => new GraphStore(options()).get()).toThrow('CRAFT_GRAPH_TSCONFIG');
+    expect(() => new GraphStore(options()).get()).toThrow(
+      'CRAFT_GRAPH_TSCONFIG',
+    );
   });
 
   it('applies a coverage report on load', () => {
@@ -123,12 +141,17 @@ export const Panel = craftComponent('Panel', {}, function* () {
 
     expect(covered.length).toBeGreaterThan(0);
     expect(
-      covered.reduce((sum, node) => sum + (node.metrics?.coverage?.covered ?? 0), 0),
+      covered.reduce(
+        (sum, node) => sum + (node.metrics?.coverage?.covered ?? 0),
+        0,
+      ),
     ).toBe(1);
   });
 
   it('explains a missing coverage report', () => {
-    const store = new GraphStore(options({ CRAFT_GRAPH_COVERAGE: 'nope.json' }));
+    const store = new GraphStore(
+      options({ CRAFT_GRAPH_COVERAGE: 'nope.json' }),
+    );
 
     expect(() => store.get()).toThrow('vitest run --coverage');
   });

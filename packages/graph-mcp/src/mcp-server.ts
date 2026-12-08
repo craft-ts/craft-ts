@@ -23,7 +23,11 @@ import {
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { GraphStore } from './graph-store.js';
-import { gitChanges, readGoldenSetForImpact, relevantGoldenSessions } from './relevant-sessions.js';
+import {
+  gitChanges,
+  readGoldenSetForImpact,
+  relevantGoldenSessions,
+} from './relevant-sessions.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false } as const;
 const MAX_SOURCE_LINES = 200;
@@ -153,7 +157,9 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
         const lookup = lookupNode(graph, { id, label, kind });
         if ('candidates' in lookup) return lookup;
         const node = lookup.node;
-        const nodesById = new Map(graph.nodes.map((entry) => [entry.id, entry]));
+        const nodesById = new Map(
+          graph.nodes.map((entry) => [entry.id, entry]),
+        );
         const relation = (edge: DependencyGraphEdge, otherId: string) => {
           const other = nodesById.get(otherId);
           const proof = proofOf(graph, edge.proof);
@@ -236,7 +242,10 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
         }
         const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
         const nodes = [...distance]
-          .sort(([leftId, left], [rightId, right]) => left - right || compare(leftId, rightId))
+          .sort(
+            ([leftId, left], [rightId, right]) =>
+              left - right || compare(leftId, rightId),
+          )
           .flatMap(([nodeId, hops]) => {
             const node = nodesById.get(nodeId);
             return node ? [{ ...summary(graph, node), distance: hops }] : [];
@@ -273,25 +282,28 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
         if (length === undefined) {
           return { reachable: false, paths: [], total: 0, truncated: false };
         }
-        const paths = dependencyGraphPathsBetween(graph, fromId, toId, length).map(
-          (path) => ({
-            length: path.edges.length,
-            nodes: path.nodes.map((node) => ({
-              id: node.id,
-              kind: node.kind,
-              label: node.label,
-            })),
-            edges: path.edges.map((edge) => {
-              const proof = proofOf(graph, edge.proof);
-              return {
-                from: edge.from,
-                kind: edge.kind,
-                to: edge.to,
-                ...(proof ? { proof } : {}),
-              };
-            }),
+        const paths = dependencyGraphPathsBetween(
+          graph,
+          fromId,
+          toId,
+          length,
+        ).map((path) => ({
+          length: path.edges.length,
+          nodes: path.nodes.map((node) => ({
+            id: node.id,
+            kind: node.kind,
+            label: node.label,
+          })),
+          edges: path.edges.map((edge) => {
+            const proof = proofOf(graph, edge.proof);
+            return {
+              from: edge.from,
+              kind: edge.kind,
+              to: edge.to,
+              ...(proof ? { proof } : {}),
+            };
           }),
-        );
+        }));
         return { reachable: true, ...limited('paths', paths, limit ?? 5) };
       }),
   );
@@ -324,7 +336,8 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
           })
           .sort(
             (left, right) =>
-              compare(left.kind, right.kind) || compare(left.label, right.label),
+              compare(left.kind, right.kind) ||
+              compare(left.label, right.label),
           )
           .map((node) => summary(graph, node));
         const node = nodesById.get(nodeId) as DependencyGraphNode;
@@ -341,7 +354,9 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
       .string()
       .min(1)
       .optional()
-      .describe('Weigh hotspots by commits since this git date, e.g. "3 months ago"'),
+      .describe(
+        'Weigh hotspots by commits since this git date, e.g. "3 months ago"',
+      ),
   };
 
   server.registerTool(
@@ -379,7 +394,9 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
           .string()
           .min(1)
           .optional()
-          .describe('Path glob with one :name capture, e.g. src/features/:feature/**'),
+          .describe(
+            'Path glob with one :name capture, e.g. src/features/:feature/**',
+          ),
       },
       annotations: READ_ONLY,
     },
@@ -434,10 +451,29 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
       description:
         "The recorded sessions of the app's golden set (.craft/golden-set.json) that a change touches: the ones to replay after an edit, before handing back. The changed lines (uncommitted by default, or since a ref) name the graph's nodes; each names the coverage units a session shows when it runs it. `direct` sessions run a changed node, `impact` ones a node it feeds, `unmapped` ones are replayed because a changed code file is unknown to the graph, or a stylesheet changed. Each comes with a dashboard link that replays it as the regression suite does (actions dispatched, state recomputed).",
       inputSchema: {
-        since: z.string().min(1).optional().describe('Git ref to diff against; HEAD (what is not committed) by default'),
-        files: z.array(z.string().min(1)).optional().describe('Changed files, whole, instead of the git diff'),
-        goldenSet: z.string().min(1).optional().describe('Path of the golden set; <root>/.craft/golden-set.json by default'),
-        scope: z.string().min(1).optional().describe('Folder whose changes count; the graph root by default'),
+        since: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Git ref to diff against; HEAD (what is not committed) by default',
+          ),
+        files: z
+          .array(z.string().min(1))
+          .optional()
+          .describe('Changed files, whole, instead of the git diff'),
+        goldenSet: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Path of the golden set; <root>/.craft/golden-set.json by default',
+          ),
+        scope: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Folder whose changes count; the graph root by default'),
       },
       annotations: READ_ONLY,
     },
@@ -447,13 +483,23 @@ export function createGraphMcpServer(store: GraphStore): McpServer {
         const changes = files
           ? files.map((file) => ({ file }))
           : gitChanges(resolvePath(rootDir, scope ?? '.'), since);
-        const set = readGoldenSetForImpact(resolvePath(rootDir, goldenSet ?? '.craft/golden-set.json'));
+        const set = readGoldenSetForImpact(
+          resolvePath(rootDir, goldenSet ?? '.craft/golden-set.json'),
+        );
         const result = relevantGoldenSessions(graph, set, changes, { rootDir });
-        const dashboard = new URL(process.env['DEBUG_SESSION_DASHBOARD_URL'] ?? 'http://localhost:4210/');
+        const dashboard = new URL(
+          process.env['DEBUG_SESSION_DASHBOARD_URL'] ??
+            'http://localhost:4210/',
+        );
         dashboard.searchParams.set('replay-state', 'recomputed');
         dashboard.searchParams.set('replay-mode', 'interaction');
         return {
-          ...(files ? { files: files.length } : { since: since ?? 'HEAD', scope: resolvePath(rootDir, scope ?? '.') }),
+          ...(files
+            ? { files: files.length }
+            : {
+                since: since ?? 'HEAD',
+                scope: resolvePath(rootDir, scope ?? '.'),
+              }),
           ...result,
           sessions: result.sessions.map((session) => ({
             ...session,
@@ -534,7 +580,10 @@ function locationOf(
   return line === undefined ? path : `${path}:${line}`;
 }
 
-function summary(graph: DependencyGraph, node: DependencyGraphNode): NodeSummary {
+function summary(
+  graph: DependencyGraph,
+  node: DependencyGraphNode,
+): NodeSummary {
   const location = locationOf(graph, node.filePath, node.line);
   return {
     id: node.id,
@@ -565,7 +614,9 @@ export function resolveNodeId(graph: DependencyGraph, id: string): string {
   );
   if (matches.length === 1) return (matches[0] as DependencyGraphNode).id;
   if (matches.length > 1) {
-    throw new Error(`'${id}' matches ${matches.length} nodes. Use the full id.`);
+    throw new Error(
+      `'${id}' matches ${matches.length} nodes. Use the full id.`,
+    );
   }
   throw new Error(`No node '${id}' in the graph. Find it with graph.search.`);
 }
@@ -573,10 +624,14 @@ export function resolveNodeId(graph: DependencyGraph, id: string): string {
 function lookupNode(
   graph: DependencyGraph,
   query: { id?: string; label?: string; kind?: string },
-): { node: DependencyGraphNode } | { ambiguous: true; candidates: NodeSummary[] } {
+):
+  | { node: DependencyGraphNode }
+  | { ambiguous: true; candidates: NodeSummary[] } {
   if (query.id) {
     const id = resolveNodeId(graph, query.id);
-    return { node: graph.nodes.find((node) => node.id === id) as DependencyGraphNode };
+    return {
+      node: graph.nodes.find((node) => node.id === id) as DependencyGraphNode,
+    };
   }
   if (!query.label) throw new Error('graph.node needs an `id` or a `label`.');
   const matches = graph.nodes.filter(
@@ -615,7 +670,9 @@ function sourceOf(graph: DependencyGraph, node: DependencyGraphNode) {
     available: true,
     location: `${relativeGraphPath(graph, node.filePath)}:${first}-${last}`,
     ...(node.endLine === undefined
-      ? { note: 'No end line is known for this node: only its first line is shown.' }
+      ? {
+          note: 'No end line is known for this node: only its first line is shown.',
+        }
       : {}),
     code: lines.slice(first - 1, shown).join('\n'),
     truncated: shown < last,

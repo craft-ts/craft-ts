@@ -75,7 +75,8 @@ export const chipRowAtWidth = (width: number): string =>
   SHELL(
     `<div class="row" data-testid="row">${Array.from(
       { length: 6 },
-      (_, index) => `<span class="chip" data-testid="row/chip-${index}">tag</span>`,
+      (_, index) =>
+        `<span class="chip" data-testid="row/chip-${index}">tag</span>`,
     ).join('')}</div>`,
     `.row { width: ${width}px; }`,
   );

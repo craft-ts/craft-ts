@@ -146,9 +146,11 @@ export const ReviewDecisionPanel = craftComponent(
         {
           class: decisionColumn.previousRejection,
           hidden: function* () {
-            return Boolean(
-              yield* (yield* ReviewDecisionPanelView()).previousRejectionVisible(),
-            ) === false;
+            return (
+              Boolean(
+                yield* (yield* ReviewDecisionPanelView()).previousRejectionVisible(),
+              ) === false
+            );
           },
         },
         [
@@ -158,12 +160,9 @@ export const ReviewDecisionPanel = craftComponent(
               return (yield* t()).previousDecisionLabel;
             },
           ),
-          p(
-            { class: decisionColumn.previousRejectionBody },
-            function* () {
-              return yield* (yield* ReviewDecisionPanelView()).previousRejectionText();
-            },
-          ),
+          p({ class: decisionColumn.previousRejectionBody }, function* () {
+            return yield* (yield* ReviewDecisionPanelView()).previousRejectionText();
+          }),
         ],
       ),
       section({ class: decisionColumn.panel }, [

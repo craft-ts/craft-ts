@@ -55,7 +55,10 @@ type Inputs = {
   sourceDetail: Input<TemplateSourceDetail | undefined>;
   /** A generator, like every reader of the model: read it with `yield*`. */
   fileUrl: Output<
-    (file: string | undefined, line?: number) => Generator<unknown, string | undefined, unknown>
+    (
+      file: string | undefined,
+      line?: number,
+    ) => Generator<unknown, string | undefined, unknown>
   >;
   t: Input<Messages>;
   locale: Input<Locale>;
@@ -370,12 +373,9 @@ export const ReviewTemplateEvidence = craftComponent(
                 strong(function* () {
                   return (yield* t()).templateElementSource;
                 }),
-                small(
-                  { class: templateEvidence.sourceLocation },
-                  function* () {
-                    return yield* (yield* ReviewTemplateEvidenceView()).elementLocation();
-                  },
-                ),
+                small({ class: templateEvidence.sourceLocation }, function* () {
+                  return yield* (yield* ReviewTemplateEvidenceView()).elementLocation();
+                }),
                 a(
                   'elementSource',
                   {
@@ -383,12 +383,18 @@ export const ReviewTemplateEvidence = craftComponent(
                     'data-navigation': 'external',
                     'data-testid': 'source-link',
                     href: function* () {
-                      const value = yield* (yield* ReviewTemplateEvidenceView()).elementSource();
-                      return safeUrl((yield* fileUrl(value?.file, value?.line)) ?? '');
+                      const value =
+                        yield* (yield* ReviewTemplateEvidenceView()).elementSource();
+                      return safeUrl(
+                        (yield* fileUrl(value?.file, value?.line)) ?? '',
+                      );
                     },
                     hidden: function* () {
-                      const value = yield* (yield* ReviewTemplateEvidenceView()).elementSource();
-                      return (yield* fileUrl(value?.file, value?.line)) === undefined;
+                      const value =
+                        yield* (yield* ReviewTemplateEvidenceView()).elementSource();
+                      return (
+                        (yield* fileUrl(value?.file, value?.line)) === undefined
+                      );
                     },
                   },
                   function* () {
@@ -411,12 +417,9 @@ export const ReviewTemplateEvidence = craftComponent(
                 strong(function* () {
                   return (yield* t()).templateMethodSource;
                 }),
-                small(
-                  { class: templateEvidence.sourceLocation },
-                  function* () {
-                    return yield* (yield* ReviewTemplateEvidenceView()).methodLocation();
-                  },
-                ),
+                small({ class: templateEvidence.sourceLocation }, function* () {
+                  return yield* (yield* ReviewTemplateEvidenceView()).methodLocation();
+                }),
                 a(
                   'methodSource',
                   {
@@ -424,12 +427,18 @@ export const ReviewTemplateEvidence = craftComponent(
                     'data-navigation': 'external',
                     'data-testid': 'source-link',
                     href: function* () {
-                      const value = yield* (yield* ReviewTemplateEvidenceView()).methodSource();
-                      return safeUrl((yield* fileUrl(value?.file, value?.line)) ?? '');
+                      const value =
+                        yield* (yield* ReviewTemplateEvidenceView()).methodSource();
+                      return safeUrl(
+                        (yield* fileUrl(value?.file, value?.line)) ?? '',
+                      );
                     },
                     hidden: function* () {
-                      const value = yield* (yield* ReviewTemplateEvidenceView()).methodSource();
-                      return (yield* fileUrl(value?.file, value?.line)) === undefined;
+                      const value =
+                        yield* (yield* ReviewTemplateEvidenceView()).methodSource();
+                      return (
+                        (yield* fileUrl(value?.file, value?.line)) === undefined
+                      );
                     },
                   },
                   function* () {
@@ -454,16 +463,19 @@ export const ReviewTemplateEvidence = craftComponent(
             },
             { track: (change) => change.field },
             (change) =>
-            li({ class: reviewBits.code }, function* () {
-              return (yield* change()).line;
-            }),
+              li({ class: reviewBits.code }, function* () {
+                return (yield* change()).line;
+              }),
           ),
         ),
         p(
           {
             class: reviewBits.dim,
             hidden: function* () {
-              return (yield* (yield* ReviewTemplateEvidenceView()).previousEvidenceUnavailable()) === false;
+              return (
+                (yield* (yield* ReviewTemplateEvidenceView()).previousEvidenceUnavailable()) ===
+                false
+              );
             },
           },
           function* () {
@@ -487,9 +499,9 @@ export const ReviewTemplateEvidence = craftComponent(
             },
             { track: (change) => change.line },
             (change) =>
-            li({ class: reviewBits.code }, function* () {
-              return (yield* change()).line;
-            }),
+              li({ class: reviewBits.code }, function* () {
+                return (yield* change()).line;
+              }),
           ),
         ),
       ],

@@ -49,7 +49,9 @@ export type GraphStoreOptions = {
   /** Markdown globs linked to nodes when the graph is analysed. */
   readonly docs?: readonly string[];
   /** Replaces the analysis, for tests. */
-  readonly analyze?: (options: AnalyzeDependencyGraphOptions) => DependencyGraph;
+  readonly analyze?: (
+    options: AnalyzeDependencyGraphOptions,
+  ) => DependencyGraph;
 };
 
 const truthy = (value: string | undefined): boolean =>

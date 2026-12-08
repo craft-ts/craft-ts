@@ -110,43 +110,48 @@ export const { FolderLayoutViewState, provideFolderLayoutViewState } =
                 current.includes(id)
                   ? current.filter((other) => other !== id)
                   : [...current, id],
-              ));
-            yield* craftMethod('collapseSide', (
-              side: FolderLayoutSide,
-              sideIds: readonly string[],
-            ) =>
-              update((current) => [...withoutSide(current, side), ...sideIds]));
+              ),
+            );
+            yield* craftMethod(
+              'collapseSide',
+              (side: FolderLayoutSide, sideIds: readonly string[]) =>
+                update((current) => [
+                  ...withoutSide(current, side),
+                  ...sideIds,
+                ]),
+            );
             yield* craftMethod('expandSide', (side: FolderLayoutSide) =>
-              update((current) => withoutSide(current, side)));
+              update((current) => withoutSide(current, side)),
+            );
             /** Unfolds whatever hides these files in the `side` tree. */
-            yield* craftMethod('reveal', function* (
-              side: FolderLayoutSide,
-              links: readonly string[],
-            ) {
-              const unfold = ancestorFolderIds(
-                (yield* trees())[side],
-                side,
-                links,
-              );
-              if (!unfold.length) return;
-              yield* update((current) =>
-                current.filter((id) => !unfold.includes(id)),
+            yield* craftMethod(
+              'reveal',
+              function* (side: FolderLayoutSide, links: readonly string[]) {
+                const unfold = ancestorFolderIds(
+                  (yield* trees())[side],
+                  side,
+                  links,
+                );
+                if (!unfold.length) return;
+                yield* update((current) =>
+                  current.filter((id) => !unfold.includes(id)),
+                );
+              },
+            );
+            yield* craftComputed('sourceRows', function* () {
+              return visibleRows(
+                (yield* trees()).source,
+                'source',
+                yield* ids(),
               );
             });
-            yield* craftComputed('sourceRows', function* () {
-                return visibleRows(
-                  (yield* trees()).source,
-                  'source',
-                  yield* ids(),
-                );
-              });
             yield* craftComputed('proposedRows', function* () {
-                return visibleRows(
-                  (yield* trees()).proposed,
-                  'proposed',
-                  yield* ids(),
-                );
-              });
+              return visibleRows(
+                (yield* trees()).proposed,
+                'proposed',
+                yield* ids(),
+              );
+            });
           },
         ),
       );
@@ -211,7 +216,8 @@ export const FolderLayoutView = craftComponent(
     readonly configHash: Input<string>;
     readonly moves: Input<number>;
     readonly reviews: Input<number>;
-  }) => section({ class: folderLayout.view, 'data-folder-layout': 'view' }, [
+  }) =>
+    section({ class: folderLayout.view, 'data-folder-layout': 'view' }, [
       div({ class: folderLayout.summary }, [
         strong('Folder layout proposal'),
         small({ class: folderLayout.muted }, function* () {
@@ -273,7 +279,7 @@ export const FolderLayoutView = craftComponent(
       p({ class: folderLayout.hash }, function* () {
         return `Graph ${yield* inputs.sourceGraphHash()} · configuration ${yield* inputs.configHash()}`;
       }),
-  ]),
+    ]),
 ).pipe(
   withComponentProviders((inputs) => [provideFolderLayoutViewState(inputs)]),
 );
@@ -292,12 +298,7 @@ interface TreeBindings {
 function tree(
   title: string,
   side: FolderLayoutSide,
-  {
-    root,
-    trees,
-    rows,
-    folderIds,
-  }: TreeBindings,
+  { root, trees, rows, folderIds }: TreeBindings,
 ) {
   return div({ class: folderLayout.tree, 'data-folder-layout': 'tree' }, [
     div({ class: folderLayout.treeHeading }, [
@@ -338,135 +339,138 @@ function tree(
     ]),
     ul(
       { class: folderLayout.treeList, 'data-folder-layout': 'list' },
-      forNode(function* () {
-        return yield* rows();
-      }, { track: (row) => row.key }, (row) =>
-        li(
-          'FolderLayoutRow',
-          {
-            class: folderLayout.row,
-            'data-folder-layout': 'row',
-            'data-rowKind': function* () {
-              return (yield* row()).kind;
-            },
-            'data-rowStatus': function* () {
-              return (yield* row()).status;
-            },
-            style: function* () {
-              return {
-                ...assign(
-                  treeVars.indent,
-                  unit.px(8 + (yield* row()).depth * TREE_INDENT_PX),
-                ),
-                ...assign(
-                  treeVars.guides,
-                  unit.px((yield* row()).depth * TREE_INDENT_PX + 1),
-                ),
-              };
-            },
-            'data-link': function* () {
-              return (yield* row()).link;
-            },
-            *mouseenter(event: Event) {
-              highlightFolderLayoutRow(event, true);
-            },
-            *mouseleave(event: Event) {
-              highlightFolderLayoutRow(event, false);
-            },
-          },
-          [
-            button(
-              'ToggleFolder',
-              {
-                type: 'button',
-                class: folderLayout.icon,
-                'data-rowKind': function* () {
-                  return (yield* row()).kind;
-                },
-                'data-rowStatus': function* () {
-                  return (yield* row()).status;
-                },
-                disabled: function* () {
-                  return (yield* row()).kind === 'file';
-                },
-                'aria-label': function* () {
-                  const value = yield* row();
-                  return value.kind === 'folder'
-                    ? `${value.collapsed ? 'Expand' : 'Collapse'} ${value.name}`
-                    : undefined;
-                },
-                'aria-expanded': function* () {
-                  const value = yield* row();
-                  return value.kind === 'folder'
-                    ? String(!value.collapsed)
-                    : undefined;
-                },
-                *click() {
-                  const value = yield* row();
-                  if (value.kind === 'folder') {
-                    const { toggleFolder } = yield* FolderLayoutViewState();
-                    toggleFolder(folderId(side, value));
-                  }
-                },
+      forNode(
+        function* () {
+          return yield* rows();
+        },
+        { track: (row) => row.key },
+        (row) =>
+          li(
+            'FolderLayoutRow',
+            {
+              class: folderLayout.row,
+              'data-folder-layout': 'row',
+              'data-rowKind': function* () {
+                return (yield* row()).kind;
               },
-              function* () {
-                return iconOf(yield* row());
+              'data-rowStatus': function* () {
+                return (yield* row()).status;
               },
-            ),
-            button(
-              'LocateInOtherTree',
-              {
-                type: 'button',
-                class: folderLayout.rowButton,
-                title: function* () {
-                  return titleOf(yield* row(), side);
-                },
-                *click(event: Event) {
-                  const links = linksUnder(
-                    (yield* trees())[side],
-                    yield* row(),
-                  );
-                  const { revealFolders } = yield* FolderLayoutViewState();
-                  revealFolders(otherFolderLayoutSide(side), links);
-                  locateFolderLayoutRows(event, links);
-                },
+              style: function* () {
+                return {
+                  ...assign(
+                    treeVars.indent,
+                    unit.px(8 + (yield* row()).depth * TREE_INDENT_PX),
+                  ),
+                  ...assign(
+                    treeVars.guides,
+                    unit.px((yield* row()).depth * TREE_INDENT_PX + 1),
+                  ),
+                };
               },
-              [
-                span(
-                  {
-                    class: folderLayout.label,
-                    'data-rowStatus': function* () {
-                      return (yield* row()).status;
-                    },
+              'data-link': function* () {
+                return (yield* row()).link;
+              },
+              *mouseenter(event: Event) {
+                highlightFolderLayoutRow(event, true);
+              },
+              *mouseleave(event: Event) {
+                highlightFolderLayoutRow(event, false);
+              },
+            },
+            [
+              button(
+                'ToggleFolder',
+                {
+                  type: 'button',
+                  class: folderLayout.icon,
+                  'data-rowKind': function* () {
+                    return (yield* row()).kind;
                   },
-                  function* () {
-                    return (yield* row()).name;
+                  'data-rowStatus': function* () {
+                    return (yield* row()).status;
                   },
-                ),
-                small(
-                  {
-                    class: folderLayout.status,
-                    'data-rowKind': function* () {
-                      return (yield* row()).kind;
-                    },
-                    'data-rowStatus': function* () {
-                      return (yield* row()).status;
-                    },
-                    'data-rowCollision': function* () {
-                      return String((yield* row()).collisions > 1);
-                    },
+                  disabled: function* () {
+                    return (yield* row()).kind === 'file';
                   },
-                  function* () {
+                  'aria-label': function* () {
                     const value = yield* row();
-                    return value.collisions > 1
-                      ? `⚠ ×${value.collisions}`
-                      : statusLabel(value);
+                    return value.kind === 'folder'
+                      ? `${value.collapsed ? 'Expand' : 'Collapse'} ${value.name}`
+                      : undefined;
                   },
-                ),
-              ],
-            ),
-          ],
-        ),
+                  'aria-expanded': function* () {
+                    const value = yield* row();
+                    return value.kind === 'folder'
+                      ? String(!value.collapsed)
+                      : undefined;
+                  },
+                  *click() {
+                    const value = yield* row();
+                    if (value.kind === 'folder') {
+                      const { toggleFolder } = yield* FolderLayoutViewState();
+                      toggleFolder(folderId(side, value));
+                    }
+                  },
+                },
+                function* () {
+                  return iconOf(yield* row());
+                },
+              ),
+              button(
+                'LocateInOtherTree',
+                {
+                  type: 'button',
+                  class: folderLayout.rowButton,
+                  title: function* () {
+                    return titleOf(yield* row(), side);
+                  },
+                  *click(event: Event) {
+                    const links = linksUnder(
+                      (yield* trees())[side],
+                      yield* row(),
+                    );
+                    const { revealFolders } = yield* FolderLayoutViewState();
+                    revealFolders(otherFolderLayoutSide(side), links);
+                    locateFolderLayoutRows(event, links);
+                  },
+                },
+                [
+                  span(
+                    {
+                      class: folderLayout.label,
+                      'data-rowStatus': function* () {
+                        return (yield* row()).status;
+                      },
+                    },
+                    function* () {
+                      return (yield* row()).name;
+                    },
+                  ),
+                  small(
+                    {
+                      class: folderLayout.status,
+                      'data-rowKind': function* () {
+                        return (yield* row()).kind;
+                      },
+                      'data-rowStatus': function* () {
+                        return (yield* row()).status;
+                      },
+                      'data-rowCollision': function* () {
+                        return String((yield* row()).collisions > 1);
+                      },
+                    },
+                    function* () {
+                      const value = yield* row();
+                      return value.collisions > 1
+                        ? `⚠ ×${value.collisions}`
+                        : statusLabel(value);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
       ),
     ),
   ]);

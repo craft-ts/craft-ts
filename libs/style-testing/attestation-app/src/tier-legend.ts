@@ -113,32 +113,32 @@ export const TierLegend = craftComponent(
         },
       },
       [
-      legendEntry('subject', {
-        label: function* () {
-          return yield* (yield* TierLegendView()).subjectLabel();
-        },
-      }),
-      legendEntry('changed', {
-        hidden: function* () {
-          return yield* (yield* TierLegendView()).changedHidden();
-        },
-        label: function* () {
-          return yield* (yield* TierLegendView()).changedLabel();
-        },
-      }),
-      legendEntry('occluded', {
-        hidden: function* () {
-          return yield* (yield* TierLegendView()).occludedHidden();
-        },
-        label: function* () {
-          return yield* (yield* TierLegendView()).occludedLabel();
-        },
-      }),
-      legendEntry('picked', {
-        label: function* () {
-          return yield* (yield* TierLegendView()).pickedLabel();
-        },
-      }),
+        legendEntry('subject', {
+          label: function* () {
+            return yield* (yield* TierLegendView()).subjectLabel();
+          },
+        }),
+        legendEntry('changed', {
+          hidden: function* () {
+            return yield* (yield* TierLegendView()).changedHidden();
+          },
+          label: function* () {
+            return yield* (yield* TierLegendView()).changedLabel();
+          },
+        }),
+        legendEntry('occluded', {
+          hidden: function* () {
+            return yield* (yield* TierLegendView()).occludedHidden();
+          },
+          label: function* () {
+            return yield* (yield* TierLegendView()).occludedLabel();
+          },
+        }),
+        legendEntry('picked', {
+          label: function* () {
+            return yield* (yield* TierLegendView()).pickedLabel();
+          },
+        }),
       ],
     ),
 ).pipe(withComponentProviders((inputs) => [provideTierLegendView(inputs)]));

@@ -3,7 +3,8 @@ import { mountReviewApp } from '../test/review-app';
 import { profileMobileCapture } from '../test/review-scenarios';
 
 it('browses the inventory: the application captures, the visual tests and the bypasses', async () => {
-  const { click, clickLabelled, choose, queue, shows, visibleText } = mountReviewApp('inventory');
+  const { click, clickLabelled, choose, queue, shows, visibleText } =
+    mountReviewApp('inventory');
 
   // The application overview points at the capture that changed.
   await click('ShowApplicationOverview');
@@ -16,9 +17,12 @@ it('browses the inventory: the application captures, the visual tests and the by
   await click('SelectApplicationCapture');
   await click('AcceptApplicationSelection');
   await vi.waitFor(async () =>
-    expect((await queue()).history.map((entry) => [entry.card.id, entry.decision.verdict])).toEqual([
-      [profileMobileCapture.id, 'ok'],
-    ]),
+    expect(
+      (await queue()).history.map((entry) => [
+        entry.card.id,
+        entry.decision.verdict,
+      ]),
+    ).toEqual([[profileMobileCapture.id, 'ok']]),
   );
 
   // A visual test opens its own review.
@@ -48,9 +52,15 @@ it('speaks, looks and opens links as the reviewer chose', async () => {
   await choose('ReviewLocale', 'fr');
   await shows('Langue');
   await choose('ReviewTheme', 'dark');
-  await vi.waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('dark'));
+  await vi.waitFor(() =>
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark'),
+  );
   await choose('ReviewIde', 'cursor');
   await vi.waitFor(() =>
-    expect(document.querySelector('a[data-testid="source-link"]')?.getAttribute('href') ?? '').toMatch(/^cursor:|^$/),
+    expect(
+      document
+        .querySelector('a[data-testid="source-link"]')
+        ?.getAttribute('href') ?? '',
+    ).toMatch(/^cursor:|^$/),
   );
 });

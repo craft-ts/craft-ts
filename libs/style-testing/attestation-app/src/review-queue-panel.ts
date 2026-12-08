@@ -242,10 +242,7 @@ export const ReviewQueuePanel = craftComponent(
               );
             },
           ),
-          ifNode(
-            'regenerationAvailable',
-            regenerationAvailable,
-            () =>
+          ifNode('regenerationAvailable', regenerationAvailable, () =>
             button(
               'OpenRegenerationDialog',
               {
@@ -262,10 +259,7 @@ export const ReviewQueuePanel = craftComponent(
               ],
             ),
           ),
-          ifNode(
-            'iterationHandoffAvailable',
-            iterationHandoffAvailable,
-            () =>
+          ifNode('iterationHandoffAvailable', iterationHandoffAvailable, () =>
             button(
               'GenerateIterationHandoff',
               {

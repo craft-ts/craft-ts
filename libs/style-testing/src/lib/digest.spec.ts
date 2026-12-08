@@ -29,8 +29,12 @@ describe('rounding', () => {
   });
 
   it('does not let sub-pixel jitter into a digest', () => {
-    const one = layoutDigest([element({ path: 'a', rect: { x: 0, y: 0, width: 100.02, height: 20 } })]);
-    const other = layoutDigest([element({ path: 'a', rect: { x: 0, y: 0, width: 99.99, height: 20 } })]);
+    const one = layoutDigest([
+      element({ path: 'a', rect: { x: 0, y: 0, width: 100.02, height: 20 } }),
+    ]);
+    const other = layoutDigest([
+      element({ path: 'a', rect: { x: 0, y: 0, width: 99.99, height: 20 } }),
+    ]);
     expect(one.nodes[0]?.box).toEqual(other.nodes[0]?.box);
   });
 });
@@ -70,8 +74,16 @@ describe('signature', () => {
   it('reports two siblings on one layer whose boxes intersect', () => {
     const digest = layoutDigest([
       element({ path: 'root' }),
-      element({ path: 'root/a', parent: 'root', rect: { x: 0, y: 0, width: 60, height: 20 } }),
-      element({ path: 'root/b', parent: 'root', rect: { x: 50, y: 0, width: 60, height: 20 } }),
+      element({
+        path: 'root/a',
+        parent: 'root',
+        rect: { x: 0, y: 0, width: 60, height: 20 },
+      }),
+      element({
+        path: 'root/b',
+        parent: 'root',
+        rect: { x: 50, y: 0, width: 60, height: 20 },
+      }),
     ]);
     expect(digest.signature.overlaps).toEqual([['root/a', 'root/b']]);
   });
@@ -80,8 +92,16 @@ describe('signature', () => {
     const digest = layoutDigest(
       [
         element({ path: 'root' }),
-        element({ path: 'root/anchor', parent: 'root', rect: { x: 0, y: 0, width: 60, height: 20 } }),
-        element({ path: 'root/tooltip', parent: 'root', rect: { x: 50, y: 0, width: 60, height: 20 } }),
+        element({
+          path: 'root/anchor',
+          parent: 'root',
+          rect: { x: 0, y: 0, width: 60, height: 20 },
+        }),
+        element({
+          path: 'root/tooltip',
+          parent: 'root',
+          rect: { x: 50, y: 0, width: 60, height: 20 },
+        }),
       ],
       { allowOverlap: ['root/tooltip'] },
     );
@@ -92,8 +112,16 @@ describe('signature', () => {
     // Layered layouts overlap across branches constantly; reporting it would
     // bury the one case that matters.
     const digest = layoutDigest([
-      element({ path: 'left/a', parent: 'left', rect: { x: 0, y: 0, width: 60, height: 20 } }),
-      element({ path: 'right/b', parent: 'right', rect: { x: 50, y: 0, width: 60, height: 20 } }),
+      element({
+        path: 'left/a',
+        parent: 'left',
+        rect: { x: 0, y: 0, width: 60, height: 20 },
+      }),
+      element({
+        path: 'right/b',
+        parent: 'right',
+        rect: { x: 50, y: 0, width: 60, height: 20 },
+      }),
     ]);
     expect(digest.signature.overlaps).toEqual([]);
   });
@@ -122,7 +150,10 @@ describe('digestDelta', () => {
   });
 
   it('reports a node that appeared or disappeared', () => {
-    const bigger = layoutDigest([element({ path: 'card' }), element({ path: 'badge' })]);
+    const bigger = layoutDigest([
+      element({ path: 'card' }),
+      element({ path: 'badge' }),
+    ]);
     expect(digestDelta(before, bigger).map(formatDelta)).toContain(
       'badge node absent→present',
     );
@@ -157,14 +188,20 @@ describe('version migration', () => {
       element({
         path: 'card',
         styles: Object.fromEntries(
-          STYLE_KEYS.filter((key) => key !== 'letter-spacing').map((key) => [key, '']),
+          STYLE_KEYS.filter((key) => key !== 'letter-spacing').map((key) => [
+            key,
+            '',
+          ]),
         ),
       }),
     ]);
     const v2 = layoutDigest([
       element({
         path: 'card',
-        styles: { ...element({ path: 'x' }).styles, 'letter-spacing': 'normal' },
+        styles: {
+          ...element({ path: 'x' }).styles,
+          'letter-spacing': 'normal',
+        },
       }),
     ]);
     // Without this rule the closed list is a decision nobody can revisit, and

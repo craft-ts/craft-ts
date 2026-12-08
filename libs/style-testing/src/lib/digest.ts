@@ -237,7 +237,8 @@ export function layoutDigest(
       const one = nodes[left] as LayoutNode;
       const other = nodes[right] as LayoutNode;
       if (allowed.has(one.path) || allowed.has(other.path)) continue;
-      if (byPath.get(one.path)?.parent !== byPath.get(other.path)?.parent) continue;
+      if (byPath.get(one.path)?.parent !== byPath.get(other.path)?.parent)
+        continue;
       if (byPath.get(one.path)?.parent === undefined) continue;
       if (one.zOrder !== other.zOrder) continue;
       if (intersects(one, other)) overlaps.push([one.path, other.path]);
@@ -328,7 +329,8 @@ export function digestDelta(
 
   return deltas.sort(
     (one, other) =>
-      one.path.localeCompare(other.path) || one.field.localeCompare(other.field),
+      one.path.localeCompare(other.path) ||
+      one.field.localeCompare(other.field),
   );
 }
 
@@ -345,7 +347,11 @@ export const formatDelta = (delta: DigestDelta): string =>
  * queue items into one.
  */
 export const deltaShape = (deltas: readonly DigestDelta[]): string =>
-  [...new Set(deltas.map((delta) => `${delta.field} ${delta.before}→${delta.after}`))]
+  [
+    ...new Set(
+      deltas.map((delta) => `${delta.field} ${delta.before}→${delta.after}`),
+    ),
+  ]
     .sort()
     .join('; ');
 
@@ -494,8 +500,7 @@ export function measureInPage(
   // `instanceof` against this one is false.
   const isStyleable = (
     element: Element,
-  ): element is Element & { style: CSSStyleDeclaration } =>
-    'style' in element;
+  ): element is Element & { style: CSSStyleDeclaration } => 'style' in element;
 
   const requested = options.root ? document.querySelector(options.root) : null;
   const root: Element = requested ?? document.documentElement;
@@ -634,7 +639,9 @@ export function measureInPage(
   const offScreen: string[] = [];
   const occluded: { path: string; by: string }[] = [];
   const describe = (element: Element): string => {
-    const classes = String(element.className || '').split(/\s+/).filter(Boolean);
+    const classes = String(element.className || '')
+      .split(/\s+/)
+      .filter(Boolean);
     return `${element.tagName.toLowerCase()}${classes[0] ? `.${classes[0]}` : ''}`;
   };
 
@@ -667,7 +674,12 @@ export function measureInPage(
       // padding — it is *behind* the element, not over it. Counting those
       // reported the root and every wrapper as hidden, which would have told a
       // reviewer that six nodes were covered when one was.
-      if (hit && !root.contains(hit) && hit !== root && !hit.contains(element)) {
+      if (
+        hit &&
+        !root.contains(hit) &&
+        hit !== root &&
+        !hit.contains(element)
+      ) {
         occluded.push({ path, by: describe(hit) });
         break;
       }

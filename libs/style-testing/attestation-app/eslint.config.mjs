@@ -46,7 +46,10 @@ export default [
   {
     // These supporting review projections intentionally prioritise a compact
     // inspector template over a deep-yieldable presentation adapter.
-    files: ['**/src/application-overview.ts', '**/src/template-review-group.ts'],
+    files: [
+      '**/src/application-overview.ts',
+      '**/src/template-review-group.ts',
+    ],
     rules: {
       'craft-ts/prefer-deep-yieldable-for-item': 'off',
     },

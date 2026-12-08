@@ -14,7 +14,11 @@ it('regenerates the evidence after confirming, then hands the review to Codex an
   await control('ConfirmRegeneration');
   await click('CancelRegeneration');
   await vi.waitFor(() =>
-    expect(document.querySelector('[data-craft-name="RegenerationDialog"]')?.closest('[hidden]')).not.toBeNull(),
+    expect(
+      document
+        .querySelector('[data-craft-name="RegenerationDialog"]')
+        ?.closest('[hidden]'),
+    ).not.toBeNull(),
   );
   await click('OpenRegenerationDialog');
   await click('ConfirmRegeneration');

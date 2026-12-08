@@ -58,7 +58,9 @@ describe('checkMargins', () => {
     };
     // 10 of 200 clears the absolute floor and fails the ratio.
     expect(checkMargins([marginOf(wide, 190)])).toHaveLength(1);
-    expect(checkMargins([marginOf(wide, 190)], { minimumRatio: 0.01 })).toEqual([]);
+    expect(checkMargins([marginOf(wide, 190)], { minimumRatio: 0.01 })).toEqual(
+      [],
+    );
   });
 });
 

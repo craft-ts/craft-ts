@@ -11,12 +11,8 @@ export const ALL_BYPASS_RULES = '*all*';
 export const { BypassRuleFilter } = craftService(
   { name: 'BypassRuleFilter', providedIn: 'global' },
   function* () {
-    yield* state(
-      'bypassRule',
-      ALL_BYPASS_RULES,
-      function* ({ set }) {
-        yield* craftMethod('choose', (rule: string) => set(rule));
-      },
-    );
+    yield* state('bypassRule', ALL_BYPASS_RULES, function* ({ set }) {
+      yield* craftMethod('choose', (rule: string) => set(rule));
+    });
   },
 );

@@ -101,7 +101,8 @@ export async function snapshotInPage(options: {
         typeof CSSSupportsRule !== 'undefined' &&
         rule instanceof CSSSupportsRule
       ) {
-        if (CSS.supports(rule.conditionText)) css += serialiseRules(rule.cssRules);
+        if (CSS.supports(rule.conditionText))
+          css += serialiseRules(rule.cssRules);
         continue;
       }
       const nested = (rule as unknown as { cssRules?: CSSRuleList }).cssRules;
@@ -125,7 +126,8 @@ export async function snapshotInPage(options: {
       ) {
         risks.push({
           kind: 'remote-font',
-          detail: 'A @font-face points at a remote URL; the replay needs it to measure the same.',
+          detail:
+            'A @font-face points at a remote URL; the replay needs it to measure the same.',
         });
       }
     }
@@ -209,30 +211,35 @@ export async function snapshotInPage(options: {
   }
 
   if (options.root) {
-    document.querySelector(options.root)?.setAttribute('data-craft-attested', '');
+    document
+      .querySelector(options.root)
+      ?.setAttribute('data-craft-attested', '');
   }
 
   const clone = document.documentElement.cloneNode(true) as HTMLElement;
   for (const restoreOne of restore) restoreOne();
   if (options.root) {
-    document.querySelector(options.root)?.removeAttribute('data-craft-attested');
+    document
+      .querySelector(options.root)
+      ?.removeAttribute('data-craft-attested');
   }
 
   // No script survives. That is what makes the artefact inert by construction
   // rather than by a wrapper that has to hold.
   for (const script of clone.querySelectorAll('script')) script.remove();
-  for (const link of clone.querySelectorAll('link[rel=stylesheet]')) link.remove();
+  for (const link of clone.querySelectorAll('link[rel=stylesheet]'))
+    link.remove();
   for (const style of clone.querySelectorAll('style')) style.remove();
   for (const element of clone.querySelectorAll('[onclick], [onchange]')) {
     for (const attribute of [...element.attributes]) {
-      if (attribute.name.startsWith('on')) element.removeAttribute(attribute.name);
+      if (attribute.name.startsWith('on'))
+        element.removeAttribute(attribute.name);
     }
   }
 
-  const head = clone.querySelector('head') ?? clone.insertBefore(
-    document.createElement('head'),
-    clone.firstChild,
-  );
+  const head =
+    clone.querySelector('head') ??
+    clone.insertBefore(document.createElement('head'), clone.firstChild);
   const base = document.createElement('base');
   base.setAttribute('href', location.href);
   head.insertBefore(base, head.firstChild);

@@ -11,7 +11,12 @@ import {
   type LayoutSignature,
   type SearchCost,
 } from '../src/index.ts';
-import { chipRowAtWidth, letters, priceCell, wrappingTitle } from './fixtures.ts';
+import {
+  chipRowAtWidth,
+  letters,
+  priceCell,
+  wrappingTitle,
+} from './fixtures.ts';
 
 const signatureFor =
   (page: Page, html: (value: number) => string) =>
@@ -104,7 +109,9 @@ test('finds the width at which a row of chips takes a second line', async ({
   const search = await measured('row', page, chipRowAtWidth, [80, 400]);
   expect(search.transitions.length).toBeGreaterThan(0);
   expect(
-    search.transitions.some((transition) => transition.change.includes('wrapping')),
+    search.transitions.some((transition) =>
+      transition.change.includes('wrapping'),
+    ),
   ).toBe(true);
 });
 

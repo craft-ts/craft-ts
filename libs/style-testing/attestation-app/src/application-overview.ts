@@ -47,30 +47,54 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
     }) {
       const inputs = serviceInputs.$provided;
       const { captures, decide, inspect } = inputs;
-      const category = yield* state('category', 'happy-path', function* ({ set }) {
-        yield* craftExpose('choose', set);
-      });
+      const category = yield* state(
+        'category',
+        'happy-path',
+        function* ({ set }) {
+          yield* craftExpose('choose', set);
+        },
+      );
       const pageFilter = yield* state('pageFilter', '', function* ({ set }) {
         yield* craftExpose('choose', set);
       });
-      const scenarioFilter = yield* state('scenarioFilter', '', function* ({ set }) {
-        yield* craftExpose('choose', set);
-      });
-      const viewportFilter = yield* state('viewportFilter', '', function* ({ set }) {
-        yield* craftExpose('choose', set);
-      });
-      const statusFilter = yield* state('statusFilter', '', function* ({ set }) {
-        yield* craftExpose('choose', set);
-      });
-      const zoom = yield* state('applicationOverviewZoom', 'fit', function* ({ set }) {
-        yield* craftExpose('choose', set);
-      });
+      const scenarioFilter = yield* state(
+        'scenarioFilter',
+        '',
+        function* ({ set }) {
+          yield* craftExpose('choose', set);
+        },
+      );
+      const viewportFilter = yield* state(
+        'viewportFilter',
+        '',
+        function* ({ set }) {
+          yield* craftExpose('choose', set);
+        },
+      );
+      const statusFilter = yield* state(
+        'statusFilter',
+        '',
+        function* ({ set }) {
+          yield* craftExpose('choose', set);
+        },
+      );
+      const zoom = yield* state(
+        'applicationOverviewZoom',
+        'fit',
+        function* ({ set }) {
+          yield* craftExpose('choose', set);
+        },
+      );
       const imageKind = yield* state('imageKind', 'image', function* ({ set }) {
         yield* craftExpose('choose', set);
       });
-      const note = yield* state('applicationOverviewNote', '', function* ({ set }) {
-        yield* craftExpose('write', set);
-      });
+      const note = yield* state(
+        'applicationOverviewNote',
+        '',
+        function* ({ set }) {
+          yield* craftExpose('write', set);
+        },
+      );
       const pages = yield* craftComputed('pages', function* () {
         return [...new Set((yield* captures()).map((c) => c.page))];
       });
@@ -115,17 +139,17 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
           });
           yield* craftMethod('clear', () => set([]));
           yield* craftComputed('visibleSelection', function* () {
-              const selection = yield* state();
-              return (yield* visible())
-                .filter(
-                  (c) =>
-                    selection.includes(c.subject) &&
-                    !!c.image &&
-                    !c.error &&
-                    ['missing', 'review'].includes(c.state),
-                )
-                .map((c) => c.subject);
-            });
+            const selection = yield* state();
+            return (yield* visible())
+              .filter(
+                (c) =>
+                  selection.includes(c.subject) &&
+                  !!c.image &&
+                  !c.error &&
+                  ['missing', 'review'].includes(c.state),
+              )
+              .map((c) => c.subject);
+          });
         },
       );
       yield* craftComputed('actions', function* () {
@@ -223,21 +247,21 @@ export const ApplicationOverview = craftComponent(
           },
           { track: (page) => page.name },
           (page) =>
-          button(
-            'ApplicationPageProgress',
-            {
-              type: 'button',
-              class: applicationOverview.button,
-              *click() {
-                yield* (yield* ApplicationOverviewView()).pageFilter.choose(
-                  (yield* page()).name,
-                );
+            button(
+              'ApplicationPageProgress',
+              {
+                type: 'button',
+                class: applicationOverview.button,
+                *click() {
+                  yield* (yield* ApplicationOverviewView()).pageFilter.choose(
+                    (yield* page()).name,
+                  );
+                },
               },
-            },
-            function* () {
-              return (yield* page()).label;
-            },
-          ),
+              function* () {
+                return (yield* page()).label;
+              },
+            ),
         ),
       ),
       div({ class: applicationOverview.row }, [
@@ -283,8 +307,7 @@ export const ApplicationOverview = craftComponent(
                   return yield* (yield* ApplicationOverviewView()).pages();
                 },
                 { track: (v) => v },
-                (v) =>
-                option({ value: v }, v),
+                (v) => option({ value: v }, v),
               ),
             ],
           ),
@@ -310,8 +333,7 @@ export const ApplicationOverview = craftComponent(
                   return yield* (yield* ApplicationOverviewView()).scenarios();
                 },
                 { track: (v) => v },
-                (v) =>
-                option({ value: v }, v),
+                (v) => option({ value: v }, v),
               ),
             ],
           ),
@@ -337,8 +359,7 @@ export const ApplicationOverview = craftComponent(
                   return yield* (yield* ApplicationOverviewView()).viewports();
                 },
                 { track: (v) => v },
-                (v) =>
-                option({ value: v }, v),
+                (v) => option({ value: v }, v),
               ),
             ],
           ),
@@ -430,7 +451,8 @@ export const ApplicationOverview = craftComponent(
             type: 'button',
             class: applicationOverview.button,
             disabled: function* () {
-              return (yield* (yield* ApplicationOverviewView()).actions()).disableAccept;
+              return (yield* (yield* ApplicationOverviewView()).actions())
+                .disableAccept;
             },
             *click() {
               (yield* ApplicationOverviewView()).submit('ok');
@@ -444,7 +466,8 @@ export const ApplicationOverview = craftComponent(
             type: 'button',
             class: applicationOverview.button,
             disabled: function* () {
-              return (yield* (yield* ApplicationOverviewView()).actions()).disableReject;
+              return (yield* (yield* ApplicationOverviewView()).actions())
+                .disableReject;
             },
             *click() {
               (yield* ApplicationOverviewView()).submit('rejected');
@@ -472,73 +495,73 @@ export const ApplicationOverview = craftComponent(
           },
           { track: (row) => row.subject },
           (row) =>
-          div(
-            {
-              class: applicationOverview.capture,
-              'data-testid': 'application-capture',
-            },
-            [
-              strong(function* () {
-                return (yield* row()).title;
-              }),
-              small(function* () {
-                return (yield* row()).caption;
-              }),
-              label({ class: applicationOverview.select }, [
-                input('SelectApplicationCapture', {
-                  type: 'checkbox',
-                  'aria-label': 'Sélectionner cette capture',
-                  checked: function* () {
-                    return (yield* row()).selected;
-                  },
-                  disabled: function* () {
-                    return (yield* row()).disabled;
-                  },
-                  *change() {
-                    yield* (yield* ApplicationOverviewView()).selected.toggle(
-                      (yield* row()).subject,
-                    );
-                  },
+            div(
+              {
+                class: applicationOverview.capture,
+                'data-testid': 'application-capture',
+              },
+              [
+                strong(function* () {
+                  return (yield* row()).title;
                 }),
-                'Sélectionner cette capture',
-              ]),
-              p(function* () {
-                return (yield* row()).comparison;
-              }),
-              div(
-                { class: applicationOverview.imageScroll },
-                img({
-                  src: function* () {
-                    return safeUrl((yield* row()).image);
-                  },
-                  alt: function* () {
-                    return (yield* row()).alt;
-                  },
-                  hidden: function* () {
-                    return (yield* row()).imageHidden;
-                  },
-                  class: applicationOverview.image,
-                  'data-zoom': function* () {
-                    return (yield* row()).zoom;
-                  },
+                small(function* () {
+                  return (yield* row()).caption;
                 }),
-              ),
-              button(
-                'InspectApplicationCapture',
-                {
-                  type: 'button',
-                  class: applicationOverview.button,
-                  disabled: function* () {
-                    return (yield* row()).disabled;
+                label({ class: applicationOverview.select }, [
+                  input('SelectApplicationCapture', {
+                    type: 'checkbox',
+                    'aria-label': 'Sélectionner cette capture',
+                    checked: function* () {
+                      return (yield* row()).selected;
+                    },
+                    disabled: function* () {
+                      return (yield* row()).disabled;
+                    },
+                    *change() {
+                      yield* (yield* ApplicationOverviewView()).selected.toggle(
+                        (yield* row()).subject,
+                      );
+                    },
+                  }),
+                  'Sélectionner cette capture',
+                ]),
+                p(function* () {
+                  return (yield* row()).comparison;
+                }),
+                div(
+                  { class: applicationOverview.imageScroll },
+                  img({
+                    src: function* () {
+                      return safeUrl((yield* row()).image);
+                    },
+                    alt: function* () {
+                      return (yield* row()).alt;
+                    },
+                    hidden: function* () {
+                      return (yield* row()).imageHidden;
+                    },
+                    class: applicationOverview.image,
+                    'data-zoom': function* () {
+                      return (yield* row()).zoom;
+                    },
+                  }),
+                ),
+                button(
+                  'InspectApplicationCapture',
+                  {
+                    type: 'button',
+                    class: applicationOverview.button,
+                    disabled: function* () {
+                      return (yield* row()).disabled;
+                    },
+                    *click() {
+                      inputs.inspect((yield* row()).subject);
+                    },
                   },
-                  *click() {
-                    inputs.inspect((yield* row()).subject);
-                  },
-                },
-                'Examiner et donner un verdict',
-              ),
-            ],
-          ),
+                  'Examiner et donner un verdict',
+                ),
+              ],
+            ),
         ),
       ),
     ]);

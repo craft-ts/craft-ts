@@ -221,135 +221,168 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         insertQueryParamsPipe(
           function* ({ state }) {
             yield* craftComputed('devtoolView', function* () {
-                const params = yield* state();
-                return params.view || initialDevtoolView();
-              });
+              const params = yield* state();
+              return params.view || initialDevtoolView();
+            });
             yield* craftComputed('selectedVisualTest', function* () {
-                const list = yield* visualTests();
-                if (list.length === 0) return undefined;
-                const params = yield* state();
-                return (
-                  list.find(
-                    (test) =>
-                      test.subject === params.scenario ||
-                      test.scenario === params.scenario,
-                  ) ?? list[0]
-                );
-              });
+              const list = yield* visualTests();
+              if (list.length === 0) return undefined;
+              const params = yield* state();
+              return (
+                list.find(
+                  (test) =>
+                    test.subject === params.scenario ||
+                    test.scenario === params.scenario,
+                ) ?? list[0]
+              );
+            });
             yield* craftComputed('activeTemplateGroupIndex', function* () {
-                const groups = yield* templateReviewGroups();
-                const params = yield* state();
-                const index = groups.findIndex((group) =>
-                  group.cards.some(
-                    (card) =>
-                      card.shape === params.scenario ||
-                      card.subject === params.scenario,
-                  ),
-                );
-                return index < 0 ? 0 : index;
-              });
+              const groups = yield* templateReviewGroups();
+              const params = yield* state();
+              const index = groups.findIndex((group) =>
+                group.cards.some(
+                  (card) =>
+                    card.shape === params.scenario ||
+                    card.subject === params.scenario,
+                ),
+              );
+              return index < 0 ? 0 : index;
+            });
             yield* craftComputed('activeIndex', function* () {
-                const params = yield* state();
-                const source = (yield* review.value())?.cards ?? [];
-                const view = params.view || initialDevtoolView();
-                let list = source;
-                if (view === 'review') {
-                  list = source.filter((card) => card.kind !== 'folder-layout');
-                } else if (view === 'folder-layout') {
-                  list = source.filter((card) => card.kind === 'folder-layout');
-                } else {
-                  const component = (yield* componentFilter())
-                    .trim()
-                    .toLowerCase();
-                  const searchTerm = (yield* searchTextFilter())
-                    .trim()
-                    .toLowerCase();
-                  const kind = yield* kindFilter();
-                  const itemState = yield* stateFilter();
-                  const direction = yield* directionFilter();
-                  list = source.filter((card) => {
-                    if (kind !== 'all' && card.kind !== kind) return false;
-                    if (itemState !== 'all' && card.state !== itemState)
-                      return false;
-                    if (direction !== 'all') {
-                      const cardDirection =
-                        card.kind === 'template'
-                          ? card.direction
-                          : card.kind === 'removal'
-                            ? card.previousEvidence?.direction
-                            : undefined;
-                      if (cardDirection !== direction) return false;
-                    }
-                    if (
-                      component &&
-                      !card.reviewMembers.some((member) =>
-                        member.label.toLowerCase().includes(component),
-                      )
-                    ) {
-                      return false;
-                    }
-                    if (searchTerm) {
-                      const searchable = [
-                        card.subject,
-                        card.reason,
-                        ...card.changes,
-                        ...(card.kind === 'template' ? [card.statement] : []),
-                      ]
-                        .join(' ')
-                        .toLowerCase();
-                      if (!searchable.includes(searchTerm)) return false;
-                    }
-                    return true;
-                  });
-                }
-                if (list.length === 0) return 0;
-                if (!params.scenario) return 0;
-                const index = list.findIndex(
-                  (card) => card.shape === params.scenario,
-                );
-                return index >= 0 ? index : 0;
-              });
+              const params = yield* state();
+              const source = (yield* review.value())?.cards ?? [];
+              const view = params.view || initialDevtoolView();
+              let list = source;
+              if (view === 'review') {
+                list = source.filter((card) => card.kind !== 'folder-layout');
+              } else if (view === 'folder-layout') {
+                list = source.filter((card) => card.kind === 'folder-layout');
+              } else {
+                const component = (yield* componentFilter())
+                  .trim()
+                  .toLowerCase();
+                const searchTerm = (yield* searchTextFilter())
+                  .trim()
+                  .toLowerCase();
+                const kind = yield* kindFilter();
+                const itemState = yield* stateFilter();
+                const direction = yield* directionFilter();
+                list = source.filter((card) => {
+                  if (kind !== 'all' && card.kind !== kind) return false;
+                  if (itemState !== 'all' && card.state !== itemState)
+                    return false;
+                  if (direction !== 'all') {
+                    const cardDirection =
+                      card.kind === 'template'
+                        ? card.direction
+                        : card.kind === 'removal'
+                          ? card.previousEvidence?.direction
+                          : undefined;
+                    if (cardDirection !== direction) return false;
+                  }
+                  if (
+                    component &&
+                    !card.reviewMembers.some((member) =>
+                      member.label.toLowerCase().includes(component),
+                    )
+                  ) {
+                    return false;
+                  }
+                  if (searchTerm) {
+                    const searchable = [
+                      card.subject,
+                      card.reason,
+                      ...card.changes,
+                      ...(card.kind === 'template' ? [card.statement] : []),
+                    ]
+                      .join(' ')
+                      .toLowerCase();
+                    if (!searchable.includes(searchTerm)) return false;
+                  }
+                  return true;
+                });
+              }
+              if (list.length === 0) return 0;
+              if (!params.scenario) return 0;
+              const index = list.findIndex(
+                (card) => card.shape === params.scenario,
+              );
+              return index >= 0 ? index : 0;
+            });
           },
           function* ({ patch }) {
-            yield* craftMethod('setViewForDevtoolChoice', function* (value: DevtoolView) {
-              yield* patch({ view: value }, { replaceUrl: true });
-              return navigateToView(value);
-            });
-            yield* craftMethod('setViewForApplicationReview', function* (value: DevtoolView) {
-              yield* patch({ view: value }, { replaceUrl: true });
-              return navigateToView(value);
-            });
-            yield* craftMethod('setScenarioForApplicationReview', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
-            yield* craftMethod('setScenarioForTemplateGroup', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
-            yield* craftMethod('setViewForVisualReview', function* (value: DevtoolView) {
-              yield* patch({ view: value }, { replaceUrl: true });
-              return navigateToView(value);
-            });
-            yield* craftMethod('setScenarioAfterRegeneration', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
-            yield* craftMethod('setScenarioPrevious', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
+            yield* craftMethod(
+              'setViewForDevtoolChoice',
+              function* (value: DevtoolView) {
+                yield* patch({ view: value }, { replaceUrl: true });
+                return navigateToView(value);
+              },
+            );
+            yield* craftMethod(
+              'setViewForApplicationReview',
+              function* (value: DevtoolView) {
+                yield* patch({ view: value }, { replaceUrl: true });
+                return navigateToView(value);
+              },
+            );
+            yield* craftMethod(
+              'setScenarioForApplicationReview',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
+            yield* craftMethod(
+              'setScenarioForTemplateGroup',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
+            yield* craftMethod(
+              'setViewForVisualReview',
+              function* (value: DevtoolView) {
+                yield* patch({ view: value }, { replaceUrl: true });
+                return navigateToView(value);
+              },
+            );
+            yield* craftMethod(
+              'setScenarioAfterRegeneration',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
+            yield* craftMethod(
+              'setScenarioPrevious',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
             yield* craftMethod('setScenarioNext', function* (value: string) {
               return yield* patch({ scenario: value });
             });
-            yield* craftMethod('setScenarioForVisualTestSelection', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
-            yield* craftMethod('setScenarioForVisualReview', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
-            yield* craftMethod('setScenarioForCardSelection', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
-            yield* craftMethod('setScenarioForReopenedDecision', function* (value: string) {
-              return yield* patch({ scenario: value });
-            });
+            yield* craftMethod(
+              'setScenarioForVisualTestSelection',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
+            yield* craftMethod(
+              'setScenarioForVisualReview',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
+            yield* craftMethod(
+              'setScenarioForCardSelection',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
+            yield* craftMethod(
+              'setScenarioForReopenedDecision',
+              function* (value: string) {
+                return yield* patch({ scenario: value });
+              },
+            );
           },
         ),
       ),
@@ -359,10 +392,15 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
 
     // Read from the environment before the first paint, so nothing renders in
     // the wrong language or the wrong theme and then corrects itself.
-    const { ide, theme: themePreference, locale } = yield* ReviewPreferences(
-      undefined,
-      ({ ide, theme, locale }) => ({ ide, theme, locale }),
-    );
+    const {
+      ide,
+      theme: themePreference,
+      locale,
+    } = yield* ReviewPreferences(undefined, ({ ide, theme, locale }) => ({
+      ide,
+      theme,
+      locale,
+    }));
     /** The explicit theme, or no attribute: `system` leaves the media query in charge. */
     yield* craftComputed('themeAttribute', function* () {
       const choice = yield* themePreference();
@@ -376,43 +414,45 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       stateFilter,
       directionFilter,
     } = yield* ReviewFilters();
-    const zoom = yield* state('reviewAppZoom', initialZoom(), function* ({ set }) {
-      yield* craftMethod('choose', (mode: ZoomMode) => set(mode));
-    });
+    const zoom = yield* state(
+      'reviewAppZoom',
+      initialZoom(),
+      function* ({ set }) {
+        yield* craftMethod('choose', (mode: ZoomMode) => set(mode));
+      },
+    );
     const note = yield* state(
       'note',
       '',
       insertStatePipe(
         function* ({ state }) {
           yield* craftComputed('noteState', function* () {
-              return (yield* state()).length === 0 ? 'empty' : null;
-            });
+            return (yield* state()).length === 0 ? 'empty' : null;
+          });
           yield* craftComputed('hasNote', function* () {
-              return proseOf(yield* state()).length > 0;
-            });
+            return proseOf(yield* state()).length > 0;
+          });
           yield* craftComputed('findings', function* () {
-              const noteContent = yield* state();
-              return (yield* mentions())
-                .filter((mention) =>
-                  mentionPattern(mention.id).test(noteContent),
-                )
-                .flatMap((mention) =>
-                  mention.paths.map(
-                    (path): Finding => ({
-                      path,
-                      note: noteForMention(noteContent, mention.id),
-                    }),
-                  ),
-                );
-            });
+            const noteContent = yield* state();
+            return (yield* mentions())
+              .filter((mention) => mentionPattern(mention.id).test(noteContent))
+              .flatMap((mention) =>
+                mention.paths.map(
+                  (path): Finding => ({
+                    path,
+                    note: noteForMention(noteContent, mention.id),
+                  }),
+                ),
+              );
+          });
         },
         function* ({ set }) {
           yield* craftMethod('writeFromInput', (value: string) => set(value));
-          yield* craftMethod('writeTemplateGroup', (value: string) => set(value));
-          yield* craftMethod('clearForTemplateRejection', () => set(''));
-          yield* on$(mentionEdited$, ({ note: value }) =>
+          yield* craftMethod('writeTemplateGroup', (value: string) =>
             set(value),
           );
+          yield* craftMethod('clearForTemplateRejection', () => set(''));
+          yield* on$(mentionEdited$, ({ note: value }) => set(value));
           yield* on$(navigation$, () => set(''));
           yield* on$(decisionSubmitted$, () => set(''));
           yield* on$(regenerationConfirmed$, () => set(''));
@@ -424,14 +464,19 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       'selectedTemplateIds',
       EMPTY_TEMPLATE_IDS,
       function* ({ set, update }) {
-        yield* craftMethod('selectPending', (value: readonly string[]) => set(value));
-        yield* craftMethod('selectHuman', (value: readonly string[]) => set(value));
+        yield* craftMethod('selectPending', (value: readonly string[]) =>
+          set(value),
+        );
+        yield* craftMethod('selectHuman', (value: readonly string[]) =>
+          set(value),
+        );
         yield* craftMethod('toggle', (id: string) =>
           update((selected) =>
             selected.includes(id)
               ? selected.filter((candidate) => candidate !== id)
               : [...selected, id],
-          ));
+          ),
+        );
         yield* craftMethod('clear', () => set([]));
         yield* on$(navigation$, () => set([]));
         yield* on$(decisionSubmitted$, () => set([]));
@@ -443,8 +488,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       insertStatePipe(
         function* ({ state }) {
           yield* craftComputed('rejectionReasonMissing', function* () {
-              return (yield* state()) && !(yield* hasNote());
-            });
+            return (yield* state()) && !(yield* hasNote());
+          });
         },
         function* ({ set }) {
           yield* craftMethod('showForRejectedDecision', () => set(true));
@@ -463,24 +508,24 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       insertStatePipe(
         function* ({ state }) {
           yield* craftComputed('showingReplay', function* () {
-              const card = yield* current();
-              if (card?.kind === 'visual' && card.evidenceMode === 'screenshot')
-                return false;
-              if (!(yield* canReplay())) return false;
-              const chosen = yield* state();
-              if (chosen !== 'auto') return chosen === 'replay';
-              const replayState = yield* replay();
-              return !replayState.loaded || replayState.faithful;
-            });
+            const card = yield* current();
+            if (card?.kind === 'visual' && card.evidenceMode === 'screenshot')
+              return false;
+            if (!(yield* canReplay())) return false;
+            const chosen = yield* state();
+            if (chosen !== 'auto') return chosen === 'replay';
+            const replayState = yield* replay();
+            return !replayState.loaded || replayState.faithful;
+          });
           yield* craftComputed('fellBack', function* () {
-              const replayState = yield* replay();
-              return (
-                (yield* canReplay()) &&
-                (yield* state()) === 'auto' &&
-                replayState.loaded &&
-                !replayState.faithful
-              );
-            });
+            const replayState = yield* replay();
+            return (
+              (yield* canReplay()) &&
+              (yield* state()) === 'auto' &&
+              replayState.loaded &&
+              !replayState.faithful
+            );
+          });
         },
         function* ({ set }) {
           yield* craftMethod('chooseReplay', () => set('replay'));
@@ -488,9 +533,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
           // Every card is judged on its own artefact: a pin taken on one card
           // must not decide what the next reviewer sees on the next one.
           yield* on$(navigation$, () => set('auto'));
-          yield* on$(regenerationConfirmed$, () =>
-            set('auto'),
-          );
+          yield* on$(regenerationConfirmed$, () => set('auto'));
         },
       ),
     );
@@ -503,13 +546,15 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
      * therefore the only way to edit the references, and there is no way for
      * the two to disagree.
      */
-    const mentions = yield* state('mentions', initialMentions(), function* ({ set }) {
-      yield* on$(mentionEdited$, ({ mentions: value }) =>
-        set(value),
-      );
-      yield* on$(decisionSubmitted$, () => set([]));
-      yield* on$(regenerationConfirmed$, () => set([]));
-    });
+    const mentions = yield* state(
+      'mentions',
+      initialMentions(),
+      function* ({ set }) {
+        yield* on$(mentionEdited$, ({ mentions: value }) => set(value));
+        yield* on$(decisionSubmitted$, () => set([]));
+        yield* on$(regenerationConfirmed$, () => set([]));
+      },
+    );
 
     const hideChrome = yield* state(
       'hideChrome',
@@ -517,9 +562,9 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       insertStatePipe(
         function* ({ state }) {
           yield* craftComputed('overlayLabel', function* () {
-              const say = yield* t();
-              return (yield* state()) ? say.drop : say.lift;
-            });
+            const say = yield* t();
+            return (yield* state()) ? say.drop : say.lift;
+          });
         },
         function* ({ set }) {
           yield* craftMethod('choose', (value: boolean) => set(value));
@@ -539,7 +584,9 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       'selection',
       initialSelection(),
       function* ({ set }) {
-        yield* craftMethod('replaceFromFrame', (paths: readonly string[]) => set(paths));
+        yield* craftMethod('replaceFromFrame', (paths: readonly string[]) =>
+          set(paths),
+        );
         yield* on$(navigation$, () => set([]));
         yield* on$(decisionSubmitted$, () => set([]));
         yield* on$(regenerationConfirmed$, () => set([]));
@@ -569,9 +616,9 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         insertStatePipe(
           function* ({ state }) {
             yield* craftComputed('folderLayoutApplyDialogOpen', function* () {
-                const apply = (yield* review.value())?.folderLayoutApply;
-                return Boolean(apply && !apply.applied && !(yield* state()));
-              });
+              const apply = (yield* review.value())?.folderLayoutApply;
+              return Boolean(apply && !apply.applied && !(yield* state()));
+            });
           },
           function* ({ set }) {
             yield* craftMethod('dismiss', () => set(true));
@@ -593,13 +640,11 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       insertStatePipe(
         function* ({ state }) {
           yield* craftComputed('iterationPreparationNotStarted', function* () {
-              return !(yield* state());
-            });
+            return !(yield* state());
+          });
         },
         function* ({ set }) {
-          yield* on$(iterationHandoffRequested$, () =>
-            set(true),
-          );
+          yield* on$(iterationHandoffRequested$, () => set(true));
           yield* on$(iterationDialogRequested$, () => set(false));
         },
       ),
@@ -621,11 +666,14 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         | { x: number; y: number; width: number; height: number }
         | undefined,
       function* ({ set }) {
-        yield* craftMethod('show', (
-          rect:
-            | { x: number; y: number; width: number; height: number }
-            | undefined,
-        ) => set(rect));
+        yield* craftMethod(
+          'show',
+          (
+            rect:
+              | { x: number; y: number; width: number; height: number }
+              | undefined,
+          ) => set(rect),
+        );
       },
     );
 
@@ -845,23 +893,23 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         },
         function* ({ resource, state, hasException }) {
           yield* craftComputed('replay', function* () {
-              return (
-                (yield* state()) ??
-                ({
-                  loaded: false,
-                  faithful: false,
-                  reason: undefined,
-                  report: [],
-                  chrome: [],
-                } satisfies ReplayState)
-              );
-            });
+            return (
+              (yield* state()) ??
+              ({
+                loaded: false,
+                faithful: false,
+                reason: undefined,
+                report: [],
+                chrome: [],
+              } satisfies ReplayState)
+            );
+          });
           yield* craftComputed('inspectFailed', function* () {
-              return (
-                String(yield* resource.status()) === 'exception' ||
-                (yield* hasException())
-              );
-            });
+            return (
+              String(yield* resource.status()) === 'exception' ||
+              (yield* hasException())
+            );
+          });
         },
       ),
     );
@@ -888,15 +936,12 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        yield* craftComputed(
-          'decisionFailed',
-          function* () {
-            return (
-              String(yield* resource.status()) === 'exception' ||
-              (yield* hasException())
-            );
-          },
-        );
+        yield* craftComputed('decisionFailed', function* () {
+          return (
+            String(yield* resource.status()) === 'exception' ||
+            (yield* hasException())
+          );
+        });
       },
     );
     const { decisionFailed } = decision;
@@ -937,15 +982,12 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        yield* craftComputed(
-          'regenerationFailed',
-          function* () {
-            return (
-              String(yield* resource.status()) === 'exception' ||
-              (yield* hasException())
-            );
-          },
-        );
+        yield* craftComputed('regenerationFailed', function* () {
+          return (
+            String(yield* resource.status()) === 'exception' ||
+            (yield* hasException())
+          );
+        });
       },
     );
     const { regenerationFailed } = regenerate;
@@ -963,15 +1005,12 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         },
       },
       function* ({ resource, hasException }) {
-        yield* craftComputed(
-          'iterationHandoffFailed',
-          function* () {
-            return (
-              String(yield* resource.status()) === 'exception' ||
-              (yield* hasException())
-            );
-          },
-        );
+        yield* craftComputed('iterationHandoffFailed', function* () {
+          return (
+            String(yield* resource.status()) === 'exception' ||
+            (yield* hasException())
+          );
+        });
       },
     );
     const { iterationHandoffFailed } = iterationHandoff;

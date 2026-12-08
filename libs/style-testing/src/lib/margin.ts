@@ -72,7 +72,8 @@ export function checkMargins(
   margins: readonly Margin[],
   budget: MarginBudget = {},
 ): readonly MarginViolation[] {
-  const minimumRatio = budget.minimumRatio ?? DEFAULT_MARGIN_BUDGET.minimumRatio;
+  const minimumRatio =
+    budget.minimumRatio ?? DEFAULT_MARGIN_BUDGET.minimumRatio;
   const minimumAbsolute =
     budget.minimumAbsolute ?? DEFAULT_MARGIN_BUDGET.minimumAbsolute;
 
@@ -80,10 +81,10 @@ export function checkMargins(
     // No transition above: nothing in the searched range breaks it. Reported as
     // comfortable rather than as unknown, because the search bounds are the
     // caller's claim about what values are reachable.
-    if (margin.headroom === undefined || margin.transition === undefined) return [];
+    if (margin.headroom === undefined || margin.transition === undefined)
+      return [];
     const tooTight =
-      margin.headroom < minimumAbsolute ||
-      (margin.ratio ?? 0) < minimumRatio;
+      margin.headroom < minimumAbsolute || (margin.ratio ?? 0) < minimumRatio;
     if (!tooTight) return [];
     return [
       {

@@ -85,7 +85,9 @@ export function replayFidelity(
   const inAttested = new Set(attested.nodes.map((node) => node.path));
 
   const missing = [...inAttested].filter((path) => !inReplay.has(path)).sort();
-  const unexpected = [...inReplay].filter((path) => !inAttested.has(path)).sort();
+  const unexpected = [...inReplay]
+    .filter((path) => !inAttested.has(path))
+    .sort();
 
   const deltas = digestDelta(attested, replayed).filter((delta) => {
     if (!inReplay.has(delta.path) || !inAttested.has(delta.path)) return false;

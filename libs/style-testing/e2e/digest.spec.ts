@@ -39,7 +39,9 @@ test('a hundred renders of one scenario produce a hundred identical digests', as
 
 test('the digest reads a real layout engine', async ({ page }) => {
   const digest = await digestOf(page, CARD_EN);
-  const title = digest.nodes.find((node) => node.path.endsWith('@userCard/title'));
+  const title = digest.nodes.find((node) =>
+    node.path.endsWith('@userCard/title'),
+  );
 
   expect(title).toBeDefined();
   expect(title?.box[2]).toBeGreaterThan(0);
@@ -55,16 +57,20 @@ test('the German title overflows, and the message names the node and the pixels'
   // apart — so this is a failure, not a review item.
   const digest = await digestOf(page, CARD_DE);
   const violations = findViolations(digest);
-  const clipped = violations.find((violation) => violation.rule === 'text-clipped');
+  const clipped = violations.find(
+    (violation) => violation.rule === 'text-clipped',
+  );
 
   expect(clipped).toBeDefined();
   expect(clipped?.path).toContain('userCard/title');
   expect(clipped?.amount).toBeGreaterThan(0);
-  expect(clipped?.message).toMatch(/hides \d+px of "Benutzerkontoeinstellungen"/);
-
-  expect(() => assertNoLayoutViolations(digest, { scenario: 'locale=de-DE' })).toThrow(
-    /userCard\/title hides \d+px/,
+  expect(clipped?.message).toMatch(
+    /hides \d+px of "Benutzerkontoeinstellungen"/,
   );
+
+  expect(() =>
+    assertNoLayoutViolations(digest, { scenario: 'locale=de-DE' }),
+  ).toThrow(/userCard\/title hides \d+px/);
 });
 
 test('the same card in English raises nothing', async ({ page }) => {
@@ -74,7 +80,9 @@ test('the same card in English raises nothing', async ({ page }) => {
   ).toEqual([]);
 });
 
-test('grey on white is reported without anybody looking at it', async ({ page }) => {
+test('grey on white is reported without anybody looking at it', async ({
+  page,
+}) => {
   const digest = await digestOf(page, LOW_CONTRAST);
   const contrast = findViolations(digest).filter(
     (violation) => violation.rule === 'contrast',
