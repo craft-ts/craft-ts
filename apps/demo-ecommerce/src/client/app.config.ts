@@ -4,6 +4,7 @@ import {
   provideCraftDebugSessionCapture,
   provideCraftGuidedResumeChat,
   provideCraftGuidedResume,
+  provideSendContextToAi,
 } from '@craft-ts/ai';
 import {
   craftAppConfig,
@@ -21,6 +22,8 @@ import {
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { AppShell } from './app-shell';
 import { appRoutes } from './app.routes';
+import { agentDemoSwitches } from './agent-demo-switches';
+import { AGENT_DEMO_INBOX_PATH } from '../shared/agent-demo';
 
 const localLogServerUrl =
   import.meta.env['VITE_CRAFT_LOG_SERVER_URL'] ?? 'http://127.0.0.1:4319';
@@ -60,6 +63,16 @@ export const appConfig = craftAppConfig({
             ],
           }),
           ...provideCorrelationIdTracking(),
+          // The agent demo's « Signaler à l’IA » launcher: its reports go to
+          // the dev server's inbox, the recording stays the one above.
+          ...(agentDemoSwitches.overlay
+            ? provideSendContextToAi({
+                capture: false,
+                endpoint: AGENT_DEMO_INBOX_PATH,
+                launcherLabel: 'Signaler à l’IA',
+                sendButtonLabel: 'Envoyer à l’agent',
+              })
+            : []),
         ]
       : []),
     provideGlobalPersisterHandlerService(),

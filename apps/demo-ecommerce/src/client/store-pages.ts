@@ -50,6 +50,7 @@ import {
   type Promotion,
 } from '../shared/promotion';
 import { initialStore } from '../shared/model';
+import { hasAgentDemoBug } from './agent-demo-switches';
 
 const loadStore = function* (): Generator<unknown, Catalog, unknown> {
   try {
@@ -307,10 +308,16 @@ function pricingOf(
       const catalogue = yield* products();
       return lines.reduce((sum, line) => {
         const product = catalogue.find((item) => item.id === line.productId);
-        return (
-          sum +
-          (product ? promotedPrice(product, promo, at) : 0) * line.quantity
-        );
+        if (!product) return sum;
+        const lineTotal = promotedPrice(product, promo, at) * line.quantity;
+        // The agent demo's bug, off unless the dev server turns it on: the line
+        // total of a promoted product taken several times is discounted again,
+        // although its unit price already was. See guide/ai/agent-demo.
+        if (hasAgentDemoBug('double-discount') && line.quantity > 1)
+          return (
+            sum + promotedPrice({ ...product, price: lineTotal }, promo, at)
+          );
+        return sum + lineTotal;
       }, 0);
     },
   };

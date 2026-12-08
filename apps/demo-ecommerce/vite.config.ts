@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-import { defineConfig, type ViteDevServer } from 'vite';
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { craftTextLoaderPlugin } from '../../tools/vite-text-loader-plugin.mjs';
@@ -11,8 +12,121 @@ import {
   findEcommerceOperations,
   findEcommerceScenarios,
 } from './src/shared/scenario-catalog.ts';
+import {
+  AGENT_DEMO_GLOBAL,
+  AGENT_DEMO_INBOX_PATH,
+  AGENT_DEMO_SWITCHES_PATH,
+  agentDemoSwitchesFromEnv,
+  mergeAgentDemoSwitches,
+  type AgentDemoSwitches,
+} from './src/shared/agent-demo.ts';
+import {
+  isOverlayReport,
+  linkReportToRecording,
+  type ReportLink,
+} from './agent/report-gateway.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * The agent demo (`apps/docs/guide/ai/agent-demo.md`), on the dev server
+ * only: its switches, written into every page served, and the inbox the
+ * overlay posts its reports to. Each report is linked to its recording and
+ * opened as a resume request (`agent/report-gateway.ts`).
+ */
+function agentDemoPlugin(): Plugin {
+  let switches: AgentDemoSwitches = agentDemoSwitchesFromEnv(
+    process.env['CRAFT_AGENT_DEMO'],
+  );
+  const logServerUrl =
+    process.env['VITE_CRAFT_LOG_SERVER_URL'] ?? 'http://127.0.0.1:4319';
+  const inbox: {
+    readonly receivedAt: string;
+    readonly report: unknown;
+    link?: ReportLink;
+  }[] = [];
+  const json = (response: ServerResponse, status: number, body: unknown) => {
+    response.statusCode = status;
+    response.setHeader('content-type', 'application/json; charset=utf-8');
+    response.setHeader('cache-control', 'no-store');
+    response.end(JSON.stringify(body));
+  };
+  const readBody = async (request: IncomingMessage): Promise<unknown> => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request)
+      chunks.push(Buffer.from(chunk as Uint8Array));
+    const text = Buffer.concat(chunks).toString('utf8');
+    return text ? JSON.parse(text) : undefined;
+  };
+  return {
+    name: 'ecommerce-agent-demo',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(AGENT_DEMO_SWITCHES_PATH, (request, response) => {
+        if (request.method === 'GET') return json(response, 200, switches);
+        if (request.method !== 'POST')
+          return json(response, 405, { error: 'GET or POST' });
+        readBody(request)
+          .then((body) => {
+            switches = mergeAgentDemoSwitches(switches, body);
+            json(response, 200, switches);
+          })
+          .catch((error: unknown) =>
+            json(response, 400, { error: String(error) }),
+          );
+      });
+      server.middlewares.use(AGENT_DEMO_INBOX_PATH, (request, response) => {
+        if (request.method === 'GET')
+          return json(response, 200, { reports: inbox });
+        if (request.method === 'DELETE') {
+          inbox.length = 0;
+          return json(response, 200, { reports: inbox });
+        }
+        if (request.method !== 'POST')
+          return json(response, 405, { error: 'GET, POST or DELETE' });
+        readBody(request)
+          .then((report) => {
+            const entry: (typeof inbox)[number] = {
+              receivedAt: new Date().toISOString(),
+              report,
+            };
+            inbox.push(entry);
+            // A few reports are enough for a demo: the oldest go first.
+            inbox.splice(0, Math.max(0, inbox.length - 20));
+            json(response, 202, { received: inbox.length });
+            if (!isOverlayReport(report)) {
+              entry.link = {
+                status: 'unlinked',
+                reason: 'Not a version 1 overlay report.',
+              };
+              return;
+            }
+            const origin = request.headers.origin;
+            linkReportToRecording(report, {
+              logServerUrl,
+              ...(origin ? { appOrigin: origin } : {}),
+            })
+              .then((link) => (entry.link = link))
+              .catch(
+                (error: unknown) =>
+                  (entry.link = { status: 'unlinked', reason: String(error) }),
+              );
+          })
+          .catch((error: unknown) =>
+            json(response, 400, { error: String(error) }),
+          );
+      });
+    },
+    transformIndexHtml: () => [
+      {
+        tag: 'script',
+        injectTo: 'head-prepend',
+        children: `globalThis[${JSON.stringify(AGENT_DEMO_GLOBAL)}] = ${JSON.stringify(switches)};`,
+      },
+    ],
+  };
+}
+
 function serverFunctionsPlugin() {
   return {
     name: 'ecommerce-server-functions',
@@ -101,6 +215,7 @@ export default defineConfig({
   publicDir: false,
   plugins: [
     craftTextLoaderPlugin(),
+    agentDemoPlugin(),
     serverFunctionsPlugin(),
     craftStyle({
       include: [

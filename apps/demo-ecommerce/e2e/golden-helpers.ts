@@ -201,7 +201,7 @@ export async function recordPurchaseWithReload(
  * promotion counting down, which writes its clock every second for as long as
  * the page is open: the recording never stops growing with it.
  */
-async function archiveSettled(
+export async function archiveSettled(
   server: string,
   baseURL: string,
   startedAt: string,
@@ -250,7 +250,7 @@ async function eventsBesidesTheCountdown(
   ).length;
 }
 
-async function archivedSince(
+export async function archivedSince(
   server: string,
   baseURL: string,
   startedAt: string,

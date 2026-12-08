@@ -25,6 +25,8 @@ craft-ts is a Signal-first toolkit for modeling state, asynchronous work, servic
 
 It is designed to keep application behavior close to where it is used while making dependency graphs visible to the compiler and to tests.
 
+**Built for AI-assisted development.** Every primitive has one name, shared by the runtime recording, the static dependency graph and the replay. In the [agent demo](https://craft-ts.github.io/craft/guide/ai/agent-demo), a shopper reports a wrong total from the page; an agent — scripted, so it runs in CI — finds the exact primitive and line through the CraftTS MCP servers, and the shopper's own recording, replayed, proves the fix.
+
 ### Main capabilities
 
 - **One reactive model for every kind of state** — `state`, `query`, `mutation`, `asyncProcess`, and `queryParams` cover local, server, asynchronous, and URL state.

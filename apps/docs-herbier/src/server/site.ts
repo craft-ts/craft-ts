@@ -451,6 +451,7 @@ const aiAgentsSidebar: readonly SidebarEntry[] = [
         text: 'Send context to AI',
         link: '/guide/ai/send-context-webhook',
       },
+      { text: 'Agent demo', link: '/guide/ai/agent-demo' },
     ],
   },
 ];

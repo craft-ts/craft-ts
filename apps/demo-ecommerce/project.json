@@ -56,7 +56,8 @@
           "apps/demo-ecommerce/src/server/**/*.ts",
           "apps/demo-ecommerce/src/shared/**/*.ts",
           "apps/demo-ecommerce/src/client/**/*.ts",
-          "apps/demo-ecommerce/e2e/**/*.ts"
+          "apps/demo-ecommerce/e2e/**/*.ts",
+          "apps/demo-ecommerce/agent/**/*.ts"
         ]
       }
     },
@@ -93,6 +94,14 @@
         "{projectRoot}/vitest.architecture.config.ts",
         "{projectRoot}/playwright.config.ts"
       ]
+    },
+    "agent-demo": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "npx tsx --tsconfig tsconfig.base.json apps/demo-ecommerce/agent/run.ts",
+        "forwardAllArgs": true
+      }
     },
     "mutants": {
       "executor": "nx:run-commands",
