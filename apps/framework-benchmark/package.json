@@ -4,19 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test common.test.mjs",
-    "bench": "node run.mjs",
-    "bench:component-prototype": "node component-granularity.prototype.mjs",
-    "bench:mount-floor-prototypes": "node mount-floor.prototype.mjs",
-    "bench:mount-next-prototypes": "node mount-next.prototype.mjs",
-    "bench:mount-more-prototypes": "node mount-more.prototype.mjs",
-    "bench:mount-shape-prototypes": "node mount-shape.prototype.mjs",
-    "bench:fine-plan-prototype": "node fine-plan.prototype.mjs",
-    "bench:binding-manager-prototype": "node binding-manager.prototype.mjs",
-    "bench:sync-lowering-prototype": "node sync-lowering.prototype.mjs",
-    "bench:creation-plan-prototype": "node creation-plan.prototype.mjs",
-    "prototype:creation-plan": "node creation-plan.preview.mjs",
-    "prototype:binding-manager": "node binding-manager.preview.mjs",
-    "prototype:fine-plan": "node fine-plan.preview.mjs"
+    "bench": "node run.mjs"
   },
   "dependencies": {
     "@effect/platform-browser": "4.1.2",
