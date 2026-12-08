@@ -1775,12 +1775,28 @@ function starterUiCopy(context: TemplateContext, french: boolean) {
       };
 }
 
+/** `fr-FR` as an identifier: its import name and its catalogue key. */
+function localeKey(locale: string): string {
+  return locale.replace(/[^a-zA-Z0-9]/g, '');
+}
+
 function i18nUiSectionTs(context: TemplateContext, french: boolean): string {
   const domain = context.config.domain;
   const type = typeNameForTemplate(domain);
   const copy = starterUiCopy(context, french);
+  const localeLabels =
+    context.locales.length > 1
+      ? [
+          '    locale: {',
+          ...context.locales.map(
+            (locale) => `      ${localeKey(locale)}: msg\`${locale}\`,`,
+          ),
+          '    },',
+          '',
+        ].join('\n')
+      : '';
   return `  ui: {
-    nav: {
+${localeLabels}    nav: {
       home: msg\`${copy.navHome}\`,
       services: msg\`${copy.navServices}\`,
       about: msg\`${copy.navAbout}\`,
@@ -1902,7 +1918,26 @@ function i18nRuntimeTs(context: TemplateContext): string {
   const localeValues = context.locales
     .map((locale) => locale.replace(/[^a-zA-Z0-9]/g, ''))
     .join(', ');
-  return `import { craftExpose, craftMethod, craftService, state } from '@craft-ts/core';
+  const switchable = context.locales.length > 1;
+  // One method per button: the starter's architecture rules give every exposed
+  // method a single call site.
+  const languageState = switchable
+    ? [
+        "    const language = yield* state('language', runtime.locale(), function* ({ set }) {",
+        '      const use = function* (next: StarterLocaleId) {',
+        '        runtime.setLocale(next);',
+        '        applyDocumentLocale(next);',
+        '        yield* set(next);',
+        '      };',
+        ...context.locales.flatMap((locale) => [
+          `      yield* craftMethod('use${localeKey(locale)}', function* () {`,
+          `        yield* use('${locale}');`,
+          '      });',
+        ]),
+        '    });',
+      ].join('\n')
+    : "    const language = yield* state('language', runtime.locale());";
+  return `import { craftExpose, ${switchable ? 'craftMethod, ' : ''}craftService, state } from '@craft-ts/core';
 import { createI18nRuntime, type I18nRuntime, type LocaleId } from '@craft-ts/i18n';
 ${localeImports}
 
@@ -1944,19 +1979,13 @@ export function createStarterI18nRuntime(): I18nRuntime<typeof locales> {
 
 // \`providedIn: 'global'\` lives on the root injector of one application, that
 // is one server request: the active locale of a request never leaks into
-// another. Templates read \`I18n.translate('key')\`, which re-reads when
-// \`I18n.language.setLocale(next)\` switches the locale.
+// another. Templates read \`I18n.translate('key')\`, which re-reads when the
+// active locale changes.
 export const { I18n } = craftService(
   { name: 'I18n', providedIn: 'global' },
   function* () {
     const runtime = createStarterI18nRuntime();
-    const language = yield* state('language', runtime.locale(), function* ({ set }) {
-      yield* craftMethod('setLocale', function* (next: StarterLocaleId) {
-        runtime.setLocale(next);
-        applyDocumentLocale(next);
-        yield* set(next);
-      });
-    });
+${languageState}
     yield* craftExpose('translate', runtime.bind(language));
   },
 );
@@ -2269,6 +2298,16 @@ function appTs(context: TemplateContext): string {
   const text = (key: string, literal: string) =>
     i18nEnabled ? `I18n.translate('${key}')` : `'${literal}'`;
   const i18nImport = i18nEnabled ? "import { I18n } from '../i18n';\n" : '';
+  const localeSwitcher =
+    i18nEnabled && context.locales.length > 1
+      ? context.locales
+          .map(
+            (locale) =>
+              `        button('locale-${locale}', { class: shell.link, type: 'button', 'aria-label': I18n.translate('ui.locale.${localeKey(locale)}'), click: I18n.language.use${localeKey(locale)} }, I18n.translate('ui.locale.${localeKey(locale)}')),`,
+          )
+          .join('\n')
+      : '';
+  const buttonImport = localeSwitcher ? '  button,\n' : '';
   const badge = context.config.demoPages
     ? `        span({ class: shell.badge }, ${text('ui.badge', 'Experimental · feedback welcome')}),`
     : '';
@@ -2279,7 +2318,7 @@ function appTs(context: TemplateContext): string {
     : `        a('${context.config.domain}', { class: shell.link, 'aria-label': ${text('ui.nav.domain', context.config.domain)} }, ${text('ui.nav.domain', context.config.domain)}).pipe(CraftRouterLink({ to: '${context.config.domain}' })),`;
   return `import {
   a,
-  CraftRouterOutlet,
+${buttonImport}  CraftRouterOutlet,
   craftComponent,
   div,
   main,
@@ -2293,6 +2332,7 @@ export const App = craftComponent('App', () =>
   ${themeOpen}
     nav({ class: shell.nav }, [
 ${navigation}
+${localeSwitcher}
 ${badge}
     ]),
     main({ class: shell.main }, CraftRouterOutlet()),
@@ -3449,8 +3489,10 @@ function effectHomePageTs(context: TemplateContext): string {
       ? 'WelcomeApiError'
       : 'EffectFailure';
   const translatedError = hasI18n
-    ? "yield* (yield* I18n()).translate('ui.home.apiErrorDetail', { errorMessage })()"
+    ? "yield* i18n.translate('ui.home.apiErrorDetail', { errorMessage })()"
     : "'API error: ' + errorMessage";
+  // Resolved by the service: a computed only reads reactive values.
+  const resolveI18n = hasI18n ? '    const i18n = yield* I18n();\n' : '';
   if (context.config.backendRuntime !== 'none') {
     const apiError = hasI18n
       ? "I18n.translate('ui.home.apiError')"
@@ -3525,7 +3567,7 @@ function readWelcomeField(value: unknown, field: 'title' | 'body'): string {
 const { HomePageViewModel, provideHomePageViewModel } = craftService(
   { name: 'HomePageViewModel', providedIn: 'toProvide' },
   function* () {
-    const welcomeQuery = yield* queryEffect(
+${resolveI18n}    const welcomeQuery = yield* queryEffect(
     'welcomeQuery',
     {
       method: (request: boolean) => request,

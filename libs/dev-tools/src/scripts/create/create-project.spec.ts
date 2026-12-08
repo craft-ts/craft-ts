@@ -1276,6 +1276,30 @@ describe('createCraftProject', () => {
         'utf8',
       ),
     ).toContain('npm run i18n:check');
+    // The starter's architecture check refuses a method nothing calls.
+    expect(
+      await readFile(join(result.directory, 'src/app/app.ts'), 'utf8'),
+    ).toContain('click: I18n.language.useenUS');
+  });
+
+  it('exposes no locale switch when there is only one locale', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-one-locale-'));
+    temporaryDirectories.push(root);
+    const result = await createCraftProject({
+      directory: 'starter',
+      rootDir: root,
+      agents: [],
+      locales: ['en-US'],
+      defaultLocale: 'en-US',
+      i18n: 'strict',
+    });
+
+    expect(
+      await readFile(join(result.directory, 'src/i18n/runtime.ts'), 'utf8'),
+    ).not.toContain('craftMethod');
+    expect(
+      await readFile(join(result.directory, 'src/app/app.ts'), 'utf8'),
+    ).not.toContain('I18n.language');
   });
 
   it('generates the typed opt-in attestation workflow only when requested', async () => {
