@@ -10,7 +10,7 @@
       "executor": "nx:run-commands",
       "parallelism": false,
       "options": {
-        "command": "node_modules/.bin/tsc -b libs/core/tsconfig.lib.json libs/component/tsconfig.lib.json --force --pretty false"
+        "command": "node_modules/.bin/tsc -b libs/core/tsconfig.lib.json libs/component/tsconfig.lib.json libs/ui/tsconfig.lib.json libs/ai/tsconfig.lib.json libs/stream/tsconfig.lib.json libs/i18n/tsconfig.lib.json --force --pretty false"
       },
       "cache": false
     },
