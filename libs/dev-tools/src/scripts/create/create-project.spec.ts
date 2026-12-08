@@ -13,7 +13,7 @@ import { ESLint } from 'eslint';
 import ts from 'typescript';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createCraftProject,
@@ -23,6 +23,23 @@ import {
 import type { CreateAgent } from './create-project';
 
 const temporaryDirectories: string[] = [];
+// A starter asks for the release of the dev-tools that generate it.
+const devToolsRange = `^${
+  (
+    JSON.parse(
+      readFileSync(join(import.meta.dirname, '../../../package.json'), 'utf8'),
+    ) as { version: string }
+  ).version
+}`;
+// The `tsc` of a starter is the one this workspace type-checks with.
+const workspaceTypeScriptNative = (
+  JSON.parse(
+    readFileSync(
+      join(import.meta.dirname, '../../../../../package.json'),
+      'utf8',
+    ),
+  ) as { devDependencies: Record<string, string> }
+).devDependencies['@typescript/native'];
 const require = createRequire(import.meta.url);
 
 // Vendoring a reference commits in the fixture repository: give Git an
@@ -242,7 +259,7 @@ describe('createCraftProject', () => {
     ) as {
       dependencies: Record<string, string>;
     };
-    expect(packageJson.dependencies['@craft-ts/core']).toBe('^0.7.0-beta.15');
+    expect(packageJson.dependencies['@craft-ts/core']).toBe(devToolsRange);
     expect(packageJson.dependencies['@craft-ts/core']).not.toContain('file:');
     expect(
       await readFile(join(result.directory, 'tsconfig.json'), 'utf8'),
@@ -312,7 +329,7 @@ describe('createCraftProject', () => {
     };
 
     expect(packageJson.dependencies['effect']).toBe('^4.0.0-rc.112');
-    expect(packageJson.dependencies['@craft-ts/effect']).toBe('^0.7.0-beta.15');
+    expect(packageJson.dependencies['@craft-ts/effect']).toBe(devToolsRange);
     expect(
       Object.values(packageJson.dependencies).every(
         (value) => !value.startsWith('file:'),
@@ -460,6 +477,10 @@ describe('createCraftProject', () => {
     expect(packageJson.dependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies?.['typescript']).toBe('^6.0.3');
+    // Every variant type-checks with TypeScript 7, Effect or not.
+    expect(packageJson.devDependencies?.['@typescript/native']).toBe(
+      workspaceTypeScriptNative,
+    );
     expect(packageJson.devDependencies['@vitest/browser-playwright']).toBe(
       '^4.0.0',
     );
@@ -950,6 +971,10 @@ describe('createCraftProject', () => {
     expect(packageJson.devDependencies?.['@effect/tsgo']).toBe('^0.24.3');
     expect(packageJson.devDependencies?.['aria-query']).toBe('^5.3.2');
     expect(packageJson.devDependencies?.['typescript']).toBe('^6.0.3');
+    // Every variant type-checks with TypeScript 7, Effect or not.
+    expect(packageJson.devDependencies?.['@typescript/native']).toBe(
+      workspaceTypeScriptNative,
+    );
     expect(
       await readFile(join(result.directory, 'src/app/domain.ts'), 'utf8'),
     ).toContain('Layer.succeed');
@@ -1191,6 +1216,12 @@ describe('createCraftProject', () => {
         'utf8',
       ),
     ).not.toContain('type ServerFunctionSuccess');
+    const packageJson = JSON.parse(
+      await readFile(join(result.directory, 'package.json'), 'utf8'),
+    ) as { dependencies: Record<string, string> };
+    // `@craft-ts/core/server` imports `effect`, an optional peer of core.
+    expect(packageJson.dependencies['effect']).toBe('^4.0.0-rc.112');
+    expect(packageJson.dependencies['@craft-ts/effect']).toBeUndefined();
   });
 
   it('generates explicit locale parity and strict i18n scripts', async () => {
@@ -1281,6 +1312,8 @@ describe('createCraftProject', () => {
     expect(
       packageJson.devDependencies['@craft-ts/style-testing'],
     ).toBeDefined();
+    // `craft-ts attest review` serves an app written with it.
+    expect(packageJson.devDependencies['@craft-ts/ai']).toBeDefined();
     expect(result.config.attestation.viewports).toEqual({
       mobile: { width: 390, height: 844 },
       tablet: { width: 834, height: 1112 },

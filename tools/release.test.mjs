@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -586,4 +587,66 @@ test('a packed package carries its README and licence', () => {
     'README.md',
     'LICENSE',
   ]);
+});
+
+/** The `@craft-ts/*` specifiers the TypeScript sources of a folder import. */
+function craftSpecifiers(directory) {
+  // Static imports and re-exports (single or multi-line), and dynamic imports.
+  const pattern =
+    /(?:^(?:import|export)\s[^'";]*?|^\}\s*from\s*|\bimport\(\s*)['"](@craft-ts\/[^'"]+)['"]/gm;
+  return [
+    ...new Set(
+      readdirSync(directory, { recursive: true, withFileTypes: true })
+        .filter(
+          (entry) =>
+            entry.isFile() &&
+            entry.name.endsWith('.ts') &&
+            !/\.(?:spec|test)\.ts$/.test(entry.name),
+        )
+        .flatMap((entry) =>
+          Array.from(
+            readFileSync(join(entry.parentPath, entry.name), 'utf8').matchAll(
+              pattern,
+            ),
+            ([, specifier]) => specifier,
+          ),
+        ),
+    ),
+  ].sort();
+}
+
+const readManifest = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+test('dev-tools exports every subpath the CLI imports', () => {
+  const { exports } = readManifest('libs/dev-tools/package.json');
+  const subpaths = craftSpecifiers('libs/cli/src').filter((specifier) =>
+    specifier.startsWith('@craft-ts/dev-tools/'),
+  );
+
+  assert.ok(subpaths.length > 0);
+  assert.deepEqual(
+    subpaths.filter(
+      (specifier) =>
+        !exports[`.${specifier.slice('@craft-ts/dev-tools'.length)}`],
+    ),
+    [],
+  );
+});
+
+test('style-testing declares every package its published review app imports', () => {
+  const manifest = readManifest('libs/style-testing/package.json');
+  const declared = {
+    ...manifest.dependencies,
+    ...manifest.peerDependencies,
+    [manifest.name]: manifest.version,
+  };
+  const imported = craftSpecifiers(
+    'libs/style-testing/attestation-app/src',
+  ).map((specifier) => specifier.split('/').slice(0, 2).join('/'));
+
+  assert.ok(imported.includes('@craft-ts/component'));
+  assert.deepEqual(
+    [...new Set(imported.filter((name) => !declared[name]))],
+    [],
+  );
 });

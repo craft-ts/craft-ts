@@ -8,9 +8,9 @@ export default defineConfig({
   plugins: [
     craftTextLoaderPlugin(),
     craftStyle({
-      // The design system ships its sheets as `*.style.js` in node_modules,
-      // which the walk of the project never enters.
-      include: ['@craft-ts/ui'],
+      // The design system and the AI overlay ship their sheets as `*.style.js`
+      // in node_modules, which the walk of the project never enters.
+      include: ['@craft-ts/ui', '@craft-ts/ai'],
       alias: {
         '@craft-ts/style': resolvePath(
           import.meta.dirname,

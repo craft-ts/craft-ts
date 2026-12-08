@@ -64,15 +64,14 @@ export type ${type}FormValue = {
   email: string;
 };
 
-const save${type} = mutation('save${type}', {
-  method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
-  loader: ({ params }) =>
-    params.email.endsWith('@taken.test')
-      ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
-      : params,
-});
-
 export const ${formName} = craftComponent('${type}Form', function* () {
+  const save${type} = yield* mutation('save${type}', {
+    method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
+    loader: ({ params }) =>
+      params.email.endsWith('@taken.test')
+        ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
+        : params,
+  });
   const ${name} = yield* state(
     '${name}',
     { name: '', email: '' } satisfies ${type}FormValue,
@@ -123,8 +122,9 @@ export const ${formName} = craftComponent('${type}Form', function* () {
         'Save',
       ),
       p(function* () {
-        const errors = yield* ${name}.form.submitExceptions();
-        return errors.length === 0 ? '' : 'The server rejected this value.';
+        return (yield* save${type}.hasException())
+          ? 'The server rejected this value.'
+          : '';
       }),
     ],
   );
@@ -139,7 +139,6 @@ function advancedFormSource(name: string, type: string): string {
   return `import {
   button,
   craftComponent,
-  craftPipe,
   fieldErrorNode,
   form,
   ifNode,
@@ -152,6 +151,7 @@ import {
   cRequired,
   CraftFieldDirective,
   craftException,
+  craftPipe,
   insertForm,
   insertFormAttributes,
   insertFormSchema,
@@ -171,11 +171,10 @@ export type ${type}FormValue = {
   address: { city: string; postalCode: string };
 };
 
-const ${name}Schema = {
+const ${name}Schema: StandardSchemaV1<${type}FormValue, ${type}FormValue> = {
   '~standard': {
     version: 1,
     vendor: 'craft-ts-form-generator',
-    types: undefined,
     validate(value: unknown) {
       const candidate = value as Partial<${type}FormValue>;
       return candidate.name && candidate.email
@@ -183,26 +182,27 @@ const ${name}Schema = {
         : { issues: [{ message: 'name and email are required' }] };
     },
   },
-} satisfies StandardSchemaV1<${type}FormValue, ${type}FormValue>;
+};
 
-const save${type} = mutation('save${type}', {
-  method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
-  loader: ({ params }) =>
-    params.email.endsWith('@taken.test')
-      ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
-      : params,
-});
+const empty${type}: ${type}FormValue = {
+  name: '',
+  email: '',
+  includeAddress: true,
+  address: { city: '', postalCode: '' },
+};
 
 export const ${formName} = craftComponent('${type}Form', function* () {
+  const save${type} = yield* mutation('save${type}', {
+    method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
+    loader: ({ params }) =>
+      params.email.endsWith('@taken.test')
+        ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
+        : params,
+  });
   const includeAddress = yield* state('includeAddress', true);
   const ${name} = yield* state(
     '${name}',
-    {
-      name: '',
-      email: '',
-      includeAddress: true,
-      address: { city: '', postalCode: '' },
-    } satisfies ${type}FormValue,
+    empty${type},
     insertForm(
       insertFormSchema(${name}Schema),
       insertSelectFormTree(
@@ -270,17 +270,25 @@ export const ${formName} = craftComponent('${type}Form', function* () {
         ),
       ifNode(includeAddress, () => [
         label({ htmlFor: '${name}-city' }, 'City'),
-        input('${name}-city', { id: '${name}-city' }).pipe(
-          CraftFieldDirective(${name}.form.selectAddress().selectCity()),
-        ),
-        label({ htmlFor: '${name}-postal-code' }, 'Postal code'),
-        input('${name}-postal-code', {
-          id: '${name}-postal-code',
-        }).pipe(
-          CraftFieldDirective(
-            ${name}.form.selectAddress().selectPostalCode(),
+        input('${name}-city', { id: '${name}-city' })
+          .pipe(CraftFieldDirective(${name}.form.selectAddress().selectCity()))
+          .pipe(
+            fieldErrorNode.exhaustive({
+              required: () => p('City is required.'),
+            }),
           ),
-        ),
+        label({ htmlFor: '${name}-postal-code' }, 'Postal code'),
+        input('${name}-postal-code', { id: '${name}-postal-code' })
+          .pipe(
+            CraftFieldDirective(
+              ${name}.form.selectAddress().selectPostalCode(),
+            ),
+          )
+          .pipe(
+            fieldErrorNode.exhaustive({
+              required: () => p('Postal code is required.'),
+            }),
+          ),
       ]),
       button(
         '${name}-submit',
@@ -288,8 +296,9 @@ export const ${formName} = craftComponent('${type}Form', function* () {
         'Save',
       ),
       p(function* () {
-        const errors = yield* ${name}.form.submitExceptions();
-        return errors.length === 0 ? '' : 'The server rejected this value.';
+        return (yield* save${type}.hasException())
+          ? 'The server rejected this value.'
+          : '';
       }),
     ],
   );

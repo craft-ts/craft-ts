@@ -4,7 +4,16 @@ import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { runArchitectureMigration } from '../architecture/migrate-architecture.js';
 
-export const CRAFT_TS_STARTER_VERSION = '^0.7.0-beta.15';
+// The `@craft-ts/*` packages are released as one group: a starter asks for the
+// release of the dev-tools that generate it. The relative path is the same from
+// the sources and from the built package.
+export const CRAFT_TS_STARTER_VERSION = `^${
+  (
+    JSON.parse(
+      readFileSync(join(import.meta.dirname, '../../../package.json'), 'utf8'),
+    ) as { version: string }
+  ).version
+}`;
 export const EFFECT_V4_VERSION = '^4.0.0-rc.112';
 
 export type CreateAgent = 'codex' | 'cursor' | 'claude-code' | 'cloud-code';
@@ -864,9 +873,10 @@ function packageJson(context: TemplateContext): string {
       ...(hasEffect && hasI18n
         ? { '@craft-ts/i18n-effect': craftPackage() }
         : {}),
-      ...(hasEffect
-        ? { '@craft-ts/effect': craftPackage(), effect: effectPackage }
-        : {}),
+      ...(hasEffect ? { '@craft-ts/effect': craftPackage() } : {}),
+      // `@craft-ts/core/server` imports `effect`, which is an optional peer of
+      // core: a Promise backend needs it installed too.
+      ...(hasEffect || hasServer ? { effect: effectPackage } : {}),
     },
     devDependencies: {
       '@craft-ts/dev-tools': craftPackage(),
@@ -877,6 +887,8 @@ function packageJson(context: TemplateContext): string {
       '@craft-ts/log-server': craftPackage(),
       ...(hasAttest ? { '@craft-ts/cli': craftPackage() } : {}),
       ...(hasEffect ? { effect: effectPackage } : {}),
+      // The review app of `craft-ts attest review` is written with it.
+      ...(hasAttest ? { '@craft-ts/ai': craftPackage() } : {}),
       ...(hasAttest ? { '@craft-ts/style-testing': craftPackage() } : {}),
       '@playwright/test': '^1.52.0',
       '@vitest/browser-playwright': '^4.0.0',
@@ -884,12 +896,11 @@ function packageJson(context: TemplateContext): string {
       'aria-query': '^5.3.2',
       jsdom: '^27.1.0',
       tslib: '^2.3.0',
-      ...(hasEffect
-        ? {
-            '@effect/tsgo': '^0.24.3',
-            '@typescript/native': 'npm:typescript@7.0.2',
-          }
-        : {}),
+      ...(hasEffect ? { '@effect/tsgo': '^0.24.3' } : {}),
+      // `tsc` is TypeScript 7 (npm links the bin of `@typescript/native` first).
+      // `typescript` stays on 6 for what needs its JavaScript API: the Craft
+      // tooling and typescript-eslint.
+      '@typescript/native': 'npm:typescript@7.0.2',
       '@eslint/js': '^9.0.0',
       eslint: '^9.0.0',
       'eslint-config-prettier': '^10.0.0',

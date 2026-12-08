@@ -22,6 +22,7 @@ import {
   parseReleaseArgument,
   prereleaseTagsToAlign,
   releaseAffectedTestArguments,
+  releaseCheckArtifacts,
   releasePeerDependencyRange,
   syncBuiltDocumentation,
   syncDemoWorkspace,
@@ -349,6 +350,8 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     assert.equal(manifest.dependencies['@craft-ts/i18n'], '0.6.0');
     assert.equal(manifest.dependencies['@craft-ts/style'], '0.6.0');
     assert.equal(manifest.dependencies['@craft-ts/ui'], '0.6.0');
+    assert.equal(manifest.dependencies['@craft-ts/ai'], '0.6.0');
+    assert.equal(manifest.dependencies['@craft-ts/stream'], '0.6.0');
     assert.equal(manifest.devDependencies['@craft-ts/style-testing'], '0.6.0');
     for (const dependency of ['@eslint/js', 'eslint', 'typescript-eslint']) {
       assert.equal(typeof manifest.devDependencies?.[dependency], 'string');
@@ -373,6 +376,11 @@ test('mirrors the frontend Effect demo and pins CraftTS, i18n, and Effect depend
 
   try {
     write(join(source, 'src/app/app.ts'), 'export const effectDemo = true;\n');
+    write(
+      join(source, 'vite.config.standalone.ts'),
+      "export default { plugins: ['craft-style'] };\n",
+    );
+    write(join(target, 'vite.config.ts'), 'export default {};\n');
     write(join(target, 'src/app/old.ts'), 'obsolete\n');
     write(join(target, '.gitignore'), 'dist\n');
     write(join(target, 'package-lock.json'), '{}\n');
@@ -399,6 +407,10 @@ test('mirrors the frontend Effect demo and pins CraftTS, i18n, and Effect depend
     );
     assert.equal(existsSync(join(target, 'src/app/old.ts')), false);
     assert.equal(existsSync(join(target, 'package-lock.json')), false);
+    assert.equal(
+      readFileSync(join(target, 'vite.config.ts'), 'utf8'),
+      "export default { plugins: ['craft-style'] };\n",
+    );
 
     const manifest = JSON.parse(
       readFileSync(join(target, 'package.json'), 'utf8'),
@@ -594,3 +606,108 @@ test('a stable release moves the prerelease tags along with latest', () => {
     ['dist-tag', 'add', '@craft-ts/core@0.13.0', 'beta', '--otp=123456'],
   );
 });
+
+test('every release check artifact is tracked, so git restore accepts it', () => {
+  const tracked = new Set(
+    execFileSync('git', ['ls-files', '-z', '--', ...releaseCheckArtifacts], {
+      cwd: workspaceRootForTests,
+      encoding: 'utf8',
+    })
+      .split('\0')
+      .filter(Boolean),
+  );
+
+  assert.deepEqual(
+    releaseCheckArtifacts.filter((path) => !tracked.has(path)),
+    [],
+  );
+});
+
+/** Exports a real demo into an empty target repository and reads the result. */
+function exportDemo(sync, app, name) {
+  const target = mkdtempSync(join(tmpdir(), `${name}-export-`));
+  write(join(target, 'package.json'), JSON.stringify({ name }));
+  sync(join(workspaceRootForTests, app), target, '0.0.0-test');
+
+  const files = readdirSync(target, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(?:[cm]?[jt]s)$/.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name));
+  const manifest = JSON.parse(
+    readFileSync(join(target, 'package.json'), 'utf8'),
+  );
+  const declared = { ...manifest.dependencies, ...manifest.devDependencies };
+  // Static imports and re-exports (single or multi-line), and dynamic imports.
+  const specifierPattern =
+    /(?:^(?:import|export)\s[^'";]*?|^\}\s*from\s*|\bimport\(\s*)['"](@craft-ts\/[a-z0-9-]+)/gm;
+  const imported = new Set(
+    files.flatMap((file) =>
+      Array.from(
+        readFileSync(file, 'utf8').matchAll(specifierPattern),
+        ([, specifier]) => specifier,
+      ),
+    ),
+  );
+  return { target, files, imported, declared };
+}
+
+for (const { label, sync, app, name } of [
+  {
+    label: 'demo',
+    sync: syncDemoWorkspace,
+    app: 'apps/demo',
+    name: 'craft-ts-demo',
+  },
+  {
+    label: 'Effect demo',
+    sync: syncEffectDemoWorkspace,
+    app: 'apps/demo-effect',
+    name: 'craft-ts-demo-effect',
+  },
+]) {
+  test(`the exported ${label} declares every CraftTS package it imports`, () => {
+    const exported = exportDemo(sync, app, name);
+    try {
+      assert.ok(exported.imported.has('@craft-ts/core'));
+      assert.deepEqual(
+        [...exported.imported]
+          .filter((specifier) => !exported.declared[specifier])
+          .sort(),
+        [],
+      );
+      // Nothing may reach back into this workspace.
+      assert.deepEqual(
+        exported.files.filter((file) =>
+          /['"](?:\.\.\/)+(?:libs|tools|packages)\//.test(
+            readFileSync(file, 'utf8'),
+          ),
+        ),
+        [],
+      );
+      // `virtual:craft-style.css` exists only through the style plugin.
+      assert.match(
+        readFileSync(join(exported.target, 'vite.config.ts'), 'utf8'),
+        /craftStyle\(/,
+      );
+    } finally {
+      rmSync(exported.target, { recursive: true, force: true });
+    }
+  });
+
+  test(`the exported ${label} type-checks with the workspace TypeScript pair`, () => {
+    const exported = exportDemo(sync, app, name);
+    const workspace = JSON.parse(
+      readFileSync(join(workspaceRootForTests, 'package.json'), 'utf8'),
+    ).devDependencies;
+    try {
+      // `tsc` comes from `@typescript/native`; `typescript` is the JS API.
+      assert.match(workspace['@typescript/native'], /^npm:typescript@7\./);
+      assert.equal(
+        exported.declared['@typescript/native'],
+        workspace['@typescript/native'],
+      );
+      assert.equal(exported.declared.typescript, workspace.typescript);
+    } finally {
+      rmSync(exported.target, { recursive: true, force: true });
+    }
+  });
+}

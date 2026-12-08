@@ -85,6 +85,22 @@
     "./scripts/template-obligations.js": {
       "types": "./src/scripts/template-obligations.d.ts",
       "default": "./src/scripts/template-obligations.js"
+    },
+    "./scripts/style-adoption.js": {
+      "types": "./src/scripts/style-adoption.d.ts",
+      "default": "./src/scripts/style-adoption.js"
+    },
+    "./scripts/style-graph.js": {
+      "types": "./src/scripts/style-graph.d.ts",
+      "default": "./src/scripts/style-graph.js"
+    },
+    "./scripts/architecture-waivers.js": {
+      "types": "./src/scripts/architecture-waivers.d.ts",
+      "default": "./src/scripts/architecture-waivers.js"
+    },
+    "./scripts/eslint-disables.js": {
+      "types": "./src/scripts/eslint-disables.d.ts",
+      "default": "./src/scripts/eslint-disables.js"
     }
   },
   "generators": "./generators.json",

@@ -284,8 +284,21 @@ function assertStaticStarter(cell, directory, name) {
   ) {
     throw new Error(`${name}: Effect dependencies missing in enabled variant`);
   }
-  if (!hasEffect && manifest.dependencies?.effect) {
+  if (!hasEffect && manifest.dependencies?.['@craft-ts/effect']) {
     throw new Error(`${name}: Effect dependency present in disabled variant`);
+  }
+  // A server imports `@craft-ts/core/server`, which needs `effect` itself.
+  if (Boolean(manifest.dependencies?.effect) !== (hasEffect || hasServer)) {
+    throw new Error(
+      `${name}: effect must be a dependency exactly when Effect or a server is enabled`,
+    );
+  }
+  if (
+    !manifest.devDependencies?.['@typescript/native']?.startsWith(
+      'npm:typescript@7.',
+    )
+  ) {
+    throw new Error(`${name}: TypeScript 7 (@typescript/native) is missing`);
   }
   if (!manifest.scripts?.['style:check']) {
     throw new Error(`${name}: required style check script missing`);
@@ -298,6 +311,18 @@ function assertStaticStarter(cell, directory, name) {
   }
 }
 
+/** The starter's scripts call `tsc`: the installed bin must be TypeScript 7. */
+function assertTypeScript7(directory) {
+  const version = execFileSync(
+    join(directory, 'node_modules/.bin/tsc'),
+    ['--version'],
+    { encoding: 'utf8' },
+  ).trim();
+  if (!version.startsWith('Version 7.')) {
+    throw new Error(`${directory}: tsc must be TypeScript 7, got ${version}`);
+  }
+}
+
 async function runExecutableStarter(cell, directory, name, localRelease) {
   if (localRelease) useLocalReleasePackages(directory, localRelease.overrides);
   const environment = {};
@@ -307,6 +332,7 @@ async function runExecutableStarter(cell, directory, name, localRelease) {
     directory,
     environment,
   );
+  assertTypeScript7(directory);
   for (const command of [
     'typecheck',
     'lint',

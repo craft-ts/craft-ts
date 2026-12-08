@@ -7,7 +7,9 @@ import { runFormAdd } from './form-command';
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(
+    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+  );
 });
 
 describe('craft add form', () => {
@@ -15,7 +17,10 @@ describe('craft add form', () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-form-generator-'));
     roots.push(root);
     const result = await runFormAdd({ name: 'animal', rootDir: root });
-    const source = await readFile(join(root, 'src/app/animal/animal-form.ts'), 'utf8');
+    const source = await readFile(
+      join(root, 'src/app/animal/animal-form.ts'),
+      'utf8',
+    );
 
     expect(result.advanced).toBe(false);
     expect(result.changedFiles).toEqual([
@@ -27,26 +32,37 @@ describe('craft add form', () => {
     expect(source).toContain('insertFormSubmit(saveAnimal)');
     expect(source).toContain('CraftFieldDirective');
     expect(source).toContain('fieldErrorNode.exhaustive');
-    expect(source).toContain('submitExceptions');
+    expect(source).toContain('saveAnimal.hasException()');
+    // Outside an injection context the module would throw on import.
+    expect(source).toContain('const saveAnimal = yield* mutation(');
   });
 
   it('generates the advanced schema and nested conditional path', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-form-generator-'));
     roots.push(root);
     await runFormAdd({ name: 'animal', rootDir: root, advanced: true });
-    const source = await readFile(join(root, 'src/app/animal/animal-form.ts'), 'utf8');
+    const source = await readFile(
+      join(root, 'src/app/animal/animal-form.ts'),
+      'utf8',
+    );
 
     expect(source).toContain('insertFormSchema(animalSchema)');
     expect(source).toContain("insertSelectFormTree('address'");
     expect(source).toContain('hidden: () => !includeAddress()');
     expect(source).toContain('Add cAsyncValidate here');
+    // `@craft-ts/component` does not export it.
+    expect(source).toMatch(/\bcraftPipe,[^}]*\} from '@craft-ts\/core';/);
   });
 
   it('does not overwrite an existing form without --force', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-form-generator-'));
     roots.push(root);
     await runFormAdd({ name: 'animal', rootDir: root });
-    await expect(runFormAdd({ name: 'animal', rootDir: root })).rejects.toThrow(/--force/);
-    await expect(runFormAdd({ name: 'animal', rootDir: root, force: true })).resolves.toBeDefined();
+    await expect(runFormAdd({ name: 'animal', rootDir: root })).rejects.toThrow(
+      /--force/,
+    );
+    await expect(
+      runFormAdd({ name: 'animal', rootDir: root, force: true }),
+    ).resolves.toBeDefined();
   });
 });

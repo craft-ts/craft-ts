@@ -24,7 +24,7 @@ import {
   type ReviewIterationOptions,
   type ReviewIterationResult,
 } from './handoff.js';
-import { craftStyle } from '@craft-ts/style/vite';
+import { craftStyle, resolveStyleInclude } from '@craft-ts/style/vite';
 
 export type AttestationReviewCard =
   | ReviewCard
@@ -290,6 +290,28 @@ const reviewAppRoot = (): string => {
     : resolve(process.cwd(), 'libs/style-testing/attestation-app');
 };
 
+/** The optional peers the packaged review app is written with. */
+const REVIEW_APP_PEERS = [
+  '@craft-ts/core',
+  '@craft-ts/component',
+  '@craft-ts/ai',
+];
+
+/** Says what to install, rather than let Vite fail on an import of the app. */
+const assertReviewAppPeers = (
+  appRoot: string,
+  aliases: Readonly<Record<string, string>>,
+): void => {
+  const missing = REVIEW_APP_PEERS.filter(
+    (name) => !(name in aliases) && !resolveStyleInclude(appRoot, name),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `review: the review app needs ${missing.join(', ')}. Install what is listed as dev dependencies.`,
+    );
+  }
+};
+
 const queueValue = (
   cards: readonly AttestationReviewCard[],
   model: ReviewServerOptions['model'],
@@ -471,15 +493,30 @@ export async function startReviewServer(
     '@craft-ts/core': resolve(appRoot, '../../core/src/index.ts'),
     '@craft-ts/component': resolve(appRoot, '../../component/src/index.ts'),
     '@craft-ts/style': resolve(appRoot, '../../style/src/index.ts'),
+    // The subpath first: an alias matches by prefix.
+    '@craft-ts/ai/style': resolve(appRoot, '../../ai/src/style.ts'),
+    '@craft-ts/ai': resolve(appRoot, '../../ai/src/index.ts'),
   };
+  // Only what exists: an installed review app has no sources to alias, and
+  // resolves its packages from node_modules.
   const aliases = Object.fromEntries(
     Object.entries(workspaceAliases).filter(([, path]) => existsSync(path)),
+  );
+  if (!options.appRoot) assertReviewAppPeers(appRoot, aliases);
+  // The sheets of the AI overlay live outside the app root, like any library's.
+  const aiSheets = [resolve(appRoot, '../../ai/src'), '@craft-ts/ai'].find(
+    (entry) => resolveStyleInclude(appRoot, entry),
   );
   const { createServer: createViteServer } = await import('vite');
   const vite = await createViteServer({
     root: appRoot,
     appType: 'spa',
-    plugins: [craftStyle({ alias: workspaceAliases })],
+    plugins: [
+      craftStyle({
+        alias: aliases,
+        include: aiSheets ? [aiSheets] : [],
+      }),
+    ],
     // The review server is a standalone, deterministic HTTP boundary. Vite's
     // middleware-mode default creates a second HMR WebSocket listener on
     // port 24678, which can collide with a developer's running app and leak

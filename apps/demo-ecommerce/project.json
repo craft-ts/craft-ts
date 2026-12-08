@@ -76,7 +76,10 @@
     },
     "architecture": {
       "executor": "nx:run-commands",
-      "dependsOn": ["test"],
+      "dependsOn": [
+        "test",
+        { "projects": ["@craft-ts/session-trace"], "target": "build" }
+      ],
       "options": {
         "command": "npx vitest run --config apps/demo-ecommerce/vitest.architecture.config.ts"
       },
