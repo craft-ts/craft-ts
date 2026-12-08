@@ -41,7 +41,9 @@ const mainPath = 'apps/performance-smoke/src/main.ts';
 const tracePath = 'libs/core/src/lib/template-trace.ts';
 const injectorPath = 'libs/core/src/lib/host/craft-injector.ts';
 const runtimePath = 'libs/core/src/lib/craft-runtime-mode.ts';
-const renderPath = 'libs/component/src/lib/render/interpreter.ts';
+// The list renderer (`forNode`) lives in its own module since the interpreter split.
+const renderPath =
+  'libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts';
 const pluginPath = 'libs/style/src/plugin/vite.ts';
 const scopePath = 'libs/component/src/lib/render/scope-id.ts';
 const corePath = 'libs/core/src/index.ts';

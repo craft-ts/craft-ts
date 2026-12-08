@@ -34,7 +34,11 @@ for (const file of [
 ]) {
   await cp(join(workspace, file), join(scratch, file), { recursive: true });
 }
-const renderer = join(scratch, 'libs/component/src/lib/render/interpreter.ts');
+// The list renderer (`forNode`) lives in its own module since the interpreter split.
+const renderer = join(
+  scratch,
+  'libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts',
+);
 const current = await readFile(renderer, 'utf8');
 const baselinePath = process.env.CRAFT_PERF_BASELINE_RENDERER;
 const variants = baselinePath ? ['before', 'after'] : ['after'];
