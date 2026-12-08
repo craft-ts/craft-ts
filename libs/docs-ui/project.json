@@ -9,14 +9,14 @@
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "options": {
-        "command": "tsc -p libs/docs-ui/tsconfig.lib.json --noEmit --declaration false --declarationMap false --composite false --pretty false"
+        "command": "tsc -b libs/docs-ui/tsconfig.lib.json --pretty false"
       }
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "options": {
-        "command": "tsc -p libs/docs-ui/tsconfig.lib.json --noEmit --declaration false --declarationMap false --composite false --pretty false"
+        "command": "tsc -b libs/docs-ui/tsconfig.lib.json --pretty false"
       }
     },
     "test": {

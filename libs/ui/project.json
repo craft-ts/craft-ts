@@ -24,7 +24,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "options": {
-        "command": "tsc -p libs/ui/tsconfig.lib.json --noEmit --declaration false --declarationMap false --composite false --pretty false"
+        "command": "tsc -b libs/ui/tsconfig.lib.json --pretty false"
       }
     },
     "test": {
