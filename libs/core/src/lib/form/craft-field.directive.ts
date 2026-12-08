@@ -335,16 +335,18 @@ export class CraftFieldBinding<T> {
       }
 
       // Status CSS classes
-      this.toggleClass(el, 'craft-disabled', field.disabled());
-      this.toggleClass(el, 'craft-readonly', field.readonly());
-      this.toggleClass(el, 'craft-required', field.required());
-      this.toggleClass(el, 'craft-invalid', field.invalid());
-      this.toggleClass(el, 'craft-valid', field.valid());
-      this.toggleClass(el, 'craft-pending', field.pending());
-      this.toggleClass(el, 'craft-dirty', field.dirty());
-      this.toggleClass(el, 'craft-pristine', !field.dirty());
-      this.toggleClass(el, 'craft-touched', field.touched());
-      this.toggleClass(el, 'craft-untouched', !field.touched());
+      this.toggleClasses(el, {
+        'craft-disabled': field.disabled(),
+        'craft-readonly': field.readonly(),
+        'craft-required': field.required(),
+        'craft-invalid': field.invalid(),
+        'craft-valid': field.valid(),
+        'craft-pending': field.pending(),
+        'craft-dirty': field.dirty(),
+        'craft-pristine': !field.dirty(),
+        'craft-touched': field.touched(),
+        'craft-untouched': !field.touched(),
+      });
     });
 
     this.cleanupFns.push(() => ref.destroy());
@@ -355,8 +357,25 @@ export class CraftFieldBinding<T> {
     else this.renderer.removeAttribute(el, name);
   }
 
-  private toggleClass(el: HTMLElement, cls: string, on: boolean): void {
-    el.classList.toggle(cls, on);
+  /**
+   * Adds or removes each class through the renderer, as `classList.toggle`
+   * would: a server render's element has no `classList`, and writing the
+   * `class` attribute through the same host API on both sides gives the
+   * server HTML the classes the browser computes when it hydrates.
+   */
+  private toggleClasses(
+    el: HTMLElement,
+    classes: Readonly<Record<string, boolean>>,
+  ): void {
+    const current = this.renderer.attributeOf(el, 'class');
+    let tokens = current?.split(/\s+/).filter(Boolean) ?? [];
+    let changed = false;
+    for (const [cls, on] of Object.entries(classes)) {
+      if (tokens.includes(cls) === on) continue;
+      tokens = on ? [...tokens, cls] : tokens.filter((token) => token !== cls);
+      changed = true;
+    }
+    if (changed) this.renderer.setAttribute(el, 'class', tokens.join(' '));
   }
 
   // ---------------------- Strategy: text ----------------------
