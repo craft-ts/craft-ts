@@ -1,5 +1,19 @@
 import type { ESLint } from 'eslint';
 
-declare const plugin: ESLint.Plugin;
+/** The presets `index.cjs` assigns to `plugin.configs`. */
+type CraftConfigName =
+  | 'e2e'
+  | 'recommended'
+  | 'effect'
+  | 'a11y'
+  | 'declarative'
+  | 'security'
+  | 'style'
+  | 'i18n'
+  | 'typedCss';
+
+declare const plugin: ESLint.Plugin & {
+  readonly configs: Readonly<Record<CraftConfigName, Linter.Config>>;
+};
 
 export = plugin;

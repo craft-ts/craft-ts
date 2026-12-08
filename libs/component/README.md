@@ -18,61 +18,84 @@ import {
   type Input,
   type Output,
 } from '@craft-ts/component';
+import { deepYieldable } from '@craft-ts/core';
 
-const userCard = craftComponent(
-  'userCard',
+type User = { id: string; name: string };
+
+const UserCard = craftComponent(
+  'UserCard',
   {},
-  ({
-    user,
-    onPick,
-  }: {
+  function* (inputs: {
     readonly user: Input<User>;
     readonly onPick: Output<(user: User) => void>;
-  }) => button({ click: () => onPick(user()) }, user().name),
+  }) {
+    const user = deepYieldable(inputs.user);
+    return button(
+      'pick',
+      {
+        type: 'button',
+        *click() {
+          inputs.onPick(yield* user());
+        },
+      },
+      user.name,
+    );
+  },
 );
 
-export const userList = craftComponent(
-  'userList',
+export const UserList = craftComponent(
+  'UserList',
   {},
   ({ users }: { readonly users: Input<User[]> }) =>
     div(
       forNode(
         users,
-        {
-          track: (user) => user.id,
-          empty: () => p('Aucun utilisateur'),
-        },
-        (user) =>
-          userCard({
-            user: () => user,
-            onPick: console.log,
-          }),
+        { track: (user) => user.id, empty: () => p('No users') },
+        (user) => UserCard({ user, onPick: console.log }),
       ),
     ),
 );
 ```
 
-The renderer separates structural effects from binding effects. Explicit text,
-attribute, property, class, and style callbacks update only their existing DOM
+The renderer separates structural effects from binding effects. Text,
+attribute, property, class, and style bindings update only their existing DOM
 node; `ifNode`, `forNode`, projections, and templates own their structural
 effects. DOM is patched through the public renderer contract, without generated
 instructions or private runtime APIs.
 
-Prefer explicit callbacks for values that should update granularly:
+Pass a reader to the binding that should update granularly:
 
 ```ts
-p(() => `Count: ${count()}`);
-button({ disabled: () => isDisabled() }, 'Save');
-div({ class: () => ({ active: isActive() }) });
-div({ style: () => ({ color: color() }) });
+import { button, craftComponent, p } from '@craft-ts/component';
+import { craftComputed, craftService, state } from '@craft-ts/core';
+
+const { CartView, provideCartView } = craftService(
+  { name: 'cartView', providedIn: 'toProvide' },
+  function* () {
+    yield* state('items', [] as string[], function* ({ state }) {
+      yield* craftComputed('totalLabel', function* () {
+        return `${(yield* state()).length} items`;
+      });
+      yield* craftComputed('isEmpty', function* () {
+        return (yield* state()).length === 0;
+      });
+    });
+  },
+);
+
+export const Cart = craftComponent(
+  'Cart',
+  { providers: [provideCartView()] },
+  () => [
+    p(CartView.items.totalLabel),
+    button({ type: 'button', disabled: CartView.items.isEmpty }, 'Clear'),
+  ],
+);
 ```
 
-A value calculated before the VNode is created remains supported, but its
-signal is a dependency of the surrounding structural template instead:
-
-```ts
-p(`Count: ${count()}`);
-```
+A value read while the template is built — `p(craftUse(items.totalLabel()))`
+— is a dependency of the surrounding structural template instead, and the
+`require-reactive-template-bindings` ESLint rule rejects it.
 
 Render callbacks must be pure: read signals and calculate a value, but do not
 call `set`, `update`, or `mutate`. Writes belong in DOM events, outputs,

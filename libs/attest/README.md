@@ -42,7 +42,17 @@ serves a test suite and a rendered component. If it ever needs to import
 something visual, the abstraction is wrong.
 
 ```ts
-import { parseLedger, reportOn, observeTests } from '@craft-ts/attest';
+import { readFile } from 'node:fs/promises';
+import {
+  observeTests,
+  parseLedger,
+  reportOn,
+  type TestFingerprints,
+  type TestRun,
+} from '@craft-ts/attest';
+
+declare const run: TestRun; // e.g. parseVitestReport(...)
+declare const fingerprintOf: TestFingerprints;
 
 const { ledger } = parseLedger(
   await readFile('.craft/attestations.jsonl', 'utf8'),

@@ -14,6 +14,37 @@ npx vitest run --config libs/style/vitest.config.mts
 ```ts
 // badge.style.ts — un *.style.ts n'importe QUE du vocabulaire, jamais du code
 // applicatif : c'est ce qui permettra au plugin de l'évaluer en Node.
+import {
+  alignItems,
+  at,
+  bg,
+  color,
+  craftStyles,
+  cssVars,
+  defineBreakpoints,
+  defineStateAxis,
+  display,
+  font,
+  fontWeight,
+  gap,
+  kind,
+  palette,
+  px,
+  py,
+  radii,
+  radius,
+  scheme,
+  space,
+  text,
+  unit,
+  when,
+} from '@craft-ts/style';
+
+export const bp = defineBreakpoints({
+  sm: at.minInlineSize(unit.rem(30)),
+  md: at.minInlineSize(unit.rem(48)),
+});
+export const tone = defineStateAxis('tone', ['neutral', 'danger'] as const);
 
 export const v = cssVars('badge', {
   ink: kind.color(palette.text.strong),
@@ -23,7 +54,7 @@ export const v = cssVars('badge', {
 export const badge = craftStyles('badge', {
   root: [
     display.inlineFlex,
-    align.center,
+    alignItems.center,
     gap(space(2)),
     px(space(3)),
     py(space(1)),
@@ -45,6 +76,15 @@ export const badge = craftStyles('badge', {
 
 ```ts
 // back-to-top.style.ts — le cas qui a motivé le dispositif
+import {
+  craftStyles,
+  display,
+  position,
+  provides,
+  requires,
+  scrollPort,
+} from '@craft-ts/style';
+
 export const backToTop = craftStyles('backToTop', {
   button: [requires(scrollPort.block), position.sticky /* … */],
 });

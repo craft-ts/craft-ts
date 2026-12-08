@@ -58,54 +58,62 @@ and the server functions of `@craft-ts/core/server` need `effect` installed.
 
 ## Quick start
 
-Create granular state and derive its public API directly from it:
+A component's state lives in a named service that the component provides;
+the template reads it and calls its methods directly:
 
 ```ts
 import { button, craftComponent, p } from '@craft-ts/component';
-import { craftComputed, state, craftMethod } from '@craft-ts/core';
+import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 
-export const Counter = craftComponent(
-  'Counter',
-  {},
+const { CounterView, provideCounterView } = craftService(
+  { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    const counter = yield* state('counter', 0, function* ({ state, update, set }) {
+    yield* state('counter', 0, function* ({ state, update, set }) {
       yield* craftMethod('increment', () => update((value) => value + 1));
       yield* craftMethod('reset', () => set(0));
       yield* craftComputed('doubled', function* () {
         return (yield* state()) * 2;
       });
     });
-    return { counter };
   },
-  ({ counter }) => [
+);
+
+export const Counter = craftComponent(
+  'Counter',
+  { providers: [provideCounterView()] },
+  () => [
     p(function* () {
+      const { counter } = CounterView;
       return `Count: ${yield* counter()} (doubled: ${yield* counter.doubled()})`;
     }),
-    button({ click: counter.increment }, 'Increment'),
+    button(
+      'increment',
+      { type: 'button', click: CounterView.counter.increment },
+      'Increment',
+    ),
   ],
 );
 ```
 
-When logic must be shared, package the same primitives in a named service:
+An app-wide service is `providedIn: 'global'`; another service consumes it by
+yielding the member it needs:
 
 ```ts
-import { craftService, state, craftMethod } from '@craft-ts/core';
+import { craftMethod, craftService, state } from '@craft-ts/core';
 
 const { Counter } = craftService(
-  { name: 'Counter', scope: 'global' },
+  { name: 'Counter', providedIn: 'global' },
   function* () {
-    const counter = yield* state('counter', 0, function* ({ update }) {
+    yield* state('counter', 0, function* ({ update }) {
       yield* craftMethod('increment', () => update((value) => value + 1));
     });
-    return counter;
   },
 );
 
-const { CounterConsumer } = craftService(
-  { name: 'CounterConsumer', scope: 'global' },
+export const { CounterConsumer } = craftService(
+  { name: 'CounterConsumer', providedIn: 'global' },
   function* () {
-    const counter = yield* Counter();
-    return counter;
+    yield* Counter.counter();
   },
 );
 ```
@@ -242,6 +250,11 @@ The `bootstrapCraft` and `startCraft` entry points explicitly select the
 execution mode:
 
 ```ts
+import { bootstrapCraft } from '@craft-ts/component';
+import { craftAppConfig } from '@craft-ts/core';
+
+const appConfig = craftAppConfig({ providers: [] }); // usually app/app.config.ts
+
 bootstrapCraft({
   config: appConfig,
   mode: import.meta.env.DEV ? 'development' : 'production',

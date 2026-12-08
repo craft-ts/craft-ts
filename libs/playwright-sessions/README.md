@@ -10,7 +10,7 @@ run has in common.
 Re-export the package from a small local fixture module, then give every test
 a stable id:
 
-```ts
+```ts no-check
 import { test, craftSession } from './fixtures';
 
 test('place an order', {
@@ -44,11 +44,11 @@ match their annotation, no orphan folder, size budgets.
 
 ## Modes
 
-| Mode | Green test | Red test |
-| --- | --- | --- |
-| `update` (local default) | writes the session when its normalized trace is new | compared |
-| `compare` (default when `CI` is set) | nothing | compared |
-| `off` | nothing | nothing |
+| Mode                                 | Green test                                          | Red test |
+| ------------------------------------ | --------------------------------------------------- | -------- |
+| `update` (local default)             | writes the session when its normalized trace is new | compared |
+| `compare` (default when `CI` is set) | nothing                                             | compared |
+| `off`                                | nothing                                             | nothing  |
 
 `CRAFT_SESSIONS=update|compare|off` overrides the default. Only `failed`,
 `timedOut` and `interrupted` tests are compared; a skipped test does nothing.

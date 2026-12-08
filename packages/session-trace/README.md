@@ -7,7 +7,17 @@ dashboard, the log server and the logs MCP all use this one module, so they
 show the same findings.
 
 ```ts
-import { compareSessionTraces, normalizeSessionTrace, renderSessionTraceComparison } from '@craft-ts/session-trace';
+import {
+  compareSessionTraces,
+  normalizeSessionTrace,
+  renderSessionTraceComparison,
+  type PortableSessionForTrace,
+  type SessionTraceMarker,
+} from '@craft-ts/session-trace';
+
+declare const session: PortableSessionForTrace; // the red run
+declare const baselines: readonly PortableSessionForTrace[]; // green runs
+declare const markers: readonly SessionTraceMarker[];
 
 const observed = normalizeSessionTrace(session, { markers });
 const result = compareSessionTraces(observed, baselines.map((baseline) => normalizeSessionTrace(baseline)));
@@ -20,15 +30,15 @@ An operation (`http`, `craft`, `navigation` events sharing an `operationId`)
 is one step at its start, carrying its outcome and its duration. Each kind
 maps to one step kind:
 
-| Event | Step key |
-| --- | --- |
-| HTTP request | `http:<METHOD>:<path>`, or `server-fn:<id>` on a server function path |
-| Craft call | `invocation:<address>` |
-| Router navigation | `route:<path>` (other router events suffixed) |
-| Route activation | `route-activation:<routePath>` |
-| Primitive state | `checkpoint:<address>`, only when the value changes |
-| DOM interaction | `interaction:<interactionName>` |
-| `test-marker`, fixture markers | `marker:<label>` |
+| Event                          | Step key                                                              |
+| ------------------------------ | --------------------------------------------------------------------- |
+| HTTP request                   | `http:<METHOD>:<path>`, or `server-fn:<id>` on a server function path |
+| Craft call                     | `invocation:<address>`                                                |
+| Router navigation              | `route:<path>` (other router events suffixed)                         |
+| Route activation               | `route-activation:<routePath>`                                        |
+| Primitive state                | `checkpoint:<address>`, only when the value changes                   |
+| DOM interaction                | `interaction:<interactionName>`                                       |
+| `test-marker`, fixture markers | `marker:<label>`                                                      |
 
 Other kinds are ignored and counted in `trace.ignored`, so a coverage gap shows.
 Instance counters, UUIDs, long numbers and dates never enter a key. A
