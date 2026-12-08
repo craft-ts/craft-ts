@@ -20,7 +20,19 @@ La capture et le pont de replay sont actifs en développement. La capture d’en
 
 Les réponses des server functions e-commerce sont des chaînes JSON sur le transport. `src/shared/scenario-catalog.ts` définit leur codec aller-retour : il valide et décode la valeur métier côté client, puis encode la même valeur au format texte attendu par le serveur function client. Les cas de recette construisent des données métier synthétiques avant cet encodage ; les erreurs Craft et les pannes transport sont décrites séparément d'une réponse de succès.
 
-En développement, le catalogue ciblé est publié sur `GET /__craft/scenarios`. Utilise `?route=/admin`, `?operationId=ecommerce.catalog.search` ou `?q=product manager` pour une recherche compacte, puis `?operationId=…&scenarioId=…` pour obtenir un scénario et sa réponse au format transport. Le MCP du registre expose les mêmes opérations avec `scenario.search` et `scenario.get` quand l'onglet de la démo est connecté. Les valeurs d'identité du catalogue sont synthétiques et ne permettent pas de se connecter au serveur.
+En développement, le catalogue ciblé est publié sur `GET /__craft/scenarios`. Utilise `?route=/paiement`, `?operationId=ecommerce.catalog.search` ou `?q=product manager` pour une recherche compacte, puis `?operationId=…&scenarioId=…` pour obtenir un scénario et sa réponse au format transport. Le MCP du registre expose les mêmes opérations avec `scenario.search` et `scenario.get` quand l'onglet de la démo est connecté. Les valeurs d'identité du catalogue sont synthétiques et ne permettent pas de se connecter au serveur.
+
+Les routes sont celles de `src/client/app.routes.ts` : `/`, `/catalogue`, `/produit/:productId`, `/formule/:productId`, `/panier`, `/panier-logs`, `/paiement`, `/connexion` et `/admin`. Chaque opération garde sa page principale dans `route` et liste dans `routes` toutes les pages qui peuvent l'appeler : le catalogue et la synchronisation du panier servent toute la boutique, la session courante est lue sur chaque page. `?route=` accepte un chemin concret (`/produit/croissant`) et ignore la query string ; il renvoie toutes les opérations qu'une recette simulée doit couvrir sur cette page.
+
+L'histoire du paiement se compose de trois scénarios cohérents :
+
+| Opération                                      | Scénario                                | Ce qu'il simule                                                                                                                                   |
+| ---------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ecommerce.catalog`                            | `catalog-with-pastries-promotion`       | La semaine des pâtisseries (−20 %) : le croissant à 2,40 € au lieu de 3,00 €, comme dans l'application réelle, avec la chocolatine de la boutique |
+| `ecommerce.cart.get`, `ecommerce.cart.addLine` | `cart-with-croissants-and-coffee-break` | Deux croissants et « La pause café » composée d'un cookie, d'une chocolatine et d'un thé glacé                                                    |
+| `ecommerce.checkout`                           | `checkout-out-of-stock`                 | Refus métier `StoreError` : « Stock insuffisant : Croissant pur beurre. »                                                                         |
+
+La promotion simulée se termine le 31 décembre 2099 : la vitrine calcule les prix remisés avec sa propre horloge (`promoNow`), donc la remise reste active quelle que soit la date de la recette. Cette date est fixe, et non relative à maintenant, parce que `catalogVersion` est une empreinte du contenu du catalogue : une date mobile changerait la version à chaque chargement et périmerait les références enregistrées dans les recettes. Le compte à rebours de la bannière affiche donc un très grand nombre de jours.
 
 ## Tests E2E avec historique de session
 
@@ -32,11 +44,11 @@ Lance la suite avec `npm run e2e:demo-ecommerce`. Avant Playwright, cette comman
 
 L’administration demande une session. Les comptes sont affichés sur les pages **Administration** et **Connexion**, avec un bouton de connexion en un clic :
 
-| Compte | E-mail | Mot de passe | Accès |
-| --- | --- | --- | --- |
-| Camille, gérante | `camille@atelier.demo` | `atelier-admin` | boutique + administration |
-| Inès, product manager | `ines@atelier.demo` | `atelier-produit` | boutique + administration en lecture |
-| Léo, client | `leo@atelier.demo` | `atelier-client` | boutique seule |
+| Compte                | E-mail                 | Mot de passe      | Accès                                |
+| --------------------- | ---------------------- | ----------------- | ------------------------------------ |
+| Camille, gérante      | `camille@atelier.demo` | `atelier-admin`   | boutique + administration            |
+| Inès, product manager | `ines@atelier.demo`    | `atelier-produit` | boutique + administration en lecture |
+| Léo, client           | `leo@atelier.demo`     | `atelier-client`  | boutique seule                       |
 
 Le serveur délivre un jeton de session à la connexion et le vérifie dans chaque fonction d’administration : un compte client ou un jeton inventé reçoit un refus, quoi que dise le navigateur. Seuls les admins ont le droit de modifier un produit : un product manager ouvre l’administration et l’éditeur, mais l’enregistrement lui est refusé. Les sessions vivent en mémoire ; après un redémarrage du serveur, la page d’administration revient à l’écran de connexion avec le message « Session expirée ». Les comptes sont définis dans `src/shared/accounts.ts`.
 

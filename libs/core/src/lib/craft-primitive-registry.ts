@@ -9,6 +9,7 @@ import { ɵcraftValueService } from './craft-service';
 import { ɵHOST_TAG_LIST } from './craft-service';
 import { ɵcurrentInjector, ɵloopGuardPrimitiveCreated } from './loop-guard';
 import { ɵwithCraftReplay } from './craft-replay';
+import { isCraftException } from './craft-exception';
 
 /**
  * Primitives that hold a value the registry can read back and write into.
@@ -43,6 +44,12 @@ export type CraftPrimitiveEntry = Readonly<{
   restoreError?(error: unknown): void;
   status?(): string;
   error?(): unknown;
+  /**
+   * The Craft exception the primitive currently ends in, when it has one. A
+   * query whose loader returned an exception keeps `undefined` as its value,
+   * so the outcome is only visible here.
+   */
+  exception?(): unknown;
   /** Explicit opt-out from SSR transfer for secrets and private history. */
   transfer?: boolean;
   /**
@@ -55,6 +62,87 @@ export type CraftPrimitiveEntry = Readonly<{
 
 /** A value snapshot of part of the registry, keyed by address. */
 export type CraftPrimitiveSnapshot = Readonly<Record<string, unknown>>;
+
+/**
+ * What a capture records for a primitive that ended in a Craft exception: the
+ * tag and a JSON-safe copy of the payload, so a recipe can assert on
+ * `payload.message`. It describes an outcome, not a value — a restore never
+ * writes it back into the primitive.
+ */
+export type CraftExceptionMarker = Readonly<{
+  $craftException: string;
+  scope?: string;
+  identifier?: string;
+  payload: unknown;
+}>;
+
+export function ɵisCraftExceptionMarker(
+  value: unknown,
+): value is CraftExceptionMarker {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    typeof (value as { $craftException?: unknown }).$craftException === 'string'
+  );
+}
+
+function craftExceptionMarker(exception: unknown): CraftExceptionMarker {
+  const source = exception as {
+    _tag?: unknown;
+    scope?: unknown;
+    identifier?: unknown;
+    payload?: unknown;
+  };
+  return {
+    $craftException:
+      typeof source._tag === 'string' ? source._tag : 'CraftException',
+    ...(typeof source.scope === 'string' ? { scope: source.scope } : {}),
+    ...(typeof source.identifier === 'string'
+      ? { identifier: source.identifier }
+      : {}),
+    payload: toJsonSafe(source.payload, new WeakSet()),
+  };
+}
+
+/**
+ * A copy that survives JSON: errors keep their name and message, cycles and
+ * functions are dropped, an invalid Date becomes the string `'Invalid Date'`
+ * (what `String()` gives it) instead of failing the whole capture.
+ */
+function toJsonSafe(value: unknown, seen: WeakSet<object>): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'bigint') return value.toString();
+  if (typeof value === 'function' || typeof value === 'symbol')
+    return undefined;
+  if (typeof value !== 'object') {
+    return typeof value === 'number' && !Number.isFinite(value)
+      ? String(value)
+      : value;
+  }
+  if (seen.has(value)) return undefined;
+  seen.add(value);
+  try {
+    if (value instanceof Error) {
+      return { name: value.name, message: value.message };
+    }
+    if (value instanceof Date)
+      return Number.isNaN(value.getTime())
+        ? 'Invalid Date'
+        : value.toISOString();
+    if (Array.isArray(value)) {
+      return value.map((item) => toJsonSafe(item, seen) ?? null);
+    }
+    const copy: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      const safe = toJsonSafe(item, seen);
+      if (safe !== undefined) copy[key] = safe;
+    }
+    return copy;
+  } finally {
+    seen.delete(value);
+  }
+}
 export type CraftPrimitiveRestoreMetadata = Readonly<
   Record<string, Readonly<{ status?: string; error?: unknown }>>
 >;
@@ -115,7 +203,16 @@ class CraftPrimitiveRegistryState {
     const occurrence = (this.occurrences.get(base) ?? 0) + 1;
     this.occurrences.set(base, occurrence);
     const address = `${base}#${occurrence}`;
-    const registered: CraftPrimitiveEntry = { ...entry, address };
+    const registered: CraftPrimitiveEntry = {
+      ...entry,
+      address,
+      // A captured exception marker describes how the primitive ended; it is
+      // not a value of the primitive. Every writer (restore, prime, a machine
+      // rewinding its history) goes through here, so none can put it back.
+      write: (value) => {
+        if (!ɵisCraftExceptionMarker(value)) entry.write(value);
+      },
+    };
     const exactReplayAddress = this.replaySnapshotValues.has(address)
       ? address
       : undefined;
@@ -205,19 +302,38 @@ class CraftPrimitiveRegistryState {
   }
 
   /**
-   * Reads the current value of the given entries. A primitive that throws on
-   * read (a suspended resource, a computation in error) contributes nothing
-   * rather than failing the whole capture.
+   * Reads the current value of the given entries. A primitive that ended in a
+   * Craft exception — exposed by `exception()`, returned or thrown by
+   * `read()` — is captured as a {@link CraftExceptionMarker}. Any other
+   * primitive that throws on read (a suspended resource, a computation in
+   * error) contributes nothing rather than failing the whole capture.
    */
   capture(
     entries: readonly CraftPrimitiveEntry[] = this.list(),
   ): CraftPrimitiveSnapshot {
     const snapshot: Record<string, unknown> = {};
     for (const entry of entries) {
+      let exception: unknown;
       try {
-        snapshot[entry.address] = entry.read();
+        exception = entry.exception?.();
       } catch {
-        // A value that cannot be read cannot be restored either.
+        exception = undefined;
+      }
+      if (isCraftException(exception)) {
+        snapshot[entry.address] = craftExceptionMarker(exception);
+        continue;
+      }
+      try {
+        const value = entry.read();
+        snapshot[entry.address] = isCraftException(value)
+          ? craftExceptionMarker(value)
+          : value;
+      } catch (error) {
+        // A value that cannot be read cannot be restored either; an exception
+        // is still an outcome worth recording.
+        if (isCraftException(error)) {
+          snapshot[entry.address] = craftExceptionMarker(error);
+        }
       }
     }
     return snapshot;
@@ -358,6 +474,7 @@ type RegisterOptions = Readonly<{
   reload?(): boolean;
   status?(): string;
   error?(): unknown;
+  exception?(): unknown;
   transfer?: boolean;
   /** Resolved from the ambient injection context when omitted. */
   injector?: CraftInjector;
@@ -422,6 +539,7 @@ export function ɵregisterCraftPrimitive(
       ...(options.reload ? { reload: options.reload } : {}),
       ...(options.status ? { status: options.status } : {}),
       ...(options.error ? { error: options.error } : {}),
+      ...(options.exception ? { exception: options.exception } : {}),
       // Aucun défaut ici : le transfert d'une primitive est une décision de
       // la politique de sécurité de l'application, pas du framework.
       ...(options.transfer === undefined ? {} : { transfer: options.transfer }),

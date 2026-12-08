@@ -4,7 +4,11 @@ import {
   createSendContextSession,
   type SendContextSession,
 } from './send-context-session';
-import { connectDebugSessionPersistence } from './debug-session-persistence';
+import { isCraftDevToolingSocket } from '@craft-ts/core';
+import {
+  connectDebugSessionPersistence,
+  markCurrentDebugSessionAsRecipeRun,
+} from './debug-session-persistence';
 
 type Message = Record<string, unknown>;
 
@@ -375,6 +379,57 @@ describe('debug session persistence after a pause', () => {
       if (randomUUID) Object.defineProperty(crypto, 'randomUUID', randomUUID);
       else delete (crypto as { randomUUID?: unknown }).randomUUID;
     }
+  });
+
+  it('tracks a recipe run with its own marker, never with the dashboard launch proof', () => {
+    const recipeId = '00000000-0000-4000-8000-000000000011';
+    const dashboardLaunch = '00000000-0000-4000-8000-000000000095';
+    // A tab the dashboard launched, once the app initializer claimed the recipe id.
+    history.replaceState(
+      null,
+      '',
+      `/?craft-resume-recipe-launch=${dashboardLaunch}`,
+    );
+    connect(record());
+    const socket = lastSocket();
+    socket.accept();
+    const params = () => new URL(location.href).searchParams;
+    const metadata = () =>
+      socket.sent
+        .filter((message) => message['type'] === 'session:resume-metadata')
+        .at(-1)?.['resume'];
+
+    markCurrentDebugSessionAsRecipeRun(recipeId, dashboardLaunch);
+    expect(params().get('craft-resume-recipe-launch')).toBeNull();
+    expect(params().get('craft-debug-session-recipe-launch')).toBe(
+      dashboardLaunch,
+    );
+    expect(metadata()).toMatchObject({
+      kind: 'recipe-run',
+      recipeId,
+      launchId: dashboardLaunch,
+    });
+
+    // A re-run in the same tab keeps tracking the same recording, nothing more.
+    markCurrentDebugSessionAsRecipeRun(recipeId);
+    expect(params().get('craft-resume-recipe-launch')).toBeNull();
+    expect(params().get('craft-debug-session-recipe-launch')).toBe(
+      dashboardLaunch,
+    );
+    expect(metadata()).toMatchObject({ launchId: dashboardLaunch });
+  });
+
+  it('declares its socket as dev tooling while it is open, so the replay capture leaves it out', () => {
+    // Its own address: the sockets of the other tests are still closing.
+    const url = 'ws://127.0.0.1:4320/ws';
+    expect(isCraftDevToolingSocket(url)).toBe(false);
+    disconnects.push(connectDebugSessionPersistence(record(), url, { now }));
+    const socket = lastSocket();
+    socket.accept();
+    expect(isCraftDevToolingSocket(url)).toBe(true);
+
+    socket.close();
+    expect(isCraftDevToolingSocket(url)).toBe(false);
   });
 
   it('never splits a recording made by a test', () => {

@@ -27,7 +27,9 @@ export type HandoffCondition =
        */
       unmasked?: boolean;
     }>
-  | Readonly<{ route: string }>;
+  | Readonly<{ route: string }>
+  /** A regular expression the text the page shows must match, agent panels excluded. */
+  | Readonly<{ text: string }>;
 
 export type HandoffRequest = Readonly<{
   message: string;
@@ -43,6 +45,38 @@ export type HandoffOutcome = Readonly<{
 
 const POLL_MS = 250;
 const BANNER_ATTRIBUTE = 'data-craft-guided-resume-handoff';
+
+/**
+ * Dispatched on `document` when a hand-off without condition — the person
+ * observes the page — starts (`{ observing: true }`) and ends
+ * (`{ observing: false }`), so the agent panels can step aside.
+ */
+export const GUIDED_RESUME_OBSERVATION_EVENT =
+  'craft-guided-resume-observation';
+
+/** Panels the guided resume adds to the page: they quote the goal, not the app. */
+const GUIDED_RESUME_OVERLAYS =
+  '[data-craft-guided-resume-chat], [data-craft-guided-resume-handoff], [data-craft-resume-checkpoint-notice]';
+
+/**
+ * The text the person reads in the app, for `{ text }` conditions: rendered
+ * text without the agent's own panels, so an announcement that quotes the
+ * expected message cannot satisfy the expectation.
+ */
+export function visiblePageText(): string {
+  const body = globalThis.document?.body as HTMLElement | null | undefined;
+  if (!body) return '';
+  const textOf = (element: HTMLElement) =>
+    element.innerText ?? element.textContent ?? '';
+  let text = textOf(body);
+  for (const overlay of body.querySelectorAll<HTMLElement>(
+    GUIDED_RESUME_OVERLAYS,
+  )) {
+    const quoted = textOf(overlay);
+    if (quoted) text = text.replace(quoted, '');
+  }
+  return text;
+}
 
 export function parseHandoffRequest(
   params: Readonly<Record<string, unknown>>,
@@ -69,7 +103,9 @@ function isCondition(value: unknown): value is HandoffCondition {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Record<string, unknown>;
   return (
-    typeof record['address'] === 'string' || typeof record['route'] === 'string'
+    typeof record['address'] === 'string' ||
+    typeof record['route'] === 'string' ||
+    typeof record['text'] === 'string'
   );
 }
 
@@ -79,6 +115,8 @@ export function handoffConditionHolds(
   currentRoute: string,
 ): boolean {
   if ('route' in condition) return currentRoute.startsWith(condition.route);
+  if ('text' in condition)
+    return new RegExp(condition.text).test(visiblePageText());
   const wanted = ordinalFree(condition.address);
   const captured = registry.capture();
   const address = Object.keys(captured).find(
@@ -120,8 +158,9 @@ export function handOff(
   const startedAt = Date.now();
   const document = globalThis.document;
   document.querySelector(`[${BANNER_ATTRIBUTE}]`)?.remove();
+  const observation = request.until === undefined;
   const banner = document.createElement('aside');
-  banner.setAttribute(BANNER_ATTRIBUTE, '');
+  banner.setAttribute(BANNER_ATTRIBUTE, observation ? 'observation' : '');
   banner.setAttribute('data-craft-ai-overlay', '');
   banner.setAttribute('role', 'alertdialog');
   banner.setAttribute('aria-label', 'À vous');
@@ -151,6 +190,8 @@ export function handOff(
   banner.append(title, text, done, decline);
   document.body.append(banner);
 
+  if (observation) announceObservation(document, true);
+
   const field = request.field
     ? document.querySelector<HTMLElement>(
         `[data-craft-name="${cssEscape(request.field)}"]`,
@@ -172,6 +213,7 @@ export function handOff(
       clearTimeout(timeout);
       banner.remove();
       if (field) field.style.outline = previousOutline;
+      if (observation) announceObservation(document, false);
       resolve({ outcome, waitedMs: Date.now() - startedAt });
     };
     done.addEventListener('click', () => finish('confirmed'));
@@ -193,6 +235,12 @@ export function handOff(
     const timeout = setTimeout(() => finish('timeout'), request.timeoutMs);
     check();
   });
+}
+
+function announceObservation(document: Document, observing: boolean): void {
+  document.dispatchEvent(
+    new CustomEvent(GUIDED_RESUME_OBSERVATION_EVENT, { detail: { observing } }),
+  );
 }
 
 function button(

@@ -16,10 +16,12 @@ type ResumeRequest = Readonly<{
   beforeSequence?: number;
   eventId?: string;
   note?: string;
+  /** What the person wants to observe or check, typed in the dashboard. */
+  intent?: string;
   createdAt: string;
 }>;
 
-type ResumePoint = Readonly<{
+export type ResumePoint = Readonly<{
   sessionId: string;
   beforeSequence?: number;
   participantId?: string;
@@ -27,7 +29,7 @@ type ResumePoint = Readonly<{
   requestId?: string;
 }>;
 
-const pointSchema = {
+export const pointSchema = {
   requestId: z
     .string()
     .uuid()
@@ -140,7 +142,7 @@ export function registerResumeTools(server: McpServer): void {
             events: archive.events.length,
             participants: archive.participants?.length ?? 0,
           },
-          method: RESUME_METHOD,
+          method: resumeMethod(request),
         };
       }),
   );
@@ -400,14 +402,29 @@ export function registerResumeTools(server: McpServer): void {
  */
 export const RESUME_METHOD: readonly string[] = [
   'Les outils resume.doctor, app.*, checkpoint.*, recipe.* et page viennent du serveur MCP du registre ; resume.*, session.*, recipe.list/get et resume.request viennent de celui des logs. Passe le requestId copié dans le prompt à resume.request, session.*, resume.say, resume.doctor et app.* ; checkpoint.list et recipe.list prennent le sessionId et beforeSequence retournés. Si ton hôte diffère le chargement des outils MCP, charge-les avant de conclure qu’ils manquent.',
-  'Commencer par resume.doctor(requestId), qui sélectionne l’onglet d’application dédié marqué par cette demande ; laisse le dashboard de replay ouvert. Lire ensuite resume.request(requestId), puis session.story, session.prerequisites, session.target, checkpoint.list et recipe.list avec ce même requestId ou le point retourné. Ne jamais remplacer une demande identifiée par la plus récente.',
+  'Pour filtrer, compter ou croiser l’enregistrement, un seul session.execute remplace plusieurs session.* : seule la valeur retournée entre dans le contexte. Commencer par resume.doctor(requestId), qui sélectionne l’onglet d’application dédié marqué par cette demande ; laisse le dashboard de replay ouvert. Lire ensuite resume.request(requestId), puis session.story, session.prerequisites, session.target, checkpoint.list et recipe.list avec ce même requestId ou le point retourné. Ne jamais remplacer une demande identifiée par la plus récente.',
   'Avant toute action dans l’app, demander l’objectif dans la conversation active de l’agent, en proposant des réponses depuis l’enregistrement. Le panneau de l’onglet d’application est en lecture seule ; la personne répond dans la conversation active.',
   'Après l’entretien, restaurer et valider le point figé valide ; sinon exécuter la recette existante avec recipe.run ; seulement sans point ni recette appropriés, conduire une reprise guidée. Pour app.launch/app.diff, passer le sessionId, beforeSequence, participantId et requestId retournés par resume.request. Vérifier les données nécessaires sur le serveur vivant. Préférer les primitives et méthodes Craft via registry.* et app.replay ; utiliser page avec des contrôles nommés quand l’interface fait partie du scénario. Le navigateur et les captures servent à regarder ou montrer, jamais à agir. Publier les étapes, attentes, blocages et consignes dans le fil avec resume.say(requestId) ; il s’affiche dans le dashboard et l’onglet d’application. Préciser quoi faire et dans quel onglet.',
   'Rendre la main pour un secret : app.handoff avec until = session.prerequisites.session.signedInWhen, en disant où se connecter, et resume.say avec la même consigne en kind handoff ; relancer si le délai expire après avoir publié une nouvelle consigne.',
-  'Écrire une recette autonome par défaut avec recipe.save : préparation et scénario séparés, attentes minimales essentielles/accessoires, remèdes, étapes humaines pour les secrets, variables vivantes, et nettoyage inverse de chaque création. Puis checkpoint.save avec goal, ttlMs/ttlReason, probes (session.prerequisites.probes plus une pour les données de l’objectif), created, deviations ; checkpoint.validate et resume.say kind done.',
+  'Écrire une recette autonome par défaut avec recipe.save, ou avec recipe.compose quand la séquence se déduit de l’enregistrement par des boucles ou des fonctions réutilisables (le code ne tourne qu’à l’écriture ; la recette sauvegardée reste du JSON validé) : préparation et scénario séparés, attentes minimales essentielles/accessoires, remèdes, étapes humaines pour les secrets, variables vivantes, et nettoyage inverse de chaque création. Puis checkpoint.save avec goal, ttlMs/ttlReason, probes (session.prerequisites.probes plus une pour les données de l’objectif), created, deviations ; checkpoint.validate et resume.say kind done.',
   'À l’échec d’une attente essentielle sans remède, la recette s’arrête et nettoie les créations. Réparer depuis l’étape en échec avec recipe.repair ; ne pas rejouer tout le parcours. Les attentes accessoires violées sont consignées comme écarts.',
   'Si resume.request.repair indique une exécution échouée, lire la recette et son journal, réparer à partir de failedStep avec recipe.repair, puis relancer avec le runId fourni.',
 ];
+
+/**
+ * The method for one request: an intention typed in the dashboard comes
+ * first, so the agent starts from it instead of asking again.
+ */
+export function resumeMethod(
+  request: Pick<ResumeRequest, 'intent'>,
+): readonly string[] {
+  const intent = request.intent?.trim();
+  if (!intent) return RESUME_METHOD;
+  return [
+    `Intention de la personne : « ${intent} » ; ne la redemande pas, propose seulement de préciser ce qui manque.`,
+    ...RESUME_METHOD,
+  ];
+}
 
 type ResumeMessage = Readonly<{
   id: number;
@@ -445,7 +462,7 @@ function repliesAfterLastAi(
 const NO_REQUEST_HINT =
   'Nobody asked to resume yet: ask the person to click « Reprendre ici » on an event of the debug session dashboard, or to give a session id.';
 
-async function load(
+export async function load(
   input: Readonly<{
     requestId?: string;
     sessionId?: string;
@@ -506,7 +523,7 @@ async function resolvePoint(
   };
 }
 
-function pointOptions(point: ResumePoint) {
+export function pointOptions(point: ResumePoint) {
   return {
     ...(point.beforeSequence === undefined
       ? {}
@@ -571,14 +588,14 @@ async function fetchArchive(sessionId: string): Promise<ResumeArchive> {
   };
 }
 
-function logServerUrl(): string {
+export function logServerUrl(): string {
   return (process.env['LOG_SERVER_URL'] ?? 'http://127.0.0.1:4319').replace(
     /\/$/,
     '',
   );
 }
 
-async function guarded(run: () => Promise<unknown>) {
+export async function guarded(run: () => Promise<unknown>) {
   try {
     return toolResult(await run());
   } catch (error) {
@@ -588,13 +605,13 @@ async function guarded(run: () => Promise<unknown>) {
   }
 }
 
-function toolResult(result: unknown) {
+export function toolResult(result: unknown) {
   return {
     content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
     structuredContent: { result },
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

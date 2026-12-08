@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "4c294dfb255b1521",
+  "graphHash": "a63efd1354860eba",
   "routes": [
     "",
     "access-denied",

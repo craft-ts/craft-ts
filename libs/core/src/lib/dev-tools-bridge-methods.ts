@@ -1,6 +1,7 @@
 import {
   applyCraftPageActions,
   collectCraftPageControls,
+  collectCraftPageNotices,
   isCraftPageAction,
 } from './dev-tools-page-actor';
 
@@ -34,8 +35,9 @@ export function ɵcraftMcpBridgeMethod(
 
 /**
  * One request from the broker. `page` answers the page surface the broker
- * expects (`url`, `title`, `controls`), after running `act`; any other method
- * is one a library registered.
+ * expects (`url`, `title`, `controls`, and `notices` when the page shows
+ * some), after running `act`, each action waiting for the page the previous
+ * one led to; any other method is one a library registered.
  */
 export async function ɵanswerCraftBridgeRequest(
   method: string,
@@ -44,17 +46,32 @@ export async function ɵanswerCraftBridgeRequest(
 ): Promise<unknown> {
   if (method === 'page') {
     const act = Array.isArray(params['act']) ? params['act'] : [];
-    if (!act.every(isCraftPageAction)) throw new Error('page act has an invalid action');
-    const outcome = await applyCraftPageActions(globalThis.document, act, navigate);
+    if (!act.every(isCraftPageAction))
+      throw new Error('page act has an invalid action');
+    const pageDocument = globalThis.document;
+    const outcome = await applyCraftPageActions(
+      pageDocument,
+      act,
+      navigate,
+      settleTimeout(params['timeoutMs']),
+    );
+    const notices = collectCraftPageNotices(pageDocument);
     return {
       url: globalThis.location.href,
-      title: globalThis.document.title,
+      title: pageDocument.title,
       status: 'ready',
-      controls: collectCraftPageControls(globalThis.document),
+      controls: collectCraftPageControls(pageDocument),
+      ...(notices.length === 0 ? {} : { notices }),
       ...outcome,
     };
   }
   const registered = ɵcraftMcpBridgeMethod(method);
   if (!registered) throw new Error(`This app does not answer ${method}.`);
   return registered(params);
+}
+
+/** The broker's deadline for the whole call, less the way back. */
+function settleTimeout(timeoutMs: unknown): Readonly<{ timeoutMs?: number }> {
+  if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs)) return {};
+  return { timeoutMs: Math.max(0, Math.min(timeoutMs * 0.8, timeoutMs - 200)) };
 }

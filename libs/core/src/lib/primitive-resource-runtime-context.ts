@@ -35,6 +35,8 @@ export type PrimitiveResourceRuntimeContext<
   restoreError?(error: unknown, id?: string): unknown;
   status?(id?: string): string;
   error?(id?: string): unknown;
+  /** The Craft exception the resource currently ends in, if any. */
+  exception?(): unknown;
 }>;
 
 export type PrimitiveResourceRuntimeObserver = (
@@ -62,7 +64,11 @@ type ResourceByIdTarget = Readonly<{
   (() => Record<string, WritableResourceTarget | undefined>);
 
 const primitiveResourceObserverService = ɵcraftValueService(
-  { name: 'PrimitiveResourceRuntimeObservers', providedIn: 'toProvide', collection: true },
+  {
+    name: 'PrimitiveResourceRuntimeObservers',
+    providedIn: 'toProvide',
+    collection: true,
+  },
   (inputs: { $provided?: PrimitiveResourceRuntimeObserver }) =>
     inputs.$provided ? [inputs.$provided] : [],
 ) as unknown as {
@@ -74,13 +80,14 @@ const primitiveResourceObserverService = ɵcraftValueService(
   };
 };
 
-const injectPrimitiveResourceObservers = (): readonly PrimitiveResourceRuntimeObserver[] => {
-  try {
-    return primitiveResourceObserverService.PRIMITIVE_RESOURCE_RUNTIME_OBSERVERS_META_DATA.inject();
-  } catch {
-    return [];
-  }
-};
+const injectPrimitiveResourceObservers =
+  (): readonly PrimitiveResourceRuntimeObserver[] => {
+    try {
+      return primitiveResourceObserverService.PRIMITIVE_RESOURCE_RUNTIME_OBSERVERS_META_DATA.inject();
+    } catch {
+      return [];
+    }
+  };
 
 export function providePrimitiveResourceRuntimeObserver(
   observer: PrimitiveResourceRuntimeObserver,
@@ -123,6 +130,7 @@ export function ɵobservePrimitiveResourceRuntimeContext(
       reload: () => context.reload?.() ?? false,
       ...(context.status ? { status: () => context.status!() } : {}),
       ...(context.error ? { error: () => context.error!() } : {}),
+      ...(context.exception ? { exception: () => context.exception!() } : {}),
     });
   }
 }
@@ -138,6 +146,12 @@ export function ɵcreatePrimitiveResourceRuntimeContext(
     reload: () => target.reload?.() ?? false,
     ...(target.status ? { status: () => target.status!() } : {}),
     ...(target.error ? { error: () => target.error!() } : {}),
+    // Read lazily: query and mutation attach `exception` to the target after
+    // this context is created.
+    exception: () => {
+      const exception = (target as { exception?: unknown }).exception;
+      return typeof exception === 'function' ? exception() : undefined;
+    },
     restore: (value, id) => {
       const resolved = rootTarget(target, id);
       return resolved.restore ? resolved.restore(value) : resolved.set(value);
@@ -171,9 +185,7 @@ export function ɵcreatePrimitiveResourceByIdRuntimeContext(
     restore: (value, id) => {
       if (id !== undefined) {
         const selected = selectedTarget(target, id);
-        return selected.restore
-          ? selected.restore(value)
-          : selected.set(value);
+        return selected.restore ? selected.restore(value) : selected.set(value);
       }
       if (value === null || typeof value !== 'object' || Array.isArray(value))
         return target.set(value);

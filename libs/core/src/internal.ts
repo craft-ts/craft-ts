@@ -40,6 +40,7 @@ export { ɵinjectCraftMethodReplayRegistry } from './lib/craft-method-replay-reg
 export {
   ɵclearCraftPrimitiveReplaySnapshots,
   ɵinjectCraftPrimitiveRegistry,
+  ɵisCraftExceptionMarker,
 } from './lib/craft-primitive-registry';
 export { ɵinjectCraftRuntimeMode } from './lib/craft-runtime-mode';
 export { ɵloopGuardOf } from './lib/loop-guard';
@@ -57,7 +58,15 @@ export {
   ɵSERVICE_NOT_FOUND,
   ɵHOST_TAG_LIST,
 } from './lib/craft-service';
-export { ɵregisterCraftMcpBridgeMethod } from './lib/dev-tools-bridge-methods';
+export {
+  ɵcraftMcpBridgeMethod,
+  ɵregisterCraftMcpBridgeMethod,
+} from './lib/dev-tools-bridge-methods';
+export {
+  ɵanswerCraftRegistryRequest,
+  ɵisCraftRegistryBridgeMethod,
+} from './lib/dev-tools-function-registry';
+export { ɵmarkCraftDevToolingSocket } from './lib/craft-dev-tooling-sockets';
 export { ɵsetCraftTestMounter } from './lib/host/craft-test-bed';
 export {
   CRAFT_APP_START as ɵCRAFT_APP_START,

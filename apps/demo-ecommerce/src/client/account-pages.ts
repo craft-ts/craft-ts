@@ -139,7 +139,7 @@ export const LoginPanel = craftComponent('EcommerceLoginPanel', function* () {
             return (yield* session.signInFailure()) !== undefined;
           },
           () =>
-            p({ class: 'notice error' }, function* () {
+            p({ class: 'notice error', role: 'alert' }, function* () {
               return (yield* session.signInFailure())?.message ?? '';
             }),
         ),

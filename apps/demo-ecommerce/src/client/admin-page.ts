@@ -1073,7 +1073,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                 return (yield* desk.deskNotice())?.tone === 'error';
               },
               () =>
-                p({ class: 'notice error' }, function* () {
+                p({ class: 'notice error', role: 'alert' }, function* () {
                   return (yield* desk.deskNotice())?.text ?? '';
                 }),
             ),
@@ -1195,7 +1195,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
         );
       },
       () =>
-        p({ class: 'notice error' }, function* () {
+        p({ class: 'notice error', role: 'alert' }, function* () {
           return (yield* desk.deskNotice())?.text ?? '';
         }),
     ),

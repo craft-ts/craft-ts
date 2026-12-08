@@ -25,7 +25,9 @@ the user's scenario and the next useful step.
 
 Two MCP servers of this repo (`.mcp.json`): the logs one (`resume.*`,
 `session.*`) and the registry one (`resume.doctor`, `scenario.search/get`,
-`app.*`, `checkpoint.*`, `page`, `bridge.timings`). Hosts that defer MCP tools
+`app.*`, `checkpoint.*`, `recipe.*`, `page`, `registry.*`, `bridge.timings`).
+Every app with `provideCraftDevTools` answers `registry.*`; when a tab has no
+registry bridge, use `app.state` and `page`. Hosts that defer MCP tools
 list them by name only: load them before concluding they are missing. If neither
 server is there at all, say so in one sentence and ask the person to approve the
 project MCP servers and open a new session; do not edit global configuration.
@@ -35,13 +37,27 @@ project MCP servers and open a new session; do not edit global configuration.
 - Reuse a valid checkpoint or recipe before rebuilding the scenario. A healthy
   saved recipe runs entirely in the tab with one `recipe.run` call; do not
   replay its steps through the agent.
+- To filter, count or join the recording, send one `session.execute` script
+  instead of several `session.*` calls: it runs in a read-only sandbox (no
+  network, no files) and only the value it returns, plus `console.log` lines,
+  comes back. Return small values; a large one is cut.
+- For a long or repetitive recipe, write it as code with `recipe.compose`: the
+  `recipe` builder and the `session.*` reads share one script, loops and
+  functions replace pasted JSON, and a `create` without a `cleanup` is
+  refused. The code runs once; the saved recipe is plain validated steps (use
+  `dryRun` to read them first). Repair still goes through `recipe.repair`.
 - Make independent reads together (story, prerequisites, checkpoints, recipes,
   and independent recorded responses). Avoid repeated lookups and partial
   `recipe.save` calls; assemble and save one complete draft.
 - For UI work, put deterministic `goto`, `fill`, `click`, and `press` actions
-  into one ordered `page` `act` array. Read the page between calls only when a
-  later action depends on the newly returned state. Use `registry.*` or `app.*`
-  for state setup and inspection when the visible UI is not part of the goal.
+  into one ordered `page` `act` array. `page` answers once navigation settled,
+  with the new route's controls and its `notices` (alerts, status, errors). Read
+  the page between calls only when a later action depends on the newly
+  returned state. Use `app.state`, `registry.*` or `app.*` for state setup and
+  inspection when the visible UI is not part of the goal.
+- If the app lacks named controls, state methods or a scenario catalog, point
+  its author to the `craft-ts-recipe-ready-app` skill instead of working
+  around it.
 - If interaction feels slow, compare the host's tool duration with
   `bridge.timings`: `pageReadyMs` is time waiting for a ready tab and
   `tabRoundTripMs` includes the browser action and response. A large gap outside
@@ -55,12 +71,22 @@ application tab marked with that id; the replay dashboard stays open. Call
 tabs are open. Then call `resume.request({ requestId })` and pass the same id
 to `session.*`, `resume.say`, and `app.*`. Never resolve this request through a
 mutable “latest” lookup or use the dashboard thread to collect the goal
-interview. Repair checks you can fix yourself; for
+interview. `request.intent` is what the person typed in « Que voulez-vous
+observer ou vérifier ? »: start from it, never ask it again. Repair checks you
+can fix yourself; for
 anything that requires the person, ask for one precise action. Do not launch
 or mutate the app until the goal interview below is complete.
 
 Read `session.story` up to the point **and a few steps after it**: what the
-person did next is usually what they want to look at. Read
+person did next is usually what they want to look at. Interactions read
+`Page:control[subject]:event` (the row or ids the click acted on; raw name in
+`detail.interaction`; `detail.act` — a click `{ id, match? }`, a typed value `{ id, fill }` or a
+key `{ id, press }` — passes as is to `recipe.act` or `page`; other events
+have none. `match.track` selects the recorded row; `detail.row.index` is where
+the row sat, not an instance index. Without `match`, several instances of the
+control are ambiguous: pick one with `match.index` from `page`). An
+invocation with `detail.nested` was caused by another one: never replay it
+alone. Read
 `session.prerequisites` (identity, `signedInWhen`, entities, writes, probes),
 then inspect `checkpoint.list` and `recipe.list` for the exact session and
 event returned by `resume.request`. Choose the best available path, but do not
@@ -90,8 +116,8 @@ an implementation choice (which call to mock, which route or state address to
 use, or how to encode a transition) into a question for the person. Decide it
 from the recording and application behavior. Do not duplicate questions in the
 dashboard thread; the person answers here, in the active conversation. Use
-`resume.say` with the same `requestId` for progress, hand-offs, blockers, and
-completion. These messages appear in the replay dashboard and in a read-only
+`resume.say` with the same `requestId` for progress (`kind: "step"`),
+questions, hand-offs, blockers, and completion (`kind: "done"`). These messages appear in the replay dashboard and in a read-only
 panel inside the dedicated app tab. The person cannot reply from that panel
 yet; ask questions and receive answers in the active agent conversation.
 
@@ -161,18 +187,29 @@ for recipe progress.
 Before saving a recipe, prove that its starting state can exist in a fresh
 resume tab. `goto` changes only the route; it does not restore recorded
 primitive state, origin storage, local storage, or server entities. Read the
-connected tab with `registry.list` / `registry.get` and `page`, and use the
-exact active primitive addresses they return. Do not construct nested
+connected tab with `app.state` (live values and replayable method addresses,
+ordinal-free, as the recipe runner reads them; it works even when the app does
+not answer `registry.list` / `registry.get`) and `page`, and use the exact
+active addresses they return. Do not construct nested
 addresses by concatenating names from `session.story`, or assume a recorded
 cart or draft is present just because the route was restored. For required
 client-side state, use a valid checkpoint as the fast path and make sure the
 recipe has a supported, write-safe way to recreate it after expiry. Prefer an
 `invoke` of the app's state method to prepare it; keep mocked networking active
 and mock every downstream server function that method may call so setup cannot
-write to the real server. If no such method or checkpoint exists, do not save a
-recipe that claims to verify that state. If the app does not
-answer `registry.list` / `registry.get`, do not guess addresses; use `page` for
-visible outcomes and report when the runner cannot encode the needed assertion.
+write to the real server. The recorded `invocation` steps of `session.story`
+give the exact method address and arguments the person's clicks produced (a
+cart line with its formula selections, for instance): derive the `invoke`
+steps from them in `recipe.compose` instead of replaying clicks. If no such
+method or checkpoint exists, do not save a recipe that claims to verify that
+state. Never guess addresses; use `app.state` to find them.
+
+With `objective.mayWrite: false`, `act`, `invoke` and remedies run only while
+the mocked network is active at that step (every Craft call answers from a
+case, other requests fail closed); in functional mode they are blocked.
+`create` always needs `mayWrite: true`. Every run activates the write journal
+before step 1; a read-only run verifies only when `writes-checked` reports
+`journalActive: true` and 0 writes.
 
 Every mocked call must include at least one `success` case and at least one
 `failure` or `exception` case. Check this for every entry in `network.mocks`,
@@ -196,7 +233,8 @@ the person, keep that run alive and inspect its status instead of starting the
 same run repeatedly.
 For scenarios whose purpose is to let the person inspect the screen, add an
 explicit `handoff` step with a short observation instruction and no `until`
-condition; it waits for the person to press « C’est fait ». A hand-off tied to
+condition; it waits for the person to press « C’est fait », and the agent
+panel folds meanwhile so the page stays visible. A hand-off tied to
 an already-true route or state condition disappears immediately and is not a
 useful viewing pause. Keep `supervised: true` for agent verification, but do
 not rely on it to slow a later dashboard replay: ordinary recipe runs continue
@@ -330,8 +368,16 @@ the essential expectation. Confirm required starting state is present before int
 later assertion: an absent state address is a broken setup or expectation, not
 a successful empty-state outcome. `objective.exact` documents what must match; it does not execute
 assertions by itself. Encode every essential outcome in typed `expect` steps
-(or a human hand-off with a matching postcondition). The typed `expect`
-condition supports a route or a Craft state address. `page` can inspect named
+(or a human hand-off with a matching postcondition). A condition (in `expect`,
+`ensure`, `waitFor` or a hand-off `until`) is `{ route }`, `{ text }` (a regular
+expression on the visible page text, agent panels excluded), or
+`{ address, path?, equals | notEquals | exists | matches | unmasked }`. A query
+or mutation that ended in a Craft exception is captured as
+`{ $craftException: '<Tag>', scope?, identifier?, payload }`: assert it with
+`path: 'payload.message', matches: 'Stock insuffisant'` or
+`path: '$craftException', equals: 'StoreError'`, or assert the visible message
+with `{ text }`. When an address expectation fails as « absente », read
+`app.state` with that address fragment before repairing. `page` can inspect named
 controls outside the recipe, but that inspection does not become an assertion
 in future dashboard runs. If an essential visual result such as a disabled
 button cannot be expressed by a supported recipe condition, do not replace it
@@ -349,9 +395,49 @@ same essential postcondition; never make a run green by deleting or weakening
 the failed assertion, or by replacing it with a route-only check. Re-run the
 repaired recipe and inspect its result. If static validation or the fresh-tab
 run fails, keep the recipe repairable and report the concrete issue; do not
-claim the path is repeatable. A completed run from an existing tab, one that
-skipped the observation hand-off, or one without an empty write journal remains
-unverified.
+claim the path is repeatable. A completed run from a tab the dashboard did not
+launch, one that skipped the observation hand-off, or one without an active and
+empty write journal remains unverified.
+
+### Simulated recipe (code mode)
+
+E-commerce, « la commande est refusée pour rupture de stock, le panier reste » —
+one `recipe.compose` (run with `dryRun: true` first, then without):
+
+<!-- prettier-ignore -->
+```js
+async () => {
+  const { steps } = await session.story();
+  const { catalogVersion } = await scenarios.search({ route: '/paiement' });
+  recipe
+    .mockAll(['ecommerce.catalog', 'ecommerce.cart.get', 'ecommerce.cart.addLine', 'ecommerce.checkout'], {
+      catalogVersion,
+      success: {
+        'ecommerce.catalog': { scenarioId: 'catalog-with-pastries-promotion' },
+        'ecommerce.cart.get': { scenarioId: 'cart-with-croissants-and-coffee-break' },
+        'ecommerce.cart.addLine': { scenarioId: 'cart-with-croissants-and-coffee-break' },
+        'ecommerce.checkout': { scenarioId: 'croissant-order-placed' },
+      },
+      // A business-error scenario becomes its Craft exception in the tab.
+      scenarios: { 'ecommerce.checkout': ['checkout-out-of-stock'] },
+      defaults: { 'ecommerce.checkout': 'checkout-out-of-stock' },
+    })
+    .fromInvocations(steps, /^service:cart \//) // nested calls skipped
+    .goto('/paiement')
+    .act({ id: 'confirm-order' })
+    .expect('essential', { text: 'Stock insuffisant' })
+    .expect('essential', { address: 'service:cart / state:cartLines', matches: 'croissant' }) // a list matches on its JSON
+    .handoff('Observez le refus : le panier est conservé.')
+    .checkpoint();
+};
+```
+
+Make the recipe start from a known state, so it runs again in any tab: a
+session left open hides a sign-in, so `ensure({ text: 'Se connecter' }, { remedy:
+{ type: 'act', action: { id: 'sign-out' } } })` (`ensure` waits briefly for the
+page to render before applying its remedy; mock every call the remedy makes).
+Save once `issues` is empty (stale or unknown scenario ids are refused), then
+ask the person to click « Prévalider dans un nouvel onglet » in the dashboard.
 
 ## 8. Conclude
 

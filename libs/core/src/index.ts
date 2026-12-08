@@ -360,6 +360,7 @@ export * from './lib/craft-replay-trigger';
 export * from './lib/craft-long-press';
 export * from './lib/craft-pointer-gestures';
 export * from './lib/craft-replay-transports';
+export { isCraftDevToolingSocket } from './lib/craft-dev-tooling-sockets';
 export * from './lib/craft-state-machine';
 export * from './lib/craft-machine-history';
 export type { MachineScope } from './lib/craft-state-machine-runtime';
@@ -594,6 +595,7 @@ export {
   provideCraftDomEventHook,
   type CraftDomEvent,
   type CraftDomEventHook,
+  type CraftDomEventRepeatedItem,
 } from './lib/dom-event-hook';
 export {
   provideTemplateTrace,

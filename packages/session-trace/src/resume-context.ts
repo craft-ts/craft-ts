@@ -73,7 +73,11 @@ export type ResumePrerequisites = Readonly<{
   /** Route parameters and ids shown by the state at the point. */
   entities: readonly Readonly<{ kind: string; id: string; source: string }>[];
   /** Calls that wrote to the backend before the point (the AI may redo them). */
-  writes: readonly Readonly<{ sequence: number; call: string; status?: number }>[];
+  writes: readonly Readonly<{
+    sequence: number;
+    call: string;
+    status?: number;
+  }>[];
   pendingTasks: readonly Readonly<Record<string, unknown>>[];
   /**
    * Probes ready for `checkpoint.save`: a recorded read that answered who was
@@ -106,7 +110,8 @@ export type ResumeRecordedCall = Readonly<{
   response?: Readonly<{ status?: number; body?: unknown }>;
 }>;
 
-const WRITE_CALL = /(?:save|create|add|update|delete|remove|checkout|order|reset|login|logout|sign.?in|sign.?out|register|submit|send|pay)/i;
+const WRITE_CALL =
+  /(?:save|create|add|update|delete|remove|checkout|order|reset|login|logout|sign.?in|sign.?out|register|submit|send|pay)/i;
 const SIGN_OUT_CALL = /(?:logout|log.?out|sign.?out)/i;
 const TOKEN_KEY = /token|session/i;
 const VALUE_LIMIT = 600;
@@ -118,6 +123,7 @@ export function resumeStory(
 ): ResumeStory {
   const events = eventsUntil(archive, options);
   const calls = callsOf(events);
+  const effects = gestureEffects(events);
   const steps: ResumeStoryStep[] = [];
   // Calls already told since the last gesture or route change: a poll that
   // answers the same way again is counted on its first step, not repeated.
@@ -138,12 +144,10 @@ export function resumeStory(
     const name = typeof event['name'] === 'string' ? event['name'] : '';
     const payload = record(event['payload']);
     if (kind === 'dom') {
-      const value = payload['value'];
       push({
         ...base,
         kind: 'interaction',
-        label: name,
-        ...(value === undefined || value === null ? {} : { detail: { value } }),
+        ...interactionOf(event, name, payload, effects),
       });
     } else if (kind === 'craft' && event['phase'] === 'started') {
       const invocation = record(payload['replayInvocation']);
@@ -152,7 +156,13 @@ export function resumeStory(
         ...base,
         kind: 'invocation',
         label: invocation['address'],
-        detail: { args: invocation['args'] ?? [] },
+        detail: {
+          args: invocation['args'] ?? [],
+          // Called by another invocation: replaying the first one redoes it.
+          ...(typeof invocation['parentOperationId'] === 'string'
+            ? { nested: true }
+            : {}),
+        },
       });
     } else if (kind === 'http' && event['phase'] === 'started') {
       const call = calls.get(event);
@@ -173,12 +183,18 @@ export function resumeStory(
         ...base,
         kind: 'call',
         label: call.name,
-        ...(call.status === undefined ? {} : { detail: { status: call.status } }),
+        ...(call.status === undefined
+          ? {}
+          : { detail: { status: call.status } }),
       });
     } else if (kind === 'route-activation' && event['phase'] === 'succeeded') {
       push({ ...base, kind: 'route', label: `/${name}` });
     } else if (kind === 'error' || (kind === 'exception' && name)) {
-      push({ ...base, kind: 'error', label: name || String(payload['message'] ?? 'error') });
+      push({
+        ...base,
+        kind: 'error',
+        label: name || String(payload['message'] ?? 'error'),
+      });
     }
   }
   const limit = options.limit ?? 200;
@@ -187,13 +203,247 @@ export function resumeStory(
     participants: [
       ...new Set(
         events.flatMap((event) =>
-          typeof event['participantId'] === 'string' ? [event['participantId']] : [],
+          typeof event['participantId'] === 'string'
+            ? [event['participantId']]
+            : [],
         ),
       ),
     ],
     steps: steps.slice(omitted),
     omitted,
   };
+}
+
+type GestureEffect = {
+  via?: string;
+  args?: readonly unknown[];
+  navigatesTo?: string;
+  /** Values of the route parameters the navigation filled. */
+  routeValues?: readonly string[];
+};
+
+const SUBJECT_KEY = /^(?:id|key|slug|track)$|(?:Id|_id|Key|Slug)$/;
+const SUBJECT_LIMIT = 3;
+const SUBJECT_LENGTH = 40;
+
+/**
+ * What each gesture caused, by tab and correlation: its first own invocation
+ * (not one another invocation made) and the route it navigated to.
+ */
+function gestureEffects(events: readonly Event[]): Map<string, GestureEffect> {
+  const effects = new Map<string, GestureEffect>();
+  const routePaths = new Map<string, string>();
+  for (const event of events) {
+    const payload = record(event['payload']);
+    if (
+      event['kind'] === 'route-activation' &&
+      event['phase'] === 'succeeded' &&
+      typeof payload['url'] === 'string' &&
+      !routePaths.has(payload['url'])
+    )
+      routePaths.set(
+        payload['url'],
+        String(payload['routePath'] ?? event['name'] ?? ''),
+      );
+  }
+  for (const event of events) {
+    if (typeof event['correlationId'] !== 'string') continue;
+    const key = `${String(event['participantId'] ?? '')}:${event['correlationId']}`;
+    const effect = effects.get(key) ?? {};
+    const payload = record(event['payload']);
+    if (
+      event['kind'] === 'craft' &&
+      event['phase'] === 'started' &&
+      effect.via === undefined
+    ) {
+      const invocation = record(payload['replayInvocation']);
+      if (
+        typeof invocation['address'] === 'string' &&
+        invocation['parentOperationId'] === undefined
+      ) {
+        effect.via = invocation['address'];
+        effect.args = Array.isArray(invocation['args'])
+          ? invocation['args']
+          : [];
+      }
+    } else if (
+      event['kind'] === 'navigation' &&
+      effect.navigatesTo === undefined &&
+      typeof payload['url'] === 'string'
+    ) {
+      effect.navigatesTo = payload['url'];
+    }
+    effects.set(key, effect);
+  }
+  for (const effect of effects.values()) {
+    const pattern = effect.navigatesTo
+      ? routePaths.get(effect.navigatesTo)
+      : undefined;
+    if (!effect.navigatesTo || !pattern) continue;
+    const actual = (
+      routeOf(effect.navigatesTo).replace(/^\//, '').split(/[?#]/)[0] ?? ''
+    ).split('/');
+    effect.routeValues = pattern
+      .replace(/^\//, '')
+      .split('/')
+      .flatMap((segment, index) =>
+        segment.startsWith(':') && actual[index]
+          ? [decodeSegment(actual[index])]
+          : [],
+      );
+  }
+  return effects;
+}
+
+/** A malformed escape keeps the raw segment instead of failing the whole story. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * A click tells which item it acted on: the row the recorder knew (track key,
+ * index, accessible name), else the ids its own invocation received, else the
+ * route parameters it navigated to. `Page:button:add-product[croissant]:click`.
+ */
+function interactionOf(
+  event: Event,
+  name: string,
+  payload: Record<string, unknown>,
+  effects: ReadonlyMap<string, GestureEffect>,
+): Pick<ResumeStoryStep, 'label' | 'detail'> {
+  const value = payload['value'];
+  const target = record(payload['target']);
+  const track = scalarText(target['track'] ?? payload['track']);
+  const index = target['index'] ?? payload['index'];
+  const accessibleName = scalarText(
+    target['name'] ?? payload['accessibleName'] ?? payload['text'],
+  );
+  const effect =
+    typeof event['correlationId'] === 'string'
+      ? effects.get(
+          `${String(event['participantId'] ?? '')}:${event['correlationId']}`,
+        )
+      : undefined;
+  // A gesture that only navigated names the item by the route it opened.
+  const fromRoute =
+    effect?.via === undefined
+      ? (effect?.routeValues ?? []).filter((text) => !isMasked(text))
+      : [];
+  const shown = track
+    ? [track]
+    : effect?.args
+      ? subjectOf(effect.args)
+      : fromRoute.slice(0, SUBJECT_LIMIT);
+  // Where the row sat in its list when recorded: not the position among the
+  // control's instances that `act.match.index` means, so it stays out of `act`.
+  const row = {
+    ...(track ? { track } : {}),
+    ...(typeof index === 'number' ? { index } : {}),
+  };
+  const act = actOf(name, payload, track);
+  const detail = {
+    ...(act ? { act } : {}),
+    ...(value === undefined || value === null ? {} : { value }),
+    ...(shown.length ? { interaction: name, subject: shown } : {}),
+    ...(Object.keys(row).length ? { row } : {}),
+    ...(accessibleName ? { name: accessibleName } : {}),
+    ...(effect?.via && shown.length ? { via: effect.via } : {}),
+    ...(!track && !effect?.args && fromRoute.length
+      ? { navigatesTo: effect?.navigatesTo }
+      : {}),
+  };
+  return {
+    label: shown.length ? withSubject(name, shown) : name,
+    ...(Object.keys(detail).length ? { detail } : {}),
+  };
+}
+
+/**
+ * The `act` that repeats a gesture on a named control, ready for `recipe.act`
+ * or `page`: a click, a typed value (never a masked one) or a key. Other events
+ * (focus, hover…) have none rather than becoming a click.
+ */
+function actOf(
+  name: string,
+  payload: Record<string, unknown>,
+  track: string | undefined,
+): Record<string, unknown> | undefined {
+  const id = controlIdOf(name);
+  if (!id) return undefined;
+  const type =
+    typeof payload['action'] === 'string'
+      ? payload['action']
+      : name.slice(name.lastIndexOf(':') + 1);
+  const on = { id, ...(track ? { match: { track } } : {}) };
+  const value = payload['value'];
+  if (type === 'click') return on;
+  if (
+    (type === 'input' || type === 'change') &&
+    (typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      (typeof value === 'string' && !isMasked(value)))
+  )
+    return { ...on, fill: value };
+  if (
+    type === 'keydown' &&
+    typeof payload['key'] === 'string' &&
+    payload['key'] !== ''
+  )
+    return { ...on, press: payload['key'] };
+  return undefined;
+}
+
+/**
+ * The named control of `Component:role:control:event`, the id a recipe `act`
+ * step and the `page` tool take; undefined for an unnamed element.
+ */
+function controlIdOf(name: string): string | undefined {
+  const parts = name.split(':');
+  return parts.length === 4 && parts[2] ? parts[2] : undefined;
+}
+
+/** Ids an invocation received: plain strings, and the id-like field of objects. */
+function subjectOf(args: readonly unknown[]): string[] {
+  const found: string[] = [];
+  for (const arg of args) {
+    const text =
+      typeof arg === 'string'
+        ? arg
+        : Object.entries(record(arg))
+            .filter(([key]) => SUBJECT_KEY.test(key))
+            .map(([, child]) => scalarText(child))
+            .find((child) => child !== undefined);
+    if (text && !isMasked(text) && !found.includes(text)) found.push(text);
+    if (found.length === SUBJECT_LIMIT) break;
+  }
+  return found.map((text) =>
+    text.length > SUBJECT_LENGTH ? `${text.slice(0, SUBJECT_LENGTH)}…` : text,
+  );
+}
+
+/** `Page:button:add` + `croissant` -> `Page:button:add[croissant]` before the event name. */
+function withSubject(name: string, subject: readonly string[]): string {
+  const cut = name.lastIndexOf(':');
+  const tag = `[${subject.join(',')}]`;
+  return cut > 0
+    ? `${name.slice(0, cut)}${tag}${name.slice(cut)}`
+    : `${name}${tag}`;
+}
+
+function scalarText(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== ''
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : undefined;
+}
+
+function isMasked(text: string): boolean {
+  return text === '[REDACTED]' || text.startsWith('craft-ref:');
 }
 
 /** The state at the point, rebuilt the way the replay rebuilds it. */
@@ -209,8 +459,10 @@ export function resumeTarget(
     .reverse()
     .find(
       (event) =>
-        (event['kind'] === 'navigation' && typeof record(event['payload'])['url'] === 'string') ||
-        (event['kind'] === 'route-activation' && event['phase'] === 'succeeded'),
+        (event['kind'] === 'navigation' &&
+          typeof record(event['payload'])['url'] === 'string') ||
+        (event['kind'] === 'route-activation' &&
+          event['phase'] === 'succeeded'),
     );
   const route =
     lastNavigation?.['kind'] === 'navigation'
@@ -224,7 +476,9 @@ export function resumeTarget(
             : undefined;
   const calls = callsOf(events);
   return {
-    ...(options.beforeSequence === undefined ? {} : { beforeSequence: options.beforeSequence }),
+    ...(options.beforeSequence === undefined
+      ? {}
+      : { beforeSequence: options.beforeSequence }),
     ...(route === undefined ? {} : { route }),
     primitives: Object.fromEntries(
       [...values].map(([address, entry]) => [address, summarize(entry.value)]),
@@ -233,7 +487,9 @@ export function resumeTarget(
     pendingTasks: Array.isArray(checkpointPayload['pendingTasks'])
       ? (checkpointPayload['pendingTasks'] as unknown[]).map(record)
       : [],
-    inFlight: [...calls.values()].filter((call) => call.status === undefined && !call.failed).map((call) => call.name),
+    inFlight: [...calls.values()]
+      .filter((call) => call.status === undefined && !call.failed)
+      .map((call) => call.name),
   };
 }
 
@@ -248,12 +504,20 @@ export function resumePrerequisites(
   for (const call of calls.values()) {
     if (call.status !== undefined && call.status >= 400) continue;
     for (const identity of identitiesIn(call.responseBody))
-      identities.push({ ...identity, source: call.name, sequence: call.sequence });
+      identities.push({
+        ...identity,
+        source: call.name,
+        sequence: call.sequence,
+      });
   }
   const values = primitiveValues(events);
   for (const [address, entry] of values)
     for (const identity of identitiesIn(entry.value))
-      identities.push({ ...identity, source: address, sequence: entry.sequence });
+      identities.push({
+        ...identity,
+        source: address,
+        sequence: entry.sequence,
+      });
   identities.sort((left, right) => right.sequence - left.sequence);
 
   const signOut = [...calls.values()]
@@ -268,17 +532,27 @@ export function resumePrerequisites(
   const session: ResumePrerequisites['session'] =
     signOut && (!latestHolder || signOut.sequence > latestHolder[1].sequence)
       ? { open: false, evidence: `${signOut.name} appelé avant le point.` }
-      : latestClear && (!latestHolder || latestClear[1].sequence > latestHolder[1].sequence)
+      : latestClear &&
+          (!latestHolder || latestClear[1].sequence > latestHolder[1].sequence)
         ? { open: false, evidence: `${latestClear[0]} vidé avant le point.` }
         : latestHolder
-          ? { open: true, evidence: `${latestHolder[0]} garde un jeton au point.` }
+          ? {
+              open: true,
+              evidence: `${latestHolder[0]} garde un jeton au point.`,
+            }
           : { open: 'unknown', evidence: 'Aucune valeur portant un jeton.' };
-  const holderPath = latestHolder ? tokenPath(latestHolder[1].value) : undefined;
+  const holderPath = latestHolder
+    ? tokenPath(latestHolder[1].value)
+    : undefined;
   const sessionWithCondition: ResumePrerequisites['session'] =
     latestHolder && holderPath
       ? {
           ...session,
-          signedInWhen: { address: latestHolder[0], path: holderPath, unmasked: true },
+          signedInWhen: {
+            address: latestHolder[0],
+            path: holderPath,
+            unmasked: true,
+          },
         }
       : session;
 
@@ -286,14 +560,23 @@ export function resumePrerequisites(
   const entities: ResumePrerequisites['entities'][number][] = [];
   const routeEvent = [...events]
     .reverse()
-    .find((event) => event['kind'] === 'route-activation' && event['phase'] === 'succeeded');
+    .find(
+      (event) =>
+        event['kind'] === 'route-activation' && event['phase'] === 'succeeded',
+    );
   if (routeEvent && target.route) {
     const pattern = String(routeEvent['name'] ?? '').split('/');
-    const actual = (target.route.replace(/^\//, '').split(/[?#]/)[0] ?? '').split('/');
+    const actual = (
+      target.route.replace(/^\//, '').split(/[?#]/)[0] ?? ''
+    ).split('/');
     pattern.forEach((segment, index) => {
       const value = actual[index];
       if (segment.startsWith(':') && value)
-        entities.push({ kind: segment.slice(1), id: decodeURIComponent(value), source: 'route' });
+        entities.push({
+          kind: segment.slice(1),
+          id: decodeURIComponent(value),
+          source: 'route',
+        });
     });
   }
   for (const [address, entry] of values)
@@ -341,7 +624,9 @@ function sessionProbes(
         sendsToken(call.requestBody),
     );
   // Best: a read that answered who it was. Else any read the token opened.
-  const whoAmI = reads.find((call) => identitiesIn(call.responseBody).length > 0);
+  const whoAmI = reads.find(
+    (call) => identitiesIn(call.responseBody).length > 0,
+  );
   const call = whoAmI ?? reads[0];
   if (!call) return [];
   const role = whoAmI ? identitiesIn(whoAmI.responseBody)[0]?.role : undefined;
@@ -354,7 +639,9 @@ function sessionProbes(
   }
   const headers = Object.fromEntries(
     Object.entries(record(call.headers)).flatMap(([key, value]) =>
-      PROBE_HEADER.test(key) && typeof value === 'string' ? [[key.toLowerCase(), value]] : [],
+      PROBE_HEADER.test(key) && typeof value === 'string'
+        ? [[key.toLowerCase(), value]]
+        : [],
     ),
   );
   return [
@@ -362,8 +649,13 @@ function sessionProbes(
       method: call.method,
       url: path,
       ...(Object.keys(headers).length ? { headers } : {}),
-      ...(call.requestBody === undefined ? {} : { body: withLiveToken(call.requestBody, live) }),
-      expect: { status: call.status, ...(role ? { match: [`"role":"${role}"`] } : {}) },
+      ...(call.requestBody === undefined
+        ? {}
+        : { body: withLiveToken(call.requestBody, live) }),
+      expect: {
+        status: call.status,
+        ...(role ? { match: [`"role":"${role}"`] } : {}),
+      },
       from: call.name,
       proves: role
         ? `la session est ouverte avec le rôle ${role}`
@@ -382,12 +674,15 @@ function sendsToken(value: unknown, depth = 0): boolean {
 }
 
 function withLiveToken(value: unknown, live: string): unknown {
-  if (Array.isArray(value)) return value.map((item) => withLiveToken(item, live));
+  if (Array.isArray(value))
+    return value.map((item) => withLiveToken(item, live));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => [
       key,
-      /token/i.test(key) && typeof child === 'string' ? live : withLiveToken(child, live),
+      /token/i.test(key) && typeof child === 'string'
+        ? live
+        : withLiveToken(child, live),
     ]),
   );
 }
@@ -418,7 +713,9 @@ export function resumeRecordedCall(
       : {
           response: {
             ...(call.status === undefined ? {} : { status: call.status }),
-            ...(call.responseBody === undefined ? {} : { body: call.responseBody }),
+            ...(call.responseBody === undefined
+              ? {}
+              : { body: call.responseBody }),
           },
         }),
   };
@@ -444,11 +741,16 @@ function callsOf(events: readonly Event[]): Map<Event, Call> {
   const calls = new Map<Event, Call>();
   const open = new Map<string, Call>();
   for (const event of events) {
-    if (event['kind'] !== 'http' || typeof event['operationId'] !== 'string') continue;
+    if (event['kind'] !== 'http' || typeof event['operationId'] !== 'string')
+      continue;
     const key = callKey(event);
     if (event['phase'] === 'started') {
       const payload = record(event['payload']);
-      const method = String(payload['method'] ?? event['name'] ?? (payload['body'] === undefined ? 'GET' : 'POST')).toUpperCase();
+      const method = String(
+        payload['method'] ??
+          event['name'] ??
+          (payload['body'] === undefined ? 'GET' : 'POST'),
+      ).toUpperCase();
       const url = String(payload['url'] ?? '');
       const requestBody = decodeJson(payload['body']);
       const call: Call = {
@@ -456,7 +758,9 @@ function callsOf(events: readonly Event[]): Map<Event, Call> {
         name: callName(method, url, requestBody, payload['headers']),
         method,
         url,
-        ...(payload['headers'] === undefined ? {} : { headers: payload['headers'] }),
+        ...(payload['headers'] === undefined
+          ? {}
+          : { headers: payload['headers'] }),
         ...(requestBody === undefined ? {} : { requestBody }),
       };
       calls.set(event, call);
@@ -467,7 +771,8 @@ function callsOf(events: readonly Event[]): Map<Event, Call> {
     if (!call) continue;
     open.delete(key);
     const response = record(event['response']);
-    if (typeof response['status'] === 'number') call.status = response['status'];
+    if (typeof response['status'] === 'number')
+      call.status = response['status'];
     if ('body' in response) call.responseBody = decodeJson(response['body']);
     if (event['phase'] === 'failed') call.failed = true;
   }
@@ -480,11 +785,24 @@ function callKey(event: Event): string {
 }
 
 /** The function id for a craft server function, else `METHOD /path`. */
-function callName(method: string, url: string, body: unknown, headers: unknown): string {
-  const header = Object.entries(record(headers)).find(([name]) => name.toLowerCase() === 'x-craft-function-id')?.[1];
-  if (typeof header === 'string' && !header.startsWith('craft-ref:')) return header;
+function callName(
+  method: string,
+  url: string,
+  body: unknown,
+  headers: unknown,
+): string {
+  const header = Object.entries(record(headers)).find(
+    ([name]) => name.toLowerCase() === 'x-craft-function-id',
+  )?.[1];
+  if (typeof header === 'string' && !header.startsWith('craft-ref:'))
+    return header;
   const decoded = record(body);
-  if (method === 'POST' && typeof decoded['id'] === 'string' && 'input' in decoded) return decoded['id'];
+  if (
+    method === 'POST' &&
+    typeof decoded['id'] === 'string' &&
+    'input' in decoded
+  )
+    return decoded['id'];
   let path = url;
   try {
     path = new URL(url, 'http://craft.invalid').pathname;
@@ -497,14 +815,18 @@ function callName(method: string, url: string, body: unknown, headers: unknown):
 type PrimitiveValue = { value: unknown; sequence: number };
 
 /** Checkpoint primitives, then every later change; a change to undefined clears. */
-function primitiveValues(events: readonly Event[]): Map<string, PrimitiveValue> {
+function primitiveValues(
+  events: readonly Event[],
+): Map<string, PrimitiveValue> {
   const values = new Map<string, PrimitiveValue>();
   const set = (address: string, value: unknown, sequence: number) =>
     values.set(ordinalFree(address), { value, sequence });
   for (const event of events) {
     const sequence = num(event['sequence']);
     if (isCheckpoint(event)) {
-      for (const [address, value] of Object.entries(record(record(event['payload'])['primitives'])))
+      for (const [address, value] of Object.entries(
+        record(record(event['payload'])['primitives']),
+      ))
         set(address, value, sequence);
       continue;
     }
@@ -515,7 +837,8 @@ function primitiveValues(events: readonly Event[]): Map<string, PrimitiveValue> 
       set(changed, state[changed], sequence);
       continue;
     }
-    for (const [address, value] of Object.entries(state)) set(address, value, sequence);
+    for (const [address, value] of Object.entries(state))
+      set(address, value, sequence);
   }
   return values;
 }
@@ -525,7 +848,9 @@ function storageKeysOf(events: readonly Event[]): Set<string> {
   for (const event of events) {
     if (event['kind'] !== 'storage') continue;
     const payload = record(event['payload']);
-    const entries = Array.isArray(payload['entries']) ? payload['entries'] : [payload];
+    const entries = Array.isArray(payload['entries'])
+      ? payload['entries']
+      : [payload];
     for (const entry of entries) {
       const key = record(entry)['key'];
       if (typeof key === 'string') keys.add(key);
@@ -534,14 +859,22 @@ function storageKeysOf(events: readonly Event[]): Set<string> {
   return keys;
 }
 
-function identitiesIn(value: unknown, depth = 0): Omit<ResumeIdentityHint, 'source' | 'sequence'>[] {
+function identitiesIn(
+  value: unknown,
+  depth = 0,
+): Omit<ResumeIdentityHint, 'source' | 'sequence'>[] {
   if (depth > 4) return [];
-  if (Array.isArray(value)) return value.length > 3 ? [] : value.flatMap((item) => identitiesIn(item, depth + 1));
+  if (Array.isArray(value))
+    return value.length > 3
+      ? []
+      : value.flatMap((item) => identitiesIn(item, depth + 1));
   const object = record(value);
   const found: Omit<ResumeIdentityHint, 'source' | 'sequence'>[] = [];
   if (typeof object['role'] === 'string') {
     const text = (key: string) =>
-      typeof object[key] === 'string' || typeof object[key] === 'number' ? String(object[key]) : undefined;
+      typeof object[key] === 'string' || typeof object[key] === 'number'
+        ? String(object[key])
+        : undefined;
     const id = text('id') ?? text('userId') ?? text('username');
     const name = text('name');
     const email = text('email');
@@ -553,11 +886,14 @@ function identitiesIn(value: unknown, depth = 0): Omit<ResumeIdentityHint, 'sour
     });
   }
   for (const [key, child] of Object.entries(object))
-    if (key !== 'role' && typeof child === 'object') found.push(...identitiesIn(child, depth + 1));
+    if (key !== 'role' && typeof child === 'object')
+      found.push(...identitiesIn(child, depth + 1));
   return found;
 }
 
-function dedupeIdentities(identities: readonly ResumeIdentityHint[]): ResumeIdentityHint[] {
+function dedupeIdentities(
+  identities: readonly ResumeIdentityHint[],
+): ResumeIdentityHint[] {
   const seen = new Set<string>();
   return identities.filter((identity) => {
     const key = `${identity.role}\0${identity.id ?? ''}`;
@@ -580,7 +916,8 @@ function holdsToken(value: unknown, depth = 0): boolean {
 function tokenPath(value: unknown, depth = 0): string | undefined {
   if (depth > 3) return undefined;
   for (const [key, child] of Object.entries(record(value))) {
-    if (/token/i.test(key) && typeof child === 'string' && child.length > 0) return key;
+    if (/token/i.test(key) && typeof child === 'string' && child.length > 0)
+      return key;
     if (typeof child === 'object') {
       const nested = tokenPath(child, depth + 1);
       if (nested) return `${key}.${nested}`;
@@ -604,10 +941,17 @@ function dedupeEntities<T extends Readonly<{ kind: string; id: string }>>(
 
 function idsIn(value: unknown, depth = 0): { kind: string; id: string }[] {
   if (depth > 3) return [];
-  if (Array.isArray(value)) return value.slice(0, 5).flatMap((item) => idsIn(item, depth + 1));
+  if (Array.isArray(value))
+    return value.slice(0, 5).flatMap((item) => idsIn(item, depth + 1));
   return Object.entries(record(value)).flatMap(([key, child]) => {
-    if ((key === 'id' || /Id$/.test(key)) && (typeof child === 'string' || typeof child === 'number') && !String(child).startsWith('craft-ref:'))
-      return [{ kind: key === 'id' ? 'id' : key.slice(0, -2), id: String(child) }];
+    if (
+      (key === 'id' || /Id$/.test(key)) &&
+      (typeof child === 'string' || typeof child === 'number') &&
+      !String(child).startsWith('craft-ref:')
+    )
+      return [
+        { kind: key === 'id' ? 'id' : key.slice(0, -2), id: String(child) },
+      ];
     return typeof child === 'object' ? idsIn(child, depth + 1) : [];
   });
 }
@@ -623,18 +967,25 @@ function summarize(value: unknown): unknown {
   return `${text.slice(0, VALUE_LIMIT)}… (${text.length} caractères)`;
 }
 
-function eventsUntil(archive: ResumeArchive, options: ResumePointOptions): Event[] {
+function eventsUntil(
+  archive: ResumeArchive,
+  options: ResumePointOptions,
+): Event[] {
   return [...archive.events]
     .filter(
       (event) =>
-        (options.beforeSequence === undefined || num(event['sequence']) < options.beforeSequence) &&
-        (options.participantId === undefined || event['participantId'] === options.participantId),
+        (options.beforeSequence === undefined ||
+          num(event['sequence']) < options.beforeSequence) &&
+        (options.participantId === undefined ||
+          event['participantId'] === options.participantId),
     )
     .sort(bySequence);
 }
 
 function isCheckpoint(event: Event | undefined): boolean {
-  return event?.['kind'] === 'snapshot' && event['name'] === 'replay-checkpoint';
+  return (
+    event?.['kind'] === 'snapshot' && event['name'] === 'replay-checkpoint'
+  );
 }
 
 function routeOf(url: string): string {
@@ -647,7 +998,10 @@ function routeOf(url: string): string {
 }
 
 function ordinalFree(address: string): string {
-  return address.split(' / ').map((part) => part.replace(/#\d+$/, '')).join(' / ');
+  return address
+    .split(' / ')
+    .map((part) => part.replace(/#\d+$/, ''))
+    .join(' / ');
 }
 
 function decodeJson(value: unknown): unknown {

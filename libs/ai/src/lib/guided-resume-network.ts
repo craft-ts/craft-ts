@@ -36,7 +36,12 @@ export type GuidedResumeNetwork = Readonly<{
   mocks: readonly GuidedResumeMockEndpoint[];
 }>;
 
-/** Resolve application-owned success data before installing a mock profile. */
+/**
+ * Resolve application-owned scenario references before installing a mock
+ * profile: a success scenario gives its encoded response, a business error its
+ * tagged Craft exception (payload = the failure without its tag, as the server
+ * sends it) and a transport failure its message.
+ */
 export async function resolveGuidedResumeScenarioReferences(
   network: GuidedResumeNetwork,
   origin: string,
@@ -47,7 +52,7 @@ export async function resolveGuidedResumeScenarioReferences(
     network.mocks.map(async (mock) => ({
       ...mock,
       cases: await Promise.all(
-        mock.cases.map(async (candidate) => {
+        mock.cases.map(async (candidate): Promise<GuidedResumeMockCase> => {
           if (candidate.kind !== 'success' || !candidate.scenario)
             return candidate;
           const { operationId, scenarioId, catalogVersion } =
@@ -71,12 +76,24 @@ export async function resolveGuidedResumeScenarioReferences(
             throw new Error(
               `Référence périmée pour ${operationId}/${scenarioId} : le catalogue a changé. Rechercher le scénario à nouveau puis réparer la recette.`,
             );
+          const failure = body['failure'];
+          if (body['category'] !== 'success' && isRecord(failure)) {
+            const { tag, ...payload } = failure;
+            if (typeof tag === 'string' && tag !== '')
+              return { id: candidate.id, kind: 'exception', tag, payload };
+            if (typeof failure['message'] === 'string')
+              return {
+                id: candidate.id,
+                kind: 'failure',
+                message: failure['message'],
+              };
+          }
           if (
             body['category'] !== 'success' ||
             typeof body['response'] !== 'string'
           )
             throw new Error(
-              `Le scénario ${operationId}/${scenarioId} ne fournit pas une réponse de succès encodée.`,
+              `Le scénario ${operationId}/${scenarioId} ne fournit ni réponse de succès encodée ni échec { tag | message }.`,
             );
           return {
             ...candidate,

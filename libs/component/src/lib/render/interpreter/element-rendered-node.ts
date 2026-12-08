@@ -61,6 +61,7 @@ import {
   type RenderContext,
   childContext,
   isHydrating,
+  repeatedItemOf,
 } from './render-context';
 import {
   createRenderEffect,
@@ -664,6 +665,7 @@ export class ElementRenderedNode implements RenderedNode {
                 this.localName,
                 this.context.componentName,
               ),
+              repeatedItem: repeatedItemOf(this.context),
             };
             const hooks = ɵinjectCraftDomEventHooks(this.context.injector);
             runInCraftContext(this.context.injector, () =>

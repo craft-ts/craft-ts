@@ -8,10 +8,16 @@ import {
 import type { ConsoleServiceApi } from './browser-boundaries';
 import { ɵprovidePageBehaviorMutant } from './behavior-mutant';
 import { ɵanswerCraftBridgeRequest } from './dev-tools-bridge-methods';
+import {
+  ɵcreateCraftFunctionRegistry,
+  type CraftFunctionRegistry,
+} from './dev-tools-function-registry';
 import { collectCraftPageControls } from './dev-tools-page-actor';
 import { provideCraftDevToolsHook } from './dev-tools-hook';
+import { ɵprovideCraftFunctionRegistry } from './dev-tools-registry';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { ɵcraftRandomUUID } from './craft-random-runtime';
+import { ɵmarkCraftDevToolingSocket } from './craft-dev-tooling-sockets';
 import {
   DestroyRef,
   inject,
@@ -48,18 +54,28 @@ const { CraftLogServerUrl, provideCraftLogServerUrl } = craftService(
 );
 
 /**
- * Install the standard development logs, the browser MCP surface and the page
- * hook the CraftTS browser DevTools extension reads.
+ * Install the standard development logs, the browser MCP surface (the `page`
+ * actor and the function registry `registry/*`: list, call, read and write
+ * primitive values, override methods) and the page hook the CraftTS browser
+ * DevTools extension reads.
  */
 export function provideCraftDevTools(
   options: CraftDevToolsOptions = {},
 ): readonly Provider[] {
+  const registry = ɵcreateCraftFunctionRegistry();
   return [
     provideCraftLogServerUrl(
       () => options.logServerUrl ?? DEFAULT_LOG_SERVER_URL,
     ),
     provideCraftLogForwarding(),
-    provideCraftMcpPageBridge(options.mcpBridgeUrl ?? DEFAULT_MCP_BRIDGE_URL),
+    provideCraftMcpPageBridge(
+      options.mcpBridgeUrl ?? DEFAULT_MCP_BRIDGE_URL,
+      registry,
+    ),
+    ...ɵprovideCraftFunctionRegistry(
+      registry,
+      () => isBrowser() && !isReplayLaunch(),
+    ),
     // What the CraftTS browser DevTools extension reads; inert without it.
     provideCraftDevToolsHook(),
     // Inert unless an end-to-end mutant run asked this page for one.
@@ -165,7 +181,10 @@ function isReplayLaunch(): boolean {
   );
 }
 
-function provideCraftMcpPageBridge(url: string): Provider {
+function provideCraftMcpPageBridge(
+  url: string,
+  registry: CraftFunctionRegistry,
+): Provider {
   return provideAppStart(() => {
     if (!isBrowser() || typeof globalThis.WebSocket === 'undefined') return;
     // A replayed page is not a page an agent drives, and its socket would be
@@ -177,19 +196,26 @@ function provideCraftMcpPageBridge(url: string): Provider {
       if (router) await router.navigateByUrl(path);
       else globalThis.location.assign(path);
     };
-    destroyRef.onDestroy(startMcpPageBridge(url, getClientId(), navigate));
+    destroyRef.onDestroy(
+      startMcpPageBridge(url, getClientId(), navigate, registry),
+    );
   });
 }
+
+/** How long registry changes are batched before one snapshot is sent. */
+const SNAPSHOT_DELAY_MS = 250;
 
 function startMcpPageBridge(
   url: string,
   initialClientId: string,
   navigate: (path: string) => Promise<void>,
+  registry: CraftFunctionRegistry,
 ): () => void {
   let socket: WebSocket | undefined;
   let clientId = initialClientId;
   let stopped = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
   const pageInfo = () => ({
     pageUrl: globalThis.location.href,
     pageTitle: globalThis.document.title,
@@ -217,11 +243,22 @@ function startMcpPageBridge(
         clientId,
         pageUrl: info.pageUrl,
         pageTitle: info.pageTitle,
-        entries: [],
-        logs: [],
+        entries: registry.entries(),
+        logs: registry.logs(),
       }),
     );
   };
+  // Every call logs: the broker only shows counts, so changes are batched.
+  const scheduleSnapshot = () => {
+    if (snapshotTimer !== undefined) return;
+    snapshotTimer = globalThis.setTimeout(() => {
+      snapshotTimer = undefined;
+      snapshot();
+    }, SNAPSHOT_DELAY_MS);
+  };
+  const stopSnapshots = registry.subscribe(scheduleSnapshot);
+  // Whatever its URL, this socket is the tooling's, not the app's network.
+  const unmarkSocket = ɵmarkCraftDevToolingSocket(url);
   const onMessage = (event: MessageEvent): void => {
     let message: unknown;
     try {
@@ -317,10 +354,13 @@ function startMcpPageBridge(
   return () => {
     stopped = true;
     if (reconnectTimer !== undefined) globalThis.clearTimeout(reconnectTimer);
+    if (snapshotTimer !== undefined) globalThis.clearTimeout(snapshotTimer);
+    stopSnapshots();
     observer.disconnect();
     globalThis.document.removeEventListener('input', publish, true);
     globalThis.document.removeEventListener('change', publish, true);
     socket?.close();
+    unmarkSocket();
   };
 }
 

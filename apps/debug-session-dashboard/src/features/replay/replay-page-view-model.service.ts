@@ -43,6 +43,7 @@ import {
   sourceSessionIdOf,
 } from '../../shared/util/session-lineage';
 import { replaySessionTitle } from './replay-title';
+import { playButtonLabelKey } from './replay-transport';
 
 function recordingFacts(recorded: ReturnType<typeof session>): string {
   if (!recorded) return '';
@@ -51,19 +52,6 @@ function recordingFacts(recorded: ReturnType<typeof session>): string {
     plural(recorded.participants?.length ?? 1, 'onglet'),
     plural(recorded.events.length, 'événement'),
   ].join(' · ');
-}
-
-function replayPlayLabel(state: string): string {
-  switch (state) {
-    case 'playing':
-      return i18n.t('copy.copy129');
-    case 'paused':
-      return i18n.t('copy.copy130');
-    case 'completed':
-      return i18n.t('copy.copy131');
-    default:
-      return i18n.t('copy.copy132');
-  }
 }
 
 function differenceMessageFor(
@@ -153,7 +141,9 @@ export const { ReplayPageViewModel } = craftService(
         !replayableEvents()[replayIndex()] ||
         !['ready', 'paused'].includes(replayState()),
     );
-    yield* craftComputed('playLabel', () => replayPlayLabel(replayState()));
+    yield* craftComputed('playLabel', () =>
+      i18n.t(playButtonLabelKey(replayState())),
+    );
     yield* craftComputed('diagnosticLabel', () =>
       diagnosticReplay() ? i18n.t('copy.copy135') : i18n.t('copy.copy136'),
     );

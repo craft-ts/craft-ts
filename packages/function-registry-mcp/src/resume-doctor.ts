@@ -31,6 +31,13 @@ export type DoctorContext = Readonly<{
 }>;
 
 /**
+ * The dedicated tab of each request, once found by its URL marker. The app
+ * drops the marker on its first in-app navigation, but the tab keeps its
+ * clientId across navigations and reloads: later checks find it by that id.
+ */
+const dedicatedTabs = new Map<string, string>();
+
+/**
  * Everything a guided resume needs, checked in one call: the log server, the
  * bridge, one app tab on it with the guided resume installed. Each failed
  * check says what to do, so the AI repairs or asks in one sentence.
@@ -143,7 +150,7 @@ export async function diagnoseGuidedResume(
   }
   const ready = clients.filter((client) => client.status === 'ready');
   const targetRequestId = context.requestId ?? resolvedRequestId;
-  const marked = targetRequestId
+  const markedByUrl = targetRequestId
     ? ready.filter((client) => {
         if (!client.pageUrl) return false;
         try {
@@ -156,6 +163,15 @@ export async function diagnoseGuidedResume(
         }
       })
     : [];
+  const rememberedTab = targetRequestId
+    ? dedicatedTabs.get(targetRequestId)
+    : undefined;
+  const marked =
+    markedByUrl.length > 0
+      ? markedByUrl
+      : ready.filter((client) => client.clientId === rememberedTab);
+  if (targetRequestId && marked.length === 1 && marked[0])
+    dedicatedTabs.set(targetRequestId, marked[0].clientId);
   const selected = targetRequestId
     ? marked.length === 1
       ? marked[0]

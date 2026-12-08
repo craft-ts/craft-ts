@@ -373,6 +373,8 @@ export const ui = craftStyles('dashboard', {
     ...font(text.sm),
     color(theme.ink),
   ],
+  /** The JSON of a recipe step, folded under its business sentence. */
+  recipeStepRaw: [...font(text.xs), color(theme.inkSubtle)],
   listHead: [
     display.flex,
     flexWrap.wrap,
@@ -1660,6 +1662,8 @@ export const ui = craftStyles('dashboard', {
     color(theme.inkSubtle),
     fontVariantNumeric.tabularNums,
   ],
+  /** Debug and resume, side by side at the end of a journal row. */
+  eventActions: [display.flex, alignItems.center, gap(space(1))],
   eventAction: [
     opacity(eventActionVars.opacity),
     ...transitions([prop.opacity], {
@@ -1878,7 +1882,12 @@ export const ui = craftStyles('dashboard', {
   /** A checked session's row: its moments wrap under it when shown. */
   checkRow: [flexWrap.wrap, py(space(2))],
   /** The moments of a checked session: one under the other, full width of the row. */
-  checkMoments: [display.grid, gap(space(4)), flexBasis(unit.pct(100)), paddingBlockStart(space(2))],
+  checkMoments: [
+    display.grid,
+    gap(space(4)),
+    flexBasis(unit.pct(100)),
+    paddingBlockStart(space(2)),
+  ],
   checkMoment: [display.grid, gap(space(2))],
   /** Base, head, difference: side by side once there is room. */
   checkPictures: [
