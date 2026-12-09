@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   CraftInjector,
@@ -11,6 +11,8 @@ import { asyncProcess } from './async-process';
 import { craftComputed } from './craft-computed';
 import { craftMethod } from './craft-method';
 import { craftUse } from './craft-use';
+import { craftExpose } from './craft-primitive-gen';
+import { craftService, type GetServiceDependencies } from './craft-service';
 import { query } from './query';
 import { state } from './state';
 import { withProviders } from './with-providers';
@@ -115,6 +117,48 @@ describe('withProviders on primitives', () => {
         });
         expect([fromSelf, fromQuery, fromAsync]).toHaveLength(3);
       });
+    });
+  });
+
+  describe('lists and dependency proof', () => {
+    it('reads a provider list in the declaration injector, even when consumed elsewhere', () => {
+      const token = new CraftToken<string>('listToken');
+      const a = CraftInjector.create({
+        providers: [{ provide: token, useValue: 'A' }],
+      });
+      const seen: string[] = [];
+      const declared = runInCraftContext(a, () =>
+        state('s', 0).pipe(
+          withProviders(() => {
+            seen.push(inject(token));
+            return [];
+          }),
+        ),
+      );
+      expect(() => craftUse(declared)).not.toThrow();
+      expect(seen).toEqual(['A']);
+    });
+
+    it('does not leave a dependency satisfied by an inserted craftMethod to its parent', () => {
+      const { Worker, provideWorker } = craftService(
+        { name: 'Worker', providedIn: 'toProvide' },
+        function* () {
+          yield* craftExpose('value', 1);
+        },
+      );
+      const { Top } = craftService(
+        { name: 'Top', providedIn: 'global' },
+        function* () {
+          yield* state('count', 0, function* () {
+            yield* craftMethod('read', function* () {
+              return (yield* Worker()).value;
+            }).pipe(withProviders(() => [provideWorker()]));
+          });
+        },
+      );
+      expectTypeOf<
+        keyof GetServiceDependencies<typeof Top>['dependencies']
+      >().toEqualTypeOf<never>();
     });
   });
 });

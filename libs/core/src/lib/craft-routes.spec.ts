@@ -1158,6 +1158,57 @@ describe('craftRoutes', () => {
     expect(result).toEqual(plainRoutes);
   });
 
+  describe('the providers of child routes', () => {
+    const { provideChildMarker } = craftService(
+      { name: 'ChildMarker', providedIn: 'toProvide' },
+      function* () {
+        // Nothing to expose.
+      },
+    );
+    const load = async () => null as unknown as Type<unknown>;
+    const child = () =>
+      craftRoute('child', { loadComponent: load }).withProviders(() => [
+        provideChildMarker(),
+      ]);
+    const providersOf = (route: unknown) =>
+      (route as { providers?: readonly unknown[] }).providers ?? [];
+
+    it('keeps the providers of a route that is already compiled', () => {
+      const { childRoutes } = craftRoutes('child', [child()]);
+      const compiled = childRoutes.toRoutes();
+      expect(providersOf(compiled[0]).length).toBeGreaterThan(0);
+
+      const { parentRoutes } = craftRoutes('parent', [
+        {
+          path: 'parent',
+          loadComponent: load,
+          children: compiled,
+        } as never,
+      ]);
+      const [parent] = parentRoutes.toRoutes();
+      const [nested] = (parent as { children: unknown[] }).children;
+      expect(providersOf(nested)).toEqual(providersOf(compiled[0]));
+    });
+
+    it.each([
+      ['an array of builders', () => [child()]],
+      [
+        'an array of compiled routes',
+        () => craftRoutes('c', [child()]).cRoutes.toRoutes(),
+      ],
+    ])(
+      'wires the providers of %s returned by loadChildren',
+      async (_name, make) => {
+        const { parentRoutes } = craftRoutes('parent', [
+          craftRoute('parent', { loadChildren: async () => make() as never }),
+        ]);
+        const [parent] = parentRoutes.toRoutes();
+        const lazy = (await parent.loadChildren?.()) as unknown[];
+        expect(providersOf(lazy[0]).length).toBeGreaterThan(0);
+      },
+    );
+  });
+
   it('should accept plain Craft route config arrays wrapped in a Promise from loadChildren', async () => {
     const plainRoutes: CraftRouteConfig[] = [
       { path: 'async-child', children: [] },

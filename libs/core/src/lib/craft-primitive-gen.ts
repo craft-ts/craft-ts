@@ -12,7 +12,10 @@ import {
 } from './craft-generator-runtime';
 import type { ConcreteServiceScope } from './craft-service.shared';
 import type { BrandedServiceProvider } from './craft-service/service-types';
-import type { SERVICE_HELPER_DEPENDENCIES } from './craft-service';
+import type {
+  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
+} from './craft-service';
 import type { CraftGenExceptionMarker } from './craft-gen';
 import {
   markNamedReactiveProperties,
@@ -206,11 +209,29 @@ export type PipeableNamedCraftPrimitiveGen<
     operator: PrimitiveProvidersOperator<Providers>,
   ): PipeableNamedCraftPrimitiveGen<
     Name,
-    Ref,
+    SatisfiedRef<Ref, ProvidedServiceNames<Providers>>,
     ExceptionRef,
     Satisfied | ProvidedServiceNames<Providers>
   >;
 };
+
+/**
+ * The primitive reference once a scope provides some of its services: the
+ * dependencies it carries lose them too, so that an insertion exposing it to
+ * its parent does not hand the parent a dependency the primitive satisfied.
+ * A callable ref (a `craftMethod`) keeps its signature.
+ */
+export type SatisfiedRef<Ref, Provided extends string> = [Provided] extends [
+  never,
+]
+  ? Ref
+  : (Ref extends (this: infer This, ...args: infer Args) => infer Result
+      ? (this: This, ...args: Args) => Result
+      : unknown) &
+      Pick<Ref, Exclude<keyof Ref, typeof SERVICE_HELPER_DEPENDENCIES>> &
+      ServiceHelperDependencies<
+        SatisfyDependencies<HelperDependencyMap<Ref>, Provided>
+      >;
 
 /** The dependencies of a primitive minus the services a scope provides. */
 export type SatisfyDependencies<Deps, Satisfied extends string> = [
@@ -360,13 +381,14 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
   declarationInjector: CraftInjector | undefined = ambientInjector(),
 ): PipeableNamedCraftPrimitiveGen<Name, Ref> {
   const gen = (function* () {
-    const providers = declared.flatMap((list) => list());
     // The primitive belongs to the injector it was declared in, as when it was
     // created at the call; one declared with none takes the ambient one of
-    // whoever drives it.
+    // whoever drives it. The provider lists are read in that same context, so a
+    // list may `inject(...)` what the declaration could.
+    const create = (): Ref => build(declared.flatMap((list) => list()));
     const ref = declarationInjector
-      ? runInCraftContext(declarationInjector, () => build(providers))
-      : build(providers);
+      ? runInCraftContext(declarationInjector, create)
+      : create();
     return yield* createNamedPrimitiveGen(name, ref, options);
   })();
 

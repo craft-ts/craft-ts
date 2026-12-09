@@ -2623,18 +2623,21 @@ function executeRoutePathParamsPrimitive<Output>(
 function compileInlineChild(child: unknown): unknown {
   if (typeof child !== 'object' || child === null) return child;
   const {
-    providers: _providers,
+    providers: compiledProviders,
     ɵrouteTargetProviders: routeTargetProviders,
     providersFn,
     children,
     ...rest
   } = child as {
-    providers?: unknown;
+    providers?: readonly unknown[];
     ɵrouteTargetProviders?: readonly unknown[];
     providersFn?: (helpers: Record<string, unknown>) => readonly unknown[];
     children?: unknown;
   } & Record<string, unknown>;
+  // A route that is already compiled (`childRoutes.toRoutes()`) carries its
+  // real `providers`: they are kept as they are, then what a builder adds.
   const providers = [
+    ...(Array.isArray(compiledProviders) ? compiledProviders : []),
     ...(routeTargetProviders ?? []),
     ...(providersFn ? providersFn({}) : []),
   ];
@@ -2755,7 +2758,7 @@ function createLoadChildren(
       }
 
       if (Array.isArray(childRoutes)) {
-        return childRoutes as CraftCompiledRoute[];
+        return childRoutes.map(compileInlineChild) as CraftCompiledRoute[];
       }
 
       throw new Error(
