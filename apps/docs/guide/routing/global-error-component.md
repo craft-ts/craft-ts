@@ -94,6 +94,40 @@ resolves the typed exception object for a code on a route from the collection's 
 (no type checker required — the rule builds the reference from the collection variable and the
 path/code literals).
 
+The same fix imports `CraftRouteExceptionType`. `@craft-ts/core` re-exports it from another file,
+and a re-exported name is not in scope inside `declare module '@craft-ts/core'`: without the
+import, the registry fails with `TS2304: Cannot find name 'CraftRouteExceptionType'`. A registry
+that is up to date but lacks the import is reported too.
+
+```ts
+// ❌ Before: the route delegates USER_DISABLED to globalError(), no registry, no import
+import { craftRoute, craftRoutes } from '@craft-ts/core';
+
+// ✅ After `eslint --fix`: the type joins the existing import as an inline `type`…
+import {
+  craftRoute,
+  craftRoutes,
+  type CraftRouteExceptionType,
+} from '@craft-ts/core';
+
+// …and the entry is written for the delegated code
+declare module '@craft-ts/core' {
+  interface CraftGlobalExceptionRegistry {
+    'user/:userId': {
+      USER_DISABLED: CraftRouteExceptionType<
+        typeof demoRoutes,
+        'user/:userId',
+        'USER_DISABLED'
+      >;
+    };
+  }
+}
+```
+
+The fix needs no choice from you. It joins the first value import of `@craft-ts/core`; failing
+that, a type-only import of it; failing that (a namespace import only, or none), it adds
+`import type { CraftRouteExceptionType } from '@craft-ts/core';`.
+
 The screen itself still needs an armed `RouteExceptionComponentCheckedDI` in
 `app.config.ts`. [Architecture tests](/guide/testing/architecture#assertroutediproofs)
 fail if that proof is missing.

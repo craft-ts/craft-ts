@@ -60,7 +60,8 @@ module.exports = {
         if (
           registryState.missing.length === 0 &&
           registryState.outOfDate.length === 0 &&
-          registryState.orphaned.length === 0
+          registryState.orphaned.length === 0 &&
+          !registryState.missingImport
         ) {
           return;
         }
@@ -71,6 +72,9 @@ module.exports = {
 
         ensureRegistryEntries(sourceFile, requiredRegistrations);
         removeOrphanedRegistryEntries(sourceFile, requiredRegistrations);
+        if (requiredRegistrations.length > 0) {
+          ensureRouteExceptionTypeImport(sourceFile);
+        }
         const fixedText = sourceFile.getFullText();
         if (fixedText === text) {
           return;
@@ -419,7 +423,75 @@ function analyzeRegistryState(sourceFile, requiredRegistrations) {
       ? propertiesByName.get(orphaned[0])
       : registryInterface);
 
-  return { missing, outOfDate, orphaned, reportNode };
+  // The entries the fix writes name `CraftRouteExceptionType`. `@craft-ts/core`
+  // re-exports it from another file, and a re-exported name is not in scope
+  // inside `declare module '@craft-ts/core'`: without the import, the registry
+  // fails with TS2304 (Cannot find name).
+  const missingImport =
+    requiredRegistrations.length > 0 && !importsRouteExceptionType(sourceFile);
+
+  return { missing, outOfDate, orphaned, missingImport, reportNode };
+}
+
+const CORE_MODULE = '@craft-ts/core';
+const ROUTE_EXCEPTION_TYPE = 'CraftRouteExceptionType';
+
+function getCoreImports(sourceFile) {
+  return sourceFile
+    .getImportDeclarations()
+    .filter(
+      (declaration) => declaration.getModuleSpecifierValue() === CORE_MODULE,
+    );
+}
+
+function importsRouteExceptionType(sourceFile) {
+  return getCoreImports(sourceFile).some((declaration) =>
+    declaration
+      .getNamedImports()
+      .some(
+        (specifier) =>
+          (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
+          ROUTE_EXCEPTION_TYPE,
+      ),
+  );
+}
+
+// Joins an existing `@craft-ts/core` import as an inline `type` specifier —
+// the form the demos use — or adds a type-only import when the file has none.
+function ensureRouteExceptionTypeImport(sourceFile) {
+  if (importsRouteExceptionType(sourceFile)) {
+    return;
+  }
+
+  const coreImports = getCoreImports(sourceFile).filter(
+    (declaration) => !declaration.getNamespaceImport(),
+  );
+  const valueImport = coreImports.find(
+    (declaration) =>
+      !declaration.isTypeOnly() && declaration.getNamedImports().length > 0,
+  );
+  if (valueImport) {
+    valueImport.addNamedImport({
+      name: ROUTE_EXCEPTION_TYPE,
+      isTypeOnly: true,
+    });
+    return;
+  }
+
+  const typeImport = coreImports.find(
+    (declaration) =>
+      declaration.isTypeOnly() && declaration.getNamedImports().length > 0,
+  );
+  if (typeImport) {
+    typeImport.addNamedImport(ROUTE_EXCEPTION_TYPE);
+    return;
+  }
+
+  sourceFile.addImportDeclaration({
+    isTypeOnly: true,
+    namedImports: [ROUTE_EXCEPTION_TYPE],
+    moduleSpecifier: CORE_MODULE,
+  });
 }
 
 function removeOrphanedRegistryEntries(sourceFile, requiredRegistrations) {
@@ -521,7 +593,12 @@ function getNodeLoc(sourceCode, node) {
   };
 }
 
-function formatRegistryMessage({ missing, outOfDate, orphaned }) {
+function formatRegistryMessage({
+  missing,
+  outOfDate,
+  orphaned,
+  missingImport,
+}) {
   const segments = [];
   if (missing.length > 0) {
     segments.push(`missing ${formatNameList(missing)}`);
@@ -532,7 +609,13 @@ function formatRegistryMessage({ missing, outOfDate, orphaned }) {
   if (orphaned.length > 0) {
     segments.push(`orphaned for ${formatNameList(orphaned)}`);
   }
-  return `CraftGlobalExceptionRegistry is ${segments.join(' and ')}. Run ESLint --fix on this file to register globalError() route exceptions.`;
+  if (segments.length === 0 && missingImport) {
+    return `CraftGlobalExceptionRegistry entries use CraftRouteExceptionType, which is not imported from '@craft-ts/core'. Run ESLint --fix on this file to add the type import.`;
+  }
+  const importNote = missingImport
+    ? ` The fix also imports CraftRouteExceptionType from '@craft-ts/core'.`
+    : '';
+  return `CraftGlobalExceptionRegistry is ${segments.join(' and ')}. Run ESLint --fix on this file to register globalError() route exceptions.${importNote}`;
 }
 
 function formatNameList(names) {

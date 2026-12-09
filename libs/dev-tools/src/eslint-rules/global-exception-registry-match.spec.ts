@@ -11,8 +11,14 @@ const globalExceptionRegistryMatchRule = require('./global-exception-registry-ma
 
 const tempDirectories: string[] = [];
 
-const ROUTE_FILE = (registryBlock = '') => `
-  import { craftRoutes, craftRoute, craftException } from '@craft-ts/core';
+const IMPORTED =
+  "import { craftRoutes, craftRoute, craftException, type CraftRouteExceptionType } from '@craft-ts/core';";
+
+const ROUTE_FILE = (
+  registryBlock = '',
+  coreImport = "import { craftRoutes, craftRoute, craftException } from '@craft-ts/core';",
+) => `
+  ${coreImport}
 
   export const { demoRoutes } = craftRoutes('demo', [
     craftRoute('query/:userId', {
@@ -41,10 +47,15 @@ describe('global-exception-registry-match', () => {
 
     const { messages } = await lintFixture(fixture);
     expect(messages).toEqual([
-      "CraftGlobalExceptionRegistry is missing 'query/:userId'. Run ESLint --fix on this file to register globalError() route exceptions.",
+      "CraftGlobalExceptionRegistry is missing 'query/:userId'. Run ESLint --fix on this file to register globalError() route exceptions. The fix also imports CraftRouteExceptionType from '@craft-ts/core'.",
     ]);
 
     const { output } = await lintFixture(fixture, { fix: true });
+    // Before: `import { craftRoutes, craftRoute, craftException } from '@craft-ts/core';`
+    // After: the registry's type joins the existing import as an inline `type`.
+    expect(output).toContain(
+      "import { craftRoutes, craftRoute, craftException, type CraftRouteExceptionType } from '@craft-ts/core';",
+    );
     expect(output).toContain("declare module '@craft-ts/core' {");
     expect(output).toContain('interface CraftGlobalExceptionRegistry {');
     expect(output).toContain(
@@ -64,7 +75,7 @@ describe('global-exception-registry-match', () => {
         }
       `;
     const { messages } = await lintFixture({
-      'src/app/demo.ts': ROUTE_FILE(upToDate),
+      'src/app/demo.ts': ROUTE_FILE(upToDate, IMPORTED),
     });
     expect(messages).toEqual([]);
   });
@@ -87,7 +98,7 @@ describe('global-exception-registry-match', () => {
         }
       `;
     const { messages } = await lintFixture({
-      'src/app/demo.ts': ROUTE_FILE(prettierWrapped),
+      'src/app/demo.ts': ROUTE_FILE(prettierWrapped, IMPORTED),
     });
     expect(messages).toEqual([]);
   });
@@ -100,7 +111,7 @@ describe('global-exception-registry-match', () => {
           }
         }
       `;
-    const fixture = { 'src/app/demo.ts': ROUTE_FILE(stale) };
+    const fixture = { 'src/app/demo.ts': ROUTE_FILE(stale, IMPORTED) };
 
     const { messages } = await lintFixture(fixture);
     expect(messages).toEqual([
@@ -163,7 +174,7 @@ describe('global-exception-registry-match', () => {
           }
         }
       `;
-    const fixture = { 'src/app/demo.ts': ROUTE_FILE(mixedRegistry) };
+    const fixture = { 'src/app/demo.ts': ROUTE_FILE(mixedRegistry, IMPORTED) };
 
     const { messages } = await lintFixture(fixture);
     expect(messages).toEqual([
@@ -176,6 +187,70 @@ describe('global-exception-registry-match', () => {
     );
     expect(output).not.toContain('old-route');
     expect(output).not.toContain('GONE');
+  });
+
+  it('reports a registry whose entries are up to date but whose type is not imported', async () => {
+    // `CraftRouteExceptionType` is re-exported by @craft-ts/core, so it is not
+    // in scope inside `declare module '@craft-ts/core'`: TS2304 without the import.
+    const upToDate = `
+        declare module '@craft-ts/core' {
+          interface CraftGlobalExceptionRegistry {
+            'query/:userId': { USER_DISABLED: CraftRouteExceptionType<typeof demoRoutes, 'query/:userId', 'USER_DISABLED'> };
+          }
+        }
+      `;
+    const fixture = { 'src/app/demo.ts': ROUTE_FILE(upToDate) };
+
+    const { messages } = await lintFixture(fixture);
+    expect(messages).toEqual([
+      "CraftGlobalExceptionRegistry entries use CraftRouteExceptionType, which is not imported from '@craft-ts/core'. Run ESLint --fix on this file to add the type import.",
+    ]);
+
+    const { output } = await lintFixture(fixture, { fix: true });
+    expect(output).toContain(
+      "import { craftRoutes, craftRoute, craftException, type CraftRouteExceptionType } from '@craft-ts/core';",
+    );
+    await expectStable(fixture, output);
+  });
+
+  it('adds the type to an existing type-only import', async () => {
+    const fixture = {
+      'src/app/demo.ts': ROUTE_FILE(
+        '',
+        "import * as core from '@craft-ts/core';\n  import type { CraftException } from '@craft-ts/core';\n  const { craftRoutes, craftRoute, craftException } = core;",
+      ),
+    };
+
+    const { output } = await lintFixture(fixture, { fix: true });
+    expect(output).toContain(
+      "import type { CraftException, CraftRouteExceptionType } from '@craft-ts/core';",
+    );
+    expect(output).toContain("import * as core from '@craft-ts/core';");
+    await expectStable(fixture, output);
+  });
+
+  it('adds a type-only import when the file imports nothing named from @craft-ts/core', async () => {
+    const fixture = {
+      'src/app/demo.ts': ROUTE_FILE(
+        '',
+        "import * as core from '@craft-ts/core';\n  const { craftRoutes, craftRoute, craftException } = core;",
+      ),
+    };
+
+    const { output } = await lintFixture(fixture, { fix: true });
+    expect(output).toContain(
+      "import type { CraftRouteExceptionType } from '@craft-ts/core';",
+    );
+    expect(output).toContain("import * as core from '@craft-ts/core';");
+    await expectStable(fixture, output);
+  });
+
+  it('does not import the type a second time once the fix ran', async () => {
+    const fixture = { 'src/app/demo.ts': ROUTE_FILE() };
+
+    const { output } = await lintFixture(fixture, { fix: true });
+    expect(output?.match(/CraftRouteExceptionType \} from/g)).toHaveLength(1);
+    await expectStable(fixture, output);
   });
 
   it('ignores a route whose handlers never call globalError()', async () => {
@@ -199,6 +274,18 @@ describe('global-exception-registry-match', () => {
     expect(messages).toEqual([]);
   });
 });
+
+// A second lint of the fixed file is clean and a second fix pass changes nothing.
+async function expectStable(
+  fixture: Record<string, string>,
+  fixed: string | undefined,
+): Promise<void> {
+  const refixed = { ...fixture, 'src/app/demo.ts': fixed ?? '' };
+  expect((await lintFixture(refixed)).messages).toEqual([]);
+  expect((await lintFixture(refixed, { fix: true })).output).toBe(
+    fixed?.trimStart(),
+  );
+}
 
 async function lintFixture(
   files: Record<string, string>,
