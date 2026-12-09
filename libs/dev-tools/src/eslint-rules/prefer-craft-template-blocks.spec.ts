@@ -77,7 +77,7 @@ describe('prefer-craft-template-blocks', () => {
       const Demo = craftComponent(
         'Demo',
         () => restrictedContent.pipe(
-          withProviders([
+          withProviders(() => [
             provideRestrictedData(() =>
               canReadRestrictedData() ? 'accessible' : noAccess,
             ),

@@ -1,3 +1,7 @@
+const {
+  collectProvidedServices,
+} = require('./component-provider-operators.cjs');
+
 const CORE_MODULE = '@craft-ts/core';
 const COMPONENT_MODULE = '@craft-ts/component';
 
@@ -69,43 +73,6 @@ function serviceName(node, kind) {
       candidate.value.type === 'Literal',
   );
   return property?.value.value;
-}
-
-/** Service names a craftComponent(...) provides with `.pipe(withProviders())`. */
-function collectProvidedServices(node, names) {
-  let current = node;
-  while (
-    current.parent?.type === 'MemberExpression' &&
-    current.parent.object === current &&
-    current.parent.property.name === 'pipe' &&
-    current.parent.parent?.type === 'CallExpression'
-  ) {
-    current = current.parent.parent;
-    for (const operator of current.arguments) {
-      if (
-        operator.type !== 'CallExpression' ||
-        operator.callee.name !== 'withProviders' ||
-        operator.arguments[0]?.type !== 'ArrayExpression'
-      ) {
-        continue;
-      }
-      addProvidedNames(operator.arguments[0].elements, names);
-    }
-  }
-}
-
-function addProvidedNames(elements, names) {
-  for (const element of elements) {
-    if (
-      element?.type === 'CallExpression' &&
-      element.callee.type === 'Identifier' &&
-      element.callee.name.startsWith('provide')
-    ) {
-      const provided = element.callee.name.slice('provide'.length);
-      names.add(provided.charAt(0).toLowerCase() + provided.slice(1));
-      names.add(provided);
-    }
-  }
 }
 
 function getCraftHostKind(callee, sourceCode) {

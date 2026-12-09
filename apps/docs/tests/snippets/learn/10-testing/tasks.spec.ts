@@ -53,7 +53,7 @@ export const Tasks = craftComponent('Tasks', () => [
         }),
     ),
   ),
-]).pipe(withProviders([provideTaskList()]));
+]).pipe(withProviders(() => [provideTaskList()]));
 // #endregion tasks-component
 
 describe('Learn 10 Tasks component', () => {

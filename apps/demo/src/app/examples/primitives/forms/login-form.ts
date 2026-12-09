@@ -166,6 +166,6 @@ const LoginFormComponent = craftComponent('LoginFormComponent', () =>
       },
     }),
   ),
-).pipe(withProviders([provideLoginFormView()]));
+).pipe(withProviders(() => [provideLoginFormView()]));
 
 export default LoginFormComponent;

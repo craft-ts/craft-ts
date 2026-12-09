@@ -80,7 +80,7 @@ export const FallbackPage = craftComponent('SsrFallbackPage', () =>
       }),
     ),
   ),
-).pipe(withProviders([provideSsrFallbackPageView()]));
+).pipe(withProviders(() => [provideSsrFallbackPageView()]));
 
 function hasMessage(value: unknown): value is { message: string } {
   return (

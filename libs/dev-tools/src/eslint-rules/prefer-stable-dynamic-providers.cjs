@@ -11,7 +11,7 @@ module.exports = {
     schema: [],
     messages: {
       stable:
-        '`{{provider}}` is declared identically by `then` and `else` and does not read the inputs, so it does not depend on `when`. Declare it with `.pipe(withProviders([...]))` before withDynamicProviders: the instance then lives in the stable parent scope and is kept when the branch changes.',
+        '`{{provider}}` is declared identically by `then` and `else` and does not read the inputs, so it does not depend on `when`. Declare it with `.pipe(withProviders(() => [...]))` before withDynamicProviders: the instance then lives in the stable parent scope and is kept when the branch changes.',
     },
   },
   create(context) {

@@ -1,5 +1,5 @@
 const MODULE = '@craft-ts/component';
-const HELPER = 'withComponentProviders';
+const HELPER = 'withProviders';
 const LIST_METHODS = new Set([
   'map',
   'flatMap',
@@ -25,7 +25,7 @@ module.exports = {
     schema: [],
     messages: {
       fixedList:
-        'withComponentProviders requires a concise arrow returning an array literal with fixed entries and order. Choose providers that are always present and pass reactive readers in their configuration instead of varying the list.',
+        'withProviders requires a concise arrow returning an array literal with fixed entries and order. Choose providers that are always present and pass reactive readers in their configuration instead of varying the list, or choose them with withDynamicProviders.',
     },
   },
   create(context) {

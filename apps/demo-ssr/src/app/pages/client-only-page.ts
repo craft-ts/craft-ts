@@ -84,4 +84,4 @@ export const ClientOnlyPage = craftComponent('SsrClientOnlyPage', () =>
       }),
     ),
   ),
-).pipe(withProviders([provideSsrClientOnlyPageView()]));
+).pipe(withProviders(() => [provideSsrClientOnlyPageView()]));

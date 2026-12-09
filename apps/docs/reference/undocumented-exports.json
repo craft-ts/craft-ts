@@ -362,7 +362,6 @@
     "ul",
     "unsafeHtml",
     "use",
-    "withComponentProviders",
     "withHostProps"
   ],
   "@craft-ts/component/style": ["craftPending", "craftSkipLink"],

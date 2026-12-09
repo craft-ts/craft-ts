@@ -48,6 +48,26 @@ describe('max-craft-declarations-per-file', () => {
     ]);
   });
 
+  it.each([
+    'withProviders(() => [provideThree()])',
+    'withDynamicProviders(() => ({ when: () => true, then: () => [provideThree()] }))',
+  ])(
+    'does not count a service the component provides through %s',
+    async (operator) => {
+      const result = await lint(`
+      import { craftComponent, withProviders, withDynamicProviders } from '@craft-ts/component';
+      import { craftService } from '@craft-ts/core';
+
+      craftService({ name: 'ServiceOne', scope: 'global' }, () => ({}));
+      craftService({ name: 'ServiceTwo', scope: 'global' }, () => ({}));
+      const { Three, provideThree } = craftService({ name: 'three', scope: 'toProvide' }, () => ({}));
+      craftComponent('ComponentOne', () => []).pipe(${operator});
+    `);
+
+      expect(result.messages).toEqual([]);
+    },
+  );
+
   it('supports aliases and namespace imports', async () => {
     const result = await lint(`
       import { craftComponent as createComponent, craftDirective as createDirective } from '@craft-ts/component';

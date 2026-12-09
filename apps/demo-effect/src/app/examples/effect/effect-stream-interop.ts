@@ -129,6 +129,6 @@ const EffectStreamInteropComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectStreamInteropView()]));
+).pipe(withProviders(() => [provideEffectStreamInteropView()]));
 
 export default EffectStreamInteropComponent;

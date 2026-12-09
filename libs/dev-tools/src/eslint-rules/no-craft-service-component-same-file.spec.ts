@@ -34,7 +34,29 @@ describe('no-craft-service-component-same-file', () => {
       const { DemoView, provideDemoView } = craftService({ name: 'demoView', providedIn: 'toProvide' }, function* () {});
       const DemoComponent = craftComponent('DemoComponent', () => [])
         .pipe(other())
-        .pipe(withProviders([provideDemoView()]));
+        .pipe(withProviders(() => [provideDemoView()]));
+    `);
+
+    expect(result.messages).toEqual([]);
+  });
+
+  it.each([
+    ['withProviders', 'withProviders(() => [provideDemoView()])'],
+    [
+      'withProviders with inputs',
+      'withProviders(({ id }) => [provideDemoView({ id })])',
+    ],
+    [
+      'withDynamicProviders',
+      'withDynamicProviders(() => ({ when: () => true, then: () => [provideDemoView()], else: () => [] }))',
+    ],
+  ])('allows a service provided through %s', async (_name, operator) => {
+    const result = await lint(`
+      import { craftComponent, withProviders, withDynamicProviders } from '@craft-ts/component';
+      import { craftService } from '@craft-ts/core';
+
+      const { DemoView, provideDemoView } = craftService({ name: 'demoView', providedIn: 'toProvide' }, function* () {});
+      const DemoComponent = craftComponent('DemoComponent', () => []).pipe(${operator});
     `);
 
     expect(result.messages).toEqual([]);

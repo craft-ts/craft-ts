@@ -18,6 +18,7 @@ import {
   registerCraftSyncTemplateFlush,
   HOST_TAG_LIST,
   executeTemplateTrace,
+  CraftGenShortCircuit,
   isCraftGenShortCircuit,
   type CraftServiceProvider,
   type AnyCraftException,
@@ -112,7 +113,6 @@ export class ComponentRenderedNode implements RenderedNode {
   private syncTemplateFlushRelease: (() => void) | undefined;
   private componentFallbackVisible = false;
   private componentFallbackException: AnyCraftException | undefined;
-  private providerTrackers: readonly (() => unknown)[] = [];
   private readonly componentProviders:
     | readonly CraftServiceProvider[]
     | undefined;
@@ -148,7 +148,13 @@ export class ComponentRenderedNode implements RenderedNode {
     this.context = context;
     this.templateOnly = templateContext !== undefined;
     const definition = component[CRAFT_COMPONENT];
-    const composition = definition.composition;
+    const declared = definition.composition;
+    // A composition that only declares providers is a scope like any other: the
+    // component renders in its own injector, with those providers in it.
+    const providerOnly =
+      declared !== undefined &&
+      Object.keys(declared).every((key) => key === 'componentProviders');
+    const composition = providerOnly ? undefined : declared;
     const ownScope = scopeIdFor(definition.scopeDefinition, definition.name);
     this.traceState = { renderCount: 0 };
     const componentRenderContext = childContext(context, {
@@ -174,59 +180,6 @@ export class ComponentRenderedNode implements RenderedNode {
     // `get(CraftInjector)` would skip route-scoped providers such as
     // CraftRouteContext and ChildrenOutletContexts.
     const parentInjector = context.injector as CraftInjector;
-    if (!composition) {
-      const scopeInjector =
-        additionalProviders.length === 0
-          ? ɵcreatePreparedChildInjector(
-              preparedComponentProviders(definition),
-              parentInjector,
-              {
-                identity: componentRenderContext.identity,
-                element: componentElement,
-              } satisfies ComponentScope,
-            )
-          : createCraftChildInjector(
-              [
-                ...componentHostProviders(definition),
-                provideCraftRenderIdentity(componentRenderContext.identity),
-                ...(definition.meta.providers ?? []),
-                {
-                  provide: HostElementRef,
-                  useValue: new HostElementRef(componentElement),
-                },
-                ...additionalProviders,
-              ],
-              parentInjector,
-              'CraftComponent',
-            );
-      // A service transform wraps what the scope above resolved, so it has to
-      // live one scope below the providers it decorates.
-      this.environmentInjector = definition.service.length
-        ? createCraftChildInjector(
-            [...definition.service],
-            scopeInjector,
-            'CraftComponentServiceTransforms',
-          )
-        : scopeInjector;
-      // Nothing this component declares can change what its parent resolved.
-      const inheritsAmbient =
-        (definition.meta.providers?.length ?? 0) === 0 &&
-        additionalProviders.length === 0 &&
-        definition.service.length === 0;
-      this.ownAmbient = new RenderAmbient(
-        this.environmentInjector,
-        inheritsAmbient ? ambientOf(context) : undefined,
-      );
-      this.traceCreated = true;
-      if (this.ownAmbient.development) {
-        traceComponentLifecycle(
-          this.environmentInjector,
-          'create',
-          definition.name,
-          this.traceState.renderCount,
-        );
-      }
-    }
     this.propKeys = this.templateOnly ? [] : inputKeys(props);
     this.propSources = this.propKeys.map((key) =>
       ɵcraftPrivateCell((props as Record<string, unknown>)[key]),
@@ -261,10 +214,67 @@ export class ComponentRenderedNode implements RenderedNode {
         ];
 
     this.templateArgs = args;
-    const componentProviders = composition?.componentProviders;
+    const componentProviders = declared?.componentProviders;
     this.componentProviders = componentProviders
       ? untracked(() => componentProviders(args[0] as object))
       : undefined;
+
+    if (!composition) {
+      const scopedProviders = this.componentProviders
+        ? [...additionalProviders, ...this.componentProviders]
+        : additionalProviders;
+      const scopeInjector =
+        scopedProviders.length === 0
+          ? ɵcreatePreparedChildInjector(
+              preparedComponentProviders(definition),
+              parentInjector,
+              {
+                identity: componentRenderContext.identity,
+                element: componentElement,
+              } satisfies ComponentScope,
+            )
+          : createCraftChildInjector(
+              [
+                ...componentHostProviders(definition),
+                provideCraftRenderIdentity(componentRenderContext.identity),
+                ...(definition.meta.providers ?? []),
+                {
+                  provide: HostElementRef,
+                  useValue: new HostElementRef(componentElement),
+                },
+                ...scopedProviders,
+              ],
+              parentInjector,
+              'CraftComponent',
+            );
+      // A service transform wraps what the scope above resolved, so it has to
+      // live one scope below the providers it decorates.
+      this.environmentInjector = definition.service.length
+        ? createCraftChildInjector(
+            [...definition.service],
+            scopeInjector,
+            'CraftComponentServiceTransforms',
+          )
+        : scopeInjector;
+      // Nothing this component declares can change what its parent resolved.
+      const inheritsAmbient =
+        (definition.meta.providers?.length ?? 0) === 0 &&
+        scopedProviders.length === 0 &&
+        definition.service.length === 0;
+      this.ownAmbient = new RenderAmbient(
+        this.environmentInjector,
+        inheritsAmbient ? ambientOf(context) : undefined,
+      );
+      this.traceCreated = true;
+      if (this.ownAmbient.development) {
+        traceComponentLifecycle(
+          this.environmentInjector,
+          'create',
+          definition.name,
+          this.traceState.renderCount,
+        );
+      }
+    }
     if (!composition) {
       this.registerRuntimeTargets(
         definition,
@@ -303,9 +313,8 @@ export class ComponentRenderedNode implements RenderedNode {
           ɵcraftEffectRef(
             'component-render',
             (onCleanup: (cleanup: () => void) => void) => {
-              // Input-bound providers own a stable scope. Template and host
+              // Declared providers own a stable scope. Template and host
               // updates are tracked by the dedicated template effect below.
-              // Preserve the reactive scope lifecycle of withProviders.
               if (!composition.componentProviders) {
                 this.propSources.forEach((source) => source());
                 this.hostPropsSource();
@@ -323,7 +332,6 @@ export class ComponentRenderedNode implements RenderedNode {
                   onCleanup,
                 ),
               );
-              this.providerTrackers.forEach((tracker) => tracker());
             },
           ),
         ),
@@ -337,12 +345,30 @@ export class ComponentRenderedNode implements RenderedNode {
     // is held until then, the effect is stopped, and the failure rethrown.
     let initialRender = true;
     let initialFailure: { readonly error: unknown } | undefined;
+    let providersChecked =
+      this.componentProviders === undefined &&
+      definition.meta.providers === undefined;
     // The same effect a binding gets: owned and destroyed by this node. Like
     // `craftEffect`, it also stops with the injector it renders in.
     const renderEffect = new ɵCraftRenderEffect(
       'component-render',
       () => {
         try {
+          if (!providersChecked) {
+            // An abstract service implemented with an exception is raised even
+            // when the template never reads it.
+            const providerException = eagerlyResolveBrandedProviders(
+              [
+                ...(definition.meta.providers ?? []),
+                ...(this.componentProviders ?? []),
+              ],
+              environmentInjector,
+            );
+            if (providerException) {
+              throw new CraftGenShortCircuit(providerException);
+            }
+            providersChecked = true;
+          }
           const callSiteHostProps = this.hostPropsSource();
           // A context of its own for each render: content declared by this
           // render is told apart from the previous one by it.
@@ -440,7 +466,7 @@ export class ComponentRenderedNode implements RenderedNode {
         ...componentHostProviders(definition),
         provideCraftRenderIdentity(componentRenderContext.identity),
         ...(definition.meta.providers ?? []),
-        ...(this.componentProviders ?? composition.providers ?? []),
+        ...(this.componentProviders ?? []),
         {
           provide: HostElementRef,
           useValue: new HostElementRef(componentElement),
@@ -507,9 +533,6 @@ export class ComponentRenderedNode implements RenderedNode {
           }
         },
         () => {
-          this.providerTrackers = [];
-        },
-        () => {
           if (this.environmentInjector === renderInjector) {
             this.environmentInjector = undefined;
           }
@@ -556,22 +579,21 @@ export class ComponentRenderedNode implements RenderedNode {
         : {}),
     });
     try {
-      const providerResolution = eagerlyResolveBrandedProviders(
-        this.componentProviders ?? composition.providers ?? [],
+      const providerException = eagerlyResolveBrandedProviders(
+        [
+          ...(definition.meta.providers ?? []),
+          ...(this.componentProviders ?? []),
+        ],
         environmentInjector,
-        false,
-        undefined,
-        this.componentProviders !== undefined,
       );
-      this.providerTrackers = providerResolution.trackers;
-      if (providerResolution.exception) {
+      if (providerException) {
         renderContext = childContext(componentRenderContext, {
           injector: environmentInjector,
         });
         this.view.updateContext(renderContext);
         this.renderComposedException(
           definition,
-          providerResolution.exception,
+          providerException,
           environmentInjector,
           renderContext,
           context,
@@ -579,13 +601,9 @@ export class ComponentRenderedNode implements RenderedNode {
         );
         return;
       }
-      const scopedProviders = [
-        ...providerResolution.overrides,
-        ...definition.service,
-      ];
-      if (scopedProviders.length > 0) {
+      if (definition.service.length > 0) {
         renderInjector = createCraftChildInjector(
-          scopedProviders,
+          [...definition.service],
           environmentInjector,
           'CraftComponentProviders',
         );

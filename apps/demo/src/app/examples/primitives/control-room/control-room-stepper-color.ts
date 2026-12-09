@@ -88,7 +88,7 @@ export const Stepper = craftComponent(
         ),
       ]),
     ]),
-).pipe(withProviders([provideControlRoomStepperView()]));
+).pipe(withProviders(() => [provideControlRoomStepperView()]));
 
 // -- Colour chooser ---------------------------------------------------------
 
@@ -146,4 +146,4 @@ export const ColorChooser = craftComponent('ColorChooser', () =>
     ),
     small({ class: example.hint }, ControlRoomColorChooserView.chosen.label),
   ]),
-).pipe(withProviders([provideControlRoomColorChooserView()]));
+).pipe(withProviders(() => [provideControlRoomColorChooserView()]));

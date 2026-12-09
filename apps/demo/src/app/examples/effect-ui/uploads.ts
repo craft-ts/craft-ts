@@ -23,7 +23,6 @@ import {
   section,
   span,
   ul,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
 import {
@@ -159,11 +158,7 @@ const EffectUploadRow = craftComponent(
         ),
       ]),
     ]),
-).pipe(
-  withComponentProviders(({ upload }) => [
-    provideEffectUploadRowView({ upload }),
-  ]),
-);
+).pipe(withProviders(({ upload }) => [provideEffectUploadRowView({ upload })]));
 
 const EffectUploads = craftComponent('EffectUploads', () =>
   section({ class: example.page, 'data-testid': 'effect-uploads' }, [
@@ -204,7 +199,10 @@ const EffectUploads = craftComponent('EffectUploads', () =>
     ),
   ]),
 ).pipe(
-  withProviders([provideEffectUploadsView(), provideEffectUploadsEvents()]),
+  withProviders(() => [
+    provideEffectUploadsView(),
+    provideEffectUploadsEvents(),
+  ]),
 );
 
 export default EffectUploads;

@@ -46,7 +46,7 @@ describe('send context session DOM capture', () => {
       const { save } = yield* CorrelatedClickView();
       return button({ click: save }, 'Save');
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideCorrelatedClickView(),
         ...provideSendContextSession(),
       ]),

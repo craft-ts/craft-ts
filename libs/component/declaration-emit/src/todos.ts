@@ -44,5 +44,5 @@ export const { TodoList, provideTodoList } = craftService(
 export const TodoSummary = sealComponent(
   craftComponent('TodoSummary', () =>
     ul([li([p(TodoList.count)]), li([p(TodoList.todos.status)])]),
-  ).pipe(withProviders([provideTodoList()])),
+  ).pipe(withProviders(() => [provideTodoList()])),
 );

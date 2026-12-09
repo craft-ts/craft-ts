@@ -731,6 +731,7 @@ export type ComponentExceptionGenerator = (
 ) => Generator<unknown, void, unknown>;
 
 export type ComponentCompositionDefinition = {
+  /** A provider list known where the operator is applied. */
   readonly providers?: readonly CraftServiceProvider[];
   /** Resolved once per rendered instance; input readers keep the scope reactive. */
   readonly componentProviders?: (
@@ -1411,6 +1412,11 @@ type PipedComponent<
     >
   : never;
 
+/** What `.pipe(...)` takes: a directive, or an operator built from the component. */
+type PipeableDirective =
+  | CraftDirective
+  | ((component: CraftComponent<any, any>) => CraftDirective);
+
 export interface CraftComponent<
   Props extends object = Record<never, never>,
   // Not `{}`: a component typed without its contract must not prove anything.
@@ -1523,7 +1529,7 @@ export interface CraftComponent<
       Name
     >;
     (
-      ...directives: readonly [CraftDirective, CraftDirective]
+      ...directives: readonly [PipeableDirective, PipeableDirective]
     ): CraftComponent<any, any>;
   };
 }

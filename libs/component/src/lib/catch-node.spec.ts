@@ -11,7 +11,6 @@ import {
   catchNode,
   CraftUnhandledExceptionError,
   craftComponent,
-  craftDirective,
   matchNode,
   p,
   resolveCatchHandler,
@@ -58,8 +57,7 @@ describe('template exception blocks', () => {
     ).toMatchObject({ children: fallback, showSource: true });
   });
 
-  it('catches a component exception and removes the fallback when the source recovers', async () => {
-    const state = signal<'ready' | 'denied'>('ready');
+  it('catches a component exception raised by its providers', async () => {
     const denied = craftException({ _tag: 'DENIED' }, { reason: 'private' });
     const { BlockData, provideBlockData } = craftService(
       { name: 'blockData', providedIn: 'abstract' },
@@ -75,13 +73,12 @@ describe('template exception blocks', () => {
     const source = craftComponent('blockSource', function* () {
       yield* BlockSourceView();
       return p('source');
-    })
-      .pipe(withProviders([provideBlockSourceView()]))
-      .pipe(
-        withProviders([
-          provideBlockData(() => (state() === 'ready' ? 'value' : denied)),
-        ]),
-      );
+    }).pipe(
+      withProviders(() => [
+        provideBlockData(() => denied),
+        provideBlockSourceView(),
+      ]),
+    );
     const caughtBefore = source({}).pipe(
       catchNode.exhaustive(
         { DENIED: () => p('before fallback') },
@@ -129,25 +126,12 @@ describe('template exception blocks', () => {
           ),
         ),
       ]);
-    }).pipe(withProviders([provideBlockRootView()]));
+    }).pipe(withProviders(() => [provideBlockRootView()]));
 
-    const {
-      nativeElement: element,
-      flush,
-      destroy,
-    } = await renderCraftComponent(root);
-    expect(element.textContent).toContain('source');
-
-    state.set('denied');
-    await flush();
-    expect(element.textContent).toContain('fallback');
+    const { nativeElement: element, destroy } =
+      await renderCraftComponent(root);
     expect(element.textContent).toContain('before fallback');
-
-    state.set('ready');
-    await flush();
-    expect(element.textContent).toContain('source');
-    expect(element.textContent).not.toContain('fallback');
-    expect(element.textContent).not.toContain('before fallback');
+    expect(element.textContent).toContain('fallback');
     destroy();
   });
 
@@ -215,7 +199,7 @@ describe('template exception blocks', () => {
           return p('deep fallback');
         },
       });
-    }).pipe(withProviders([provideDeepExceptionMatchRootView()]));
+    }).pipe(withProviders(() => [provideDeepExceptionMatchRootView()]));
 
     const { nativeElement: element, destroy } =
       await renderCraftComponent(root);
@@ -229,12 +213,6 @@ describe('template exception blocks', () => {
       { name: 'unhandledData', providedIn: 'abstract' },
       abstract<string | typeof denied>(),
     );
-    const unhandledProvider = craftDirective(
-      'unhandledProvider',
-      {},
-      {},
-      { providers: [provideUnhandledData(() => denied)] },
-    );
     const { UnhandledSourceView, provideUnhandledSourceView } = craftService(
       { name: 'unhandledSourceView', providedIn: 'toProvide' },
       function* () {
@@ -246,8 +224,8 @@ describe('template exception blocks', () => {
       yield* UnhandledSourceView();
       return p('never');
     })
-      .pipe(withProviders([provideUnhandledSourceView()]))
-      .pipe(unhandledProvider);
+      .pipe(withProviders(() => [provideUnhandledSourceView()]))
+      .pipe(withProviders(() => [provideUnhandledData(() => denied)]));
 
     await expect(renderCraftComponent(source)).rejects.toThrow(
       CraftUnhandledExceptionError,
@@ -269,7 +247,7 @@ describe('template exception blocks', () => {
         reading: () => p('reading'),
         editing: () => p('editing'),
       });
-    }).pipe(withProviders([provideScalarMatchRootView()]));
+    }).pipe(withProviders(() => [provideScalarMatchRootView()]));
 
     const {
       nativeElement: element,

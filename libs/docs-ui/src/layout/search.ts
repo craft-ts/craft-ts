@@ -131,4 +131,4 @@ export const DocSearch = craftComponent(
       ]),
     });
   },
-).pipe(withProviders([provideDocSearchView()]));
+).pipe(withProviders(() => [provideDocSearchView()]));

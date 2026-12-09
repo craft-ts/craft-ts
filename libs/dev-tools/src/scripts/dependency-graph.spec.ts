@@ -771,7 +771,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
         const Checkout = craftComponent(
           'Checkout',
           () => div([]),
-        ).pipe(withProviders([provideCart()]));
+        ).pipe(withProviders(() => [provideCart()]));
 
         export const appRoutes = craftRoutes('appRoutes', [
           craftRoute('/admin', { path: '/admin', providers: [provideUser()] }),
@@ -1501,6 +1501,10 @@ describe('analyzeDependencyGraph service access', () => {
         { name: 'unitsView', providedIn: 'global' },
         function* () {},
       );
+      export const { OtherView, provideOtherView } = craftService(
+        { name: 'otherView', providedIn: 'toProvide' },
+        function* () {},
+      );
     `;
 
     const edgesBetween = (
@@ -1548,16 +1552,16 @@ describe('analyzeDependencyGraph service access', () => {
       ).toHaveLength(1);
     });
 
-    it('draws provides for withComponentProviders, and not for a service that is only read', async () => {
+    it('draws provides for withProviders, and not for a service that is only read', async () => {
       const root = await fixture({
         'views.ts': VIEWS,
         'badge.ts': `
           ${CRAFT_STUBS}
-          declare function withComponentProviders(...args: unknown[]): unknown;
+          declare function withProviders(...args: unknown[]): unknown;
           import { StatusView, provideStatusView } from './views';
           export const Badge = craftComponent('Badge', () =>
             span({}, StatusView.emoji),
-          ).pipe(withComponentProviders(() => [provideStatusView()]));
+          ).pipe(withProviders(() => [provideStatusView()]));
         `,
       });
 
@@ -1570,11 +1574,47 @@ describe('analyzeDependencyGraph service access', () => {
         expect.objectContaining({
           details: {
             helper: 'provideStatusView',
-            via: 'withComponentProviders',
+            via: 'withProviders',
           },
         }),
       ]);
       expect(edgesBetween(graph, 'Badge', 'provides', 'unitsView')).toEqual([]);
+    });
+
+    it('draws provides for the providers of both withDynamicProviders branches', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'badge.ts': `
+          ${CRAFT_STUBS}
+          declare function withDynamicProviders(...args: unknown[]): unknown;
+          import { StatusView, provideStatusView, provideOtherView } from './views';
+          export const Badge = craftComponent('Badge', () =>
+            span({}, StatusView.emoji),
+          ).pipe(
+            withDynamicProviders(() => ({
+              when: () => true,
+              then: () => [provideStatusView()],
+              else: () => [provideOtherView()],
+            })),
+          );
+        `,
+      });
+
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+
+      expect(edgesBetween(graph, 'Badge', 'provides', 'statusView')).toEqual([
+        expect.objectContaining({
+          details: expect.objectContaining({ via: 'withDynamicProviders' }),
+        }),
+      ]);
+      expect(edgesBetween(graph, 'Badge', 'provides', 'otherView')).toEqual([
+        expect.objectContaining({
+          details: expect.objectContaining({ via: 'withDynamicProviders' }),
+        }),
+      ]);
     });
 
     it('draws a service reading another through an import', async () => {

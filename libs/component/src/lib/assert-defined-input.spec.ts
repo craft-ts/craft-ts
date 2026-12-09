@@ -17,7 +17,6 @@ import {
   span,
   type Input,
   type CraftNodeChildren,
-  withComponentProviders,
 } from '../index';
 import type { CraftNodeChildrenExceptions } from './render/vnode';
 import { renderCraftComponent } from './testing';
@@ -59,7 +58,7 @@ describe('assertDefinedInput', () => {
         });
       },
     ).pipe(
-      withComponentProviders(({ sourceValue }) => [
+      withProviders(({ sourceValue }) => [
         provideAssertDefinedInputTypeChildView({ sourceValue }),
       ]),
     );
@@ -121,7 +120,7 @@ describe('assertDefinedInput', () => {
         });
       },
     ).pipe(
-      withComponentProviders(({ sourceValue }) => [
+      withProviders(({ sourceValue }) => [
         provideAssertDefinedInputRuntimeChildView({ sourceValue }),
       ]),
     );
@@ -154,7 +153,7 @@ describe('assertDefinedInput', () => {
           }),
         ),
       ]);
-    }).pipe(withProviders([provideAssertDefinedInputRuntimeRootView()]));
+    }).pipe(withProviders(() => [provideAssertDefinedInputRuntimeRootView()]));
 
     const {
       nativeElement: element,
@@ -203,7 +202,7 @@ describe('assertDefinedInput', () => {
         });
       },
     ).pipe(
-      withComponentProviders(({ sourceValue }) => [
+      withProviders(({ sourceValue }) => [
         provideAssertDefinedInputValueCatchChildView({ sourceValue }),
       ]),
     );
@@ -230,7 +229,9 @@ describe('assertDefinedInput', () => {
         yield* AssertDefinedInputValueCatchRootView();
         return section([child({ sourceValue: status })]);
       },
-    ).pipe(withProviders([provideAssertDefinedInputValueCatchRootView()]));
+    ).pipe(
+      withProviders(() => [provideAssertDefinedInputValueCatchRootView()]),
+    );
 
     const {
       nativeElement: element,
@@ -279,7 +280,7 @@ describe('assertDefinedInput', () => {
         });
       },
     ).pipe(
-      withComponentProviders(({ sourceValue }) => [
+      withProviders(({ sourceValue }) => [
         provideAssertDefinedInputUnhandledChildView({ sourceValue }),
       ]),
     );
@@ -305,7 +306,7 @@ describe('assertDefinedInput', () => {
         });
         return section(unhandled as unknown as CraftNodeChildren);
       },
-    ).pipe(withProviders([provideAssertDefinedInputUnhandledRootView()]));
+    ).pipe(withProviders(() => [provideAssertDefinedInputUnhandledRootView()]));
 
     await expect(renderCraftComponent(root)).rejects.toThrow(
       CraftUnhandledExceptionError,

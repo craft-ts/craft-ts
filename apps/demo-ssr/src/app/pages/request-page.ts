@@ -64,4 +64,4 @@ export const RequestPage = craftComponent('SsrRequestPage', () =>
       ]),
     ]),
   ),
-).pipe(withProviders([provideSsrRequestPageView()]));
+).pipe(withProviders(() => [provideSsrRequestPageView()]));

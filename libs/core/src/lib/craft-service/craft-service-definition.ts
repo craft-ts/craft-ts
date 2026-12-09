@@ -93,7 +93,7 @@ export function abstract<Contract>(): AbstractMarker<Contract> {
  *
  * - Use `toProvide` for mutable state or context owned by a component, feature,
  *   or route, even when only one component currently consumes it. Configure
- *   component-owned services with `withComponentProviders` when their values
+ *   component-owned services with `withProviders` when their values
  *   come from component inputs; consumers then resolve `X()` without repeating
  *   those values. The service is created when its provider token is first
  *   resolved, not when `provideX()` is called.

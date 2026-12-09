@@ -127,4 +127,4 @@ export const Checklist = craftComponent(
       ]),
       small({ class: example.hint }, ControlRoomChecklistView.done.summary),
     ]),
-).pipe(withProviders([provideControlRoomChecklistView()]));
+).pipe(withProviders(() => [provideControlRoomChecklistView()]));

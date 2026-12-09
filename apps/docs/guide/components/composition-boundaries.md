@@ -35,7 +35,7 @@ export const WorkspaceBrowser = craftComponent(
     const workspace = yield* Workspace();
     return div([Toolbar(), FileTree(), Preview()]);
   },
-).pipe(withProviders([provideWorkspace()]));
+).pipe(withProviders(() => [provideWorkspace()]));
 ```
 
 ```ts

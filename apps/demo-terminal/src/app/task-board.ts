@@ -57,4 +57,4 @@ export const TaskBoard = craftComponent('TerminalTaskBoard', () =>
     ),
     row([text('↑↓ or click: select'), text('⏎ done'), text('^C quit')]),
   ]),
-).pipe(withProviders([provideTasks()]));
+).pipe(withProviders(() => [provideTasks()]));

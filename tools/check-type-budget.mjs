@@ -154,7 +154,7 @@ const UsesWide = craftComponent('UsesWide', function* () {
   const reset: (next: number) => unknown = wide.reset${lastReset};
   void reset;
   return div([p(wide.label${lastLabel}), p(wide.label1)]);
-}).pipe(withProviders([provideWide()]));
+}).pipe(withProviders(() => [provideWide()]));
 export const proven: RouteCheckedDI<ComponentDepsOf<typeof UsesWide>, never> = true;`;
 }
 

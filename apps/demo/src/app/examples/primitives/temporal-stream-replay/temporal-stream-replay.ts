@@ -170,6 +170,6 @@ const TemporalStreamReplay = craftComponent('TemporalStreamReplay', () =>
       ]),
     ]),
   ]),
-).pipe(withProviders([provideTemporalReplayView()]));
+).pipe(withProviders(() => [provideTemporalReplayView()]));
 
 export default TemporalStreamReplay;

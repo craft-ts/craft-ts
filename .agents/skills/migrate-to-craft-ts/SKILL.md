@@ -106,7 +106,7 @@ cannot be inferred safely. Preserve unrelated user changes.
 - Use `CraftRouter` directly instead of wrapping Angular Router.
 - Use `providedIn: 'toProvide'` for state or context owned by a component,
   feature, or route—even if only one component uses it. Pass component inputs
-  once through `withComponentProviders`; consumers call `X()` without them.
+  once through `withProviders(inputs => [...])`; consumers call `X()` without them.
 - Use `providedIn: 'function'` for reusable logic composed by other services
   when each invocation needs its own inputs and service context. Every helper
   call creates a fresh context; do not use it as a cached component store.
@@ -121,6 +121,18 @@ cannot be inferred safely. Preserve unrelated user changes.
 - Wrap dependent primitives in `yield* track(...)`.
 - Use `query` for reads and `mutation` for writes. Keep mutations with the
   lifecycle owner when moving subscription callbacks would alter semantics.
+
+Component providers, before and after (`withComponentProviders` is removed;
+`withProviders` takes a callback and builds one stable scope per instance):
+
+```ts
+// Before
+craftComponent('Profile', t).pipe(withProviders([provideStore()]));
+craftComponent('Profile', t).pipe(withComponentProviders(({ id }) => [provideCard({ id })]));
+// After
+craftComponent('Profile', t).pipe(withProviders(() => [provideStore()]));
+craftComponent('Profile', t).pipe(withProviders(({ id }) => [provideCard({ id })]));
+```
 
 ### Routes
 

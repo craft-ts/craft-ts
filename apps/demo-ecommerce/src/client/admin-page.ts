@@ -1234,7 +1234,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       () => productEditor,
     ),
   ]);
-}).pipe(withProviders([provideAdminView()]));
+}).pipe(withProviders(() => [provideAdminView()]));
 
 const AdminPage = craftComponent('EcommerceAdminPage', function* () {
   const session = yield* Session();

@@ -154,6 +154,6 @@ export const pendingNodeExceptionDemo = craftComponent(
           }),
         ),
     ]),
-).pipe(withProviders([providePendingNodeExceptionDemoView()]));
+).pipe(withProviders(() => [providePendingNodeExceptionDemoView()]));
 
 export default pendingNodeExceptionDemo;

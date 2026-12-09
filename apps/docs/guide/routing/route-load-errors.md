@@ -149,7 +149,7 @@ export const MyRouteLoadErrorScreen = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideHostName('component:MyRouteLoadErrorScreen')]));
+).pipe(withProviders(() => [provideHostName('component:MyRouteLoadErrorScreen')]));
 ```
 
 `CraftRouteLoadError()` yields a signal of the reserved `craftException`. Its payload includes:

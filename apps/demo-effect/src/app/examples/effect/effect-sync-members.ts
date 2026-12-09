@@ -260,6 +260,6 @@ const EffectSyncMembersComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectSyncMembersView()]));
+).pipe(withProviders(() => [provideEffectSyncMembersView()]));
 
 export default EffectSyncMembersComponent;

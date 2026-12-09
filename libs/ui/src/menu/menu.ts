@@ -163,4 +163,4 @@ export const DocMenu = craftComponent('DocMenu', function* (props: MenuInput) {
       rows,
     ),
   ]);
-}).pipe(withProviders([provideDocMenuView()]));
+}).pipe(withProviders(() => [provideDocMenuView()]));

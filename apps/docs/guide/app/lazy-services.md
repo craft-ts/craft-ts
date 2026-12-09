@@ -161,9 +161,7 @@ const { Search, provideSearch } = craftService(
 Mount `provideSearch()` on the component or route that owns this loading and
 search state. `toProvide` gives that owner one lazy instance. If its
 configuration comes from component inputs, pass it once with
-`withComponentProviders`; the service itself is then resolved with `Search()`.
-
-
+`withProviders(({ ... }) => [...])`; the service itself is then resolved with `Search()`.
 
 Exception propagation is fully typed, with **no** manual plumbing:
 

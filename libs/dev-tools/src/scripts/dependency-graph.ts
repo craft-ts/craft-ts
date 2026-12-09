@@ -25,6 +25,7 @@ import {
   collectEffectServices,
   collectEffectServiceUsage,
 } from './effect-dependency-graph.js';
+import providerOperators from '../eslint-rules/component-provider-operators.cjs';
 import { collectDataFlowGraph } from './data-flow-graph.js';
 import {
   attachNodeMetrics,
@@ -527,9 +528,7 @@ export function analyzeDependencyGraph(
       const matches = sourceFiles.filter((file) => {
         const local = relative(scope, file.getFilePath());
         return (
-          local !== '..' &&
-          !local.startsWith(`..${sep}`) &&
-          !isAbsolute(local)
+          local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local)
         );
       });
       if (matches.length === 0) {
@@ -1907,12 +1906,12 @@ function isServiceBindingSite(
  * `analyzeComponents` and `analyzeServiceBodies` link a service when they meet
  * a *call* to it that they can bind. A template that reads
  * `StatusView.statusEmoji`, a service that reads `yield* ClientUnits()` through
- * an import, or `.pipe(withComponentProviders(...))` leaves no such call, and
+ * an import, or `.pipe(withProviders(...))` leaves no such call, and
  * the graph would call the service unused. Every reference the access scan
  * counted is therefore given its owner here, and an edge when none exists:
  *
  * - a read: `owner depends-on service`, and `uses-property` on the member read;
- * - a provision in `withComponentProviders` / `withProviders`:
+ * - a provision in `withProviders` / `withDynamicProviders`:
  *   `component provides service`.
  *
  * An edge already drawn is left alone — it carries more than this pass knows
@@ -1941,7 +1940,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
       if (byCall) return byCall;
       const byRoute = routeByObject.get(ancestor);
       if (byRoute) return byRoute;
-      // `craftComponent(...).pipe(withComponentProviders(...))`: the pipe is
+      // `craftComponent(...).pipe(withProviders(...))`: the pipe is
       // the parent of the component call's value, not an ancestor of its call.
       if (Node.isCallExpression(ancestor)) {
         const expression = ancestor.getExpression();
@@ -2076,7 +2075,10 @@ function readMemberPath(identifier: import('ts-morph').Identifier): string[] {
   }
 }
 
-const PROVIDER_OPERATORS = new Set(['withComponentProviders', 'withProviders']);
+/** The operators a component pipes to declare its providers. */
+const COMPONENT_PROVIDER_OPERATORS: ReadonlySet<string> = new Set(
+  providerOperators.COMPONENT_PROVIDER_OPERATORS,
+);
 
 /**
  * `component provides service` for a provider listed in a component operator.
@@ -2095,7 +2097,7 @@ function linkComponentProviders(
       SyntaxKind.CallExpression,
     )) {
       const name = operator.getExpression().getText();
-      if (!PROVIDER_OPERATORS.has(name)) continue;
+      if (!COMPONENT_PROVIDER_OPERATORS.has(name)) continue;
       let owner = ownerOf(operator);
       if (!owner && name === 'withProviders') {
         const receiver = operator
@@ -4620,14 +4622,8 @@ function collectProviderCalls(
   }
 }
 
-const COMPONENT_PROVIDER_OPERATORS = new Set([
-  'withProviders',
-  'withComponentProviders',
-  'withDynamicProviders',
-]);
-
 /**
- * A component declares its own providers with `.pipe(withProviders([...]))`
+ * A component declares its own providers with `.pipe(withProviders(() => [...]))`
  * chained on the `craftComponent(...)` call, so they are read from that chain.
  */
 function collectComponentProviders(

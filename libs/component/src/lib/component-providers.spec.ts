@@ -14,14 +14,13 @@ import {
   catchNode,
   craftComponent,
   p,
-  withComponentProviders,
   withProviders,
   type ComponentInitializationExceptionsOf,
   type Input,
 } from '../index';
 import { renderCraftComponent } from './testing';
 
-describe('withComponentProviders', () => {
+describe('withProviders', () => {
   it('infers inputs and preserves per-instance services across input and host updates', async () => {
     let factoryCalls = 0;
     let serviceCalls = 0;
@@ -45,7 +44,7 @@ describe('withComponentProviders', () => {
         return p({ title: inputs.profileId }, service.label);
       },
     ).pipe(
-      withComponentProviders(({ profileId }) => {
+      withProviders(({ profileId }) => {
         expectTypeOf(profileId).toEqualTypeOf<Input<string>>();
         factoryCalls += 1;
         return [provideProfileContext({ profileId })];
@@ -131,7 +130,7 @@ describe('withComponentProviders', () => {
         return p(shared.label);
       },
     ).pipe(
-      withComponentProviders(({ profileId }) => [
+      withProviders(({ profileId }) => [
         provideConsumer(),
         provideShared({ profileId }),
       ]),
@@ -156,11 +155,11 @@ describe('withComponentProviders', () => {
     );
     const Base = craftComponent('ProviderOrder', () => p(Label));
     const First = Base.pipe(
-      withComponentProviders(() => [provideLabel(() => 'first')]),
-    ).pipe(withProviders([provideLabel(() => 'last')]));
-    const Second = Base.pipe(withProviders([provideLabel(() => 'first')])).pipe(
-      withComponentProviders(() => [provideLabel(() => 'last')]),
-    );
+      withProviders(() => [provideLabel(() => 'first')]),
+    ).pipe(withProviders(() => [provideLabel(() => 'last')]));
+    const Second = Base.pipe(
+      withProviders(() => [provideLabel(() => 'first')]),
+    ).pipe(withProviders(() => [provideLabel(() => 'last')]));
     for (const component of [First, Second]) {
       const rendered = await renderCraftComponent(component);
       expect(rendered.element.textContent).toBe('last');
@@ -175,7 +174,7 @@ describe('withComponentProviders', () => {
       abstract<string | typeof denied>(),
     );
     const Profile = craftComponent('DeniedProfile', () => p('profile')).pipe(
-      withComponentProviders(() => [provideAccess(() => denied)]),
+      withProviders(() => [provideAccess(() => denied)]),
     );
     expectTypeOf<
       ComponentInitializationExceptionsOf<typeof Profile>
@@ -207,9 +206,7 @@ describe('withComponentProviders', () => {
       (inputs: { profileId: Input<string> }) => p(inputs.profileId),
     );
     const _Profile = Base.pipe(
-      withComponentProviders(({ profileId }) => [
-        provideBound({ id: profileId }),
-      ]),
+      withProviders(({ profileId }) => [provideBound({ id: profileId })]),
     );
     type Dependencies = ComponentDepsOf<typeof _Profile>;
     expectTypeOf<keyof Dependencies['provided']>().toEqualTypeOf<'Bound'>();
@@ -223,20 +220,16 @@ describe('withComponentProviders', () => {
         const service = yield* Bound();
         return p(service.id);
       },
-    ).pipe(
-      withComponentProviders(({ profileId }) => [
-        provideBound({ id: profileId }),
-      ]),
-    );
+    ).pipe(withProviders(({ profileId }) => [provideBound({ id: profileId })]));
     expectTypeOf<
       keyof ComponentDepsOf<typeof Consumed>['missingProvider']
     >().toEqualTypeOf<'Dependency'>();
     const _Complete = Consumed.pipe(
-      withComponentProviders(({ profileId }) => [
+      withProviders(({ profileId }) => [
         provideDependency(),
         provideBound({ id: profileId }),
       ]),
-    ).pipe(withProviders([]));
+    ).pipe(withProviders(() => []));
     expectTypeOf<
       keyof ComponentDepsOf<typeof _Complete>['provided']
     >().toEqualTypeOf<'Bound' | 'Dependency'>();
@@ -245,7 +238,7 @@ describe('withComponentProviders', () => {
     >().toEqualTypeOf<never>();
 
     Base.pipe(
-      withComponentProviders(
+      withProviders(
         ({
           // @ts-expect-error — only template inputs are available.
           missing,
@@ -257,7 +250,7 @@ describe('withComponentProviders', () => {
       (inputs: { profileId: Input<number> }) => p(inputs.profileId),
     );
     Numeric.pipe(
-      withComponentProviders(({ profileId }) => [
+      withProviders(({ profileId }) => [
         // @ts-expect-error — a number reader cannot configure a string reader.
         provideBound({ id: profileId }),
       ]),

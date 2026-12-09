@@ -45,6 +45,6 @@ const AppShell = craftComponent('AppShell', function* () {
     ]),
     main(CraftRouterOutlet()),
   ]);
-}).pipe(withProviders([provideAppShellView()]));
+}).pipe(withProviders(() => [provideAppShellView()]));
 
 export { AppShell };

@@ -47,6 +47,48 @@ describe('components migration', () => {
     expect(second.diagnostics).toEqual([]);
   });
 
+  it('turns provider lists into callbacks and withComponentProviders into withProviders', async () => {
+    const root = await fixture({
+      'tsconfig.json': '{}',
+      'card.ts': `
+        import {
+          craftComponent,
+          withComponentProviders,
+          withProviders,
+        } from '@craft-ts/component';
+        export const Card = craftComponent('Card', () => [])
+          .pipe(withProviders([provideStore()]))
+          .pipe(withComponentProviders(({ id }) => [provideCard({ id })]));
+      `,
+      'badge.ts': `
+        import { craftComponent, withComponentProviders } from '@craft-ts/component';
+        export const Badge = craftComponent('Badge', () => []).pipe(
+          withComponentProviders(() => [provideBadge()]),
+        );
+      `,
+    });
+
+    const run = () =>
+      runComponentsMigration({
+        rootDir: root,
+        write: true,
+        log: () => undefined,
+      });
+    const first = await run();
+    const card = await readFile(join(root, 'card.ts'), 'utf8');
+    const badge = await readFile(join(root, 'badge.ts'), 'utf8');
+
+    expect(first.diagnostics).toEqual([]);
+    expect(card).toContain('withProviders(() => [provideStore()])');
+    expect(card).toContain('withProviders(({ id }) => [provideCard({ id })])');
+    expect(card).not.toContain('withComponentProviders');
+    expect(badge).toContain(
+      "import { craftComponent, withProviders } from '@craft-ts/component'",
+    );
+    expect(badge).toContain('withProviders(() => [provideBadge()])');
+    expect((await run()).changedFiles).toEqual([]);
+  });
+
   it('folds the logic factory into the template generator', async () => {
     const root = await fixture({
       'tsconfig.json': '{}',

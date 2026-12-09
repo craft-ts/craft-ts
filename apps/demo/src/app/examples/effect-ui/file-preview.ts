@@ -167,6 +167,6 @@ const EffectFilePreview = craftComponent('EffectFilePreview', () =>
         ]),
     }),
   ]),
-).pipe(withProviders([provideEffectFilePreviewView()]));
+).pipe(withProviders(() => [provideEffectFilePreviewView()]));
 
 export default EffectFilePreview;

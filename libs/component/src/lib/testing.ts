@@ -771,7 +771,7 @@ async function setupCraftDirectiveTemplateTestImpl<
   const synthetic = craftComponent(
     `CraftDirectiveTemplate:${definition.name}`,
     decoratedTemplate as ComponentTemplate,
-  ).pipe(withProviders(definition.service));
+  ).pipe(withProviders(() => definition.service));
   const { host, mounted, mocks, parent } = componentTemplateMount(
     synthetic,
     options.inputs,

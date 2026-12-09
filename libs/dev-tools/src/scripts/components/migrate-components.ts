@@ -133,6 +133,8 @@ export async function runComponentsMigration(
       }
     }
 
+    if (migrateProviderOperators(sourceFile)) touched.add(sourceFile);
+
     const directiveCalls = sourceFile
       .getDescendantsOfKind(SyntaxKind.CallExpression)
       .filter((call) => call.getExpression().getText() === 'craftDirective');
@@ -255,7 +257,7 @@ function foldLogicIntoTemplate(
 
 /**
  * `craftComponent(name, template)` takes no configuration. An old `{}` goes,
- * and `{ providers }` becomes `.pipe(withProviders(providers))`.
+ * and `{ providers }` becomes `.pipe(withProviders(() => providers))`.
  */
 function dropConfigurationArgument(
   call: CallExpression,
@@ -279,7 +281,9 @@ function dropConfigurationArgument(
   const providers = only.getInitializer()?.getText();
   if (!providers) return 'manual';
   call.removeArgument(1);
-  call.replaceWithText(`${call.getText()}.pipe(withProviders(${providers}))`);
+  call.replaceWithText(
+    `${call.getText()}.pipe(withProviders(() => ${providers}))`,
+  );
   const componentImport = sourceFile
     .getImportDeclarations()
     .find((declaration) =>
@@ -296,6 +300,73 @@ function dropConfigurationArgument(
     componentImport.addNamedImport('withProviders');
   }
   return 'dropped';
+}
+
+/**
+ * `withProviders` takes a callback, like a route's `.withProviders(...)`, and
+ * `withComponentProviders` is that same operator: a list becomes `() => list`,
+ * and the former name becomes `withProviders`.
+ */
+function migrateProviderOperators(sourceFile: SourceFile): boolean {
+  const imports = sourceFile
+    .getImportDeclarations()
+    .filter((declaration) =>
+      declaration.getModuleSpecifierValue().startsWith('@craft-ts/component'),
+    );
+  const specifiers = imports.flatMap((declaration) =>
+    declaration.getNamedImports(),
+  );
+  const legacy = specifiers.find(
+    (specifier) => specifier.getName() === 'withComponentProviders',
+  );
+  const operators = new Set(
+    specifiers
+      .filter((specifier) =>
+        ['withProviders', 'withComponentProviders'].includes(
+          specifier.getName(),
+        ),
+      )
+      .map(
+        (specifier) =>
+          specifier.getAliasNode()?.getText() ?? specifier.getName(),
+      ),
+  );
+  if (operators.size === 0) return false;
+
+  let changed = false;
+  const calls = sourceFile
+    .getDescendantsOfKind(SyntaxKind.CallExpression)
+    .filter((call) => operators.has(call.getExpression().getText()))
+    .sort((a, b) => b.getStart() - a.getStart());
+  for (const call of calls) {
+    const callee = call.getExpression();
+    const argument = call.getArguments()[0];
+    if (argument && !asFunction(argument)) {
+      argument.replaceWithText(`() => ${argument.getText()}`);
+      changed = true;
+    }
+    if (
+      legacy &&
+      !legacy.getAliasNode() &&
+      callee.getText() === 'withComponentProviders'
+    ) {
+      callee.replaceWithText('withProviders');
+      changed = true;
+    }
+  }
+  if (legacy) {
+    const declaration = legacy.getImportDeclaration();
+    const hasModern = declaration
+      .getNamedImports()
+      .some((specifier) => specifier.getName() === 'withProviders');
+    if (hasModern || legacy.getAliasNode()) {
+      legacy.remove();
+    } else {
+      legacy.setName('withProviders');
+    }
+    changed = true;
+  }
+  return changed;
 }
 
 function asFunction(node: Node | undefined): FunctionLikeArgument | undefined {

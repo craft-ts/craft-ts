@@ -23,7 +23,7 @@ Use this skill when a task touches dependency injection, service architecture, o
 2. Choose the right primitive:
    - State or context owned by a component, feature, or route ->
      `craftService({ name, providedIn: 'toProvide' }, function* () { ... })`.
-     Mount `provideX()` at that owner; use `withComponentProviders` when the
+     Mount `provideX()` at that owner; use `withProviders(inputs => [...])` when the
      configuration comes from component inputs. Consumers resolve `X()` without
      repeating those inputs.
    - Reusable logic composed by other services, where each invocation should
@@ -54,10 +54,22 @@ Use this skill when a task touches dependency injection, service architecture, o
 
 5. Update DI registration:
    - Add `provideX(...)` where the selected scope requires it.
-   - For component-owned inputs, use `withComponentProviders` to pass them once
+   - For component-owned inputs, use `withProviders(inputs => [...])` to pass them once
      into a `toProvide` service.
    - Keep route-level providers close to the route that owns the instance.
    - Re-export cumulative route provider names only when child route files need them.
+
+Component providers, before and after (`withComponentProviders` is removed;
+`withProviders` takes a callback and builds one stable scope per instance):
+
+```ts
+// Before
+craftComponent('Profile', t).pipe(withProviders([provideStore()]));
+craftComponent('Profile', t).pipe(withComponentProviders(({ id }) => [provideCard({ id })]));
+// After
+craftComponent('Profile', t).pipe(withProviders(() => [provideStore()]));
+craftComponent('Profile', t).pipe(withProviders(({ id }) => [provideCard({ id })]));
+```
 
 6. Refresh generated artifacts:
    - Keep route DI checks tied to the migrated Craft component with `ComponentDepsOf`.

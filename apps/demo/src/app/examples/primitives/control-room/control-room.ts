@@ -83,7 +83,7 @@ const ControlRoom = craftComponent('ControlRoom', () =>
       ),
     ),
   ]),
-).pipe(withProviders([provideControlRoomView()]));
+).pipe(withProviders(() => [provideControlRoomView()]));
 
 // The route registry verifies many lazy demo components together: the route
 // gets the sealed component, which keeps its DI contract (the route proof

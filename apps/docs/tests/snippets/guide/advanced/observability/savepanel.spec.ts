@@ -13,7 +13,7 @@ const save = () => console.debug('saved');
 export const SavePanel = craftComponent('SavePanel', () =>
   button('save', { type: 'button', click: save }, 'Save'),
 ).pipe(
-  withProviders([
+  withProviders(() => [
     provideCraftDomEventHook((interaction, next) => {
       console.debug(interaction.interactionName, interaction.event);
       return next();
