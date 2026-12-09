@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/i18n",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Type-safe internationalisation integrated with CraftTS",
   "author": "Romain Geffrault",
   "homepage": "https://craft-ts.github.io/craft/",
@@ -41,7 +41,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@craft-ts/core": "^0.12.0"
+    "@craft-ts/core": "^0.13.0"
   },
   "sideEffects": false
 }

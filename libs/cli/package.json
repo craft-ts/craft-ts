@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/cli",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "CraftTS deployment CLI: check a deployment manifest and resolve it to its artefact form",
   "sideEffects": true,
   "author": "Romain Geffrault",
@@ -40,12 +40,12 @@
     "craft-ts": "./src/bin/craft-ts.js"
   },
   "dependencies": {
-    "@craft-ts/attest": "^0.12.0",
-    "@craft-ts/deploy": "^0.12.0"
+    "@craft-ts/attest": "^0.13.0",
+    "@craft-ts/deploy": "^0.13.0"
   },
   "peerDependencies": {
-    "@craft-ts/dev-tools": "^0.12.0",
-    "@craft-ts/style-testing": "^0.12.0",
+    "@craft-ts/dev-tools": "^0.13.0",
+    "@craft-ts/style-testing": "^0.13.0",
     "typescript": ">=5.4.0"
   },
   "peerDependenciesMeta": {

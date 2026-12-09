@@ -1,3 +1,89 @@
+## 0.13.0 (2026-12-09)
+
+### 🚀 Features
+
+- ⚠️  **ai:** move the AI tooling out of core and component into @craft-ts/ai ([9178743f](https://github.com/craft-ts/craft-ts/commit/9178743f))
+- **component:** add withDynamicProviders and its stable-provider lint warning ([4e75c315](https://github.com/craft-ts/craft-ts/commit/4e75c315))
+- ⚠️  **core:** insertions expose what they yield ([92d029fc](https://github.com/craft-ts/craft-ts/commit/92d029fc))
+- ⚠️  **core:** make source$ a hot CraftStream shared with @craft-ts/stream ([ef9b342b](https://github.com/craft-ts/craft-ts/commit/ef9b342b))
+- **demo-ecommerce:** add an end-to-end agent debugging demo ([73303660](https://github.com/craft-ts/craft-ts/commit/73303660))
+- **devtools:** add a browser DevTools extension for CraftTS apps ([70cf3c0e](https://github.com/craft-ts/craft-ts/commit/70cf3c0e))
+- **guided-resume:** implement live-testing recommendations ([f9425361](https://github.com/craft-ts/craft-ts/commit/f9425361))
+- **log-mcp:** code mode for guided resume (session.execute, recipe.compose) ([9c8aacac](https://github.com/craft-ts/craft-ts/commit/9c8aacac))
+- ⚠️  **style:** make @craft-ts/style and style attestation usable without the CraftTS renderer ([93b74807](https://github.com/craft-ts/craft-ts/commit/93b74807))
+- **ui:** publish @craft-ts/ui ([2dec88ae](https://github.com/craft-ts/craft-ts/commit/2dec88ae))
+
+### 🩹 Fixes
+
+- ⚠️  release what we publish, keep effect out of @craft-ts/core ([98aab7d9](https://github.com/craft-ts/craft-ts/commit/98aab7d9))
+- clear the failing CI and behaviour checks on main ([f09acd1c](https://github.com/craft-ts/craft-ts/commit/f09acd1c))
+- align the docs, template converter and same-file rule with craftComponent(name, template) ([c9a3c8f5](https://github.com/craft-ts/craft-ts/commit/c9a3c8f5))
+- build referenced declarations before the ui, docs-ui and dashboard typechecks ([82240133](https://github.com/craft-ts/craft-ts/commit/82240133))
+- make the published packages, exported demos and starters installable ([a03f2659](https://github.com/craft-ts/craft-ts/commit/a03f2659))
+- **component:** verify DOM selectors on projected content ([20aaac75](https://github.com/craft-ts/craft-ts/commit/20aaac75))
+- **component:** let a layout's providers answer the content put in its slot ([d20a6051](https://github.com/craft-ts/craft-ts/commit/d20a6051))
+- **component:** block backslash protocol-relative URLs, keep comments closed and hydrate missing nodes in place ([75730ddc](https://github.com/craft-ts/craft-ts/commit/75730ddc))
+- **component:** stop a template binding whose first evaluation throws ([19a85b7e](https://github.com/craft-ts/craft-ts/commit/19a85b7e))
+- **component:** stop the component render effect after an initial render failure ([0225a8c5](https://github.com/craft-ts/craft-ts/commit/0225a8c5))
+- **core:** build a yielded service outside its consumer's tracking ([2c06bc59](https://github.com/craft-ts/craft-ts/commit/2c06bc59))
+- ⚠️  **core:** keep SSR runtime registries on each application's root injector ([e02bc84b](https://github.com/craft-ts/craft-ts/commit/e02bc84b))
+- ⚠️  **core:** let libraries built on Craft emit their declarations ([0b8f989f](https://github.com/craft-ts/craft-ts/commit/0b8f989f))
+- **core:** re-export the component brand keys as types ([d1c7ae15](https://github.com/craft-ts/craft-ts/commit/d1c7ae15))
+- **core:** write CraftFieldDirective state classes through the renderer ([074a08ed](https://github.com/craft-ts/craft-ts/commit/074a08ed))
+- **core:** write CraftFieldDirective control state through the renderer ([76329375](https://github.com/craft-ts/craft-ts/commit/76329375))
+- **core:** keep a source$ in its service's type once its payload is typed ([38ebeb8f](https://github.com/craft-ts/craft-ts/commit/38ebeb8f))
+- **dev-tools:** create the starter i18n runtime per application ([4604e3e0](https://github.com/craft-ts/craft-ts/commit/4604e3e0))
+- **dev-tools:** let a fresh starter pass its own lint and architecture checks ([091ca90e](https://github.com/craft-ts/craft-ts/commit/091ca90e))
+- **guided-resume:** make live recipe authoring work on apps without a registry bridge ([d0ce08cd](https://github.com/craft-ts/craft-ts/commit/d0ce08cd))
+- **guided-resume:** address the review of the live-recipe PR ([6345c2d3](https://github.com/craft-ts/craft-ts/commit/6345c2d3))
+- **render:** discharge context obligations only at ancestors ([43deb9b9](https://github.com/craft-ts/craft-ts/commit/43deb9b9))
+
+### 🔥 Performance
+
+- **component:** release detached subtrees without removing their nodes one by one ([ac11449f](https://github.com/craft-ts/craft-ts/commit/ac11449f))
+
+### ⚠️  Breaking Changes
+
+- **core:** let libraries built on Craft emit their declarations  ([0b8f989f](https://github.com/craft-ts/craft-ts/commit/0b8f989f))
+- **core:** make source$ a hot CraftStream shared with @craft-ts/stream  ([ef9b342b](https://github.com/craft-ts/craft-ts/commit/ef9b342b))
+  source$ emit updates value() before notifying; a throwing
+  subscriber no longer prevents later ones (error rethrown afterwards); source$
+  completes its subscribers when its owner is destroyed and ignores later emits;
+  on$ callbacks on sources run in the host craft context and returned
+  generators are driven; on$ reports stream failures to CraftErrorHandler instead
+  of throwing into the producer; the CraftStream carrier moved to
+  @craft-ts/core/internal (still re-exported by @craft-ts/stream); the pipe
+  generator now writes libs/core/src/lib/stream-kernel/craft-stream-pipe.generated.ts.
+- **ai:** move the AI tooling out of core and component into @craft-ts/ai  ([9178743f](https://github.com/craft-ts/craft-ts/commit/9178743f))
+  @craft-ts/core and @craft-ts/component no longer export any
+  AI symbol. Import provideSendContextToAi, provideCraftDebugSessionCapture,
+  provideCraftDebugReplayBridge, provideCraftGuidedResume(Chat) and the other
+  remaining names from @craft-ts/ai, and craftAiLauncherPosition from
+  @craft-ts/ai/style. The other AI exports are removed.
+- **core:** keep SSR runtime registries on each application's root injector  ([e02bc84b](https://github.com/craft-ts/craft-ts/commit/e02bc84b))
+  registerCraftSyncTemplateFlush registers into the application
+  of the given injector (default: the current injection context) and must be
+  called inside one; boundary ids now restart at 0 for every application.
+  The SSR guide lists what stays process-wide on purpose: definitions and
+  registries filled at import time, weak or capped caches, retried dynamic
+  imports, and browser-only debug tooling.
+- **style:** make @craft-ts/style and style attestation usable without the CraftTS renderer  ([93b74807](https://github.com/craft-ts/craft-ts/commit/93b74807))
+  CRAFT_CHANNELS and CRAFT_REQUIREMENT are now string-literal
+  keys instead of unique symbols, and @craft-ts/style no longer has a peer
+  dependency on @craft-ts/core.
+- release what we publish, keep effect out of @craft-ts/core  ([98aab7d9](https://github.com/craft-ts/craft-ts/commit/98aab7d9))
+  server-function APIs are imported from @craft-ts/core/server.
+- **core:** insertions expose what they yield  ([92d029fc](https://github.com/craft-ts/craft-ts/commit/92d029fc))
+  an insertion must be a generator function that yields what
+  it exposes. An insertion returning an object (arrow or `return { … }`) now
+  throws at creation and is a type error. Run `craft-migrate-insertions --write`
+  to migrate; see guide/migration/insertions-yield.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Romain
+
 ## 0.12.0 (2026-11-30)
 
 ### 🚀 Features

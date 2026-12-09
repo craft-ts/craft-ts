@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/log-mcp",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "MCP reader for CraftTS local JSONL logs",
   "author": "Romain Geffrault",
   "license": "MIT",
@@ -39,7 +39,7 @@
     "test": "vitest run --config vitest.config.mts"
   },
   "dependencies": {
-    "@craft-ts/session-trace": "^0.12.0",
+    "@craft-ts/session-trace": "^0.13.0",
     "@modelcontextprotocol/sdk": "1.26.0",
     "quickjs-emscripten": "0.32.0",
     "zod": "4.3.6"

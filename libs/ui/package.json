@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/ui",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Herbier, the CraftTS design system: a typed theme (palette, fonts, motion, four seasons, light and dark) and the accessible components built on it",
   "keywords": [
     "craft-ts",
@@ -21,9 +21,9 @@
     "directory": "libs/ui"
   },
   "peerDependencies": {
-    "@craft-ts/component": "^0.12.0",
-    "@craft-ts/core": "^0.12.0",
-    "@craft-ts/style": "^0.12.0"
+    "@craft-ts/component": "^0.13.0",
+    "@craft-ts/core": "^0.13.0",
+    "@craft-ts/style": "^0.13.0"
   },
   "engines": {
     "node": ">=20.19.0"

@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/component",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Functional single-file components for CraftTS",
   "keywords": [
     "craft-ts",
@@ -20,8 +20,8 @@
     "url": "https://github.com/craft-ts/craft-ts.git"
   },
   "peerDependencies": {
-    "@craft-ts/core": "^0.12.0",
-    "@craft-ts/style": "^0.12.0",
+    "@craft-ts/core": "^0.13.0",
+    "@craft-ts/style": "^0.13.0",
     "tslib": "^2.3.0"
   },
   "engines": {

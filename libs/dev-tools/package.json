@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/dev-tools",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Development tools for craft-ts: ESLint configs, ESLint rules, and codemods",
   "sideEffects": true,
   "author": "Romain Geffrault",
