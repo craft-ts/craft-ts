@@ -131,25 +131,23 @@ describe('components migration', () => {
       excludes: ['withComponentProviders'],
     },
     {
-      name: 'a reference that is not a call follows the rename',
+      name: 'a reference that is not a call keeps its local name',
       source: `import { craftComponent, withComponentProviders } from '@craft-ts/component';
         export const operator = withComponentProviders;`,
       contains: [
-        '{ craftComponent, withProviders }',
-        'operator = withProviders',
+        'withProviders as withComponentProviders',
+        'operator = withComponentProviders',
       ],
-      excludes: ['withComponentProviders'],
     },
     {
-      name: 'distinct old and new imports merge into one',
+      name: 'a non-call reference next to a modern import keeps the local name',
       source: `${IMPORT}
         export const operator = withComponentProviders;
         export const A = craftComponent('A', () => []).pipe(withProviders([provideA()]));`,
       contains: [
-        'operator = withProviders',
+        'operator = withComponentProviders',
         'withProviders(() => [provideA()])',
       ],
-      excludes: ['withComponentProviders'],
     },
     {
       name: 'a namespace member follows the rename',
@@ -199,6 +197,27 @@ describe('components migration', () => {
         'withProviders as withComponentProviders',
         'withProviders(1)',
         'withComponentProviders(() => [])',
+      ],
+    },
+    {
+      name: 'a default import named withProviders keeps its own binding',
+      source: `import withProviders from './other';
+        import { withComponentProviders } from '@craft-ts/component';
+        export const op = withComponentProviders(() => []);
+        export const keep = withProviders;`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'keep = withProviders',
+        'op = withComponentProviders(() => [])',
+      ],
+    },
+    {
+      name: 'a shorthand property keeps its public key',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export const api = { withComponentProviders };`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'api = { withComponentProviders }',
       ],
     },
     {
