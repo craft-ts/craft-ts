@@ -12,6 +12,10 @@ import {
   type ServiceReference,
 } from './craft-service';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
+import {
+  PRIMITIVE_PROVIDERS,
+  type PrimitiveProvidersOperator,
+} from './craft-primitive-gen';
 
 type CraftApplicationProvider = CraftApplicationConfig['providers'][number];
 type CraftApplicationProviders = readonly CraftApplicationProvider[];
@@ -106,19 +110,43 @@ export type CraftAppConfigResult<
   readonly __craftAppProvidedServiceNames__?: ConfigProvidedServiceNames<Providers>;
   /** @internal phantom — compile-time app provider values */
   readonly __craftAppProvidedDependencyValues__?: AppProvidedDependencyValues<Providers>;
+  /**
+   * Adds providers to the application: `.pipe(withProviders(() => [...]))`.
+   * The list is read when the operator is applied, so the providers are in the
+   * config exactly where they were when they were listed in it.
+   */
+  pipe<const Added extends CraftApplicationProviders>(
+    operator: PrimitiveProvidersOperator<Added>,
+  ): CraftAppConfigResult<readonly [...Providers, ...Added]>;
 };
 
-export function craftAppConfig<
-  const Providers extends CraftApplicationProviders = readonly [],
->(
-  config: {
-    providers?: Providers;
-  } & AssertValidCraftAppStartRegistry &
-    RequireCraftAppStartConfig,
-): CraftAppConfigResult<Providers> {
+type CraftAppConfigDefinition = AssertValidCraftAppStartRegistry &
+  RequireCraftAppStartConfig;
+
+/**
+ * The root of an application's providers. It takes the app-start registry
+ * when there is one, and its providers come through `.pipe(withProviders(...))`:
+ *
+ * ```ts
+ * craftAppConfig({ appStart: { AppStartLog } }).pipe(
+ *   withProviders(() => [provideCraftRootComponent(App)]),
+ * );
+ * ```
+ */
+export function craftAppConfig(
+  ...definition: [keyof CraftAppConfigDefinition] extends [never]
+    ? [definition?: CraftAppConfigDefinition]
+    : [definition: CraftAppConfigDefinition]
+): CraftAppConfigResult<readonly []> {
+  return buildCraftAppConfig([]);
+}
+
+function buildCraftAppConfig(
+  declared: readonly CraftApplicationProvider[],
+): CraftAppConfigResult<readonly []> {
   const providers = [
     ...getCraftRootDefaultProviders(),
-    ...(config.providers ?? []),
+    ...declared,
   ] as CraftApplicationProvider[];
   const providerNames = collectProvidedServiceNames(providers);
 
@@ -161,7 +189,9 @@ export function craftAppConfig<
 
   return {
     providers,
-  };
+    pipe: (operator: PrimitiveProvidersOperator) =>
+      buildCraftAppConfig([...declared, ...operator[PRIMITIVE_PROVIDERS]()]),
+  } as unknown as CraftAppConfigResult<readonly []>;
 }
 
 /** Returns a fresh host application config containing the Craft providers. */

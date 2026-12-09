@@ -222,7 +222,6 @@ export type ProvidedServiceNames<Providers> =
 export type PrimitiveProvidersOperator<
   Providers extends readonly Provider[] = readonly Provider[],
 > = {
-  (gen: never): never;
   readonly [PRIMITIVE_PROVIDERS]: () => Providers;
 };
 
@@ -392,9 +391,7 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
 export function ɵprimitiveProvidersOperator<
   const Providers extends readonly Provider[],
 >(providers: () => Providers): PrimitiveProvidersOperator<Providers> {
-  return Object.assign(() => undefined as never, {
-    [PRIMITIVE_PROVIDERS]: providers,
-  });
+  return { [PRIMITIVE_PROVIDERS]: providers };
 }
 
 /**

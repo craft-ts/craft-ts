@@ -9,6 +9,7 @@ import {
 import type { AppProvidedServiceNamesOf } from './route-checked-di';
 import { craftService, onAppStart, runServiceAppStart } from './craft-service';
 import { craftUse } from './craft-use';
+import { withProviders } from './with-providers';
 
 describe('craftAppConfig', () => {
   it('should not accept route metadata through the app config', () => {
@@ -25,13 +26,12 @@ describe('craftAppConfig', () => {
     );
     const token = new CraftToken<string>('plain-provider');
 
-    const _appConfig = craftAppConfig({
-      appStart: requiredAppStart,
-      providers: [
+    const _appConfig = craftAppConfig({ appStart: requiredAppStart }).pipe(
+      withProviders(() => [
         { provide: token, useValue: 'value' },
         provideCounter(),
-      ] as const,
-    });
+      ]),
+    );
 
     type ProvidedNames = AppProvidedServiceNamesOf<typeof _appConfig>;
 
@@ -42,15 +42,9 @@ describe('craftAppConfig', () => {
 
   it('should convert to CraftApplicationConfig', () => {
     const marker = new CraftToken<string>('marker');
-    const appConfig = craftAppConfig({
-      appStart: requiredAppStart,
-      providers: [
-        {
-          provide: marker,
-          useValue: 'kept',
-        },
-      ] as const,
-    });
+    const appConfig = craftAppConfig({ appStart: requiredAppStart }).pipe(
+      withProviders(() => [{ provide: marker, useValue: 'kept' }]),
+    );
 
     const applicationConfig = toApplicationConfig(appConfig);
 

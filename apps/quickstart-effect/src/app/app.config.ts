@@ -3,8 +3,7 @@ import {
   craftAppConfig,
   provideAppStart,
   type AppProvidedDependencyValuesOf,
-  type CanRun,
-} from '@craft-ts/core';
+  type CanRun, withProviders } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import {
   installCraftEffectBridge,
@@ -17,16 +16,14 @@ import { loadTask, TaskRepositoryLive } from './task-domain';
 
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(QuickstartTaskPage),
     provideLayer(TaskRepositoryLive),
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ],
-});
+  ]));
 
 export type AppProvidedEffectServices = AppProvidedDependencyValuesOf<
   typeof appConfig

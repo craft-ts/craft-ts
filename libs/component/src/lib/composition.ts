@@ -1,4 +1,9 @@
-import type { AnyCraftException, CraftServiceProvider } from '@craft-ts/core';
+import type {
+  AnyCraftException,
+  CraftServiceProvider,
+  PrimitiveProvidersOperator,
+} from '@craft-ts/core';
+import { ɵPRIMITIVE_PROVIDERS } from '@craft-ts/core/internal';
 import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
@@ -53,22 +58,42 @@ function providersOperator<Providers extends readonly CraftServiceProvider[]>(
  * A callback that declares no parameter reads nothing from the instance: it is
  * read once, where the operator is applied, and the component's scope is
  * prepared from that list.
+ *
+ * The same operator pipes onto a primitive (`query(...).pipe(withProviders(…))`)
+ * or an application config (`craftAppConfig().pipe(withProviders(…))`): one
+ * name for every host that takes providers. There it has no inputs to read.
  */
 export function withProviders<
   Factory extends ComponentFactory,
   const Providers extends readonly CraftServiceProvider[],
 >(
   providers: (inputs: TemplateInput<Factory>) => Providers,
-): (component: {
+): ((component: {
   readonly [CRAFT_COMPONENT]: { readonly template: Factory };
-}) => ComponentOperator<Providers> {
-  return () =>
+}) => ComponentOperator<Providers>) &
+  PrimitiveProvidersOperator<Providers> {
+  const forComponent = () =>
     providers.length === 0
       ? providersOperator({ providers: (providers as () => Providers)() })
       : providersOperator({
           componentProviders: providers as (inputs: object) => Providers,
         });
+  return Object.assign(forComponent, {
+    [ɵPRIMITIVE_PROVIDERS]: () => providers(noInputs as TemplateInput<Factory>),
+  });
 }
+
+/** What a callback written for a component reads when it is piped elsewhere. */
+const noInputs = new Proxy(
+  {},
+  {
+    get(_target, property) {
+      throw new Error(
+        `withProviders: input '${String(property)}' only exists on a component; a primitive or an application config has none.`,
+      );
+    },
+  },
+);
 
 /**
  * The providers of a conditional scope. `when` reads the component's inputs the
