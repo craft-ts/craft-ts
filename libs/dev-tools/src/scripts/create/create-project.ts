@@ -2514,7 +2514,7 @@ function plainAppConfig(context: TemplateContext): string {
     context.config.backendRuntime !== 'none'
       ? '  provideDefaultServerFunctionTransport(),\n'
       : '';
-  return `import { provideCraftRootComponent } from '@craft-ts/component';
+  return `import { provideCraftRootComponent, withProviders } from '@craft-ts/component';
 import {
   craftAppConfig,
   provideCraftRouter,
@@ -2526,13 +2526,13 @@ import { appRoutes } from './app.routes';
 
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(appRoutes.toRoutes()),
-${serverTransport}  ],
-});
+${serverTransport}  ]),
+);
 `;
 }
 
@@ -3662,7 +3662,7 @@ function effectAppConfig(context: TemplateContext): string {
     : i18n
       ? 'i18nLayer'
       : undefined;
-  return `import { provideCraftRootComponent } from '@craft-ts/component';
+  return `import { provideCraftRootComponent, withProviders } from '@craft-ts/component';
 import {
   craftAppConfig,
   provideAppStart,
@@ -3683,16 +3683,16 @@ ${hasLocalEffectRepository ? "import { WelcomeRepositoryLive } from './domain';"
 const effectProviders = ${effectLayer ? `provideLayer(${effectLayer})` : 'undefined'};
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(appRoutes.toRoutes()),
 ${context.config.backendRuntime !== 'none' ? '    provideDefaultServerFunctionTransport(),\n' : ''}
     ...(effectProviders ? [effectProviders] : []),
     provideAppStart(() => installCraftEffectBridge()),
-  ],
-});
+  ]),
+);
 
 // Keep all application layers inside one provider: provideLayer replaces the
 // level when registered twice, so separate providers would drop one layer.
