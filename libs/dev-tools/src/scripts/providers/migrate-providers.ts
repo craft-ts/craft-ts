@@ -4,6 +4,7 @@ import {
   Node,
   Project,
   QuoteKind,
+  SymbolFlags,
   SyntaxKind,
   type CallExpression,
   type ObjectLiteralExpression,
@@ -145,30 +146,19 @@ function migrateFile(
     )
     .sort((a, b) => b.call.getStart() - a.call.getStart());
 
-  const needs = { withProviders: false, craftRoute: false };
-  const rewrites: (() => void)[] = [];
+  const planned: Plan[] = [];
   const handled = new Set<Node>();
   for (const { call, target } of calls) {
     if (target === 'craftRoutes') {
-      const plans = planRouteElements(
-        call,
-        coreModules,
-        manual,
-        needs,
-        handled,
-      );
-      rewrites.push(...plans);
+      planned.push(...planRouteElements(call, coreModules, manual, handled));
       continue;
     }
     if (target === 'loadCraftComponent' || target === 'craftRoute') continue;
-    const plan =
+    const apply =
       target === 'craftAppConfig'
         ? planAppConfig(call, manual)
         : planPrimitive(call, target, manual);
-    if (plan) {
-      needs.withProviders = true;
-      rewrites.push(plan);
-    }
+    if (apply) planned.push({ apply, site: call, uses: 'withProviders' });
   }
   for (const { call, target } of calls) {
     if (
@@ -182,14 +172,63 @@ function migrateFile(
       );
     }
   }
+
+  // The generated code names `withProviders` and `craftRoute`: a site where
+  // another binding of that name is in scope would call the wrong one.
+  const rewrites = planned.filter((plan) => {
+    if (plan.uses && isShadowed(plan.site, plan.uses, coreModules)) {
+      manual(
+        plan.site,
+        `'${plan.uses}' is another binding here, so the migrated code would call the wrong one: rename it, or migrate this site by hand`,
+      );
+      return false;
+    }
+    return true;
+  });
   if (rewrites.length === 0) return { rewrites: 0, diagnostics };
 
-  if (needs.withProviders && !ensureWithProvidersImport(sourceFile, manual)) {
+  if (
+    rewrites.some((plan) => plan.uses === 'withProviders') &&
+    !ensureWithProvidersImport(sourceFile, manual)
+  ) {
     return { rewrites: 0, diagnostics };
   }
-  if (needs.craftRoute) ensureCoreImport(sourceFile, 'craftRoute', coreModules);
-  rewrites.forEach((rewrite) => rewrite());
+  if (
+    rewrites.some((plan) => plan.uses === 'craftRoute') &&
+    !ensureCoreImport(sourceFile, 'craftRoute', coreModules, manual)
+  ) {
+    return { rewrites: 0, diagnostics };
+  }
+  rewrites.forEach((plan) => plan.apply());
   return { rewrites: rewrites.length, diagnostics };
+}
+
+type Plan = {
+  readonly apply: () => void;
+  /** Where the rewritten code lands. */
+  readonly site: Node;
+  /** The identifier the rewritten code calls, when it adds one. */
+  readonly uses?: 'withProviders' | 'craftRoute';
+};
+
+/** `true` when `name` at `site` is not the operator of Craft's packages. */
+function isShadowed(
+  site: Node,
+  name: string,
+  coreModules: ReadonlySet<string>,
+): boolean {
+  const symbol = site
+    .getSymbolsInScope(SymbolFlags.Value)
+    .find((candidate) => candidate.getName() === name);
+  if (!symbol) return false;
+  return symbol.getDeclarations().some((declaration) => {
+    if (!Node.isImportSpecifier(declaration)) return true;
+    const module = declaration.getImportDeclaration().getModuleSpecifierValue();
+    return !(
+      declaration.getName() === name &&
+      (coreModules.has(module) || module === COMPONENT_MODULE)
+    );
+  });
 }
 
 /** The export a callee names, through its import: `[module kind, export]`. */
@@ -242,12 +281,20 @@ function planRouteElements(
   call: CallExpression,
   coreModules: ReadonlySet<string>,
   manual: (node: Node, message: string) => void,
-  needs: { withProviders: boolean; craftRoute: boolean },
   handled: Set<Node>,
-): (() => void)[] {
-  const list = call.getArguments()[1];
-  if (!list || !Node.isArrayLiteralExpression(list)) return [];
-  const plans: (() => void)[] = [];
+): Plan[] {
+  const argument = call.getArguments()[1];
+  const list = argument && routeListOf(argument);
+  if (!list) {
+    if (argument) {
+      manual(
+        argument,
+        'the routes of this collection are not an array written in this file: migrate their providers to craftRoute(path, def).withProviders(() => [...]) by hand',
+      );
+    }
+    return [];
+  }
+  const plans: Plan[] = [];
   const visit = (elements: readonly Node[]): void => {
     for (const element of elements) {
       const chained =
@@ -297,39 +344,94 @@ function planRouteElements(
         );
         continue;
       }
-      needs.craftRoute ||= Node.isObjectLiteralExpression(element);
-      plans.push(() => {
-        source.remove();
-        if (Node.isObjectLiteralExpression(element)) {
-          const path = element.getProperty('path');
-          const pathText =
-            path && Node.isPropertyAssignment(path)
-              ? path.getInitializer()?.getText()
-              : undefined;
-          if (!pathText) return;
-          path?.remove();
-          // A builder takes the exception handlers as its third argument.
-          const handlers = element.getProperty('handleExceptions');
-          const handlersText =
-            handlers && Node.isPropertyAssignment(handlers)
-              ? handlers.getInitializer()?.getText()
-              : undefined;
-          if (handlersText) handlers?.remove();
-          const rest =
-            element.getProperties().length === 0 ? '{}' : element.getText();
-          element.replaceWithText(
-            `craftRoute(${pathText}, ${rest}${handlersText ? `, ${handlersText}` : ''}).withProviders(${source.callback})`,
+      if (Node.isObjectLiteralExpression(element)) {
+        // Everything a builder needs is read before anything is edited: a route
+        // whose path or handlers cannot be read is reported, never half-migrated.
+        const path = element.getProperty('path');
+        const pathText = propertyValueText(path);
+        if (!path || pathText === undefined) {
+          manual(
+            element,
+            'this route has no readable `path` property: move its providers to craftRoute(path, def).withProviders(() => [...]) by hand',
           );
-        } else {
-          element.replaceWithText(
-            `${element.getText()}.withProviders(${source.callback})`,
-          );
+          continue;
         }
-      });
+        const handlers = element.getProperty('handleExceptions');
+        const handlersText = propertyValueText(handlers);
+        if (handlers && handlersText === undefined) {
+          manual(
+            handlers,
+            'the handleExceptions of this route cannot be moved: pass them as the third argument of craftRoute by hand',
+          );
+          continue;
+        }
+        plans.push({
+          site: element,
+          uses: 'craftRoute',
+          apply: () => {
+            source.remove();
+            path.remove();
+            handlers?.remove();
+            const rest =
+              element.getProperties().length === 0 ? '{}' : element.getText();
+            element.replaceWithText(
+              `craftRoute(${pathText}, ${rest}${handlersText ? `, ${handlersText}` : ''}).withProviders(${source.callback})`,
+            );
+          },
+        });
+      } else {
+        plans.push({
+          site: element,
+          apply: () => {
+            source.remove();
+            element.replaceWithText(
+              `${element.getText()}.withProviders(${source.callback})`,
+            );
+          },
+        });
+      }
     }
   };
   visit(list.getElements());
   return plans;
+}
+
+/** The value of `key: value` or the name of a shorthand `key`. */
+function propertyValueText(property: Node | undefined): string | undefined {
+  if (!property) return undefined;
+  if (Node.isPropertyAssignment(property)) {
+    return property.getInitializer()?.getText();
+  }
+  if (Node.isShorthandPropertyAssignment(property)) return property.getName();
+  return undefined;
+}
+
+/** The array literal of a routes argument, followed through a same-file constant. */
+function routeListOf(
+  argument: Node,
+  seen = new Set<Node>(),
+): import('ts-morph').ArrayLiteralExpression | undefined {
+  let value = argument;
+  while (
+    Node.isParenthesizedExpression(value) ||
+    Node.isAsExpression(value) ||
+    Node.isSatisfiesExpression(value)
+  ) {
+    value = value.getExpression();
+  }
+  if (Node.isArrayLiteralExpression(value)) return value;
+  if (!Node.isIdentifier(value) || seen.has(value)) return undefined;
+  seen.add(value);
+  const declaration = value
+    .getSymbol()
+    ?.getDeclarations()
+    .find(Node.isVariableDeclaration);
+  const initializer = declaration?.getInitializer();
+  return declaration &&
+    initializer &&
+    declaration.getSourceFile() === argument.getSourceFile()
+    ? routeListOf(initializer, seen)
+    : undefined;
 }
 
 function isPropertyAccessReceiver(node: Node, name: string): boolean {
@@ -349,21 +451,20 @@ function routeSources(
 ): RouteSource[] {
   const sources: RouteSource[] = [];
   const providers = object.getProperty('providers');
-  if (providers && Node.isPropertyAssignment(providers)) {
-    const text = providers.getInitializer()?.getText();
-    if (text) {
-      sources.push({
-        callback: `() => ${text}`,
-        remove: () => providers.remove(),
-      });
-    }
+  const providersText = propertyValueText(providers);
+  if (providers && providersText) {
+    sources.push({
+      callback: `() => ${providersText}`,
+      remove: () => (providers as { remove(): void }).remove(),
+    });
   }
   const providersFn = object.getProperty('providersFn');
-  if (providersFn && Node.isPropertyAssignment(providersFn)) {
-    const text = providersFn.getInitializer()?.getText();
-    if (text) {
-      sources.push({ callback: text, remove: () => providersFn.remove() });
-    }
+  const providersFnText = propertyValueText(providersFn);
+  if (providersFn && providersFnText) {
+    sources.push({
+      callback: providersFnText,
+      remove: () => (providersFn as { remove(): void }).remove(),
+    });
   }
   for (const property of object.getProperties()) {
     if (!Node.isSpreadAssignment(property)) continue;
@@ -537,17 +638,29 @@ function ensureCoreImport(
   sourceFile: SourceFile,
   name: string,
   coreModules: ReadonlySet<string>,
-): void {
+  manual: (node: Node, message: string) => void,
+): boolean {
   const imports = sourceFile.getImportDeclarations();
-  if (
-    imports
-      .flatMap((declaration) => declaration.getNamedImports())
-      .some(
-        (specifier) =>
-          specifier.getName() === name && !specifier.getAliasNode(),
-      )
-  ) {
-    return;
+  const existing = imports
+    .flatMap((declaration) => declaration.getNamedImports())
+    .find(
+      (specifier) =>
+        (specifier.getAliasNode()?.getText() ?? specifier.getName()) === name,
+    );
+  if (existing) {
+    const same =
+      coreModules.has(
+        existing.getImportDeclaration().getModuleSpecifierValue(),
+      ) &&
+      existing.getName() === name &&
+      !existing.getAliasNode();
+    if (!same) {
+      manual(
+        existing,
+        `'${name}' is already imported from another module: the migrated routes need the one of @craft-ts/core`,
+      );
+    }
+    return same;
   }
   const core = imports.find(
     (declaration) =>
@@ -562,4 +675,5 @@ function ensureCoreImport(
       namedImports: [name],
     });
   }
+  return true;
 }

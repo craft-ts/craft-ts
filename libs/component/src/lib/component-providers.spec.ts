@@ -18,6 +18,7 @@ import {
   type ComponentInitializationExceptionsOf,
   type Input,
 } from '../index';
+import { withProviders as coreWithProviders } from '@craft-ts/core';
 import { renderCraftComponent } from './testing';
 
 describe('withProviders', () => {
@@ -245,6 +246,22 @@ describe('withProviders', () => {
         rendered.destroy();
       },
     );
+  });
+
+  it('understands the withProviders of @craft-ts/core like its own', async () => {
+    const { CoreLabel, provideCoreLabel } = craftService(
+      { name: 'CoreLabel', providedIn: 'abstract' },
+      abstract<string>(),
+    );
+    const Core = craftComponent('CoreOperatorPage', () => p(CoreLabel)).pipe(
+      coreWithProviders(() => [provideCoreLabel(() => 'from core')]),
+    );
+    expectTypeOf<
+      keyof ComponentDepsOf<typeof Core>['missingProvider']
+    >().toEqualTypeOf<never>();
+    const rendered = await renderCraftComponent(Core);
+    expect(rendered.element.textContent).toBe('from core');
+    rendered.destroy();
   });
 
   it('propagates provider exceptions and handles them at the component boundary', async () => {

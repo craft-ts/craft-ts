@@ -1,6 +1,8 @@
 import {
+  CraftInjector,
+  inject,
   isSignal,
-  type CraftInjector,
+  runInCraftContext,
   type Provider,
   type Signal,
 } from './host/craft-compat';
@@ -184,15 +186,25 @@ export type NamedCraftPrimitiveGen<
   | CraftExposeRequest<Name, NamedPrimitive<Name, Ref>>,
   NamedPrimitive<Name, Ref>,
   unknown
-> & {
-  /**
-   * Applies provider operators to the primitive before it is created:
-   * `query('users', {...}).pipe(withProviders(() => [provideUserApi()]))`.
-   * The services a provider satisfies leave the primitive's dependencies.
-   */
+>;
+
+/**
+ * A named primitive created when `yield*` drives it, so that providers can be
+ * added before it exists:
+ * `query('users', {...}).pipe(withProviders(() => [provideUserApi()]))`.
+ * The services a provider satisfies leave the primitive's dependencies.
+ * `state`, `query`, `mutation`, `asyncProcess` and `craftMethod` return it; the
+ * other named primitives are created eagerly and have no `.pipe`.
+ */
+export type PipeableNamedCraftPrimitiveGen<
+  Name extends string,
+  Ref,
+  ExceptionRef = Ref,
+  Satisfied extends string = never,
+> = NamedCraftPrimitiveGen<Name, Ref, ExceptionRef, Satisfied> & {
   pipe<const Providers extends readonly Provider[]>(
     operator: PrimitiveProvidersOperator<Providers>,
-  ): NamedCraftPrimitiveGen<
+  ): PipeableNamedCraftPrimitiveGen<
     Name,
     Ref,
     ExceptionRef,
@@ -345,24 +357,45 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
   build: (providers: readonly Provider[]) => Ref,
   options?: Parameters<typeof createNamedPrimitiveGen>[2],
   declared: readonly (() => readonly Provider[])[] = [],
-): NamedCraftPrimitiveGen<Name, Ref> {
+  declarationInjector: CraftInjector | undefined = ambientInjector(),
+): PipeableNamedCraftPrimitiveGen<Name, Ref> {
   const gen = (function* () {
-    const inner = createNamedPrimitiveGen(
-      name,
-      build(declared.flatMap((providers) => providers())),
-      options,
-    );
-    return yield* inner;
+    const providers = declared.flatMap((list) => list());
+    // The primitive belongs to the injector it was declared in, as when it was
+    // created at the call; one declared with none takes the ambient one of
+    // whoever drives it.
+    const ref = declarationInjector
+      ? runInCraftContext(declarationInjector, () => build(providers))
+      : build(providers);
+    return yield* createNamedPrimitiveGen(name, ref, options);
   })();
 
   return Object.assign(gen, {
     [CRAFT_PRIMITIVE_GEN_MARKER]: true,
-    pipe: (operator: PrimitiveProvidersOperator) =>
-      createLazyNamedPrimitiveGen(name, build, options, [
-        ...declared,
-        operator[PRIMITIVE_PROVIDERS],
-      ]),
-  }) as NamedCraftPrimitiveGen<Name, Ref>;
+    pipe: (operator: PrimitiveProvidersOperator) => {
+      if (typeof operator?.[PRIMITIVE_PROVIDERS] !== 'function') {
+        throw new Error(
+          'A primitive can only be piped through withProviders(...).',
+        );
+      }
+      return createLazyNamedPrimitiveGen(
+        name,
+        build,
+        options,
+        [...declared, operator[PRIMITIVE_PROVIDERS]],
+        declarationInjector,
+      );
+    },
+  }) as PipeableNamedCraftPrimitiveGen<Name, Ref>;
+}
+
+/** The injector a primitive is declared in, when there is one. */
+function ambientInjector(): CraftInjector | undefined {
+  try {
+    return inject(CraftInjector);
+  } catch {
+    return undefined;
+  }
 }
 
 /**

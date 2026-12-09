@@ -28,7 +28,7 @@ import {
   createLazyNamedPrimitiveGen,
   createPrimitiveGen,
   type CraftPrimitiveGen,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
@@ -420,6 +420,29 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  * reset.emit();
  * console.log(myState()); // 0
  */
+/**
+ * `providers` moved to `.pipe(withProviders(...))`: a `$self` config that still
+ * carries them is rejected here, instead of silently ignoring them.
+ */
+export function state<
+  Name extends string,
+  StateInput extends {
+    readonly $self: unknown;
+    readonly providers: unknown;
+  },
+>(
+  name: Name,
+  stateConfig: StateInput,
+  ...insertions: unknown[]
+): 'ERROR: state({ $self, providers }) — pass the providers with .pipe(withProviders(() => [...]))';
+export function state<
+  StateInput extends {
+    readonly $self: unknown;
+    readonly providers: unknown;
+  },
+>(
+  stateConfig: StateInput,
+): 'ERROR: state({ $self, providers }) — pass the providers with .pipe(withProviders(() => [...]))';
 export function state<StateInput>(
   stateConfig: StateInput,
 ): CraftPrimitiveGen<
@@ -432,14 +455,14 @@ export function state<StateInput>(
 export function state<Name extends string, Schema extends CraftSchema>(
   name: Name,
   stateConfig: StateSchemaConfig<Schema>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<StandardSchemaV1InferOutput<Schema>, {}, {}, true, false, Name>
 >;
 export function state<Name extends string, StateInput>(
   name: Name,
   stateConfig: StateInput,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<
     ResolvedStateType<StateInput>,
@@ -463,7 +486,7 @@ export function state<
     {},
     Insertion1Yielded
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<
     ResolvedStateType<StateInput>,

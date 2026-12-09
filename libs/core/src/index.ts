@@ -499,6 +499,7 @@ export {
   type NamedPrimitive,
   type CraftExposeRequest,
   type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
   type WithoutExposeRequests,
   SHORTCUT_MEMBER,
   type ShortcutMemberCarrier,

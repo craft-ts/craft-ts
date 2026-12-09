@@ -165,7 +165,7 @@ export const proven: RouteCheckedDI<ComponentDepsOf<typeof UsesWide>, never> = t
  */
 function nestedRoutes(depth) {
   const lines = [
-    `import { craftExpose, craftRoutes } from '@craft-ts/core';
+    `import { craftExpose, craftRoute, craftRoutes } from '@craft-ts/core';
 import { loadCraftComponent } from '../../libs/component/src/index';`,
   ];
   for (let level = depth; level >= 1; level -= 1) {
@@ -182,14 +182,13 @@ const Page${level} = craftComponent('Page${level}',function* () {
 });
 export const proven${level}: RouteCheckedDI<ComponentDepsOf<typeof Page${level}>, 'Guard${level}'> = true;
 const level${level} = craftRoutes('level${level}', [
-  {
-    path: 'l${level}/:id${level}',
+  craftRoute('l${level}/:id${level}', {
     canActivate: function* () {
       const guard = yield* Guard${level}();
       return guard.allowed();
     },
-    ...loadCraftComponent(async () => Page${level}, [provideGuard${level}()] as const),${child}
-  },
+    ...loadCraftComponent(async () => Page${level}),${child}
+  }).withProviders(() => [provideGuard${level}()]),
 ]);`);
   }
   lines.push(`export const root = level1.level1Routes.toRoutes();

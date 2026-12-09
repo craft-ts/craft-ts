@@ -135,6 +135,68 @@ describe('providers migration', () => {
       excludes: ['handleExceptions'],
     },
     {
+      name: 'a shorthand path property is read, not lost',
+      source: `${ROUTES}
+        const path = 'a';
+        export const { r } = craftRoutes('r', [{ path, ...loadCraftComponent(loader, [p()]) }]);`,
+      contains: [
+        'craftRoute(path, { ...loadCraftComponent(loader) }).withProviders(() => [p()])',
+      ],
+    },
+    {
+      name: 'a route without a readable path is reported and left untouched',
+      source: `${ROUTES}
+        const base = { path: 'a' };
+        export const { r } = craftRoutes('r', [{ ...base, ...loadCraftComponent(loader, [p()]) }]);`,
+      contains: ['loadCraftComponent(loader, [p()])'],
+      excludes: ['.withProviders'],
+      manual: true,
+    },
+    {
+      name: 'a withProviders parameter in scope is reported, not captured',
+      source: `${CORE}
+        export function f(withProviders: unknown) {
+          return query('q', { providers: [p()], params: () => 1, loader: async () => 1 });
+        }`,
+      contains: ['providers: [p()]'],
+      excludes: ['.pipe('],
+      manual: true,
+    },
+    {
+      name: 'a craftRoute from another module is reported, not reused',
+      source: `import { craftRoutes } from '@craft-ts/core';
+        import { craftRoute } from './mine';
+        export const { r } = craftRoutes('r', [{ path: 'a', providers: [p()], loadComponent: load }]);`,
+      contains: ['providers: [p()]'],
+      manual: true,
+    },
+    {
+      name: 'a routes array written in the same file is migrated',
+      source: `${ROUTES}
+        const routes = [{ path: 'a', providers: [p()], loadComponent: load }] as const;
+        export const { r } = craftRoutes('r', routes);`,
+      contains: [
+        "craftRoute('a', { loadComponent: load }).withProviders(() => [p()])",
+      ],
+    },
+    {
+      name: 'a routes array from another file is reported',
+      source: `${ROUTES}
+        import { routes } from './routes';
+        export const { r } = craftRoutes('r', routes);`,
+      contains: ["craftRoutes('r', routes)"],
+      manual: true,
+    },
+    {
+      name: 'a shorthand providers property is migrated',
+      source: `${ROUTES}
+        const providers = [p()];
+        export const { r } = craftRoutes('r', [{ path: 'a', providers, loadComponent: load }]);`,
+      contains: [
+        "craftRoute('a', { loadComponent: load }).withProviders(() => providers)",
+      ],
+    },
+    {
       name: 'the second argument of loadCraftComponent moves to withProviders',
       source: `${ROUTES}
         export const { r } = craftRoutes('r', [{ path: 'a', ...loadCraftComponent(loader, [p()]) }]);`,

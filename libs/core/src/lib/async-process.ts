@@ -68,7 +68,7 @@ import {
   createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -596,6 +596,7 @@ type SchemaAsyncProcessConfig<
   loader: (
     param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
   ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+  providers?: never;
   [key: string]: unknown;
 };
 
@@ -634,9 +635,10 @@ export function asyncProcess<
     loaderSchema?: CraftSchema;
     params?: never;
     stream?: never;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<Awaited<State>>,
@@ -696,6 +698,7 @@ export function asyncProcess<
     loaderSchema?: CraftSchema;
     params?: never;
     stream?: never;
+    providers?: never;
     [key: string]: unknown;
   },
   insertion: InsertionsResourcesFactory<
@@ -708,7 +711,7 @@ export function asyncProcess<
     InsertionYielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<Awaited<State>>,
@@ -741,7 +744,7 @@ export function asyncProcess<
 >(
   name: Name,
   config: SchemaAsyncProcessConfig<MethodSchema, ParamsSchema, LoaderSchema>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     SchemaOutput<LoaderSchema>,
@@ -769,9 +772,10 @@ export function asyncProcess<
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
     loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     State,
@@ -800,9 +804,10 @@ export function asyncProcess<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     ParamsState,
@@ -831,9 +836,10 @@ export function asyncProcess<
     loader: (
       param: ResourceLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     SchemaOutput<LoaderSchema>,
@@ -1071,7 +1077,7 @@ export function asyncProcess<
     LoaderYielded,
     StreamYielded
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<AsyncProcesstate>,
@@ -1135,7 +1141,7 @@ export function asyncProcess<
     Insertion1Yielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<AsyncProcesstate>,

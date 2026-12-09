@@ -2613,6 +2613,40 @@ function executeRoutePathParamsPrimitive<Output>(
   });
 }
 
+/**
+ * A route written inline under `children` is not part of the collection: it is
+ * not compiled with the collection's route services, but its provider wiring
+ * is the same as everywhere else. The wiring of its lazy target and what its
+ * `.withProviders(...)` lists become the host route's `providers`; a callback
+ * written for a nested route reads no collection helper.
+ */
+function compileInlineChild(child: unknown): unknown {
+  if (typeof child !== 'object' || child === null) return child;
+  const {
+    providers: _providers,
+    ɵrouteTargetProviders: routeTargetProviders,
+    providersFn,
+    children,
+    ...rest
+  } = child as {
+    providers?: unknown;
+    ɵrouteTargetProviders?: readonly unknown[];
+    providersFn?: (helpers: Record<string, unknown>) => readonly unknown[];
+    children?: unknown;
+  } & Record<string, unknown>;
+  const providers = [
+    ...(routeTargetProviders ?? []),
+    ...(providersFn ? providersFn({}) : []),
+  ];
+  return {
+    ...rest,
+    ...(Array.isArray(children)
+      ? { children: children.map(compileInlineChild) }
+      : {}),
+    ...(providers.length > 0 ? { providers } : {}),
+  };
+}
+
 function toCraftRouteStepFactory(
   routePath: string,
   guardName: 'canActivate' | 'canMatch',
@@ -3243,8 +3277,12 @@ export function craftRoutes<
         ? { ...(routeData ?? {}), [CRAFT_ROUTE_META]: craftMeta }
         : routeData;
 
+    const inlineChildren = (hostRoute as { children?: unknown }).children;
     return {
       ...hostRoute,
+      ...(Array.isArray(inlineChildren)
+        ? { children: inlineChildren.map(compileInlineChild) }
+        : {}),
       collection: routeCollectionName,
       ...(mergedData !== undefined ? { data: mergedData } : {}),
       ...(redirectTo !== undefined ? { redirectTo } : {}),

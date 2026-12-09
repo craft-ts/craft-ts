@@ -25,7 +25,7 @@ import {
 import { YIELDABLE_VALUE } from './reactive-read';
 import {
   createLazyNamedPrimitiveGen,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 
 type CraftMethodNameOf<Config> = Config extends string
@@ -115,7 +115,7 @@ export function craftMethod<
 >(
   name: Config,
   factory: CraftMethodGenerator<This, Args, Yielded, Result>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<
     CraftMethodWithReceiver<This, Args, Result>,
@@ -134,7 +134,7 @@ export function craftMethod<
   name: Config,
   self: This,
   factory: CraftMethodGenerator<This, Args, Yielded, Result>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, Yielded, Config>
 >;
@@ -151,7 +151,7 @@ export function craftMethod<
 >(
   name: Config,
   method: (...args: Args) => Result,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, never, Config>
 >;

@@ -8,6 +8,7 @@ import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import { craftDirective } from './directive';
+import { providersOperator } from './provider-operator';
 import { craftComponent } from './component';
 import {
   COMPONENT_OPERATOR,
@@ -20,29 +21,6 @@ import {
   type CraftComponent,
   type TemplateInput,
 } from './types';
-
-/**
- * The operator of a provider scope: a list known where the operator is applied
- * (`providers`), or one built once per rendered instance (`componentProviders`).
- */
-function providersOperator<Providers extends readonly CraftServiceProvider[]>(
-  definition:
-    | { readonly providers: Providers }
-    | { readonly componentProviders: (inputs: object) => Providers },
-): ComponentOperator<Providers> {
-  const operator = craftDirective(
-    'withProviders',
-    {},
-    {},
-    definition,
-  ) as unknown as ComponentOperator<Providers>;
-
-  Object.defineProperty(operator, COMPONENT_OPERATOR, {
-    value: { kind: 'providers', ...definition },
-    enumerable: false,
-  });
-  return operator;
-}
 
 /**
  * Declares the providers of a component's own scope.

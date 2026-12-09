@@ -82,7 +82,7 @@ import {
   createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -866,7 +866,7 @@ export function query<
 >(
   name: Name,
   queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -905,7 +905,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     State,
@@ -946,7 +946,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<QueryState>>,
@@ -995,7 +995,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<QueryState>>,
@@ -1034,7 +1034,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<QueryState>,
@@ -1072,7 +1072,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     ParamsState,
@@ -1104,7 +1104,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -1137,7 +1137,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -1190,7 +1190,7 @@ export function query<
     LoaderYielded,
     StreamYielded
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<QueryState>,
@@ -1260,7 +1260,7 @@ export function query<
     Insertion1Yielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<QueryState>,
@@ -1572,7 +1572,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<State>>,
@@ -1661,7 +1661,7 @@ export function query<
     InsertionYielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<State>>,
@@ -1725,7 +1725,7 @@ export function query<
     context: any,
   ) => Generator<InsertionYielded, void, unknown>) &
     NoInfer<RequireIdentifierQueryInsertion<InsertionYielded>>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<State>,

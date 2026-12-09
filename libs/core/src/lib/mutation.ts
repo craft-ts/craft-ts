@@ -90,7 +90,7 @@ import {
   createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -905,7 +905,7 @@ export function mutation<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<Awaited<State>>,
@@ -980,7 +980,7 @@ export function mutation<
     InsertionYielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<Awaited<State>>,
@@ -1018,7 +1018,7 @@ export function mutation<
     ParamsSchema,
     LoaderSchema
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     SchemaOutput<LoaderSchema>,
@@ -1051,7 +1051,7 @@ export function mutation<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     ParamsState,
@@ -1084,7 +1084,7 @@ export function mutation<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     SchemaOutput<LoaderSchema>,
@@ -1116,7 +1116,7 @@ export function mutation<
     providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     State,
@@ -1172,7 +1172,7 @@ export function mutation<
     StreamYielded
   > &
     Config,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<MutationState>,
@@ -1245,7 +1245,7 @@ export function mutation<
     Insertion1Yielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<MutationState>,

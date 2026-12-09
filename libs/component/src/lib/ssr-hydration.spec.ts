@@ -497,6 +497,45 @@ describe('Craft SSR and hydration', () => {
     expect(lazyLoads).toBe(1);
   });
 
+  it('provides a service to an inline child route through .withProviders', async () => {
+    const { ChildMarker, provideChildMarker } = craftService(
+      { name: 'childMarker', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('text', 'child service');
+      },
+    );
+    const child = craftComponent('NestedChildPage', () =>
+      p({ class: 'nested-child' }, ChildMarker.text),
+    );
+    const parent = craftComponent('NestedParentPage', () =>
+      div([p('parent'), CraftRouterOutlet()]),
+    );
+    const { nestedRoutes } = craftRoutes('nested', [
+      {
+        path: 'parent',
+        ...loadCraftComponent(async () => parent),
+        children: [
+          craftRoute('child', {
+            ...loadCraftComponent(async () => child),
+          }).withProviders(() => [provideChildMarker()]),
+        ],
+      },
+    ]);
+
+    const rendered = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(CraftRouterOutlet),
+          ...provideCraftRouter(nestedRoutes.toRoutes()),
+        ],
+      },
+      url: '/parent/child',
+      securityPolicy: { transfer: { mode: 'legacy' } },
+    });
+
+    expect(rendered.rootHtml).toContain('child service');
+  });
+
   it('keeps SSR DOM and hydration markers until an initial lazy route loads', async () => {
     const { HydratedLazyPageView, provideHydratedLazyPageView } = craftService(
       { name: 'hydratedLazyPageView', providedIn: 'toProvide' },
