@@ -2,7 +2,9 @@
 
 import { runProvidersMigration } from '../scripts/providers/migrate-providers.js';
 
-type Options = Parameters<typeof runProvidersMigration>[0];
+type Options = NonNullable<Parameters<typeof runProvidersMigration>[0]> & {
+  coreModules?: string[];
+};
 
 function parseArgs(argv: string[]): Options {
   const options: Options = { files: [] };
@@ -13,6 +15,9 @@ function parseArgs(argv: string[]): Options {
       case '--project':
       case '--tsconfig':
         options.tsConfigFilePath = argv[++index];
+        break;
+      case '--core-module':
+        (options.coreModules ??= []).push(argv[++index]);
         break;
       case '--root':
         options.rootDir = argv[++index];
@@ -54,6 +59,7 @@ craftMethod) and of craftAppConfig to .pipe(withProviders(() => [...])).
 
 Options:
   --project, --tsconfig <path> Application tsconfig.
+  --core-module <spec>         Another module specifier that exports @craft-ts/core.
   --root <dir>                 Source root. Defaults to cwd.
   --dry-run                    Analyze without writing (default).
   --write                      Write migrated files.

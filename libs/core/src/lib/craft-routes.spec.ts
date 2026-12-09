@@ -1184,16 +1184,14 @@ describe('craftRoutes', () => {
     );
     const plainRoutes: CraftRouteConfig[] = [{ path: 'child', children: [] }];
     const { testRoutes: appRoutes } = craftRoutes('test', [
-      {
-        path: 'profile',
-        providers: [provideAuth()],
+      craftRoute('profile', {
         loadComponent: async () => null as unknown as Type<unknown>,
         loadChildren: () => plainRoutes,
         canActivate: function* () {
           const auth = yield* Auth();
           return !!auth.currentUser;
         },
-      },
+      }).withProviders(() => [provideAuth()]),
     ]);
 
     const outlet = activateCraftRoutes(appRoutes.toRoutes(), '/profile');
@@ -1213,11 +1211,11 @@ describe('craftRoutes', () => {
       {
         path: '',
         pathMatch: 'full',
-        providers: [provideAuth()],
         redirectTo: function* () {
           const auth = yield* Auth();
           return auth.isAdmin() ? '/pizzerias/admin' : '/pizzerias';
         },
+        providersFn: () => [provideAuth()],
       },
     ]);
 
@@ -1647,12 +1645,10 @@ describe('craftRoutes', () => {
     ]);
 
     const { parentRoutes } = craftRoutes('parent', [
-      {
-        path: 'layout/:teamId',
+      craftRoute('layout/:teamId', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        providers: [provideCounter()],
         loadChildren: async () => childRoutes,
-      },
+      }).withProviders(() => [provideCounter()]),
     ]);
 
     expectTypeOf(parentRoutes.META_PATHS).toEqualTypeOf<
@@ -1689,11 +1685,9 @@ describe('craftRoutes', () => {
     ]);
 
     const { parentRoutes } = craftRoutes('parent', [
-      {
-        path: 'other',
+      craftRoute('other', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        providers: [provideCounter()],
-      },
+      }).withProviders(() => [provideCounter()]),
       {
         path: 'layout/:teamId',
         loadComponent: async () => null as unknown as Type<unknown>,
@@ -2217,13 +2211,8 @@ describe('craftRoutes', () => {
         data: {
           myCustomData: 'test' as const,
         },
-        providers: [
-          {
-            provide: marker,
-            useValue: 'kept',
-          },
-        ] as Provider[],
       }).withProviders(({ Data }) => [
+        { provide: marker, useValue: 'kept' } as Provider,
         provideRouteData(function* () {
           return yield* Data();
         }),
@@ -2417,16 +2406,14 @@ describe('craftRoutes', () => {
     );
 
     craftRoutes('test', [
-      {
-        path: 'counter',
+      craftRoute('counter', {
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<{
           missingProvider: {
             Counter: unknown;
           };
         }>),
-        providers: [provideCounter()],
-      },
+      }).withProviders(() => [provideCounter()]),
     ]);
   });
 
@@ -2509,10 +2496,8 @@ describe('craftRoutes', () => {
       },
     );
     const { testRoutes: appRoutes } = craftRoutes('test', [
-      {
-        path: 'guard',
+      craftRoute('guard', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        providers: [provideAuth(), provideEntity()],
         canActivate: function* () {
           const auth = yield* Auth();
           const entity = yield* Entity();
@@ -2521,7 +2506,7 @@ describe('craftRoutes', () => {
             map(([canAccess, isOperational]) => canAccess && isOperational),
           );
         },
-      },
+      }).withProviders(() => [provideAuth(), provideEntity()]),
     ]);
 
     const outlet = activateCraftRoutes(appRoutes.toRoutes(), '/guard');
@@ -2538,16 +2523,14 @@ describe('craftRoutes', () => {
       },
     );
     const { testRoutes: appRoutes } = craftRoutes('test', [
-      {
-        path: 'guard',
+      craftRoute('guard', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        providers: [providePermissions()],
         canMatch: function* () {
           const permissions = yield* Permissions();
 
           return permissions.allow;
         },
-      },
+      }).withProviders(() => [providePermissions()]),
     ]);
 
     const outlet = activateCraftRoutes(appRoutes.toRoutes(), '/guard');
@@ -2765,15 +2748,13 @@ describe('craftRoutes', () => {
       );
 
       const { appRoutes, AppDashboardGuardedData } = craftRoutes('app', [
-        {
-          path: 'dashboard',
+        craftRoute('dashboard', {
           loadComponent: async () => null as unknown as Type<unknown>,
-          providers: [provideAuth()],
           canActivate: function* () {
             const auth = yield* Auth();
             return auth.currentUser;
           },
-        },
+        }).withProviders(() => [provideAuth()]),
       ]);
 
       const outlet = activateCraftRoutes(appRoutes.toRoutes(), '/dashboard');
@@ -2939,7 +2920,7 @@ describe('AppRoutes.META_DATA', () => {
         path: 'query/:userId',
         component: UserComponent,
         ...({} as ComponentDepsCarrier<TestDeps_UserComponent>),
-        providers: [provideCounter()],
+        providersFn: () => [provideCounter()],
       },
     ]);
     const META_DATA = (
@@ -3107,11 +3088,9 @@ describe('AppRoutes.META_DATA', () => {
     }>;
 
     const { testRoutes: appRoutes } = craftRoutes('test', [
-      {
-        path: 'counter',
+      craftRoute('counter', {
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
-        providers: [provideCounter()],
         queryParams: function* () {
           yield* Counter();
 
@@ -3127,7 +3106,7 @@ describe('AppRoutes.META_DATA', () => {
             },
           });
         },
-      },
+      }).withProviders(() => [provideCounter()]),
     ]);
 
     expectTypeOf(appRoutes.META_PATHS).toEqualTypeOf<
@@ -3241,16 +3220,14 @@ describe('AppRoutes.META_DATA', () => {
     }>;
 
     const { testRoutes: appRoutes } = craftRoutes('test', [
-      {
-        path: 'counter',
+      craftRoute('counter', {
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<GuardRouteDeps>),
-        providers: [provideCounter()],
         canActivate: function* () {
           yield* Counter();
           return true;
         },
-      },
+      }).withProviders(() => [provideCounter()]),
     ]);
 
     expectTypeOf(appRoutes.META_PATHS).toEqualTypeOf<
@@ -3351,7 +3328,6 @@ describe('AppRoutes.META_DATA', () => {
         {
           loadComponent: async () => null as unknown as Type<unknown>,
           ...({} as ComponentDepsCarrier<GuardRouteDeps>),
-          providers: [provideRedirectConfig()],
           canActivate: function* () {
             yield* authGuard();
             return true;
@@ -3363,7 +3339,7 @@ describe('AppRoutes.META_DATA', () => {
             return redirectUrl(config.loginUrl);
           }),
         },
-      ),
+      ).withProviders(() => [provideRedirectConfig()]),
     ]);
 
     expectTypeOf(appRoutes.META_PATHS).toEqualTypeOf<
@@ -3398,14 +3374,12 @@ describe('AppRoutes.META_DATA', () => {
       },
     ]);
     const { parentRoutes: appRoutes } = craftRoutes('parent', [
-      {
-        path: 'users/:userId',
+      craftRoute('users/:userId', {
         data: {
           sectionTitle: 'Users',
         },
         loadChildren: () => loadableChildRoutes,
-        providers: [provideCounter()],
-      },
+      }).withProviders(() => [provideCounter()]),
     ]);
 
     expectTypeOf(appRoutes.META_PATHS).toEqualTypeOf<

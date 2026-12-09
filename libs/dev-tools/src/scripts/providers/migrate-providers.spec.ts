@@ -13,6 +13,8 @@ afterEach(async () => {
   );
 });
 
+const ROUTES = `import { craftRoutes, craftRoute } from '@craft-ts/core';
+        import { loadCraftComponent } from '@craft-ts/component';`;
 const CORE =
   "import { query, state, mutation, asyncProcess, craftMethod, craftAppConfig } from '@craft-ts/core';";
 
@@ -102,6 +104,77 @@ describe('providers migration', () => {
         ${CORE}
         export const a = query('q', { providers: [p()], params: () => 1, loader: async () => 1 });`,
       contains: ['providers: [p()]'],
+      manual: true,
+    },
+    {
+      name: 'a route object with providers becomes a craftRoute builder',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [{ path: 'a', providers: [p()], loadComponent: load }]);`,
+      contains: [
+        "craftRoute('a', { loadComponent: load }).withProviders(() => [p()])",
+        'craftRoutes, craftRoute',
+      ],
+      excludes: ['providers: ['],
+    },
+    {
+      name: 'a raw providersFn becomes the callback of withProviders',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [{ path: 'a', providersFn: ({ Data }) => [p(Data)], loadComponent: load }]);`,
+      contains: [
+        "craftRoute('a', { loadComponent: load }).withProviders(({ Data }) => [p(Data)])",
+      ],
+      excludes: ['providersFn'],
+    },
+    {
+      name: 'handleExceptions becomes the third argument of craftRoute',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [{ path: 'a', providers: [p()], handleExceptions: { E: h }, loadComponent: load }]);`,
+      contains: [
+        "craftRoute('a', { loadComponent: load }, { E: h }).withProviders(() => [p()])",
+      ],
+      excludes: ['handleExceptions'],
+    },
+    {
+      name: 'the second argument of loadCraftComponent moves to withProviders',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [{ path: 'a', ...loadCraftComponent(loader, [p()]) }]);`,
+      contains: [
+        "craftRoute('a', { ...loadCraftComponent(loader) }).withProviders(() => [p()])",
+      ],
+    },
+    {
+      name: 'a craftRoute builder gets withProviders after its call',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [craftRoute('a', { ...loadCraftComponent(loader, [p()]) })]);`,
+      contains: [
+        "craftRoute('a', { ...loadCraftComponent(loader) }).withProviders(() => [p()])",
+      ],
+    },
+    {
+      name: 'children are migrated too',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [{ path: 'a', children: [{ path: 'b', providers: [p()] }] }]);`,
+      contains: ["craftRoute('b', {}).withProviders(() => [p()])"],
+    },
+    {
+      name: 'a route with providers in two places is reported',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [{ path: 'a', providers: [q()], ...loadCraftComponent(loader, [p()]) }]);`,
+      contains: ['providers: [q()]', 'loadCraftComponent(loader, [p()])'],
+      manual: true,
+    },
+    {
+      name: 'a route that already calls withProviders is reported',
+      source: `${ROUTES}
+        export const { r } = craftRoutes('r', [craftRoute('a', { providers: [q()] }).withProviders(() => [p()])]);`,
+      contains: ['providers: [q()]'],
+      manual: true,
+    },
+    {
+      name: 'providers given to loadCraftComponent outside a route list are reported',
+      source: `${ROUTES}
+        export const fragment = loadCraftComponent(loader, [p()]);`,
+      contains: ['loadCraftComponent(loader, [p()])'],
       manual: true,
     },
   ])('$name', async (scenario) => {

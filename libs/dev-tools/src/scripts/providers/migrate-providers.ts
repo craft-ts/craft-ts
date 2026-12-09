@@ -25,6 +25,8 @@ export type MigrateProvidersOptions = {
   check?: boolean;
   json?: boolean;
   failOnManual?: boolean;
+  /** Other module specifiers that export what `@craft-ts/core` exports. */
+  coreModules?: readonly string[];
   log?: (message: string) => void;
 };
 
@@ -82,7 +84,10 @@ export async function runProvidersMigration(
   const diagnostics: ProvidersMigrationDiagnostic[] = [];
   let pending = 0;
   for (const sourceFile of sourceFiles) {
-    const file = migrateFile(sourceFile);
+    const file = migrateFile(
+      sourceFile,
+      new Set([CORE_MODULE, ...(options.coreModules ?? [])]),
+    );
     if (file.rewrites > 0) touched.add(sourceFile);
     pending += file.rewrites;
     diagnostics.push(...file.diagnostics);
@@ -111,7 +116,10 @@ export async function runProvidersMigration(
   return result;
 }
 
-function migrateFile(sourceFile: SourceFile): {
+function migrateFile(
+  sourceFile: SourceFile,
+  coreModules: ReadonlySet<string>,
+): {
   rewrites: number;
   diagnostics: ProvidersMigrationDiagnostic[];
 } {
@@ -127,43 +135,85 @@ function migrateFile(sourceFile: SourceFile): {
 
   const calls = sourceFile
     .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .map((call) => ({ call, target: coreTargetOf(call.getExpression()) }))
+    .map((call) => ({
+      call,
+      target: targetOf(call.getExpression(), coreModules),
+    }))
     .filter(
       (entry): entry is { call: CallExpression; target: string } =>
         entry.target !== undefined,
     )
     .sort((a, b) => b.call.getStart() - a.call.getStart());
 
+  const needs = { withProviders: false, craftRoute: false };
   const rewrites: (() => void)[] = [];
+  const handled = new Set<Node>();
   for (const { call, target } of calls) {
+    if (target === 'craftRoutes') {
+      const plans = planRouteElements(
+        call,
+        coreModules,
+        manual,
+        needs,
+        handled,
+      );
+      rewrites.push(...plans);
+      continue;
+    }
+    if (target === 'loadCraftComponent' || target === 'craftRoute') continue;
     const plan =
       target === 'craftAppConfig'
         ? planAppConfig(call, manual)
         : planPrimitive(call, target, manual);
-    if (plan) rewrites.push(plan);
+    if (plan) {
+      needs.withProviders = true;
+      rewrites.push(plan);
+    }
+  }
+  for (const { call, target } of calls) {
+    if (
+      target === 'loadCraftComponent' &&
+      call.getArguments().length > 1 &&
+      !handled.has(call)
+    ) {
+      manual(
+        call,
+        'loadCraftComponent(loader) takes no providers: move them to craftRoute(path, def).withProviders(() => [...])',
+      );
+    }
   }
   if (rewrites.length === 0) return { rewrites: 0, diagnostics };
 
-  if (!ensureWithProvidersImport(sourceFile, manual)) {
+  if (needs.withProviders && !ensureWithProvidersImport(sourceFile, manual)) {
     return { rewrites: 0, diagnostics };
   }
+  if (needs.craftRoute) ensureCoreImport(sourceFile, 'craftRoute', coreModules);
   rewrites.forEach((rewrite) => rewrite());
   return { rewrites: rewrites.length, diagnostics };
 }
 
-/** The `@craft-ts/core` export a callee names, through its import. */
-function coreTargetOf(callee: Node): string | undefined {
-  const known = (name: string): boolean =>
-    PRIMITIVES.has(name) || name === 'craftAppConfig';
+/** The export a callee names, through its import: `[module kind, export]`. */
+function targetOf(
+  callee: Node,
+  coreModules: ReadonlySet<string>,
+): string | undefined {
+  const known = (module: string, name: string): boolean =>
+    coreModules.has(module) && name !== 'loadCraftComponent'
+      ? PRIMITIVES.has(name) ||
+        name === 'craftAppConfig' ||
+        name === 'craftRoutes' ||
+        name === 'craftRoute'
+      : (module === COMPONENT_MODULE || coreModules.has(module)) &&
+        name === 'loadCraftComponent';
   if (Node.isIdentifier(callee)) {
     const declaration = callee
       .getSymbol()
       ?.getDeclarations()
       .find(Node.isImportSpecifier);
-    return declaration &&
-      declaration.getImportDeclaration().getModuleSpecifierValue() ===
-        CORE_MODULE &&
-      known(declaration.getName())
+    const module = declaration
+      ?.getImportDeclaration()
+      .getModuleSpecifierValue();
+    return declaration && module && known(module, declaration.getName())
       ? declaration.getName()
       : undefined;
   }
@@ -172,15 +222,167 @@ function coreTargetOf(callee: Node): string | undefined {
     const declaration = Node.isIdentifier(namespace)
       ? namespace.getSymbol()?.getDeclarations().find(Node.isNamespaceImport)
       : undefined;
-    return declaration &&
-      declaration
-        .getFirstAncestorByKind(SyntaxKind.ImportDeclaration)
-        ?.getModuleSpecifierValue() === CORE_MODULE &&
-      known(callee.getName())
+    const module = declaration
+      ?.getFirstAncestorByKind(SyntaxKind.ImportDeclaration)
+      ?.getModuleSpecifierValue();
+    return module && known(module, callee.getName())
       ? callee.getName()
       : undefined;
   }
   return undefined;
+}
+
+type RouteSource = {
+  readonly callback: string;
+  readonly remove: () => void;
+};
+
+/** The route elements of a `craftRoutes(name, [...])` call, children included. */
+function planRouteElements(
+  call: CallExpression,
+  coreModules: ReadonlySet<string>,
+  manual: (node: Node, message: string) => void,
+  needs: { withProviders: boolean; craftRoute: boolean },
+  handled: Set<Node>,
+): (() => void)[] {
+  const list = call.getArguments()[1];
+  if (!list || !Node.isArrayLiteralExpression(list)) return [];
+  const plans: (() => void)[] = [];
+  const visit = (elements: readonly Node[]): void => {
+    for (const element of elements) {
+      const chained =
+        Node.isCallExpression(element) &&
+        Node.isPropertyAccessExpression(element.getExpression()) &&
+        (
+          element.getExpression() as import('ts-morph').PropertyAccessExpression
+        ).getName() === 'withProviders'
+          ? (
+              element.getExpression() as import('ts-morph').PropertyAccessExpression
+            ).getExpression()
+          : undefined;
+      const builder = chained ?? element;
+      const object = Node.isObjectLiteralExpression(element)
+        ? element
+        : Node.isCallExpression(builder) &&
+            targetOf(builder.getExpression(), coreModules) === 'craftRoute'
+          ? builder.getArguments()[1]
+          : undefined;
+      if (!object || !Node.isObjectLiteralExpression(object)) continue;
+      const children = object.getProperty('children');
+      if (
+        children &&
+        Node.isPropertyAssignment(children) &&
+        Node.isArrayLiteralExpression(children.getInitializer())
+      ) {
+        visit(
+          (
+            children.getInitializer() as import('ts-morph').ArrayLiteralExpression
+          ).getElements(),
+        );
+      }
+      const sources = routeSources(object, coreModules, handled);
+      if (sources.length === 0) continue;
+      if (sources.length > 1) {
+        manual(
+          object,
+          'a route declares its providers in several places: merge them into one .withProviders(() => [...]) by hand',
+        );
+        continue;
+      }
+      const [source] = sources;
+      if (chained) {
+        manual(
+          element,
+          'this route already calls .withProviders(...): merge its providers by hand',
+        );
+        continue;
+      }
+      needs.craftRoute ||= Node.isObjectLiteralExpression(element);
+      plans.push(() => {
+        source.remove();
+        if (Node.isObjectLiteralExpression(element)) {
+          const path = element.getProperty('path');
+          const pathText =
+            path && Node.isPropertyAssignment(path)
+              ? path.getInitializer()?.getText()
+              : undefined;
+          if (!pathText) return;
+          path?.remove();
+          // A builder takes the exception handlers as its third argument.
+          const handlers = element.getProperty('handleExceptions');
+          const handlersText =
+            handlers && Node.isPropertyAssignment(handlers)
+              ? handlers.getInitializer()?.getText()
+              : undefined;
+          if (handlersText) handlers?.remove();
+          const rest =
+            element.getProperties().length === 0 ? '{}' : element.getText();
+          element.replaceWithText(
+            `craftRoute(${pathText}, ${rest}${handlersText ? `, ${handlersText}` : ''}).withProviders(${source.callback})`,
+          );
+        } else {
+          element.replaceWithText(
+            `${element.getText()}.withProviders(${source.callback})`,
+          );
+        }
+      });
+    }
+  };
+  visit(list.getElements());
+  return plans;
+}
+
+function isPropertyAccessReceiver(node: Node, name: string): boolean {
+  const parent = node.getParent();
+  return (
+    Node.isPropertyAccessExpression(parent) &&
+    parent.getExpression() === node &&
+    parent.getName() === name
+  );
+}
+
+/** Where a route object declares providers: key, raw `providersFn`, or loader. */
+function routeSources(
+  object: ObjectLiteralExpression,
+  coreModules: ReadonlySet<string>,
+  handled: Set<Node>,
+): RouteSource[] {
+  const sources: RouteSource[] = [];
+  const providers = object.getProperty('providers');
+  if (providers && Node.isPropertyAssignment(providers)) {
+    const text = providers.getInitializer()?.getText();
+    if (text) {
+      sources.push({
+        callback: `() => ${text}`,
+        remove: () => providers.remove(),
+      });
+    }
+  }
+  const providersFn = object.getProperty('providersFn');
+  if (providersFn && Node.isPropertyAssignment(providersFn)) {
+    const text = providersFn.getInitializer()?.getText();
+    if (text) {
+      sources.push({ callback: text, remove: () => providersFn.remove() });
+    }
+  }
+  for (const property of object.getProperties()) {
+    if (!Node.isSpreadAssignment(property)) continue;
+    const spread = property.getExpression();
+    if (
+      !Node.isCallExpression(spread) ||
+      targetOf(spread.getExpression(), coreModules) !== 'loadCraftComponent' ||
+      spread.getArguments().length < 2
+    ) {
+      continue;
+    }
+    const additional = spread.getArguments()[1];
+    handled.add(spread);
+    sources.push({
+      callback: `() => ${additional.getText()}`,
+      remove: () => spread.removeArgument(1),
+    });
+  }
+  return sources;
 }
 
 const PIPE = (providers: string): string =>
@@ -328,4 +530,36 @@ function ensureWithProvidersImport(
     });
   }
   return true;
+}
+
+/** A named import from the first core module the file already imports. */
+function ensureCoreImport(
+  sourceFile: SourceFile,
+  name: string,
+  coreModules: ReadonlySet<string>,
+): void {
+  const imports = sourceFile.getImportDeclarations();
+  if (
+    imports
+      .flatMap((declaration) => declaration.getNamedImports())
+      .some(
+        (specifier) =>
+          specifier.getName() === name && !specifier.getAliasNode(),
+      )
+  ) {
+    return;
+  }
+  const core = imports.find(
+    (declaration) =>
+      coreModules.has(declaration.getModuleSpecifierValue()) &&
+      !declaration.isTypeOnly() &&
+      !declaration.getNamespaceImport(),
+  );
+  if (core) core.addNamedImport(name);
+  else {
+    sourceFile.insertImportDeclaration(0, {
+      moduleSpecifier: CORE_MODULE,
+      namedImports: [name],
+    });
+  }
 }

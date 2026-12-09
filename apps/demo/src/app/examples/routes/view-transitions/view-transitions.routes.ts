@@ -72,12 +72,10 @@ export const { viewTransitionsRoutes } = craftRoutes('viewTransitions', [
   craftRoute(
     ':photoId',
     {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(import('./photo-detail')).then(
-            ({ default: component }) => component,
-          ),
-        [provideCraftPendingComponent(PhotoSkeleton)],
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./photo-detail')).then(
+          ({ default: component }) => component,
+        ),
       ),
       // The route DECLARES the shared-element payload shape (mirrors how
       // `queryParams` declares query-params shape): every link/navigation must pass
@@ -101,7 +99,7 @@ export const { viewTransitionsRoutes } = craftRoutes('viewTransitions', [
         return redirectUrl('/view-transitions');
       }),
     },
-  ),
+  ).withProviders(() => [provideCraftPendingComponent(PhotoSkeleton)]),
   // Pin this lazy child collection to its mount path: the `loadChildren` slot of
   // the `view-transitions` route in `app.routes` only accepts a collection
   // branded for that exact path — a wrong placement is a compile error.

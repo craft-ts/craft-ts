@@ -92,19 +92,6 @@ import {
 
 type MaybeAsync<T> = T | Promise<T> | Subscribable<T>;
 
-/** Type-only carrier for providers passed to loadCraftComponent(...). */
-export const CRAFT_ROUTE_ADDITIONAL_PROVIDERS = Symbol(
-  'CRAFT_ROUTE_ADDITIONAL_PROVIDERS',
-);
-
-export type CraftRouteAdditionalProvidersCarrier<Providers> = {
-  readonly [CRAFT_ROUTE_ADDITIONAL_PROVIDERS]?: Providers;
-};
-
-export type CraftRouteAdditionalProvidersOf<Route> =
-  Route extends CraftRouteAdditionalProvidersCarrier<infer Providers>
-    ? Providers
-    : never;
 type CraftHostRouteBase = Omit<
   CraftRouteConfig,
   | 'canActivate'
@@ -1205,7 +1192,10 @@ type CraftRouteSharedFields<
       canActivate?: CraftRouteCanActivateGuard;
       canMatch?: CraftRouteCanMatchGuard;
       path: Path;
-      providers?: Providers;
+      /** Moved: `craftRoute(path, def).withProviders(helpers => [...])`. */
+      providers?: never;
+      /** @internal The wiring of the route target (see `loadCraftComponent`). */
+      ɵrouteTargetProviders?: CraftHostRouteProviders;
       providersFn?: (helpers: any) => Providers;
       data?: RouteData;
       ssr?: CraftSsrPolicy;
@@ -1224,7 +1214,8 @@ type AnyCraftRouteSharedFields = Simplify<
       canActivate?: CraftRouteCanActivateGuard;
       canMatch?: CraftRouteCanMatchGuard;
       path: string;
-      providers?: CraftHostRouteProviders;
+      providers?: never;
+      ɵrouteTargetProviders?: CraftHostRouteProviders;
       providersFn?: (helpers: any) => CraftHostRouteProviders;
       data?: Data;
       ssr?: CraftSsrPolicy;
@@ -3172,7 +3163,8 @@ export function craftRoutes<
       loadChildren,
       loadComponent,
       paramsProvider: _paramsProvider,
-      providers: routeProviders,
+      providers: _providers,
+      ɵrouteTargetProviders: routeTargetProviders,
       providersFn,
       queryParams: _queryParams,
       pathParams: _pathParams,
@@ -3193,7 +3185,7 @@ export function craftRoutes<
       : [];
     const resolvedRouteProviders = [
       ...(route.ssr ? [provideCraftSsrPolicy(route.ssr)] : []),
-      ...(routeProviders ?? []),
+      ...(routeTargetProviders ?? []),
       ...factoryProviders,
     ];
     const wrappedLoadChildren =
