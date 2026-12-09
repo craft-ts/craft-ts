@@ -281,6 +281,10 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
           '@craft-ts/component': '^0.5.0-beta.1',
           '@craft-ts/dev-tools': '^0.5.0-beta.1',
         },
+        devDependencies: {
+          typescript: '6.0.3',
+          '@typescript/native': 'npm:typescript@7.0.2',
+        },
       }),
     );
 
@@ -350,6 +354,10 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     assert.equal(manifest.dependencies['@craft-ts/style'], '0.6.0');
     assert.equal(manifest.dependencies['@craft-ts/ui'], '0.6.0');
     assert.equal(manifest.devDependencies['@craft-ts/style-testing'], '0.6.0');
+    // Next to `typescript`, the native TS 7 would take over `tsc`, which does
+    // not run in StackBlitz.
+    assert.equal(manifest.devDependencies.typescript, '6.0.3');
+    assert.equal(manifest.devDependencies['@typescript/native'], undefined);
     for (const dependency of ['@eslint/js', 'eslint', 'typescript-eslint']) {
       assert.equal(typeof manifest.devDependencies?.[dependency], 'string');
     }
@@ -387,6 +395,7 @@ test('mirrors the frontend Effect demo and pins CraftTS, i18n, and Effect depend
         },
         devDependencies: {
           '@craft-ng/dev-tools': '^0.6.0',
+          '@typescript/native': 'npm:typescript@7.0.2',
         },
       }),
     );
@@ -417,6 +426,7 @@ test('mirrors the frontend Effect demo and pins CraftTS, i18n, and Effect depend
       '0.7.0-beta.11',
     );
     assert.equal(manifest.devDependencies.rxjs, undefined);
+    assert.equal(manifest.devDependencies['@typescript/native'], undefined);
     assert.equal(manifest.devDependencies.tslib, '^2.3.0');
     assert.equal(
       readFileSync(join(target, '.gitignore'), 'utf8')

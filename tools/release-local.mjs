@@ -161,6 +161,18 @@ function syncDemoEslint(sourceDemoRoot, targetDemoRoot, targetManifest) {
   targetManifest.scripts['lint:check'] ??= 'eslint .';
 }
 
+/**
+ * A demo builds with `tsc`, and the package manager links that command to the
+ * last TypeScript it installs: next to `typescript`, the `@typescript/native`
+ * alias (TS 7, a native binary) takes `tsc` over, and a native binary does not
+ * run in StackBlitz. The exported demos only need the JavaScript compiler.
+ */
+function dropNativeTypeScript(targetManifest) {
+  for (const field of ['dependencies', 'devDependencies']) {
+    delete targetManifest[field]?.['@typescript/native'];
+  }
+}
+
 function disableTargetLogForwarding(targetDemoRoot) {
   const appConfigPath = join(targetDemoRoot, 'src/app/app.config.ts');
   if (!existsSync(appConfigPath)) {
@@ -263,6 +275,7 @@ export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   targetManifest.dependencies['@craft-ts/ui'] = version;
   targetManifest.devDependencies ??= {};
   targetManifest.devDependencies['@craft-ts/style-testing'] = version;
+  dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
 
   removeDemoPackageLock(targetDemoRoot);
@@ -317,6 +330,7 @@ export function syncEffectDemoWorkspace(
   delete targetManifest.dependencies['@craft-ts/dev-tools'];
   targetManifest.devDependencies['@craft-ts/dev-tools'] = version;
   targetManifest.devDependencies.tslib = '^2.3.0';
+  dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
 
   removeDemoPackageLock(targetDemoRoot);

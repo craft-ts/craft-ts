@@ -22,6 +22,7 @@ import {
   createSubmissionController,
   executeFormInsertions,
   validatedFormValueSymbol,
+  ɵexposeFormSignals,
 } from './insert-form-internals';
 import type {
   FormWithInsertions,
@@ -171,17 +172,20 @@ function buildSimpleForm<Model>(
   // Merge insertion outputs onto the field tree proxy. We use a wrapping object
   // because the proxy's `set` trap doesn't store new properties on the target.
   // `Object.assign` would not work on the proxy, so we wrap.
-  const merged = wrapFieldWithExtras<Model>(field, {
-    ...exposedInsertionsOutput,
-    ...formExceptions,
-    reset: () => {
-      submission.reset();
-      field.reset();
-    },
-    hasAttemptedSubmit: submission.hasAttemptedSubmit,
-    submitting: submission.submitting,
-    validatedFormValue,
-  });
+  const merged = wrapFieldWithExtras<Model>(
+    field,
+    ɵexposeFormSignals({
+      ...exposedInsertionsOutput,
+      ...formExceptions,
+      reset: () => {
+        submission.reset();
+        field.reset();
+      },
+      hasAttemptedSubmit: submission.hasAttemptedSubmit,
+      submitting: submission.submitting,
+      validatedFormValue,
+    }),
+  );
 
   return merged as unknown as FormWithInsertions<
     Model,
@@ -924,12 +928,18 @@ export function insertForm(...args: any[]): any {
     );
 
     if (!parallelConfig) {
-      const form = buildSimpleForm<unknown>(
-        context,
-        formInsertions,
-        inheritedInsertions,
-        formInjector,
-        undefined,
+      // Built where the primitive is declared, which can be a component body
+      // running inside its render effect: building must not read the state as
+      // a dependency of that render, or each write to the form would re-run
+      // the body and rebuild the state from its initial value.
+      const form = untracked(() =>
+        buildSimpleForm<unknown>(
+          context,
+          formInsertions,
+          inheritedInsertions,
+          formInjector,
+          undefined,
+        ),
       );
       return { form };
     }

@@ -310,6 +310,41 @@ function createExposedInsertions(
   );
 }
 
+/** The signal members the library itself puts on a form, typed as readers. */
+const LIBRARY_FORM_SIGNALS: ReadonlySet<string> = new Set([
+  'submitting',
+  'hasAttemptedSubmit',
+  'validatedFormValue',
+  'hasSubmitExceptions',
+  'submitExceptions',
+]);
+
+/**
+ * What a form hands to the application for the signal members the library
+ * owns (`submitting`, `submitExceptions`, `validatedFormValue`, …): the
+ * yieldable reader their types announce, so `yield* form.submitExceptions()`
+ * resolves to the list instead of iterating over it. Internals keep the raw
+ * signals, and the signals of the application's own insertions stay as they
+ * are: only the public form record goes through here.
+ */
+export function ɵexposeFormSignals(
+  extras: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(extras).map(([key, value]) => [
+      key,
+      LIBRARY_FORM_SIGNALS.has(key) &&
+      isSignal(value) &&
+      !isYieldableReactiveValue(value)
+        ? createYieldableReactiveValue(value as Signal<unknown>, key, {
+            primitive: 'form',
+            path: `form.${key}`,
+          })
+        : value,
+    ]),
+  );
+}
+
 function toExceptionInsertionName(name: string) {
   return `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 }
@@ -526,12 +561,15 @@ export function buildSubForm<Sub>(options: {
     exposedInsertionsOutput,
   );
 
-  return wrapSubFieldWithExtras(options.subField, {
-    ...exposedInsertionsOutput,
-    ...formExceptions,
-    hasAttemptedSubmit: options.parentContext.hasAttemptedSubmit,
-    submitting: options.parentContext.submitting,
-  }) as unknown as FormWithInsertions<Sub, Record<string, unknown>>;
+  return wrapSubFieldWithExtras(
+    options.subField,
+    ɵexposeFormSignals({
+      ...exposedInsertionsOutput,
+      ...formExceptions,
+      hasAttemptedSubmit: options.parentContext.hasAttemptedSubmit,
+      submitting: options.parentContext.submitting,
+    }),
+  ) as unknown as FormWithInsertions<Sub, Record<string, unknown>>;
 }
 
 export function executeFormInsertions<Model>(

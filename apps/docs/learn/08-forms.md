@@ -86,7 +86,7 @@ submit was attempted (`form.hasAttemptedSubmit()`), and — the point — **whic
 exceptions submission can produce**, inferred from the mutation:
 
 ```typescript
-taskForm.form.submitExceptions();
+yield* taskForm.form.submitExceptions();
 ```
 
 If your mutation declares a `TITLE_ALREADY_EXISTS` exception, that code is in the

@@ -73,8 +73,9 @@ const { userFormState } = state(
 userFormState.form.submit(); // Automatically triggers the mutation
 
 // Submit exceptions are inferred from the mutation and the `exceptions` rules.
-const submitErrors = userFormState.form.submitExceptions();
-const firstSubmitError = submitErrors[0]?.code; // 'EMAIL_NOT_AVAILABLE'
+// Read it with `yield*`, like any reactive read.
+const submitErrors = yield* userFormState.form.submitExceptions();
+const firstSubmitError = submitErrors[0]?._tag; // 'EMAIL_NOT_AVAILABLE'
 ```
 
 ## Submitting through a service mutation
@@ -145,7 +146,7 @@ Returning a single `craftException(...)` adds it. The final inferred union is
 available through:
 
 ```ts
-const submitExceptions = userFormState.form.submitExceptions();
+const submitExceptions = yield* userFormState.form.submitExceptions();
 const aggregatedSubmitExceptions = userFormState.form.exceptions().submit;
 ```
 

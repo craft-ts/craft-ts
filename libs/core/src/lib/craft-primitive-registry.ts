@@ -3,6 +3,7 @@ import {
   effect,
   inject,
   runInCraftContext,
+  untracked,
   type CraftInjector,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
@@ -561,11 +562,14 @@ export function ɵregisterCraftPrimitive(
   let previous: Readonly<{ value: unknown; status?: string; error?: unknown }>;
   let hasPrevious = false;
   try {
-    previous = {
+    // Registering a primitive can happen in a component body, inside its
+    // render effect: the baseline read must not become a dependency of it, or
+    // each write to the primitive would re-run the body and rebuild it.
+    previous = untracked(() => ({
       value: options.read(),
       ...(options.status ? { status: options.status() } : {}),
       ...(options.error ? { error: options.error() } : {}),
-    };
+    }));
     hasPrevious = true;
   } catch {
     // An unsettled resource becomes observable once its value is readable.

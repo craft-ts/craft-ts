@@ -1,6 +1,7 @@
 import {
   isSignal,
   runInCraftContext,
+  untracked,
   type CraftInjector,
   type Signal,
 } from './host/craft-compat';
@@ -335,7 +336,9 @@ export function markNamedReactiveProperties<Value>(value: Value): Value {
   }
 
   for (const key of Reflect.ownKeys(value as object)) {
-    const child = Reflect.get(value as object, key);
+    // Branding only inspects what a member is: reading a reactive facade's
+    // `value` here must not subscribe the component being rendered to it.
+    const child = untracked(() => Reflect.get(value as object, key));
     if (typeof child !== 'function') continue;
 
     if (isSignal(child)) {
