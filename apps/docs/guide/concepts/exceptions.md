@@ -151,12 +151,12 @@ server was involved. The union is closed, so the compiler knows
 
 Where you handle an exception depends on how far it needs to travel:
 
-| The failure concerns…       | Handle it…                                                              |
-| --------------------------- | ------------------------------------------------------------------------ |
-| One primitive's own UI      | Read `exceptions()` where you render it                                  |
-| A form's submission         | [`insertFormSubmit`](/guide/forms/submit) — reshape the mutation's codes |
-| Whether a route can render  | [Route exception handling](/guide/routing/exception-handling)             |
-| Nothing in particular       | Let it be an error — the global error component catches it               |
+| The failure concerns…      | Handle it…                                                               |
+| -------------------------- | ------------------------------------------------------------------------ |
+| One primitive's own UI     | Read `exceptions()` where you render it                                  |
+| A form's submission        | [`insertFormSubmit`](/guide/forms/submit) — reshape the mutation's codes |
+| Whether a route can render | [Route exception handling](/guide/routing/exception-handling)            |
+| Nothing in particular      | Let it be an error — the global error component catches it               |
 
 ## An unhandled exception doesn't just disappear
 
@@ -165,6 +165,12 @@ This is the rule that ties the whole system together, and it is easy to miss.
 When a component's factory — or one of its providers — can raise a
 `craftException`, that code becomes part of the component's **initialization
 exceptions**. It stays attached to the component until something handles it.
+
+Only what can fail **while the provider is created** counts: its own factory, a
+service it yields, a `query` loading at creation. A `mutation` called through
+its `method` runs nothing then, so its `params` and `loader` codes stay on the
+mutation (`exceptions()`, `hasException()`, `onMutationException`) and never
+reach the component or the route.
 
 Most of the time what you want is a **fallback to render**, which is
 `catchNode.exhaustive`:
@@ -180,7 +186,7 @@ const Restricted = MyRestrictedComponent.pipe(
 
 Here the failure comes from a provider, before the template exists — so there is
 no source block to preserve and the fallback renders alone. When the source
-*does* exist and should stay visible, use the object form:
+_does_ exist and should stay visible, use the object form:
 
 ```typescript
 catchNode.exhaustive({
@@ -275,11 +281,11 @@ codes explicitly.
 Three utilities do the handling, and which one you want depends on whether the
 result is logic or DOM:
 
-| Utility                 | Handles in | Produces                                      |
-| ----------------------- | ---------- | --------------------------------------------- |
+| Utility                | Handles in | Produces                                                  |
+| ---------------------- | ---------- | --------------------------------------------------------- |
 | `catchNode.exhaustive` | template   | a fallback around a source block — **the default choice** |
-| `matchNode.exhaustive` | template   | a fallback rendered from an exception value or signal |
-| `catchTag.exhaustive`   | logic      | nothing renderable — call a service, log, …   |
+| `matchNode.exhaustive` | template   | a fallback rendered from an exception value or signal     |
+| `catchTag.exhaustive`  | logic      | nothing renderable — call a service, log, …               |
 
 Details on [Customization](/guide/components/customization#choosing-an-exception-utility).
 
@@ -304,7 +310,7 @@ collection omits it.
 
 ## Pitfalls
 
-**Throwing instead of returning.** A thrown value is an *error*: it bypasses the
+**Throwing instead of returning.** A thrown value is an _error_: it bypasses the
 typed union and lands in the global error path. Return the `craftException`.
 
 **Reusing one code for two meanings.** The code is the identity the handlers

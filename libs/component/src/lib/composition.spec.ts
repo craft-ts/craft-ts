@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   abstract,
   craftException,
+  craftGen,
   craftService,
+  mutation,
   query,
   craftUse,
 } from '@craft-ts/core';
@@ -380,5 +382,44 @@ describe('component composition', () => {
     expectTypeOf<
       ComponentInitializationExceptionsOf<typeof component>
     >().toEqualTypeOf<'FAILED_TO_LOAD'>();
+  });
+
+  it('keeps mutation exceptions out of the initialization exceptions of a component', async () => {
+    const ensureWritable = craftGen(function* (storageFull: boolean) {
+      return storageFull ? craftException({ _tag: 'STORAGE_FULL' }) : true;
+    });
+    const { MutationExceptionView, provideMutationExceptionView } =
+      craftService(
+        { name: 'mutationExceptionView', providedIn: 'toProvide' },
+        function* () {
+          yield* mutation('send', {
+            method: (storageFull: boolean) => storageFull,
+            loader: function* ({ params }) {
+              yield* ensureWritable(params);
+              return { sent: true };
+            },
+          });
+          yield* mutation('remove', {
+            method: (id: string) =>
+              id ? id : craftException({ _tag: 'MISSING_ID' }),
+            loader: async ({ params }) =>
+              params === 'locked'
+                ? craftException({ _tag: 'LOCKED' })
+                : { removed: params },
+          });
+        },
+      );
+
+    const _component = craftComponent(
+      'mutationExceptionComponent',
+      function* () {
+        yield* MutationExceptionView();
+        return p('Chat');
+      },
+    ).pipe(withProviders([provideMutationExceptionView()]));
+
+    expectTypeOf<
+      ComponentInitializationExceptionsOf<typeof _component>
+    >().toEqualTypeOf<never>();
   });
 });

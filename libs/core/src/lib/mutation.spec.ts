@@ -32,6 +32,8 @@ import type {
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
+import { craftComputed } from './craft-computed';
+import { craftGen } from './craft-gen';
 
 const runInCraftContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
@@ -1142,6 +1144,94 @@ describe('mutation exceptions', () => {
             >
         )[]
       >();
+    });
+  });
+
+  it('captures a craftException returned by a generator loader', async () => {
+    await runInCraftContext(async () => {
+      const mutationRef = craftUse(
+        mutation('mutationRef', {
+          method: (storageFull: boolean) => storageFull,
+          loader: function* ({ params }) {
+            if (params) return craftException({ _tag: 'STORAGE_FULL' });
+            return { saved: true };
+          },
+        }),
+      );
+
+      mutationRef.mutate(true);
+      await vi.runAllTimersAsync();
+
+      expectTypeOf(craftUse(mutationRef.value())).toEqualTypeOf<
+        { saved: boolean } | undefined
+      >();
+      expectTypeOf(craftUse(mutationRef.exceptions()).loader).toEqualTypeOf<
+        | CraftExceptionResult<
+            { _tag: 'STORAGE_FULL'; scope: 'loader' },
+            undefined
+          >
+        | undefined
+      >();
+      expect(craftUse(mutationRef.hasException())).toBe(true);
+      expect(craftUse(mutationRef.exceptions()).loader?._tag).toBe(
+        'STORAGE_FULL',
+      );
+
+      mutationRef.mutate(false);
+      await vi.runAllTimersAsync();
+
+      expect(craftUse(mutationRef.hasException())).toBe(false);
+      expect(craftUse(mutationRef.value())).toEqual({ saved: true });
+    });
+  });
+
+  it('exposes the exception reads on the resource of an insertion', async () => {
+    await runInCraftContext(async () => {
+      const ensureWritable = craftGen(function* (storageFull: boolean) {
+        return storageFull ? craftException({ _tag: 'STORAGE_FULL' }) : true;
+      });
+      const send = craftUse(
+        mutation(
+          'send',
+          {
+            method: (storageFull: boolean) => storageFull,
+            loader: function* ({ params }) {
+              yield* ensureWritable(params);
+              return { sent: true };
+            },
+          },
+          function* ({ resource }) {
+            yield* craftComputed('failed', function* () {
+              return yield* resource.hasException();
+            });
+            yield* craftComputed('failure', function* () {
+              return (yield* resource.exception())?._tag;
+            });
+            yield* craftComputed('loaderFailure', function* () {
+              return (yield* resource.exceptions()).loader?._tag;
+            });
+          },
+        ),
+      );
+
+      expectTypeOf(craftUse(send.failed())).toEqualTypeOf<boolean>();
+      expectTypeOf(craftUse(send.failure())).toEqualTypeOf<
+        'STORAGE_FULL' | undefined
+      >();
+      expectTypeOf(craftUse(send.loaderFailure())).toEqualTypeOf<
+        'STORAGE_FULL' | undefined
+      >();
+
+      send.mutate(true);
+      await vi.runAllTimersAsync();
+      expect(craftUse(send.failed())).toBe(true);
+      expect(craftUse(send.failure())).toBe('STORAGE_FULL');
+      expect(craftUse(send.loaderFailure())).toBe('STORAGE_FULL');
+
+      send.mutate(false);
+      await vi.runAllTimersAsync();
+      expect(craftUse(send.failed())).toBe(false);
+      expect(craftUse(send.failure())).toBeUndefined();
     });
   });
 

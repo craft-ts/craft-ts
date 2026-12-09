@@ -192,6 +192,31 @@ type MutationTrackedDependencies<
       MutationConfigProviderNames<Providers>
     >;
 
+/**
+ * The exceptions a mutation adds to the CREATION of its host (`craftService`,
+ * component factory), read by `NamedCraftPrimitiveGen` from an
+ * `exception` signal.
+ *
+ * A mutation triggered by a call (`method`: a function, a source, a stream)
+ * runs nothing when its host is created: its params and loader exceptions are
+ * exceptions of the mutation, read through `exception` / `exceptions` /
+ * `hasException` or a reaction, never initialization exceptions to catch on
+ * the component or the route. Only a mutation driven by reactive `params`
+ * loads at creation, like a `query`, and keeps advertising them.
+ */
+type MutationCreationExceptions<
+  Config,
+  ArgParams = unknown,
+  GroupIdentifier = unknown,
+  Exceptions extends ResourceExceptionConstraints = never,
+> = Config extends { method: unknown }
+  ? {}
+  : [unknown] extends [ArgParams]
+    ? [unknown] extends [GroupIdentifier]
+      ? ResourceLikeMutationExceptions<Exceptions>
+      : {}
+    : {};
+
 type MutationDependenciesMetadata<Dependencies> = [keyof Dependencies] extends [
   never,
 ]
@@ -601,7 +626,15 @@ export type ResourceLikeMutationRef<
   kind: 'mutation';
   readonly events$: ResourceAttemptEvents<Value>;
   /** @internal */
-  readonly [MUTATION_RESOLUTION]: SubscribeToMutationResolution<Value, Params>;
+  readonly [MUTATION_RESOLUTION]: SubscribeToMutationResolution<
+    Value,
+    Params,
+    InsertMetaInCraftExceptionIfExists<
+      MutationException['loader'],
+      'loader',
+      unknown
+    >
+  >;
 } & MergeObjects<
     [
       {
@@ -897,7 +930,8 @@ export function mutation<
     MethodYielded,
     true,
     Name
-  >
+  >,
+  MutationCreationExceptions<{ method: unknown }>
 >;
 
 export function mutation<
@@ -974,7 +1008,8 @@ export function mutation<
     MethodYielded,
     true,
     Name
-  >
+  >,
+  MutationCreationExceptions<{ method: unknown }>
 >;
 
 export function mutation<
@@ -1004,7 +1039,8 @@ export function mutation<
     never,
     undefined,
     Name
-  >
+  >,
+  MutationCreationExceptions<{ method: unknown }>
 >;
 
 export function mutation<
@@ -1099,7 +1135,8 @@ export function mutation<
     never,
     undefined,
     Name
-  >
+  >,
+  MutationCreationExceptions<{ method: unknown }>
 >;
 
 export function mutation<
@@ -1167,6 +1204,12 @@ export function mutation<
     MethodYielded,
     MutationIsMethod<Config, MutationArgsParams>,
     Name
+  >,
+  MutationCreationExceptions<
+    Config,
+    MutationArgsParams,
+    GroupIdentifier,
+    Exceptions
   >
 >;
 export function mutation<
@@ -1246,6 +1289,12 @@ export function mutation<
     MethodYielded,
     MutationIsMethod<Config, MutationArgsParams>,
     Name
+  >,
+  MutationCreationExceptions<
+    Config,
+    MutationArgsParams,
+    GroupIdentifier,
+    Exceptions
   >
 >;
 
@@ -1794,10 +1843,17 @@ function createMutationRef<
       : undefined;
 
   const resolutions = !isUsingIdentifier
-    ? new EventEmitter<MutationResolution<MutationState, MutationParams>>()
+    ? new EventEmitter<
+        MutationResolution<MutationState, MutationParams, unknown>
+      >()
     : undefined;
   const successfulLoads = resolutions ? new WeakSet<AbortSignal>() : undefined;
   const attempts = createResourceAttemptEvents<MutationState>();
+  // The exception each failed request ended with, keyed like successfulLoads:
+  // a superseded request never publishes, so it never notifies.
+  const failedLoads = resolutions
+    ? new WeakMap<AbortSignal, unknown>()
+    : undefined;
   const wrappedLoader =
     'loader' in mutationConfig && mutationConfig.loader
       ? ((async (param: ResourceLoaderParams<any>) => {
@@ -1830,13 +1886,12 @@ function createMutationRef<
             if (step.kind === 'shortCircuit') {
               attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
-                enrichResourceException(step.exception, {
-                  scope: 'loader',
-                  identifier: exceptionId,
-                }),
-                exceptionId,
-              );
+              const exception = enrichResourceException(step.exception, {
+                scope: 'loader',
+                identifier: exceptionId,
+              });
+              setLoaderException(exception, exceptionId);
+              failedLoads?.set(param.abortSignal, exception);
               return undefined;
             }
 
@@ -1845,13 +1900,12 @@ function createMutationRef<
             if (isCraftException(result)) {
               attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
-                enrichResourceException(result, {
-                  scope: 'loader',
-                  identifier: exceptionId,
-                }),
-                exceptionId,
-              );
+              const exception = enrichResourceException(result, {
+                scope: 'loader',
+                identifier: exceptionId,
+              });
+              setLoaderException(exception, exceptionId);
+              failedLoads?.set(param.abortSignal, exception);
               return undefined;
             }
 
@@ -1866,13 +1920,12 @@ function createMutationRef<
               if (!parsed.accepted) {
                 attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
-                setLoaderException(
-                  enrichResourceException(parsed.exception, {
-                    scope: 'loader',
-                    identifier: exceptionId,
-                  }),
-                  exceptionId,
-                );
+                const exception = enrichResourceException(parsed.exception, {
+                  scope: 'loader',
+                  identifier: exceptionId,
+                });
+                setLoaderException(exception, exceptionId);
+                failedLoads?.set(param.abortSignal, exception);
                 return undefined;
               }
               validatedResult = parsed.value;
@@ -1978,14 +2031,26 @@ function createMutationRef<
     stream: wrappedStream,
     onLoaderResolved: resolutions
       ? (value: MutationState, params: MutationParams, signal: AbortSignal) => {
-          if (!successfulLoads?.has(signal)) return;
-          untracked(() => {
-            resolutions.emit({
-              mutationValue: value,
-              // The nonce transports the loader's original, typed params.
-              mutationParams: unwrapMethodParams(params) as MutationParams,
+          // The nonce transports the loader's original, typed params.
+          const mutationParams = unwrapMethodParams(params) as MutationParams;
+          if (successfulLoads?.has(signal)) {
+            untracked(() => {
+              resolutions.emit({
+                outcome: 'resolved',
+                mutationValue: value,
+                mutationParams,
+              });
             });
-          });
+          } else if (failedLoads?.has(signal)) {
+            const mutationException = failedLoads.get(signal);
+            untracked(() => {
+              resolutions.emit({
+                outcome: 'exception',
+                mutationException,
+                mutationParams,
+              });
+            });
+          }
         }
       : undefined,
   } as CraftResourceOptions<MutationState, MutationParams>;

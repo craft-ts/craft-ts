@@ -121,6 +121,47 @@ deleteUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 
 Returning a `craftException` from `method` means the loader never runs.
 
+A generator loader rejects a request the same way: it returns a
+`craftException`, or yields a [`craftGen`](/guide/concepts/generators) guard
+that short-circuits with one. Both codes land in `exceptions().loader`:
+
+```typescript
+const ensureWritable = craftGen(function* (storageFull: boolean) {
+  return storageFull ? craftException({ _tag: 'STORAGE_FULL' }) : true;
+});
+
+const { send } =
+  yield* mutation('send', {
+    method: (message: { text: string; storageFull: boolean }) => message,
+    loader: function* ({ params }) {
+      yield* ensureWritable(params.storageFull);
+      if (params.text === '') return craftException({ _tag: 'EMPTY' });
+      return yield* MessagesApi.send(params.text);
+    },
+  });
+
+send.exception()?._tag; // 'STORAGE_FULL' | 'EMPTY' | undefined
+```
+
+These are exceptions **of the mutation**, not of the service or component
+that creates it: a mutation called by `method` runs nothing at creation, so its
+codes never reach `catchNode`, `catchTag` or the route's exception handlers.
+Read them where the mutation is used — `exceptions()`, `hasException()`, an
+insertion, or a reaction (`onMutationException` of
+[`insertStateReactOnMutation`](/guide/state/react-on-mutation#reacting-in-a-state)).
+
+An insertion reads the same exceptions on `resource`, beside `isLoading`:
+
+```typescript
+yield* mutation('send', sendConfig, function* ({ resource }) {
+  yield* craftComputed('failureLabel', function* () {
+    return (yield* resource.hasException())
+      ? `Not sent: ${(yield* resource.exception())?._tag}`
+      : '';
+  });
+});
+```
+
 ## Pitfalls
 
 **One in-flight run replaces the previous one** unless you declare an

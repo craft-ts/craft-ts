@@ -49,13 +49,16 @@ export function craftException<
     identifier?: Identifier;
   },
   payload?: Payload,
+  // The payload is read from the argument only: inferred from a contextual
+  // return type (a loader returning `Promise<State> | State`), an omitted
+  // payload took the members of `Promise` instead of `undefined`.
 ): CraftExceptionResult<
   {
     _tag: Code;
     scope: Scope;
     identifier?: Identifier;
   },
-  Payload
+  NoInfer<Payload>
 > {
   const result = {
     [CRAFT_EXCEPTION_SYMBOL]: true as const,

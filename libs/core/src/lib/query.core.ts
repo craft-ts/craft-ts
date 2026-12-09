@@ -689,6 +689,42 @@ export type YieldableInsertionWrite<Args extends unknown[], Result> = {
   (...args: Args): YieldableInvocation<never, Result>;
 };
 
+type InsertionException<Exceptions extends ResourceExceptionConstraints> =
+  | InsertMetaInCraftExceptionIfExists<Exceptions['params'], 'params', unknown>
+  | InsertMetaInCraftExceptionIfExists<Exceptions['loader'], 'loader', unknown>;
+
+/**
+ * The exception reads of a resource-like primitive (`query`, `mutation`,
+ * `asyncProcess`) as an insertion sees them, both on its context and on
+ * `resource` — the same reads the primitive exposes publicly.
+ */
+export type InsertionExceptionReads<
+  Exceptions extends ResourceExceptionConstraints,
+> = {
+  hasException: YieldableReactiveValue<boolean, 'hasException'>;
+  /** The primary exception the last request ended with, if any. */
+  exception: YieldableReactiveValue<
+    InsertionException<Exceptions> | undefined,
+    'exception'
+  >;
+  exceptions: DeepYieldableReactiveValue<
+    {
+      list: InsertionException<Exceptions>[];
+      params?: InsertMetaInCraftExceptionIfExists<
+        Exceptions['params'],
+        'params',
+        unknown
+      >;
+      loader?: InsertMetaInCraftExceptionIfExists<
+        Exceptions['loader'],
+        'loader',
+        unknown
+      >;
+    },
+    'exceptions'
+  >;
+};
+
 export type InsertionParams<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -740,45 +776,20 @@ export type InsertionParams<
       >
     >,
     'settledValue'
-  > & {
-    readonly settledValue: CraftSettledYieldableValue<
-      NonNullable<ResourceState>,
-      PrimitiveName,
-      Exceptions['params'] | Exceptions['loader']
-    >;
-  };
+  > &
+    InsertionExceptionReads<Exceptions> & {
+      readonly settledValue: CraftSettledYieldableValue<
+        NonNullable<ResourceState>,
+        PrimitiveName,
+        Exceptions['params'] | Exceptions['loader']
+      >;
+    };
   resourceParamsSrc: YieldableReactiveSignal<
     WritableSignal<ResourceParams | undefined>,
     'resourceParamsSrc'
   >;
-  hasException: YieldableReactiveValue<boolean, 'hasException'>;
-  exceptions: DeepYieldableReactiveValue<
-    {
-      list: (
-        | InsertMetaInCraftExceptionIfExists<
-            Exceptions['params'],
-            'params',
-            unknown
-          >
-        | InsertMetaInCraftExceptionIfExists<
-            Exceptions['loader'],
-            'loader',
-            unknown
-          >
-      )[];
-      params?: InsertMetaInCraftExceptionIfExists<
-        Exceptions['params'],
-        'params',
-        unknown
-      >;
-      loader?: InsertMetaInCraftExceptionIfExists<
-        Exceptions['loader'],
-        'loader',
-        unknown
-      >;
-    },
-    'exceptions'
-  >;
+  hasException: InsertionExceptionReads<Exceptions>['hasException'];
+  exceptions: InsertionExceptionReads<Exceptions>['exceptions'];
   // 👇 Keeps optional insertion dependencies from widening the query contract.
   resourceById: never;
   identifier: never;

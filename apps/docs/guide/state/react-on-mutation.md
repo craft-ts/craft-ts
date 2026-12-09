@@ -42,13 +42,13 @@ const queryRef = yield* query(
 
 Three levers, combinable:
 
-| Option             | Effect                                                       |
-| ------------------ | ------------------------------------------------------------ |
-| `patch`            | Apply a field-by-field change once the mutation resolves     |
-| `optimisticPatch`  | Apply it **immediately**, before the server answers          |
-| `optimisticUpdate` | Same, but you compute the whole new value                    |
+| Option             | Effect                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `patch`            | Apply a field-by-field change once the mutation resolves                               |
+| `optimisticPatch`  | Apply it **immediately**, before the server answers                                    |
+| `optimisticUpdate` | Same, but you compute the whole new value                                              |
 | `reload`           | Re-run the loader — `onMutationSuccess` / `onMutationException` / `onMutationResolved` |
-| `filter`           | Only react when this predicate passes                        |
+| `filter`           | Only react when this predicate passes                                                  |
 
 The usual pairing is an optimistic change plus
 `reload: { onMutationException: true }` — show the result instantly, and go get
@@ -134,6 +134,32 @@ const { users } = query(
 );
 ```
 
+## Reacting in a state
+
+A `state` declares its reaction with `insertStateReactOnMutation`: `update`
+gives its next value after a successful load, `onMutationException` after a
+load that ended with a `craftException` — with that exception and the params
+of the request. Give either, or both:
+
+```typescript
+import { insertStateReactOnMutation, state } from '@craft-ts/core';
+
+// Effector: $draft.on(sendFx.done, () => '') and
+// sample({ clock: sendFx.fail, fn: ({ params }) => params.text, target: $draft })
+yield* state(
+  'draft',
+  '',
+  insertStateReactOnMutation(send, {
+    update: () => '',
+    onMutationException: ({ mutationException, mutationParams }) =>
+      mutationException._tag === 'STORAGE_FULL' ? mutationParams.text : '',
+  }),
+);
+```
+
+`filter` only gates `update`. Neither callback runs for a request superseded
+by a newer one, a thrown error, or a `method` that rejected its input (the
+loader never ran). Use it with a non-grouped mutation backed by a loader.
 
 ## Pitfalls
 

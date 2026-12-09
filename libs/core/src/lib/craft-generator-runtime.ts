@@ -154,13 +154,33 @@ export type ExtractFactoryYielded<Factory> = Factory extends (
   ? Yielded
   : never;
 
+/**
+ * What a promise-returning factory resolves to, one level deep. Unlike the
+ * recursive `Awaited`, it does not defer on a naked type parameter in a way
+ * inference splits: `Promise<State> | State` unwraps to `State`, so a returned
+ * union stays one candidate.
+ */
+type ResolvedFactoryResult<Result> =
+  Result extends PromiseLike<infer Value> ? Value : never;
+
+/**
+ * A factory that may also be written as a Craft generator returning what the
+ * plain factory returns, or what its promise resolves to.
+ *
+ * The generator's return is not typed with `Awaited<Result>`: inferring
+ * through it split a returned union into separate candidates, so a generator
+ * loader returning `value | craftException(...)` kept one of them and matched
+ * no overload.
+ */
 export type GeneratorCompatibleFactory<
   Factory,
   Yielded = never,
 > = Factory extends (...args: infer Args) => infer Result
   ? (
       ...args: Args
-    ) => Result | Generator<Yielded, Result | Awaited<Result>, unknown>
+    ) =>
+      | Result
+      | Generator<Yielded, Result | ResolvedFactoryResult<Result>, unknown>
   : never;
 
 /**
@@ -368,10 +388,12 @@ export function runCraftGenerator({
           yielded.name,
         );
         if (existing?.enumerable) {
-          if (collectExposed.onDuplicate) collectExposed.onDuplicate(yielded.name);
-          else throw new Error(
-            `${collectExposed.owner} exposes "${yielded.name}" twice. Each named primitive yielded by a craftService is exposed under its name, so names must be unique; rename one, or wrap it in craftPrivate(...) to keep it internal.`,
-          );
+          if (collectExposed.onDuplicate)
+            collectExposed.onDuplicate(yielded.name);
+          else
+            throw new Error(
+              `${collectExposed.owner} exposes "${yielded.name}" twice. Each named primitive yielded by a craftService is exposed under its name, so names must be unique; rename one, or wrap it in craftPrivate(...) to keep it internal.`,
+            );
         }
         Object.defineProperty(collectExposed.record, yielded.name, {
           configurable: true,

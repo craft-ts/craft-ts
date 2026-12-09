@@ -182,21 +182,14 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
   },
 
   /* demo-route-end */ /* demo-route: pending-node-exception */
-  craftRoute(
-    'pending-node/exception',
-    {
-      ...loadCraftComponent(({ withRetry }) =>
-        withRetry(
-          import('./examples/component/pending-node-exception-demo'),
-        ).then(({ default: component }) => component),
-      ),
-    },
-    {
-      INVOICE_REJECTED: craftExceptionHandler(function* ({ globalError }) {
-        return globalError();
-      }),
-    },
-  ),
+  {
+    path: 'pending-node/exception',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(
+        import('./examples/component/pending-node-exception-demo'),
+      ).then(({ default: component }) => component),
+    ),
+  },
 
   /* demo-route-end */ /* demo-route: css-vars */
   {
@@ -304,9 +297,9 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
   {
     path: 'control-room',
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(
-        import('./examples/primitives/control-room/control-room'),
-      ).then(({ default: component }) => component),
+      withRetry(import('./examples/primitives/control-room/control-room')).then(
+        ({ default: component }) => component,
+      ),
     ),
   },
 
@@ -635,13 +628,6 @@ declare module '@craft-ts/core' {
         typeof demoRoutes,
         'craft-service/user-detail',
         'UNEXPECTED_ERROR'
-      >;
-    };
-    'pending-node/exception': {
-      INVOICE_REJECTED: CraftRouteExceptionType<
-        typeof demoRoutes,
-        'pending-node/exception',
-        'INVOICE_REJECTED'
       >;
     };
   }

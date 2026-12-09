@@ -1,5 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from 'vitest';
 import { craftException } from './craft-exception';
+import { craftGen } from './craft-gen';
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
 import { craftMethod } from './craft-method';
@@ -170,6 +179,122 @@ describe('insertStateReactOnMutation', () => {
       craftUse(remove.mutate('a'));
       await vi.runAllTimersAsync();
       expect(craftUse(removed())).toEqual(['a']);
+    });
+  });
+
+  it('moves the state when the loader of the mutation ends with an exception', async () => {
+    await runInCraftContext(async () => {
+      const ensureWritable = craftGen(function* (storageFull: boolean) {
+        return storageFull ? craftException({ _tag: 'STORAGE_FULL' }) : true;
+      });
+      const send = craftUse(
+        mutation('send', {
+          method: (message: { text: string; storageFull: boolean }) => message,
+          loader: function* ({ params }) {
+            yield* ensureWritable(params.storageFull);
+            if (params.text === 'spam') {
+              return craftException({ _tag: 'REFUSED' }, { reason: 'spam' });
+            }
+            return { sent: params.text };
+          },
+        }),
+      );
+      const draft = craftUse(
+        state(
+          'draft',
+          '',
+          insertStateReactOnMutation(send, {
+            update: () => '',
+            onMutationException: ({ mutationException, mutationParams }) => {
+              expectTypeOf(mutationException._tag).toEqualTypeOf<
+                'STORAGE_FULL' | 'REFUSED'
+              >();
+              expectTypeOf(mutationParams).toEqualTypeOf<{
+                text: string;
+                storageFull: boolean;
+              }>();
+              return mutationException._tag === 'REFUSED'
+                ? `${mutationParams.text} (${mutationException.REFUSED.reason})`
+                : mutationParams.text;
+            },
+          }),
+        ),
+      );
+
+      craftUse(send.mutate({ text: 'hello', storageFull: true }));
+      await vi.runAllTimersAsync();
+      expect(craftUse(draft())).toBe('hello');
+
+      craftUse(send.mutate({ text: 'spam', storageFull: false }));
+      await vi.runAllTimersAsync();
+      expect(craftUse(draft())).toBe('spam (spam)');
+
+      craftUse(send.mutate({ text: 'hello', storageFull: false }));
+      await vi.runAllTimersAsync();
+      expect(craftUse(draft())).toBe('');
+    });
+  });
+
+  it('reacts only to failures when onMutationException is given alone', async () => {
+    await runInCraftContext(async () => {
+      const save = craftUse(
+        mutation('save', {
+          method: (value: string) => value,
+          loader: async ({ params }) =>
+            params === 'fail'
+              ? craftException({ _tag: 'REFUSED' })
+              : { text: params },
+        }),
+      );
+      const failures = craftUse(
+        state(
+          'failures',
+          0,
+          insertStateReactOnMutation(save, {
+            onMutationException: ({ stateValue }) => stateValue + 1,
+          }),
+        ),
+      );
+
+      craftUse(save.mutate('ok'));
+      await vi.runAllTimersAsync();
+      craftUse(save.mutate('fail'));
+      await vi.runAllTimersAsync();
+      craftUse(save.mutate('fail'));
+      await vi.runAllTimersAsync();
+
+      expect(craftUse(failures())).toBe(2);
+    });
+  });
+
+  it('ignores a failure superseded by a newer request', async () => {
+    await runInCraftContext(async () => {
+      const save = craftUse(
+        mutation('save', {
+          method: (value: string) => value,
+          loader: async ({ params }) => {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            return params === 'fail'
+              ? craftException({ _tag: 'REFUSED' })
+              : { text: params };
+          },
+        }),
+      );
+      const failures = craftUse(
+        state(
+          'failures',
+          0,
+          insertStateReactOnMutation(save, {
+            onMutationException: ({ stateValue }) => stateValue + 1,
+          }),
+        ),
+      );
+
+      craftUse(save.mutate('fail'));
+      craftUse(save.mutate('ok'));
+      await vi.runAllTimersAsync();
+
+      expect(craftUse(failures())).toBe(0);
     });
   });
 });
