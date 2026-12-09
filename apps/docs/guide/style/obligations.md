@@ -41,7 +41,33 @@ discharge in the same object: since `overflow` is not in the property table,
 this is the only road to `overflow-block: auto`. Claiming to provide without
 laying the CSS is not something anyone can write.
 
-## Where it becomes an error
+## An area that scrolls itself
+
+There is no `overflow` helper to reach for, including for an element that simply
+scrolls its own content — a message list capped in height, a dropdown panel.
+That element **owns** the scroll port, so it provides it; nothing needs to
+require it first:
+
+```ts
+import {
+  craftStyles,
+  maxBlockSize,
+  provides,
+  scrollPort,
+  unit,
+} from '@craft-ts/style';
+
+export const chat = craftStyles('chat', {
+  // ❌ overflowY('auto') / overflow.auto — these helpers do not exist
+  // ✅ overflow-block: auto + min-block-size: 0, then the cap
+  messages: [provides(scrollPort.block), maxBlockSize(unit.rem(20))],
+});
+```
+
+`scrollPort.inline` does the same on the inline axis (`overflow-inline: auto`).
+To cut content instead of scrolling it, use `clipOverflow.block` or
+`clipOverflow.inline` (`overflow-*: clip`), which declares the clip so a
+`noClipping` requirement below it fails to type-check.
 
 Put `assertContextSatisfied(...)` around the subtree whose layout owns the
 context — including the element that provides it:

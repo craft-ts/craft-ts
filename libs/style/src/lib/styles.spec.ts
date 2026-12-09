@@ -10,7 +10,7 @@ import {
   scheme,
 } from './axes/index.ts';
 import { provides, requires, scrollPort } from './obligations.ts';
-import { bg, display, p, px } from './props/index.ts';
+import { bg, display, maxBlockSize, p, px } from './props/index.ts';
 import { palette } from './tokens/palette.ts';
 import { space } from './tokens/scales.ts';
 import { unit } from './tokens/units.ts';
@@ -170,6 +170,26 @@ describe('an obligation rides the sheet', () => {
       'overflow-block',
       'min-block-size',
     ]);
+  });
+
+  it('lets an area that scrolls itself provide its own port, with no requirement', () => {
+    // A message list capped in height: there is no `overflow` to reach for,
+    // the element owns the scroll port, so it provides it.
+    const sheet = craftStyles('messages', {
+      list: [provides(scrollPort.block), maxBlockSize(unit.rem(20))],
+    });
+
+    const [registered] = registeredClasses();
+    expect(registered.provides).toEqual(['scrollPort.block']);
+    expect(registered.requires).toEqual([]);
+    expect(
+      registeredAtoms().map((atom) => [atom.property, atom.value]),
+    ).toEqual([
+      ['overflow-block', 'auto'],
+      ['min-block-size', '0'],
+      ['max-block-size', '20rem'],
+    ]);
+    expect(sheet.list.split(' ')).toHaveLength(3);
   });
 });
 

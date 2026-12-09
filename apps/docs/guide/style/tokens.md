@@ -56,7 +56,9 @@ Two consequences worth knowing:
 
 - **`overflow` is not in the table.** The only road to `overflow-block: auto` is
   `provides(scrollPort.block)` — see [obligations](./obligations.md). The wrong
-  fix is not discouraged, it cannot be written.
+  fix is not discouraged, it cannot be written. A list that scrolls itself is
+  `[provides(scrollPort.block), maxBlockSize(unit.rem(20))]`: see
+  [an area that scrolls itself](./obligations.md#an-area-that-scrolls-itself).
 - **124 helpers are narrower than CSS.** A grammar alternative the generator
   cannot close is dropped rather than approximated, so a helper may refuse a
   form CSS would accept. It can never produce CSS a browser rejects. The list is
