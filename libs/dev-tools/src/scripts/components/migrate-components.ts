@@ -437,10 +437,16 @@ function migrateLegacySpecifier(
   const modern = providerImports(sourceFile, 'withProviders').find(
     (candidate) => !candidate.getAliasNode(),
   );
-  if (declaresOtherWithProviders(sourceFile)) {
-    // Another binding named `withProviders` lives somewhere in the file: a
-    // rename could be captured by it. The local name stays, only the imported
-    // one changes.
+  const onlyCalls = references.every((reference) => {
+    const parent = reference.getParent();
+    return (
+      Node.isCallExpression(parent) && parent.getExpression() === reference
+    );
+  });
+  if (!onlyCalls || declaresOtherWithProviders(sourceFile)) {
+    // A reference that is not a call (an export, a property, a value) or another
+    // `withProviders` in the file makes a rename unsafe. The local name stays,
+    // only the imported one changes.
     specifier.replaceWithText('withProviders as withComponentProviders');
     migration.changed = true;
     migration.rewrites += 1;
@@ -477,6 +483,12 @@ function declaresOtherWithProviders(sourceFile: SourceFile): boolean {
         Node.isClassDeclaration(parent)
       ) {
         return parent.getNameNode() === identifier;
+      }
+      if (Node.isImportClause(parent) || Node.isNamespaceImport(parent)) {
+        return !parent
+          .getFirstAncestorByKindOrThrow(SyntaxKind.ImportDeclaration)
+          .getModuleSpecifierValue()
+          .startsWith('@craft-ts/component');
       }
       if (Node.isImportSpecifier(parent)) {
         const local = parent.getAliasNode() ?? parent.getNameNode();
