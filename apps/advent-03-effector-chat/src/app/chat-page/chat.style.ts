@@ -1,0 +1,276 @@
+import {
+  alignItems,
+  at,
+  bg,
+  borderBlockEndColor,
+  borderBlockEndStyle,
+  borderBlockEndWidth,
+  borderColor,
+  borderInlineStartColor,
+  borderInlineStartStyle,
+  borderInlineStartWidth,
+  borderStyle,
+  borderWidth,
+  color,
+  craftGlobalStyles,
+  craftStyles,
+  cursor,
+  defineBreakpoints,
+  definePalette,
+  defineStateAxis,
+  display,
+  flexGrow,
+  flexWrap,
+  fontFamily,
+  fontSize,
+  fontWeight,
+  gap,
+  gridTemplateColumns,
+  interaction,
+  justifyContent,
+  letterSpacing,
+  lineHeight,
+  listStyleType,
+  margin,
+  marginBlockEnd,
+  marginBlockStart,
+  marginInline,
+  maxInlineSize,
+  minBlockSize,
+  minInlineSize,
+  monospaceStack,
+  num,
+  padding,
+  px,
+  py,
+  radius,
+  space,
+  systemFontStack,
+  systemUiStack,
+  textDecorationLine,
+  textTransform,
+  tracks,
+  unit,
+  when,
+  whiteSpace,
+} from '@craft-ts/style';
+
+/** The message was written by the current session. */
+export const mineState = defineStateAxis('messageMine', ['mine']);
+
+const palette = definePalette('adventChat', {
+  surface: {
+    canvas: { light: '#f1efe9', dark: '#f1efe9' },
+    paper: { light: '#fffdf8', dark: '#fffdf8' },
+    tint: { light: '#e8e3d6', dark: '#e8e3d6' },
+    mine: { light: '#e4eefb', dark: '#e4eefb' },
+    danger: { light: '#fbe6e2', dark: '#fbe6e2' },
+  },
+  text: {
+    ink: { light: '#22201b', dark: '#22201b' },
+    muted: { light: '#57524a', dark: '#57524a' },
+    accent: { light: '#1f4f8f', dark: '#1f4f8f' },
+    danger: { light: '#8c2b22', dark: '#8c2b22' },
+  },
+  border: {
+    rule: { light: '#d4cec0', dark: '#d4cec0' },
+    mine: { light: '#5b86c4', dark: '#5b86c4' },
+  },
+});
+
+craftGlobalStyles('adventChat', {
+  elements: {
+    body: [
+      margin(space(0)),
+      fontFamily(systemUiStack),
+      bg(palette.surface.canvas),
+      color(palette.text.ink),
+    ],
+  },
+});
+
+const bp = defineBreakpoints({ wide: at.minInlineSize(unit.rem(56)) });
+const serif = systemFontStack(['Georgia'], 'serif');
+const bottomRule = [
+  borderBlockEndColor(palette.border.rule),
+  borderBlockEndStyle.solid,
+  borderBlockEndWidth(unit.px(1)),
+];
+const border = [
+  borderColor(palette.border.rule),
+  borderStyle.solid,
+  borderWidth(unit.px(1)),
+];
+const panel = [
+  ...border,
+  bg(palette.surface.paper),
+  color(palette.text.ink),
+  radius(unit.rem(0.75)),
+  minInlineSize(space(0)),
+];
+const compact = [display.flex, alignItems.center, gap(space(2))];
+const label = [
+  fontFamily(monospaceStack),
+  fontSize(unit.rem(0.73)),
+  fontWeight(num(700)),
+  letterSpacing(unit.em(0.1)),
+  textTransform.uppercase,
+  margin(space(0)),
+];
+const control = [
+  ...border,
+  bg(palette.surface.paper),
+  color(palette.text.ink),
+  fontSize(unit.rem(0.85)),
+  radius(unit.rem(0.375)),
+  px(space(3)),
+  py(space(1)),
+  minBlockSize(space(8)),
+  whiteSpace.nowrap,
+  cursor.pointer,
+  when(interaction.hover, [bg(palette.surface.tint)]),
+  when(interaction.disabled, [
+    cursor.notAllowed,
+    color(palette.text.muted),
+    bg(palette.surface.canvas),
+  ]),
+];
+const copy = [
+  fontSize(unit.rem(0.9)),
+  color(palette.text.muted),
+  lineHeight(num(1.45)),
+  margin(space(0)),
+];
+
+export const chat = craftStyles('adventChatLab', {
+  root: [
+    maxInlineSize(unit.rem(78)),
+    marginInline.auto,
+    px(space(4)),
+    py(space(6)),
+    when(bp.wide, [px(space(10))]),
+  ],
+  masthead: [
+    ...bottomRule,
+    display.flex,
+    justifyContent.spaceBetween,
+    gap(space(4)),
+    py(space(3)),
+  ],
+  intro: [py(space(8))],
+  title: [
+    fontFamily(serif),
+    fontWeight(num(500)),
+    fontSize(unit.rem(3.5)),
+    when(bp.wide, [fontSize(unit.rem(5.5))]),
+    lineHeight(num(1)),
+    marginBlockStart(space(1)),
+    marginBlockEnd(space(3)),
+    letterSpacing(unit.em(-0.05)),
+  ],
+  lede: [
+    maxInlineSize(unit.ch(64)),
+    lineHeight(num(1.55)),
+    color(palette.text.muted),
+    margin(space(0)),
+  ],
+  eyebrow: label,
+  accentLabel: [...label, color(palette.text.accent)],
+  workbench: [
+    display.grid,
+    gap(space(4)),
+    alignItems.start,
+    when(bp.wide, [
+      gridTemplateColumns(
+        tracks.list(
+          tracks.minmax(space(0), tracks.fr(1)),
+          tracks.minmax(unit.rem(17), tracks.fr(0.45)),
+        ),
+      ),
+    ]),
+  ],
+  chatPanel: panel,
+  panelHeader: [
+    ...bottomRule,
+    display.flex,
+    flexWrap.wrap,
+    alignItems.center,
+    justifyContent.spaceBetween,
+    gap(space(2)),
+    padding(space(4)),
+  ],
+  panelTitle: [fontFamily(serif), fontSize(unit.rem(1.2)), margin(space(0))],
+  history: [
+    listStyleType.none,
+    margin(space(0)),
+    padding(space(4)),
+    display.grid,
+    gap(space(3)),
+  ],
+  message: [
+    ...border,
+    display.grid,
+    gap(space(1)),
+    radius(unit.rem(0.5)),
+    padding(space(3)),
+    bg(palette.surface.paper),
+    when(mineState.mine, [
+      bg(palette.surface.mine),
+      borderInlineStartColor(palette.border.mine),
+      borderInlineStartStyle.solid,
+      borderInlineStartWidth(unit.px(4)),
+    ]),
+  ],
+  messageFrom: [fontSize(unit.rem(0.95)), margin(space(0))],
+  messageText: [margin(space(0)), lineHeight(num(1.45))],
+  messageControls: [...compact, justifyContent.end],
+  composer: [
+    ...compact,
+    flexWrap.wrap,
+    padding(space(4)),
+    borderBlockEndStyle.none,
+  ],
+  composerName: [
+    fontSize(unit.rem(1)),
+    margin(space(0)),
+    minInlineSize(unit.rem(8)),
+  ],
+  chatInput: [
+    ...border,
+    flexGrow(num(1)),
+    minInlineSize(unit.rem(12)),
+    minBlockSize(space(8)),
+    px(space(3)),
+    fontSize(unit.rem(0.9)),
+    radius(unit.rem(0.375)),
+    bg(palette.surface.paper),
+    color(palette.text.ink),
+  ],
+  control,
+  dangerControl: [
+    ...control,
+    color(palette.text.danger),
+    when(interaction.hover, [bg(palette.surface.danger)]),
+  ],
+  copy,
+  hint: [...copy, padding(space(4))],
+  alert: [
+    ...copy,
+    color(palette.text.danger),
+    bg(palette.surface.danger),
+    radius(unit.rem(0.375)),
+    padding(space(3)),
+    marginInline(space(4)),
+  ],
+  inspector: [...panel, display.grid, gap(space(3)), padding(space(5))],
+  mapping: [display.grid, gap(space(2)), margin(space(0)), padding(space(0))],
+  mappingRow: [...copy, listStyleType.none],
+  code: [fontFamily(monospaceStack), fontSize(unit.rem(0.8))],
+  toggle: [...compact, ...copy, cursor.pointer],
+  experiment: [display.grid, gap(space(1)), ...bottomRule, py(space(3))],
+  source: [
+    color(palette.text.accent),
+    fontSize(unit.rem(0.8)),
+    textDecorationLine.underline,
+  ],
+});
