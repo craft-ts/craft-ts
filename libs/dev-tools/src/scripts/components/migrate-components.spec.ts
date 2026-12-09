@@ -188,6 +188,27 @@ describe('components migration', () => {
       contains: ['withComponentProviders'],
       manual: true,
     },
+    {
+      name: 'a parameter named withProviders keeps its own binding',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export function wrap(withProviders: (value: number) => void) {
+          withProviders(1);
+          return withComponentProviders(() => []);
+        }`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'withProviders(1)',
+        'withComponentProviders(() => [])',
+      ],
+    },
+    {
+      name: 'a direct re-export is reported, not patched',
+      source: `export { withComponentProviders } from '@craft-ts/component';`,
+      contains: [
+        "export { withComponentProviders } from '@craft-ts/component'",
+      ],
+      manual: true,
+    },
   ])('provider operators: $name', async (scenario) => {
     const root = await fixture({
       'tsconfig.json': '{}',

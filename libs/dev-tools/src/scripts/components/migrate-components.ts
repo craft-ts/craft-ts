@@ -370,6 +370,21 @@ function migrateProviderOperators(sourceFile: SourceFile): ProviderMigration {
   )) {
     migrateLegacySpecifier(sourceFile, specifier, migration, manual);
   }
+  for (const declaration of sourceFile.getExportDeclarations()) {
+    if (
+      !declaration.getModuleSpecifierValue()?.startsWith('@craft-ts/component')
+    ) {
+      continue;
+    }
+    for (const exported of declaration.getNamedExports()) {
+      if (exported.getName() === 'withComponentProviders') {
+        manual(
+          exported,
+          'withComponentProviders is re-exported: re-export withProviders and update its consumers',
+        );
+      }
+    }
+  }
   for (const access of sourceFile
     .getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)
     .filter(
@@ -422,11 +437,13 @@ function migrateLegacySpecifier(
   const modern = providerImports(sourceFile, 'withProviders').find(
     (candidate) => !candidate.getAliasNode(),
   );
-  if (!modern && sourceFile.getLocal('withProviders')) {
-    manual(
-      specifier,
-      "a local 'withProviders' already exists: rename it, then migrate withComponentProviders",
-    );
+  if (declaresOtherWithProviders(sourceFile)) {
+    // Another binding named `withProviders` lives somewhere in the file: a
+    // rename could be captured by it. The local name stays, only the imported
+    // one changes.
+    specifier.replaceWithText('withProviders as withComponentProviders');
+    migration.changed = true;
+    migration.rewrites += 1;
     return;
   }
   for (const reference of references) {
@@ -439,6 +456,40 @@ function migrateLegacySpecifier(
   }
   migration.changed = true;
   migration.rewrites += 1;
+}
+
+/**
+ * `true` when the file declares a `withProviders` that is not the operator: a
+ * parameter, a variable, a function, or an import of another module.
+ */
+function declaresOtherWithProviders(sourceFile: SourceFile): boolean {
+  return sourceFile
+    .getDescendantsOfKind(SyntaxKind.Identifier)
+    .filter((identifier) => identifier.getText() === 'withProviders')
+    .some((identifier) => {
+      const parent = identifier.getParent();
+      if (
+        Node.isParameterDeclaration(parent) ||
+        Node.isVariableDeclaration(parent) ||
+        Node.isBindingElement(parent) ||
+        Node.isFunctionDeclaration(parent) ||
+        Node.isFunctionExpression(parent) ||
+        Node.isClassDeclaration(parent)
+      ) {
+        return parent.getNameNode() === identifier;
+      }
+      if (Node.isImportSpecifier(parent)) {
+        const local = parent.getAliasNode() ?? parent.getNameNode();
+        return (
+          local === identifier &&
+          !parent
+            .getImportDeclaration()
+            .getModuleSpecifierValue()
+            .startsWith('@craft-ts/component')
+        );
+      }
+      return false;
+    });
 }
 
 /** The named imports of one provider operator, whatever their local alias. */
