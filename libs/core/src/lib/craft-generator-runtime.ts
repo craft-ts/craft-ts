@@ -280,6 +280,8 @@ type RunCraftGeneratorOptions = {
     record: Record<string, unknown>;
     /** Owner named in the duplicate-name error, e.g. `craftService("Todo")`. */
     owner: string;
+    /** A host with an explicit result may ignore collisions in fallback exposures. */
+    onDuplicate?: (name: string) => void;
   };
   /** Sees every service instance this run resolved, in resolution order. */
   onServiceResolved?: (instance: unknown) => void;
@@ -366,7 +368,8 @@ export function runCraftGenerator({
           yielded.name,
         );
         if (existing?.enumerable) {
-          throw new Error(
+          if (collectExposed.onDuplicate) collectExposed.onDuplicate(yielded.name);
+          else throw new Error(
             `${collectExposed.owner} exposes "${yielded.name}" twice. Each named primitive yielded by a craftService is exposed under its name, so names must be unique; rename one, or wrap it in craftPrivate(...) to keep it internal.`,
           );
         }
@@ -591,7 +594,9 @@ export function ɵexecuteFactoryIn<This, Args extends unknown[], Result>(
     fnAdapter === ɵIDENTITY_FN_ADAPTER
       ? factory
       : injector.run(() => (fnAdapter ?? injectFnWrapper())(factory));
-  const result = wrappedFactory.apply(thisArg, args);
+  // A reactive facade may project a property named `apply`; invoke its
+  // callable target without reading that property from the proxy.
+  const result = Reflect.apply(wrappedFactory, thisArg, args);
 
   if (!isGenerator(result)) {
     return result as ResolveGeneratorResult<Result>;

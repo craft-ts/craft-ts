@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   CallExpression,
   FunctionDeclaration,
@@ -239,6 +239,8 @@ export type AnalyzeDependencyGraphOptions = {
   rootDir?: string;
   tsConfigFilePath?: string;
   include?: readonly string[];
+  /** Exact files or directory trees, relative to rootDir. Each must match a source file. */
+  sourcePaths?: readonly string[];
   /** Additional collectors are opt-in; importing their types has no effect. */
   collectors?: readonly DependencyGraphCollector[];
   /** Repository-declared middleware capabilities used by security rules. */
@@ -507,7 +509,7 @@ export function analyzeDependencyGraph(
     docSources: new Map(),
   };
 
-  const sourceFiles = project
+  let sourceFiles = project
     .getSourceFiles()
     .filter((sourceFile) => !sourceFile.isDeclarationFile())
     .filter((sourceFile) =>
@@ -517,6 +519,28 @@ export function analyzeDependencyGraph(
           )
         : true,
     );
+
+  if (options.sourcePaths?.length) {
+    const selected = new Set<SourceFile>();
+    for (const path of options.sourcePaths) {
+      const scope = resolve(rootDir, path);
+      const matches = sourceFiles.filter((file) => {
+        const local = relative(scope, file.getFilePath());
+        return (
+          local !== '..' &&
+          !local.startsWith(`..${sep}`) &&
+          !isAbsolute(local)
+        );
+      });
+      if (matches.length === 0) {
+        throw new Error(
+          `Source path ${JSON.stringify(path)} did not match any non-declaration source file in ${tsConfigFilePath}.`,
+        );
+      }
+      for (const file of matches) selected.add(file);
+    }
+    sourceFiles = sourceFiles.filter((file) => selected.has(file));
+  }
 
   collectServices(builder, sourceFiles);
   collectFnWrappers(builder, sourceFiles);
@@ -3801,6 +3825,36 @@ function walkStyledElements(
   node.forEachChild((child) => descend(child, parentId, branch, depth));
 }
 
+// Absence is evidence only for explicit attributes on an unwrapped element.
+// A spread/computed key or node directive may supply the driver at runtime.
+function knownStyleAxisAttributes(
+  call: CallExpression,
+  props?: ObjectLiteralExpression,
+) {
+  const parent = call.getParent();
+  if (
+    !props ||
+    (Node.isPropertyAccessExpression(parent) && parent.getExpression() === call)
+  )
+    return;
+  const names: string[] = [];
+  for (const prop of props.getProperties()) {
+    if (
+      !Node.isPropertyAssignment(prop) &&
+      !Node.isShorthandPropertyAssignment(prop) &&
+      !Node.isMethodDeclaration(prop)
+    )
+      return;
+    const name = prop.getNameNode();
+    if (!Node.isStringLiteral(name) && !Node.isIdentifier(name)) return;
+    const text = Node.isStringLiteral(name)
+      ? name.getLiteralValue()
+      : name.getText();
+    if (text.startsWith('data-')) names.push(text.toLowerCase());
+  }
+  return [...new Set(names)].sort();
+}
+
 function addStyledElementNode(
   builder: GraphBuilder,
   component: ComponentInfo,
@@ -3811,6 +3865,7 @@ function addStyledElementNode(
   bindings: ReadonlyMap<string, Node> = new Map(),
   instanceCall?: CallExpression,
 ): DependencyGraphNode {
+  const localAxisAttributes = knownStyleAxisAttributes(call, parsed.props);
   const classValue = classExpression(parsed.props);
   const classes = resolveStyleClasses(
     classValue ? resolveTemplateBinding(classValue, bindings) : undefined,
@@ -3852,6 +3907,7 @@ function addStyledElementNode(
         textKind,
         ...(staticText !== undefined ? { staticText } : {}),
         classKeys: classes.kind === 'resolved' ? classes.keys : [],
+        ...(localAxisAttributes ? { localAxisAttributes } : {}),
         ...(classes.kind === 'resolved' && classes.outsideStyleModule
           ? { sheetOutsideStyleModule: classes.outsideStyleModule }
           : {}),

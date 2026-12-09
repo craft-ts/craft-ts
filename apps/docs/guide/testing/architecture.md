@@ -29,6 +29,28 @@ Use an architecture rule when the requirement sounds like one of these:
 A green architecture suite does not prove that a button works. It proves that
 the app still respects the boundaries that make that button maintainable.
 
+## Local style axis bindings
+
+`assertDeclarativeArchitecture` reports `style-local-axis-bound` when an emitted
+class has a local `data-*` variant and none of its resolved, statically known
+bindings supplies that attribute on the styled element itself.
+
+```ts
+// The title class declares when(todoState.completed, […]), where todoState
+// was defined with defineStateAxis('todo-state', …).
+// Rejected: the title's selector will not match a marker on its parent.
+li({ 'data-todo-state': completion }, [span({ class: sheet.title }, title)]);
+
+// Preferred: the element with the class also receives the axis.
+li({}, [span({ class: sheet.title, 'data-todo-state': completion }, title)]);
+```
+
+The check joins the style dump to template bindings; it does not guess about
+ancestor or media axes, dynamic property spreads, or directive-wrapped nodes.
+It checks that there is a known binding for the attribute, not that every
+value can be reached. There is no autofix: move the attribute if it belongs to
+that element, or use a selector designed for an axis owned by an ancestor.
+
 ## Server-function scenario catalogs
 
 The `serverFunctionScenarioCatalogViolations` graph check joins client-exposed
@@ -907,7 +929,26 @@ reason** is refused, and a waiver that no longer waives anything is **stale**
 and fails the check. Review Attest lists every waiver for a decision.
 
 `craft-architecture-check` reads the same file (statically, without running the
-app) and takes the dump the build wrote with `--style-dump <path>`.
+app) and takes the dump the build wrote with `--style-dump <path>`. When a
+TypeScript project resolves workspace libraries, restrict collection to the
+application-owned source with the repeatable `--include <path>` option:
+
+```bash
+npx craft-architecture-check \
+  --project apps/example/tsconfig.graph.json \
+  --include apps/example/src \
+  --style-dump tmp/example-style-graph.json
+```
+
+`--include` accepts files or directory trees relative to `--root` (the current
+working directory by default). Each specified path must match at least one
+non-declaration source file in the TypeScript project. It scopes graph collection,
+not which rules run. Omit it to scan the full project. Keep a library's own
+architecture checks in that library rather than waiving its findings in an app.
+
+The CLI runs the built-in graph assertions; it does not execute the project's
+Vitest architecture suite. When wiring a quality gate, run the suite as well
+if it adds project-specific assertions.
 
 ### `assertRouteDiProofs`
 

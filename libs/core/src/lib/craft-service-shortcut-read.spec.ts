@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftService } from './craft-service';
 import { craftExpose } from './craft-primitive-gen';
@@ -6,6 +6,8 @@ import { craftUse } from './craft-use';
 import { craftMethod } from './craft-method';
 import { state } from './state';
 import { mutation } from './mutation';
+import { craftException } from './craft-exception';
+import { craftGen, type ExtractCraftGenExceptions } from './craft-gen';
 
 const { Store, provideStore } = craftService(
   { name: 'Store', providedIn: 'toProvide' },
@@ -192,5 +194,39 @@ describe('a service shortcut onto a method', () => {
       expectTypeOf(model.increment).toBeFunction();
     }
     expect(typeof consumer).toBe('function');
+  });
+});
+
+const permissionDenied = craftException({ _tag: 'PermissionDenied' }, {});
+const { AuthorizationService } = craftService(
+  { name: 'AuthorizationService', providedIn: 'global' },
+  function* () {
+    yield* craftExpose(
+      'authorize',
+      craftGen(function* (allowed: boolean) {
+        return allowed ? 'authorized' : permissionDenied;
+      }),
+    );
+  },
+);
+
+it('retains the exception type and behavior of a static craftGen member call', async () => {
+  await CraftTestBed.runInCraftContext(async () => {
+    const attempt = AuthorizationService.authorize(false);
+    type Yielded<T> =
+      T extends Generator<infer Y, unknown, unknown> ? Y : never;
+    expectTypeOf<
+      ExtractCraftGenExceptions<Yielded<typeof attempt>>
+    >().toEqualTypeOf<typeof permissionDenied>();
+    const action = craftUse(
+      mutation('authorizeAction', {
+        method: (allowed: boolean) => allowed,
+        loader: function* ({ params }) {
+          return yield* AuthorizationService.authorize(params);
+        },
+      }),
+    );
+    action.mutate(false);
+    await vi.waitFor(() => expect(craftUse(action.hasException())).toBe(true));
   });
 });

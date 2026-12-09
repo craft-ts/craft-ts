@@ -20,6 +20,24 @@ describe('loadCraftMcpResources', () => {
     expect(resources.agentsMd).toContain('@craft-ts/core');
   });
 
+  it('ships one declarative review for new code and migrations', () => {
+    const { bestPractices, skills } = loadCraftMcpResources();
+    expect(bestPractices).toContain('including in a new project');
+    const craft = skills.find((skill) => skill.name === 'craft-ts')?.markdown;
+    const migration = skills.find(
+      (skill) => skill.name === 'migrate-to-craft-ts',
+    )?.markdown;
+    expect(craft).toContain('## Declarative review');
+    expect(craft).toContain('craftRules.configs.declarative');
+    expect(craft).toContain("project's formatter");
+    expect(migration).toContain(
+      '**Declarative review** in the general `craft-ts`',
+    );
+    expect(migration).toContain('whole migrated scope');
+    expect(migration).not.toContain('## Declarative review');
+    expect(migration).not.toContain("craftExpose('set', set)");
+  });
+
   it('treats architecture tests as a baseline and anti-regression contract', () => {
     const resources = loadCraftMcpResources();
     const architecture = resources.skills.find(

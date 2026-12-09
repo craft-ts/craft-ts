@@ -21,6 +21,8 @@ import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
 
+import type { ResourceAttemptChannel } from './resource-attempt-events';
+
 export type CraftResourceOptions<Value, Params> = Omit<
   ResourceOptions<Value, Params>,
   'loader' | 'stream'
@@ -29,6 +31,11 @@ export type CraftResourceOptions<Value, Params> = Omit<
   stream?: ResourceOptions<Value, Params>['stream'];
   /** @internal Source name used by the server policy gate. */
   ssrSourceName?: string;
+  /** @internal Loader lifecycle for the owning primitive. */
+  attempts?: ResourceAttemptChannel<Value>;
+  attemptIdentifier?: string;
+  /** @internal Adopt the initial params/value pair without starting a loader. */
+  initialValueIsLocal?: boolean;
   /** @internal Notified when an active loader actually publishes its result. */
   onLoaderResolved?: (
     value: Value,
@@ -46,7 +53,9 @@ export function craftResource<Value, Params>(
       | ((a: Value | undefined, b: Value | undefined) => boolean)
       | undefined,
   });
-  const statusState = craftSignal<ResourceStatus>('idle');
+  const statusState = craftSignal<ResourceStatus>(
+    options.initialValueIsLocal ? 'local' : 'idle',
+  );
   const errorState = craftSignal<Error | undefined>(undefined);
   const isLoading = craftComputed(() => {
     const status = statusState();
@@ -68,7 +77,8 @@ export function craftResource<Value, Params>(
     | undefined;
 
   const finishWithError = (version: number, error: unknown): void => {
-    if (destroyed || version !== requestVersion) return;
+    const signal = abortController?.signal;
+    if (destroyed || version !== requestVersion || signal?.aborted) return;
     requestActive = false;
     previousRequestState = undefined;
     craftBatch(() => {
@@ -76,6 +86,7 @@ export function craftResource<Value, Params>(
       errorState.set(error instanceof Error ? error : new Error(String(error)));
       statusState.set('error');
     });
+    if (signal) options.attempts?.settle(signal, { error });
   };
 
   const startLoad = (params: Params, reload: boolean): void => {
@@ -133,6 +144,8 @@ export function craftResource<Value, Params>(
     };
 
     if (options.loader) {
+      options.attempts?.start(controller.signal, options.attemptIdentifier);
+      if (destroyed || controller.signal.aborted || version !== requestVersion) return;
       let result: Value | PromiseLike<Value>;
       try {
         result = options.loader(loaderParams);
@@ -156,6 +169,7 @@ export function craftResource<Value, Params>(
             statusState.set('resolved');
             options.onLoaderResolved?.(value, params, controller.signal);
           });
+          options.attempts?.settle(controller.signal, { value });
         },
         (error) => finishWithError(version, error),
       );
@@ -163,7 +177,16 @@ export function craftResource<Value, Params>(
     }
 
     if (options.stream) {
-      Promise.resolve(options.stream(loaderParams)).then(
+      options.attempts?.start(controller.signal, options.attemptIdentifier);
+      if (destroyed || controller.signal.aborted || version !== requestVersion) return;
+      let startedStream: ReturnType<NonNullable<typeof options.stream>>;
+      try {
+        startedStream = options.stream(loaderParams);
+      } catch (error) {
+        finishWithError(version, error);
+        return;
+      }
+      Promise.resolve(startedStream).then(
         (stream) => {
           if (
             destroyed ||
@@ -201,6 +224,7 @@ export function craftResource<Value, Params>(
                   valueState.set(item.value);
                   statusState.set('resolved');
                 });
+                options.attempts?.settle(controller.signal, { value: item.value });
               }
             },
             { injector },
@@ -215,8 +239,10 @@ export function craftResource<Value, Params>(
   const synchronizeParams = (params: Params | undefined): void => {
     if (destroyed) return;
     if (hasCurrentParams && Object.is(currentParams, params)) return;
+    const adoptInitialParams = !hasCurrentParams && options.initialValueIsLocal;
     currentParams = params;
     hasCurrentParams = true;
+    if (adoptInitialParams) return;
     // A replay restores a parameter and the value that belongs to it as one
     // pair. Claiming the parameter without loading is what `set` already does
     // for a locally set value — "this value belongs to the params in force, do

@@ -17,12 +17,16 @@ import {
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 import { craftLinkedSignal as linkedSignal } from './host/craft-linked-signal';
 import { preservedResource } from './preserved-resource';
+import { rawReactiveFacade } from './reactive-read';
 import { Prettify } from './util/util.type';
 import { CraftResourceRef } from './util/craft-resource-ref';
 import {
   resourceByIdChangesTracker,
   resourceByIdChangesTrackerResult,
 } from './util/resource-by-id-changes-tracker.util';
+
+import type { CraftResourceOptions } from './craft-resource';
+import type { ResourceAttemptChannel } from './resource-attempt-events';
 
 export type ResourceByIdHandler<
   GroupIdentifier extends string,
@@ -99,6 +103,11 @@ export type ResourceByIdRef<
 > &
   ResourceByIdHandler<GroupIdentifier, State, ResourceParams>;
 
+/** A raw register or a primitive exposing that register through its facade. */
+export type ResourceByIdSource<Id extends string, Value, Params> =
+  | ResourceByIdRef<Id, Value, Params>
+  | { readonly _resourceById: ResourceByIdRef<Id, Value, Params> };
+
 export type EqualParams<ResourceParams, GroupIdentifier extends string> =
   | 'default'
   | 'useIdentifier'
@@ -130,6 +139,7 @@ type ResourceByIdConfig<
   stream?: ResourceStreamingLoader<State, NonNullable<ResourceParams>>;
   /** @internal Shared source name used by the server policy gate. */
   ssrSourceName?: string;
+  attempts?: ResourceAttemptChannel<State>;
 } & (
     | {
         fromResourceById?: never;
@@ -139,10 +149,9 @@ type ResourceByIdConfig<
       }
     | {
         /**
-         * Use it, when you need to bind a ResourceByIdRef to another ResourceByIdRef.
-         * It will kill the fromObject keys syncing when the fromObject resource change.
+         * Read the parent register and derive one params value per parent resource.
          */
-        fromResourceById: ResourceByIdRef<
+        fromResourceById: ResourceByIdSource<
           FromObjectGroupIdentifier,
           FromObjectState,
           FromObjectResourceParams
@@ -176,8 +185,9 @@ export function resourceById<
   >,
 ): ResourceByIdRef<GroupIdentifier, State, ResourceParams> {
   const injector = inject(CraftInjector);
-  const { identifier, params, loader, stream, equalParams, ssrSourceName } =
-    config;
+  const {
+    identifier, params, loader, stream, equalParams, ssrSourceName, attempts,
+  } = config;
   const fromResourceById =
     'fromResourceById' in config ? config.fromResourceById : undefined;
 
@@ -257,6 +267,8 @@ export function resourceById<
         group,
         resourceOptions: {
           loader,
+          attempts,
+          attemptIdentifier: group,
           // Same assumption as the config's loader/stream: a falsy params value
           // never produces a load, so the group's source is a defined-params one.
           params: paramsWithEqualRule as () => NonNullable<ResourceParams>,
@@ -399,6 +411,8 @@ export function resourceById<
         group,
         resourceOptions: {
           loader,
+          attempts,
+          attemptIdentifier: group,
           params: paramsWithEqualRule,
           stream,
           defaultValue: options?.defaultValue,
@@ -471,14 +485,14 @@ export function resourceById<
         group,
         resourceOptions: {
           loader,
+          attempts,
+          attemptIdentifier: group,
           params: paramsWithEqualRule,
           stream,
           defaultValue: options?.defaultValue,
-        } as ResourceOptions<State, ResourceParams>,
+          initialValueIsLocal: options?.defaultValue !== undefined,
+        } as CraftResourceOptions<State, ResourceParams>,
       });
-      if (options?.defaultValue !== undefined) {
-        CraftResourceRef.set(options.defaultValue);
-      }
       resourceByGroup.update((state) => ({
         ...state,
         [group]: CraftResourceRef,
@@ -491,8 +505,15 @@ export function resourceById<
     return Object.assign(resourceByGroup.asReadonly(), resourcesHandler);
   }
 
+  // Public indexed queries expose a yieldable reader; raw registries are
+  // already signals. Read the underlying signal in both cases.
+  const readParentResources = rawReactiveFacade(
+    '_resourceById' in fromResourceById
+      ? fromResourceById._resourceById
+      : fromResourceById,
+  );
   effect(() => {
-    const fromResourceByIdValue = fromResourceById?.();
+    const fromResourceByIdValue = readParentResources();
     if (!fromResourceByIdValue) {
       return;
     }
@@ -544,7 +565,7 @@ const dynamicResourceInstanceService = ɵcraftValueService(
 };
 
 interface DynamicResourceConfig<T, R, GroupIdentifier extends string> {
-  resourceOptions: ResourceOptions<T, R> & { ssrSourceName?: string };
+  resourceOptions: CraftResourceOptions<T, R>;
   group: GroupIdentifier;
 }
 

@@ -20,6 +20,41 @@ import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
 
+it('derives named context and does not require each step to expose a view', () => {
+  CraftTestBed.runInCraftContext(() => {
+    const machine = craftUse(
+      craftStateMachine(
+        'submission',
+        function* () {
+          yield* state('count', 3);
+          yield* source$<void, 'submit$'>('submit$');
+        },
+        function* (context, transit) {
+          return {
+            open: transitionStep(function* () {
+              yield* initStateMachine(() => transit());
+            }),
+            pending: transitionStep(function* () {
+              yield* on$(context.submit$, () => transit());
+            }),
+          };
+        },
+        function* (context) {
+          return { open: { count: context.count, submit$: context.submit$ } };
+        },
+      ),
+    );
+    const initial = craftUse(machine.currentStepWithContext());
+    expect(initial?.step).toBe('open');
+    if (initial?.step !== 'open') throw new Error('Expected the open step');
+    expect(craftUse(initial.count())).toBe(3);
+    initial.submit$.emit();
+    expect(craftUse(machine.currentStepWithContext())).toEqual({
+      step: 'pending',
+    });
+  });
+});
+
 type ChildrenOf<Deps> = Deps extends { dependencies: infer Children }
   ? Children
   : never;

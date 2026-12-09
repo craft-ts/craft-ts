@@ -123,10 +123,10 @@ type SourceHelper<Helper extends ServiceReference> =
     : never;
 
 /**
- * Inside a `transitionStep(...)`, `on$` is a machine registration: the callback
- * is driven through the craft runtime with its declaring step restored, so the
- * `transit(...)` attempts it yields target that step. Consume it with `yield*`
- * so the callback's dependencies join the machine's dependency graph.
+ * Consume a generator listener with `yield*` to track the dependencies it yields.
+ * Outside a machine, the listener runs in its registration injector.
+ * Inside a `transitionStep(...)`, it also runs with its declaring step restored
+ * so the `transit(...)` attempts it yields target that step.
  */
 export function on$<SourceType, Name extends string, Yielded>(
   source: ReadonlySource$<SourceType, Name>,

@@ -5,6 +5,9 @@ import {
   runInCraftContext,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
+import { craftService, type GetServiceDependencies } from './craft-service';
+import { craftExpose } from './craft-primitive-gen';
+import { state } from './state';
 import { on$ } from './on$';
 import { source$ } from './source$';
 import { Subject } from 'rxjs';
@@ -37,6 +40,32 @@ describe('on$', () => {
       mySource.emit('Hello CraftTS');
       expect(callbackResults).toEqual(['Hello World', 'Hello CraftTS']);
     });
+  });
+
+  it('tracks a service yielded only by a source listener inside a state insertion', () => {
+    const { ListenerDependency } = craftService(
+      { name: 'ListenerDependency', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('value', 1);
+      },
+    );
+    const { ListenerHost } = craftService(
+      { name: 'ListenerHost', providedIn: 'function' },
+      function* () {
+        const source = yield* source$<number, 'listen$'>('listen$');
+        yield* state('count', 0, function* ({ set }) {
+          yield* on$(source, function* (value) {
+            const dependency = yield* ListenerDependency();
+            yield* set(value + dependency.value);
+          });
+        });
+      },
+    );
+
+    type Deps = GetServiceDependencies<typeof ListenerHost>['dependencies'];
+    expectTypeOf<
+      Deps['ListenerDependency']['providedIn']
+    >().toEqualTypeOf<'toProvide'>();
   });
 
   it('should return a branded source', () => {

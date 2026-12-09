@@ -108,6 +108,7 @@ export function ɵwithMachineScope<Result>(
 export function ɵdriveMachineGenerator(
   value: unknown,
   injector: CraftInjector,
+  contextExposures?: Parameters<typeof runCraftGenerator>[0]['collectExposed'],
 ): unknown {
   if (!isGenerator(value)) {
     return value;
@@ -117,6 +118,7 @@ export function ɵdriveMachineGenerator(
     iterator: value,
     injector,
     hostScope: 'function',
+    collectExposed: contextExposures,
     invalidYieldErrorMessage: MACHINE_INVALID_YIELD_ERROR_MESSAGE,
     multipleAppStartErrorMessage: MACHINE_APP_START_ERROR_MESSAGE,
     onAppStartNotSupportedErrorMessage: MACHINE_APP_START_ERROR_MESSAGE,

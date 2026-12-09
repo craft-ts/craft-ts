@@ -1,8 +1,10 @@
 import { CraftInjector } from './host/craft-compat';
 import { describe, expect, it } from 'vitest';
+import { craftUse } from './craft-use';
 import {
   activateCraftRandomRuntime,
   CRAFT_RANDOM_RUNTIME,
+  CraftRandomRuntime,
   RealCraftRandomRuntime,
   SeededCraftRandomRuntime,
 } from './craft-random-runtime';
@@ -44,10 +46,11 @@ describe('Craft random runtime', () => {
     const restore = activateCraftRandomRuntime(actual);
 
     try {
-      expect([real.next(), real.uuid()]).toEqual([
-        expected.next(),
-        expected.uuid(),
-      ]);
+      expect([
+        real.next(),
+        real.uuid(),
+        craftUse(CraftRandomRuntime.uuid()),
+      ]).toEqual([expected.next(), expected.uuid(), expected.uuid()]);
     } finally {
       restore();
     }

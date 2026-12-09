@@ -74,18 +74,86 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
   generated with i18n also forbids visible literals in templates. No Effect
   import — use `@craft-ts/i18n-effect` only inside an Effect program. Load
   `craft-ts-i18n` before adding a key, a locale or a token.
-- Forms start with `state` + `insertForm`. Choose `insertSelectFormTree` for a
-  nested field, `insertFormAttributes` for validators/visibility,
-  `insertFormSchema` for whole-form validation and `insertFormSubmit` for a
-  mutation. Bind the selected field with `CraftFieldDirective`; expose
-  `field.exceptions` through `fieldErrorNode`, and read submission state with
-  `form().submitting()` / `form().hasSubmitExceptions()`. Do not reach for
-  native `FormData` as the primary form model.
+- Keep the current view recoverable from the URL: use route `queryParams` or a
+  path parameter for the selected item, filters and pagination. Keep drafts and
+  transient suggestions local. Read the URL-owned value directly in both the
+  view and its loader.
+- A live input that writes its final value need not be a form. For a draft
+  committed on submit, use `state` + `insertForm` and `CraftFieldDirective`.
+  Keep one native `submit` handler; a local commit uses a `craftMethod`, not a
+  synthetic mutation. Choose `insertSelectFormTree` for a nested field,
+  `insertFormAttributes` for validators/visibility, `insertFormSchema` for
+  whole-form validation and `insertFormSubmit` for a mutation. Bind the selected
+  field with `CraftFieldDirective`; expose `field.exceptions` through
+  `fieldErrorNode`, and read submission state with `form().submitting()` /
+  `form().hasSubmitExceptions()`. Do not reach for native `FormData` as the
+  primary form model.
+- Use the same stable ID for `forNode` tracking and form writes. Use
+  `insertForm({ identifier })` for a flat array and
+  `insertSelectFormTree(name, { identifier })` for a nested array; bind each
+  selected leaf with `CraftFieldDirective`. For a known non-array branch, use
+  `insertSubFormField` with a `FieldLens`. Removing an earlier row must not
+  change which entity an existing form handle edits. The lint rule
+  `no-positional-form-binding-in-keyed-row` catches direct positional bindings,
+  without an autofix; test custom helpers separately.
+- For a local style variant with `when(...)`, bind its `data-*` attribute to
+  the element carrying the styled class, not its parent. The style architecture
+  check joins emitted local variants to their template bindings.
 - Run existing architecture tests. Do not add an architecture rule for the feature.
 - Keep `npm run typecheck` in the project CI; for generated projects this is
   already wired into `.github/workflows/ci.yml` alongside the architecture
   and build checks.
 - Confirm symbols against the installed `node_modules/@craft-ts/core`.
+
+## Declarative review
+
+Use this pass when writing or reviewing reactive CraftTS code, including in a
+new project. Check the changed application source; on a migration, cover the
+whole migrated scope. A clean normal lint run is not a substitute.
+
+- Run the app's normal ESLint config (`recommended` or `effect`) for invariants.
+  Run `craftRules.configs.declarative` alongside it as a separate review when it
+  is not already enabled. Use the actual app config as the base of a temporary
+  flat-config overlay, run ESLint without `--fix`, then remove the overlay. See
+  [the ESLint guide](https://craft-ts.github.io/craft/guide/routing/eslint-rules.html#let-the-framework-do-the-step-declarative-preset)
+  for the overlay example. If the installed version lacks the preset, review
+  these patterns manually and say so.
+- Fix each advisory finding whose replacement preserves behavior, or record
+  why the existing form is needed. Warnings are suggestions, not invariants to
+  promote to errors. Do not waive rules to clear the report.
+- Prefer existing resource flags/defaults and the original reader over mirrored
+  state or a computed relay. Keep a named façade if its public contract,
+  reactive identity, tracking or cache is intentional.
+- Keep state mutators private to their insertion. Make affected primitives own
+  reactions (`on$`, `insertStateReactOnMutation`, `insertReactOnMutation`)
+  instead of chaining writes. Check cancellation, pending state and route
+  behavior before moving timers or navigation.
+- Use `on$(resource.events$, …)` for an IO attempt's outcome and reactive
+  readers for current state. Two identical failures are still two attempts.
+  For a page-owned failure, preserve its typed code through the view and handle
+  it with `matchNode.exhaustive`; keep route handlers for guards and resolvers
+  that can fail before the page exists.
+- If several template bindings need the fields of a derived collection, expose
+  a deep read-only rendering view from the model. Don't store a second copy of
+  the collection or repeat `deepYieldable(item)` in the template.
+- Simplify a pipe that adds no composition, or colocate yielded members, only
+  when insertion scope, ordering and cleanup are unchanged. Resolve a single-use
+  target in `fromEventToSource$` at the listener when DI, teardown and SSR remain
+  the same; keep a named binding when it explains shared ownership or setup.
+
+Use ESLint errors for provable local invariants, architecture assertions for
+cross-file relationships, and advisory review for choices that depend on intent.
+Check mechanical formatting separately with the project's formatter.
+
+### Dirty checks on saved data
+
+Start with a pure projection of the saved fields and an immutable baseline from
+initialization or the last successful save. Derive `dirty` by comparing the
+projection with the baseline; never store the flag or compare unsaved form
+input when it is outside the domain contract. Add a baseline map keyed by ID
+only when rows can revert independently. In the collection transition, keep
+existing baselines, initialize entering IDs and drop leaving ones in the same
+write. Pick a comparator that reflects domain equality.
 
 ## Type-depth errors
 

@@ -150,7 +150,13 @@ insertFormAttributes(() => ({
 
 ### cValidate
 
-Creates a custom synchronous validator.
+Creates a custom synchronous validator. Its output must be a `craftException`,
+an array of `craftException` values, or `undefined`. Put message text inside a
+tagged exception, not directly in `exception`; untyped invalid outputs throw
+instead of silently passing validation.
+
+Use `form.valid()` to read synchronously, and `yield* form.isValid()` inside a
+Craft generator (for example a transition guard). Both read the same validity.
 
 ```ts
 insertFormAttributes(() => ({

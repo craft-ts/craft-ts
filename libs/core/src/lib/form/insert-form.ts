@@ -180,6 +180,10 @@ function buildSimpleForm<Model>(
     },
     hasAttemptedSubmit: submission.hasAttemptedSubmit,
     submitting: submission.submitting,
+    isValid: createYieldableReactiveValue(field.valid, 'isValid', {
+      primitive: 'form',
+      path: 'form.isValid',
+    }),
     validatedFormValue,
   });
 
@@ -741,14 +745,14 @@ export function insertForm<
 // =====================================================================
 
 export function insertForm<
-  StateType extends unknown[],
+  StateType extends readonly unknown[],
   GroupIdentifier extends string | number,
   PreviousInsertionsOutputs = {},
 >(
   config: ParallelInsertFormConfig<ExtractItemType<StateType>, GroupIdentifier>,
 ): InsertFormParallelReturn<StateType, {}, PreviousInsertionsOutputs>;
 export function insertForm<
-  StateType extends unknown[],
+  StateType extends readonly unknown[],
   GroupIdentifier extends string | number,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
@@ -768,7 +772,7 @@ export function insertForm<
   Insertion1Yielded
 >;
 export function insertForm<
-  StateType extends unknown[],
+  StateType extends readonly unknown[],
   GroupIdentifier extends string | number,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
@@ -796,7 +800,7 @@ export function insertForm<
   Insertion1Yielded | Insertion2Yielded
 >;
 export function insertForm<
-  StateType extends unknown[],
+  StateType extends readonly unknown[],
   GroupIdentifier extends string | number,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,
@@ -836,7 +840,7 @@ export function insertForm<
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded
 >;
 export function insertForm<
-  StateType extends unknown[],
+  StateType extends readonly unknown[],
   GroupIdentifier extends string | number,
   PreviousInsertionsOutputs = {},
   Insertion1Yielded = never,

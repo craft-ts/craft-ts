@@ -14,6 +14,40 @@ Don't reload it from a `craftEffect` either — put the inputs in `params` so
 the loader re-runs when they change.
 :::
 
+## Reacting to an attempt
+
+`query`, `mutation` and `asyncProcess` expose a read-only `events$` on the ref
+and on the insertion context. Use `on$` to react to what a load **did**, and
+reactive readers such as `status()` to render what the resource **is** now:
+
+```typescript
+// Inside a service or insertion:
+yield *
+  on$(request.events$, (event) => {
+    if (event.type === 'failed') reportFailure(event.attemptId, event.error);
+  });
+```
+
+The stream is live (no replay). `started` carries an `attemptId`, and an accepted
+loader result emits `resolved` with its value or `failed` with its error after
+publication. Consecutive identical errors have different attempt IDs. For an
+indexed resource, `identifier` also identifies the entry. A stream loader's
+first published item settles its attempt; later stream items continue to update
+the value reader. A superseded or cancelled attempt never publishes a stale
+outcome. Local `set`/`update` and cache restoration are not new attempts.
+
+Use a derived reader or `toStream(phase)` instead for a UI phase derived from
+several values. Neither case needs a writable `source$` that mirrors status.
+
+For dependent indexed queries, pass the parent query to `fromResourceById` and
+read its current value in `params`. This also works when the child is created
+*after* the parent's value was restored from storage. Use `hasValue()` when a
+restored or previously available value is suitable for the child. Do not treat
+`hasValue()` as proof of a new network result. A fresh persisted
+entry can feed the child without producing a parent `events$` notification. If
+inputs can change under the same ID, compare the effective child parameters
+with `equalParams` so only the changed branch reloads.
+
 ## The common case
 
 ```typescript
@@ -345,6 +379,11 @@ userId.set(2);
 userQuery.select('1').value(); // user 1
 userQuery.select('2').value(); // user 2
 ```
+
+To warm an entry without selecting it, compose the query with
+[`insertQueryPrefetch`](/guide/state/pagination-placeholder#prefetch-the-next-page-without-selecting-it).
+If the view shows several entries from this cache, keep only the ordered IDs
+as view state and derive the rows from the query; do not mirror the payloads.
 
 :::
 

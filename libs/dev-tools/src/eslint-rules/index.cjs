@@ -53,6 +53,7 @@ const noManualCraftRouting = require('./no-manual-craft-routing.cjs');
 const preferCraftRouteOverPageState = require('./prefer-craft-route-over-page-state.cjs');
 const noTypeAssertionsInTemplate = require('./no-type-assertions-in-template.cjs');
 const noRawForIndex = require('./no-raw-for-index.cjs');
+const noPositionalFormBindingInKeyedRow = require('./no-positional-form-binding-in-keyed-row.cjs');
 const noCraftComputedInComponent = require('./no-craft-computed-in-component.cjs');
 const noComponentServiceBinding = require('./no-component-service-binding.cjs');
 const noExplicitCraftTemplateReturnType = require('./no-explicit-craft-template-return-type.cjs');
@@ -63,6 +64,7 @@ const preferStableDynamicProviders = require('./prefer-stable-dynamic-providers.
 const noTypeAssertionsInCraftCode = require('./no-type-assertions-in-craft-code.cjs');
 const noEphemeralTemplateFormState = require('./no-ephemeral-template-form-state.cjs');
 const requireFormForInputAction = require('./require-form-for-input-action.cjs');
+const requireCraftFieldsInSubmittedForms = require('./require-craft-fields-in-submitted-forms.cjs');
 const requireAssertExhaustiveRouteExceptions = require('./require-assert-exhaustive-route-exceptions.cjs');
 const requirePendingComponentDiCheck = require('./require-pending-component-di-check.cjs');
 const requireCraftExceptionHandler = require('./require-craft-exception-handler.cjs');
@@ -79,6 +81,7 @@ const noImperativeCraftResourceTrigger = require('./no-imperative-craft-resource
 const noImperativeCraftMethodActions = require('./no-imperative-craft-method-actions.cjs');
 const noImperativeStreamActions = require('./no-imperative-stream-actions.cjs');
 const noExternalStateTransition = require('./no-external-state-transition.cjs');
+const noExternalStateMutator = require('./no-external-state-mutator.cjs');
 const noImportedStateActions = require('./no-imported-state-actions.cjs');
 const noStateFacade = require('./no-state-facade.cjs');
 const noEventOnlyCraftMethod = require('./no-event-only-craft-method.cjs');
@@ -236,6 +239,7 @@ const plugin = {
     'prefer-craft-route-over-page-state': preferCraftRouteOverPageState,
     'no-type-assertions-in-template': noTypeAssertionsInTemplate,
     'no-raw-for-index': noRawForIndex,
+    'no-positional-form-binding-in-keyed-row': noPositionalFormBindingInKeyedRow,
     'no-craft-computed-in-component': noCraftComputedInComponent,
     'no-component-service-binding': noComponentServiceBinding,
     'no-explicit-craft-template-return-type': noExplicitCraftTemplateReturnType,
@@ -247,6 +251,7 @@ const plugin = {
     'no-type-assertions-in-craft-code': noTypeAssertionsInCraftCode,
     'no-ephemeral-template-form-state': noEphemeralTemplateFormState,
     'require-form-for-input-action': requireFormForInputAction,
+    'require-craft-fields-in-submitted-forms': requireCraftFieldsInSubmittedForms,
     'require-assert-exhaustive-route-exceptions':
       requireAssertExhaustiveRouteExceptions,
     'require-pending-component-di-check': requirePendingComponentDiCheck,
@@ -266,6 +271,7 @@ const plugin = {
     'no-imperative-craft-method-actions': noImperativeCraftMethodActions,
     'no-imperative-stream-actions': noImperativeStreamActions,
     'no-external-state-transition': noExternalStateTransition,
+    'no-external-state-mutator': noExternalStateMutator,
     'no-imported-state-actions': noImportedStateActions,
     'no-state-facade': noStateFacade,
     'no-event-only-craft-method': noEventOnlyCraftMethod,
@@ -381,7 +387,7 @@ const a11yRuleSeverity = {
   'craft-ts/target-blank-noopener': 'error',
 };
 
-// Migration advice. Applying a suggestion can change resource or route behavior.
+// Advisory review for any CraftTS code. Changes can affect resource or route behavior.
 const declarativeRules = {
   'craft-ts/no-reactive-navigation': 'warn',
   'craft-ts/prefer-resource-reload': 'warn',

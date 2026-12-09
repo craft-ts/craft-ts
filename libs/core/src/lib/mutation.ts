@@ -1,4 +1,8 @@
 import {
+  createResourceAttemptEvents,
+  type ResourceAttemptEvents,
+} from './resource-attempt-events';
+import {
   assertInCraftContext,
   batch,
   computed,
@@ -595,6 +599,7 @@ export type ResourceLikeMutationRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceLike';
   kind: 'mutation';
+  readonly events$: ResourceAttemptEvents<Value>;
   /** @internal */
   readonly [MUTATION_RESOLUTION]: SubscribeToMutationResolution<Value, Params>;
 } & MergeObjects<
@@ -662,6 +667,7 @@ export type ResourceByIdLikeMutationRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceByGroupLike';
   kind: 'mutation';
+  readonly events$: ResourceAttemptEvents<Value>;
   readonly resourceParamsSrc: WritableSignal<NoInfer<Params>>;
 } & {
   _resourceById: ResourceByIdRef<GroupIdentifier & string, Value, Params>;
@@ -1791,6 +1797,7 @@ function createMutationRef<
     ? new EventEmitter<MutationResolution<MutationState, MutationParams>>()
     : undefined;
   const successfulLoads = resolutions ? new WeakSet<AbortSignal>() : undefined;
+  const attempts = createResourceAttemptEvents<MutationState>();
   const wrappedLoader =
     'loader' in mutationConfig && mutationConfig.loader
       ? ((async (param: ResourceLoaderParams<any>) => {
@@ -1821,6 +1828,7 @@ function createMutationRef<
             });
 
             if (step.kind === 'shortCircuit') {
+              attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
               setLoaderException(
                 enrichResourceException(step.exception, {
@@ -1835,6 +1843,7 @@ function createMutationRef<
             const result = step.value;
 
             if (isCraftException(result)) {
+              attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
               setLoaderException(
                 enrichResourceException(result, {
@@ -1855,6 +1864,7 @@ function createMutationRef<
                 getIdentifierFromParams(rawParams),
               );
               if (!parsed.accepted) {
+                attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
                 setLoaderException(
                   enrichResourceException(parsed.exception, {
@@ -1964,6 +1974,7 @@ function createMutationRef<
         )
       : (mutationConfig as { equal?: (a: any, b: any) => boolean }).equal,
     loader: wrappedLoader,
+    attempts,
     stream: wrappedStream,
     onLoaderResolved: resolutions
       ? (value: MutationState, params: MutationParams, signal: AbortSignal) => {
@@ -1991,6 +2002,7 @@ function createMutationRef<
         ...mutationConfig,
         params: resourceParamsSrc,
         loader: wrappedLoader,
+        attempts,
         stream: wrappedStream,
         identifier: mutationConfig.identifier,
       } as any)
@@ -2049,6 +2061,7 @@ function createMutationRef<
 
   const output = Object.assign(
     resourceTarget,
+    { events$: attempts.events },
     // byId is used to helps TS to correctly infer the resourceByGroup
     isUsingIdentifier
       ? {
@@ -2483,6 +2496,7 @@ function createMutationRef<
                   })),
                 ),
               reload: () => yieldableInvocation(rawResourceReload()),
+              events$: attempts.events,
               __primitiveKind: 'mutation',
             } as any,
           ],

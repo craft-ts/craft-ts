@@ -1,3 +1,4 @@
+import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
 import { CraftResourceStatus } from './util/craft-resource-status';
 import {
@@ -695,6 +696,7 @@ export type InsertionParams<
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
 > = {
+  readonly events$: ResourceAttemptEvents<ResourceState>;
   test: ResourceState;
   state: YieldableReactiveValue<ResourceState, 'state'>;
   settledState: CraftSettledYieldableValue<
@@ -808,6 +810,7 @@ export type InsertionByIdParams<
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
 > = {
+  readonly events$: ResourceAttemptEvents<ResourceState>;
   state: YieldableReactiveValue<ResourceState, 'state'>;
   settledState: CraftSettledYieldableValue<
     NonNullable<ResourceState>,

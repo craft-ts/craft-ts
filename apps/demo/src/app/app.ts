@@ -16,7 +16,7 @@ import {
   strong,
 } from '@craft-ts/component';
 import {
-  BrowserLocation,
+  BrowserLocationService,
   BrowserWindow,
   craftComputed,
   craftMethod,
@@ -264,7 +264,8 @@ export const { AppView, provideAppView } = craftService(
       // demo resource starts from the cleared cache. The session recorder
       // captures this intentional alert and the replay bridge simulates it.
       yield* BrowserWindow.alert('Cache cleared! The page will reload.');
-      yield* BrowserLocation.reload();
+      const location = yield* BrowserLocationService();
+      location.reload();
     });
   },
 );

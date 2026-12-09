@@ -72,6 +72,25 @@ view can be selected from the typed step context. A step does not need an
 imperative “enter” function that manually changes the machine or coordinates
 the rest of the feature.
 
+## Context from named primitives
+
+The context factory can yield named primitives just like a service. If it does
+not return an object, the yielded names are the context properties. Explicit
+returned context is still supported; it selects the exact context shape.
+An omitted step projection is valid: that step still exists and exposes only
+its `step` discriminant.
+
+```typescript
+function* () {
+  yield* state('count', 0);
+  yield* source$<void, 'saved$'>('saved$');
+  // Transitions can read context.count and listen to context.saved$.
+}
+```
+
+For IO outcomes prefer `on$(resource.events$, …)` to reconstructing a retry from
+status changes. See [Reacting to an attempt](/guide/state/server-state#reacting-to-an-attempt).
+
 ## Recomputations as transition triggers
 
 When a transition is caused by a value derived inside Craft, keep that value in

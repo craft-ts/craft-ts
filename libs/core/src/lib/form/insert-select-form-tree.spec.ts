@@ -1,4 +1,4 @@
-import { computed, inject } from '../host/craft-compat';
+import { computed, DestroyRef, inject } from '../host/craft-compat';
 import { HOST_TAG_LIST } from '../host-tag';
 import { insertNoopTypingAnchor } from '../insert-noop-typing-anchor';
 import { craftService, onAppStart } from '../craft-service';
@@ -47,6 +47,86 @@ type AddressBookFormValue = {
 };
 
 describe('insertSelectFormTree', () => {
+  it('keeps keyed nested handles across reordering and retires a removed handle', () => {
+    runInCraftContext(() => {
+      const a = { id: 'a', title: 'Alpha' };
+      const b = { id: 'b', title: 'Beta' };
+      const c = { id: 'c', title: 'Gamma' };
+      const board = craftUse(
+        state(
+          'keyedFields',
+          { fields: [a, b, c] },
+          insertForm(
+            insertSelectFormTree(
+              'fields',
+              insertSelectFormTree<(typeof a)[], 'field', string>('field', {
+                identifier: ({ item }) => item.id,
+              }),
+            ),
+          ),
+        ),
+      );
+      const fields = board.form.selectFields();
+      const beta = fields.selectField('b');
+      expect(beta?.title.value()).toBe('Beta');
+      expect(fields.selectField('missing')).toBeUndefined();
+
+      fields.set([c, b]);
+      expect(fields.items().map((field) => field.id.value())).toEqual([
+        'c',
+        'b',
+      ]);
+      expect(fields.selectField('b')).toBe(beta);
+      beta?.title.set('Updated');
+      expect(craftUse(board()).fields).toEqual([c, { ...b, title: 'Updated' }]);
+
+      fields.set([c]);
+      expect(fields.selectField('b')).toBeUndefined();
+      const remaining = craftUse(board());
+      beta?.title.set('stale');
+      beta?.patch(() => {
+        throw new Error('retired patch ran');
+      });
+      expect(craftUse(board())).toBe(remaining);
+      expect(remaining.fields).toEqual([c]);
+
+      fields.set([b, c]);
+      expect(fields.selectField('b')).not.toBe(beta);
+      beta?.title.set('still stale');
+      expect(craftUse(board()).fields).toEqual([b, c]);
+    });
+  });
+
+  it('disposes the insertion for a removed numeric key', () => {
+    runInCraftContext(() => {
+      type Row = { id: number; title: string };
+      const fieldRemoved = vi.fn();
+      const first: Row = { id: 8, title: 'Eight' };
+      const second: Row = { id: 3, title: 'Three' };
+      const list = craftUse(
+        state(
+          'removableFields',
+          [first, second],
+          insertForm(
+            insertSelectFormTree<Row[], 'row', number>(
+              'row',
+              { identifier: ({ item }) => item.id },
+              function* () {
+                inject(DestroyRef).onDestroy(fieldRemoved);
+              },
+            ),
+          ),
+        ),
+      );
+      expect(list.form.selectRow(8)?.title.value()).toBe('Eight');
+      list.form.set([second, first]);
+      expect(fieldRemoved).not.toHaveBeenCalled();
+      list.form.set([second]);
+      expect(fieldRemoved).toHaveBeenCalledOnce();
+      expect(list.form.selectRow(8)).toBeUndefined();
+    });
+  });
+
   it('composes two insertions directly and passes the first output to the second', async () => {
     await runInCraftContext(async () => {
       type LoginData = { email: string };

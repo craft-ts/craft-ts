@@ -498,6 +498,8 @@ export interface StyleDump {
     readonly key: string;
     readonly className: string;
     readonly axes: Readonly<Record<string, readonly string[]>>;
+    /** Attributes required on the styled element itself by a local axis. */
+    readonly localAxisAttributes?: readonly string[];
     readonly atoms: readonly string[];
     readonly unproven: readonly string[];
     readonly requires: readonly string[];
@@ -575,6 +577,24 @@ export function styleDump(
         key: registered.key,
         className: registered.className,
         axes: registered.axes,
+        localAxisAttributes: [
+          ...new Set(
+            registered.rules.flatMap((rule) => {
+              if (rule.pseudoElement) return [];
+              const selectors = rule.conditions.filter((point) => !isAtRule(point));
+              // A combined selector may move the subject to another element.
+              // Record only one explicit subject attribute, with optional at-rules.
+              if (selectors.length !== 1) return [];
+              const { driver, open } = selectors[0];
+              return driver.kind === 'setAttribute' &&
+                /^data-[a-zA-Z0-9_-]+$/.test(driver.name) &&
+                /^[a-zA-Z0-9_-]+$/.test(driver.value) &&
+                open === `&[${driver.name}='${driver.value}']`
+                ? [driver.name.toLowerCase()]
+                : [];
+            }),
+          ),
+        ].sort(),
         atoms: registered.rules.map((rule) => rule.className),
         unproven: registered.unproven,
         requires: registered.requires,

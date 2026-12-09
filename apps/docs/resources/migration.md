@@ -136,16 +136,22 @@ npx craft-migrate \
   --fail-on-manual
 ```
 
+Apply the [shared declarative review](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+to the full migrated scope. Check each proposed simplification against the
+original app's behavior. For example, moving a debounce can change when a
+query enters pending state. Check formatting separately from lint.
+
 Then run the normal project verification:
 
 ```shell
-npx eslint "src/**/*.ts"
+npx eslint --max-warnings 0 "src/**/*.ts"
 npx tsc --noEmit -p tsconfig.app.json
 npx vitest run --config vitest.architecture.config.ts
 ```
 
 Use the workspace-specific lint, test, and build commands when they differ.
-Finally, exercise forms, navigation, pending/error UI, and write operations in
+If the architecture target only runs the graph CLI, run the project's Vitest
+architecture suite as well. Finally, exercise forms, navigation, pending/error UI, and write operations in
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
 

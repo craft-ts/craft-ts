@@ -199,7 +199,7 @@ module.exports = {
             report(node, where);
             continue;
           }
-          const where = placeOf(node);
+          const where = placeOf(node, member === 'emit');
           if (!where) continue;
           report(node, where);
         }
@@ -243,7 +243,7 @@ module.exports = {
      * The role of the first enclosing function that decides, or undefined
      * when the call is allowed or its caller cannot be known.
      */
-    function placeOf(call) {
+    function placeOf(call, sourceEmission = false) {
       let viaReaction = false;
       for (let node = call.parent; node; node = node.parent) {
         if (!isFunction(node)) continue;
@@ -251,9 +251,12 @@ module.exports = {
         if (node.type === 'FunctionDeclaration' || node.parent?.type === 'VariableDeclarator') {
           return undefined;
         }
-        const role = roleOf(node);
+        const role = roleOf(node, sourceEmission);
         if (role === 'handler') return undefined;
-        if (role === 'craftMethod') return reportCraftMethod ? 'craftMethod' : undefined;
+        if (role === 'craftMethod') {
+          if (viaReaction && sourceEmission) return 'reaction';
+          return reportCraftMethod ? 'craftMethod' : undefined;
+        }
         if (role === 'reaction') {
           viaReaction = true;
           continue;
@@ -266,7 +269,7 @@ module.exports = {
       return undefined;
     }
 
-    function roleOf(target) {
+    function roleOf(target, sourceEmission = false) {
       let fn = target;
       while (TYPE_WRAPPERS.has(fn.parent?.type)) fn = fn.parent;
       const parent = fn.parent;
@@ -293,11 +296,14 @@ module.exports = {
       if (parent?.type !== 'CallExpression') return undefined;
       const name = resolve(parent);
       // `craftGen(function* …)` takes the role of where the wrapped generator goes.
-      if (name === 'craftGen') return roleOf(parent);
+      if (name === 'craftGen') return roleOf(parent, sourceEmission);
       // A function a service publishes is an action of its own, like a
       // craftMethod. A method an insertion yields belongs to that insertion: it
       // takes the insertion's role.
       if (name === 'craftMethod' || name === 'craftExpose') {
+        // Emitting a gesture does not write another primitive. The graph's
+        // source-trigger-ownership rule checks that a template owns the method.
+        if (name === 'craftMethod' && sourceEmission) return 'craftMethod';
         return yieldedByInsertion(parent) ? undefined : 'craftMethod';
       }
       if (name === 'craftEffect' || name === 'craftWatch') return 'effect';

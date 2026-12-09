@@ -1,7 +1,19 @@
-import { inject, CraftInjector } from '../host/craft-compat';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  CraftInjector,
+  runInCraftContext,
+  untracked,
+} from '../host/craft-compat';
+import { craftWatch } from '../host/craft-signal';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
 import { markNonYieldableInsertionMethod } from '../yieldable';
-import { CraftFieldTree } from './craft-field';
+import {
+  ɵgetOrCreateDerivedChild,
+  ɵevictDerivedChild,
+  type CraftFieldTree,
+} from './craft-field';
 import {
   buildSubForm,
   type FormWithInsertions,
@@ -17,11 +29,33 @@ import {
   type ɵNestedInsertionYields,
 } from '../insertion-expose-record';
 
+type EmptyFormOutputs = Record<never, never>;
+// Runtime dispatch erases the types proved by the public overloads above it.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RuntimeFormInsertion = InsertionsFormFactory<any, any, any, any, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RuntimeFormContext = InsertionFormFactoryContext<any, any, any>;
+
+type RuntimeSubFormOptions = Parameters<typeof buildSubForm<unknown>>[0];
+
+function buildSelectedSubForm(
+  options: Omit<RuntimeSubFormOptions, 'insertions'> & {
+    insertions: RuntimeFormInsertion[];
+  },
+) {
+  // The selector overloads have already matched every insertion to this model.
+  return buildSubForm<unknown>({
+    ...options,
+    insertions:
+      options.insertions as unknown as RuntimeSubFormOptions['insertions'],
+  });
+}
+
 type ExtractItemType<T> = T extends readonly (infer Item)[] ? Item : never;
 
 type MergeInsertions<
   Insertions extends readonly unknown[],
-  Acc = {},
+  Acc = EmptyFormOutputs,
 > = Insertions extends readonly [infer Head, ...infer Tail]
   ? MergeInsertions<Tail, Acc & Head>
   : Acc;
@@ -52,9 +86,10 @@ type ArrayInsertSelectFormTreeOutput<
   StateType,
   Name extends string,
   Insertions extends readonly unknown[],
+  Identifier extends string | number = number,
 > = {
   [K in SelectFormTreeMethodName<Name>]: NonYieldableInsertionMethod<
-    [id: number],
+    [id: Identifier],
     | FormWithInsertions<
         ExtractItemType<StateType>,
         MergeInsertions<Insertions>,
@@ -104,7 +139,7 @@ type InsertSelectFormTreeReturn<
 > = InsertionsFormFactory<
   StateType,
   FormIdentifier,
-  {},
+  EmptyFormOutputs,
   PreviousInsertionsOutputs,
   SelectFormTreeYielded<StateType, Name, Insertions, Yielded>
 >;
@@ -129,13 +164,9 @@ type SelectFormTreeOutput<
 
 function createObjectRuntime(
   propertyKey: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertions: InsertionsFormFactory<any, any, any, any, any>[],
+  insertions: RuntimeFormInsertion[],
 ) {
-  return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    context: InsertionFormFactoryContext<any, any, any>,
-  ) => {
+  return (context: RuntimeFormContext) => {
     const injector = ɵcreateHostTaggedInjector(
       inject(CraftInjector),
       `selectProperty:${propertyKey}`,
@@ -168,7 +199,7 @@ function createObjectRuntime(
         });
       };
 
-      cachedForm = buildSubForm({
+      cachedForm = buildSelectedSubForm({
         parentContext: context,
         subField,
         subState,
@@ -189,13 +220,9 @@ function createObjectRuntime(
 
 function createArrayItemRuntime(
   entityName: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertions: InsertionsFormFactory<any, any, any, any, any>[],
+  insertions: RuntimeFormInsertion[],
 ) {
-  return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    context: InsertionFormFactoryContext<any, any, any>,
-  ) => {
+  return (context: RuntimeFormContext) => {
     const injector = ɵcreateHostTaggedInjector(
       inject(CraftInjector),
       `selectEntity:${entityName}`,
@@ -235,7 +262,7 @@ function createArrayItemRuntime(
         });
       };
 
-      const form = buildSubForm({
+      const form = buildSelectedSubForm({
         parentContext: context,
         subField,
         subState,
@@ -265,18 +292,139 @@ function createArrayItemRuntime(
   };
 }
 
+type Key = string | number;
+type KeyedSelection<Item, Identifier extends Key> = {
+  /** Stable and unique within this array. Do not use the position or editable text. */
+  identifier: (context: { item: Item }) => Identifier;
+};
+
+function createKeyedArrayRuntime(
+  entityName: string,
+  config: KeyedSelection<unknown, Key>,
+  insertions: RuntimeFormInsertion[],
+  context: RuntimeFormContext,
+): Record<string, unknown> {
+  const injector = inject(CraftInjector);
+  const parent = context.field as CraftFieldTree<unknown[]>;
+  const raw = rawReactiveValue(context.state);
+  const cache = new Map<
+    Key,
+    {
+      form: FormWithInsertions<unknown, Record<string, unknown>>;
+      injector: CraftInjector;
+      retire(): void;
+    }
+  >();
+  const indices = computed(() => {
+    const result = new Map<Key, number>();
+    const current = raw();
+    if (!Array.isArray(current)) return result;
+    current.forEach((item, index) => {
+      const key = config.identifier({ item });
+      if (result.has(key)) {
+        throw new Error(
+          `Duplicate form identifier "${String(key)}" in ${entityName}.`,
+        );
+      }
+      result.set(key, index);
+    });
+    return result;
+  });
+  const evict = (id: Key) => {
+    const entry = cache.get(id);
+    if (!entry) return;
+    cache.delete(id);
+    entry.retire();
+    if (!entry.injector.destroyed) entry.injector.destroy();
+  };
+  const watch = craftWatch(() => {
+    const next = indices();
+    untracked(() => {
+      for (const id of cache.keys()) if (!next.has(id)) evict(id);
+    });
+  });
+  injector.get(DestroyRef).onDestroy(() => {
+    watch.destroy();
+    for (const id of cache.keys()) evict(id);
+  });
+
+  function select(id: Key) {
+    if (!indices().has(id)) return undefined;
+    const cached = cache.get(id);
+    if (cached) return cached.form;
+    return untracked(() => {
+      let active = true;
+      const segment = `key:${entityName}:${typeof id}:${String(id)}`;
+      const read = (items: unknown[]) => {
+        const index = active ? indices().get(id) : undefined;
+        return index === undefined ? undefined : items?.[index];
+      };
+      const write = (items: unknown[], value: unknown) => {
+        if (!active || !Array.isArray(items)) return items;
+        // Resolve against the snapshot actually being written, never a saved index.
+        const index = items.findIndex(
+          (item) => config.identifier({ item }) === id,
+        );
+        if (index < 0 || !Object.is(config.identifier({ item: value }), id))
+          return items;
+        if (Object.is(items[index], value)) return items;
+        return items.map((item, i) => (i === index ? value : item));
+      };
+      const field = ɵgetOrCreateDerivedChild(parent, segment, {
+        read,
+        write,
+        isActive: () => active && indices().has(id),
+      });
+      const childInjector = runInCraftContext(injector, () =>
+        ɵcreateHostTaggedInjector(injector, `selectItem:${String(id)}`),
+      );
+      const form = runInCraftContext(childInjector, () =>
+        buildSelectedSubForm({
+          parentContext: context,
+          subField: field,
+          subState: () => read(raw()),
+          setSub: (next) =>
+            context.update((items: unknown[]) => write(items, next)),
+          insertions,
+          injector: childInjector,
+          owner: `insertSelectFormTree("${entityName}")`,
+        }),
+      );
+      cache.set(id, {
+        form,
+        injector: childInjector,
+        retire: () => {
+          active = false;
+          ɵevictDerivedChild(parent, segment, field);
+        },
+      });
+      return form;
+    });
+  }
+  const method = `select${entityName.charAt(0).toUpperCase()}${entityName.slice(1)}`;
+  return {
+    [method]: markNonYieldableInsertionMethod(select),
+    items: markNonYieldableInsertionMethod(() =>
+      [...indices().keys()].flatMap((key) => {
+        const form = select(key);
+        return form ? [form] : [];
+      }),
+    ),
+  };
+}
+
 // =====================================================================
 //  Public API
 // =====================================================================
 //
-// Supports one or two insertion slots. The second slot receives the output of
-// the first, just like consecutive insertions passed to `insertForm`.
+// Positional selection supports one or two insertion slots. The keyed variant
+// takes an optional insertion; use craftPipe inside it to compose more.
 
 export function insertSelectFormTree<
   StateType,
   const Name extends AutoCompleteName & string,
   FormIdentifier extends string | number | unknown = unknown,
-  PreviousInsertionsOutputs = {},
+  PreviousInsertionsOutputs = EmptyFormOutputs,
   Insertion1Yielded = never,
   AutoCompleteName = NoInfer<StateType> extends readonly object[]
     ? string
@@ -303,7 +451,7 @@ export function insertSelectFormTree<
   StateType,
   const Name extends AutoCompleteName & string,
   FormIdentifier extends string | number | unknown = unknown,
-  PreviousInsertionsOutputs = {},
+  PreviousInsertionsOutputs = EmptyFormOutputs,
   Insertion1Yielded = never,
   Insertion2Yielded = never,
   AutoCompleteName = NoInfer<StateType> extends readonly object[]
@@ -334,32 +482,72 @@ export function insertSelectFormTree<
   Insertion1Yielded | Insertion2Yielded
 >;
 
+/** Select entries in a nested array by stable identity, rather than position. */
+export function insertSelectFormTree<
+  StateType extends readonly object[],
+  const Name extends string,
+  Identifier extends Key,
+  FormIdentifier = unknown,
+  PreviousInsertionsOutputs = EmptyFormOutputs,
+  InsertionYielded = never,
+>(
+  name: Name,
+  config: KeyedSelection<ExtractItemType<StateType>, Identifier>,
+  insertion?: InsertionsFormFactory<
+    ExtractItemType<StateType>,
+    FormIdentifier,
+    EmptyFormOutputs,
+    PreviousInsertionsOutputs,
+    InsertionYielded
+  >,
+): InsertionsFormFactory<
+  StateType,
+  FormIdentifier,
+  EmptyFormOutputs,
+  PreviousInsertionsOutputs,
+  | ExposeRequestsOf<
+      ArrayInsertSelectFormTreeOutput<
+        StateType,
+        Name,
+        [InsertionOutputs<InsertionYielded>],
+        Identifier
+      >
+    >
+  | ɵNestedInsertionYields<InsertionYielded>
+>;
+
 // =====================================================================
 //  Implementation
 // =====================================================================
 
 export function insertSelectFormTree(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion1: InsertionsFormFactory<any, any, any, any, any>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion2?: InsertionsFormFactory<any, any, any, any, any>,
-): InsertionsFormFactory<any, any, any, any, any> {
-  const insertions = insertion2 ? [insertion1, insertion2] : [insertion1];
-  return function* insertSelectFormTreeInsertion(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    context: InsertionFormFactoryContext<any, any, any>,
-  ) {
-    yield* ɵexposeInsertionRecord(createRuntime(name, insertions, context));
+  insertionOrConfig: RuntimeFormInsertion | KeyedSelection<never, Key>,
+  insertion2?: RuntimeFormInsertion,
+): RuntimeFormInsertion {
+  const keyed =
+    typeof insertionOrConfig === 'object' ? insertionOrConfig : undefined;
+  const insertions = [insertionOrConfig, insertion2].filter(
+    (value) => typeof value === 'function',
+  );
+  return function* insertSelectFormTreeInsertion(context: RuntimeFormContext) {
+    yield* ɵexposeInsertionRecord(
+      keyed
+        ? createKeyedArrayRuntime(
+            name,
+            keyed as KeyedSelection<unknown, Key>,
+            insertions,
+            context,
+          )
+        : createRuntime(name, insertions, context),
+    );
   };
 }
 
 function createRuntime(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertions: InsertionsFormFactory<any, any, any, any, any>[],
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  context: InsertionFormFactoryContext<any, any, any>,
+  insertions: RuntimeFormInsertion[],
+  context: RuntimeFormContext,
 ): Record<string, unknown> {
   const currentState = rawReactiveValue(context.state)();
   return Array.isArray(currentState)
@@ -381,7 +569,7 @@ export function selectFormTree<
   StateType,
   const Name extends AutoCompleteName & string,
   FormIdentifier extends string | number | unknown = unknown,
-  PreviousInsertionsOutputs = {},
+  PreviousInsertionsOutputs = EmptyFormOutputs,
   Insertion1Yielded = never,
   AutoCompleteName = NoInfer<StateType> extends readonly object[]
     ? string
@@ -396,7 +584,7 @@ export function selectFormTree<
   insertion1: InsertionsFormFactory<
     SelectedFormTreeTarget<StateType, Name>,
     FormIdentifier,
-    {},
+    EmptyFormOutputs,
     PreviousInsertionsOutputs,
     Insertion1Yielded
   >,
@@ -416,13 +604,10 @@ export function selectFormTree<
 // =====================================================================
 
 export function selectFormTree(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  context: InsertionFormFactoryContext<any, any, any>,
+  context: RuntimeFormContext,
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  insertion1: InsertionsFormFactory<any, any, any, any, any>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): any {
+  insertion1: RuntimeFormInsertion,
+) {
   return (function* () {
     yield* ɵexposeInsertionRecord(createRuntime(name, [insertion1], context));
   })();

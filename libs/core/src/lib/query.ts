@@ -1,4 +1,8 @@
 import {
+  createResourceAttemptEvents,
+  type ResourceAttemptEvents,
+} from './resource-attempt-events';
+import {
   assertInCraftContext,
   computed,
   DestroyRef,
@@ -40,7 +44,11 @@ import {
   CraftNotSettled,
   type CraftSettledSignal,
 } from './craft-settled';
-import { resourceById, ResourceByIdRef } from './resource-by-id';
+import {
+  resourceById,
+  ResourceByIdRef,
+  type ResourceByIdSource,
+} from './resource-by-id';
 import { ReadonlySource } from './util/source.type';
 import {
   CraftResourceStatus,
@@ -53,7 +61,7 @@ import {
   wrapMethodParams,
 } from './util/method-trigger-nonce';
 import { preservedResource } from './preserved-resource';
-import { craftResource } from './craft-resource';
+import { craftResource, type CraftResourceOptions } from './craft-resource';
 import type { CraftResourceRef } from './util/craft-resource-ref';
 import {
   AnyCraftException,
@@ -302,10 +310,10 @@ type QueryConfig<
       }
     | {
         /**
-         * Use it, when you need to bind a ResourceByIdRef to another ResourceByIdRef.
-         * It will enforce the fromObject keys syncing when the fromObject resource change.
+         * Derive a query from the current resources of an indexed parent query
+         * or a raw resource register. `params` projects each available branch.
          */
-        fromResourceById: ResourceByIdRef<
+        fromResourceById: ResourceByIdSource<
           FromObjectGroupIdentifier,
           FromObjectState,
           FromObjectResourceParams
@@ -518,6 +526,7 @@ export type ResourceLikeQueryRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceLike';
   kind: 'query';
+  readonly events$: ResourceAttemptEvents<Value>;
 } & (HasSchema extends true
     ? {
         set(value: Value): void;
@@ -595,6 +604,7 @@ export type ResourceByIdLikeQueryRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceByGroupLike';
   kind: 'query';
+  readonly events$: ResourceAttemptEvents<Value>;
   readonly resourceParamsSrc: WritableSignal<NoInfer<Params>>;
 } & {
   _resourceById: ResourceByIdRef<GroupIdentifier & string, Value, Params>;
@@ -906,7 +916,7 @@ export function query<
 ): NamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<QueryState>,
+    StripCraftException<Awaited<QueryState>>,
     StripCraftException<QueryParams>,
     unknown,
     StripCraftException<QueryParams>,
@@ -2048,6 +2058,7 @@ function createQueryRef<
           })()) as Signal<QueryParams | undefined>)
       : undefined;
 
+  const attempts = createResourceAttemptEvents<QueryState>();
   const wrappedLoader =
     'loader' in queryConfig && queryConfig.loader
       ? ((async (param: ResourceLoaderParams<QueryParams>) => {
@@ -2076,6 +2087,7 @@ function createQueryRef<
             });
 
             if (step.kind === 'shortCircuit') {
+              attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
               setLoaderException(
                 enrichResourceException(step.exception, {
@@ -2090,6 +2102,7 @@ function createQueryRef<
             const result = step.value;
 
             if (isCraftException(result)) {
+              attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
               setLoaderException(
                 enrichResourceException(result, {
@@ -2111,6 +2124,7 @@ function createQueryRef<
                   getIdentifierFromParams(rawParams),
                 );
               if (!parsed.accepted) {
+                attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
                 setLoaderException(
                   enrichResourceException(parsed.exception, {
@@ -2236,6 +2250,7 @@ function createQueryRef<
         ssrSourceName: name,
         params: resourceParamsSrc,
         loader: wrappedLoader,
+        attempts,
         stream: wrappedStream,
         identifier: queryConfig.identifier,
         equalParams: queryConfig.equalParams ?? 'useIdentifier',
@@ -2247,16 +2262,18 @@ function createQueryRef<
           params: nonGroupedParams,
           equal: nonGroupedEqual,
           loader: wrappedLoader,
+          attempts,
           stream: wrappedStream,
-        } as ResourceOptions<any, any> & { ssrSourceName: string })
+        } as CraftResourceOptions<any, any>)
       : craftResource<QueryState, QueryParams>({
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
           equal: nonGroupedEqual,
           loader: wrappedLoader,
+          attempts,
           stream: wrappedStream,
-        } as ResourceOptions<any, any> & { ssrSourceName: string });
+        } as CraftResourceOptions<any, any>);
 
   if (configuredSchemas.loader) {
     const target = resourceTarget as any;
@@ -2452,6 +2469,7 @@ function createQueryRef<
 
   const queryOutputWithoutInsertions = Object.assign(
     resourceTarget,
+    { events$: attempts.events },
     // byId is used to helps TS to correctly infer the resourceByGroup
     isUsingIdentifier
       ? {
@@ -2821,6 +2839,7 @@ function createQueryRef<
                 ? (id: GroupIdentifier) =>
                     yieldableInvocation(rawResourceCancelLoading(id))
                 : () => yieldableInvocation(rawResourceCancelLoading()),
+              events$: attempts.events,
               __primitiveKind: 'query',
             } as any,
           ],

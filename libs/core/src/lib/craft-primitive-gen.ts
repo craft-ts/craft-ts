@@ -162,9 +162,12 @@ export type NamedCraftPrimitiveGen<
   Ref,
   ExceptionRef = Ref,
 > = Generator<
-  | ServiceTrackedDepsRequest<
+  // Like the exposure, retain the literal name on the dependency carrier.
+  // Otherwise an inferred union can collapse a state listening to a source
+  // into the source's smaller dependency map and lose the listener's services.
+  | (ServiceTrackedDepsRequest<
       EmptyDepMapToNever<HelperDependencyMap<NamedPrimitive<Name, Ref>>>
-    >
+    > & { readonly __craftNamedPrimitiveDeps?: Name })
   | PrimitiveExceptionMarker<ExceptionRef>
   | CraftExposeRequest<Name, NamedPrimitive<Name, Ref>>,
   NamedPrimitive<Name, Ref>,

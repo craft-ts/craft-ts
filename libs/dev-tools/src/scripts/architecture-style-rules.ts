@@ -301,8 +301,52 @@ export function noGlobalStylesheetFindings(
   return findings;
 }
 
+/** A local variant is unreachable at every site the graph can prove. */
+export function styleLocalAxisBindingFindings(
+  graph: DependencyGraph,
+): ArchitectureFinding[] {
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const sitesByClass = new Map<
+    string,
+    NonNullable<ReturnType<typeof nodes.get>>[]
+  >();
+  for (const edge of graph.edges) {
+    if (edge.kind !== 'styled-by') continue;
+    const site = nodes.get(edge.from);
+    if (site?.kind !== 'styled-element') continue;
+    const sites = sitesByClass.get(edge.to) ?? [];
+    sites.push(site);
+    sitesByClass.set(edge.to, sites);
+  }
+  const findings: ArchitectureFinding[] = [];
+  for (const [id, sites] of sitesByClass) {
+    const sheetClass = nodes.get(id);
+    const requirements = sheetClass?.details?.['localAxisAttributes'];
+    if (sheetClass?.kind !== 'style-class' || !Array.isArray(requirements))
+      continue;
+    const attrs = sites.map((site) => site.details?.['localAxisAttributes']);
+    for (const name of requirements) {
+      if (
+        typeof name !== 'string' ||
+        !attrs.every((keys) => Array.isArray(keys) && !keys.includes(name))
+      )
+        continue;
+      const first = sites[0];
+      findings.push({
+        target:
+          typeof first.details?.['component'] === 'string'
+            ? first.details['component']
+            : `file:${relative(graph.rootDir, first.filePath ?? graph.rootDir)}`,
+        message: `${location(graph, first.filePath, first.line)}Class '${sheetClass.label}' has a local variant requiring '${name}', but none of its resolved bindings sets it on the styled element. Bind '${name}' on the same element as the class, or use a selector that deliberately targets the owner of the axis.`,
+      });
+    }
+  }
+  return findings;
+}
+
 export const STYLE_ARCHITECTURE_RULES = [
   ['style-only-design-system', styleOnlyDesignSystemFindings],
+  ['style-local-axis-bound', styleLocalAxisBindingFindings],
   ['style-obligations-discharged', styleObligationsDischargedFindings],
   ['no-dangling-css-vars', noDanglingCssVarsFindings],
   ['no-global-stylesheet', noGlobalStylesheetFindings],

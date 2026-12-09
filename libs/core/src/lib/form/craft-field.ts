@@ -68,12 +68,14 @@ type FieldRootBackingStore<T> = {
 type ParentLink<TParent, T> = {
   parent: CraftFieldInternals<TParent>;
   segment: string | number;
+  isActive?: () => boolean;
   read: (parent: TParent) => T;
   write: (parent: TParent, next: T) => TParent;
 };
 
 type CraftFieldInternals<T> = CraftField<T> & {
   __raw: () => T;
+  __isDetached?: () => boolean;
   __setRaw: (next: T) => void;
   __children: Map<string | number, CraftFieldInternals<unknown>>;
   __resetTriggerCount: WritableSignal<number>;
@@ -187,6 +189,10 @@ function createCraftFieldInternals<T>(
     | { kind: 'child'; link: ParentLink<unknown, T>; path: ReadonlyArray<string | number> },
 ): CraftFieldInternals<T> {
   const path = options.path;
+  const isDetached = options.kind === 'child' &&
+    (options.link.isActive || options.link.parent.__isDetached)
+    ? () => options.link.isActive?.() === false || options.link.parent.__isDetached?.() === true
+    : undefined;
 
   const schemaErrorSources =
     options.kind === 'root'
@@ -204,6 +210,7 @@ function createCraftFieldInternals<T>(
   };
 
   const setRaw = (next: T): void => {
+    if (isDetached?.()) return;
     if (options.kind === 'root') {
       options.backing.set(next);
       return;
@@ -418,6 +425,7 @@ function createCraftFieldInternals<T>(
   // child touched under a parent that is not.
   const set = (next: T): void =>
     batch(() => {
+      if (isDetached?.()) return;
       setRaw(next);
       if (!localDirty()) localDirty.set(true);
       if (options.kind === 'child') {
@@ -426,6 +434,7 @@ function createCraftFieldInternals<T>(
     });
 
   const patch = (fn: (current: T) => Partial<T>): void => {
+    if (isDetached?.()) return;
     const current = readRaw();
     const partial = fn(current);
     if (current && typeof current === 'object' && !Array.isArray(current)) {
@@ -461,24 +470,28 @@ function createCraftFieldInternals<T>(
 
   const markTouched = () =>
     batch(() => {
+      if (isDetached?.()) return;
       if (!localTouched()) localTouched.set(true);
       if (options.kind === 'child') options.link.parent.__propagateTouched(true);
     });
 
   const markUntouched = () =>
     batch(() => {
+      if (isDetached?.()) return;
       localTouched.set(false);
       if (options.kind === 'child') options.link.parent.__propagateTouched(false);
     });
 
   const markDirty = () =>
     batch(() => {
+      if (isDetached?.()) return;
       if (!localDirty()) localDirty.set(true);
       if (options.kind === 'child') options.link.parent.__propagateDirty(true);
     });
 
   const markPristine = () =>
     batch(() => {
+      if (isDetached?.()) return;
       localDirty.set(false);
       if (options.kind === 'child') options.link.parent.__propagateDirty(false);
     });
@@ -500,6 +513,7 @@ function createCraftFieldInternals<T>(
 
   const reset = (initialValue?: T): void =>
     batch(() => {
+      if (isDetached?.()) return;
       if (initialValue !== undefined) {
         setRaw(initialValue);
       }
@@ -619,6 +633,7 @@ function createCraftFieldInternals<T>(
     ɵresetTrigger: resetTriggerCount.asReadonly(),
     ɵpath: path,
     __raw: readRaw,
+    ...(isDetached ? { __isDetached: isDetached } : {}),
     __setRaw: setRaw,
     __children: children,
     __resetTriggerCount: resetTriggerCount,
@@ -773,7 +788,7 @@ export function ɵgetCraftFieldInternals<T>(field: CraftField<T>): CraftFieldInt
 export function ɵgetOrCreateDerivedChild<Source, Sub>(
   parent: CraftField<Source>,
   name: string,
-  lens: { read: (s: Source) => Sub; write: (s: Source, next: Sub) => Source },
+  lens: { read: (s: Source) => Sub; write: (s: Source, next: Sub) => Source; isActive?: () => boolean },
 ): CraftFieldTree<Sub> {
   const parentInternals = ɵgetCraftFieldInternals(parent) as CraftFieldInternals<Source>;
   const existing = parentInternals.__children.get(name);
@@ -786,6 +801,7 @@ export function ɵgetOrCreateDerivedChild<Source, Sub>(
     segment: name,
     read: lens.read,
     write: lens.write,
+    isActive: lens.isActive,
   };
 
   const childInternals = createCraftFieldInternals<Sub>({
@@ -796,5 +812,20 @@ export function ɵgetOrCreateDerivedChild<Source, Sub>(
   parentInternals.__children.set(name, childInternals as CraftFieldInternals<unknown>);
   const childProxy = createTreeProxy(childInternals);
   (childInternals as unknown as { __proxy: CraftFieldTree<Sub> }).__proxy = childProxy;
+  parentInternals.__bumpRevision();
   return childProxy;
+}
+
+/** @internal Retire a keyed derived child without retaining its validation state. */
+export function ɵevictDerivedChild<Source, Sub>(
+  parent: CraftField<Source>,
+  name: string,
+  child: CraftField<Sub>,
+): void {
+  const internals = ɵgetCraftFieldInternals(parent);
+  if (internals.__children.get(name) !== ɵgetCraftFieldInternals(child)) return;
+  internals.__children.delete(name);
+  internals.__bumpRevision();
+  internals.__propagateDirty(false);
+  internals.__propagateTouched(false);
 }

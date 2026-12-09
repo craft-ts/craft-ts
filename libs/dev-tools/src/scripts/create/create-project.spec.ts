@@ -595,6 +595,12 @@ describe('createCraftProject', () => {
     ).toContain('craftRules.configs.recommended.rules');
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+    ).not.toContain('craftRules.configs.declarative');
+    expect(await readFile(join(result.directory, 'README.md'), 'utf8')).toContain(
+      'Review new and changed reactive code with the [declarative ESLint preset]',
+    );
+    expect(
+      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).toContain('remote placement');
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
@@ -805,6 +811,9 @@ describe('createCraftProject', () => {
       'Read `.claude/skills/craft-ts-project/SKILL.md`',
     );
     expect(skill).toContain('name: craft-ts-project');
+    expect(skill).toContain('## Declarative review');
+    expect(skill).toContain('craftRules.configs.declarative');
+    expect(skill).toContain('keep the normal lint and CI gates separate');
     expect(graphSkill).toContain('name: craft-ts-graph-mcp');
     expect(graphSkill).toContain('graph.status');
     expect(graphSkill).toContain('npm run graph');
@@ -1688,6 +1697,35 @@ it.each(['plain', 'effect'] as const)(
     expect(rules.configs[preset].rules['craft-ts/no-raw-for-index']).toBe(
       'error',
     );
+    const eslint = await localEslint(result.directory);
+    const effective = await eslint.calculateConfigForFile('src/app/app.ts');
+    expect(
+      effective.rules['craft-ts/no-positional-form-binding-in-keyed-row'],
+    ).toEqual([2]);
+    expect(
+      await readFile(
+        join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
+        'utf8',
+      ),
+    ).toContain('use the same stable ID for forNode track and for writes');
+  },
+);
+
+it.each(['plain', 'effect'] as const)(
+  'requires Craft field bindings for submitted drafts in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const eslint = await localEslint(result.directory);
+    const effective = await eslint.calculateConfigForFile('src/app/app.ts');
+    expect(
+      effective.rules['craft-ts/require-craft-fields-in-submitted-forms'],
+    ).toEqual([2]);
+    expect(
+      await readFile(
+        join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
+        'utf8',
+      ),
+    ).toContain('When a form commits a draft on submit');
   },
 );
 
@@ -1705,6 +1743,23 @@ it.each(['plain', 'effect'] as const)(
     expect(rules.configs[preset].rules['craft-ts/no-insertion-return']).toBe(
       'error',
     );
+  },
+);
+
+it.each(['plain', 'effect'] as const)(
+  'keeps state insertion mutators private in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const config = await readFile(
+      join(result.directory, 'eslint.config.mjs'),
+      'utf8',
+    );
+    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    expect(config).toContain(`craftRules.configs.${preset}.rules`);
+    const rules = require('../../eslint-rules/index.cjs');
+    expect(
+      rules.configs[preset].rules['craft-ts/no-external-state-mutator'],
+    ).toBe('error');
   },
 );
 

@@ -60,10 +60,18 @@ cannot be inferred safely. Preserve unrelated user changes.
    and offer `craft-migrate-architecture --write`. Do not add an architecture
    rule for each migrated feature.
 
-9. Run targeted tests first, then lint, application type-check, architecture
-   tests (`npx nx architecture <app>` or `npx vitest run --config vitest.architecture.config.ts`),
-   full tests, and production build. Report command exit codes separately;
-   filtered output is not proof that the complete command succeeded.
+9. Run the **Declarative review** in the general `craft-ts` skill over the
+   whole migrated scope, including manual rewrites, before calling the migration
+   complete. Load it with `get_skill` when available. In the CraftTS repository,
+   the source is `packages/mcp/skills/craft-ts/SKILL.md`; otherwise use the
+   [ESLint guide](https://craft-ts.github.io/craft/guide/routing/eslint-rules.html#let-the-framework-do-the-step-declarative-preset).
+   Compare proposed simplifications against the original app's behavior.
+10. Format the migrated files with the project's formatter and run its format
+    check separately from lint. Run targeted tests, the app's normal lint with
+    zero warnings, application type-check, the architecture suite, full tests,
+    and production build. If the Nx architecture target only runs a graph CLI,
+    run the Vitest architecture suite separately. Report command exit codes
+    separately; filtered output is not proof that the complete command succeeded.
 
 ## Manual Migration Rules
 
@@ -74,17 +82,11 @@ cannot be inferred safely. Preserve unrelated user changes.
 - Convert Signal Forms to:
 
   ```ts
-  const { myForm } = state(
+  const myForm = yield* state(
     'myForm',
     initialValue,
-    insertStatePipe(
-      function* ({ set, update }) {
-        yield* craftExpose('set', set);
-        yield* craftExpose('update', update);
-      },
-      insertForm(/* field trees and submit */),
-    ),
-  )
+    insertForm(/* field trees and submit */),
+  );
   ```
 
 - Use `insertSelectFormTree` and `insertFormAttributes` for nested fields.
@@ -102,8 +104,8 @@ cannot be inferred safely. Preserve unrelated user changes.
 - Replace framework and third-party dependencies with Craft-native APIs or migrate their required behavior into Craft services. Leave unsupported cases for manual migration; do not generate runtime interop adapters.
 - Use the generated `X()` helper in components and `yield* X(...)` in generators.
 - Use `CraftRouter` directly instead of wrapping Angular Router.
-- Prefer `scope: 'function'` for a dependency used by one function and
-  `scope: 'toProvide'` for feature-owned services.
+- Prefer `providedIn: 'function'` for per-invocation logic and
+  `providedIn: 'toProvide'` for component- or feature-owned services.
 - Place `provideX(...)` near the route or feature owning the instance.
 - Resolve every manual migration diagnostic before treating the migration as complete.
 - Wrap dependent primitives in `yield* track(...)`.
@@ -121,7 +123,8 @@ cannot be inferred safely. Preserve unrelated user changes.
 
 ## Verification Checklist
 
-- No unreviewed migration diagnostics or migration marker comments remain.
+- No unreviewed migration diagnostics, declarative findings or migration marker
+  comments remain. Format check and the app's zero-warning lint pass.
 - No new direct Angular `inject(...)` or application `@Injectable` service was
   introduced.
 - Signal Forms validate conditional and asynchronous fields correctly.

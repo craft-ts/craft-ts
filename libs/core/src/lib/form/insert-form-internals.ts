@@ -13,6 +13,7 @@ import { ɵcreateHostTaggedInjector } from '../craft-service';
 import { ɵregisterCraftReplayMethod } from '../craft-method-replay-registry';
 import type { InsertionStateFactoryContext } from '../query.core';
 import { Source$ as SourceDollarType } from '../source$';
+import type { YieldableReactiveValue } from '../reactive-read';
 import { MergeObject } from '../util/types/util.type';
 import { FilterSource, IsEmptyObject } from '../util/util.type';
 import { isHiddenSourceExposure } from '../util/util';
@@ -152,9 +153,10 @@ export type FormWithInsertions<
     FieldValidationCasesFromInsertions<Insertions, Path>
   > &
   CraftFieldExceptionSourceCarrier & {
-    hasAttemptedSubmit: Signal<boolean>;
-    submitting: Signal<boolean>;
-    validatedFormValue: Signal<ValidatedFormValue<Model>>;
+      hasAttemptedSubmit: Signal<boolean>;
+  submitting: Signal<boolean>;
+  isValid: YieldableReactiveValue<boolean>;
+  validatedFormValue: Signal<ValidatedFormValue<Model>>;
   } & FormExceptionsInsertion<Insertions>;
 
 export type InsertionFormFactoryContext<
@@ -527,6 +529,7 @@ export function buildSubForm<Sub>(options: {
   );
 
   return wrapSubFieldWithExtras(options.subField, {
+    isValid: createYieldableReactiveValue(options.subField.valid, 'isValid', { primitive: 'form', path: 'form.isValid' }),
     ...exposedInsertionsOutput,
     ...formExceptions,
     hasAttemptedSubmit: options.parentContext.hasAttemptedSubmit,

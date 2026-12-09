@@ -173,6 +173,8 @@ type CPatternConfig<TValue extends string | null | undefined> =
     pattern: ValidatorOption<RegExp | undefined>;
   };
 
+type CValidateExceptionOutput = AnyCraftException | readonly AnyCraftException[] | undefined;
+
 type CValidateBaseConfig<Name extends string> = {
   name: Name;
   type?: 'sync';
@@ -181,7 +183,7 @@ type CValidateBaseConfig<Name extends string> = {
 type CValidateAdvancedSyncConfig<
   TValue,
   Name extends string,
-  Exceptions,
+  Exceptions extends CValidateExceptionOutput,
   Identifier = unknown,
 > = CValidateBaseConfig<Name> & {
   validate: (
@@ -192,7 +194,7 @@ type CValidateAdvancedSyncConfig<
 type CValidateSimpleSyncConfig<
   TValue,
   Name extends string,
-  Exceptions,
+  Exceptions extends CValidateExceptionOutput,
   Identifier = unknown,
 > = CValidateBaseConfig<Name> &
   ValidatorConfig & {
@@ -203,7 +205,7 @@ type CValidateSimpleSyncConfig<
 type CValidateSyncConfig<
   TValue,
   Name extends string,
-  Exceptions,
+  Exceptions extends CValidateExceptionOutput,
   Identifier = unknown,
 > =
   | CValidateAdvancedSyncConfig<TValue, Name, Exceptions, Identifier>
@@ -480,10 +482,15 @@ function normalizeCraftExceptionOutput(
   | undefined {
   if (value === undefined) return undefined;
   if (Array.isArray(value)) {
-    const list = value.filter(isCraftException);
+    if (!value.every(isCraftException)) {
+      throw new TypeError('cValidate must return only CraftException values.');
+    }
+    const list = value as AnyCraftException[];
     return list.length === 0 ? undefined : { raw: list, list };
   }
-  if (!isCraftException(value)) return undefined;
+  if (!isCraftException(value)) {
+    throw new TypeError('cValidate must return a CraftException or undefined.');
+  }
   return { raw: value, list: [value] };
 }
 
@@ -792,7 +799,7 @@ function createPatternValidator<TValue extends string | null | undefined>({
 function createCustomSyncValidator<
   TValue,
   Name extends string,
-  Exceptions,
+  Exceptions extends CValidateExceptionOutput,
   Identifier = unknown,
 >(
   config: CValidateSyncConfig<TValue, Name, Exceptions, Identifier>,
@@ -1113,7 +1120,7 @@ export function cPattern<TValue extends string | null | undefined>(
 export function cValidate<
   TValue,
   const Name extends string,
-  Exceptions,
+  Exceptions extends CValidateExceptionOutput,
   Identifier = unknown,
 >(
   config: CValidateSyncConfig<TValue, Name, Exceptions, Identifier>,

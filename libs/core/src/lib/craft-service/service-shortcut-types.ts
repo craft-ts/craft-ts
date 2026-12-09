@@ -1,3 +1,4 @@
+import type { CraftGenExceptionMarker } from '../craft-gen';
 /**
  * Types of the property shortcuts of a service accessor: `inject` and `yield`
  * shortcuts, single, nested and deep, with and without inputs.
@@ -435,6 +436,11 @@ type NestedInjectPropertyShortcuts<
     }
   : {};
 
+// A caller must be able to handle any short circuit advertised by the exposed program.
+type ShortcutExceptions<Result> = Result extends Generator<infer Yielded, any, any>
+  ? Extract<Yielded, CraftGenExceptionMarker<unknown>>
+  : never;
+
 export type YieldPropertyShortcut<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
@@ -468,7 +474,7 @@ export type YieldPropertyShortcut<
             Scope,
             MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
             WithSinglePropertyDerivedProperties<Metadata, Output, Key>
-          >,
+          > | ShortcutExceptions<ReturnType<Extract<Output[Key], (...args: any[]) => unknown>>>,
           Output[Key] extends (...args: any[]) => infer Result
             ? ResolveGeneratorResult<Result>
             : never,
@@ -496,7 +502,7 @@ export type YieldPropertyShortcut<
                     Output
                   >,
                   WithSinglePropertyDerivedProperties<Metadata, Output, Key>
-                >,
+                > | ShortcutExceptions<Result>,
                 ResolveGeneratorResult<Result>,
                 unknown
               >
@@ -516,7 +522,7 @@ export type YieldPropertyShortcut<
                   ? never
                   : Key & string,
                 ResolveGeneratorResult<Result>
-              >,
+              > | ShortcutExceptions<Result>,
               ResolveGeneratorResult<Result>,
               unknown
             >

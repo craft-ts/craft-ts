@@ -59,6 +59,32 @@ const identifier = userQuery.currentIdentifier();
 | `isPlaceHolderData` | `Signal<boolean>`        | `true` when showing previous page data as a placeholder                                                                                     |
 | `currentIdentifier` | `Signal<string>`         | The identifier of the current page                                                                                                          |
 
+## Prefetch the next page without selecting it
+
+Compose the placeholder insertion with `insertQueryPrefetch` on the same
+indexed `query`. The placeholder decides **what to show** while the selected
+page loads. The prefetch policy decides **which request to warm** based on that
+page's resolved value. Neither insertion owns the user's page selection.
+
+```typescript
+// In the insertion slot of query('projects', { params, identifier, loader }, …)
+insertQueryPipe(
+  insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
+  insertQueryPrefetch<{ page: number }, ProjectPage>({
+    next: ({ params, value }) =>
+      value.hasMore ? { page: params.page + 1 } : undefined,
+  }),
+);
+```
+
+`next` is a pure function. Return `undefined` to stop. The insertion reuses the
+query's loader and caches by its identifier. It skips any existing entry for
+the target key, including an in-flight or failed entry. A prefetched page
+does not drive the policy until selected: no speculative chain of requests.
+A prefetch does not write `params`, navigate, or apply a freshness policy.
+Use [route query params](/guide/testing/architecture/query-params-route-ownership)
+for a page number that should survive a reload or browser Back.
+
 ## Custom Outputs (`build` callback)
 
 Pass an optional second argument to attach your own computed values or methods next to

@@ -301,6 +301,29 @@ describe('validator', () => {
     });
   });
 
+  it('throws at runtime when cValidate returns a non-CraftException (JavaScript escape hatch)', async () => {
+    await runInCraftContext(async () => {
+      const fieldForm = craftUse(
+        state(
+          'invalidCustomValidatorForm',
+          signal('value'),
+          insertForm(
+            insertFormAttributes(() => ({
+              validators: [
+                cValidate({
+                  name: 'invalidOutput',
+                  validWhen: false,
+                  exception: () => 'not a CraftException' as never,
+                }),
+              ],
+            })),
+          ),
+        ),
+      );
+      expect(() => craftUse(fieldForm.form.errors())).toThrow(TypeError);
+    });
+  });
+
   it('exposes cValidator as an alias of cValidate', async () => {
     expect(cValidator).toBe(cValidate);
   });

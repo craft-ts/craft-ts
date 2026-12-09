@@ -16,6 +16,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { analyzeDependencyGraph } from './dependency-graph.ts';
+import { architectureReport } from './architecture-graph.ts';
+import { styleLocalAxisBindingFindings } from './architecture-style-rules.ts';
 import { mergeStyleDump, type StyleDump } from './style-graph.ts';
 
 const temporaryDirectories: string[] = [];
@@ -97,6 +99,69 @@ export const Card = craftComponent(
     ]),
 );
 `;
+
+describe('local style axis bindings', () => {
+  it.each([
+    ["span({ class: sheet.title }, 'Todo')", true],
+    ["span({ class: sheet.title, 'data-todo-state': 'done' }, 'Todo')", false],
+    ["span({ ...attributes, class: sheet.title }, 'Todo')", false],
+    ["span({ class: sheet.title }, 'Todo').pipe(setAxis)", false],
+    [
+      "[span({ class: sheet.title }, 'Todo'), span({ class: sheet.title, 'data-todo-state': 'done' }, 'Other')]",
+      false,
+    ],
+  ])(
+    'joins the emitted axis to the class binding: %s',
+    async (title, absent) => {
+      const root = await fixture({
+        'todo.style.ts': `declare function craftStyles<T>(prefix: string, sheet: T): { [K in keyof T]: string };
+        export const sheet = craftStyles('todo', { title: [] });`,
+        'todo.ts': `import { sheet } from './todo.style';
+        declare function craftComponent(...args: unknown[]): unknown;
+        declare function div(...args: unknown[]): unknown;
+        declare function span(...args: unknown[]): unknown;
+        declare const attributes: object;
+        declare const setAxis: unknown;
+        export const Todo = craftComponent('Todo', () =>
+          div({ 'data-todo-state': 'done' }, ${title}));`,
+      });
+      const dump: StyleDump = {
+        classes: [
+          {
+            key: 'todo-title',
+            className: 'title',
+            axes: {},
+            atoms: [],
+            unproven: [],
+            requires: [],
+            provides: [],
+            violates: [],
+            localAxisAttributes: ['data-todo-state'],
+          },
+        ],
+        atoms: [],
+        vars: [],
+      };
+      const graph = mergeStyleDump(analyse(root), dump);
+      const findings = styleLocalAxisBindingFindings(graph);
+      expect(
+        architectureReport(graph).violations.some(
+          ({ rule }) => rule === 'style-local-axis-bound',
+        ),
+      ).toBe(absent);
+      if (absent)
+        expect(findings).toEqual([
+          {
+            target: 'Todo',
+            message: expect.stringContaining(
+              "Class 'todo-title' has a local variant requiring 'data-todo-state'",
+            ),
+          },
+        ]);
+      else expect(findings).toEqual([]);
+    },
+  );
+});
 
 describe('one node per element, with its class', () => {
   it('records every hyperscript call, not only the interactive ones', async () => {

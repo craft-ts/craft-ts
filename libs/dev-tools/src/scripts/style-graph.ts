@@ -48,6 +48,7 @@ export interface StyleDumpClass {
   readonly provides: readonly string[];
   readonly violates: readonly string[];
   readonly unusedAxes?: readonly string[];
+  readonly localAxisAttributes?: readonly string[];
 }
 
 /**
@@ -223,6 +224,9 @@ export function mergeStyleDump(
       details: {
         className: registered.className,
         axes: registered.axes,
+        ...(registered.localAxisAttributes
+          ? { localAxisAttributes: registered.localAxisAttributes }
+          : {}),
         matrixSize: matrixSizeOf(registered),
         unproven: registered.unproven,
         unusedAxes: registered.unusedAxes ?? [],

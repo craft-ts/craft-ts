@@ -1,5 +1,7 @@
 import { computed, signal, type Signal } from './host/craft-compat';
 import { query, ResourceByIdLikeQueryRef } from './query';
+import { expectTypeOf } from 'vitest';
+import { CraftHttpClient, response } from './craft-http-client';
 import type {
   IdentifierQueryInsertionContext,
   IdentifierQueryInsertionFactory,
@@ -54,6 +56,21 @@ describe('query', () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
+  it('types the HTTP result of a generator loader without an insertion', () => {
+    const request = () =>
+      query('post', {
+        params: () => 9001,
+        loader: function* ({ params }) {
+          return yield* CraftHttpClient.get(() => ({
+            url: `/posts/${params}`,
+            success: response<{ title: string }>(),
+          }));
+        },
+      });
+    const read = () => craftUse(craftUse(request()).value());
+    expectTypeOf(read).returns.toEqualTypeOf<{ title: string } | undefined>();
+  });
+
   it('1- should accept signal param as source', async () => {
     runInCraftContext(() => {
       const queryRef = craftUse(

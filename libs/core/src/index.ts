@@ -7,6 +7,7 @@ export * from './lib/after-recomputation';
 export * from './lib/app-checked-di';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';
+export type { ResourceAttemptEvent, ResourceAttemptEvents } from './lib/resource-attempt-events';
 export {
   type CookieSameSite,
   type CookieSetOptions,
@@ -309,6 +310,7 @@ export * from './lib/craft-pipe';
 export type { InsertionGenerator } from './lib/insertion-runtime';
 export * from './lib/insert-typed-pipes';
 export * from './lib/insert-pagination-placeholder-data';
+export * from './lib/insert-query-prefetch';
 export * from './lib/resource-by-id';
 export * from './lib/storage-persister.service';
 export type { PersistedStorageSnapshotEntry } from './lib/persisted-storage-snapshot';

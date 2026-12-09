@@ -14,6 +14,7 @@ import {
 } from '../lib/axes/index.ts';
 import {
   craftStyles,
+  registeredClasses,
   registeredAtoms,
   resetStyleRegistry,
   when,
@@ -152,6 +153,22 @@ describe('the last net under the escape hatches', () => {
 });
 
 describe('the dump the graph consumes', () => {
+  it('records a subject data attribute, not a media or document axis', () => {
+    craftStyles('axisExample', {
+      title: [when(tone.danger, [p(space(4))])],
+      body: [when(bp.md, [p(space(4))]), when(scheme.dark, [p(space(6))])],
+    });
+    const dump = styleDump(registeredClasses(), registeredAtoms(), []);
+    expect(
+      dump.classes.find(({ key }) => key === 'axisExample-title')
+        ?.localAxisAttributes,
+    ).toEqual(['data-tone']);
+    expect(
+      dump.classes.find(({ key }) => key === 'axisExample-body')
+        ?.localAxisAttributes,
+    ).toEqual([]);
+  });
+
   it('carries the sheet key, its atoms, its axes and its obligations', () => {
     const v = cssVars('shell', { pad: kind.length(unit.px(16)) });
     craftStyles('shell', {

@@ -4,9 +4,14 @@ There is no `FormBuilder` here. **A form is derived from a state** — its field
 tree, its validity and its error types are all consequences of that state and of
 the mutation it submits to, so they cannot drift apart from them.
 
-**Use it when** you collect input that needs validation and a typed submission.
-**Not when** a single input maps to a single state — a plain
-[`state`](/guide/state/local-state) with a `set` is enough.
+**Use it when** inputs edit a draft that is committed on submit, with or without
+validation or a server request. **Not when** a single input writes its final
+value as you type: a plain [`state`](/guide/state/local-state) is enough.
+
+For a local commit, keep a native `form` with one `submit` handler (so Enter and
+click share the same action). Bind the draft with `insertForm` and
+`CraftFieldDirective`; the handler calls a local `craftMethod`. Do not create
+a mutation just to use `insertFormSubmit`.
 
 ::: tip Start with the guided version
 [Learn step 8](/learn/08-forms) builds a small form end to end before you dig
@@ -97,6 +102,53 @@ derivation. Add `insertFormAttributes` when the form has validators or field
 rules, and add `insertFormSubmit(mutation)` when the form owns a mutation
 submission. `insertSelectFormTree` is needed for fields inside an object-valued
 form; it is not needed for a scalar string form.
+
+## Local submit without a mutation
+
+A rename can have a real draft even if it never leaves the browser. Before,
+`input` both displayed the draft and relayed every DOM event to the model:
+
+```ts
+input('rename-draft', {
+  value: RenameView.draft,
+  *input(event) {
+    yield* RenameView.writeDraft(event.target.value);
+  },
+});
+```
+
+Instead, place `insertForm()` on the draft state and bind the field directly.
+The submit handler commits the draft locally; only mutation-backed forms need
+`insertFormSubmit`.
+
+```ts
+// Model insertions in the service
+const draft = yield* state('draft', '', insertForm());
+const saved = yield* state('saved', '', function* ({ set }) {
+  yield* craftMethod('save', function* () {
+    yield* set(yield* draft());
+  });
+});
+```
+
+```ts
+// Template (RenameView is the service exposing the two states)
+form('rename', {
+  *submit(event) {
+    event.preventDefault();
+    yield* RenameView.saved.save();
+  },
+}, [
+  input('rename-draft', { type: 'text' }).pipe(
+    CraftFieldDirective(RenameView.draft.form),
+  ),
+  button('rename-save', { type: 'submit' }, 'Save'),
+]);
+```
+
+`craft-ts/require-craft-fields-in-submitted-forms` detects the first shape when
+it can see the text control and local `submit` in the same Craft template.
+A live input outside such a draft/commit workflow need not become a form.
 
 ## Native controls, one binding rule
 

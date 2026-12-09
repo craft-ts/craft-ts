@@ -28,14 +28,21 @@ export function createCraftRandomSeed(): number {
   return Math.floor(new RealCraftRandomRuntime().next() * 0x1_0000_0000) >>> 0;
 }
 
-/** Synchronously resolves the active Craft random source. */
-export function* CraftRandomRuntime(): Generator<
+function* resolveCraftRandomRuntime(): Generator<
   never,
   CraftRandomRuntime,
   unknown
 > {
   return ɵinjectCraftRandomRuntime();
 }
+
+/** Resolves the active Craft random source or draws a UUID at the call site. */
+export const CraftRandomRuntime = Object.assign(resolveCraftRandomRuntime, {
+  /** Draws from the injected runtime (or the active replay override). */
+  *uuid(): Generator<never, string, unknown> {
+    return (yield* resolveCraftRandomRuntime()).uuid();
+  },
+});
 
 export const ɵinjectCraftRandomRuntime = (): CraftRandomRuntime => {
   if (activeRandomRuntimeOverride) return activeRandomRuntimeOverride;

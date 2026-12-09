@@ -300,20 +300,18 @@ export type CraftMachineRegistration<Yielded = never> = Generator<
 /** Reads the context type a `craftStateMachine` context factory produces. */
 export type CraftMachineContext<ContextFactory> = ContextFactory extends (
   ...args: any[]
-) => Generator<any, infer Context, any>
-  ? Context
+) => Generator<infer Yielded, infer Context, any>
+  ? ResolvedMachineContext<Yielded, Context>
   : ContextFactory extends (...args: any[]) => infer Context
     ? Context
     : never;
 
-type CurrentStepWithContextForStep<
-  StepContexts,
-  Step extends string,
-> = Step extends keyof StepContexts
-  ? StepContexts[Step] extends object
-    ? { readonly step: Step } & StepContexts[Step]
-    : { readonly step: Step; readonly context: StepContexts[Step] }
-  : { readonly step: Step; readonly context: unknown };
+type CurrentStepWithContextForStep<StepContexts, Step extends string> =
+  Step extends keyof StepContexts
+    ? StepContexts[Step] extends object
+      ? { readonly step: Step } & StepContexts[Step]
+      : { readonly step: Step; readonly context: StepContexts[Step] }
+    : { readonly step: Step };
 
 type CurrentStepWithContextValue<
   StepContexts,
@@ -474,6 +472,10 @@ export function initStateMachine<Yielded = never>(
 // craftStateMachine
 // ---------------------------------------------------------------------------
 
+type ResolvedMachineContext<Yielded, Context> = Context extends void
+  ? InsertionOutputs<Yielded>
+  : Context;
+
 type ContextFactory<Yielded, Context> = () => Generator<
   Yielded,
   Context,
@@ -509,28 +511,28 @@ type MachineDependencies<
 export function craftStateMachine<
   Name extends string,
   ContextYielded,
-  Context extends object,
+  Context extends object | void,
   StepsRecord extends AnyStepsRecord,
   SetupYielded,
   StepContextYielded,
-  StepContexts extends Record<MachineSteps<StepsRecord>, unknown>,
+  StepContexts extends Partial<Record<MachineSteps<StepsRecord>, unknown>>,
   InsertionYielded,
 >(
   name: Name,
   contextFactory: ContextFactory<ContextYielded, Context>,
   transitions: CraftTransitionsInput<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepsRecord,
     SetupYielded
   > &
     CraftMachineInitRequirement<MachineYielded<SetupYielded, StepsRecord>>,
   currentStepWithContextFactory: CurrentStepWithContextFactory<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepContextYielded,
     StepContexts
   >,
   insertion: MachineInsertion<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     NoInfer<MachineSteps<StepsRecord>>,
     NoInfer<StepContexts>,
     InsertionYielded
@@ -538,7 +540,7 @@ export function craftStateMachine<
 ): NamedCraftPrimitiveGen<
   Name,
   CraftStateMachineOutput<
-    Context,
+    ResolvedMachineContext<ContextYielded, Context>,
     MachineSteps<StepsRecord>,
     StepContexts,
     InsertionOutputs<InsertionYielded>,
@@ -553,29 +555,29 @@ export function craftStateMachine<
 export function craftStateMachine<
   Name extends string,
   ContextYielded,
-  Context extends object,
+  Context extends object | void,
   StepsRecord extends AnyStepsRecord,
   SetupYielded,
   StepContextYielded,
-  StepContexts extends Record<MachineSteps<StepsRecord>, unknown>,
+  StepContexts extends Partial<Record<MachineSteps<StepsRecord>, unknown>>,
 >(
   name: Name,
   contextFactory: ContextFactory<ContextYielded, Context>,
   transitions: CraftTransitionsInput<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepsRecord,
     SetupYielded
   > &
     CraftMachineInitRequirement<MachineYielded<SetupYielded, StepsRecord>>,
   currentStepWithContextFactory: CurrentStepWithContextFactory<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepContextYielded,
     StepContexts
   >,
 ): NamedCraftPrimitiveGen<
   Name,
   CraftStateMachineOutput<
-    Context,
+    ResolvedMachineContext<ContextYielded, Context>,
     MachineSteps<StepsRecord>,
     StepContexts,
     {},
@@ -589,27 +591,27 @@ export function craftStateMachine<
 >;
 export function craftStateMachine<
   ContextYielded,
-  Context extends object,
+  Context extends object | void,
   StepsRecord extends AnyStepsRecord,
   SetupYielded,
   StepContextYielded,
-  StepContexts extends Record<MachineSteps<StepsRecord>, unknown>,
+  StepContexts extends Partial<Record<MachineSteps<StepsRecord>, unknown>>,
   InsertionYielded,
 >(
   contextFactory: ContextFactory<ContextYielded, Context>,
   transitions: CraftTransitionsInput<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepsRecord,
     SetupYielded
   > &
     CraftMachineInitRequirement<MachineYielded<SetupYielded, StepsRecord>>,
   currentStepWithContextFactory: CurrentStepWithContextFactory<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepContextYielded,
     StepContexts
   >,
   insertion: MachineInsertion<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     NoInfer<MachineSteps<StepsRecord>>,
     NoInfer<StepContexts>,
     InsertionYielded
@@ -617,7 +619,7 @@ export function craftStateMachine<
 ): NamedCraftPrimitiveGen<
   'stateMachine',
   CraftStateMachineOutput<
-    Context,
+    ResolvedMachineContext<ContextYielded, Context>,
     MachineSteps<StepsRecord>,
     StepContexts,
     InsertionOutputs<InsertionYielded>,
@@ -631,28 +633,28 @@ export function craftStateMachine<
 >;
 export function craftStateMachine<
   ContextYielded,
-  Context extends object,
+  Context extends object | void,
   StepsRecord extends AnyStepsRecord,
   SetupYielded,
   StepContextYielded,
-  StepContexts extends Record<MachineSteps<StepsRecord>, unknown>,
+  StepContexts extends Partial<Record<MachineSteps<StepsRecord>, unknown>>,
 >(
   contextFactory: ContextFactory<ContextYielded, Context>,
   transitions: CraftTransitionsInput<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepsRecord,
     SetupYielded
   > &
     CraftMachineInitRequirement<MachineYielded<SetupYielded, StepsRecord>>,
   currentStepWithContextFactory: CurrentStepWithContextFactory<
-    NoInfer<Context>,
+    NoInfer<ResolvedMachineContext<ContextYielded, Context>>,
     StepContextYielded,
     StepContexts
   >,
 ): NamedCraftPrimitiveGen<
   'stateMachine',
   CraftStateMachineOutput<
-    Context,
+    ResolvedMachineContext<ContextYielded, Context>,
     MachineSteps<StepsRecord>,
     StepContexts,
     {},
@@ -922,10 +924,19 @@ function createStateMachineRef(
   );
 
   return runInCraftContext(injector, () => {
-    const context = driveFactory(contextFactory, injector) as Record<
-      string,
-      unknown
-    >;
+    const exposedContext: Record<string, unknown> = {};
+    const owner = `craftStateMachine("${name}") context`;
+    let duplicate: string | undefined;
+    const wrappedContextFactory = injectFnWrapper()(contextFactory);
+    const returnedContext = ɵdriveMachineGenerator(wrappedContextFactory(), injector, {
+      record: exposedContext,
+      owner,
+      onDuplicate: (key) => { duplicate ??= key; },
+    });
+    if (returnedContext === undefined && duplicate !== undefined) {
+      throw new Error(`${owner} exposes "${duplicate}" twice. Rename one exposure or keep it internal with craftPrivate(...).`);
+    }
+    const context = (returnedContext ?? exposedContext) as Record<string, unknown>;
 
     const stepContexts = (
       currentStepWithContextFactory

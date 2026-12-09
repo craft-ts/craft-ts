@@ -101,6 +101,82 @@ timeField.set('09:30');
 console.log(appointmentFormState()); // '2026-05-11 09:30'
 ```
 
+## Editable keyed rows
+
+A keyed row's identity must be stable across rendering and editing: use the same
+item id for `forNode`'s `track` and for writes. A row index is a position, not
+an identity; after removing a preceding item, a bound positional field can
+follow another item.
+
+```ts
+// Rejected: the row follows the ID, but the directive binds a position.
+forNode(items, { track: (item) => item.id }, (_item, index) =>
+  input('item-title', { type: 'text', 'aria-label': 'Title' }).pipe(
+    CraftFieldDirective(function* () {
+      return itemsForm.item(yield* index()).title;
+    }),
+  ),
+);
+```
+
+Use `insertForm({ identifier })` for a root array and
+`insertSelectFormTree(name, { identifier })` for a nested array. Here the root
+form exposes `selectFields()`, and that sub-form exposes `selectField(id)` and
+`items()`:
+
+```ts
+type Field = { id: string; title: string };
+const fields: Field[] = [
+  { id: 'a', title: 'Alpha' },
+  { id: 'b', title: 'Beta' },
+];
+
+// Inside a Craft service generator:
+const board =
+  yield *
+  state(
+    'board',
+    { fields },
+    insertForm(
+      insertSelectFormTree(
+        'fields',
+        insertSelectFormTree<Field[], 'field', string>('field', {
+          identifier: ({ item }) => item.id,
+        }),
+      ),
+    ),
+  );
+
+const fieldList = board.form.selectFields();
+const beta = fieldList.selectField('b');
+if (beta) {
+  // The field handle can be passed directly to a template binding.
+  input('beta-title', { type: 'text', 'aria-label': 'Title' }).pipe(
+    CraftFieldDirective(beta.title),
+  );
+}
+```
+
+An identifier must be unique within the array and must not change while editing.
+`items()` returns the handles in current array order. A retained handle for B
+continues to read and write B if A is deleted or the array is reordered. After
+B is removed, selecting B returns `undefined` and old field bindings cannot
+mutate the remaining items. The positional `selectField(index)` API is unchanged
+when no identifier is configured.
+
+Use `insertSubFormField` with a `FieldLens` for a derived branch whose value
+is not stored directly. The Mega Form example keeps one array state, renders
+with `forms()` and `items()`, and uses `CraftFieldDirective` on each text input.
+Add and remove remain separate collection actions.
+
+The `no-positional-form-binding-in-keyed-row` ESLint rule is an error without
+autofix. It diagnoses only a directly property-keyed `forNode` track (for
+example `item.id`) with an inline renderer whose second argument is the index,
+when the row's index feeds `.item(...)` in a `CraftFieldDirective` argument,
+including a simple inline selector or a `const` alias. It does not diagnose
+position-based tracking, plain display reads, or bindings hidden behind opaque
+helpers or another component. Review these cases manually.
+
 ## See Also
 
 - [Forms overview](/guide/forms/)

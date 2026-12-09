@@ -1,5 +1,6 @@
 module.exports = {
   'craft-ts/no-raw-for-index': 'error',
+  'craft-ts/no-positional-form-binding-in-keyed-row': 'error',
   'craft-ts/no-craft-computed-in-component': 'error',
   'craft-ts/no-component-service-binding': 'error',
   'craft-ts/require-fixed-component-provider-list': 'error',
@@ -73,6 +74,7 @@ module.exports = {
   'craft-ts/no-imperative-craft-method-actions': 'error',
   'craft-ts/no-imperative-stream-actions': 'error',
   'craft-ts/no-external-state-transition': 'error',
+  'craft-ts/no-external-state-mutator': 'error',
   'craft-ts/no-imported-state-actions': 'error',
   'craft-ts/no-state-facade': 'error',
   'craft-ts/no-event-only-craft-method': 'error',
@@ -108,6 +110,7 @@ module.exports = {
   'craft-ts/require-direct-craft-component-template': 'error',
   'craft-ts/no-ephemeral-template-form-state': 'error',
   'craft-ts/require-form-for-input-action': 'error',
+  'craft-ts/require-craft-fields-in-submitted-forms': 'error',
   'craft-ts/template-element-name-unique': 'error',
   'craft-ts/require-primitive-context': 'error',
   'craft-ts/require-primitive-derived-property': 'error',

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import {
-  analyzeDependencyGraph,
-} from '../scripts/dependency-graph.js';
+import { analyzeDependencyGraph } from '../scripts/dependency-graph.js';
 import {
   assertArchitecture,
   type ArchitectureCheckTarget,
@@ -15,18 +14,24 @@ import {
 } from '../scripts/architecture-waivers.js';
 import { mergeStyleDump, type StyleDump } from '../scripts/style-graph.js';
 
-type Options = {
+export type ArchitectureCheckOptions = {
   rootDir: string;
   tsConfigFilePath?: string;
   target: ArchitectureCheckTarget;
   styleDumpPath?: string;
   projectDir?: string;
+  /** App-owned files or directories to analyze; omitted means the full TS project. */
+  include?: readonly string[];
 };
 
-function parseArgs(argv: readonly string[]): Options {
-  const options: Options = {
+export function parseArchitectureCheckArgs(
+  argv: readonly string[],
+): ArchitectureCheckOptions {
+  const includes: string[] = [];
+  const options: ArchitectureCheckOptions = {
     rootDir: process.cwd(),
     target: 'development',
+    include: includes,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -44,6 +49,14 @@ function parseArgs(argv: readonly string[]): Options {
     }
     if (argument === '--project-dir') {
       options.projectDir = argv[++index];
+      continue;
+    }
+    if (argument === '--include') {
+      const include = argv[++index];
+      if (!include || include.startsWith('-')) {
+        throw new Error('--include requires a source path.');
+      }
+      includes.push(include);
       continue;
     }
     if (argument === '--target') {
@@ -65,6 +78,9 @@ Options:
                                Without it, the style rules cannot see what the sheets emit.
   --project-dir <dir>          Where architecture/waivers.ts lives. Defaults to the
                                directory of the TypeScript project.
+  --include <path>              Restrict graph collection to this file or directory.
+                               Repeat for multiple paths. Each must match a source file.
+                               Omit to scan the full TypeScript project.
 `);
       process.exit(0);
     }
@@ -73,9 +89,12 @@ Options:
   return options;
 }
 
-try {
-  const options = parseArgs(process.argv.slice(2));
-  const analyzed = analyzeDependencyGraph(options);
+export function runArchitectureCheck(options: ArchitectureCheckOptions): void {
+  const analyzed = analyzeDependencyGraph({
+    rootDir: options.rootDir,
+    tsConfigFilePath: options.tsConfigFilePath,
+    sourcePaths: options.include,
+  });
   const graph = options.styleDumpPath
     ? mergeStyleDump(
         analyzed,
@@ -97,7 +116,19 @@ try {
   console.log(
     `Craft architecture check passed for ${options.target}: ${graph.nodes.length} nodes, ${graph.edges.length} edges.`,
   );
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+}
+
+const invokedFile = process.argv[1];
+// Package managers can invoke the executable through a node_modules/.bin symlink.
+if (
+  invokedFile &&
+  existsSync(invokedFile) &&
+  realpathSync(invokedFile) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  try {
+    runArchitectureCheck(parseArchitectureCheckArgs(process.argv.slice(2)));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }

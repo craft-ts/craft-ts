@@ -1,4 +1,8 @@
 import {
+  createResourceAttemptEvents,
+  type ResourceAttemptEvents,
+} from './resource-attempt-events';
+import {
   assertInCraftContext,
   computed,
   batch as craftBatch,
@@ -46,7 +50,7 @@ import {
   wrapMethodParams,
 } from './util/method-trigger-nonce';
 import { MergeObjects } from './util/util.type';
-import { craftResource } from './craft-resource';
+import { craftResource, type CraftResourceOptions } from './craft-resource';
 import { preservedResource } from './preserved-resource';
 import { CraftResourceRef } from './util/craft-resource-ref';
 import {
@@ -215,7 +219,7 @@ export type AsyncProcessRef<
   HasSchema extends boolean = false,
   MethodYielded = never,
   Name extends string = string,
-> = MergeObjects<
+> = { readonly events$: ResourceAttemptEvents<Value> } & MergeObjects<
   [
     HasSchema extends true ? { readonly hasSchema: Signal<true> } : {},
     [unknown] extends [GroupIdentifier]
@@ -1465,6 +1469,7 @@ function createAsyncProcessRef<
       }) as () => AsyncProcessParams | undefined)
     : undefined;
 
+  const attempts = createResourceAttemptEvents<AsyncProcesstate>();
   const wrappedLoader =
     'loader' in AsyncProcessConfig && AsyncProcessConfig.loader
       ? ((async (param: ResourceLoaderParams<any>) => {
@@ -1493,6 +1498,7 @@ function createAsyncProcessRef<
             });
 
             if (step.kind === 'shortCircuit') {
+              attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
               setLoaderException(
                 enrichResourceException(step.exception, {
@@ -1507,6 +1513,7 @@ function createAsyncProcessRef<
             const result = step.value;
 
             if (isCraftException(result)) {
+              attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
               setLoaderException(
                 enrichResourceException(result, {
@@ -1527,6 +1534,7 @@ function createAsyncProcessRef<
                 getIdentifierFromParams(rawParams),
               );
               if (!parsed.accepted) {
+                attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
                 setLoaderException(
                   enrichResourceException(parsed.exception, {
@@ -1641,8 +1649,9 @@ function createAsyncProcessRef<
         )
       : (AsyncProcessConfig as { equal?: (a: any, b: any) => boolean }).equal,
     loader: wrappedLoader,
+    attempts,
     stream: wrappedStream,
-  } as ResourceOptions<any, any>;
+  } as CraftResourceOptions<any, any>;
 
   const resourceTarget = isUsingIdentifier
     ? resourceById<
@@ -1656,6 +1665,7 @@ function createAsyncProcessRef<
         ...AsyncProcessConfig,
         params: resourceParamsSrc,
         loader: wrappedLoader,
+        attempts,
         stream: wrappedStream,
         identifier: AsyncProcessConfig.identifier,
       } as any)
@@ -1716,6 +1726,7 @@ function createAsyncProcessRef<
 
   const asyncOutput = Object.assign(
     resourceTarget,
+    { events$: attempts.events },
     // byId is used to helps TS to correctly infer the resourceByGroup
     isUsingIdentifier
       ? {
@@ -2180,6 +2191,7 @@ function createAsyncProcessRef<
                 ? (id: GroupIdentifier) =>
                     yieldableInvocation(rawResourceCancelLoading(id))
                 : () => yieldableInvocation(rawResourceCancelLoading()),
+              events$: attempts.events,
               __primitiveKind: 'asyncProcess',
             } as any,
           ],

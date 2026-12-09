@@ -179,6 +179,15 @@ the named deep reader; ordinary lists keep their existing `yield* item()`
 contract. The `craft-ts/prefer-deep-yieldable-for-item` ESLint rule warns when
 the before pattern is repeated in a component template.
 
+### Derived collections with multiple owners
+
+Don't store a filtered view just to get a named insertion. If an address book and a
+filter each own state, leave their rows in a `craftComputed`. Expose a read-only
+rendering view of that computed from the model with `deepYieldable(function* ()
+{ return yield* DirectoryView.rows(); })`. Pass that view to `forNode` and bind
+its item properties directly; avoid repeating `deepYieldable(row)` in the
+template. The selector still owns the same data and the track key stays stable.
+
 ## Deep projections of query values
 
 When a query returns an object, use `insertDeepYieldableValue()` when its

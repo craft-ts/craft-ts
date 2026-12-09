@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { ESLint, type Linter } from 'eslint';
-import tsParser from '@typescript-eslint/parser';
+import { parser as tsParser } from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
@@ -116,6 +116,23 @@ describe('actions-only-from-gestures', () => {
       );
     `);
     expect(messages).toEqual([]);
+  });
+
+  it('distinguishes a method emitting a gesture from an insertion emitting at setup', async () => {
+    const source = `
+      import { craftMethod, craftService, source$, state } from '@craft-ts/core';
+      export const { Board } = craftService({ name: 'board' }, function* () {
+        const submitted$ = yield* source$('submitted$');
+        yield* state('draft', '', function* () {
+          yield* craftMethod('submit', () => submitted$.emit('todo'));
+          submitted$.emit('setup');
+        });
+      });
+    `;
+    const messages = await lint(source);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("another primitive's insertion");
+    expect(await lint(source, { craftMethod: 'report' })).toHaveLength(2);
   });
 
   it('does not take a read named next for an emission', async () => {

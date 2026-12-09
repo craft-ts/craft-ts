@@ -5,6 +5,7 @@ import {
   FromEventToSource$,
 } from './from-event-to-source$';
 import {
+  BrowserWindow,
   craftService,
   craftUse,
   GetServiceDependencies,
@@ -93,6 +94,31 @@ describe('fromEventToSource$', () => {
     const clickEvent2 = new MouseEvent('click');
     button.dispatchEvent(clickEvent2);
     expect(eventSource$.value()).toBe(clickEvent); // Should still be the first event
+  });
+
+  it('tears down a listener whose browser target was resolved inline', () => {
+    const received: Event[] = [];
+    const { InlineEventConsumer } = craftService(
+      { name: 'InlineEventConsumer', providedIn: 'global' },
+      function* () {
+        yield* on$(
+          fromEventToSource$<Event>(
+            yield* BrowserWindow.eventTarget(),
+            'craft-inline-target',
+          ),
+          (event) => {
+            received.push(event);
+          },
+        );
+      },
+    );
+    CraftTestBed.runInCraftContext(() => craftUse(InlineEventConsumer()));
+    const active = new Event('craft-inline-target');
+    window.dispatchEvent(active);
+    expect(received).toEqual([active]);
+    CraftTestBed.resetTestingModule();
+    window.dispatchEvent(new Event('craft-inline-target'));
+    expect(received).toEqual([active]);
   });
 
   it('should create a readonly source with computed value', () => {

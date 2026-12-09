@@ -468,10 +468,21 @@ bootstrapCraft.
    their final value from the generator. Never make a query, mutation, or
    asyncProcess loader \`async\` and never return a native Promise from it:
    use \`yield*\` for each Craft request or other yieldable operation.
-3. Put route-visible filters, search, sort and pagination in route-level
-   queryParams. Do not keep them in component-local state.
+3. Put the state needed to restore the current view in the URL: selected
+   item, applied search, filters, sort or page. Read that route-owned value in
+   the view and its loader. Keep input drafts and transient suggestions local.
 4. In template event handlers, emit one source$ event and let query, mutation
    and state react through on$. Do not chain imperative Craft actions there.
+    Bind a lone live input to its state and write through one craftMethod. Use
+    insertForm for form validation or typed submit; an entirely local submit
+    can emit a source$ event without introducing a mutation.
+    In editable lists, use the same stable ID for forNode track and for writes;
+    never bind a field by row index when rows can move. Use insertForm with an
+    identifier for a root array and insertSelectFormTree with an identifier for a
+    nested array; bind selected leaves with CraftFieldDirective.
+    When a form commits a draft on submit, bind its fields with insertForm and
+    CraftFieldDirective. Keep native submit for local actions; use insertFormSubmit
+    to connect a mutation. A lone live input does not require a form.
 5. Use craftComponent, craftRoutes, ComponentDepsOf and the route DI proof;
    do not introduce Angular decorators or inject().
 6. Keep translations in src/i18n/catalog.ts. Add locales with
@@ -490,7 +501,8 @@ bootstrapCraft.
    at build time; dynamic variation goes through a typed custom property.
    Never build a class string at render time and never bind class to a
    template literal or a function: the template sets one constant class and a
-   data-* attribute, and the variant is an axis. A class assembled in the
+   data-* attribute, and the variant is an axis. For a local style variant,
+   put the axis attribute on the same element as the class. A class assembled in the
    browser is a visual state nothing recorded, which is what no-raw-class,
    no-free-has, no-raw-css-value and style-file-boundary exist to prevent.
    Components read theme variables, never palette tokens directly. Name
@@ -516,6 +528,15 @@ bootstrapCraft.
    and 'npm run registry:mcp' exposes the named page surface.
    Do not replace 'Console.*' with raw 'console.*' when an entry must be
    searchable through the log MCP server.
+
+## Declarative review
+
+Review new and changed reactive code with the general craft-ts skill's
+Declarative review (get_skill). Use craftRules.configs.declarative alongside
+this project's normal ESLint config, without --fix. If it is not enabled,
+append the preset in a temporary flat-config overlay and lint the changed
+source. Fix safe simplifications or record why the current behavior is needed.
+These are advisory warnings; keep the normal lint and CI gates separate.
 
 ## Architecture tests
 
@@ -4003,6 +4024,11 @@ function readme(context: TemplateContext): string {
           'Run `npm run update:references` to update them with git subtree pull after reviewing the resulting commit.',
         ]
       : []),
+    '',
+    '### Declarative review',
+    '',
+    'Review new and changed reactive code with the [declarative ESLint preset](https://craft-ts.github.io/craft/guide/routing/eslint-rules.html#let-the-framework-do-the-step-declarative-preset).',
+    'Run it alongside the normal lint as an advisory review, not a blocking CI gate.',
     '',
     '### Architecture tests',
     '',

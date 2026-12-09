@@ -104,10 +104,13 @@ The `architecture/` suite is the graph contract: unique HTTP, unique identities,
 1. If this is app setup or `craft-migrate`, and `architecture/` is missing, load `craft-ts-architecture-tests` and scaffold the baseline. Mid-feature, offer the scaffold; do not impose it.
 2. Map the request to primitives (`translate-spec-to-craft-ts` skill). Name the baseline helper that already covers the mapping; do not invent a rule per feature.
 3. Search docs for the exact export (`search_documentation`, then `get_documentation_page`).
-4. For routes, follow `craft-ts-routes`. For an existing application, use
+4. For routes, follow `craft-ts-routes`. When replacing legacy code, use
    `migrate-to-craft-ts` then `craft-migrate`. Load
    `craft-ts-architecture-tests` when a graph smell must not recur.
-5. Run the app's lint, typecheck, existing architecture tests, and tests. Do not claim success from filtered output.
+5. For new or changed reactive code, follow the **Declarative review** in the
+   `craft-ts` skill. Run advisory `declarative` checks alongside normal lint,
+   including in a new project.
+6. Run the app's lint, typecheck, existing architecture tests, and tests. Do not claim success from filtered output.
 
 Confirm symbol names against the installed `@craft-ts/core` (and `@craft-ts/component`) in `node_modules`. If they disagree with this guide, the installed package wins.
 

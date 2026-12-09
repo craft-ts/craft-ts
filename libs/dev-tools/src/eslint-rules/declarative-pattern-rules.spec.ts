@@ -47,7 +47,7 @@ async function lint(rule: RuleName, source: string): Promise<string[]> {
 }
 
 describe('declarative preset', () => {
-  it('registers all migration suggestions as opt-in warnings', () => {
+  it('keeps declarative suggestions opt-in for both base presets', () => {
     expect(plugin.configs.declarative.rules).toEqual({
       ...Object.fromEntries(RULES.map((rule) => [`craft-ts/${rule}`, 'warn'])),
       'craft-ts/actions-only-from-gestures': 'warn',
@@ -57,6 +57,7 @@ describe('declarative preset', () => {
     });
     for (const name of Object.keys(plugin.configs.declarative.rules)) {
       expect(plugin.configs.recommended.rules).not.toHaveProperty(name);
+      expect(plugin.configs.effect.rules).not.toHaveProperty(name);
     }
   });
 });

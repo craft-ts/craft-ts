@@ -33,6 +33,7 @@ export const ARCHITECTURE_RULE_NAMES = [
   'input-action-forms',
   'mutation-react-on',
   'style-only-design-system',
+  'style-local-axis-bound',
   'style-obligations-discharged',
   'no-dangling-css-vars',
   'no-global-stylesheet',
