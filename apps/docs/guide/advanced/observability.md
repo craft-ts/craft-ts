@@ -38,11 +38,15 @@ The three pillars `craft-ts` exposes for that are:
 Basic use case — log any unexpected error to the console:
 
 ```ts
-import { craftAppConfig, provideFnWrapper, Console } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideFnWrapper,
+  Console,
+  withProviders,
+} from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  // ...
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideFnWrapper(
       'Warning: dependency injection here is not type-safe and may fail at runtime',
       function* (factory, thisArg, args) {
@@ -54,9 +58,12 @@ export const appConfig = craftAppConfig({
         }
       },
     ),
-  ],
-});
+  ]),
+);
 ```
+
+To wrap a single primitive or `craftMethod` instead of the whole app, pipe the same provider onto it:
+`query('users', { ... }).pipe(withProviders(() => [provideFnWrapper(...)]))`.
 
 You can register multiple wrappers — they compose. The first registered is the outermost.
 
@@ -182,11 +189,14 @@ provideFnWrapper(
 This is one of the most valuable pieces of context you can ship to a log server or AI webhook: you get not just the stack, but the full picture of what the app was holding when it broke.
 
 ```ts
-import { craftAppConfig, provideTakeAppSnapshot } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideTakeAppSnapshot,
+  withProviders,
+} from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  // ...
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideTakeAppSnapshot((reports) => {
       // reports: SnapshotReport[]
       // — one entry per active state, with its source, ancestry, and current value
@@ -195,8 +205,8 @@ export const appConfig = craftAppConfig({
       // In production you would forward this to a log server or AI webhook:
       // fetch('/api/incident', { method: 'POST', body: JSON.stringify({ reports }) });
     }),
-  ],
-});
+  ]),
+);
 ```
 
 Each `SnapshotReport` contains:
@@ -216,7 +226,6 @@ declared the element, and compose in registration order. A hook must call
 
 <<< @/tests/snippets/guide/advanced/observability/savepanel.spec.ts#savepanel
 
-
 The hook receives the native event, its normalized name, the element, the
 component name, and a descriptive `interactionName` such as
 `SavePanel:button:save:click`. This is the extension point for analytics,
@@ -234,12 +243,15 @@ invoked downstream — directly or transitively, sync or async — captures that
 id at invocation time.
 
 ```ts
-import { craftAppConfig, provideCorrelationIdTracking } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideCorrelationIdTracking,
+  withProviders,
+} from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  // ...
-  providers: [provideCorrelationIdTracking()],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCorrelationIdTracking()]),
+);
 ```
 
 Once enabled, the correlation id is attached to the metadata of browser boundaries like `Console`, so a single `yield* Console.error(...)` carries:
@@ -267,11 +279,11 @@ import {
   provideFnWrapper,
   provideTakeAppSnapshot,
   provideCorrelationIdTracking,
+  withProviders,
 } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  // ...
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideFnWrapper(
       'Warning: dependency injection here is not type-safe and may fail at runtime',
       function* (factory, thisArg, args) {
@@ -288,8 +300,8 @@ export const appConfig = craftAppConfig({
       // forward to your log server or AI webhook
       console.warn('App snapshot:', reports);
     }),
-  ],
-});
+  ]),
+);
 ```
 
 You now have, on any unexpected error: a console error in dev, a full app snapshot, and the correlation chain back to the originating user action — all without a single line of instrumentation inside your business code.

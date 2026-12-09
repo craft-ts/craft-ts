@@ -154,8 +154,8 @@ debouncedById.select('2')?.value(); // data2
 :::
 
 ::: details Advanced — yielding dependencies
-`method` and `loader` are generators, and `providers` scopes dependencies to
-this process alone. Prefer generator loaders and `yield*` for asynchronous
+`method` and `loader` are generators, and `.pipe(withProviders(...))` scopes
+dependencies to this process alone. Prefer generator loaders and `yield*` for asynchronous
 Craft operations. For a Promise-based SDK, use
 [`craftAwait`](/guide/state/server-state#promise-based-sdks) to keep rejections in the typed
 exception channel:
@@ -163,7 +163,6 @@ exception channel:
 ```typescript
 const { loadProfile } =
   yield* asyncProcess('loadProfile', {
-    providers: [provideAsyncLogger(), provideProfileGateway()],
     method: function* (userId: string) {
       yield* AsyncLogger.log(`load:${userId}`);
       return userId;
@@ -171,7 +170,7 @@ const { loadProfile } =
     loader: function* ({ params }) {
       return yield* ProfileGateway.load(params);
     },
-  });
+  }).pipe(withProviders(() => [provideAsyncLogger(), provideProfileGateway()]));
 ```
 
 :::

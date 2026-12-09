@@ -7,6 +7,13 @@
   - Migrate: run `craft-migrate-components --write`, which rewrites `withComponentProviders(` to `withProviders(` and `withProviders([` to `withProviders(() => [`. A list held in a variable becomes `withProviders(() => list)`; route `.withProviders(` calls are unchanged.
   - An abstract service implemented with an exception raises it as soon as the scope is built, whether the provider list was static or built from inputs; the template no longer has to read the service for the handlers to run.
   - ESLint: `craft-ts/require-fixed-component-provider-list` now targets `withProviders`.
+- **Providers via pipe:** one way to attach providers, `.pipe(withProviders(() => [...]))`, exported by `@craft-ts/component` (components, primitives, app) and by `@craft-ts/core` (primitives, app). The callback is read once.
+  - Primitives: `state`, `query`, `mutation`, `asyncProcess` and `craftMethod` lose the `providers: [...]` config key. They are now created lazily, when `yield*` runs them, so the pipe can add providers before creation: `query('users', { ... }).pipe(withProviders(() => [provideUserApi()]))` and `craftMethod('x', fn).pipe(withProviders(() => [...]))`. The services those piped providers satisfy are removed from the host service's dependencies (DI proof at the `yield*`). `providePrimitiveResourceRuntimeObserver(...)` and `provideFnWrapper(...)` go through the same pipe.
+  - App: `craftAppConfig({ providers: [...] })` becomes `craftAppConfig().pipe(withProviders(() => [...]))`, or `craftAppConfig({ appStart: { Log } }).pipe(...)`. It can be piped several times from a shared base.
+  - Routes: the `providers: [...]` key, the raw `providersFn` key and the second argument of `loadCraftComponent(loader, [providers])` are removed. `loadCraftComponent(loader)` is unary; `craftRoute(path, def, handlers?).withProviders(helpers => [...])` is the only way left.
+  - Unchanged: `craftService({ providers: [...] }, ...)` and `provideX({ ... })` for `$provided`.
+  - ESLint: the `craft-ts/prefer-inline-route-providers` rule is removed.
+  - Migrate: run `craft-migrate-providers [files] --write` (options `--root`, `--check`, `--fail-on-manual`, `--core-module`). Uncertain cases (a spread in `craftAppConfig`, a route with providers in several places, `withProviders` imported from another module, `loadCraftComponent` outside a route list) are reported as manual diagnostics.
 
 ## 0.13.0 (2026-12-09)
 

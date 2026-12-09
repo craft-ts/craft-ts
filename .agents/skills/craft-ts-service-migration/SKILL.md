@@ -71,9 +71,36 @@ craftComponent('Profile', t).pipe(withProviders(() => [provideStore()]));
 craftComponent('Profile', t).pipe(withProviders(({ id }) => [provideCard({ id })]));
 ```
 
+Primitive, app and route providers, before and after (the `providers` key is gone
+from `state`, `query`, `mutation`, `asyncProcess`, `craftMethod`, `craftAppConfig`
+and route definitions; `craftService({ providers })` is unchanged). Run
+`craft-migrate-providers [files] --write` to rewrite them; it reports uncertain
+cases (spread in `craftAppConfig`, route with providers in several places,
+`withProviders` from another module, `loadCraftComponent` outside a route list)
+as manual diagnostics:
+
+```ts
+// Primitive — Before
+query('userQuery', { providers: [provideUserApi()], params: () => true, loader });
+craftMethod({ name: 'save', providers: [provideLogger()] }, fn);
+// Primitive — After (created lazily when `yield*` runs it)
+query('userQuery', { params: () => true, loader }).pipe(withProviders(() => [provideUserApi()]));
+craftMethod('save', fn).pipe(withProviders(() => [provideLogger()]));
+
+// App — Before
+craftAppConfig({ appStart: { Log }, providers: [provideX()] });
+// App — After
+craftAppConfig({ appStart: { Log } }).pipe(withProviders(() => [provideX()]));
+
+// Route — Before
+{ path: 'admin', ...loadCraftComponent(loader, [provideAdmin()] as const), handleExceptions }
+// Route — After
+craftRoute('admin', { ...loadCraftComponent(loader) }, handleExceptions).withProviders(() => [provideAdmin()]);
+```
+
 6. Refresh generated artifacts:
    - Keep route DI checks tied to the migrated Craft component with `ComponentDepsOf`.
-   - Check route files mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
+   - Check route files mount Craft components with the unary `loadCraftComponent(loader)` (providers go through `craftRoute(...).withProviders(...)`) and keep per-route `RouteCheckedDI` checks.
    - If direct Angular tokens disappeared, remove them from `ProvidedValues`; prefer `never`.
 
 ## Route DI Rule

@@ -101,9 +101,9 @@ designates it, and the Craft host bootstraps the application:
 
 ```typescript
 // app.config.ts
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRootComponent(App)],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 ```
 
 ```typescript

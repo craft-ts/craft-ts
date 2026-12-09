@@ -191,7 +191,8 @@ fails the architecture suite when an effect writes another primitive.
 holding five unrelated things makes every consumer depend on all five.
 
 ::: details Advanced — scoping providers to one state
-Use the object form with `$self` when a state needs its own provider scope:
+Use the object form with `$self` and pipe `withProviders` when a state needs
+its own provider scope:
 
 ```typescript
 const counter =
@@ -201,7 +202,6 @@ const counter =
       $self: function* () {
         return yield* CounterPreferences.initialValue();
       },
-      providers: [provideCounterPreferences(), provideCounterAnalytics()],
     },
     function* ({ update }) {
       yield* craftMethod('increment', function* () {
@@ -209,6 +209,11 @@ const counter =
         return yield* update((value) => value + 1);
       });
     },
+  ).pipe(
+    withProviders(() => [
+      provideCounterPreferences(),
+      provideCounterAnalytics(),
+    ]),
   );
 ```
 

@@ -89,19 +89,27 @@ primitive's `state()` / `update()` when the member is a generator. Keep
 
 ## Scoped providers
 
-Every primitive config accepts `providers`, for dependencies that should be
-scoped to this primitive alone rather than to the whole service:
+A primitive config has no `providers` key. To scope dependencies to one
+primitive rather than to the whole service, pipe `withProviders` onto it. The
+same operator serves `state`, `query`, `mutation`, `asyncProcess` and
+`craftMethod`:
 
 ```typescript
+import { query, withProviders } from '@craft-ts/core';
+
 query('userQuery', {
-  providers: [provideUserApiService()],
+  params: () => true,
   loader: function* () {
     return yield* UserApiService.get();
   },
-});
+}).pipe(withProviders(() => [provideUserApiService()]));
 ```
 
-The list is stable. Insertions have no scope of their own and inherit their
+A primitive is created lazily, when `yield*` runs it, so the pipe can add its
+providers before creation. The services those piped providers satisfy are
+removed from the host service's dependencies: the DI proof happens at the
+`yield*`. The callback is read once, so the list is stable.
+Insertions have no scope of their own and inherit their
 primitive's. See [where to declare providers](/guide/app/service-scopes#where-to-declare-providers)
 for every owner (component, route, service, primitive, app).
 
@@ -154,11 +162,13 @@ the root.
 
 ```typescript
 import {
+  craftAppConfig,
   injectQueryMethodRuntimeContext,
   provideFnWrapper,
+  withProviders,
 } from '@craft-ts/core';
 
-provideFnWrapper(
+const wrapper = provideFnWrapper(
   'Warning: dependency injection here is not type-safe and may fail at runtime',
   function* (factory, thisArg, args) {
     const query = injectQueryMethodRuntimeContext();
@@ -167,12 +177,14 @@ provideFnWrapper(
     return result;
   },
 );
+
+export const appConfig = craftAppConfig().pipe(withProviders(() => [wrapper]));
 ```
 
 `query`, `mutation`, `asyncProcess`, and `queryParams` also publish the
 **primitive value itself** — not only its methods — through
 `providePrimitiveResourceRuntimeObserver`. Register it on the primitive's
-`providers` (or higher). The observer runs at creation; keep the context if
+`.pipe(withProviders(...))` (or higher). The observer runs at creation; keep the context if
 you need to write later. Grouped resources take an optional `id` equivalent to
 `.select(id)`. `state` has no resource observer: only the method context.
 
@@ -180,6 +192,7 @@ you need to write later. Grouped resources take an optional `id` equivalent to
 import {
   providePrimitiveResourceRuntimeObserver,
   query,
+  withProviders,
   type PrimitiveResourceRuntimeContext,
 } from '@craft-ts/core';
 
@@ -187,18 +200,19 @@ let usersRuntime: PrimitiveResourceRuntimeContext | undefined;
 
 const users =
   yield* query('users', {
-    providers: [
+    params: () => true,
+    loader: function* () {
+      return yield* UserApi.list();
+    },
+  }).pipe(
+    withProviders(() => [
       providePrimitiveResourceRuntimeObserver((context) => {
         if (context.kind === 'query') {
           usersRuntime = context;
         }
       }),
-    ],
-    params: () => true,
-    loader: function* () {
-      return yield* UserApi.list();
-    },
-  });
+    ]),
+  );
 
 usersRuntime?.set([{ id: 'stub', name: 'Preview' }]);
 ```

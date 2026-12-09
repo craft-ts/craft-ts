@@ -234,18 +234,17 @@ import {
 } from '@craft-ts/core';
 
 craftRoute('admin', {
-  providers: [
-    provideRouteLoadRetry({
-      attempts: 3,
-      delayMs: 1_000,
-    }),
-    provideRouteLoadErrorComponent({
-      component: AdminRouteLoadErrorScreen,
-    }),
-  ],
   loadChildren: ({ withRetry }) =>
     withRetry(import('./admin.routes')).then((m) => m.adminRoutes),
-});
+}).withProviders(() => [
+  provideRouteLoadRetry({
+    attempts: 3,
+    delayMs: 1_000,
+  }),
+  provideRouteLoadErrorComponent({
+    component: AdminRouteLoadErrorScreen,
+  }),
+]);
 ```
 
 The local component receives the same `injectCraftRouteLoadError()` and
