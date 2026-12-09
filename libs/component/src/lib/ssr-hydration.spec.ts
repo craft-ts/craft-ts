@@ -6,6 +6,7 @@ import {
   CraftUnhandledSsrResolutionError,
   provideCraftSsrPolicy,
   craftComputed,
+  craftRoute,
   craftRoutes,
   provideCraftRouter,
   craftSignal,
@@ -457,6 +458,43 @@ describe('Craft SSR and hydration', () => {
         value: 'lazy route ready',
       }),
     );
+  });
+
+  it('provides a route-scoped service to a lazy routed component through .withProviders', async () => {
+    let lazyLoads = 0;
+    const { LazyScopedView, provideLazyScopedView } = craftService(
+      { name: 'lazyScopedView', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('text', 'from the route');
+      },
+    );
+    const page = craftComponent('LazyScopedPage', () =>
+      p({ class: 'scoped-page' }, LazyScopedView.text),
+    );
+    const { scopedRoutes } = craftRoutes('scoped', [
+      craftRoute('lazy', {
+        ...loadCraftComponent(async () => {
+          lazyLoads += 1;
+          await Promise.resolve();
+          return page;
+        }),
+        ssr: { mode: 'block' },
+      }).withProviders(() => [provideLazyScopedView()]),
+    ]);
+
+    const rendered = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(CraftRouterOutlet),
+          ...provideCraftRouter(scopedRoutes.toRoutes()),
+        ],
+      },
+      url: '/lazy',
+      securityPolicy: { transfer: { mode: 'legacy' } },
+    });
+
+    expect(rendered.rootHtml).toContain('from the route');
+    expect(lazyLoads).toBe(1);
   });
 
   it('keeps SSR DOM and hydration markers until an initial lazy route loads', async () => {
