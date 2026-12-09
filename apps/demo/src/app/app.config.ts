@@ -38,7 +38,9 @@ import {
   type ComponentDepsOf,
   type RouteExceptionComponentCheckedDI,
   craftException,
-  craftRouteTarget, withProviders } from '@craft-ts/core';
+  craftRouteTarget,
+  withProviders,
+} from '@craft-ts/core';
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
 import { App } from './app';
 import { demoRoutes } from './app.routes';
@@ -102,8 +104,9 @@ const developmentProviders = import.meta.env.DEV
 export const appConfig = craftAppConfig({
   appStart: {
     AppStartLog,
-  }
-}).pipe(withProviders(() => [
+  },
+}).pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideGlobalPersisterHandlerService(),
     provideLocalStoragePersister(),
@@ -163,7 +166,8 @@ export const appConfig = craftAppConfig({
       },
     ),
     provideCorrelationIdTracking(),
-  ]));
+  ]),
+);
 
 function isLoopbackUrl(value: string): boolean {
   try {

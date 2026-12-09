@@ -88,7 +88,7 @@ export type ProvidedEffectServicesOfRoute<
 > = Routes extends readonly unknown[]
   ? Extract<Routes[number], { readonly path: Path }> extends infer Route
     ? Route extends {
-        readonly providersFn: (...args: any[]) => infer Providers;
+        readonly providersFn: (...args: never[]) => infer Providers;
       }
       ? ProvidedEffectServicesOf<Providers>
       : never

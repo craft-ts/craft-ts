@@ -104,11 +104,10 @@ A single `withProviders(...)` serves the component, the primitive, the route
 you can pipe it several times (for instance from a shared `craftAppConfig()`
 base).
 
-::: info Services: an alternative considered
-For services, one alternative would be a composable definition written before
-the helpers, so that a service would also take `.pipe(withProviders(...))`.
-It is not implemented: `providers` stays in the `craftService` config.
-:::
+**Services.** A service is not piped: `craftService` returns a destructured
+object of helpers, so `providers` stays in its config. One alternative would be
+a composable definition written before the helpers, so that a service would
+also take `.pipe(withProviders(...))`; it is not implemented.
 
 The component's `withProviders` and the route's `.withProviders` have the same
 shape: a callback that receives the typed readers of the host (the component's

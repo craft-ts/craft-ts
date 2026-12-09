@@ -171,7 +171,7 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
         maybeFactory,
       ),
     { markMembers: false },
-  ) as unknown as Generator<unknown, unknown, unknown>;
+  );
 }
 
 function createCraftMethodRef<This, Args extends unknown[], Yielded, Result>(

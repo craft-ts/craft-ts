@@ -83,5 +83,7 @@ begin();
 bootstrapCraft({
   host: document.getElementById('mount')!,
   mode: 'production',
-  config: craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(App)])),
+  config: craftAppConfig().pipe(
+    withProviders(() => [provideCraftRootComponent(App)]),
+  ),
 });

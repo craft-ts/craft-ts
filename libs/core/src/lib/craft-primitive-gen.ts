@@ -334,7 +334,6 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
 
 /** Carried by the operator of `withProviders(...)` applied to a primitive. */
 export const PRIMITIVE_PROVIDERS = Symbol('craft-primitive-providers');
-const WITH_PRIMITIVE_PROVIDERS = Symbol('craft-with-primitive-providers');
 
 /**
  * A named primitive whose ref is created when `yield*` drives it, not when it
@@ -347,7 +346,6 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
   options?: Parameters<typeof createNamedPrimitiveGen>[2],
   declared: readonly (() => readonly Provider[])[] = [],
 ): NamedCraftPrimitiveGen<Name, Ref> {
-  let self: NamedCraftPrimitiveGen<Name, Ref>;
   const gen = (function* () {
     const inner = createNamedPrimitiveGen(
       name,
@@ -357,31 +355,14 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
     return yield* inner;
   })();
 
-  self = Object.assign(gen, {
+  return Object.assign(gen, {
     [CRAFT_PRIMITIVE_GEN_MARKER]: true,
-    [WITH_PRIMITIVE_PROVIDERS]: (providers: () => readonly Provider[]) =>
+    pipe: (operator: PrimitiveProvidersOperator) =>
       createLazyNamedPrimitiveGen(name, build, options, [
         ...declared,
-        providers,
+        operator[PRIMITIVE_PROVIDERS],
       ]),
-    pipe: (...operators: readonly PrimitiveProvidersOperator[]) =>
-      operators.reduce<unknown>((current, operator) => {
-        const apply = (
-          current as {
-            readonly [WITH_PRIMITIVE_PROVIDERS]?: (
-              providers: () => readonly Provider[],
-            ) => unknown;
-          }
-        )[WITH_PRIMITIVE_PROVIDERS];
-        if (!apply || !(PRIMITIVE_PROVIDERS in operator)) {
-          throw new Error(
-            'A primitive can only be piped through withProviders(...).',
-          );
-        }
-        return apply(operator[PRIMITIVE_PROVIDERS]);
-      }, self),
-  }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
-  return self;
+  }) as NamedCraftPrimitiveGen<Name, Ref>;
 }
 
 /**

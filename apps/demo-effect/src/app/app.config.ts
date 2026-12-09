@@ -3,7 +3,9 @@ import {
   craftAppConfig,
   provideAppStart,
   provideCraftRouter,
-  type AppProvidedDependencyValuesOf, withProviders } from '@craft-ts/core';
+  type AppProvidedDependencyValuesOf,
+  withProviders,
+} from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { Layer } from 'effect';
@@ -13,7 +15,8 @@ import { AccessPolicyLive, SessionLive } from './shared/access-domain';
 
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig().pipe(withProviders(() => [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(demoEffectRoutes.toRoutes()),
@@ -27,7 +30,8 @@ export const appConfig = craftAppConfig().pipe(withProviders(() => [
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ]));
+  ]),
+);
 
 /**
  * The union of Effect services (and other typed provider outputs) installed

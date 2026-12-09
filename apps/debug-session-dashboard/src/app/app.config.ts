@@ -9,13 +9,16 @@ import {
   provideCraftSecurityPolicy,
   provideCraftRouter,
   provideCraftTemporalRuntime,
-  withHashLocation, withProviders } from '@craft-ts/core';
+  withHashLocation,
+  withProviders,
+} from '@craft-ts/core';
 import { DebugSessionDashboard } from './dashboard';
 import { AiChatLauncherBridge } from './replay-ai-launcher';
 import { THUMBNAIL_ORIGIN } from '../shared/data-access/thumbnail-archive.service';
 import { dashboardRoutes } from './app.routes';
 
-export const appConfig = craftAppConfig().pipe(withProviders(() => [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     // The thumbnails are pictures served by the local archive, not by this page.
     provideCraftSecurityPolicy({
       dom: {
@@ -38,4 +41,5 @@ export const appConfig = craftAppConfig().pipe(withProviders(() => [
     provideSendContextLauncherComponent(() => AiChatLauncherBridge),
     provideCraftRootComponent(DebugSessionDashboard),
     provideCraftRouter(dashboardRoutes.toRoutes(), withHashLocation()),
-  ]));
+  ]),
+);

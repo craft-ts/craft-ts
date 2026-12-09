@@ -138,12 +138,12 @@ export function craftAppConfig(
     ? [definition?: CraftAppConfigDefinition]
     : [definition: CraftAppConfigDefinition]
 ): CraftAppConfigResult<readonly []> {
-  return buildCraftAppConfig([]);
+  return buildCraftAppConfig<readonly []>([]);
 }
 
-function buildCraftAppConfig(
+function buildCraftAppConfig<Providers extends CraftApplicationProviders>(
   declared: readonly CraftApplicationProvider[],
-): CraftAppConfigResult<readonly []> {
+): CraftAppConfigResult<Providers> {
   const providers = [
     ...getCraftRootDefaultProviders(),
     ...declared,
@@ -189,9 +189,14 @@ function buildCraftAppConfig(
 
   return {
     providers,
-    pipe: (operator: PrimitiveProvidersOperator) =>
-      buildCraftAppConfig([...declared, ...operator[PRIMITIVE_PROVIDERS]()]),
-  } as unknown as CraftAppConfigResult<readonly []>;
+    pipe: <const Added extends CraftApplicationProviders>(
+      operator: PrimitiveProvidersOperator<Added>,
+    ) =>
+      buildCraftAppConfig<readonly [...Providers, ...Added]>([
+        ...declared,
+        ...operator[PRIMITIVE_PROVIDERS](),
+      ]),
+  };
 }
 
 /** Returns a fresh host application config containing the Craft providers. */

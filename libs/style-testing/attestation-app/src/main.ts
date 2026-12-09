@@ -8,7 +8,9 @@ import {
   provideCraftRouter,
   provideCraftSchemaValidationPolicy,
   provideFnWrapper,
-  withHashLocation, withProviders } from '@craft-ts/core';
+  withHashLocation,
+  withProviders,
+} from '@craft-ts/core';
 import { ReviewApp } from './review-app';
 import { provideReviewAppModel } from './review-app.model';
 import { provideReviewNavigation } from './review-navigation.service';
@@ -38,7 +40,8 @@ const developmentProviders = import.meta.env.DEV
 applyTheme(initialTheme(), reviewDocument.documentElement);
 applyLocale(initialLocale(), reviewDocument.documentElement);
 
-const config = craftAppConfig().pipe(withProviders(() => [
+const config = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     // Async processes request a validation policy from the app injector even
     // when they have no schema-specific override.
@@ -55,7 +58,8 @@ const config = craftAppConfig().pipe(withProviders(() => [
         return yield* factory.apply(thisArg, args);
       },
     ),
-  ]));
+  ]),
+);
 
 bootstrapCraft({
   config,

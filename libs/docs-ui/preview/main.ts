@@ -9,6 +9,8 @@ import { Preview } from './preview.ts';
  * in dark. `?page=guide|home|404|gallery` picks the page.
  */
 bootstrapCraft({
-  config: craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(Preview)])),
+  config: craftAppConfig().pipe(
+    withProviders(() => [provideCraftRootComponent(Preview)]),
+  ),
   mode: 'development',
 });
