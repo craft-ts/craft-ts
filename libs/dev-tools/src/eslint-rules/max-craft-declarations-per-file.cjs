@@ -32,7 +32,7 @@ module.exports = {
         }
 
         if (kind === 'craft components') {
-          collectProvidedServices(node, componentProvided);
+          collectProvidedServices(node, componentProvided, sourceCode);
         }
 
         const kindDeclarations = declarations.get(kind) ?? [];

@@ -1415,7 +1415,7 @@ type PipedComponent<
 /** What `.pipe(...)` takes: a directive, or an operator built from the component. */
 type PipeableDirective =
   | CraftDirective
-  | ((component: CraftComponent<any, any>) => CraftDirective);
+  | ((component: never) => CraftDirective);
 
 export interface CraftComponent<
   Props extends object = Record<never, never>,

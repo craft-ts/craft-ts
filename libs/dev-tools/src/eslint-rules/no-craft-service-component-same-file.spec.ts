@@ -62,6 +62,40 @@ describe('no-craft-service-component-same-file', () => {
     expect(result.messages).toEqual([]);
   });
 
+  it.each([
+    [
+      'an aliased operator',
+      "import { craftComponent, withProviders as bind } from '@craft-ts/component';",
+      'bind(() => [provideDemoView()])',
+      0,
+    ],
+    [
+      'a namespace operator',
+      "import { craftComponent } from '@craft-ts/component'; import * as craft from '@craft-ts/component';",
+      'craft.withProviders(() => [provideDemoView()])',
+      0,
+    ],
+    [
+      'a local no-op with the operator name',
+      "import { craftComponent } from '@craft-ts/component'; const withDynamicProviders = (_decide: unknown) => (component: unknown) => component;",
+      'withDynamicProviders(() => ({ when: () => true, then: () => [provideDemoView()] }))',
+      2,
+    ],
+  ])(
+    'resolves the operator binding, not its name: %s',
+    async (_name, imports, operator, expected) => {
+      const result = await lint(`
+        ${imports}
+        import { craftService } from '@craft-ts/core';
+
+        const { DemoView, provideDemoView } = craftService({ name: 'demoView', providedIn: 'toProvide' }, function* () {});
+        const DemoComponent = craftComponent('DemoComponent', () => []).pipe(${operator});
+      `);
+
+      expect(result.messages).toHaveLength(expected);
+    },
+  );
+
   it('supports aliased and namespace imports', async () => {
     const result = await lint(`
       import { craftComponent as createComponent } from '@craft-ts/component';

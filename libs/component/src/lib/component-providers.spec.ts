@@ -148,23 +148,103 @@ describe('withProviders', () => {
     rendered.destroy();
   });
 
-  it('keeps the declared order across successive static and input-bound operators', async () => {
-    const { Label, provideLabel } = craftService(
-      { name: 'Label', providedIn: 'abstract' },
-      abstract<string>(),
-    );
+  const labelService = () =>
+    craftService({ name: 'Label', providedIn: 'abstract' }, abstract<string>());
+
+  const orders = (() => {
+    const { Label, provideLabel } = labelService();
     const Base = craftComponent('ProviderOrder', () => p(Label));
-    const First = Base.pipe(
-      withProviders(() => [provideLabel(() => 'first')]),
-    ).pipe(withProviders(() => [provideLabel(() => 'last')]));
-    const Second = Base.pipe(
-      withProviders(() => [provideLabel(() => 'first')]),
-    ).pipe(withProviders(() => [provideLabel(() => 'last')]));
-    for (const component of [First, Second]) {
+    const staticLabel = (value: string) =>
+      withProviders(() => [provideLabel(() => value)]);
+    const boundLabel = (value: string) =>
+      withProviders((_inputs) => [provideLabel(() => value)]);
+    return {
+      'static, static': [
+        Base.pipe(staticLabel('first')).pipe(staticLabel('last')),
+        'last',
+      ],
+      'bound, bound': [
+        Base.pipe(boundLabel('first')).pipe(boundLabel('last')),
+        'last',
+      ],
+      'static, bound': [
+        Base.pipe(staticLabel('first')).pipe(boundLabel('last')),
+        'last',
+      ],
+      'bound, static': [
+        Base.pipe(boundLabel('first')).pipe(staticLabel('last')),
+        'last',
+      ],
+    } as const;
+  })();
+
+  it.each(Object.entries(orders))(
+    'keeps the last declared provider across successive operators: %s',
+    async (_name, [component, expected]) => {
       const rendered = await renderCraftComponent(component);
-      expect(rendered.element.textContent).toBe('last');
+      expect(rendered.element.textContent).toBe(expected);
       rendered.destroy();
-    }
+    },
+  );
+
+  describe('a provider list next to catchNode', () => {
+    let calls = 0;
+    const denied = craftException({ _tag: 'DENIED' });
+    const { Counter, provideCounter } = craftService(
+      { name: 'Counter', providedIn: 'abstract' },
+      abstract<number | typeof denied>(),
+    );
+    const Base = craftComponent(
+      'CatchStability',
+      function* (props: { label: Input<string> }) {
+        const count = yield* Counter();
+        return p({ title: props.label }, `${count}`);
+      },
+    );
+    const catches = catchNode.exhaustive({ DENIED: () => p('denied') });
+    const stable = {
+      static: Base.pipe(
+        withProviders(() => [provideCounter(() => (calls += 1))]),
+      ).pipe(catches),
+      bound: Base.pipe(
+        withProviders((_inputs) => [provideCounter(() => (calls += 1))]),
+      ).pipe(catches),
+    } as const;
+
+    it.each(Object.entries(stable))(
+      'is created once across input and host updates: %s',
+      async (_name, component) => {
+        calls = 0;
+        const rendered = await renderCraftComponent(component, {
+          props: {
+            label: function* () {
+              return 'a';
+            },
+          },
+        });
+        expect(calls).toBe(1);
+        rendered.mounted.updateProps({
+          label: function* () {
+            return 'b';
+          },
+        });
+        await rendered.flush();
+        expect(rendered.element.querySelector('p')?.getAttribute('title')).toBe(
+          'b',
+        );
+        expect(calls).toBe(1);
+        const hostProps = {
+          label: function* () {
+            return 'b';
+          },
+          title: 'host only',
+        };
+        rendered.mounted.updateProps(hostProps);
+        await rendered.flush();
+        expect(calls).toBe(1);
+        rendered.destroy();
+      },
+    );
   });
 
   it('propagates provider exceptions and handles them at the component boundary', async () => {

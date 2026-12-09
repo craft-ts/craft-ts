@@ -2098,7 +2098,9 @@ function linkComponentProviders(
     )) {
       const name = operator.getExpression().getText();
       if (!COMPONENT_PROVIDER_OPERATORS.has(name)) continue;
-      let owner = ownerOf(operator);
+      let owner =
+        pipedComponentOwner(builder, operator) ??
+        (isPipeArgument(operator) ? undefined : ownerOf(operator));
       if (!owner && name === 'withProviders') {
         const receiver = operator
           .getExpression()
@@ -2121,6 +2123,8 @@ function linkComponentProviders(
       for (const call of operator.getDescendantsOfKind(
         SyntaxKind.CallExpression,
       )) {
+        // A `when` predicate reads services; it provides none.
+        if (isInsideWhenPredicate(call, operator)) continue;
         const helper = findServiceForCall(builder, call);
         if (!helper) continue;
         addEdge(builder, owner.id, helper.node.id, 'provides', 'type', {
@@ -2130,6 +2134,76 @@ function linkComponentProviders(
       }
     }
   }
+}
+
+/**
+ * The component an operator is piped on: the root of its `.pipe(...)` chain,
+ * a `craftComponent(...)` call or the declaration of the component it names.
+ * An operator in another component's template belongs to its receiver, not to
+ * the component whose template it sits in.
+ */
+function pipedComponentOwner(
+  builder: GraphBuilder,
+  operator: CallExpression,
+): DependencyGraphNode | undefined {
+  const ownerOf = (call: Node): DependencyGraphNode | undefined =>
+    builder.components.find((component) => component.call === call)?.node;
+  const pipeCall = operator.getParentIfKind(SyntaxKind.CallExpression);
+  if (!pipeCall?.getArguments().includes(operator)) return undefined;
+  const root = pipeChainRoot(pipeCall);
+  if (!root) return undefined;
+  if (Node.isIdentifier(root)) {
+    const declaration = root
+      .getSymbol()
+      ?.getDeclarations()
+      .find(Node.isVariableDeclaration);
+    const initializer = declaration?.getInitializer();
+    const origin = initializer && pipeChainRoot(initializer);
+    return origin && Node.isCallExpression(origin)
+      ? ownerOf(origin)
+      : undefined;
+  }
+  return Node.isCallExpression(root) ? ownerOf(root) : undefined;
+}
+
+function isPipeArgument(operator: CallExpression): boolean {
+  const call = operator.getParentIfKind(SyntaxKind.CallExpression);
+  const callee = call?.getExpression();
+  return (
+    call !== undefined &&
+    call.getArguments().includes(operator) &&
+    Node.isPropertyAccessExpression(callee) &&
+    callee.getName() === 'pipe'
+  );
+}
+
+/** `a.pipe(x).pipe(y)` → `a`, for a component or a `craftComponent(...)` call. */
+function pipeChainRoot(expression: Node): Node | undefined {
+  let current = expression;
+  for (;;) {
+    const access = Node.isCallExpression(current)
+      ? current.getExpression()
+      : undefined;
+    if (
+      !access ||
+      !Node.isPropertyAccessExpression(access) ||
+      access.getName() !== 'pipe'
+    ) {
+      return current;
+    }
+    current = access.getExpression();
+  }
+}
+
+function isInsideWhenPredicate(call: Node, operator: Node): boolean {
+  const property = call.getFirstAncestor(
+    (ancestor) =>
+      Node.isPropertyAssignment(ancestor) && ancestor.getName() === 'when',
+  );
+  return (
+    property !== undefined &&
+    operator.containsRange(property.getPos(), property.getEnd())
+  );
 }
 
 function collectSources(
@@ -4614,6 +4688,7 @@ function collectProviderCalls(
   for (const call of container.getDescendantsOfKind(
     SyntaxKind.CallExpression,
   )) {
+    if (isInsideWhenPredicate(call, container)) continue;
     const helper = findServiceForCall(builder, call);
     if (!helper) continue;
     addEdge(builder, ownerId, helper.node.id, 'provides', 'type', {

@@ -6,6 +6,7 @@
  * list, so that a new operator is known to all of them at once.
  */
 const COMPONENT_PROVIDER_OPERATORS = ['withProviders', 'withDynamicProviders'];
+const MODULE = '@craft-ts/component';
 
 const TYPE_WRAPPERS = new Set([
   'TSAsExpression',
@@ -34,10 +35,55 @@ function returnedBy(fn) {
     : undefined;
 }
 
+/**
+ * The operator a callee names, resolved through its import: an alias still
+ * names the operator, and a local function of the same name does not.
+ */
+function providerOperatorOf(callee, sourceCode) {
+  if (callee.type === 'Identifier') {
+    const definition = importDefinition(callee, sourceCode);
+    return definition?.node.type === 'ImportSpecifier'
+      ? knownOperator(definition.node.imported)
+      : undefined;
+  }
+  if (
+    callee.type === 'MemberExpression' &&
+    callee.object.type === 'Identifier' &&
+    importDefinition(callee.object, sourceCode)?.node.type ===
+      'ImportNamespaceSpecifier'
+  ) {
+    return knownOperator(callee.property, callee.computed);
+  }
+  return undefined;
+}
+
+function knownOperator(node, computed = false) {
+  const name = node.type === 'Literal' ? node.value : node.name;
+  return !computed || node.type === 'Literal'
+    ? COMPONENT_PROVIDER_OPERATORS.find((operator) => operator === name)
+    : undefined;
+}
+
+function importDefinition(identifier, sourceCode) {
+  let scope = sourceCode.getScope(identifier);
+  while (scope) {
+    const variable = scope.set.get(identifier.name);
+    if (variable) {
+      return variable.defs.find(
+        (definition) =>
+          definition.type === 'ImportBinding' &&
+          definition.parent?.source?.value === MODULE,
+      );
+    }
+    scope = scope.upper;
+  }
+  return undefined;
+}
+
 /** The provider arrays an operator call declares. */
-function providerArrays(operator) {
+function providerArrays(operator, name) {
   const returned = returnedBy(operator.arguments[0]);
-  if (operator.callee.name === 'withProviders') {
+  if (name === 'withProviders') {
     return returned?.type === 'ArrayExpression' ? [returned] : [];
   }
   if (returned?.type !== 'ObjectExpression') return [];
@@ -70,7 +116,7 @@ function addProvidedNames(list, names) {
  * Adds to `names` the services a `craftComponent(...)` call provides itself,
  * through the operators piped on it.
  */
-function collectProvidedServices(componentCall, names) {
+function collectProvidedServices(componentCall, names, sourceCode) {
   let current = componentCall;
   for (;;) {
     const access = current.parent;
@@ -88,12 +134,12 @@ function collectProvidedServices(componentCall, names) {
       return;
     }
     for (const operator of pipeCall.arguments) {
-      if (
-        operator.type === 'CallExpression' &&
-        operator.callee.type === 'Identifier' &&
-        COMPONENT_PROVIDER_OPERATORS.includes(operator.callee.name)
-      ) {
-        providerArrays(operator).forEach((list) =>
+      const name =
+        operator.type === 'CallExpression'
+          ? providerOperatorOf(operator.callee, sourceCode)
+          : undefined;
+      if (name) {
+        providerArrays(operator, name).forEach((list) =>
           addProvidedNames(list, names),
         );
       }
@@ -102,4 +148,8 @@ function collectProvidedServices(componentCall, names) {
   }
 }
 
-module.exports = { COMPONENT_PROVIDER_OPERATORS, collectProvidedServices };
+module.exports = {
+  COMPONENT_PROVIDER_OPERATORS,
+  collectProvidedServices,
+  providerOperatorOf,
+};

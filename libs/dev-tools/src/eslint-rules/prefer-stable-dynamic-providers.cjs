@@ -1,5 +1,4 @@
-const MODULE = '@craft-ts/component';
-const HELPER = 'withDynamicProviders';
+const { providerOperatorOf } = require('./component-provider-operators.cjs');
 
 module.exports = {
   meta: {
@@ -18,7 +17,11 @@ module.exports = {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        if (!isHelper(node.callee, sourceCode)) return;
+        if (
+          providerOperatorOf(node.callee, sourceCode) !== 'withDynamicProviders'
+        ) {
+          return;
+        }
         const factory = node.arguments[0];
         if (!isFunction(factory)) return;
         const spec = returnedObject(factory);
@@ -148,37 +151,4 @@ function readsAny(node, names) {
   };
   visit(node);
   return found;
-}
-
-function isHelper(callee, sourceCode) {
-  if (callee.type === 'Identifier') {
-    return imported(callee, sourceCode, 'ImportSpecifier');
-  }
-  return (
-    callee.type === 'MemberExpression' &&
-    callee.object.type === 'Identifier' &&
-    (callee.computed ? callee.property.value : callee.property.name) ===
-      HELPER &&
-    imported(callee.object, sourceCode, 'ImportNamespaceSpecifier')
-  );
-}
-
-function imported(identifier, sourceCode, kind) {
-  let scope = sourceCode.getScope(identifier);
-  while (scope) {
-    const variable = scope.set.get(identifier.name);
-    if (variable) {
-      return variable.defs.some(
-        (definition) =>
-          definition.type === 'ImportBinding' &&
-          definition.parent?.source?.value === MODULE &&
-          definition.node.type === kind &&
-          (kind === 'ImportNamespaceSpecifier' ||
-            (definition.node.imported.name ??
-              definition.node.imported.value) === HELPER),
-      );
-    }
-    scope = scope.upper;
-  }
-  return false;
 }

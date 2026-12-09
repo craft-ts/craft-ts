@@ -1617,6 +1617,65 @@ describe('analyzeDependencyGraph service access', () => {
       ]);
     });
 
+    it('gives a piped operator to its receiver, and no provision to a `when` read', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'view.ts': `
+          ${CRAFT_STUBS}
+          declare function withDynamicProviders(...args: unknown[]): unknown;
+          declare function withProviders(...args: unknown[]): unknown;
+          import { StatusView, UnitsView, provideStatusView, provideOtherView } from './views';
+          export const Child = craftComponent('Child', () => span({}, StatusView.emoji));
+          export const Parent = craftComponent('Parent', () =>
+            Child.pipe(
+              withDynamicProviders(() => ({
+                when: function* () {
+                  return (yield* UnitsView()) !== undefined;
+                },
+                then: () => [provideStatusView()],
+              })),
+            ),
+          );
+          export const Direct = craftComponent('Direct', () => span({})).pipe(
+            withDynamicProviders(() => ({
+              when: function* () {
+                return (yield* UnitsView()) !== undefined;
+              },
+              then: () => [provideStatusView()],
+            })),
+          );
+          export const Chained = craftComponent('Chained', () => span({}))
+            .pipe(withProviders(() => []))
+            .pipe(withProviders(() => [provideOtherView()]));
+        `,
+      });
+
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+
+      expect(
+        edgesBetween(graph, 'Child', 'provides', 'statusView'),
+      ).toHaveLength(1);
+      expect(edgesBetween(graph, 'Parent', 'provides', 'statusView')).toEqual(
+        [],
+      );
+      expect(edgesBetween(graph, 'Parent', 'provides', 'unitsView')).toEqual(
+        [],
+      );
+      expect(edgesBetween(graph, 'Child', 'provides', 'unitsView')).toEqual([]);
+      expect(
+        edgesBetween(graph, 'Direct', 'provides', 'statusView'),
+      ).toHaveLength(1);
+      expect(edgesBetween(graph, 'Direct', 'provides', 'unitsView')).toEqual(
+        [],
+      );
+      expect(
+        edgesBetween(graph, 'Chained', 'provides', 'otherView'),
+      ).toHaveLength(1);
+    });
+
     it('draws a service reading another through an import', async () => {
       const root = await fixture({
         'views.ts': VIEWS,

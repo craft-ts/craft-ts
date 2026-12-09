@@ -313,12 +313,8 @@ export class ComponentRenderedNode implements RenderedNode {
           ɵcraftEffectRef(
             'component-render',
             (onCleanup: (cleanup: () => void) => void) => {
-              // Declared providers own a stable scope. Template and host
-              // updates are tracked by the dedicated template effect below.
-              if (!composition.componentProviders) {
-                this.propSources.forEach((source) => source());
-                this.hostPropsSource();
-              }
+              // The scope is stable whatever the providers' form: template and
+              // host updates are tracked by the dedicated template effect below.
               untracked(() =>
                 this.refreshComposedComponent(
                   definition,

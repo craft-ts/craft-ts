@@ -29,7 +29,7 @@ module.exports = {
         if (kind) {
           calls.push({ kind, node, name: serviceName(node, kind) });
           if (kind === 'component') {
-            collectProvidedServices(node, componentProvided);
+            collectProvidedServices(node, componentProvided, sourceCode);
           }
         }
       },
