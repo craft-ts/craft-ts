@@ -1,21 +1,42 @@
 ## 0.13.0 (2026-12-09)
 
+### ⚠️ Breaking changes
+
+Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.13" in the documentation (`resources/migration`).
+
+- **Insertions** are generators that yield what they expose; returning an object throws. Run `craft-migrate-insertions --write`.
+- **Components:** `craftComponent(name, template)` takes no configuration. Use `.pipe(withProviders([...]))`; `craft-migrate-components` handles the simple cases.
+- **`seals` / `seal()`** → `assertContextSatisfied(node)`. Only an ancestor now satisfies `requires(...)`.
+- **`projection<Contract>()`** is removed → `RequiredContent` / `KeyedComponentNode`.
+- **AI tooling** moved to `@craft-ts/ai` (`craftAiLauncherPosition` from `@craft-ts/ai/style`); the other AI exports are removed.
+- **`attest review`** now needs `@craft-ts/ai` installed (optional peer of `@craft-ts/style-testing`).
+- **Core entry points:** test helpers → `@craft-ts/core/testing`; dev tools → `@craft-ts/core/devtools` (was `/dev-tools`); `ɵ` hooks → `@craft-ts/core/internal`.
+- **Server functions and adapters** → `@craft-ts/core/server`; `effect` is an optional peer.
+- **Renames:** `provideAppInitializer` / `APP_INITIALIZER` → `provideAppStart`; `EnvironmentProviders` → `CraftProviders`; `ɵInjector` / `ɵEnvironmentInjector` → `CraftInjector`; `ɵrunInInjectionContext` → `runInCraftContext`; `ɵisCraftDevMode` → `isCraftDevMode`.
+- **Removed:** `collectActivatedRouteProps` (use `collectMatchProps`); `source$().preserveLastValue()` (use `{ replay: 1 }`); route `componentDeps`; `CRAFT_REPLAY_HOVER_ATTRIBUTE` (use `CRAFT_REPLAY_STATE_ATTRIBUTES.hover`); `setupTestingService`; the style helpers `scrollAxisLock` and `windowDrag`.
+- **`source$` / `on$`:** `value()` updates before subscribers run; a throwing subscriber no longer blocks the others; later emits after the owner is destroyed are ignored; stream failures go to Craft's error handler.
+- **Style:** no `@craft-ts/core` peer; `CRAFT_CHANNELS` / `CRAFT_REQUIREMENT` are string keys.
+- **Visual attestation:** pages must declare `scenarios`; the `review-attest` `template` flag is removed.
+- **SSR:** call `registerCraftSyncTemplateFlush` in an injection context or pass an injector; boundary ids restart at 0 per application.
+- **Dev tools:** no Angular peers or `ts-node`; `typescript >=6` is a peer. Libraries are now compiled with TypeScript 7.
+- **Registry MCP:** the 16 `registry.<kind>.<op>` tools → `registry.resource`; `CRAFT_REGISTRY_LEGACY_TOOLS=1` restores the old names.
+
 ### 🚀 Features
 
-- ⚠️  **ai:** move the AI tooling out of core and component into @craft-ts/ai ([9178743f](https://github.com/craft-ts/craft-ts/commit/9178743f))
+- ⚠️ **ai:** move the AI tooling out of core and component into @craft-ts/ai ([9178743f](https://github.com/craft-ts/craft-ts/commit/9178743f))
 - **component:** add withDynamicProviders and its stable-provider lint warning ([4e75c315](https://github.com/craft-ts/craft-ts/commit/4e75c315))
-- ⚠️  **core:** insertions expose what they yield ([92d029fc](https://github.com/craft-ts/craft-ts/commit/92d029fc))
-- ⚠️  **core:** make source$ a hot CraftStream shared with @craft-ts/stream ([ef9b342b](https://github.com/craft-ts/craft-ts/commit/ef9b342b))
+- ⚠️ **core:** insertions expose what they yield ([92d029fc](https://github.com/craft-ts/craft-ts/commit/92d029fc))
+- ⚠️ **core:** make source$ a hot CraftStream shared with @craft-ts/stream ([ef9b342b](https://github.com/craft-ts/craft-ts/commit/ef9b342b))
 - **demo-ecommerce:** add an end-to-end agent debugging demo ([73303660](https://github.com/craft-ts/craft-ts/commit/73303660))
 - **devtools:** add a browser DevTools extension for CraftTS apps ([70cf3c0e](https://github.com/craft-ts/craft-ts/commit/70cf3c0e))
 - **guided-resume:** implement live-testing recommendations ([f9425361](https://github.com/craft-ts/craft-ts/commit/f9425361))
 - **log-mcp:** code mode for guided resume (session.execute, recipe.compose) ([9c8aacac](https://github.com/craft-ts/craft-ts/commit/9c8aacac))
-- ⚠️  **style:** make @craft-ts/style and style attestation usable without the CraftTS renderer ([93b74807](https://github.com/craft-ts/craft-ts/commit/93b74807))
+- ⚠️ **style:** make @craft-ts/style and style attestation usable without the CraftTS renderer ([93b74807](https://github.com/craft-ts/craft-ts/commit/93b74807))
 - **ui:** publish @craft-ts/ui ([2dec88ae](https://github.com/craft-ts/craft-ts/commit/2dec88ae))
 
 ### 🩹 Fixes
 
-- ⚠️  release what we publish, keep effect out of @craft-ts/core ([98aab7d9](https://github.com/craft-ts/craft-ts/commit/98aab7d9))
+- ⚠️ release what we publish, keep effect out of @craft-ts/core ([98aab7d9](https://github.com/craft-ts/craft-ts/commit/98aab7d9))
 - clear the failing CI and behaviour checks on main ([f09acd1c](https://github.com/craft-ts/craft-ts/commit/f09acd1c))
 - align the docs, template converter and same-file rule with craftComponent(name, template) ([c9a3c8f5](https://github.com/craft-ts/craft-ts/commit/c9a3c8f5))
 - build referenced declarations before the ui, docs-ui and dashboard typechecks ([82240133](https://github.com/craft-ts/craft-ts/commit/82240133))
@@ -26,8 +47,8 @@
 - **component:** stop a template binding whose first evaluation throws ([19a85b7e](https://github.com/craft-ts/craft-ts/commit/19a85b7e))
 - **component:** stop the component render effect after an initial render failure ([0225a8c5](https://github.com/craft-ts/craft-ts/commit/0225a8c5))
 - **core:** build a yielded service outside its consumer's tracking ([2c06bc59](https://github.com/craft-ts/craft-ts/commit/2c06bc59))
-- ⚠️  **core:** keep SSR runtime registries on each application's root injector ([e02bc84b](https://github.com/craft-ts/craft-ts/commit/e02bc84b))
-- ⚠️  **core:** let libraries built on Craft emit their declarations ([0b8f989f](https://github.com/craft-ts/craft-ts/commit/0b8f989f))
+- ⚠️ **core:** keep SSR runtime registries on each application's root injector ([e02bc84b](https://github.com/craft-ts/craft-ts/commit/e02bc84b))
+- ⚠️ **core:** let libraries built on Craft emit their declarations ([0b8f989f](https://github.com/craft-ts/craft-ts/commit/0b8f989f))
 - **core:** re-export the component brand keys as types ([d1c7ae15](https://github.com/craft-ts/craft-ts/commit/d1c7ae15))
 - **core:** write CraftFieldDirective state classes through the renderer ([074a08ed](https://github.com/craft-ts/craft-ts/commit/074a08ed))
 - **core:** write CraftFieldDirective control state through the renderer ([76329375](https://github.com/craft-ts/craft-ts/commit/76329375))
@@ -42,10 +63,10 @@
 
 - **component:** release detached subtrees without removing their nodes one by one ([ac11449f](https://github.com/craft-ts/craft-ts/commit/ac11449f))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **core:** let libraries built on Craft emit their declarations  ([0b8f989f](https://github.com/craft-ts/craft-ts/commit/0b8f989f))
-- **core:** make source$ a hot CraftStream shared with @craft-ts/stream  ([ef9b342b](https://github.com/craft-ts/craft-ts/commit/ef9b342b))
+- **core:** let libraries built on Craft emit their declarations ([0b8f989f](https://github.com/craft-ts/craft-ts/commit/0b8f989f))
+- **core:** make source$ a hot CraftStream shared with @craft-ts/stream ([ef9b342b](https://github.com/craft-ts/craft-ts/commit/ef9b342b))
   source$ emit updates value() before notifying; a throwing
   subscriber no longer prevents later ones (error rethrown afterwards); source$
   completes its subscribers when its owner is destroyed and ignores later emits;
@@ -54,26 +75,26 @@
   of throwing into the producer; the CraftStream carrier moved to
   @craft-ts/core/internal (still re-exported by @craft-ts/stream); the pipe
   generator now writes libs/core/src/lib/stream-kernel/craft-stream-pipe.generated.ts.
-- **ai:** move the AI tooling out of core and component into @craft-ts/ai  ([9178743f](https://github.com/craft-ts/craft-ts/commit/9178743f))
+- **ai:** move the AI tooling out of core and component into @craft-ts/ai ([9178743f](https://github.com/craft-ts/craft-ts/commit/9178743f))
   @craft-ts/core and @craft-ts/component no longer export any
   AI symbol. Import provideSendContextToAi, provideCraftDebugSessionCapture,
   provideCraftDebugReplayBridge, provideCraftGuidedResume(Chat) and the other
   remaining names from @craft-ts/ai, and craftAiLauncherPosition from
   @craft-ts/ai/style. The other AI exports are removed.
-- **core:** keep SSR runtime registries on each application's root injector  ([e02bc84b](https://github.com/craft-ts/craft-ts/commit/e02bc84b))
+- **core:** keep SSR runtime registries on each application's root injector ([e02bc84b](https://github.com/craft-ts/craft-ts/commit/e02bc84b))
   registerCraftSyncTemplateFlush registers into the application
   of the given injector (default: the current injection context) and must be
   called inside one; boundary ids now restart at 0 for every application.
   The SSR guide lists what stays process-wide on purpose: definitions and
   registries filled at import time, weak or capped caches, retried dynamic
   imports, and browser-only debug tooling.
-- **style:** make @craft-ts/style and style attestation usable without the CraftTS renderer  ([93b74807](https://github.com/craft-ts/craft-ts/commit/93b74807))
+- **style:** make @craft-ts/style and style attestation usable without the CraftTS renderer ([93b74807](https://github.com/craft-ts/craft-ts/commit/93b74807))
   CRAFT_CHANNELS and CRAFT_REQUIREMENT are now string-literal
   keys instead of unique symbols, and @craft-ts/style no longer has a peer
   dependency on @craft-ts/core.
-- release what we publish, keep effect out of @craft-ts/core  ([98aab7d9](https://github.com/craft-ts/craft-ts/commit/98aab7d9))
+- release what we publish, keep effect out of @craft-ts/core ([98aab7d9](https://github.com/craft-ts/craft-ts/commit/98aab7d9))
   server-function APIs are imported from @craft-ts/core/server.
-- **core:** insertions expose what they yield  ([92d029fc](https://github.com/craft-ts/craft-ts/commit/92d029fc))
+- **core:** insertions expose what they yield ([92d029fc](https://github.com/craft-ts/craft-ts/commit/92d029fc))
   an insertion must be a generator function that yields what
   it exposes. An insertion returning an object (arrow or `return { … }`) now
   throws at creation and is a type error. Run `craft-migrate-insertions --write`
@@ -149,7 +170,7 @@
 - **dev-tools:** resolve graph reads by TypeScript symbol, not by name ([#43](https://github.com/craft-ts/craft-ts/issues/43))
 - **dev-tools:** accept NodeNext style imports that resolve to typed style modules ([#47](https://github.com/craft-ts/craft-ts/issues/47))
 - **dev-tools:** only check event bindings in require-craft-method-for-yieldable-callback ([#50](https://github.com/craft-ts/craft-ts/issues/50))
-- **dev-tools:** ignore _-prefixed arguments in the generated no-unused-vars rule ([#45](https://github.com/craft-ts/craft-ts/issues/45))
+- **dev-tools:** ignore \_-prefixed arguments in the generated no-unused-vars rule ([#45](https://github.com/craft-ts/craft-ts/issues/45))
 - **dev-tools:** only suggest moving a dependency into a craftComputed that accepts it ([#44](https://github.com/craft-ts/craft-ts/issues/44))
 - **dev-tools:** accept a bound i18n translator read in a craftComputed when its type proves it pure ([#46](https://github.com/craft-ts/craft-ts/issues/46))
 - **dev-tools:** explain no-raw-class refusals of external /style entries and point to a local CraftTS adapter ([#51](https://github.com/craft-ts/craft-ts/issues/51))
@@ -200,7 +221,7 @@
 - **component:** create renderer effects through a direct EffectRef entry ([276768127](https://github.com/craft-ts/craft-ts/commit/276768127))
 - **component:** keep renderer-only reactive data in private cells ([87cacc829](https://github.com/craft-ts/craft-ts/commit/87cacc829))
 - **component:** reuse a component's HostName/HostTagList declarations ([a7aa64d9c](https://github.com/craft-ts/craft-ts/commit/a7aa64d9c))
-- ⚠️  **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- ⚠️ **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
 - **core:** run plain craftEffect bodies without a dedicated scope ([eb77f743a](https://github.com/craft-ts/craft-ts/commit/eb77f743a))
 - **core:** share the standard environment injector declarations ([5eb83a0a3](https://github.com/craft-ts/craft-ts/commit/5eb83a0a3))
 - **core:** resolve useValue records through one shared method ([1bf9f8b37](https://github.com/craft-ts/craft-ts/commit/1bf9f8b37))
@@ -212,9 +233,9 @@
 - **core,component:** read a forNode item without a generator object ([3f4ed1a92](https://github.com/craft-ts/craft-ts/commit/3f4ed1a92))
 - **core,component:** resolve an absent optional service without an error ([ef10ac475](https://github.com/craft-ts/craft-ts/commit/ef10ac475))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **component:** run a component's template again only when it has to  ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
   a template that relied on running again at every render of
   its parent to read a non-reactive value (a module variable, a clock) is no
   longer refreshed by it. A composed component whose inputs and host properties
@@ -263,7 +284,7 @@
 - **component:** create renderer effects through a direct EffectRef entry ([276768127](https://github.com/craft-ts/craft-ts/commit/276768127))
 - **component:** keep renderer-only reactive data in private cells ([87cacc829](https://github.com/craft-ts/craft-ts/commit/87cacc829))
 - **component:** reuse a component's HostName/HostTagList declarations ([a7aa64d9c](https://github.com/craft-ts/craft-ts/commit/a7aa64d9c))
-- ⚠️  **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- ⚠️ **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
 - **core:** run plain craftEffect bodies without a dedicated scope ([eb77f743a](https://github.com/craft-ts/craft-ts/commit/eb77f743a))
 - **core:** share the standard environment injector declarations ([5eb83a0a3](https://github.com/craft-ts/craft-ts/commit/5eb83a0a3))
 - **core:** resolve useValue records through one shared method ([1bf9f8b37](https://github.com/craft-ts/craft-ts/commit/1bf9f8b37))
@@ -275,9 +296,9 @@
 - **core,component:** read a forNode item without a generator object ([3f4ed1a92](https://github.com/craft-ts/craft-ts/commit/3f4ed1a92))
 - **core,component:** resolve an absent optional service without an error ([ef10ac475](https://github.com/craft-ts/craft-ts/commit/ef10ac475))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **component:** run a component's template again only when it has to  ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
   a template that relied on running again at every render of
   its parent to read a non-reactive value (a module variable, a clock) is no
   longer refreshed by it. A composed component whose inputs and host properties
@@ -326,7 +347,7 @@
 - **component:** create renderer effects through a direct EffectRef entry ([276768127](https://github.com/craft-ts/craft-ts/commit/276768127))
 - **component:** keep renderer-only reactive data in private cells ([87cacc829](https://github.com/craft-ts/craft-ts/commit/87cacc829))
 - **component:** reuse a component's HostName/HostTagList declarations ([a7aa64d9c](https://github.com/craft-ts/craft-ts/commit/a7aa64d9c))
-- ⚠️  **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- ⚠️ **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
 - **core:** run plain craftEffect bodies without a dedicated scope ([eb77f743a](https://github.com/craft-ts/craft-ts/commit/eb77f743a))
 - **core:** share the standard environment injector declarations ([5eb83a0a3](https://github.com/craft-ts/craft-ts/commit/5eb83a0a3))
 - **core:** resolve useValue records through one shared method ([1bf9f8b37](https://github.com/craft-ts/craft-ts/commit/1bf9f8b37))
@@ -338,9 +359,9 @@
 - **core,component:** read a forNode item without a generator object ([3f4ed1a92](https://github.com/craft-ts/craft-ts/commit/3f4ed1a92))
 - **core,component:** resolve an absent optional service without an error ([ef10ac475](https://github.com/craft-ts/craft-ts/commit/ef10ac475))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **component:** run a component's template again only when it has to  ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
   a template that relied on running again at every render of
   its parent to read a non-reactive value (a module variable, a clock) is no
   longer refreshed by it. A composed component whose inputs and host properties
@@ -389,7 +410,7 @@
 - **component:** create renderer effects through a direct EffectRef entry ([276768127](https://github.com/craft-ts/craft-ts/commit/276768127))
 - **component:** keep renderer-only reactive data in private cells ([87cacc829](https://github.com/craft-ts/craft-ts/commit/87cacc829))
 - **component:** reuse a component's HostName/HostTagList declarations ([a7aa64d9c](https://github.com/craft-ts/craft-ts/commit/a7aa64d9c))
-- ⚠️  **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- ⚠️ **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
 - **core:** run plain craftEffect bodies without a dedicated scope ([eb77f743a](https://github.com/craft-ts/craft-ts/commit/eb77f743a))
 - **core:** share the standard environment injector declarations ([5eb83a0a3](https://github.com/craft-ts/craft-ts/commit/5eb83a0a3))
 - **core:** resolve useValue records through one shared method ([1bf9f8b37](https://github.com/craft-ts/craft-ts/commit/1bf9f8b37))
@@ -401,9 +422,9 @@
 - **core,component:** read a forNode item without a generator object ([3f4ed1a92](https://github.com/craft-ts/craft-ts/commit/3f4ed1a92))
 - **core,component:** resolve an absent optional service without an error ([ef10ac475](https://github.com/craft-ts/craft-ts/commit/ef10ac475))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **component:** run a component's template again only when it has to  ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
+- **component:** run a component's template again only when it has to ([3294ef423](https://github.com/craft-ts/craft-ts/commit/3294ef423))
   a template that relied on running again at every render of
   its parent to read a non-reactive value (a module variable, a clock) is no
   longer refreshed by it. A composed component whose inputs and host properties
@@ -427,7 +448,7 @@
 - sessions:check --approve, and approved changes pass the check ([6eda63227](https://github.com/craft-ts/craft-ts/commit/6eda63227))
 - sessions:check --select writes the app's suite, and the check replays it ([81bd0dd9c](https://github.com/craft-ts/craft-ts/commit/81bd0dd9c))
 - **attest,playwright-sessions:** approve the very difference a session shows ([d27d7a15f](https://github.com/craft-ts/craft-ts/commit/d27d7a15f))
-- ⚠️  **component:** make forNode indexes reactive ([e135eeec9](https://github.com/craft-ts/craft-ts/commit/e135eeec9))
+- ⚠️ **component:** make forNode indexes reactive ([e135eeec9](https://github.com/craft-ts/craft-ts/commit/e135eeec9))
 - **component:** replay with the state recomputed and the actions dispatched ([d119e90c2](https://github.com/craft-ts/craft-ts/commit/d119e90c2))
 - **component:** replay a person's gestures, and the part of a session that finished ([4772db9d2](https://github.com/craft-ts/craft-ts/commit/4772db9d2))
 - **component:** dispatch on the recorded selector when the Craft address is gone ([3ea30af45](https://github.com/craft-ts/craft-ts/commit/3ea30af45))
@@ -512,11 +533,11 @@
 
 - **mcp:** batch agent work and expose bridge timings ([94bf75dc1](https://github.com/craft-ts/craft-ts/commit/94bf75dc1))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **component:** make forNode indexes reactive  ([e135eeec9](https://github.com/craft-ts/craft-ts/commit/e135eeec9))
+- **component:** make forNode indexes reactive ([e135eeec9](https://github.com/craft-ts/craft-ts/commit/e135eeec9))
   forNode render callbacks receive InputValue<number> instead
-  of a number. Consume the current position with yield* index(). Tracking
+  of a number. Consume the current position with yield\* index(). Tracking
   callbacks continue to receive numeric indexes.
 
 ### ❤️ Thank You
@@ -954,7 +975,7 @@
 - boot, build and serve the demo without Angular ([de1808c8d](https://github.com/craft-ts/craft-ts/commit/de1808c8d))
 - add Effect server function architecture demo ([ef34067eb](https://github.com/craft-ts/craft-ts/commit/ef34067eb))
 - enforce Effect v4 diagnostics ([d4147d7d9](https://github.com/craft-ts/craft-ts/commit/d4147d7d9))
-- detect server functions defined outside *.fn-serveur.ts files ([454e6ef0d](https://github.com/craft-ts/craft-ts/commit/454e6ef0d))
+- detect server functions defined outside \*.fn-serveur.ts files ([454e6ef0d](https://github.com/craft-ts/craft-ts/commit/454e6ef0d))
 - add SSR and hydration runtime ([803b66a05](https://github.com/craft-ts/craft-ts/commit/803b66a05))
 - pass npm OTP during release ([10b7c4c6f](https://github.com/craft-ts/craft-ts/commit/10b7c4c6f))
 - make craftMiddleware yieldable ([59c24215d](https://github.com/craft-ts/craft-ts/commit/59c24215d))
@@ -977,8 +998,8 @@
 - **component:** propagate contract channels through every node ([b489b88b5](https://github.com/craft-ts/craft-ts/commit/b489b88b5))
 - **component:** add scheduled each rendering ([2d7833b5c](https://github.com/craft-ts/craft-ts/commit/2d7833b5c))
 - **core:** infrastructure CraftPrimitiveGen + craftUse ([03e2fc658](https://github.com/craft-ts/craft-ts/commit/03e2fc658))
-- ⚠️  **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur ([847ae73c5](https://github.com/craft-ts/craft-ts/commit/847ae73c5))
-- ⚠️  **core:** suppression de track() ([f8780ce67](https://github.com/craft-ts/craft-ts/commit/f8780ce67))
+- ⚠️ **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur ([847ae73c5](https://github.com/craft-ts/craft-ts/commit/847ae73c5))
+- ⚠️ **core:** suppression de track() ([f8780ce67](https://github.com/craft-ts/craft-ts/commit/f8780ce67))
 - **core:** re-run loader on every imperative method call ([d72118d90](https://github.com/craft-ts/craft-ts/commit/d72118d90))
 - **core:** add craftLazy for lazy service imports; rename untilSettled → craftUntilSettled ([c23c61696](https://github.com/craft-ts/craft-ts/commit/c23c61696))
 - **core:** add craftMatch for exhaustive literal-union pattern matching ([1b2197c5e](https://github.com/craft-ts/craft-ts/commit/1b2197c5e))
@@ -997,7 +1018,7 @@
 - **core:** restore a resource without detaching it from its loader ([6f326bc95](https://github.com/craft-ts/craft-ts/commit/6f326bc95))
 - **core:** tell apart hosts that can exist several times ([cace84347](https://github.com/craft-ts/craft-ts/commit/cace84347))
 - **core:** do not record a moment identical to the current one ([4b37a5fd2](https://github.com/craft-ts/craft-ts/commit/4b37a5fd2))
-- **demo:** add the yield* Effect example, with a live pump trace ([347aa2df9](https://github.com/craft-ts/craft-ts/commit/347aa2df9))
+- **demo:** add the yield\* Effect example, with a live pump trace ([347aa2df9](https://github.com/craft-ts/craft-ts/commit/347aa2df9))
 - **demo:** profile editor state machine example ([273333c9b](https://github.com/craft-ts/craft-ts/commit/273333c9b))
 - **demo:** history and back navigation on the profile editor ([84e3af6d3](https://github.com/craft-ts/craft-ts/commit/84e3af6d3))
 - **demo:** one state machine per row ([94f743ede](https://github.com/craft-ts/craft-ts/commit/94f743ede))
@@ -1014,13 +1035,13 @@
 - **dev-tools:** make craftStateMachine a host in the dependency graph ([8f62caaee](https://github.com/craft-ts/craft-ts/commit/8f62caaee))
 - **dev-tools:** style nodes in the graph, and the predicates over them ([f1d99ed67](https://github.com/craft-ts/craft-ts/commit/f1d99ed67))
 - **dev-tools:** limit craft declarations per file ([2000dc3ea](https://github.com/craft-ts/craft-ts/commit/2000dc3ea))
-- **effect:** wave-0 throwaway prototype — yield* Effect in the craft pump ([cfdbaa49b](https://github.com/craft-ts/craft-ts/commit/cfdbaa49b))
+- **effect:** wave-0 throwaway prototype — yield\* Effect in the craft pump ([cfdbaa49b](https://github.com/craft-ts/craft-ts/commit/cfdbaa49b))
 - **effect:** wave 2 — the @craft-ts/effect bridge, on Effect v4 ([d26970345](https://github.com/craft-ts/craft-ts/commit/d26970345))
 - **effect:** wave 3, and close the 2.6 scope leak ([39a4e7157](https://github.com/craft-ts/craft-ts/commit/39a4e7157))
 - **effect:** close finding 0.1-b — Effect errors checked at compile time ([407eb146f](https://github.com/craft-ts/craft-ts/commit/407eb146f))
 - **effect:** task 3.3 — fine dependency-graph edges, completing wave 3 ([0b088eb9e](https://github.com/craft-ts/craft-ts/commit/0b088eb9e))
-- ⚠️  **effect:** task 1.4 — service scope becomes providedIn ([f5b19d144](https://github.com/craft-ts/craft-ts/commit/f5b19d144))
-- ⚠️  **effect:** land wave 1 — _tag discriminant and providedIn scope ([d81618e4e](https://github.com/craft-ts/craft-ts/commit/d81618e4e))
+- ⚠️ **effect:** task 1.4 — service scope becomes providedIn ([f5b19d144](https://github.com/craft-ts/craft-ts/commit/f5b19d144))
+- ⚠️ **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4e](https://github.com/craft-ts/craft-ts/commit/d81618e4e))
 - **effect:** add Effect-aware Craft adapters ([3a0372526](https://github.com/craft-ts/craft-ts/commit/3a0372526))
 - **effect:** add Effect quickstart and adapter boundaries ([395b28801](https://github.com/craft-ts/craft-ts/commit/395b28801))
 - **effect:** restrict Effect usage to loaders ([f5fe9d051](https://github.com/craft-ts/craft-ts/commit/f5fe9d051))
@@ -1160,27 +1181,27 @@
 
 - **insert-select:** stop a selected item from depending on the whole collection ([21471f16b](https://github.com/craft-ts/craft-ts/commit/21471f16b))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **effect:** land wave 1 — _tag discriminant and providedIn scope  ([d81618e4e](https://github.com/craft-ts/craft-ts/commit/d81618e4e))
+- **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4e](https://github.com/craft-ts/craft-ts/commit/d81618e4e))
   two public API renames.
-    craftException({ code }) -> craftException({ _tag })
-    craftService({ scope })  -> craftService({ providedIn })
+  craftException({ code }) -> craftException({ \_tag })
+  craftService({ scope }) -> craftService({ providedIn })
   Everything the Effect dossier needed is now on one branch: waves 0 through 3,
   finding 0.1-b closed, and the 2.6 scope leak fixed.
   Measured before merging (tools/effect-typecost/bench-wave1.mjs):
-    type-check   published build -0.00% instantiations; component specs -0.03%;
-                 effect specs -0.04% (marginally CHEAPER, because
-                 EffectExceptionOf collapsed from a transposition to the
-                 identity once craft adopted _tag). Core specs read +0.89%, but
-                 that program carries 32 diagnostics more than its baseline and
-                 TypeScript explores further in error recovery — the figure is
-                 confounded, not a cost.
-    runtime      identical. Discrimination is 6.8 ns/op on both sides; the
-                 apparent +7.5% on isCraftException sits inside the reference
-                 branch's own noise band (11.9-13.3 ns over three runs).
+  type-check published build -0.00% instantiations; component specs -0.03%;
+  effect specs -0.04% (marginally CHEAPER, because
+  EffectExceptionOf collapsed from a transposition to the
+  identity once craft adopted \_tag). Core specs read +0.89%, but
+  that program carries 32 diagnostics more than its baseline and
+  TypeScript explores further in error recovery — the figure is
+  confounded, not a cost.
+  runtime identical. Discrimination is 6.8 ns/op on both sides; the
+  apparent +7.5% on isCraftException sits inside the reference
+  branch's own noise band (11.9-13.3 ns over three runs).
   MIGRATION HAZARD, and it is not visible in those numbers. `scope ->
-  providedIn` fails loudly: the field is required, so every call site errors.
+providedIn` fails loudly: the field is required, so every call site errors.
   `code -> _tag` can fail SILENTLY: exception plumbing written as
   `X extends { code: infer C }` or `Extract<X, { readonly code: string }>`
   resolves to `never` instead of erroring. That is how route exhaustiveness
@@ -1188,9 +1209,9 @@
   passed. Anyone with generic types over craft exceptions should grep for those
   two shapes before trusting a green build.
   tools/craft-migrate-errors/ ships the codemod that did ~90% of this.
-- **effect:** task 1.4 — service scope becomes providedIn  ([f5b19d144](https://github.com/craft-ts/craft-ts/commit/f5b19d144))
-- **core:** suppression de track()  ([f8780ce67](https://github.com/craft-ts/craft-ts/commit/f8780ce67))
-- **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur  ([847ae73c5](https://github.com/craft-ts/craft-ts/commit/847ae73c5))
+- **effect:** task 1.4 — service scope becomes providedIn ([f5b19d144](https://github.com/craft-ts/craft-ts/commit/f5b19d144))
+- **core:** suppression de track() ([f8780ce67](https://github.com/craft-ts/craft-ts/commit/f8780ce67))
+- **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur ([847ae73c5](https://github.com/craft-ts/craft-ts/commit/847ae73c5))
 
 ### ❤️ Thank You
 
@@ -1287,7 +1308,7 @@ This was a version bump only, there were no code changes.
 - boot, build and serve the demo without Angular ([de1808c8](https://github.com/craft-ts/craft-ts/commit/de1808c8))
 - add Effect server function architecture demo ([ef34067e](https://github.com/craft-ts/craft-ts/commit/ef34067e))
 - enforce Effect v4 diagnostics ([d4147d7d](https://github.com/craft-ts/craft-ts/commit/d4147d7d))
-- detect server functions defined outside *.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
+- detect server functions defined outside \*.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
 - add SSR and hydration runtime ([803b66a0](https://github.com/craft-ts/craft-ts/commit/803b66a0))
 - pass npm OTP during release ([10b7c4c6](https://github.com/craft-ts/craft-ts/commit/10b7c4c6))
 - make craftMiddleware yieldable ([59c24215](https://github.com/craft-ts/craft-ts/commit/59c24215))
@@ -1307,7 +1328,7 @@ This was a version bump only, there were no code changes.
 - **core:** restore a resource without detaching it from its loader ([6f326bc9](https://github.com/craft-ts/craft-ts/commit/6f326bc9))
 - **core:** tell apart hosts that can exist several times ([cace8434](https://github.com/craft-ts/craft-ts/commit/cace8434))
 - **core:** do not record a moment identical to the current one ([4b37a5fd](https://github.com/craft-ts/craft-ts/commit/4b37a5fd))
-- **demo:** add the yield* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
+- **demo:** add the yield\* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
 - **demo:** profile editor state machine example ([273333c9](https://github.com/craft-ts/craft-ts/commit/273333c9))
 - **demo:** history and back navigation on the profile editor ([84e3af6d](https://github.com/craft-ts/craft-ts/commit/84e3af6d))
 - **demo:** one state machine per row ([94f743ed](https://github.com/craft-ts/craft-ts/commit/94f743ed))
@@ -1317,13 +1338,13 @@ This was a version bump only, there were no code changes.
 - **dev-tools:** extend architecture graph backends ([cd59da6e](https://github.com/craft-ts/craft-ts/commit/cd59da6e))
 - **dev-tools:** make craftStateMachine a host in the dependency graph ([8f62caae](https://github.com/craft-ts/craft-ts/commit/8f62caae))
 - **dev-tools:** style nodes in the graph, and the predicates over them ([f1d99ed6](https://github.com/craft-ts/craft-ts/commit/f1d99ed6))
-- **effect:** wave-0 throwaway prototype — yield* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
+- **effect:** wave-0 throwaway prototype — yield\* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
 - **effect:** wave 2 — the @craft-ts/effect bridge, on Effect v4 ([d2697034](https://github.com/craft-ts/craft-ts/commit/d2697034))
 - **effect:** wave 3, and close the 2.6 scope leak ([39a4e715](https://github.com/craft-ts/craft-ts/commit/39a4e715))
 - **effect:** close finding 0.1-b — Effect errors checked at compile time ([407eb146](https://github.com/craft-ts/craft-ts/commit/407eb146))
 - **effect:** task 3.3 — fine dependency-graph edges, completing wave 3 ([0b088eb9](https://github.com/craft-ts/craft-ts/commit/0b088eb9))
-- ⚠️  **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
-- ⚠️  **effect:** land wave 1 — _tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- ⚠️ **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- ⚠️ **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
 - **effect:** add Effect-aware Craft adapters ([3a037252](https://github.com/craft-ts/craft-ts/commit/3a037252))
 - **effect:** add Effect quickstart and adapter boundaries ([395b2880](https://github.com/craft-ts/craft-ts/commit/395b2880))
 - **effect:** restrict Effect usage to loaders ([f5fe9d05](https://github.com/craft-ts/craft-ts/commit/f5fe9d05))
@@ -1413,27 +1434,27 @@ This was a version bump only, there were no code changes.
 
 - **insert-select:** stop a selected item from depending on the whole collection ([21471f16](https://github.com/craft-ts/craft-ts/commit/21471f16))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **effect:** land wave 1 — _tag discriminant and providedIn scope  ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
   two public API renames.
-    craftException({ code }) -> craftException({ _tag })
-    craftService({ scope })  -> craftService({ providedIn })
+  craftException({ code }) -> craftException({ \_tag })
+  craftService({ scope }) -> craftService({ providedIn })
   Everything the Effect dossier needed is now on one branch: waves 0 through 3,
   finding 0.1-b closed, and the 2.6 scope leak fixed.
   Measured before merging (tools/effect-typecost/bench-wave1.mjs):
-    type-check   published build -0.00% instantiations; component specs -0.03%;
-                 effect specs -0.04% (marginally CHEAPER, because
-                 EffectExceptionOf collapsed from a transposition to the
-                 identity once craft adopted _tag). Core specs read +0.89%, but
-                 that program carries 32 diagnostics more than its baseline and
-                 TypeScript explores further in error recovery — the figure is
-                 confounded, not a cost.
-    runtime      identical. Discrimination is 6.8 ns/op on both sides; the
-                 apparent +7.5% on isCraftException sits inside the reference
-                 branch's own noise band (11.9-13.3 ns over three runs).
+  type-check published build -0.00% instantiations; component specs -0.03%;
+  effect specs -0.04% (marginally CHEAPER, because
+  EffectExceptionOf collapsed from a transposition to the
+  identity once craft adopted \_tag). Core specs read +0.89%, but
+  that program carries 32 diagnostics more than its baseline and
+  TypeScript explores further in error recovery — the figure is
+  confounded, not a cost.
+  runtime identical. Discrimination is 6.8 ns/op on both sides; the
+  apparent +7.5% on isCraftException sits inside the reference
+  branch's own noise band (11.9-13.3 ns over three runs).
   MIGRATION HAZARD, and it is not visible in those numbers. `scope ->
-  providedIn` fails loudly: the field is required, so every call site errors.
+providedIn` fails loudly: the field is required, so every call site errors.
   `code -> _tag` can fail SILENTLY: exception plumbing written as
   `X extends { code: infer C }` or `Extract<X, { readonly code: string }>`
   resolves to `never` instead of erroring. That is how route exhaustiveness
@@ -1441,7 +1462,7 @@ This was a version bump only, there were no code changes.
   passed. Anyone with generic types over craft exceptions should grep for those
   two shapes before trusting a green build.
   tools/craft-migrate-errors/ ships the codemod that did ~90% of this.
-- **effect:** task 1.4 — service scope becomes providedIn  ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
 
 ### ❤️ Thank You
 
@@ -1465,7 +1486,7 @@ This was a version bump only, there were no code changes.
 - boot, build and serve the demo without Angular ([de1808c8](https://github.com/craft-ts/craft-ts/commit/de1808c8))
 - add Effect server function architecture demo ([ef34067e](https://github.com/craft-ts/craft-ts/commit/ef34067e))
 - enforce Effect v4 diagnostics ([d4147d7d](https://github.com/craft-ts/craft-ts/commit/d4147d7d))
-- detect server functions defined outside *.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
+- detect server functions defined outside \*.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
 - add SSR and hydration runtime ([803b66a0](https://github.com/craft-ts/craft-ts/commit/803b66a0))
 - pass npm OTP during release ([10b7c4c6](https://github.com/craft-ts/craft-ts/commit/10b7c4c6))
 - make craftMiddleware yieldable ([59c24215](https://github.com/craft-ts/craft-ts/commit/59c24215))
@@ -1485,7 +1506,7 @@ This was a version bump only, there were no code changes.
 - **core:** restore a resource without detaching it from its loader ([6f326bc9](https://github.com/craft-ts/craft-ts/commit/6f326bc9))
 - **core:** tell apart hosts that can exist several times ([cace8434](https://github.com/craft-ts/craft-ts/commit/cace8434))
 - **core:** do not record a moment identical to the current one ([4b37a5fd](https://github.com/craft-ts/craft-ts/commit/4b37a5fd))
-- **demo:** add the yield* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
+- **demo:** add the yield\* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
 - **demo:** profile editor state machine example ([273333c9](https://github.com/craft-ts/craft-ts/commit/273333c9))
 - **demo:** history and back navigation on the profile editor ([84e3af6d](https://github.com/craft-ts/craft-ts/commit/84e3af6d))
 - **demo:** one state machine per row ([94f743ed](https://github.com/craft-ts/craft-ts/commit/94f743ed))
@@ -1495,13 +1516,13 @@ This was a version bump only, there were no code changes.
 - **dev-tools:** extend architecture graph backends ([cd59da6e](https://github.com/craft-ts/craft-ts/commit/cd59da6e))
 - **dev-tools:** make craftStateMachine a host in the dependency graph ([8f62caae](https://github.com/craft-ts/craft-ts/commit/8f62caae))
 - **dev-tools:** style nodes in the graph, and the predicates over them ([f1d99ed6](https://github.com/craft-ts/craft-ts/commit/f1d99ed6))
-- **effect:** wave-0 throwaway prototype — yield* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
+- **effect:** wave-0 throwaway prototype — yield\* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
 - **effect:** wave 2 — the @craft-ts/effect bridge, on Effect v4 ([d2697034](https://github.com/craft-ts/craft-ts/commit/d2697034))
 - **effect:** wave 3, and close the 2.6 scope leak ([39a4e715](https://github.com/craft-ts/craft-ts/commit/39a4e715))
 - **effect:** close finding 0.1-b — Effect errors checked at compile time ([407eb146](https://github.com/craft-ts/craft-ts/commit/407eb146))
 - **effect:** task 3.3 — fine dependency-graph edges, completing wave 3 ([0b088eb9](https://github.com/craft-ts/craft-ts/commit/0b088eb9))
-- ⚠️  **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
-- ⚠️  **effect:** land wave 1 — _tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- ⚠️ **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- ⚠️ **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
 - **effect:** add Effect-aware Craft adapters ([3a037252](https://github.com/craft-ts/craft-ts/commit/3a037252))
 - **effect:** add Effect quickstart and adapter boundaries ([395b2880](https://github.com/craft-ts/craft-ts/commit/395b2880))
 - **effect:** restrict Effect usage to loaders ([f5fe9d05](https://github.com/craft-ts/craft-ts/commit/f5fe9d05))
@@ -1590,27 +1611,27 @@ This was a version bump only, there were no code changes.
 
 - **insert-select:** stop a selected item from depending on the whole collection ([21471f16](https://github.com/craft-ts/craft-ts/commit/21471f16))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **effect:** land wave 1 — _tag discriminant and providedIn scope  ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
   two public API renames.
-    craftException({ code }) -> craftException({ _tag })
-    craftService({ scope })  -> craftService({ providedIn })
+  craftException({ code }) -> craftException({ \_tag })
+  craftService({ scope }) -> craftService({ providedIn })
   Everything the Effect dossier needed is now on one branch: waves 0 through 3,
   finding 0.1-b closed, and the 2.6 scope leak fixed.
   Measured before merging (tools/effect-typecost/bench-wave1.mjs):
-    type-check   published build -0.00% instantiations; component specs -0.03%;
-                 effect specs -0.04% (marginally CHEAPER, because
-                 EffectExceptionOf collapsed from a transposition to the
-                 identity once craft adopted _tag). Core specs read +0.89%, but
-                 that program carries 32 diagnostics more than its baseline and
-                 TypeScript explores further in error recovery — the figure is
-                 confounded, not a cost.
-    runtime      identical. Discrimination is 6.8 ns/op on both sides; the
-                 apparent +7.5% on isCraftException sits inside the reference
-                 branch's own noise band (11.9-13.3 ns over three runs).
+  type-check published build -0.00% instantiations; component specs -0.03%;
+  effect specs -0.04% (marginally CHEAPER, because
+  EffectExceptionOf collapsed from a transposition to the
+  identity once craft adopted \_tag). Core specs read +0.89%, but
+  that program carries 32 diagnostics more than its baseline and
+  TypeScript explores further in error recovery — the figure is
+  confounded, not a cost.
+  runtime identical. Discrimination is 6.8 ns/op on both sides; the
+  apparent +7.5% on isCraftException sits inside the reference
+  branch's own noise band (11.9-13.3 ns over three runs).
   MIGRATION HAZARD, and it is not visible in those numbers. `scope ->
-  providedIn` fails loudly: the field is required, so every call site errors.
+providedIn` fails loudly: the field is required, so every call site errors.
   `code -> _tag` can fail SILENTLY: exception plumbing written as
   `X extends { code: infer C }` or `Extract<X, { readonly code: string }>`
   resolves to `never` instead of erroring. That is how route exhaustiveness
@@ -1618,7 +1639,7 @@ This was a version bump only, there were no code changes.
   passed. Anyone with generic types over craft exceptions should grep for those
   two shapes before trusting a green build.
   tools/craft-migrate-errors/ ships the codemod that did ~90% of this.
-- **effect:** task 1.4 — service scope becomes providedIn  ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
 
 ### ❤️ Thank You
 
@@ -1642,7 +1663,7 @@ This was a version bump only, there were no code changes.
 - boot, build and serve the demo without Angular ([de1808c8](https://github.com/craft-ts/craft-ts/commit/de1808c8))
 - add Effect server function architecture demo ([ef34067e](https://github.com/craft-ts/craft-ts/commit/ef34067e))
 - enforce Effect v4 diagnostics ([d4147d7d](https://github.com/craft-ts/craft-ts/commit/d4147d7d))
-- detect server functions defined outside *.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
+- detect server functions defined outside \*.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
 - add SSR and hydration runtime ([803b66a0](https://github.com/craft-ts/craft-ts/commit/803b66a0))
 - pass npm OTP during release ([10b7c4c6](https://github.com/craft-ts/craft-ts/commit/10b7c4c6))
 - **component:** add scheduled each rendering ([2d7833b5](https://github.com/craft-ts/craft-ts/commit/2d7833b5))
@@ -1656,19 +1677,19 @@ This was a version bump only, there were no code changes.
 - **core:** restore a resource without detaching it from its loader ([6f326bc9](https://github.com/craft-ts/craft-ts/commit/6f326bc9))
 - **core:** tell apart hosts that can exist several times ([cace8434](https://github.com/craft-ts/craft-ts/commit/cace8434))
 - **core:** do not record a moment identical to the current one ([4b37a5fd](https://github.com/craft-ts/craft-ts/commit/4b37a5fd))
-- **demo:** add the yield* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
+- **demo:** add the yield\* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
 - **demo:** profile editor state machine example ([273333c9](https://github.com/craft-ts/craft-ts/commit/273333c9))
 - **demo:** history and back navigation on the profile editor ([84e3af6d](https://github.com/craft-ts/craft-ts/commit/84e3af6d))
 - **demo:** one state machine per row ([94f743ed](https://github.com/craft-ts/craft-ts/commit/94f743ed))
 - **dev-tools:** extend architecture graph backends ([cd59da6e](https://github.com/craft-ts/craft-ts/commit/cd59da6e))
 - **dev-tools:** make craftStateMachine a host in the dependency graph ([8f62caae](https://github.com/craft-ts/craft-ts/commit/8f62caae))
-- **effect:** wave-0 throwaway prototype — yield* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
+- **effect:** wave-0 throwaway prototype — yield\* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
 - **effect:** wave 2 — the @craft-ts/effect bridge, on Effect v4 ([d2697034](https://github.com/craft-ts/craft-ts/commit/d2697034))
 - **effect:** wave 3, and close the 2.6 scope leak ([39a4e715](https://github.com/craft-ts/craft-ts/commit/39a4e715))
 - **effect:** close finding 0.1-b — Effect errors checked at compile time ([407eb146](https://github.com/craft-ts/craft-ts/commit/407eb146))
 - **effect:** task 3.3 — fine dependency-graph edges, completing wave 3 ([0b088eb9](https://github.com/craft-ts/craft-ts/commit/0b088eb9))
-- ⚠️  **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
-- ⚠️  **effect:** land wave 1 — _tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- ⚠️ **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- ⚠️ **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
 - **effect:** add Effect-aware Craft adapters ([3a037252](https://github.com/craft-ts/craft-ts/commit/3a037252))
 - **effect:** add Effect quickstart and adapter boundaries ([395b2880](https://github.com/craft-ts/craft-ts/commit/395b2880))
 - **effect:** restrict Effect usage to loaders ([f5fe9d05](https://github.com/craft-ts/craft-ts/commit/f5fe9d05))
@@ -1747,27 +1768,27 @@ This was a version bump only, there were no code changes.
 
 - **insert-select:** stop a selected item from depending on the whole collection ([21471f16](https://github.com/craft-ts/craft-ts/commit/21471f16))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **effect:** land wave 1 — _tag discriminant and providedIn scope  ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
   two public API renames.
-    craftException({ code }) -> craftException({ _tag })
-    craftService({ scope })  -> craftService({ providedIn })
+  craftException({ code }) -> craftException({ \_tag })
+  craftService({ scope }) -> craftService({ providedIn })
   Everything the Effect dossier needed is now on one branch: waves 0 through 3,
   finding 0.1-b closed, and the 2.6 scope leak fixed.
   Measured before merging (tools/effect-typecost/bench-wave1.mjs):
-    type-check   published build -0.00% instantiations; component specs -0.03%;
-                 effect specs -0.04% (marginally CHEAPER, because
-                 EffectExceptionOf collapsed from a transposition to the
-                 identity once craft adopted _tag). Core specs read +0.89%, but
-                 that program carries 32 diagnostics more than its baseline and
-                 TypeScript explores further in error recovery — the figure is
-                 confounded, not a cost.
-    runtime      identical. Discrimination is 6.8 ns/op on both sides; the
-                 apparent +7.5% on isCraftException sits inside the reference
-                 branch's own noise band (11.9-13.3 ns over three runs).
+  type-check published build -0.00% instantiations; component specs -0.03%;
+  effect specs -0.04% (marginally CHEAPER, because
+  EffectExceptionOf collapsed from a transposition to the
+  identity once craft adopted \_tag). Core specs read +0.89%, but
+  that program carries 32 diagnostics more than its baseline and
+  TypeScript explores further in error recovery — the figure is
+  confounded, not a cost.
+  runtime identical. Discrimination is 6.8 ns/op on both sides; the
+  apparent +7.5% on isCraftException sits inside the reference
+  branch's own noise band (11.9-13.3 ns over three runs).
   MIGRATION HAZARD, and it is not visible in those numbers. `scope ->
-  providedIn` fails loudly: the field is required, so every call site errors.
+providedIn` fails loudly: the field is required, so every call site errors.
   `code -> _tag` can fail SILENTLY: exception plumbing written as
   `X extends { code: infer C }` or `Extract<X, { readonly code: string }>`
   resolves to `never` instead of erroring. That is how route exhaustiveness
@@ -1775,7 +1796,7 @@ This was a version bump only, there were no code changes.
   passed. Anyone with generic types over craft exceptions should grep for those
   two shapes before trusting a green build.
   tools/craft-migrate-errors/ ships the codemod that did ~90% of this.
-- **effect:** task 1.4 — service scope becomes providedIn  ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
 
 ### ❤️ Thank You
 
@@ -1799,7 +1820,7 @@ This was a version bump only, there were no code changes.
 - boot, build and serve the demo without Angular ([de1808c8](https://github.com/craft-ts/craft-ts/commit/de1808c8))
 - add Effect server function architecture demo ([ef34067e](https://github.com/craft-ts/craft-ts/commit/ef34067e))
 - enforce Effect v4 diagnostics ([d4147d7d](https://github.com/craft-ts/craft-ts/commit/d4147d7d))
-- detect server functions defined outside *.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
+- detect server functions defined outside \*.fn-serveur.ts files ([454e6ef0](https://github.com/craft-ts/craft-ts/commit/454e6ef0))
 - add SSR and hydration runtime ([803b66a0](https://github.com/craft-ts/craft-ts/commit/803b66a0))
 - pass npm OTP during release ([10b7c4c6](https://github.com/craft-ts/craft-ts/commit/10b7c4c6))
 - **component:** add scheduled each rendering ([2d7833b5](https://github.com/craft-ts/craft-ts/commit/2d7833b5))
@@ -1813,19 +1834,19 @@ This was a version bump only, there were no code changes.
 - **core:** restore a resource without detaching it from its loader ([6f326bc9](https://github.com/craft-ts/craft-ts/commit/6f326bc9))
 - **core:** tell apart hosts that can exist several times ([cace8434](https://github.com/craft-ts/craft-ts/commit/cace8434))
 - **core:** do not record a moment identical to the current one ([4b37a5fd](https://github.com/craft-ts/craft-ts/commit/4b37a5fd))
-- **demo:** add the yield* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
+- **demo:** add the yield\* Effect example, with a live pump trace ([347aa2df](https://github.com/craft-ts/craft-ts/commit/347aa2df))
 - **demo:** profile editor state machine example ([273333c9](https://github.com/craft-ts/craft-ts/commit/273333c9))
 - **demo:** history and back navigation on the profile editor ([84e3af6d](https://github.com/craft-ts/craft-ts/commit/84e3af6d))
 - **demo:** one state machine per row ([94f743ed](https://github.com/craft-ts/craft-ts/commit/94f743ed))
 - **dev-tools:** extend architecture graph backends ([cd59da6e](https://github.com/craft-ts/craft-ts/commit/cd59da6e))
 - **dev-tools:** make craftStateMachine a host in the dependency graph ([8f62caae](https://github.com/craft-ts/craft-ts/commit/8f62caae))
-- **effect:** wave-0 throwaway prototype — yield* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
+- **effect:** wave-0 throwaway prototype — yield\* Effect in the craft pump ([cfdbaa49](https://github.com/craft-ts/craft-ts/commit/cfdbaa49))
 - **effect:** wave 2 — the @craft-ts/effect bridge, on Effect v4 ([d2697034](https://github.com/craft-ts/craft-ts/commit/d2697034))
 - **effect:** wave 3, and close the 2.6 scope leak ([39a4e715](https://github.com/craft-ts/craft-ts/commit/39a4e715))
 - **effect:** close finding 0.1-b — Effect errors checked at compile time ([407eb146](https://github.com/craft-ts/craft-ts/commit/407eb146))
 - **effect:** task 3.3 — fine dependency-graph edges, completing wave 3 ([0b088eb9](https://github.com/craft-ts/craft-ts/commit/0b088eb9))
-- ⚠️  **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
-- ⚠️  **effect:** land wave 1 — _tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- ⚠️ **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- ⚠️ **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
 - **effect:** add Effect-aware Craft adapters ([3a037252](https://github.com/craft-ts/craft-ts/commit/3a037252))
 - **effect:** add Effect quickstart and adapter boundaries ([395b2880](https://github.com/craft-ts/craft-ts/commit/395b2880))
 - **effect:** restrict Effect usage to loaders ([f5fe9d05](https://github.com/craft-ts/craft-ts/commit/f5fe9d05))
@@ -1903,27 +1924,27 @@ This was a version bump only, there were no code changes.
 
 - **insert-select:** stop a selected item from depending on the whole collection ([21471f16](https://github.com/craft-ts/craft-ts/commit/21471f16))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **effect:** land wave 1 — _tag discriminant and providedIn scope  ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
+- **effect:** land wave 1 — \_tag discriminant and providedIn scope ([d81618e4](https://github.com/craft-ts/craft-ts/commit/d81618e4))
   two public API renames.
-    craftException({ code }) -> craftException({ _tag })
-    craftService({ scope })  -> craftService({ providedIn })
+  craftException({ code }) -> craftException({ \_tag })
+  craftService({ scope }) -> craftService({ providedIn })
   Everything the Effect dossier needed is now on one branch: waves 0 through 3,
   finding 0.1-b closed, and the 2.6 scope leak fixed.
   Measured before merging (tools/effect-typecost/bench-wave1.mjs):
-    type-check   published build -0.00% instantiations; component specs -0.03%;
-                 effect specs -0.04% (marginally CHEAPER, because
-                 EffectExceptionOf collapsed from a transposition to the
-                 identity once craft adopted _tag). Core specs read +0.89%, but
-                 that program carries 32 diagnostics more than its baseline and
-                 TypeScript explores further in error recovery — the figure is
-                 confounded, not a cost.
-    runtime      identical. Discrimination is 6.8 ns/op on both sides; the
-                 apparent +7.5% on isCraftException sits inside the reference
-                 branch's own noise band (11.9-13.3 ns over three runs).
+  type-check published build -0.00% instantiations; component specs -0.03%;
+  effect specs -0.04% (marginally CHEAPER, because
+  EffectExceptionOf collapsed from a transposition to the
+  identity once craft adopted \_tag). Core specs read +0.89%, but
+  that program carries 32 diagnostics more than its baseline and
+  TypeScript explores further in error recovery — the figure is
+  confounded, not a cost.
+  runtime identical. Discrimination is 6.8 ns/op on both sides; the
+  apparent +7.5% on isCraftException sits inside the reference
+  branch's own noise band (11.9-13.3 ns over three runs).
   MIGRATION HAZARD, and it is not visible in those numbers. `scope ->
-  providedIn` fails loudly: the field is required, so every call site errors.
+providedIn` fails loudly: the field is required, so every call site errors.
   `code -> _tag` can fail SILENTLY: exception plumbing written as
   `X extends { code: infer C }` or `Extract<X, { readonly code: string }>`
   resolves to `never` instead of erroring. That is how route exhaustiveness
@@ -1931,7 +1952,7 @@ This was a version bump only, there were no code changes.
   passed. Anyone with generic types over craft exceptions should grep for those
   two shapes before trusting a green build.
   tools/craft-migrate-errors/ ships the codemod that did ~90% of this.
-- **effect:** task 1.4 — service scope becomes providedIn  ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
+- **effect:** task 1.4 — service scope becomes providedIn ([f5b19d14](https://github.com/craft-ts/craft-ts/commit/f5b19d14))
 
 ### ❤️ Thank You
 
@@ -2178,8 +2199,8 @@ This was a version bump only, there were no code changes.
 - update version to 0.5.1-beta.0 in package.json ([5b2cace](https://github.com/craft-ts/craft-ts/commit/5b2cace))
 - add per-file DI checks and ESLint workflow documentation ([f097662](https://github.com/craft-ts/craft-ts/commit/f097662))
 - **core:** infrastructure CraftPrimitiveGen + craftUse ([03e2fc6](https://github.com/craft-ts/craft-ts/commit/03e2fc6))
-- ⚠️  **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur ([847ae73](https://github.com/craft-ts/craft-ts/commit/847ae73))
-- ⚠️  **core:** suppression de track() ([f8780ce](https://github.com/craft-ts/craft-ts/commit/f8780ce))
+- ⚠️ **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur ([847ae73](https://github.com/craft-ts/craft-ts/commit/847ae73))
+- ⚠️ **core:** suppression de track() ([f8780ce](https://github.com/craft-ts/craft-ts/commit/f8780ce))
 - **core:** re-run loader on every imperative method call ([d72118d](https://github.com/craft-ts/craft-ts/commit/d72118d))
 - **dev-tools:** codemod migrate-primitive-generators ([25c08b7](https://github.com/craft-ts/craft-ts/commit/25c08b7))
 - **dev-tools:** règle require-primitive-generator-unwrap + maj des codemods ([3655a7e](https://github.com/craft-ts/craft-ts/commit/3655a7e))
@@ -2193,10 +2214,10 @@ This was a version bump only, there were no code changes.
 - improve documentation clarity and correct typos across multiple files ([52859fb](https://github.com/craft-ts/craft-ts/commit/52859fb))
 - **release:** install dependencies before local builds ([cd65e34](https://github.com/craft-ts/craft-ts/commit/cd65e34))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **core:** suppression de track()  ([f8780ce](https://github.com/craft-ts/craft-ts/commit/f8780ce))
-- **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur  ([847ae73](https://github.com/craft-ts/craft-ts/commit/847ae73))
+- **core:** suppression de track() ([f8780ce](https://github.com/craft-ts/craft-ts/commit/f8780ce))
+- **core:** state/query/mutation/asyncProcess/queryParam retournent un générateur ([847ae73](https://github.com/craft-ts/craft-ts/commit/847ae73))
 
 ### ❤️ Thank You
 
