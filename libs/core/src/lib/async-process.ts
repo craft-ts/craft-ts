@@ -65,7 +65,7 @@ import {
   ɵcurrentCorrelationId,
 } from './correlation-id';
 import {
-  createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
   type NamedCraftPrimitiveGen,
@@ -310,7 +310,32 @@ export type AsyncProcessRef<
   ]
 >;
 
+/** `providers` moved to `.pipe(withProviders(...))`: a stray key is an error. */
 type AsyncProcessConfig<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  ParamsYielded = never,
+  MethodYielded = never,
+  LoaderYielded = never,
+  StreamYielded = never,
+> = AsyncProcessConfigBase<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  ParamsYielded,
+  MethodYielded,
+  LoaderYielded,
+  StreamYielded
+> & {
+  readonly providers?: never;
+};
+
+type AsyncProcessConfigBase<
   ResourceState,
   Params,
   ParamsArgs,
@@ -581,7 +606,6 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   GroupIdentifier extends string = string,
-  Providers extends readonly Provider[] = never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -606,7 +630,6 @@ export function asyncProcess<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     params?: never;
@@ -629,7 +652,7 @@ export function asyncProcess<
       LoaderYielded,
       never,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -645,7 +668,6 @@ export function asyncProcess<
   LoaderYielded = never,
   GroupIdentifier extends string = string,
   InsertionYielded = never,
-  Providers extends readonly Provider[] = never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -670,7 +692,6 @@ export function asyncProcess<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     params?: never;
@@ -703,7 +724,7 @@ export function asyncProcess<
       LoaderYielded,
       never,
       InsertionYielded,
-      Providers,
+      never,
       InsertionOutputs<InsertionYielded>
     >,
     false,
@@ -1031,12 +1052,6 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params: ExtractCraftException<AsyncProcessParams>;
     loader:
@@ -1055,8 +1070,7 @@ export function asyncProcess<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > &
-    Config,
+  >,
 ): NamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
@@ -1073,7 +1087,7 @@ export function asyncProcess<
       LoaderYielded,
       StreamYielded,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -1092,12 +1106,6 @@ export function asyncProcess<
   LoaderYielded = never,
   StreamYielded = never,
   Insertion1Yielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params: ExtractCraftException<AsyncProcessParams>;
     loader:
@@ -1116,8 +1124,7 @@ export function asyncProcess<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > &
-    Config,
+  >,
   insertion1: InsertionsResourcesFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<AsyncProcesstate>>,
@@ -1144,7 +1151,7 @@ export function asyncProcess<
       LoaderYielded,
       StreamYielded,
       Insertion1Yielded,
-      Providers,
+      never,
       InsertionOutputs<Insertion1Yielded>
     >,
     false,
@@ -1161,9 +1168,13 @@ export function asyncProcess(
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-  return createNamedPrimitiveGen(
-    name,
-    createAsyncProcessRef(name, AsyncProcessConfig, ...insertions),
+  return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+    createAsyncProcessRef(
+      name,
+      AsyncProcessConfig,
+      scopeProviders,
+      ...insertions,
+    ),
   );
 }
 
@@ -1177,12 +1188,6 @@ function createAsyncProcessRef<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params: ExtractCraftException<AsyncProcessParams>;
     loader:
@@ -1201,7 +1206,8 @@ function createAsyncProcessRef<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > & { providers?: readonly Provider[] },
+  >,
+  scopeProviders: readonly Provider[],
   ...insertions: any[]
 ): AsyncProcessOutput<
   AsyncProcesstate,
@@ -1218,7 +1224,7 @@ function createAsyncProcessRef<
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
   const asyncExtraProviders = [
     provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
-    ...(AsyncProcessConfig.providers ?? []),
+    ...scopeProviders,
   ];
   let injector: CraftInjector | undefined;
   if (

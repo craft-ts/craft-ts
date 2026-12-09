@@ -483,6 +483,7 @@ export {
   stripExposeRequest,
   isCraftExposeRequest,
   createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
   craftExpose,
   createPrimitiveGen,
   isCraftPrimitiveGen,
@@ -502,6 +503,7 @@ export {
   type UntypedExposure,
 } from './lib/craft-primitive-gen';
 export * from './lib/craft-use';
+export { withProviders } from './lib/with-providers';
 export {
   markCraftMethod,
   isCraftMethod,

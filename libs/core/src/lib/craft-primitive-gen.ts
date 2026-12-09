@@ -1,9 +1,15 @@
-import { isSignal, type CraftInjector, type Signal } from './host/craft-compat';
+import {
+  isSignal,
+  type CraftInjector,
+  type Provider,
+  type Signal,
+} from './host/craft-compat';
 import {
   CRAFT_EXPOSE_MARKER,
   SERVICE_TRACKED_DEPS_REQUEST_MARKER,
 } from './craft-generator-runtime';
 import type { ConcreteServiceScope } from './craft-service.shared';
+import type { BrandedServiceProvider } from './craft-service/service-types';
 import type { SERVICE_HELPER_DEPENDENCIES } from './craft-service';
 import type { CraftGenExceptionMarker } from './craft-gen';
 import {
@@ -161,18 +167,64 @@ export type NamedCraftPrimitiveGen<
   Name extends string,
   Ref,
   ExceptionRef = Ref,
+  Satisfied extends string = never,
 > = Generator<
   // Like the exposure, retain the literal name on the dependency carrier.
   // Otherwise an inferred union can collapse a state listening to a source
   // into the source's smaller dependency map and lose the listener's services.
   | (ServiceTrackedDepsRequest<
-      EmptyDepMapToNever<HelperDependencyMap<NamedPrimitive<Name, Ref>>>
+      EmptyDepMapToNever<
+        SatisfyDependencies<
+          HelperDependencyMap<NamedPrimitive<Name, Ref>>,
+          Satisfied
+        >
+      >
     > & { readonly __craftNamedPrimitiveDeps?: Name })
   | PrimitiveExceptionMarker<ExceptionRef>
   | CraftExposeRequest<Name, NamedPrimitive<Name, Ref>>,
   NamedPrimitive<Name, Ref>,
   unknown
->;
+> & {
+  /**
+   * Applies provider operators to the primitive before it is created:
+   * `query('users', {...}).pipe(withProviders(() => [provideUserApi()]))`.
+   * The services a provider satisfies leave the primitive's dependencies.
+   */
+  pipe<const Providers extends readonly Provider[]>(
+    operator: PrimitiveProvidersOperator<Providers>,
+  ): NamedCraftPrimitiveGen<
+    Name,
+    Ref,
+    ExceptionRef,
+    Satisfied | ProvidedServiceNames<Providers>
+  >;
+};
+
+/** The dependencies of a primitive minus the services a scope provides. */
+export type SatisfyDependencies<Deps, Satisfied extends string> = [
+  Satisfied,
+] extends [never]
+  ? Deps
+  : { [K in keyof Deps as K extends Satisfied ? never : K]: Deps[K] };
+
+/** The service names a provider list provides. */
+export type ProvidedServiceNames<Providers> =
+  Providers extends readonly (infer P)[]
+    ? P extends BrandedServiceProvider<infer Name, any, any>
+      ? Name
+      : never
+    : never;
+
+/**
+ * An operator that declares the providers of a primitive's own scope. Built by
+ * `withProviders(() => [...])`; its list is read when the primitive is created.
+ */
+export type PrimitiveProvidersOperator<
+  Providers extends readonly Provider[] = readonly Provider[],
+> = {
+  (gen: never): never;
+  readonly [PRIMITIVE_PROVIDERS]: () => Providers;
+};
 
 /** A generator's `Yielded` union without its exposure requests. */
 export type WithoutExposeRequests<Yielded> =
@@ -279,6 +331,70 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
   return Object.assign(gen, {
     [CRAFT_PRIMITIVE_GEN_MARKER]: true,
   }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
+}
+
+/** Carried by the operator of `withProviders(...)` applied to a primitive. */
+export const PRIMITIVE_PROVIDERS = Symbol('craft-primitive-providers');
+const WITH_PRIMITIVE_PROVIDERS = Symbol('craft-with-primitive-providers');
+
+/**
+ * A named primitive whose ref is created when `yield*` drives it, not when it
+ * is called: what `.pipe(withProviders(...))` adds is in the scope before the
+ * ref exists. `build` receives the providers the pipe declared.
+ */
+export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
+  name: Name,
+  build: (providers: readonly Provider[]) => Ref,
+  options?: Parameters<typeof createNamedPrimitiveGen>[2],
+  declared: readonly (() => readonly Provider[])[] = [],
+): NamedCraftPrimitiveGen<Name, Ref> {
+  let self: NamedCraftPrimitiveGen<Name, Ref>;
+  const gen = (function* () {
+    const inner = createNamedPrimitiveGen(
+      name,
+      build(declared.flatMap((providers) => providers())),
+      options,
+    );
+    return yield* inner;
+  })();
+
+  self = Object.assign(gen, {
+    [CRAFT_PRIMITIVE_GEN_MARKER]: true,
+    [WITH_PRIMITIVE_PROVIDERS]: (providers: () => readonly Provider[]) =>
+      createLazyNamedPrimitiveGen(name, build, options, [
+        ...declared,
+        providers,
+      ]),
+    pipe: (...operators: readonly PrimitiveProvidersOperator[]) =>
+      operators.reduce<unknown>((current, operator) => {
+        const apply = (
+          current as {
+            readonly [WITH_PRIMITIVE_PROVIDERS]?: (
+              providers: () => readonly Provider[],
+            ) => unknown;
+          }
+        )[WITH_PRIMITIVE_PROVIDERS];
+        if (!apply || !(PRIMITIVE_PROVIDERS in operator)) {
+          throw new Error(
+            'A primitive can only be piped through withProviders(...).',
+          );
+        }
+        return apply(operator[PRIMITIVE_PROVIDERS]);
+      }, self),
+  }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
+  return self;
+}
+
+/**
+ * The `withProviders(...)` operator of a primitive, built from the callback
+ * that lists its providers.
+ */
+export function ɵprimitiveProvidersOperator<
+  const Providers extends readonly Provider[],
+>(providers: () => Providers): PrimitiveProvidersOperator<Providers> {
+  return Object.assign(() => undefined as never, {
+    [PRIMITIVE_PROVIDERS]: providers,
+  });
 }
 
 /**
