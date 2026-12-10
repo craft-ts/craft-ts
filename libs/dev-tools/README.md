@@ -170,6 +170,23 @@ The graph records services, primitives, route ownership, HTTP endpoints,
 browser boundaries, and dependency edges. It can be extended with a catalog for
 backend or other TypeScript sources.
 
+The command caches its analysis automatically. Checkouts with the same
+TypeScript program, configuration, installed types, and analyser can reuse
+it. The command prints whether it restored or recomputed the graph, then
+writes the requested formats with paths for the current checkout. The
+coverage and Git churn options are applied to each output run.
+
+Architecture suites can use `loadCachedDependencyGraph` from
+`@craft-ts/dev-tools`. The built-in `collectRouteNavigations` supports this
+cache. On a graph miss, its per-file cache restores candidate call positions,
+then resolves types and route ownership in the current program and graph.
+Custom collectors are run directly.
+
+The cache lives in `$XDG_CACHE_HOME/craft-ts/graph`, with `~/.cache` as
+the default base directory. Set `CRAFT_GRAPH_CACHE_DIR` to choose another
+directory, or use `--no-cache` for a fresh analysis. Runs with `--docs`
+analyse directly because they also read Markdown.
+
 ## Folder layout proposal
 
 For CraftTS projects with a fresh `DependencyGraph v1`, `craft organize` builds

@@ -33,6 +33,14 @@ import { MyRouteLoadErrorScreen } from './my-route-load-error-screen';
  * shell, the real route table and the storage the app config provides. Each
  * test proves its route by the activation the router reports for it.
  */
+const requestedRoutes = process.env['CRAFT_DEMO_AFFECTED_ROUTES'];
+const affectedRoutes = requestedRoutes
+  ? new Set<string>(JSON.parse(requestedRoutes))
+  : undefined;
+const unrelatedTo = (...routes: string[]) =>
+  affectedRoutes !== undefined &&
+  !routes.some((route) => affectedRoutes.has(route));
+
 describe('demo pages', () => {
   let mounted: { destroy(): void } | undefined;
 
@@ -131,7 +139,7 @@ describe('demo pages', () => {
       timeout: 10_000,
     });
 
-  it.each([
+  const pages = [
     ['', 'demo:'],
     ['query/1', 'demo:query/:userId'],
     ['mutation/1', 'demo:mutation/:userId'],
@@ -188,11 +196,17 @@ describe('demo pages', () => {
     ['effect-ui/auth/login', 'effectUi:auth/login'],
     ['effect-ui/people', 'effectUi:people'],
     ['effect-ui/people/2', 'effectUi:people/:personId'],
-  ])('opens /%s', async (url, route) => {
-    expect((await open(url, route)).activated).toContain(route);
-  });
+  ] as const;
+  for (const [url, route] of pages) {
+    it.runIf(!unrelatedTo(route))(`opens /${url}`, async () => {
+      expect((await open(url, route)).activated).toContain(route);
+    });
+  }
 
-  it('opens a team member inside the lazy team layout', async () => {
+  it('opens a team member inside the lazy team layout', async ({ skip }) => {
+    skip(
+      unrelatedTo('demo:craft/lazy-layout/:teamId', 'lazyLayout:users/:userId'),
+    );
     const { activated } = await open(
       'craft/lazy-layout/core/users/1',
       'lazyLayout:users/:userId',
@@ -205,7 +219,8 @@ describe('demo pages', () => {
     );
   });
 
-  it('opens the guarded page for a signed-in user', async () => {
+  it('opens the guarded page for a signed-in user', async ({ skip }) => {
+    skip(unrelatedTo('demo:guard-demo'));
     const auth = {
       auth: {
         *value() {
@@ -221,7 +236,10 @@ describe('demo pages', () => {
     expect(activated).toContain('demo:guard-demo');
   });
 
-  it('loads the teams, then reloads them behind the pending boundary', async () => {
+  it('loads the teams, then reloads them behind the pending boundary', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('demo:pending-node'));
     const { element } = await open('pending-node', 'demo:pending-node');
     await showsText(element, '3 people');
     await click(element, 'reload');
@@ -232,13 +250,15 @@ describe('demo pages', () => {
     );
   });
 
-  it('moves to the next user', async () => {
+  it('moves to the next user', async ({ skip }) => {
+    skip(unrelatedTo('demo:query/:userId'));
     const page = await open('query/1', 'demo:query/:userId');
     await click(page.element, 'GoToNextUser');
     await vi.waitFor(() => expect(page.urls).toContain('/query/2'));
   });
 
-  it('sends Chloe a heartbeat', async () => {
+  it('sends Chloe a heartbeat', async ({ skip }) => {
+    skip(unrelatedTo('demo:temporal-stream-replay'));
     const { element } = await open(
       'temporal-stream-replay',
       'demo:temporal-stream-replay',
@@ -247,7 +267,10 @@ describe('demo pages', () => {
     await showsText(element, 'heartbeat');
   });
 
-  it('navigates with a valid, then an undecodable query parameter', async () => {
+  it('navigates with a valid, then an undecodable query parameter', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('demo:exception-query-params'));
     const page = await open(
       'exception-query-params',
       'demo:exception-query-params',
@@ -258,7 +281,8 @@ describe('demo pages', () => {
     );
   });
 
-  it('changes the page size of the list', async () => {
+  it('changes the page size of the list', async ({ skip }) => {
+    skip(unrelatedTo('demo:query-params'));
     const page = await open('query-params', 'demo:query-params');
     const select = await vi.waitFor(() => {
       const found = page.element.querySelector<HTMLSelectElement>(
@@ -307,7 +331,8 @@ describe('demo pages', () => {
     vi.unstubAllGlobals();
   });
 
-  it('searches books once the debounce window is over', async () => {
+  it('searches books once the debounce window is over', async ({ skip }) => {
+    skip(unrelatedTo('demo:debounced-web-search'));
     answerHttp(200, {
       numFound: 1,
       docs: [
@@ -328,13 +353,19 @@ describe('demo pages', () => {
     expect(element.textContent).toContain('Frank Herbert');
   });
 
-  it('loads the user, whose query has business exceptions', async () => {
+  it('loads the user, whose query has business exceptions', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('demo:exceptions'));
     const { element } = await open('exceptions', 'demo:exceptions');
     await showsText(element, 'John Doe');
     expect(element.textContent).toContain('john@doe.dev');
   });
 
-  it('tells the users API asked for a password', async () => {
+  it('tells the users API asked for a password', async ({ skip }) => {
+    skip(
+      unrelatedTo('demo:craft/lazy-layout/:teamId', 'lazyLayout:users/:userId'),
+    );
     answerHttp(400, {
       code: 'PASSWORD_REQUIRED',
       message: 'Password is required',
@@ -346,7 +377,10 @@ describe('demo pages', () => {
     await showsText(element, 'Query status: exception');
   });
 
-  it('renames a user, the row alone waiting for its mutation', async () => {
+  it('renames a user, the row alone waiting for its mutation', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('demo:granular-mutation'));
     const { element } = await open(
       'granular-mutation',
       'demo:granular-mutation',
@@ -368,7 +402,8 @@ describe('demo pages', () => {
     });
   }, 30_000);
 
-  it('signs in with a valid email and password', async () => {
+  it('signs in with a valid email and password', async ({ skip }) => {
+    skip(unrelatedTo('demo:login-form'));
     const { element } = await open('login-form', 'demo:login-form');
     await type(element, 'email', 'ada@example.com');
     await type(element, 'password', 'analytical');
@@ -383,7 +418,10 @@ describe('demo pages', () => {
     await showsText(element, 'Login form submitted.');
   });
 
-  it('keeps guests on sign-in after refusal and reacts to sign-in and sign-out', async () => {
+  it('keeps guests on sign-in after refusal and reacts to sign-in and sign-out', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('effectUi:auth', 'effectUi:auth/login'));
     const { element } = await open(
       'effect-ui/auth/settings',
       'effectUi:auth/login',
@@ -402,7 +440,10 @@ describe('demo pages', () => {
     await showsText(element, 'A public page.');
   }, 15_000);
 
-  it('resets the counter after a delay and toggles auto-count', async () => {
+  it('resets the counter after a delay and toggles auto-count', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('demo:counter'));
     const { element } = await open('counter', 'demo:counter');
     const value = () =>
       element.querySelector('[data-testid="counter-value"]')?.textContent;
@@ -417,7 +458,8 @@ describe('demo pages', () => {
     await showsText(element, 'Auto-count');
   });
 
-  it('resets the Effect UI counter once the delay ends', async () => {
+  it('resets the Effect UI counter once the delay ends', async ({ skip }) => {
+    skip(unrelatedTo('effectUi:counter'));
     const { element } = await open('effect-ui/counter', 'effectUi:counter');
     const value = () => element.querySelector('[role="status"]')?.textContent;
     await click(element, 'increment');
@@ -426,7 +468,8 @@ describe('demo pages', () => {
     await vi.waitFor(() => expect(value()).toBe('0'), { timeout: 5_000 });
   });
 
-  it('previews the text file the user chose', async () => {
+  it('previews the text file the user chose', async ({ skip }) => {
+    skip(unrelatedTo('effectUi:file-preview'));
     const { element } = await open(
       'effect-ui/file-preview',
       'effectUi:file-preview',
@@ -452,7 +495,8 @@ describe('demo pages', () => {
     await showsText(element, 'notes.txt: 2 lines');
   });
 
-  it('issues an invoice behind the pending boundary', async () => {
+  it('issues an invoice behind the pending boundary', async ({ skip }) => {
+    skip(unrelatedTo('demo:pending-node/exception'));
     const { element } = await open(
       'pending-node/exception',
       'demo:pending-node/exception',
@@ -461,7 +505,8 @@ describe('demo pages', () => {
     await showsText(element, 'INV-2026-014 — 42.00 €');
   });
 
-  it('adds, completes and deletes a todo', async () => {
+  it('adds, completes and deletes a todo', async ({ skip }) => {
+    skip(unrelatedTo('demo:playground'));
     const { element } = await open('playground', 'demo:playground');
     const title = 'Write the release notes';
     await type(element, 'title', title);
@@ -487,7 +532,8 @@ describe('demo pages', () => {
     });
   }, 30_000);
 
-  it('clears the cache, then asks to reload the page', async () => {
+  it('clears the cache, then asks to reload the page', async ({ skip }) => {
+    skip(unrelatedTo('demo:'));
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
     const { element } = await open('', 'demo:');
     await click(element, 'clearCache');
@@ -498,7 +544,8 @@ describe('demo pages', () => {
     );
   });
 
-  it('retries the page whose code failed to load', async () => {
+  it('retries the page whose code failed to load', async ({ skip }) => {
+    skip(unrelatedTo('demo:', 'demo:i18n'));
     const page = await open('', 'demo:');
     // The router keeps the failure for the screen the app config names.
     setActiveCraftRouteLoadError(

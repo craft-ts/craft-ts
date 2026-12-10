@@ -80,6 +80,8 @@ export default defineConfig({
     setupFiles: [
       path.join(workspaceRoot, 'libs/core/src/behavior-proofs.vitest-setup.ts'),
     ],
-    reporters: ['default', behaviorProofReporter({ rootDir: root })],
+    reporters: process.env['CRAFT_DEMO_AFFECTED_REPORT']
+      ? ['default']
+      : ['default', behaviorProofReporter({ rootDir: root })],
   },
 });

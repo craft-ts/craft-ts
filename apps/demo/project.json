@@ -106,6 +106,13 @@
       },
       "outputs": ["{projectRoot}/.craft/behavior-proofs.json"]
     },
+    "affected-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/demo-affected.mjs"
+      },
+      "cache": false
+    },
     "architecture": {
       "executor": "nx:run-commands",
       "options": {
@@ -120,7 +127,7 @@
         "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
         "{projectRoot}/.craft/behavior-proofs.json"
       ],
-      "cache": true,
+      "cache": false,
       "dependsOn": ["test"]
     },
     "serve-static": {

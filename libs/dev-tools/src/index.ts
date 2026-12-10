@@ -18,6 +18,7 @@ export * from './scripts/components/migrate-components.js';
 export * from './scripts/components/migration-diagnostic.js';
 export * from './scripts/architecture/migrate-architecture.js';
 export * from './scripts/dependency-graph.js';
+export { loadDependencyGraphForCommand as loadCachedDependencyGraph } from './scripts/dependency-graph-cache.js';
 export * from './scripts/folder-layout.js';
 export * from './scripts/apply-folder-layout.js';
 export * from './scripts/architecture-graph.js';
@@ -27,7 +28,10 @@ export * from './scripts/style-contrast.js';
 export * from './scripts/style-architecture.js';
 export * from './scripts/architecture-style-rules.js';
 export * from './scripts/architecture-service-rules.js';
-export * from './scripts/route-path-param-navigation.js';
+export {
+  collectRouteNavigations,
+  routePathParamNavigationFindings,
+} from './scripts/route-path-param-navigation.js';
 export * from './scripts/architecture-waivers.js';
 export * from './scripts/behavior-catalog.js';
 export * from './scripts/style-report.js';

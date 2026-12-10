@@ -8,6 +8,7 @@ import {
   writeDependencyGraph,
   type WriteDependencyGraphOptions,
 } from '../scripts/dependency-graph.js';
+import { loadDependencyGraphForCommand } from '../scripts/dependency-graph-cache.js';
 import { churnFromGitLog } from '../scripts/graph-metrics.js';
 import type { IstanbulCoverageMap } from '../scripts/graph-coverage.js';
 import { createMarkdownDocsCollector } from '../scripts/graph-docs.js';
@@ -182,6 +183,7 @@ function runContrast(run: ContrastRun): number {
 
 interface GraphRun {
   readonly options: WriteDependencyGraphOptions;
+  readonly cacheEnabled: boolean;
   /** `git log --since` value; churn is only read when it is given. */
   readonly churnSince?: string;
   /** Path of an Istanbul `coverage-final.json`, relative to the root. */
@@ -238,6 +240,7 @@ function parseArgs(argv: string[]): GraphRun {
   };
   let churnSince: string | undefined;
   let coveragePath: string | undefined;
+  let cacheEnabled = true;
   const docs: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -272,6 +275,9 @@ function parseArgs(argv: string[]): GraphRun {
       case '--include':
         options.include = [...(options.include ?? []), argv[++index]];
         break;
+      case '--no-cache':
+        cacheEnabled = false;
+        break;
       case '--feature-glob':
         options.report = { ...options.report, featureGlob: argv[++index] };
         break;
@@ -304,6 +310,7 @@ function parseArgs(argv: string[]): GraphRun {
   }
   return {
     options,
+    cacheEnabled,
     ...(churnSince === undefined ? {} : { churnSince }),
     ...(coveragePath === undefined ? {} : { coveragePath }),
   };
@@ -327,6 +334,8 @@ Options:
                                god nodes, hotspots, cycles, unused methods and
                                architecture violations.
   --include <text>             Restrict analysis to source paths containing text.
+  --no-cache                   Run analysis directly. By default, identical
+                               TypeScript programs share the local graph cache.
   --feature-glob <glob>        Report relations between features, e.g.
                                'src/features/:feature/**'.
   --churn-since <date>         Weigh hotspots by the commits touching each file
@@ -376,10 +385,10 @@ if (contrast) {
   }
 } else if (!runStyleQuery(argv)) {
   Promise.resolve()
-    .then(() => {
-      const { options, churnSince, coveragePath } = parseArgs(argv);
+    .then(async () => {
+      const { options, churnSince, coveragePath, cacheEnabled } = parseArgs(argv);
       const rootDir = resolve(options.rootDir ?? process.cwd());
-      return writeDependencyGraph({
+      const outputOptions: WriteDependencyGraphOptions = {
         ...options,
         ...(coveragePath === undefined
           ? {}
@@ -392,9 +401,19 @@ if (contrast) {
                 churn: readGitChurn(rootDir, churnSince),
               },
             }),
+      };
+      const { graph, cache } = await loadDependencyGraphForCommand(options, {
+        enabled: cacheEnabled,
       });
+      return { graph: await writeDependencyGraph(outputOptions, graph), cache };
     })
-    .then((graph) => {
+    .then(({ graph, cache }) => {
+      console.log(`Craft graph cache: ${{
+        hit: 'hit (restored analysis)',
+        miss: 'miss (analysed and stored)',
+        disabled: 'disabled (analysed)',
+        unavailable: 'unavailable (analysed)',
+      }[cache]}.`);
       console.log(
         `Craft graph written: ${graph.nodes.length} nodes, ${graph.edges.length} edges.`,
       );
