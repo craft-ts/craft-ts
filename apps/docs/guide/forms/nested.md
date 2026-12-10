@@ -133,8 +133,7 @@ const fields: Field[] = [
 
 // Inside a Craft service generator:
 const board =
-  yield *
-  state(
+  yield* state(
     'board',
     { fields },
     insertForm(

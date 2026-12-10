@@ -22,10 +22,9 @@ reactive readers such as `status()` to render what the resource **is** now:
 
 ```typescript
 // Inside a service or insertion:
-yield *
-  on$(request.events$, (event) => {
-    if (event.type === 'failed') reportFailure(event.attemptId, event.error);
-  });
+yield* on$(request.events$, (event) => {
+  if (event.type === 'failed') reportFailure(event.attemptId, event.error);
+});
 ```
 
 The stream is live (no replay). `started` carries an `attemptId`, and an accepted
