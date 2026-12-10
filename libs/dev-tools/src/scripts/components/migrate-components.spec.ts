@@ -185,6 +185,27 @@ describe('components migration', () => {
       excludes: ['return scope(() => [])', 'withComponentProviders'],
     },
     {
+      name: 'the import declaration goes away with its last specifier',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export const migrated = withComponentProviders(() => []);`,
+      contains: [
+        "import { withProviders } from '@craft-ts/core'",
+        'migrated = withProviders(() => [])',
+      ],
+      excludes: ["'@craft-ts/component'", 'import {  }', 'import { }'],
+    },
+    {
+      name: 'an import keeping a default or namespace binding stays',
+      source: `import Legacy, { withComponentProviders } from '@craft-ts/component';
+        export const migrated = withComponentProviders(() => []);
+        export const other = Legacy;`,
+      contains: [
+        "import Legacy from '@craft-ts/component'",
+        'migrated = withProviders(() => [])',
+      ],
+      excludes: ['withComponentProviders'],
+    },
+    {
       name: 'legacy calls can reuse a canonical namespace without a new import',
       source: `import * as core from '@craft-ts/core';
         import { withComponentProviders } from '@craft-ts/component';

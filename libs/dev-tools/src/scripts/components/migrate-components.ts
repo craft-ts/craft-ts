@@ -464,7 +464,16 @@ function migrateLegacySpecifier(
     if (replacement !== reference.getText())
       reference.replaceWithText(replacement);
   }
+  const declaration = specifier.getImportDeclaration();
   specifier.remove();
+  // `import {} from '...'` would be left behind with its last specifier.
+  if (
+    declaration.getNamedImports().length === 0 &&
+    !declaration.getDefaultImport() &&
+    !declaration.getNamespaceImport()
+  ) {
+    declaration.remove();
+  }
   if (!reusable) addCoreProviderOperatorImport(sourceFile, local, typeOnly);
   migration.changed = true;
   migration.rewrites += 1;
