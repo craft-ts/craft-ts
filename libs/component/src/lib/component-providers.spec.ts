@@ -518,6 +518,38 @@ describe('withProviders', () => {
     );
   });
 
+  it('accepts the list type given alone on every host, and the input type second', () => {
+    const { provideExplicitDep } = craftService(
+      { name: 'ExplicitDep', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('value', 'dep');
+      },
+    );
+    type DepProvider = ReturnType<typeof provideExplicitDep>;
+    const readsNothing = withProviders<readonly [DepProvider]>(() => [
+      provideExplicitDep(),
+    ]);
+    const Base = craftComponent(
+      'ExplicitGenerics',
+      (inputs: { id: Input<string> }) => p(inputs.id),
+    );
+    Base.pipe(readsNothing);
+    craftAppConfig().pipe(readsNothing);
+    const readsId = withProviders<
+      readonly [DepProvider],
+      { id: Input<string> }
+    >(({ id }) => {
+      expectTypeOf(id).toEqualTypeOf<Input<string>>();
+      return [provideExplicitDep()];
+    });
+    Base.pipe(readsId);
+    // Never called: an application would hand the callback no input.
+    const _rejected = () =>
+      // @ts-expect-error an application supplies no component readers.
+      craftAppConfig().pipe(readsId);
+    void _rejected;
+  });
+
   describe('a service is proven by a fixed provider list only', () => {
     const { Dep, provideDep } = craftService(
       { name: 'Dep', providedIn: 'toProvide' },

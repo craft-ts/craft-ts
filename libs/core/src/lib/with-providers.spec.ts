@@ -16,7 +16,7 @@ import type { ResolveGeneratorResult } from './craft-generator-runtime';
 import { craftService, type GetServiceDependencies } from './craft-service';
 import { query } from './query';
 import { state } from './state';
-import { withProviders } from './with-providers';
+import { withProviders, type ProvidersOperator } from './with-providers';
 
 describe('withProviders on primitives', () => {
   it('offers .pipe only on the primitives that are created lazily', () => {
@@ -282,5 +282,44 @@ describe('withProviders on primitives', () => {
       );
       expect(craftUse(finished.finished.read('!'))).toBe('logged!');
     });
+  });
+});
+
+describe('withProviders explicit type arguments', () => {
+  const { provideExplicitWorker } = craftService(
+    { name: 'ExplicitWorker', providedIn: 'toProvide' },
+    function* () {
+      yield* craftExpose('value', 1);
+    },
+  );
+  type Worker = ReturnType<typeof provideExplicitWorker>;
+
+  it('keeps the one-argument form, the list type alone', () => {
+    const operator = withProviders<readonly [Worker]>(() => [
+      provideExplicitWorker(),
+    ]);
+    expectTypeOf(operator).toEqualTypeOf<
+      ProvidersOperator<unknown, readonly [Worker]>
+    >();
+    // Without a reader to supply, it pipes onto every host.
+    state('explicit', 0).pipe(operator);
+    // A list that does not match the declared type is rejected.
+    // @ts-expect-error the callback returns an empty list.
+    withProviders<readonly [Worker]>(() => []);
+  });
+
+  it('keeps the two-argument form, the input and the list type', () => {
+    const operator = withProviders<readonly [Worker], { readonly id: string }>(
+      ({ id }) => {
+        expectTypeOf(id).toEqualTypeOf<string>();
+        return [provideExplicitWorker()];
+      },
+    );
+    expectTypeOf(operator).toEqualTypeOf<
+      ProvidersOperator<{ readonly id: string }, readonly [Worker]>
+    >();
+    // It needs the input, which a primitive does not supply.
+    // @ts-expect-error a primitive supplies no input.
+    state('explicit2', 0).pipe(operator);
   });
 });

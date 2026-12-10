@@ -26,10 +26,15 @@ export type ProvidersOperator<
  * The provider list stays fixed for the lifetime of the scope. To vary a value
  * with a component input, pass the reader to the service rather than reading a
  * snapshot or varying the list itself.
+ *
+ * The list type may be given alone, `withProviders<readonly [X]>(() => [x()])`:
+ * the input then defaults to `unknown`, a callback reading none, which any host
+ * accepts. To type the input too, give it second:
+ * `withProviders<readonly [X], Inputs>(...)`. Inferred, neither is written.
  */
 export function withProviders<
-  Input,
   const Providers extends readonly CraftServiceProvider[],
+  Input = unknown,
 >(providers: (input: Input) => Providers): ProvidersOperator<Input, Providers> {
   return { [PROVIDERS_CALLBACK]: providers };
 }
