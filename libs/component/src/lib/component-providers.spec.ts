@@ -516,4 +516,193 @@ describe('withProviders', () => {
       ]),
     );
   });
+
+  describe('a service is proven by a fixed provider list only', () => {
+    const { Dep, provideDep } = craftService(
+      { name: 'Dep', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('value', 'dep');
+      },
+    );
+    const { provideOther } = craftService(
+      { name: 'Other', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('value', 'other');
+      },
+    );
+    const Use = craftComponent('FixedListUse', function* () {
+      const dep = yield* Dep();
+      return p(dep.value);
+    });
+    const flag = Boolean(Date.now());
+    const widened = [provideDep()];
+    const fixed = [provideDep()] as const;
+    const NoOtherApp = craftAppConfig().pipe(
+      withProviders(() => [provideOther()]),
+    );
+    type Missing<Component> =
+      ComponentDepsOf<Component> extends { missingProvider: infer Missing }
+        ? keyof Missing
+        : never;
+    type Provided<Component> =
+      ComponentDepsOf<Component> extends { provided: infer Provided }
+        ? keyof Provided
+        : never;
+
+    const providedBy = {
+      fixed: Use.pipe(withProviders(() => [provideDep()])),
+      fixedConst: Use.pipe(withProviders(() => fixed)),
+      conditional: Use.pipe(withProviders(() => (flag ? [provideDep()] : []))),
+      widened: Use.pipe(withProviders(() => widened)),
+      filtered: Use.pipe(
+        withProviders(() => [provideDep()].filter(() => flag)),
+      ),
+      conditionalSpread: Use.pipe(
+        withProviders(() => [...(flag ? [provideDep()] : [])]),
+      ),
+      otherBranch: Use.pipe(
+        withProviders(() => (flag ? [provideDep()] : [provideOther()])),
+      ),
+    };
+
+    it('proves a component service from a fixed list and from a constant tuple', () => {
+      expectTypeOf<Missing<typeof providedBy.fixed>>().toEqualTypeOf<never>();
+      expectTypeOf<
+        Missing<typeof providedBy.fixedConst>
+      >().toEqualTypeOf<never>();
+      expectTypeOf<Provided<typeof providedBy.fixed>>().toEqualTypeOf<'Dep'>();
+    });
+
+    it('does not prove a component service from a conditional, widened or optional list', () => {
+      expectTypeOf<
+        Missing<typeof providedBy.conditional>
+      >().toEqualTypeOf<'Dep'>();
+      expectTypeOf<Missing<typeof providedBy.widened>>().toEqualTypeOf<'Dep'>();
+      expectTypeOf<
+        Missing<typeof providedBy.filtered>
+      >().toEqualTypeOf<'Dep'>();
+      expectTypeOf<
+        Missing<typeof providedBy.conditionalSpread>
+      >().toEqualTypeOf<'Dep'>();
+      expectTypeOf<
+        Missing<typeof providedBy.otherBranch>
+      >().toEqualTypeOf<'Dep'>();
+      expectTypeOf<Provided<typeof providedBy.conditional>>().toBeNever();
+    });
+
+    it('keeps an earlier operator proof when a later list is conditional', () => {
+      const Both = Use.pipe(
+        withProviders(() => [provideDep()]),
+        withProviders(() => (flag ? [provideOther()] : [])),
+      );
+      expectTypeOf<Missing<typeof Both>>().toEqualTypeOf<never>();
+      expectTypeOf<
+        keyof ComponentDepsOf<typeof Both>['provided']
+      >().toEqualTypeOf<'Dep'>();
+    });
+
+    it('proves an app service from a fixed list only', () => {
+      const fixedApp = craftAppConfig().pipe(
+        withProviders(() => [provideDep()]),
+      );
+      const fixedConstApp = craftAppConfig().pipe(withProviders(() => fixed));
+      const conditionalApp = craftAppConfig().pipe(
+        withProviders(() => (flag ? [provideDep()] : [])),
+      );
+      const widenedApp = craftAppConfig().pipe(withProviders(() => widened));
+      const filteredApp = craftAppConfig().pipe(
+        withProviders(() => [provideDep()].filter(() => flag)),
+      );
+      const spreadApp = craftAppConfig().pipe(
+        withProviders(() => [...(flag ? [provideDep()] : [])]),
+      );
+      const otherBranchApp = craftAppConfig().pipe(
+        withProviders(() => (flag ? [provideDep()] : [provideOther()])),
+      );
+      expectTypeOf<
+        AppProvidedServiceNamesOf<typeof fixedApp>
+      >().toEqualTypeOf<'Dep'>();
+      expectTypeOf<
+        AppProvidedServiceNamesOf<typeof fixedConstApp>
+      >().toEqualTypeOf<'Dep'>();
+      expectTypeOf<
+        AppProvidedServiceNamesOf<typeof conditionalApp>
+      >().toBeNever();
+      expectTypeOf<AppProvidedServiceNamesOf<typeof widenedApp>>().toBeNever();
+      expectTypeOf<AppProvidedServiceNamesOf<typeof filteredApp>>().toBeNever();
+      expectTypeOf<AppProvidedServiceNamesOf<typeof spreadApp>>().toBeNever();
+      expectTypeOf<
+        AppProvidedServiceNamesOf<typeof otherBranchApp>
+      >().toBeNever();
+    });
+
+    it('proves a route service from a fixed component list only', () => {
+      const routes = {
+        missing: craftRoutes('missing', [
+          craftRoute('page', { ...loadCraftComponent(async () => Use) }),
+        ]).missingRoutes,
+        fixed: craftRoutes('fixed', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.fixed),
+          }),
+        ]).fixedRoutes,
+        fixedConst: craftRoutes('fixedConst', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.fixedConst),
+          }),
+        ]).fixedConstRoutes,
+        conditional: craftRoutes('conditional', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.conditional),
+          }),
+        ]).conditionalRoutes,
+        widened: craftRoutes('widened', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.widened),
+          }),
+        ]).widenedRoutes,
+        filtered: craftRoutes('filtered', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.filtered),
+          }),
+        ]).filteredRoutes,
+        spread: craftRoutes('spread', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.conditionalSpread),
+          }),
+        ]).spreadRoutes,
+        otherBranch: craftRoutes('otherBranch', [
+          craftRoute('page', {
+            ...loadCraftComponent(async () => providedBy.otherBranch),
+          }),
+        ]).otherBranchRoutes,
+      };
+      type IsValid<Routes> =
+        ValidateCascadeRoutesFile<
+          AppProvidedServiceNamesOf<typeof NoOtherApp>,
+          AppProvidedDependencyValuesOf<typeof NoOtherApp>,
+          Routes
+        > extends true
+          ? true
+          : false;
+      expectTypeOf<IsValid<typeof routes.missing>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof routes.fixed>>().toEqualTypeOf<true>();
+      expectTypeOf<IsValid<typeof routes.fixedConst>>().toEqualTypeOf<true>();
+      expectTypeOf<IsValid<typeof routes.conditional>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof routes.widened>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof routes.filtered>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof routes.spread>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof routes.otherBranch>>().toEqualTypeOf<false>();
+      type ConditionalCheck = ValidateCascadeRoutesFile<
+        AppProvidedServiceNamesOf<typeof NoOtherApp>,
+        AppProvidedDependencyValuesOf<typeof NoOtherApp>,
+        typeof routes.conditional
+      >;
+      expectTypeOf<ConditionalCheck>().toEqualTypeOf<
+        ['The Dep service is not provided in path: "page"']
+      >();
+      // @ts-expect-error a conditional list leaves Dep unprovided for the route.
+      type _CannotRun = CanRun<ConditionalCheck>;
+    });
+  });
 });

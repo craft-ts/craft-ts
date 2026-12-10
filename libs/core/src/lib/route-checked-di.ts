@@ -351,11 +351,11 @@ export type RouteExceptionComponentCheckedDI<
  *   export type AppProvidedNames = AppProvidedServiceNamesOf<typeof appConfig>;
  */
 export type AppProvidedServiceNamesOf<AppConfigResult> =
-  AppConfigResult extends {
-    readonly [Key in AppConfigProvidedServiceNamesKey]?: infer Names extends
-      string;
-  }
-    ? Names
+  AppConfigProvidedServiceNamesKey extends keyof AppConfigResult
+    ? // Read, not inferred: an application proving no service carries a
+      // `never` phantom, which inference would widen to `string` — and a
+      // widened name list hides every missing provider.
+      Extract<AppConfigResult[AppConfigProvidedServiceNamesKey], string>
     : never;
 
 /**

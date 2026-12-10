@@ -10,11 +10,11 @@ import {
   CRAFT_EXPOSE_MARKER,
   SERVICE_TRACKED_DEPS_REQUEST_MARKER,
 } from './craft-generator-runtime';
+import type { ConcreteServiceScope } from './craft-service.shared';
 import type {
-  CRAFT_SERVICE_PROVIDER_BRAND,
-  CRAFT_SERVICE_PROVIDER_TYPE_BRAND,
-  ConcreteServiceScope,
-} from './craft-service.shared';
+  ProviderMetadata,
+  ProvidedServiceNames,
+} from './provided-service-names';
 import type {
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
@@ -30,6 +30,8 @@ import {
 import { DEEP_YIELDABLE, type YieldableReactiveValue } from './reactive-read';
 import type { CraftInsertionMarkerRequest } from './insertion-marker';
 import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
+
+export type { ProvidedServiceNames } from './provided-service-names';
 
 export {
   CRAFT_INSERTION_MARKER,
@@ -265,56 +267,8 @@ export type SatisfyDependencies<Deps, Satisfied extends string> = [
   ? Deps
   : { [K in keyof Deps as K extends Satisfied ? never : K]: Deps[K] };
 
-type PrimitiveProviderMetadata<Provider> = 0 extends 1 & Provider
-  ? never
-  : Provider extends { readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Meta }
-    ? Meta
-    : Provider extends readonly (infer Entry)[]
-      ? PrimitiveProviderMetadata<Entry>
-      : never;
-
-type PossibleProviderNames<Providers> =
-  PrimitiveProviderMetadata<Providers> extends infer Meta
-    ? Meta extends { name: infer Name extends string }
-      ? string extends Name
-        ? never
-        : Name
-      : never
-    : never;
-
-/** Only required tuple elements can prove that a provider is present. */
-type ContainsProvider<Entry, Name extends string> = 0 extends 1 & Entry
-  ? false
-  : Entry extends {
-        readonly [CRAFT_SERVICE_PROVIDER_TYPE_BRAND]: { name: infer Provided };
-      }
-    ? [Provided] extends [Name]
-      ? true
-      : false
-    : Entry extends readonly [infer First, ...infer Rest]
-      ? false extends ContainsProvider<First, Name>
-        ? ContainsProvider<Rest, Name>
-        : true
-      : Entry extends readonly [...infer Rest, infer Last]
-        ? false extends ContainsProvider<Last, Name>
-          ? ContainsProvider<Rest, Name>
-          : true
-        : false;
-
-type DefiniteProviderNames<Providers, Name> = Name extends string
-  ? false extends ContainsProvider<Providers, Name>
-    ? never
-    : Name
-  : never;
-
-/** Service names provided in every possible provider list. */
-export type ProvidedServiceNames<Providers> = DefiniteProviderNames<
-  Providers,
-  PossibleProviderNames<Providers>
->;
-
 type PrimitiveProviderYields<Providers> =
-  PrimitiveProviderMetadata<Providers> extends infer Meta
+  ProviderMetadata<Providers> extends infer Meta
     ? Meta extends { yielded: infer Yielded }
       ? Yielded
       : never

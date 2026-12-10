@@ -12,6 +12,7 @@ import {
   type ServiceReference,
 } from './craft-service';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
+import type { ProvidedServiceNames } from './provided-service-names';
 import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
 
 type CraftApplicationProvider = CraftApplicationConfig['providers'][number];
@@ -24,15 +25,6 @@ export type AppConfigProvidedDependencyValuesKey =
 export interface CraftAppStartRegistry {}
 
 type IsAny<Input> = 0 extends 1 & Input ? true : false;
-
-type AppProvidedServiceNamesFromEntry<Entry> =
-  IsAny<Entry> extends true
-    ? never
-    : Entry extends NamedBrandedServiceProvider<infer Name, any, any>
-      ? Name
-      : Entry extends readonly unknown[]
-        ? AppProvidedServiceNames<Entry>
-        : never;
 
 type KnownProvidedDependencyValue<Value> = [unknown] extends [Value]
   ? never
@@ -47,9 +39,8 @@ type AppProvidedDependencyValuesFromEntry<Entry> =
         ? AppProvidedDependencyValues<Entry>
         : never;
 
-type AppProvidedServiceNames<Providers> = Providers extends readonly unknown[]
-  ? AppProvidedServiceNamesFromEntry<Providers[number]>
-  : never;
+/** Only a fixed list proves a service (see {@link ProvidedServiceNames}). */
+type AppProvidedServiceNames<Providers> = ProvidedServiceNames<Providers>;
 
 type AppProvidedDependencyValues<Providers> =
   Providers extends readonly unknown[]

@@ -890,6 +890,17 @@ export type ComponentInitializationExceptionCodesForTemplate<
   >
 >;
 
+/**
+ * The providers of one operator added to the component's own: both scopes are
+ * provided, so the lists are concatenated; a union stays a set of alternatives
+ * that must each prove a service.
+ */
+type ConcatProviders<Base, Added> = Base extends readonly unknown[]
+  ? Added extends readonly unknown[]
+    ? readonly [...Base, ...Added]
+    : never
+  : never;
+
 type ComponentOperatorProviders<Operator> = Operator extends {
   readonly [COMPONENT_OPERATOR_PROVIDERS]: infer Providers;
 }
@@ -1352,7 +1363,7 @@ type ComponentDependenciesAfterPipe<
           | FactoryYielded<NextFactory>
           | ProviderYielded<Then>,
           unknown,
-          ProvidersFromMeta<Meta> | Then,
+          ConcatProviders<ProvidersFromMeta<Meta>, Then>,
           PropsFromFactory<NextFactory>,
           TemplateDependencies
         >,
@@ -1361,7 +1372,7 @@ type ComponentDependenciesAfterPipe<
           | FactoryYielded<NextFactory>
           | ProviderYielded<Else>,
           unknown,
-          ProvidersFromMeta<Meta> | Else,
+          ConcatProviders<ProvidersFromMeta<Meta>, Else>,
           PropsFromFactory<NextFactory>,
           TemplateDependencies
         >
@@ -1371,7 +1382,10 @@ type ComponentDependenciesAfterPipe<
         | FactoryYielded<NextFactory>
         | ProviderYielded<ComponentOperatorProviders<Directive>>,
         unknown,
-        ProvidersFromMeta<Meta> | ComponentOperatorProviders<Directive>,
+        ConcatProviders<
+          ProvidersFromMeta<Meta>,
+          ComponentOperatorProviders<Directive>
+        >,
         PropsFromFactory<NextFactory>,
         TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
       >
