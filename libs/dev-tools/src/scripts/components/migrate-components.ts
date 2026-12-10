@@ -13,8 +13,15 @@ import {
   type Statement,
 } from 'ts-morph';
 
-type FunctionLikeArgument = ArrowFunction | FunctionExpression;
+import {
+  addCoreProviderOperatorImport,
+  hasProviderOperatorNameInScope,
+  providerOperatorExpressionsInScope,
+  PROVIDER_OPERATOR,
+} from '../providers/provider-operator-import.js';
 import type { ComponentMigrationDiagnostic } from './migration-diagnostic.js';
+
+type FunctionLikeArgument = ArrowFunction | FunctionExpression;
 
 export type MigrateComponentsOptions = {
   rootDir?: string;
@@ -291,27 +298,19 @@ function dropConfigurationArgument(
   ) {
     return 'manual';
   }
-  const providers = only.getInitializer()?.getText();
-  if (!providers) return 'manual';
+  const providers = only.getInitializer();
+  if (!providers || containsAwaitOrYield(providers)) return 'manual';
+  let operator = providerOperatorExpressionsInScope(call)[0];
+  if (!operator) {
+    if (hasProviderOperatorNameInScope(call)) return 'manual';
+    addCoreProviderOperatorImport(sourceFile);
+    operator = PROVIDER_OPERATOR;
+  }
+  const providersText = providers.getText();
   call.removeArgument(1);
   call.replaceWithText(
-    `${call.getText()}.pipe(withProviders(() => ${providers}))`,
+    `${call.getText()}.pipe(${operator}(() => ${providersText}))`,
   );
-  const componentImport = sourceFile
-    .getImportDeclarations()
-    .find((declaration) =>
-      declaration
-        .getNamedImports()
-        .some((specifier) => specifier.getName() === 'craftComponent'),
-    );
-  if (
-    componentImport &&
-    !componentImport
-      .getNamedImports()
-      .some((specifier) => specifier.getName() === 'withProviders')
-  ) {
-    componentImport.addNamedImport('withProviders');
-  }
   return 'dropped';
 }
 
@@ -406,14 +405,8 @@ function migrateLegacySpecifier(
   migration: ProviderMigration,
   manual: (node: Node, message: string) => void,
 ): void {
-  if (specifier.getAliasNode()) {
-    // The alias keeps naming the operator: only what it imports changes.
-    specifier.setName('withProviders');
-    migration.changed = true;
-    migration.rewrites += 1;
-    return;
-  }
-  const binding = specifier.getNameNode();
+  const alias = specifier.getAliasNode();
+  const binding = alias ?? specifier.getNameNode();
   if (!Node.isIdentifier(binding)) return;
   const references = binding
     .findReferencesAsNodes()
@@ -424,6 +417,7 @@ function migrateLegacySpecifier(
         !specifier.containsRange(reference.getPos(), reference.getEnd()),
     );
   if (
+    !alias &&
     references.some((reference) =>
       Node.isExportSpecifier(reference.getParent()),
     )
@@ -434,74 +428,46 @@ function migrateLegacySpecifier(
     );
     return;
   }
-  const modern = providerImports(sourceFile, 'withProviders').find(
-    (candidate) => !candidate.getAliasNode(),
-  );
-  const onlyCalls = references.every((reference) => {
-    const parent = reference.getParent();
-    return (
-      Node.isCallExpression(parent) && parent.getExpression() === reference
+  const typeOnly =
+    specifier.isTypeOnly() || specifier.getImportDeclaration().isTypeOnly();
+  const onlyCalls =
+    !alias &&
+    !typeOnly &&
+    references.every((reference) => {
+      const parent = reference.getParent();
+      return (
+        Node.isCallExpression(parent) && parent.getExpression() === reference
+      );
+    });
+  let local = binding.getText();
+  let reusable: string | undefined;
+  if (onlyCalls) {
+    // All call sites must see the same binding. In particular, reusing an aliased
+    // or namespace import must not capture a parameter with the same name.
+    const visibleAtEachCall = references.map((reference) =>
+      providerOperatorExpressionsInScope(reference),
     );
-  });
-  if (!onlyCalls || declaresOtherWithProviders(sourceFile)) {
-    // A reference that is not a call (an export, a property, a value) or another
-    // `withProviders` in the file makes a rename unsafe. The local name stays,
-    // only the imported one changes.
-    specifier.replaceWithText('withProviders as withComponentProviders');
-    migration.changed = true;
-    migration.rewrites += 1;
-    return;
+    reusable = (
+      visibleAtEachCall[0] ?? providerOperatorExpressionsInScope(specifier)
+    ).find((expression) =>
+      visibleAtEachCall.every((visible) => visible.includes(expression)),
+    );
+    if (
+      !reusable &&
+      ![specifier, ...references].some(hasProviderOperatorNameInScope)
+    ) {
+      local = PROVIDER_OPERATOR;
+    }
   }
+  const replacement = reusable ?? local;
   for (const reference of references) {
-    reference.replaceWithText('withProviders');
+    if (replacement !== reference.getText())
+      reference.replaceWithText(replacement);
   }
-  if (modern) {
-    specifier.remove();
-  } else {
-    specifier.setName('withProviders');
-  }
+  specifier.remove();
+  if (!reusable) addCoreProviderOperatorImport(sourceFile, local, typeOnly);
   migration.changed = true;
   migration.rewrites += 1;
-}
-
-/**
- * `true` when the file declares a `withProviders` that is not the operator: a
- * parameter, a variable, a function, or an import of another module.
- */
-function declaresOtherWithProviders(sourceFile: SourceFile): boolean {
-  return sourceFile
-    .getDescendantsOfKind(SyntaxKind.Identifier)
-    .filter((identifier) => identifier.getText() === 'withProviders')
-    .some((identifier) => {
-      const parent = identifier.getParent();
-      if (
-        Node.isParameterDeclaration(parent) ||
-        Node.isVariableDeclaration(parent) ||
-        Node.isBindingElement(parent) ||
-        Node.isFunctionDeclaration(parent) ||
-        Node.isFunctionExpression(parent) ||
-        Node.isClassDeclaration(parent)
-      ) {
-        return parent.getNameNode() === identifier;
-      }
-      if (Node.isImportClause(parent) || Node.isNamespaceImport(parent)) {
-        return !parent
-          .getFirstAncestorByKindOrThrow(SyntaxKind.ImportDeclaration)
-          .getModuleSpecifierValue()
-          .startsWith('@craft-ts/component');
-      }
-      if (Node.isImportSpecifier(parent)) {
-        const local = parent.getAliasNode() ?? parent.getNameNode();
-        return (
-          local === identifier &&
-          !parent
-            .getImportDeclaration()
-            .getModuleSpecifierValue()
-            .startsWith('@craft-ts/component')
-        );
-      }
-      return false;
-    });
 }
 
 /** The named imports of one provider operator, whatever their local alias. */
@@ -569,17 +535,22 @@ function providerArgumentForm(argument: Node): 'callback' | 'list' | 'manual' {
   if (Node.isArrowFunction(value) || Node.isFunctionExpression(value)) {
     return 'callback';
   }
-  const awaits =
-    value.getKind() === SyntaxKind.AwaitExpression ||
-    value.getDescendantsOfKind(SyntaxKind.AwaitExpression).length > 0 ||
-    value.getKind() === SyntaxKind.YieldExpression ||
-    value.getDescendantsOfKind(SyntaxKind.YieldExpression).length > 0;
-  if (Node.isSpreadElement(value) || awaits) return 'manual';
+  if (Node.isSpreadElement(value) || containsAwaitOrYield(value))
+    return 'manual';
   if (Node.isArrayLiteralExpression(value)) return 'list';
   const type = value.getType();
   if (type.getCallSignatures().length > 0) return 'callback';
   if (type.isArray() || type.isReadonlyArray() || type.isTuple()) return 'list';
   return 'manual';
+}
+
+function containsAwaitOrYield(value: Node): boolean {
+  return (
+    value.getKind() === SyntaxKind.AwaitExpression ||
+    value.getDescendantsOfKind(SyntaxKind.AwaitExpression).length > 0 ||
+    value.getKind() === SyntaxKind.YieldExpression ||
+    value.getDescendantsOfKind(SyntaxKind.YieldExpression).length > 0
+  );
 }
 
 function asFunction(node: Node | undefined): FunctionLikeArgument | undefined {

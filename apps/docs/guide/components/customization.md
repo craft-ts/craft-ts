@@ -114,8 +114,8 @@ wrapper.
 
 ## Composing providers and exception handlers
 
-`withProviders(callback)` configures the provider scope of a component before
-it is invoked. The scope is built once per rendered instance and stays stable;
+`withProviders(callback)` from `@craft-ts/core` configures the provider scope of a
+component before it is invoked. The scope is built once per rendered instance and stays stable;
 see [Providers configured by component inputs](#providers-configured-by-component-inputs).
 `catchTag.exhaustive` is a logic boundary: each handler is a
 generator that can call a service or perform another logic operation. It must
@@ -123,13 +123,8 @@ not return template children. Use `catchNode.exhaustive` or
 `matchNode.exhaustive` when the exception should produce DOM.
 
 ```ts
-import { abstract, craftException, craftService } from '@craft-ts/core';
-import {
-  catchTag,
-  craftComponent,
-  p,
-  withProviders,
-} from '@craft-ts/component';
+import { abstract, craftException, craftService, withProviders } from '@craft-ts/core';
+import { catchTag, craftComponent, p } from '@craft-ts/component';
 
 const noAccess = craftException({ _tag: 'NO_ACCESS' });
 const { RestrictedData, provideRestrictedData } = craftService(
@@ -169,20 +164,23 @@ state. Since `catchTag` does not render a template, use `catchNode` or
 The component adapter reuses the exhaustive `catchTag` rules from the core and
 the composed component carries the exception codes produced by its initializer
 and providers. The providers also participate in the normal Craft DI graph, so
-they can satisfy dependencies used by the component and its children. The
-variadic component `.pipe(...)` overload is currently kept permissive to avoid
-excessive TypeScript instantiation depth; runtime dispatch still rejects an
-unhandled exception code.
+they can satisfy dependencies used by the component and its children. A
+`.pipe(...)` pairing `withProviders` with another provider declaration or an
+exception handler keeps the component's type contract. The legacy two-directive
+form without `withProviders` remains permissive; runtime dispatch still rejects
+an unhandled exception code.
 
 ## Providers configured by component inputs
 
-`withProviders(callback)` is the single operator for component-local providers.
-Its callback receives the template's typed `Input<T>` readers, like
+Use `withProviders(callback)` from `@craft-ts/core` for component-local providers.
+Its input-bound callback receives the template's typed `Input<T>` readers, like
 `craftRoute(...).withProviders(helpers => [...])` on a route, and runs once per
 rendered instance. Each instance owns a stable provider scope: the list and its
 order are fixed, and the services stay alive when an input, the template, or a
 host prop changes. The position in `.pipe(...)` does not matter, and several
-`withProviders` in one pipe keep their declaration order.
+`withProviders` in one pipe keep their declaration order. A callback with no
+parameters is read when applied to a component and can also be reused on a
+primitive or `craftAppConfig()`; those hosts cannot supply component inputs.
 
 Before, a provider could only refer to values available outside the component
 instance, such as a global signal:

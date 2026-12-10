@@ -509,9 +509,13 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'vite.config.ts'), 'utf8'),
     ).toContain('forwardConsole: true');
-    expect(
-      await readFile(join(result.directory, 'src/app/app.config.ts'), 'utf8'),
-    ).toContain('provideCraftDevTools');
+    const appConfig = await readFile(
+      join(result.directory, 'src/app/app.config.ts'),
+      'utf8',
+    );
+    expect(appConfig).toContain('provideCraftDevTools');
+    expect(appConfig).toContain("  withProviders,\n} from '@craft-ts/core';");
+    expect(appConfig).not.toContain('provideCraftRootComponent, withProviders');
     expect(
       await readFile(join(result.directory, '.mcp.json'), 'utf8'),
     ).toContain('craft-ts-logs');
@@ -596,7 +600,9 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).not.toContain('craftRules.configs.declarative');
-    expect(await readFile(join(result.directory, 'README.md'), 'utf8')).toContain(
+    expect(
+      await readFile(join(result.directory, 'README.md'), 'utf8'),
+    ).toContain(
       'Review new and changed reactive code with the [declarative ESLint preset]',
     );
     expect(
@@ -990,9 +996,15 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'tsconfig.effect.json'), 'utf8'),
     ).toContain('@effect/language-service');
-    expect(
-      await readFile(join(result.directory, 'src/app/app.config.ts'), 'utf8'),
-    ).toContain('Layer.mergeAll(WelcomeRepositoryLive, i18nLayer)');
+    const appConfig = await readFile(
+      join(result.directory, 'src/app/app.config.ts'),
+      'utf8',
+    );
+    expect(appConfig).toContain(
+      'Layer.mergeAll(WelcomeRepositoryLive, i18nLayer)',
+    );
+    expect(appConfig).toContain("  withProviders,\n} from '@craft-ts/core';");
+    expect(appConfig).not.toContain('provideCraftRootComponent, withProviders');
     expect(
       await readFile(join(result.directory, 'src/i18n/effect.ts'), 'utf8'),
     ).toContain('translateEffectRaw<AppLocales, Key>');
@@ -1004,6 +1016,9 @@ describe('createCraftProject', () => {
       'utf8',
     );
     expect(homePage).toContain('readWelcomeField');
+    expect(homePage).toContain(
+      "import { craftComputed, craftService, withProviders } from '@craft-ts/core';",
+    );
     expect(homePage).toContain('welcomeQuery.errorText');
     expect(homePage).not.toContain('welcomeQuery.errorMessage()');
     expect(homePage).not.toContain('const welcome =');

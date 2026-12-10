@@ -55,8 +55,8 @@ describe('max-craft-declarations-per-file', () => {
     'does not count a service the component provides through %s',
     async (operator) => {
       const result = await lint(`
-      import { craftComponent, withProviders, withDynamicProviders } from '@craft-ts/component';
-      import { craftService } from '@craft-ts/core';
+      import { craftComponent, withDynamicProviders } from '@craft-ts/component';
+      import { craftService, withProviders } from '@craft-ts/core';
 
       craftService({ name: 'ServiceOne', scope: 'global' }, () => ({}));
       craftService({ name: 'ServiceTwo', scope: 'global' }, () => ({}));
@@ -79,8 +79,8 @@ describe('max-craft-declarations-per-file', () => {
     'resolves the operator binding, not its name: %s',
     async (_name, operator, expected) => {
       const result = await lint(`
-        import { craftComponent, withProviders as bind } from '@craft-ts/component';
-        import { craftService } from '@craft-ts/core';
+        import { craftComponent } from '@craft-ts/component';
+        import { craftService, withProviders as bind } from '@craft-ts/core';
         const withDynamicProviders = (_decide: unknown) => (component: unknown) => component;
 
         craftService({ name: 'ServiceOne', scope: 'global' }, () => ({}));

@@ -56,10 +56,11 @@ describe('providers migration', () => {
       contains: ['.pipe(withProviders(() => [p()]))', 'withProviders'],
     },
     {
-      name: 'a namespace import is followed',
+      name: 'a namespace import is followed and reused',
       source: `import * as craft from '@craft-ts/core';
         export const a = craft.query('q', { providers: [p()], params: () => 1, loader: async () => 1 });`,
-      contains: ['.pipe(withProviders(() => [p()]))'],
+      contains: ['.pipe(craft.withProviders(() => [p()]))'],
+      excludes: ['import { withProviders }'],
     },
     {
       name: 'the app config keeps its registry and pipes its providers',
@@ -97,6 +98,45 @@ describe('providers migration', () => {
         export const a = query('q', { providers: [p()], params: () => 1, loader: async () => 1 });`,
       contains: ['.pipe(withProviders(() => [p()]))'],
       excludes: ['craftAppConfig, withProviders'],
+    },
+    {
+      name: 'the canonical alias is preferred over an existing compatibility alias',
+      source: `import { query, withProviders as scope } from '@craft-ts/core';
+        import { withProviders as compatibleScope } from '@craft-ts/component';
+        export const a = query('q', { providers: [p()], params: () => 1, loader: async () => 1 });
+        export const already = compatibleScope(() => [p()]);`,
+      contains: [
+        '.pipe(scope(() => [p()]))',
+        'already = compatibleScope(() => [p()])',
+      ],
+      excludes: ['.pipe(compatibleScope', 'import { withProviders }'],
+    },
+    {
+      name: 'an available compatibility alias is used when the core alias is shadowed',
+      source: `import { query, withProviders as scope } from '@craft-ts/core';
+        import { withProviders as compatibleScope } from '@craft-ts/component';
+        export function make(scope: number) {
+          return query('q', { providers: [p(scope)], params: () => 1, loader: async () => 1 });
+        }`,
+      contains: ['.pipe(compatibleScope(() => [p(scope)]))'],
+      excludes: ['.pipe(scope', 'import { withProviders }'],
+    },
+    {
+      name: 'a type-only alias is not used as a value',
+      source: `import { craftAppConfig, type withProviders as scope } from '@craft-ts/core';
+        export const app = craftAppConfig({ providers: [] });`,
+      contains: [
+        '.pipe(withProviders(() => []))',
+        'type withProviders as scope, withProviders',
+      ],
+      excludes: ['.pipe(scope'],
+    },
+    {
+      name: 'a name-only craftMethod config does not add a provider import',
+      source: `import { craftMethod } from '@craft-ts/core';
+        export const method = craftMethod({ name: 'm' }, function* () {});`,
+      contains: ["craftMethod('m', function* () {})"],
+      excludes: ['withProviders'],
     },
     {
       name: 'a withProviders from another module is reported, not shadowed',

@@ -757,6 +757,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
         ${CRAFT_STUBS}
         declare function craftRoutes(...args: unknown[]): unknown;
         declare function craftRoute(...args: unknown[]): unknown;
+        import { withProviders } from '@craft-ts/core';
 
         const { User, provideUser } = craftService(
           { name: 'User', providedIn: 'toProvide' },
@@ -775,6 +776,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
 
         export const appRoutes = craftRoutes('appRoutes', [
           craftRoute('/admin', { path: '/admin', providers: [provideUser()] }),
+          craftRoute('/shop', {}).withProviders(() => [provideCart()]),
         ]);
       `,
     });
@@ -787,6 +789,9 @@ describe('analyzeDependencyGraph architecture facts', () => {
     expect(edgeLabels(graph, 'appRoutes:/admin', 'provides')).toContain(
       'provides->User',
     );
+    expect(edgeLabels(graph, 'appRoutes:/shop', 'provides')).toEqual([
+      'provides->Cart',
+    ]);
     expect(edgeLabels(graph, 'Checkout', 'provides')).toContain(
       'provides->Cart',
     );
@@ -1557,11 +1562,11 @@ describe('analyzeDependencyGraph service access', () => {
         'views.ts': VIEWS,
         'badge.ts': `
           ${CRAFT_STUBS}
-          declare function withProviders(...args: unknown[]): unknown;
-          import { StatusView, provideStatusView } from './views';
+          import { withProviders as bind } from '@craft-ts/core';
+          import { StatusView, provideStatusView as installStatus, UnitsView } from './views';
           export const Badge = craftComponent('Badge', () =>
             span({}, StatusView.emoji),
-          ).pipe(withProviders(() => [provideStatusView()]));
+          ).pipe(bind(() => [installStatus({ units: UnitsView() })]));
         `,
       });
 
@@ -1573,7 +1578,7 @@ describe('analyzeDependencyGraph service access', () => {
       expect(edgesBetween(graph, 'Badge', 'provides', 'statusView')).toEqual([
         expect.objectContaining({
           details: {
-            helper: 'provideStatusView',
+            helper: 'installStatus',
             via: 'withProviders',
           },
         }),
@@ -1586,7 +1591,7 @@ describe('analyzeDependencyGraph service access', () => {
         'views.ts': VIEWS,
         'badge.ts': `
           ${CRAFT_STUBS}
-          declare function withDynamicProviders(...args: unknown[]): unknown;
+          import { withDynamicProviders } from '@craft-ts/component';
           import { StatusView, provideStatusView, provideOtherView } from './views';
           export const Badge = craftComponent('Badge', () =>
             span({}, StatusView.emoji),
@@ -1622,8 +1627,9 @@ describe('analyzeDependencyGraph service access', () => {
         'views.ts': VIEWS,
         'view.ts': `
           ${CRAFT_STUBS}
-          declare function withDynamicProviders(...args: unknown[]): unknown;
-          declare function withProviders(...args: unknown[]): unknown;
+          import { withDynamicProviders } from '@craft-ts/component';
+          import { withProviders } from '@craft-ts/component';
+          import * as core from '@craft-ts/core';
           import { StatusView, UnitsView, provideStatusView, provideOtherView } from './views';
           export const Child = craftComponent('Child', () => span({}, StatusView.emoji));
           export const Parent = craftComponent('Parent', () =>
@@ -1645,8 +1651,8 @@ describe('analyzeDependencyGraph service access', () => {
             })),
           );
           export const Chained = craftComponent('Chained', () => span({}))
-            .pipe(withProviders(() => []))
-            .pipe(withProviders(() => [provideOtherView()]));
+            .pipe(withProviders(() => [provideStatusView()]))
+            .pipe(core['withProviders'](() => [provideOtherView()]));
         `,
       });
 
@@ -1674,6 +1680,71 @@ describe('analyzeDependencyGraph service access', () => {
       expect(
         edgesBetween(graph, 'Chained', 'provides', 'otherView'),
       ).toHaveLength(1);
+      expect(
+        edgesBetween(graph, 'Chained', 'provides', 'statusView'),
+      ).toHaveLength(1);
+    });
+
+    it('does not mistake foreign or shadowed operators for provider bindings', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'view.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders as bind } from '@craft-ts/core';
+          import * as core from '@craft-ts/core';
+          import { withProviders } from './foreign';
+          import { provideStatusView } from './views';
+          export const Foreign = craftComponent('Foreign', () => []).pipe(withProviders(() => [provideStatusView()]));
+          export const WrongModule = craftComponent('WrongModule', () => []).pipe(core.withDynamicProviders(() => ({ when: () => true, then: () => [provideStatusView()] })));
+          function create(bind: unknown, core: unknown) {
+            return craftComponent('Shadowed', () => [])
+              .pipe(bind(() => [provideStatusView()]))
+              .pipe(core.withProviders(() => [provideStatusView()]));
+          }
+        `,
+        'foreign.ts':
+          'export const withProviders = (callback: unknown) => callback;',
+      });
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+      for (const component of ['Foreign', 'WrongModule', 'Shadowed']) {
+        expect(
+          edgesBetween(graph, component, 'provides', 'statusView'),
+        ).toEqual([]);
+      }
+    });
+
+    it('attributes Core providers to the application or primitive scope', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'application.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders } from '@craft-ts/core';
+          import { provideStatusView, provideOtherView } from './views';
+          declare function craftAppConfig(...args: unknown[]): any;
+          declare function provideCraftRootComponent(...args: unknown[]): unknown;
+          const Root = craftComponent('Root', function* () {
+            const value = yield* query('local', {}).pipe(withProviders(() => [provideStatusView()]));
+            return div([]);
+          });
+          export const config = craftAppConfig()
+            .pipe(withProviders(() => [provideOtherView(), provideCraftRootComponent(Root)]));
+        `,
+      });
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+      expect(edgeLabels(graph, 'config', 'provides')).toEqual([
+        'provides->otherView',
+      ]);
+      expect(edgeLabels(graph, 'config', 'renders')).toEqual(['renders->Root']);
+      expect(edgeLabels(graph, 'query:local', 'provides')).toEqual([
+        'provides->statusView',
+      ]);
+      expect(edgeLabels(graph, 'Root', 'provides')).toEqual([]);
     });
 
     it('draws a service reading another through an import', async () => {

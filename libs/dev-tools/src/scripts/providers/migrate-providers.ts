@@ -10,6 +10,14 @@ import {
   type ObjectLiteralExpression,
   type SourceFile,
 } from 'ts-morph';
+import {
+  addCoreProviderOperatorImport,
+  COMPONENT_MODULE,
+  CORE_MODULE,
+  hasProviderOperatorNameInScope,
+  providerOperatorExpressionsInScope,
+  PROVIDER_OPERATOR,
+} from './provider-operator-import.js';
 
 export type ProvidersMigrationDiagnostic = {
   code: 'PROVIDERS_MANUAL';
@@ -38,8 +46,6 @@ export type MigrateProvidersResult = {
   exitCode: number;
 };
 
-const CORE_MODULE = '@craft-ts/core';
-const COMPONENT_MODULE = '@craft-ts/component';
 const PRIMITIVES = new Set([
   'state',
   'query',
@@ -158,7 +164,19 @@ function migrateFile(
       target === 'craftAppConfig'
         ? planAppConfig(call, manual)
         : planPrimitive(call, target, manual);
-    if (apply) planned.push({ apply, site: call, uses: 'withProviders' });
+    if (apply) {
+      const config = call.getArguments()[0];
+      const nameOnly =
+        target === 'craftMethod' &&
+        config &&
+        Node.isObjectLiteralExpression(config) &&
+        !config.getProperty('providers');
+      planned.push({
+        apply,
+        site: call,
+        uses: nameOnly ? undefined : PROVIDER_OPERATOR,
+      });
+    }
   }
   for (const { call, target } of calls) {
     if (
@@ -173,38 +191,52 @@ function migrateFile(
     }
   }
 
-  // The generated code names `withProviders` and `craftRoute`: a site where
-  // another binding of that name is in scope would call the wrong one.
-  const rewrites = planned.filter((plan) => {
-    if (plan.uses && isShadowed(plan.site, plan.uses, coreModules)) {
+  // Resolve the generated provider reference at each site so an alias or
+  // namespace can be reused only where that exact value binding is visible.
+  const rewrites: { plan: Plan; operator: string }[] = [];
+  let needsCoreProviderImport = false;
+  for (const plan of planned) {
+    let operator: string = PROVIDER_OPERATOR;
+    let shadowed = false;
+    if (plan.uses === PROVIDER_OPERATOR) {
+      const existing = providerOperatorExpressionsInScope(
+        plan.site,
+        coreModules,
+      )[0];
+      if (existing) {
+        operator = existing;
+      } else if (hasProviderOperatorNameInScope(plan.site)) {
+        shadowed = true;
+      } else {
+        needsCoreProviderImport = true;
+      }
+    } else if (plan.uses) {
+      shadowed = isShadowed(plan.site, plan.uses, coreModules);
+    }
+    if (shadowed) {
       manual(
         plan.site,
         `'${plan.uses}' is another binding here, so the migrated code would call the wrong one: rename it, or migrate this site by hand`,
       );
-      return false;
+      continue;
     }
-    return true;
-  });
+    rewrites.push({ plan, operator });
+  }
   if (rewrites.length === 0) return { rewrites: 0, diagnostics };
 
   if (
-    rewrites.some((plan) => plan.uses === 'withProviders') &&
-    !ensureWithProvidersImport(sourceFile, manual)
-  ) {
-    return { rewrites: 0, diagnostics };
-  }
-  if (
-    rewrites.some((plan) => plan.uses === 'craftRoute') &&
+    rewrites.some(({ plan }) => plan.uses === 'craftRoute') &&
     !ensureCoreImport(sourceFile, 'craftRoute', coreModules, manual)
   ) {
     return { rewrites: 0, diagnostics };
   }
-  rewrites.forEach((plan) => plan.apply());
+  if (needsCoreProviderImport) addCoreProviderOperatorImport(sourceFile);
+  rewrites.forEach(({ plan, operator }) => plan.apply(operator));
   return { rewrites: rewrites.length, diagnostics };
 }
 
 type Plan = {
-  readonly apply: () => void;
+  readonly apply: (operator: string) => void;
   /** Where the rewritten code lands. */
   readonly site: Node;
   /** The identifier the rewritten code calls, when it adds one. */
@@ -434,15 +466,6 @@ function routeListOf(
     : undefined;
 }
 
-function isPropertyAccessReceiver(node: Node, name: string): boolean {
-  const parent = node.getParent();
-  return (
-    Node.isPropertyAccessExpression(parent) &&
-    parent.getExpression() === node &&
-    parent.getName() === name
-  );
-}
-
 /** Where a route object declares providers: key, raw `providersFn`, or loader. */
 function routeSources(
   object: ObjectLiteralExpression,
@@ -486,15 +509,15 @@ function routeSources(
   return sources;
 }
 
-const PIPE = (providers: string): string =>
-  `.pipe(withProviders(() => ${providers}))`;
+const pipeProviders = (operator: string, providers: string): string =>
+  `.pipe(${operator}(() => ${providers}))`;
 
 /** `primitive(name, { …, providers }, …)` → `primitive(name, { … }, …).pipe(…)`. */
 function planPrimitive(
   call: CallExpression,
   target: string,
   manual: (node: Node, message: string) => void,
-): (() => void) | undefined {
+): ((operator: string) => void) | undefined {
   const args = call.getArguments();
   if (target === 'craftMethod') return planCraftMethod(call, manual);
   const config = args.find((argument): argument is ObjectLiteralExpression =>
@@ -511,9 +534,11 @@ function planPrimitive(
   }
   const providers = property.getInitializer()?.getText();
   if (!providers) return undefined;
-  return () => {
+  return (operator) => {
     property.remove();
-    call.replaceWithText(`${call.getText()}${PIPE(providers)}`);
+    call.replaceWithText(
+      `${call.getText()}${pipeProviders(operator, providers)}`,
+    );
   };
 }
 
@@ -521,7 +546,7 @@ function planPrimitive(
 function planCraftMethod(
   call: CallExpression,
   manual: (node: Node, message: string) => void,
-): (() => void) | undefined {
+): ((operator: string) => void) | undefined {
   const [first] = call.getArguments();
   if (!first || !Node.isObjectLiteralExpression(first)) return undefined;
   const name = first.getProperty('name');
@@ -547,9 +572,10 @@ function planCraftMethod(
       : undefined;
   const nameText = name.getInitializer()?.getText();
   if (!nameText) return undefined;
-  return () => {
+  return (operator) => {
     first.replaceWithText(nameText);
-    if (list) call.replaceWithText(`${call.getText()}${PIPE(list)}`);
+    if (list)
+      call.replaceWithText(`${call.getText()}${pipeProviders(operator, list)}`);
   };
 }
 
@@ -557,7 +583,7 @@ function planCraftMethod(
 function planAppConfig(
   call: CallExpression,
   manual: (node: Node, message: string) => void,
-): (() => void) | undefined {
+): ((operator: string) => void) | undefined {
   const [config] = call.getArguments();
   if (!config || !Node.isObjectLiteralExpression(config)) {
     return undefined;
@@ -582,55 +608,13 @@ function planAppConfig(
   }
   const providers = property.getInitializer()?.getText();
   if (!providers) return undefined;
-  return () => {
+  return (operator) => {
     property.remove();
     if (config.getProperties().length === 0) call.removeArgument(0);
-    call.replaceWithText(`${call.getText()}${PIPE(providers)}`);
-  };
-}
-
-/** `withProviders` from `@craft-ts/core`, added when the file has none. */
-function ensureWithProvidersImport(
-  sourceFile: SourceFile,
-  manual: (node: Node, message: string) => void,
-): boolean {
-  const imports = sourceFile.getImportDeclarations();
-  const existing = imports
-    .flatMap((declaration) => declaration.getNamedImports())
-    .find(
-      (specifier) =>
-        (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
-        'withProviders',
+    call.replaceWithText(
+      `${call.getText()}${pipeProviders(operator, providers)}`,
     );
-  if (existing) {
-    const module = existing.getImportDeclaration().getModuleSpecifierValue();
-    // The component package exports the same operator, usable on primitives.
-    const sameOperator =
-      (module === CORE_MODULE || module === COMPONENT_MODULE) &&
-      existing.getName() === 'withProviders' &&
-      !existing.getAliasNode();
-    if (!sameOperator) {
-      manual(
-        existing,
-        "'withProviders' is already imported from another module: import the @craft-ts/core one under another name, then pipe",
-      );
-    }
-    return sameOperator;
-  }
-  const core = imports.find(
-    (declaration) =>
-      declaration.getModuleSpecifierValue() === CORE_MODULE &&
-      !declaration.isTypeOnly() &&
-      !declaration.getNamespaceImport(),
-  );
-  if (core) core.addNamedImport('withProviders');
-  else {
-    sourceFile.insertImportDeclaration(0, {
-      moduleSpecifier: CORE_MODULE,
-      namedImports: ['withProviders'],
-    });
-  }
-  return true;
+  };
 }
 
 /** A named import from the first core module the file already imports. */

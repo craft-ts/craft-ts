@@ -285,4 +285,4 @@ export type {
   YieldableInsertionMethodOf as ɵYieldableInsertionMethodOf,
   YieldableInsertionMethodsOf as ɵYieldableInsertionMethodsOf,
 } from './lib/yieldable';
-export { PRIMITIVE_PROVIDERS as ɵPRIMITIVE_PROVIDERS } from './lib/craft-primitive-gen';
+export { PROVIDERS_CALLBACK as ɵPROVIDERS_CALLBACK } from './lib/with-providers';

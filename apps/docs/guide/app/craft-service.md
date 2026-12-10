@@ -129,12 +129,12 @@ scope:
 import {
   craftComponent,
   p,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
 import {
   craftComputed,
   craftService,
+  withProviders,
   type CraftServiceInput,
 } from '@craft-ts/core';
 

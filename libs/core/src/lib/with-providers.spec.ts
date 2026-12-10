@@ -11,7 +11,8 @@ import { asyncProcess } from './async-process';
 import { craftComputed } from './craft-computed';
 import { craftMethod } from './craft-method';
 import { craftUse } from './craft-use';
-import { craftExpose } from './craft-primitive-gen';
+import { craftExpose, type HelperDependencyMap } from './craft-primitive-gen';
+import type { ResolveGeneratorResult } from './craft-generator-runtime';
 import { craftService, type GetServiceDependencies } from './craft-service';
 import { query } from './query';
 import { state } from './state';
@@ -91,6 +92,29 @@ describe('withProviders on primitives', () => {
       const consumed = runInCraftContext(b, () => craftUse(method));
       expect(consumed()).toBe('A');
     });
+
+    it('does not capture the composition injector when declared without one', () => {
+      const token = new CraftToken<string>('owner');
+      const within = (value: string) =>
+        CraftInjector.create({
+          providers: [{ provide: token, useValue: value }],
+        });
+      const a = within('A');
+      const b = within('B');
+      const reads: string[] = [];
+      const declared = craftMethod('read', () => inject(token));
+      const composed = runInCraftContext(a, () =>
+        declared.pipe(
+          withProviders(() => {
+            reads.push(inject(token));
+            return [];
+          }),
+        ),
+      );
+      const read = runInCraftContext(b, () => craftUse(composed));
+      expect(reads).toEqual(['B']);
+      expect(read()).toBe('B');
+    });
   });
 
   describe('the former providers key', () => {
@@ -126,16 +150,22 @@ describe('withProviders on primitives', () => {
       const a = CraftInjector.create({
         providers: [{ provide: token, useValue: 'A' }],
       });
+      const b = CraftInjector.create({
+        providers: [{ provide: token, useValue: 'B' }],
+      });
       const seen: string[] = [];
-      const declared = runInCraftContext(a, () =>
-        state('s', 0).pipe(
+      const declared = runInCraftContext(a, () => state('s', 0));
+      const composed = runInCraftContext(b, () =>
+        declared.pipe(
           withProviders(() => {
             seen.push(inject(token));
             return [];
           }),
         ),
       );
-      expect(() => craftUse(declared)).not.toThrow();
+      expect(() =>
+        runInCraftContext(b, () => craftUse(composed)),
+      ).not.toThrow();
       expect(seen).toEqual(['A']);
     });
 
@@ -146,7 +176,7 @@ describe('withProviders on primitives', () => {
           yield* craftExpose('value', 1);
         },
       );
-      const { Top } = craftService(
+      const { Top: _Top } = craftService(
         { name: 'Top', providedIn: 'global' },
         function* () {
           yield* state('count', 0, function* () {
@@ -157,8 +187,100 @@ describe('withProviders on primitives', () => {
         },
       );
       expectTypeOf<
-        keyof GetServiceDependencies<typeof Top>['dependencies']
+        keyof GetServiceDependencies<typeof _Top>['dependencies']
       >().toEqualTypeOf<never>();
+    });
+
+    it('does not prove a primitive service from an optional or unbranded list member', () => {
+      const { Worker, provideWorker } = craftService(
+        { name: 'Worker', providedIn: 'toProvide' },
+        function* () {
+          yield* craftExpose('value', 1);
+        },
+      );
+      const read = () =>
+        craftMethod('read', function* () {
+          return (yield* Worker()).value;
+        });
+      const flag = Boolean(Date.now());
+      const _optional = read().pipe(
+        withProviders(() => (flag ? [provideWorker()] : [])),
+      );
+      const workers: ReturnType<typeof provideWorker>[] = [];
+      const _widened = read().pipe(withProviders(() => workers));
+      const token = new CraftToken<number>('other');
+      const plain = { provide: token, useValue: 1 };
+      const _unbranded = read().pipe(withProviders(() => [plain]));
+      const other: (typeof plain)[] = [];
+      const _required = read().pipe(
+        withProviders(() => [...other, [provideWorker()]]),
+      );
+      type Missing<Primitive> = keyof HelperDependencyMap<
+        ResolveGeneratorResult<Primitive>
+      >;
+      expectTypeOf<Missing<typeof _optional>>().toEqualTypeOf<'Worker'>();
+      expectTypeOf<Missing<typeof _widened>>().toEqualTypeOf<'Worker'>();
+      expectTypeOf<Missing<typeof _unbranded>>().toEqualTypeOf<'Worker'>();
+      expectTypeOf<Missing<typeof _required>>().toEqualTypeOf<never>();
+    });
+
+    it('only satisfies the provided service and keeps its unsatisfied dependencies through insertion', () => {
+      const { ProviderLogger: Logger, provideProviderLogger: provideLogger } =
+        craftService(
+          { name: 'ProviderLogger', providedIn: 'toProvide' },
+          function* () {
+            yield* craftExpose('value', 'logged');
+          },
+        );
+      const { ProviderClock: Clock } = craftService(
+        { name: 'ProviderClock', providedIn: 'toProvide' },
+        function* () {
+          yield* craftExpose('value', 'now');
+        },
+      );
+      const { ProviderWorker: Worker, provideProviderWorker: provideWorker } =
+        craftService(
+          { name: 'ProviderWorker', providedIn: 'toProvide' },
+          function* () {
+            yield* Logger();
+          },
+        );
+      const { ProviderTop: _Top2 } = craftService(
+        { name: 'ProviderTop', providedIn: 'global' },
+        function* () {
+          yield* state('count', 0, function* () {
+            yield* craftMethod('read', function* (suffix: string) {
+              const worker = yield* Worker();
+              const clock = yield* Clock();
+              return worker.providerLogger.value + clock.value + suffix;
+            }).pipe(withProviders(() => [provideWorker()]));
+          });
+        },
+      );
+      expectTypeOf<
+        keyof GetServiceDependencies<typeof _Top2>['dependencies']
+      >().toEqualTypeOf<'ProviderClock' | 'ProviderLogger'>();
+
+      const { ProviderFinished: Finished } = craftService(
+        { name: 'ProviderFinished', providedIn: 'global' },
+        function* () {
+          yield* state('finished', 0, function* () {
+            yield* craftMethod('read', function* (suffix: string) {
+              const worker = yield* Worker();
+              return worker.providerLogger.value + suffix;
+            })
+              .pipe(withProviders(() => [provideWorker()]))
+              .pipe(withProviders(() => [provideLogger()]));
+          });
+        },
+      );
+      expectTypeOf<
+        keyof GetServiceDependencies<typeof Finished>['dependencies']
+      >().toEqualTypeOf<never>();
+      const finished = CraftTestBed.runInCraftContext(() =>
+        craftUse(Finished()),
+      );
+      expect(craftUse(finished.finished.read('!'))).toBe('logged!');
     });
   });
 });

@@ -2,6 +2,7 @@ import {
   CRAFT_REGISTRATION_TARGET,
   type CraftComponentDependencies,
   type CraftServiceTransform,
+  type CraftServiceProvider,
   type SealDependencyMap,
 } from '@craft-ts/core';
 import {
@@ -29,7 +30,7 @@ import type { ComponentNode, CraftNodeChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import { currentCraftRenderContext, ɵComponentVNode } from './render/vnode';
 import { ɵasGeneratorTemplate } from './factory-runtime';
-import { ɵPRIMITIVE_PROVIDERS } from '@craft-ts/core/internal';
+import { ɵPROVIDERS_CALLBACK } from '@craft-ts/core/internal';
 import { providersOperator } from './provider-operator';
 
 type ProvidersFromMeta<Meta extends ComponentMeta> = Meta extends {
@@ -224,20 +225,17 @@ function createCraftComponent<
   });
 
   Object.defineProperty(craftComponent, 'pipe', {
-    value: (
-      ...directives: {
-        readonly [CRAFT_DIRECTIVE]?: DirectiveDefinition;
-        (...args: any[]): unknown;
-      }[]
-    ) =>
+    value: (...directives: object[]) =>
       directives.reduce<unknown>((current, directive) => {
         const currentComponent = current as CraftComponent<any>;
         const resolvedDirective = (
           CRAFT_DIRECTIVE in directive
             ? directive
-            : typeof directive === 'function'
-              ? directive(currentComponent)
-              : sharedProvidersOperator(directive)
+            : ɵPROVIDERS_CALLBACK in directive
+              ? sharedProvidersOperator(directive[ɵPROVIDERS_CALLBACK])
+              : typeof directive === 'function'
+                ? directive(currentComponent)
+                : invalidComponentOperator()
         ) as { readonly [CRAFT_DIRECTIVE]: DirectiveDefinition };
         const applied = resolvedDirective[CRAFT_DIRECTIVE];
         const currentDefinition = currentComponent[CRAFT_COMPONENT];
@@ -328,20 +326,25 @@ function stableProvidersOf(
   return { ...rest, componentProviders: () => providers };
 }
 
-/**
- * `withProviders(...)` of `@craft-ts/core`, which a primitive and an app config
- * also take: a list read where the operator is applied.
- */
-function sharedProvidersOperator(operator: object): object {
-  const providers = (
-    operator as { readonly [ɵPRIMITIVE_PROVIDERS]?: () => readonly never[] }
-  )[ɵPRIMITIVE_PROVIDERS];
-  if (typeof providers !== 'function') {
-    throw new Error(
-      'A component can only be piped through a directive, an operator, or withProviders(...).',
-    );
+/** Adapt the checked, host-independent operator to component composition. */
+function sharedProvidersOperator(callback: unknown): object {
+  if (typeof callback !== 'function') {
+    return invalidComponentOperator();
   }
-  return providersOperator({ providers: providers() });
+  // The typed pipe has already checked the callback against this template's
+  // inputs. The renderer supplies those inputs when it creates the scope.
+  const providers = callback as (
+    inputs: object | undefined,
+  ) => readonly CraftServiceProvider[];
+  return providers.length === 0
+    ? providersOperator({ providers: providers(undefined) })
+    : providersOperator({ componentProviders: providers });
+}
+
+function invalidComponentOperator(): never {
+  throw new Error(
+    'A component can only be piped through a directive, an operator, or withProviders(...).',
+  );
 }
 
 type DirectiveDefinition = {

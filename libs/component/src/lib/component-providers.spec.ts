@@ -2,23 +2,34 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   abstract,
+  craftAppConfig,
   craftComputed,
   craftException,
   craftExpose,
+  craftRoute,
+  craftRoutes,
   craftService,
   craftSignal,
+  state,
+  withProviders,
+  type AppProvidedDependencyValuesOf,
+  type AppProvidedServiceNamesOf,
+  type CanRun,
   type ComponentDepsOf,
   type CraftServiceInput,
+  type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
 import {
   catchNode,
+  catchTag,
   craftComponent,
+  loadCraftComponent,
   p,
-  withProviders,
+  withProviders as compatibilityWithProviders,
   type ComponentInitializationExceptionsOf,
   type Input,
+  type PropsOf,
 } from '../index';
-import { withProviders as coreWithProviders } from '@craft-ts/core';
 import { renderCraftComponent } from './testing';
 
 describe('withProviders', () => {
@@ -190,10 +201,10 @@ describe('withProviders', () => {
 
   describe('a provider list next to catchNode', () => {
     let calls = 0;
-    const denied = craftException({ _tag: 'DENIED' });
+    const _denied = craftException({ _tag: 'DENIED' });
     const { Counter, provideCounter } = craftService(
       { name: 'Counter', providedIn: 'abstract' },
-      abstract<number | typeof denied>(),
+      abstract<number | typeof _denied>(),
     );
     const Base = craftComponent(
       'CatchStability',
@@ -248,13 +259,24 @@ describe('withProviders', () => {
     );
   });
 
-  it('understands the withProviders of @craft-ts/core like its own', async () => {
+  it('re-exports the same value and reuses a static declaration on every host', async () => {
+    expect(compatibilityWithProviders).toBe(withProviders);
     const { CoreLabel, provideCoreLabel } = craftService(
       { name: 'CoreLabel', providedIn: 'abstract' },
       abstract<string>(),
     );
+    const providers = withProviders(() => [
+      provideCoreLabel(() => 'from core'),
+    ]);
     const Core = craftComponent('CoreOperatorPage', () => p(CoreLabel)).pipe(
-      coreWithProviders(() => [provideCoreLabel(() => 'from core')]),
+      providers,
+    );
+    const _config = craftAppConfig().pipe(providers);
+    expectTypeOf<
+      AppProvidedServiceNamesOf<typeof _config>
+    >().toEqualTypeOf<'CoreLabel'>();
+    expect(state('coreOperatorState', 0).pipe(providers).pipe).toBeTypeOf(
+      'function',
     );
     expectTypeOf<
       keyof ComponentDepsOf<typeof Core>['missingProvider']
@@ -262,6 +284,25 @@ describe('withProviders', () => {
     const rendered = await renderCraftComponent(Core);
     expect(rendered.element.textContent).toBe('from core');
     rendered.destroy();
+  });
+
+  it('accepts a component-bound declaration only where its input is supplied', () => {
+    const Base = craftComponent(
+      'ProviderHost',
+      (inputs: { userId: Input<string> }) => p(inputs.userId),
+    );
+    const bound = withProviders((inputs: { userId: Input<string> }) => [
+      { provide: {}, useValue: inputs.userId },
+    ]);
+    Base.pipe(bound);
+
+    // eslint-disable-next-line no-constant-condition
+    if (false) {
+      // @ts-expect-error a primitive supplies no component readers.
+      state('stateWithoutInputs', 0).pipe(bound);
+      // @ts-expect-error an application supplies no component readers.
+      craftAppConfig().pipe(bound);
+    }
   });
 
   it('propagates provider exceptions and handles them at the component boundary', async () => {
@@ -282,6 +323,66 @@ describe('withProviders', () => {
     const rendered = await renderCraftComponent(Caught);
     expect(rendered.element.textContent).toBe('denied');
     rendered.destroy();
+  });
+
+  it('keeps the typed initialization contract in either order of a two-operator pipe', () => {
+    const denied = craftException({ _tag: 'BOUND_DENIED' });
+    const { providePairAccess } = craftService(
+      { name: 'PairAccess', providedIn: 'abstract' },
+      abstract<typeof denied>(),
+    );
+    const Base = craftComponent(
+      'PairProfile',
+      (inputs: { profileId: Input<string> }) => p(inputs.profileId),
+    );
+    const handler = catchTag.exhaustive({
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      BOUND_DENIED: function* () {},
+    });
+    const _First = Base.pipe(
+      withProviders(({ profileId }) => {
+        expectTypeOf(profileId).toEqualTypeOf<Input<string>>();
+        return [providePairAccess(() => denied)];
+      }),
+      handler,
+    );
+    const _Last = Base.pipe(
+      handler,
+      withProviders(({ profileId }) => {
+        expectTypeOf(profileId).toEqualTypeOf<Input<string>>();
+        return [providePairAccess(() => denied)];
+      }),
+    );
+    expectTypeOf<
+      ComponentInitializationExceptionsOf<typeof _First>
+    >().toEqualTypeOf<never>();
+    expectTypeOf<
+      ComponentInitializationExceptionsOf<typeof _Last>
+    >().toEqualTypeOf<never>();
+    expectTypeOf<PropsOf<typeof _First>>().toEqualTypeOf<
+      PropsOf<typeof Base>
+    >();
+    expectTypeOf<PropsOf<typeof _Last>>().toEqualTypeOf<PropsOf<typeof Base>>();
+    // eslint-disable-next-line no-constant-condition
+    if (false) {
+      const providers = withProviders(() => [providePairAccess(() => denied)]);
+      const wrongHandler = catchTag.exhaustive({
+        // eslint-disable-next-line @typescript-eslint/no-empty-function
+        OTHER: function* () {},
+      });
+      Base.pipe<
+        readonly [ReturnType<typeof providePairAccess>],
+        typeof wrongHandler
+      >(
+        providers,
+        // @ts-expect-error this handler leaves the provider's BOUND_DENIED uncovered.
+        wrongHandler,
+      );
+      // @ts-expect-error the same uncovered BOUND_DENIED is rejected without explicit generics, handler first.
+      Base.pipe(wrongHandler, providers);
+      // @ts-expect-error the same uncovered BOUND_DENIED is rejected without explicit generics, handler last.
+      Base.pipe(providers, wrongHandler);
+    }
   });
 
   it('checks input names, binding types, and provider dependency contracts', () => {
@@ -321,6 +422,68 @@ describe('withProviders', () => {
     expectTypeOf<
       keyof ComponentDepsOf<typeof Consumed>['missingProvider']
     >().toEqualTypeOf<'Dependency'>();
+    const _WithBoth = Consumed.pipe(
+      withProviders(({ profileId }) => [provideBound({ id: profileId })]),
+      withProviders(() => [provideDependency()]),
+    );
+    expectTypeOf<
+      keyof ComponentDepsOf<typeof _WithBoth>['provided']
+    >().toEqualTypeOf<'Bound' | 'Dependency'>();
+    expectTypeOf<
+      keyof ComponentDepsOf<typeof _WithBoth>['missingProvider']
+    >().toEqualTypeOf<never>();
+    const _WithoutDependency = Consumed.pipe(
+      withProviders(({ profileId }) => [provideBound({ id: profileId })]),
+      withProviders(() => []),
+    );
+    expectTypeOf<
+      keyof ComponentDepsOf<typeof _WithoutDependency>['missingProvider']
+    >().toEqualTypeOf<'Dependency'>();
+
+    const Routed = craftComponent('RoutedProfile', () => p(Dependency.value));
+    const { unrelatedRoutes: _unrelatedRoutes } = craftRoutes('unrelated', [
+      craftRoute('profile', { ...loadCraftComponent(async () => Routed) }),
+    ]);
+    const _localRoute = craftRoute('profile', {
+      ...loadCraftComponent(async () => Routed),
+    }).withProviders(() => [provideDependency()]);
+    const { provideUnrelated } = craftService(
+      { name: 'Unrelated', providedIn: 'abstract' },
+      abstract<number>(),
+    );
+    const incompleteApp = craftAppConfig().pipe(
+      withProviders(() => [provideUnrelated(() => 123)]),
+    );
+    const _completeApp = incompleteApp.pipe(
+      withProviders(() => [provideDependency()]),
+    );
+    type MissingDI = ValidateCascadeRoutesFile<
+      AppProvidedServiceNamesOf<typeof incompleteApp>,
+      AppProvidedDependencyValuesOf<typeof incompleteApp>,
+      typeof _unrelatedRoutes
+    >;
+    expectTypeOf<MissingDI>().toEqualTypeOf<
+      ['The Dependency service is not provided in path: "profile"']
+    >();
+    // @ts-expect-error unrelated app providers cannot discharge Dependency.
+    type _CannotRun = CanRun<MissingDI>;
+    expectTypeOf<
+      ReturnType<typeof _localRoute.providersFn>[number]
+    >().toEqualTypeOf<ReturnType<typeof provideDependency>>();
+    expectTypeOf<
+      AppProvidedServiceNamesOf<typeof _completeApp>
+    >().toEqualTypeOf<'Dependency' | 'Unrelated'>();
+    expectTypeOf<
+      AppProvidedDependencyValuesOf<typeof _completeApp>
+    >().toEqualTypeOf<{ value: string } | number>();
+    expectTypeOf<
+      ValidateCascadeRoutesFile<
+        AppProvidedServiceNamesOf<typeof _completeApp>,
+        AppProvidedDependencyValuesOf<typeof _completeApp>,
+        typeof _unrelatedRoutes
+      >
+    >().toEqualTypeOf<true>();
+
     const _Complete = Consumed.pipe(
       withProviders(({ profileId }) => [
         provideDependency(),

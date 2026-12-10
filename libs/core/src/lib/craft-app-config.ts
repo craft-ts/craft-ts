@@ -12,10 +12,7 @@ import {
   type ServiceReference,
 } from './craft-service';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
-import {
-  PRIMITIVE_PROVIDERS,
-  type PrimitiveProvidersOperator,
-} from './craft-primitive-gen';
+import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
 
 type CraftApplicationProvider = CraftApplicationConfig['providers'][number];
 type CraftApplicationProviders = readonly CraftApplicationProvider[];
@@ -116,7 +113,7 @@ export type CraftAppConfigResult<
    * config exactly where they were when they were listed in it.
    */
   pipe<const Added extends CraftApplicationProviders>(
-    operator: PrimitiveProvidersOperator<Added>,
+    operator: ProvidersOperator<undefined, Added>,
   ): CraftAppConfigResult<readonly [...Providers, ...Added]>;
 };
 
@@ -190,11 +187,11 @@ function buildCraftAppConfig<Providers extends CraftApplicationProviders>(
   return {
     providers,
     pipe: <const Added extends CraftApplicationProviders>(
-      operator: PrimitiveProvidersOperator<Added>,
+      operator: ProvidersOperator<undefined, Added>,
     ) =>
       buildCraftAppConfig<readonly [...Providers, ...Added]>([
         ...declared,
-        ...operator[PRIMITIVE_PROVIDERS](),
+        ...operator[PROVIDERS_CALLBACK](undefined),
       ]),
   };
 }

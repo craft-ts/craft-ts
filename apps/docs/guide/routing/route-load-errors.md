@@ -118,7 +118,6 @@ The component can inject both the active technical exception and the recovery AP
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   h2,
   p,
@@ -127,6 +126,7 @@ import {
   CraftRouteLoadError,
   CraftRouteLoadRecovery,
   provideHostName,
+  withProviders,
 } from '@craft-ts/core';
 // A sheet beside the screen: its frame, and the row of actions.
 import { loadError } from './route-load-error.style';

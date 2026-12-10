@@ -1,4 +1,10 @@
-const { providerOperatorOf } = require('./component-provider-operators.cjs');
+const {
+  bindingOf,
+  importedCallee,
+  providerOperatorName,
+} = require('./component-provider-operators.cjs');
+
+const COMPONENT_MODULE = '@craft-ts/component';
 
 const LIST_METHODS = new Set([
   'map',
@@ -32,7 +38,23 @@ module.exports = {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        if (providerOperatorOf(node.callee, sourceCode) !== 'withProviders') {
+        const binding = importedCallee(node.callee, sourceCode);
+        if (
+          !binding ||
+          providerOperatorName(binding.name, binding.moduleName) !==
+            'withProviders'
+        ) {
+          return;
+        }
+        const receiver = operatorReceiver(node);
+        // Core shares this operator across hosts. A component's stricter list
+        // rule must not reject a valid app or primitive callback. Keep the
+        // legacy component import's diagnostic for standalone declarations.
+        if (
+          receiver
+            ? !isComponentReceiver(receiver, sourceCode)
+            : binding.moduleName !== COMPONENT_MODULE
+        ) {
           return;
         }
         const factory = node.arguments[0];
@@ -62,6 +84,60 @@ function unwrap(node) {
     node = node.expression;
   }
   return node;
+}
+
+function pipeReceiver(node) {
+  if (node?.type !== 'CallExpression') return undefined;
+  const callee = unwrap(node.callee);
+  if (
+    callee?.type === 'MemberExpression' &&
+    (callee.computed ? callee.property.value : callee.property.name) === 'pipe'
+  ) {
+    return callee.object;
+  }
+  return undefined;
+}
+
+function operatorReceiver(operator) {
+  let argument = operator;
+  while (unwrap(argument.parent) === operator) argument = argument.parent;
+  const pipe = argument.parent;
+  return pipe?.type === 'CallExpression' && pipe.arguments.includes(argument)
+    ? pipeReceiver(pipe)
+    : undefined;
+}
+
+/** Follow a component's pipe chain and unambiguous local const aliases. */
+function isComponentReceiver(receiver, sourceCode) {
+  const seen = new Set();
+  let node = unwrap(receiver);
+  while (node && !seen.has(node)) {
+    seen.add(node);
+    if (node.type === 'CallExpression') {
+      const previous = pipeReceiver(node);
+      if (!previous) {
+        const binding = importedCallee(node.callee, sourceCode);
+        return (
+          binding?.moduleName === COMPONENT_MODULE &&
+          binding.name === 'craftComponent'
+        );
+      }
+      node = unwrap(previous);
+    } else if (node.type === 'Identifier') {
+      const binding = bindingOf(node, sourceCode);
+      if (
+        binding?.type !== 'Variable' ||
+        binding.parent?.kind !== 'const' ||
+        binding.node.id !== binding.name
+      ) {
+        return false;
+      }
+      node = unwrap(binding.node.init);
+    } else {
+      return false;
+    }
+  }
+  return false;
 }
 
 // Inspect the declared list and provider selection only. Provider arguments
