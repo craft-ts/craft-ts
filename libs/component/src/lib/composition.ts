@@ -1,4 +1,8 @@
-import type { AnyCraftException, CraftServiceProvider } from '@craft-ts/core';
+import {
+  withProviders as coreWithProviders,
+  type AnyCraftException,
+  type CraftServiceProvider,
+} from '@craft-ts/core';
 import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
@@ -17,8 +21,14 @@ import {
   type TemplateInput,
 } from './types';
 
-// Compatibility: prefer importing the same operator from @craft-ts/core.
-export { withProviders } from '@craft-ts/core';
+/**
+ * The same operator as `withProviders` from `@craft-ts/core`, re-exported so
+ * existing imports keep compiling.
+ *
+ * @deprecated Import `withProviders` from `@craft-ts/core`; the
+ * `craft-migrate` components codemod rewrites the import.
+ */
+export const withProviders: typeof coreWithProviders = coreWithProviders;
 
 /**
  * The providers of a conditional scope. `when` reads the component's inputs the
