@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* eslint-disable craft-ts/require-fixed-component-provider-list -- these tests exercise the provider lists that rule rejects, and callbacks asserting their input types. */
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   abstract,
@@ -570,7 +569,7 @@ describe('withProviders', () => {
     const flag = Boolean(Date.now());
     const widened = [provideDep()];
     const fixed = [provideDep()] as const;
-    const NoOtherApp = craftAppConfig().pipe(
+    const _NoOtherApp = craftAppConfig().pipe(
       withProviders(() => [provideOther()]),
     );
     type Missing<Component> =
@@ -624,53 +623,55 @@ describe('withProviders', () => {
     });
 
     it('keeps an earlier operator proof when a later list is conditional', () => {
-      const Both = Use.pipe(
+      const _Both = Use.pipe(
         withProviders(() => [provideDep()]),
         withProviders(() => (flag ? [provideOther()] : [])),
       );
-      expectTypeOf<Missing<typeof Both>>().toEqualTypeOf<never>();
+      expectTypeOf<Missing<typeof _Both>>().toEqualTypeOf<never>();
       expectTypeOf<
-        keyof ComponentDepsOf<typeof Both>['provided']
+        keyof ComponentDepsOf<typeof _Both>['provided']
       >().toEqualTypeOf<'Dep'>();
     });
 
     it('proves an app service from a fixed list only', () => {
-      const fixedApp = craftAppConfig().pipe(
+      const _fixedApp = craftAppConfig().pipe(
         withProviders(() => [provideDep()]),
       );
-      const fixedConstApp = craftAppConfig().pipe(withProviders(() => fixed));
-      const conditionalApp = craftAppConfig().pipe(
+      const _fixedConstApp = craftAppConfig().pipe(withProviders(() => fixed));
+      const _conditionalApp = craftAppConfig().pipe(
         withProviders(() => (flag ? [provideDep()] : [])),
       );
-      const widenedApp = craftAppConfig().pipe(withProviders(() => widened));
-      const filteredApp = craftAppConfig().pipe(
+      const _widenedApp = craftAppConfig().pipe(withProviders(() => widened));
+      const _filteredApp = craftAppConfig().pipe(
         withProviders(() => [provideDep()].filter(() => flag)),
       );
-      const spreadApp = craftAppConfig().pipe(
+      const _spreadApp = craftAppConfig().pipe(
         withProviders(() => [...(flag ? [provideDep()] : [])]),
       );
-      const otherBranchApp = craftAppConfig().pipe(
+      const _otherBranchApp = craftAppConfig().pipe(
         withProviders(() => (flag ? [provideDep()] : [provideOther()])),
       );
       expectTypeOf<
-        AppProvidedServiceNamesOf<typeof fixedApp>
+        AppProvidedServiceNamesOf<typeof _fixedApp>
       >().toEqualTypeOf<'Dep'>();
       expectTypeOf<
-        AppProvidedServiceNamesOf<typeof fixedConstApp>
+        AppProvidedServiceNamesOf<typeof _fixedConstApp>
       >().toEqualTypeOf<'Dep'>();
       expectTypeOf<
-        AppProvidedServiceNamesOf<typeof conditionalApp>
+        AppProvidedServiceNamesOf<typeof _conditionalApp>
       >().toBeNever();
-      expectTypeOf<AppProvidedServiceNamesOf<typeof widenedApp>>().toBeNever();
-      expectTypeOf<AppProvidedServiceNamesOf<typeof filteredApp>>().toBeNever();
-      expectTypeOf<AppProvidedServiceNamesOf<typeof spreadApp>>().toBeNever();
+      expectTypeOf<AppProvidedServiceNamesOf<typeof _widenedApp>>().toBeNever();
       expectTypeOf<
-        AppProvidedServiceNamesOf<typeof otherBranchApp>
+        AppProvidedServiceNamesOf<typeof _filteredApp>
+      >().toBeNever();
+      expectTypeOf<AppProvidedServiceNamesOf<typeof _spreadApp>>().toBeNever();
+      expectTypeOf<
+        AppProvidedServiceNamesOf<typeof _otherBranchApp>
       >().toBeNever();
     });
 
     it('proves a route service from a fixed component list only', () => {
-      const routes = {
+      const _routes = {
         missing: craftRoutes('missing', [
           craftRoute('page', { ...loadCraftComponent(async () => Use) }),
         ]).missingRoutes,
@@ -712,24 +713,28 @@ describe('withProviders', () => {
       };
       type IsValid<Routes> =
         ValidateCascadeRoutesFile<
-          AppProvidedServiceNamesOf<typeof NoOtherApp>,
-          AppProvidedDependencyValuesOf<typeof NoOtherApp>,
+          AppProvidedServiceNamesOf<typeof _NoOtherApp>,
+          AppProvidedDependencyValuesOf<typeof _NoOtherApp>,
           Routes
         > extends true
           ? true
           : false;
-      expectTypeOf<IsValid<typeof routes.missing>>().toEqualTypeOf<false>();
-      expectTypeOf<IsValid<typeof routes.fixed>>().toEqualTypeOf<true>();
-      expectTypeOf<IsValid<typeof routes.fixedConst>>().toEqualTypeOf<true>();
-      expectTypeOf<IsValid<typeof routes.conditional>>().toEqualTypeOf<false>();
-      expectTypeOf<IsValid<typeof routes.widened>>().toEqualTypeOf<false>();
-      expectTypeOf<IsValid<typeof routes.filtered>>().toEqualTypeOf<false>();
-      expectTypeOf<IsValid<typeof routes.spread>>().toEqualTypeOf<false>();
-      expectTypeOf<IsValid<typeof routes.otherBranch>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof _routes.missing>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof _routes.fixed>>().toEqualTypeOf<true>();
+      expectTypeOf<IsValid<typeof _routes.fixedConst>>().toEqualTypeOf<true>();
+      expectTypeOf<
+        IsValid<typeof _routes.conditional>
+      >().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof _routes.widened>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof _routes.filtered>>().toEqualTypeOf<false>();
+      expectTypeOf<IsValid<typeof _routes.spread>>().toEqualTypeOf<false>();
+      expectTypeOf<
+        IsValid<typeof _routes.otherBranch>
+      >().toEqualTypeOf<false>();
       type ConditionalCheck = ValidateCascadeRoutesFile<
-        AppProvidedServiceNamesOf<typeof NoOtherApp>,
-        AppProvidedDependencyValuesOf<typeof NoOtherApp>,
-        typeof routes.conditional
+        AppProvidedServiceNamesOf<typeof _NoOtherApp>,
+        AppProvidedDependencyValuesOf<typeof _NoOtherApp>,
+        typeof _routes.conditional
       >;
       expectTypeOf<ConditionalCheck>().toEqualTypeOf<
         ['The Dep service is not provided in path: "page"']
