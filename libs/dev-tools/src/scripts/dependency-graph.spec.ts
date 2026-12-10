@@ -1,6 +1,6 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { analyzeDependencyGraph } from './dependency-graph';
 
@@ -31,9 +31,10 @@ async function fixture(files: Record<string, string>): Promise<string> {
     'utf8',
   );
   await Promise.all(
-    Object.entries(files).map(([path, contents]) =>
-      writeFile(join(root, path), contents, 'utf8'),
-    ),
+    Object.entries(files).map(async ([path, contents]) => {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), contents, 'utf8');
+    }),
   );
   return root;
 }
@@ -1714,6 +1715,69 @@ describe('analyzeDependencyGraph service access', () => {
           edgesBetween(graph, component, 'provides', 'statusView'),
         ).toEqual([]);
       }
+    });
+
+    it('draws provides when withProviders reaches the file through a relative re-export', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'ops.ts': "export { withProviders } from '@craft-ts/core';",
+        'chained.ts': "export { withProviders as bound } from './ops';",
+        'starred.ts': "export * from './ops';",
+        'badge.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders } from './ops';
+          import { bound } from './chained';
+          import { withProviders as viaStar } from './starred';
+          import * as ops from './ops';
+          import { provideStatusView, provideOtherView } from './views';
+          export const Direct = craftComponent('Direct', () => []).pipe(withProviders(() => [provideStatusView()]));
+          export const Chained = craftComponent('Chained', () => []).pipe(bound(() => [provideOtherView()]));
+          export const Starred = craftComponent('Starred', () => []).pipe(viaStar(() => [provideOtherView()]));
+          export const Namespaced = craftComponent('Namespaced', () => []).pipe(ops.withProviders(() => [provideStatusView()]));
+        `,
+        // The operator's own file, reached through `export *` only.
+        'libs/core/src/lib/with-providers.ts':
+          'export const withProviders = (callback: unknown) => callback;',
+        'core-barrel.ts': "export * from './libs/core/src/lib/with-providers';",
+        'origin.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders } from './core-barrel';
+          import { provideOtherView } from './views';
+          export const Origin = craftComponent('Origin', () => []).pipe(withProviders(() => [provideOtherView()]));
+        `,
+        'foreign-ops.ts': "export { withProviders } from './foreign';",
+        'foreign.ts':
+          'export const withProviders = (callback: unknown) => callback;',
+        'foreign-badge.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders } from './foreign-ops';
+          import { provideStatusView } from './views';
+          export const Foreign = craftComponent('Foreign', () => []).pipe(withProviders(() => [provideStatusView()]));
+        `,
+      });
+
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+
+      expect(edgeLabels(graph, 'Direct', 'provides')).toEqual([
+        'provides->statusView',
+      ]);
+      expect(edgeLabels(graph, 'Chained', 'provides')).toEqual([
+        'provides->otherView',
+      ]);
+      expect(edgeLabels(graph, 'Starred', 'provides')).toEqual([
+        'provides->otherView',
+      ]);
+      expect(edgeLabels(graph, 'Namespaced', 'provides')).toEqual([
+        'provides->statusView',
+      ]);
+      expect(edgeLabels(graph, 'Origin', 'provides')).toEqual([
+        'provides->otherView',
+      ]);
+      // A re-export of a foreign operator is still foreign.
+      expect(edgeLabels(graph, 'Foreign', 'provides')).toEqual([]);
     });
 
     it('attributes Core providers to the application or primitive scope', async () => {

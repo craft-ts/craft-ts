@@ -10,7 +10,9 @@ import {
   Project,
   PropertyAccessExpression,
   SourceFile,
+  Symbol as TsMorphSymbol,
   SyntaxKind,
+  ts,
   Type,
   VariableDeclaration,
 } from 'ts-morph';
@@ -2072,20 +2074,16 @@ function readMemberPath(identifier: import('ts-morph').Identifier): string[] {
   }
 }
 
-/** Resolve the import binding, not the spelling of a provider operator. */
+/**
+ * Resolve the import binding, not the spelling of a provider operator. The
+ * binding is followed through relative re-exports (`export { withProviders }
+ * from '@craft-ts/core'` in a barrel, `export *`, a renamed hop) up to the
+ * module that declares it: what counts is the file of origin.
+ */
 function pipedProviderOperatorName(callee: Node) {
   const expression = unwrapValueExpression(callee);
   if (Node.isIdentifier(expression)) {
-    const binding = expression
-      .getSymbol()
-      ?.getDeclarations()
-      .find(Node.isImportSpecifier);
-    if (binding) {
-      return providerOperators.providerOperatorName(
-        binding.getName(),
-        binding.getImportDeclaration().getModuleSpecifierValue(),
-      );
-    }
+    return providerOperatorOfSymbol(expression.getSymbol());
   }
   const receiver =
     Node.isPropertyAccessExpression(expression) ||
@@ -2106,10 +2104,83 @@ function pipedProviderOperatorName(callee: Node) {
         ?.getArgumentExpression()
         ?.asKind(SyntaxKind.StringLiteral)
         ?.getLiteralText();
-  return providerOperators.providerOperatorName(
+  const direct = providerOperators.providerOperatorName(
     name,
     declaration.getModuleSpecifierValue(),
   );
+  if (direct) return direct;
+  // A namespace over a local module: follow the member it re-exports.
+  const member = declaration
+    .getModuleSpecifierSourceFile()
+    ?.getExportSymbols()
+    .find((exported) => exported.getName() === name);
+  return providerOperatorOfSymbol(member);
+}
+
+/** The operator an imported or re-exported binding ends up designating. */
+function providerOperatorOfSymbol(symbol: TsMorphSymbol | undefined) {
+  const seen = new Set<TsMorphSymbol>();
+  let current = symbol;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    for (const declaration of current.getDeclarations()) {
+      const specifier = Node.isImportSpecifier(declaration)
+        ? {
+            name: declaration.getName(),
+            module: declaration
+              .getImportDeclaration()
+              .getModuleSpecifierValue(),
+          }
+        : Node.isExportSpecifier(declaration)
+          ? {
+              name: declaration.getName(),
+              module: declaration
+                .getExportDeclaration()
+                .getModuleSpecifierValue(),
+            }
+          : undefined;
+      const operator =
+        specifier?.module !== undefined
+          ? providerOperators.providerOperatorName(
+              specifier.name,
+              specifier.module,
+            )
+          : undefined;
+      if (operator) return operator;
+    }
+    const next = current.hasFlags(ts.SymbolFlags.Alias)
+      ? current.getImmediatelyAliasedSymbol()
+      : undefined;
+    // `export *` has no specifier to read: the hop resolves straight to the
+    // declaration, which is then tested through the file it lives in.
+    if (!next) return operatorDeclaredInCraftPackage(current);
+    current = next;
+  }
+  return undefined;
+}
+
+const CRAFT_OPERATOR_ORIGINS: Readonly<Record<string, RegExp>> = {
+  withProviders:
+    /(^|\/)(libs\/core\/src\/lib\/with-providers\.ts|node_modules\/@craft-ts\/core\/.*\.d\.ts)$/,
+  withDynamicProviders:
+    /(^|\/)(libs\/component\/src\/lib\/composition\.ts|node_modules\/@craft-ts\/component\/.*\.d\.ts)$/,
+};
+
+/** The operator a symbol declares, when its file is the Craft package's own. */
+function operatorDeclaredInCraftPackage(symbol: TsMorphSymbol) {
+  for (const [name, origin] of Object.entries(CRAFT_OPERATOR_ORIGINS)) {
+    if (symbol.getName() !== name) continue;
+    if (
+      symbol
+        .getDeclarations()
+        .some((declaration) =>
+          origin.test(declaration.getSourceFile().getFilePath()),
+        )
+    ) {
+      return name;
+    }
+  }
+  return undefined;
 }
 
 function pipedProviderOperators(pipe: CallExpression) {
