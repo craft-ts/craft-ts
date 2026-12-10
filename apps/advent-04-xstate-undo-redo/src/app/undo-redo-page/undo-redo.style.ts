@@ -1,0 +1,242 @@
+import {
+  alignItems,
+  at,
+  bg,
+  borderBlockEndColor,
+  borderBlockEndStyle,
+  borderBlockEndWidth,
+  borderColor,
+  borderStyle,
+  borderWidth,
+  color,
+  craftGlobalStyles,
+  craftStyles,
+  cursor,
+  defineBreakpoints,
+  definePalette,
+  display,
+  flexWrap,
+  fontFamily,
+  fontSize,
+  fontWeight,
+  gap,
+  gridTemplateColumns,
+  interaction,
+  justifyContent,
+  letterSpacing,
+  lineHeight,
+  listStyleType,
+  margin,
+  marginBlockEnd,
+  marginBlockStart,
+  marginInline,
+  maxInlineSize,
+  minBlockSize,
+  minInlineSize,
+  monospaceStack,
+  num,
+  padding,
+  px,
+  py,
+  radius,
+  space,
+  systemFontStack,
+  systemUiStack,
+  textDecorationLine,
+  textTransform,
+  tracks,
+  unit,
+  when,
+  whiteSpace,
+} from '@craft-ts/style';
+
+const palette = definePalette('undoRedoEditor', {
+  surface: {
+    canvas: { light: '#f1efe9', dark: '#f1efe9' },
+    paper: { light: '#fffdf8', dark: '#fffdf8' },
+    tint: { light: '#e8e3d6', dark: '#e8e3d6' },
+    busy: { light: '#fbf1d6', dark: '#fbf1d6' },
+  },
+  text: {
+    ink: { light: '#22201b', dark: '#22201b' },
+    muted: { light: '#57524a', dark: '#57524a' },
+    accent: { light: '#7a4b12', dark: '#7a4b12' },
+  },
+  border: {
+    rule: { light: '#d4cec0', dark: '#d4cec0' },
+    busy: { light: '#c99a3c', dark: '#c99a3c' },
+  },
+});
+
+craftGlobalStyles('undoRedoEditor', {
+  elements: {
+    body: [
+      margin(space(0)),
+      fontFamily(systemUiStack),
+      bg(palette.surface.canvas),
+      color(palette.text.ink),
+    ],
+  },
+});
+
+const bp = defineBreakpoints({ wide: at.minInlineSize(unit.rem(56)) });
+const serif = systemFontStack(['Georgia'], 'serif');
+const bottomRule = [
+  borderBlockEndColor(palette.border.rule),
+  borderBlockEndStyle.solid,
+  borderBlockEndWidth(unit.px(1)),
+];
+const border = [
+  borderColor(palette.border.rule),
+  borderStyle.solid,
+  borderWidth(unit.px(1)),
+];
+const panel = [
+  ...border,
+  bg(palette.surface.paper),
+  color(palette.text.ink),
+  radius(unit.rem(0.75)),
+  minInlineSize(space(0)),
+];
+const label = [
+  fontFamily(monospaceStack),
+  fontSize(unit.rem(0.73)),
+  fontWeight(num(700)),
+  letterSpacing(unit.em(0.1)),
+  textTransform.uppercase,
+  margin(space(0)),
+];
+const control = [
+  ...border,
+  bg(palette.surface.paper),
+  color(palette.text.ink),
+  fontSize(unit.rem(0.85)),
+  radius(unit.rem(0.375)),
+  px(space(3)),
+  py(space(1)),
+  minBlockSize(space(8)),
+  whiteSpace.nowrap,
+  cursor.pointer,
+  when(interaction.hover, [bg(palette.surface.tint)]),
+  when(interaction.disabled, [
+    cursor.notAllowed,
+    color(palette.text.muted),
+    bg(palette.surface.canvas),
+  ]),
+];
+const copy = [
+  fontSize(unit.rem(0.9)),
+  color(palette.text.muted),
+  lineHeight(num(1.45)),
+  margin(space(0)),
+];
+const entryList = [
+  listStyleType.none,
+  margin(space(0)),
+  padding(space(0)),
+  display.grid,
+  gap(space(2)),
+];
+const entry = [
+  ...border,
+  radius(unit.rem(0.375)),
+  bg(palette.surface.paper),
+  px(space(2)),
+  py(space(1)),
+  fontFamily(monospaceStack),
+  fontSize(unit.rem(0.8)),
+  whiteSpace.preWrap,
+];
+
+export const undoRedo = craftStyles('undoRedoEditorLab', {
+  root: [
+    maxInlineSize(unit.rem(78)),
+    marginInline.auto,
+    px(space(4)),
+    py(space(6)),
+    when(bp.wide, [px(space(10))]),
+  ],
+  masthead: [
+    ...bottomRule,
+    display.flex,
+    justifyContent.spaceBetween,
+    gap(space(4)),
+    py(space(3)),
+  ],
+  intro: [py(space(8))],
+  title: [
+    fontFamily(serif),
+    fontWeight(num(500)),
+    fontSize(unit.rem(3.2)),
+    when(bp.wide, [fontSize(unit.rem(5))]),
+    lineHeight(num(1)),
+    marginBlockStart(space(1)),
+    marginBlockEnd(space(3)),
+    letterSpacing(unit.em(-0.05)),
+  ],
+  lede: [
+    maxInlineSize(unit.ch(64)),
+    lineHeight(num(1.55)),
+    color(palette.text.muted),
+    margin(space(0)),
+  ],
+  eyebrow: label,
+  accentLabel: [...label, color(palette.text.accent)],
+  workbench: [
+    display.grid,
+    gap(space(4)),
+    alignItems.start,
+    when(bp.wide, [
+      gridTemplateColumns(
+        tracks.list(
+          tracks.minmax(space(0), tracks.fr(1)),
+          tracks.minmax(unit.rem(17), tracks.fr(0.45)),
+        ),
+      ),
+    ]),
+  ],
+  editorPanel: [...panel, display.grid, gap(space(3)), padding(space(4))],
+  panelHeader: [
+    display.flex,
+    flexWrap.wrap,
+    alignItems.center,
+    justifyContent.spaceBetween,
+    gap(space(2)),
+    ...bottomRule,
+    py(space(2)),
+  ],
+  panelTitle: [fontFamily(serif), fontSize(unit.rem(1.2)), margin(space(0))],
+  editor: [
+    ...border,
+    radius(unit.rem(0.375)),
+    bg(palette.surface.paper),
+    color(palette.text.ink),
+    minBlockSize(unit.rem(9)),
+    px(space(3)),
+    py(space(2)),
+    fontFamily(monospaceStack),
+    fontSize(unit.rem(0.95)),
+    lineHeight(num(1.5)),
+    when(interaction.focus, [borderColor(palette.border.busy)]),
+  ],
+  editorBusy: [bg(palette.surface.busy)],
+  toolbar: [display.flex, flexWrap.wrap, alignItems.center, gap(space(2))],
+  control,
+  status: [...copy, fontFamily(monospaceStack), fontSize(unit.rem(0.8))],
+  stacks: [display.grid, gap(space(4)), ...bottomRule, py(space(4))],
+  stack: [display.grid, gap(space(2))],
+  stackTitle: [fontSize(unit.rem(0.95)), margin(space(0))],
+  entryList,
+  entry,
+  copy,
+  inspector: [...panel, display.grid, gap(space(3)), padding(space(5))],
+  mapping: [display.grid, gap(space(2)), margin(space(0)), padding(space(0))],
+  mappingRow: [...copy, listStyleType.none],
+  code: [fontFamily(monospaceStack), fontSize(unit.rem(0.8))],
+  experiment: [display.grid, gap(space(1)), ...bottomRule, py(space(3))],
+  source: [
+    color(palette.text.accent),
+    fontSize(unit.rem(0.8)),
+    textDecorationLine.underline,
+  ],
+});
