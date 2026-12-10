@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable craft-ts/require-fixed-component-provider-list -- these tests exercise the provider lists that rule rejects, and callbacks asserting their input types. */
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   abstract,
