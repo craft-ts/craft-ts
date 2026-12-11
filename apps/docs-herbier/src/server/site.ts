@@ -95,6 +95,10 @@ const guideSidebar: readonly SidebarEntry[] = [
         link: '/guide/concepts/insertion-pipes',
       },
       { text: 'Exceptions as values', link: '/guide/concepts/exceptions' },
+      {
+        text: 'Contracts: four questions',
+        link: '/guide/concepts/contracts',
+      },
     ],
   },
   {

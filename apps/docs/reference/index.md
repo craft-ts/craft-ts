@@ -156,6 +156,17 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 | `CraftSsrPolicy`, `provideCraftSsrPolicy`                  | Route-level default SSR policy                                          | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftUnhandledSsrResolutionError`, `CraftSsrTimeoutError` | Reports missing policies and timed-out blocking sources                 | [SSR and hydration](/guide/advanced/ssr-hydration) |
 
+## Contracts
+
+Type-only readers: what a program, service, resource, stream, component or
+route gives, fails with, needs and waits for.
+
+| Symbol                                                                                | What it does                                                  | Page                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
+| `ContractOf`                                                                          | The four answers of one thing, exceptions by code             | [Contracts](/guide/concepts/contracts) |
+| `SuccessOf`, `ExceptionsOf`, `ExceptionCodesOf`, `RequirementsOf`, `PendingSourcesOf` | One answer at a time                                          | [Contracts](/guide/concepts/contracts) |
+| `CraftRouteOf`                                                                        | Picks one route of a `craftRoutes` collection for the readers | [Contracts](/guide/concepts/contracts) |
+
 ## Exceptions
 
 | Symbol                             | What it does                             | Page                                                            |
