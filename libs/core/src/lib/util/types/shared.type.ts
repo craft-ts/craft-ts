@@ -37,8 +37,15 @@ export type QueryAndMutationRecordConstraints = {
   >;
 };
 
+export type ResolvedMutationPayload<
+  Record extends QueryAndMutationRecordConstraints,
+> = {
+  readonly mutationValue: NoInfer<Record['mutation']['state']>;
+};
+
 export type CustomReloadOnSpecificMutationStatus<
   QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
+  Payload extends object = {},
 > = (
   data: MergeObjects<
     [
@@ -51,9 +58,7 @@ export type CustomReloadOnSpecificMutationStatus<
           QueryAndMutationRecord['mutation']['state'],
           QueryAndMutationRecord['mutation']['params']
         >;
-        mutationParams: NonNullable<
-          QueryAndMutationRecord['mutation']['params']
-        >;
+        mutationParams: QueryAndMutationRecord['mutation']['params'];
       },
       QueryAndMutationRecord['query']['isGroupedResource'] extends true
         ? {
@@ -76,7 +81,8 @@ export type CustomReloadOnSpecificMutationStatus<
           }
         : {},
     ]
-  >,
+  > &
+    Payload,
 ) => boolean;
 
 export type ReloadQueriesConfig<
@@ -86,10 +92,16 @@ export type ReloadQueriesConfig<
   | {
       onMutationException?:
         | boolean
-        | CustomReloadOnSpecificMutationStatus<QueryAndMutationRecord>;
+        | CustomReloadOnSpecificMutationStatus<
+            QueryAndMutationRecord,
+            { readonly mutationError: unknown }
+          >;
       onMutationResolved?:
         | boolean
-        | CustomReloadOnSpecificMutationStatus<QueryAndMutationRecord>;
+        | CustomReloadOnSpecificMutationStatus<
+            QueryAndMutationRecord,
+            ResolvedMutationPayload<QueryAndMutationRecord>
+          >;
       onMutationLoading?:
         | boolean
         | CustomReloadOnSpecificMutationStatus<QueryAndMutationRecord>;
@@ -97,6 +109,7 @@ export type ReloadQueriesConfig<
 
 export type PatchMutationQuery<
   QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
+  Payload extends object = {},
 > = QueryAndMutationRecord['query']['state'] extends object
   ? {
       [queryPatchPath in ObjectDeepPath<
@@ -105,7 +118,7 @@ export type PatchMutationQuery<
         QueryAndMutationRecord['query']['state'],
         DottedPathPathToTuple<queryPatchPath>
       > extends infer TargetedType
-        ? PatchQueryFn<QueryAndMutationRecord, TargetedType>
+        ? PatchQueryFn<QueryAndMutationRecord, TargetedType, Payload>
         : never;
     }
   : never;
@@ -113,6 +126,7 @@ export type PatchMutationQuery<
 export type PatchQueryFn<
   QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
   TargetedType,
+  Payload extends object = {},
 > = (
   data: MergeObjects<
     [
@@ -129,9 +143,7 @@ export type PatchQueryFn<
             QueryAndMutationRecord['mutation']['params']
           >
         >;
-        mutationParams: NonNullable<
-          NoInfer<QueryAndMutationRecord['mutation']['params']>
-        >;
+        mutationParams: NoInfer<QueryAndMutationRecord['mutation']['params']>;
         targetedState: TargetedType | undefined;
       },
       QueryAndMutationRecord['query']['groupIdentifier'] extends string
@@ -151,7 +163,8 @@ export type PatchQueryFn<
           }
         : {},
     ]
-  >,
+  > &
+    Payload,
 ) => TargetedType;
 
 export type FilterQueryById<
@@ -168,9 +181,7 @@ export type FilterQueryById<
           NoInfer<QueryAndMutationRecord['mutation']['state']>,
           NoInfer<QueryAndMutationRecord['mutation']['params']>
         >;
-        mutationParams: NonNullable<
-          NoInfer<QueryAndMutationRecord['mutation']['params']>
-        >;
+        mutationParams: NoInfer<QueryAndMutationRecord['mutation']['params']>;
       },
       QueryAndMutationRecord['query']['groupIdentifier'] extends string
         ? {

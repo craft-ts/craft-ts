@@ -1,3 +1,4 @@
+import { craftException } from './craft-exception';
 import { insertReactOnMutation } from './insert-react-on-mutation';
 import { mutation } from './mutation';
 import { query } from './query';
@@ -51,6 +52,45 @@ describe('insertReactOnMutation', () => {
     });
   });
 
+  it('passes each published result with its original mutation parameters', async () => {
+    await runCraft(async () => {
+      const save = craftUse(
+        mutation('save', {
+          method: (text: string) => ({ text }),
+          loader: async () => ({ value: 'same result' }),
+        }),
+      );
+      const seen: [string, string][] = [];
+      const list = craftUse(
+        query(
+          'list',
+          {
+            params: () => true,
+            loader: async () => ({ value: 'initial' }),
+          },
+          insertReactOnMutation(save, {
+            update: ({ mutationValue, mutationParams }) => {
+              expectTypeOf(mutationValue).toEqualTypeOf<{ value: string }>();
+              expectTypeOf(mutationParams).toEqualTypeOf<{ text: string }>();
+              seen.push([mutationParams.text, mutationValue.value]);
+              return mutationValue;
+            },
+          }),
+        ),
+      );
+      await vi.runAllTimersAsync();
+      save.mutate('first');
+      await vi.runAllTimersAsync();
+      save.mutate('second');
+      await vi.runAllTimersAsync();
+      expect(seen).toEqual([
+        ['first', 'same result'],
+        ['second', 'same result'],
+      ]);
+      expect(craftUse(list.value())).toEqual({ value: 'same result' });
+    });
+  });
+
   it('a query with identifier can use insertReactOnMutation', async () => {
     await runCraft(async () => {
       const mutationRef = craftUse(
@@ -90,6 +130,119 @@ describe('insertReactOnMutation', () => {
       expect(selected ? craftUse(selected.value())?.name : undefined).toBe(
         'new name',
       );
+    });
+  });
+  it('uses the right payload for each indexed attempt, including repeated refusals', async () => {
+    await runCraft(async () => {
+      const denied = craftException({ _tag: 'Refused' }, {});
+      type Request = { id: string; text: string; fail: boolean };
+      const send = craftUse(
+        mutation('send', {
+          method: (request: Request) => request,
+          identifier: ({ id }: Request) => id,
+          loader: async ({ params }) =>
+            params.fail ? denied : { text: params.text.toUpperCase() },
+        }),
+      );
+      const seen: unknown[] = [];
+      const history = craftUse(
+        query(
+          'history',
+          {
+            params: () => 'a',
+            identifier: (id: string) => id,
+            loader: async () => ({ text: 'initial' }),
+          },
+          insertReactOnMutation(send, {
+            filter: ({ queryIdentifier, mutationIdentifier }) =>
+              queryIdentifier === mutationIdentifier,
+            optimisticUpdate: (context) => {
+              expectTypeOf(context).not.toHaveProperty('mutationValue');
+              expectTypeOf(context.mutationParams).toEqualTypeOf<Request>();
+              seen.push(['started', context.mutationParams.text]);
+              return { text: 'pending' };
+            },
+            patch: { text: ({ mutationValue }) => mutationValue.text },
+            reload: {
+              onMutationResolved: ({ mutationValue, mutationParams }) => {
+                seen.push([
+                  'resolved',
+                  mutationParams.text,
+                  mutationValue.text,
+                ]);
+                return false;
+              },
+              onMutationException: (context) => {
+                expectTypeOf(context).not.toHaveProperty('mutationValue');
+                seen.push([
+                  'failed',
+                  context.mutationParams.text,
+                  context.mutationError,
+                ]);
+                return false;
+              },
+            },
+          }),
+        ),
+      );
+      await vi.runAllTimersAsync();
+      send.mutate({ id: 'a', text: 'first', fail: true });
+      await vi.runAllTimersAsync();
+      send.mutate({ id: 'a', text: 'second', fail: true });
+      await vi.runAllTimersAsync();
+      send.mutate({ id: 'b', text: 'other branch', fail: false });
+      await vi.runAllTimersAsync();
+      send.mutate({ id: 'a', text: 'third', fail: false });
+      await vi.runAllTimersAsync();
+      expect(seen).toEqual([
+        ['started', 'first'],
+        ['failed', 'first', denied],
+        ['started', 'second'],
+        ['failed', 'second', denied],
+        ['started', 'third'],
+        ['resolved', 'third', 'THIRD'],
+      ]);
+      const entry = history.select('a');
+      expect(entry && craftUse(entry.value())).toEqual({ text: 'THIRD' });
+    });
+  });
+
+  it('ignores a superseded completion and keeps void request parameters on the next success', async () => {
+    await runCraft(async () => {
+      type Result = { name: string };
+      const finish: Array<(value: Result) => void> = [];
+      const save = craftUse(
+        mutation('save', {
+          method: () => undefined,
+          loader: () => new Promise<Result>((resolve) => finish.push(resolve)),
+        }),
+      );
+      const update = vi.fn<(value: Result) => void>();
+      const target = craftUse(
+        query(
+          'target',
+          {
+            params: () => true,
+            loader: async () => ({ name: 'initial' }),
+          },
+          insertReactOnMutation(save, {
+            update: ({ mutationValue, mutationParams }) => {
+              expectTypeOf(mutationParams).toEqualTypeOf<undefined>();
+              expect(mutationParams).toBeUndefined();
+              update(mutationValue);
+              return mutationValue;
+            },
+          }),
+        ),
+      );
+      await vi.runAllTimersAsync();
+      save.mutate(undefined);
+      save.mutate(undefined);
+      finish[0]({ name: 'stale' });
+      finish[1]({ name: 'latest' });
+      await vi.runAllTimersAsync();
+      expect(update.mock.calls).toEqual([[{ name: 'latest' }]]);
+      expect(craftUse(target.value())).toEqual({ name: 'latest' });
     });
   });
 });
