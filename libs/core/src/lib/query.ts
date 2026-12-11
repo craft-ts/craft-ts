@@ -929,7 +929,7 @@ export function query<
         AnyCraftException
       >;
     },
-    {},
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
     false,
     never,
     Name
@@ -1015,7 +1015,7 @@ export function query<
         AnyCraftException
       >;
     },
-    {},
+    QueryTrackedDependencies<never, never, LoaderYielded>,
     false,
     never,
     Name
