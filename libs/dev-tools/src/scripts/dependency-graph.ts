@@ -26,6 +26,7 @@ import {
   collectEffectServiceUsage,
 } from './effect-dependency-graph.js';
 import { collectDataFlowGraph } from './data-flow-graph.js';
+import { collectClientStorageGraph } from './client-storage-graph.js';
 import {
   attachNodeMetrics,
   cyclomaticDecisionPoints,
@@ -568,6 +569,12 @@ export function analyzeDependencyGraph(
   collectRouteChecks(builder);
   collectEffectGraph(builder, sourceFiles);
   linkEffectLoaderRequirements(builder);
+
+  mergeCollectorContribution(
+    builder,
+    'client-storage',
+    collectClientStorageGraph(rootDir, sourceFiles),
+  );
 
   builder.graph.nodes = [...builder.nodes.values()];
   builder.graph.edges = [...builder.edges.values()];
