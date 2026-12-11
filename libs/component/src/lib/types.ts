@@ -1,6 +1,7 @@
 import type {
   AnyCraftException,
   ComponentDepsCarrier,
+  ComponentExceptionsCarrier,
   CraftComponentDependencies,
   CraftServiceProvider,
   SealComponentDependencies,
@@ -1425,6 +1426,10 @@ export interface CraftComponent<
   ContentRequirements extends object = {},
   FieldExceptions = any,
 > extends ComponentDepsCarrier<ComponentDeps>,
+    // The public twin of COMPONENT_INITIALIZATION_EXCEPTIONS, which only this
+    // library can name: the same codes, where `ComponentExceptionsOf` and the
+    // contract readers of the core look for them.
+    ComponentExceptionsCarrier<InitializationExceptions>,
     // A registered component hands out no instance of its own any more: what a
     // test or a parent wants to reach is the service the component provides.
     CraftRegistrationTarget<Name, 'component', undefined> {
