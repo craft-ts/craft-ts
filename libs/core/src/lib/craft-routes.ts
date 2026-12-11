@@ -685,14 +685,21 @@ type MapRoutePublicPropertiesToErrors<
       };
     };
 
-type RouteProvidedServiceNamesFromEntry<Entry> =
-  Entry extends readonly unknown[]
-    ? RouteProvidedServiceNames<Entry>
-    : typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
+// A branded provider is a `Provider` with a brand, and `Provider` has an `any[]`
+// member: asked first whether it is an array, that member answers yes and its
+// items — `any` — then name every service at once. So the brand is looked for
+// first, one member at a time, and an `any` entry names nothing.
+type RouteProvidedServiceNamesFromEntry<Entry> = 0 extends 1 & Entry
+  ? never
+  : Entry extends unknown
+    ? typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
       ? Entry extends BrandedServiceProvider<infer Name, any, any, any>
         ? Name
         : never
-      : never;
+      : Entry extends readonly unknown[]
+        ? RouteProvidedServiceNames<Entry>
+        : never
+    : never;
 
 // Resolves the providers array for both the plain-array form and the callback
 // form `(helpers) => Providers[]`.
