@@ -1,19 +1,13 @@
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
-import { CraftResourceStatus } from './util/craft-resource-status';
 import {
-  CustomReloadOnSpecificMutationStatus,
   FilterQueryById,
-  PatchQueryFn,
   PatchMutationQuery,
   QueryAndMutationRecordConstraints,
   ReloadQueriesConfig,
+  type ResolvedMutationPayload,
 } from './util/types/shared.type';
 import { ResourceByIdRef } from './resource-by-id';
-import {
-  getNestedStateValue,
-  createNestedStateUpdate,
-} from './util/update-state.util';
 import { MergeObjects } from './util//types/util.type';
 import {
   ResourceByIdLikeMutationRef,
@@ -190,9 +184,7 @@ type UpdateData<
         NoInfer<QueryAndMutationRecord['mutation']['state']>,
         NoInfer<QueryAndMutationRecord['mutation']['params']>
       >;
-      mutationParams: NonNullable<
-        NoInfer<QueryAndMutationRecord['mutation']['params']>
-      >;
+      mutationParams: NoInfer<QueryAndMutationRecord['mutation']['params']>;
     },
     QueryAndMutationRecord['query']['isGroupedResource'] extends true
       ? {
@@ -231,10 +223,11 @@ export type QueryDeclarativeEffect<
         data: UpdateData<QueryAndMutationRecord>,
       ) => QueryAndMutationRecord['query']['state'];
       /**
-       * Run when the mutation is in loaded state.
+       * Run with the published result of a successful mutation attempt.
        */
       update?: (
-        data: UpdateData<QueryAndMutationRecord>,
+        data: UpdateData<QueryAndMutationRecord> &
+          ResolvedMutationPayload<QueryAndMutationRecord>,
       ) => QueryAndMutationRecord['query']['state'];
       reload?: ReloadQueriesConfig<QueryAndMutationRecord>;
       /**
@@ -246,13 +239,16 @@ export type QueryDeclarativeEffect<
        */
       optimisticPatch?: PatchMutationQuery<QueryAndMutationRecord>;
       /**
-       * Run when the mutation is in loaded state.
+       * Run with the published result of a successful mutation attempt.
        * Will patch the query specific state with the mutation data.
        * If the query is loading, it will not patch.
        * If the mutation data is not compatible with the query state, it will not patch.
        * Be careful! If the mutation is already in a loading state, trigger the mutation again will cancelled the previous mutation loader and will patch with the new value.
        */
-      patch?: PatchMutationQuery<QueryAndMutationRecord>;
+      patch?: PatchMutationQuery<
+        QueryAndMutationRecord,
+        ResolvedMutationPayload<QueryAndMutationRecord>
+      >;
     },
     QueryAndMutationRecord['mutation']['isGroupedResource'] extends true
       ? {
@@ -265,413 +261,6 @@ export type QueryDeclarativeEffect<
         : {},
   ]
 >;
-
-export function triggerQueryReloadFromMutationChange<
-  QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
->({
-  reload,
-  mutationStatus,
-  queryResource,
-  mutationResource,
-  mutationParamsSrc,
-  queryIdentifier,
-  queryResources,
-  mutationIdentifier,
-  mutationResources,
-}: {
-  reload: ReloadQueriesConfig<QueryAndMutationRecord>;
-  mutationStatus: string;
-  queryResource: CraftResourceRef<
-    QueryAndMutationRecord['query']['state'],
-    QueryAndMutationRecord['query']['params']
-  >;
-  queryResources:
-    | ResourceByIdRef<
-        string,
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >
-    | undefined;
-  mutationResource: CraftResourceRef<any, any>;
-  mutationParamsSrc: Signal<
-    QueryAndMutationRecord['mutation']['params'] | undefined
-  >;
-  queryIdentifier: QueryAndMutationRecord['query']['groupIdentifier'];
-  mutationIdentifier: QueryAndMutationRecord['mutation']['groupIdentifier'];
-  mutationResources: ResourceByIdRef<string, any, unknown> | undefined;
-}) {
-  const statusMappings = {
-    onMutationException: 'exception',
-    onMutationResolved: 'resolved',
-    onMutationLoading: 'loading',
-  };
-
-  Object.entries(reload).forEach(([reloadType, reloadConfig]) => {
-    const expectedStatus =
-      statusMappings[reloadType as keyof typeof statusMappings];
-
-    if (expectedStatus && mutationStatus === expectedStatus) {
-      if (typeof reloadConfig === 'function') {
-        if (
-          reloadConfig({
-            queryResource,
-            mutationResource,
-            //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-            mutationParams: mutationParamsSrc(mutationResource),
-            queryIdentifier,
-            mutationIdentifier,
-            mutationResources,
-            queryResources,
-          })
-        ) {
-          queryResource.reload();
-        }
-      } else if (reloadConfig) {
-        queryResource.reload();
-      }
-    }
-  });
-}
-
-export function triggerQueryReloadOnMutationStatusChange<
-  QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
->({
-  mutationStatus,
-  queryResourceTarget,
-  mutationEffectOptions,
-  mutationResource,
-  mutationParamsSrc,
-  reloadCConfig,
-  mutationIdentifier,
-  mutationResources,
-}: {
-  mutationStatus: string;
-  queryResourceTarget:
-    | ResourceByIdRef<
-        string,
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >
-    | CraftResourceRef<
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >;
-  mutationEffectOptions: QueryDeclarativeEffect<QueryAndMutationRecord>;
-  mutationResource: CraftResourceRef<any, any>;
-  mutationParamsSrc: Signal<QueryAndMutationRecord['mutation']['params']>;
-  reloadCConfig: {
-    onMutationException?:
-      | boolean
-      | CustomReloadOnSpecificMutationStatus<QueryAndMutationRecord>;
-    onMutationResolved?:
-      | boolean
-      | CustomReloadOnSpecificMutationStatus<QueryAndMutationRecord>;
-    onMutationLoading?:
-      | boolean
-      | CustomReloadOnSpecificMutationStatus<QueryAndMutationRecord>;
-  };
-  mutationIdentifier:
-    | QueryAndMutationRecord['mutation']['groupIdentifier']
-    | undefined;
-  mutationResources:
-    | ResourceByIdRef<
-        string,
-        QueryAndMutationRecord['mutation']['state'],
-        QueryAndMutationRecord['mutation']['params']
-      >
-    | undefined;
-}) {
-  if (
-    (
-      ['exception', 'loading', 'resolved'] satisfies CraftResourceStatus[]
-    ).includes(mutationStatus as any)
-  ) {
-    if ('hasValue' in queryResourceTarget) {
-      const queryResource = queryResourceTarget;
-      triggerQueryReloadFromMutationChange({
-        reload: reloadCConfig,
-        mutationStatus,
-        queryResource,
-        mutationResource,
-        mutationParamsSrc,
-        queryIdentifier: undefined,
-        mutationIdentifier,
-        mutationResources,
-        queryResources: undefined,
-      });
-      return;
-    }
-    const queryResourcesById = queryResourceTarget as ResourceByIdRef<
-      string,
-      QueryAndMutationRecord['query']['state'],
-      QueryAndMutationRecord['query']['params']
-    >;
-    Object.entries(
-      queryResourcesById() as Record<string, CraftResourceRef<any, any>>,
-    )
-      .filter(([queryIdentifier, queryResource]) => {
-        return (
-          mutationEffectOptions as {
-            filter: FilterQueryById<QueryAndMutationRecord>;
-          }
-        ).filter({
-          queryResource,
-          mutationResource,
-          //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-          mutationParams: mutationParamsSrc(mutationResource),
-          queryIdentifier,
-          queryResources: queryResourceTarget,
-          mutationIdentifier,
-          mutationResources,
-        } as any);
-      })
-      .forEach(([queryIdentifier, queryResource]) => {
-        triggerQueryReloadFromMutationChange({
-          reload: reloadCConfig,
-          mutationStatus,
-          queryResource,
-          mutationResource,
-          mutationParamsSrc,
-          queryIdentifier,
-          mutationIdentifier,
-          mutationResources,
-          queryResources: queryResourceTarget,
-        });
-      });
-  }
-}
-
-export function setAllPatchFromMutationOnQueryValue<
-  QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
->({
-  mutationStatus,
-  queryResourceTarget,
-  mutationEffectOptions,
-  mutationResource,
-  mutationParamsSrc,
-  mutationIdentifier,
-  mutationResources,
-}: {
-  mutationStatus: string;
-  queryResourceTarget:
-    | ResourceByIdRef<
-        string,
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >
-    | CraftResourceRef<
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >;
-  mutationEffectOptions: QueryDeclarativeEffect<QueryAndMutationRecord>;
-  mutationResource: CraftResourceRef<any, any>;
-  mutationParamsSrc: Signal<QueryAndMutationRecord['mutation']['params']>;
-  mutationIdentifier:
-    | QueryAndMutationRecord['mutation']['groupIdentifier']
-    | undefined;
-  mutationResources:
-    | MutationResourceByIdRefHelper<QueryAndMutationRecord>
-    | undefined;
-}) {
-  if (mutationStatus !== 'loading' && mutationStatus !== 'resolved') {
-    return;
-  }
-  const patchTarget =
-    mutationStatus === 'loading'
-      ? mutationEffectOptions.optimisticPatch
-      : mutationEffectOptions.patch;
-  if (!patchTarget) {
-    return;
-  }
-  if ('hasValue' in queryResourceTarget) {
-    const queryResource = queryResourceTarget;
-    Object.entries(
-      patchTarget as Record<string, PatchQueryFn<any, any>>,
-    ).forEach(([path, optimisticPatch]) => {
-      const queryValue = queryResource.hasValue()
-        ? queryResource.value()
-        : undefined;
-      const optimisticValue = optimisticPatch({
-        mutationResource,
-        queryResource,
-        //@ts-expect-error queryResources is intentionally absent for a single-resource patch.
-        queryResources: undefined,
-        queryIdentifier: undefined,
-        //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-        mutationParams: mutationParamsSrc(mutationResource),
-        targetedState: getNestedStateValue({
-          state: queryValue,
-          keysPath: path.split('.'),
-        }),
-        mutationIdentifier,
-        //@ts-expect-error mutationResources is intentionally absent for a single-resource patch.
-        mutationResources,
-      });
-      const updatedValue = createNestedStateUpdate({
-        state: queryValue,
-        keysPath: path.split('.'),
-        value: optimisticValue,
-      });
-      queryResource.set(updatedValue);
-    });
-    return;
-  }
-  const queryResourcesById = queryResourceTarget as ResourceByIdRef<
-    string,
-    QueryAndMutationRecord['query']['state'],
-    QueryAndMutationRecord['query']['params']
-  >;
-  Object.entries(
-    queryResourcesById() as Record<string, CraftResourceRef<any, any>>,
-  )
-    .filter(([queryIdentifier, queryResource]) =>
-      (
-        mutationEffectOptions as {
-          filter: FilterQueryById<QueryAndMutationRecord>;
-        }
-      ).filter({
-        queryResource,
-        mutationResource,
-        //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-        mutationParams: mutationParamsSrc(mutationResource),
-        queryIdentifier,
-        queryResources: queryResourcesById,
-        mutationIdentifier,
-        mutationResources,
-      } as any),
-    )
-    .forEach(([queryIdentifier, queryResource]) => {
-      Object.entries(
-        patchTarget as Record<string, PatchQueryFn<any, any>>,
-      ).forEach(([path, patch]) => {
-        const queryValue = queryResource.hasValue()
-          ? queryResource.value()
-          : undefined;
-        const optimisticValue = patch({
-          mutationResource,
-          queryResource,
-          queryResources: queryResourcesById,
-          queryIdentifier,
-          //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-          mutationParams: mutationParamsSrc(mutationResource),
-          targetedState: getNestedStateValue({
-            state: queryValue,
-            keysPath: path.split('.'),
-          }),
-          mutationIdentifier,
-          //@ts-expect-error mutationResources is intentionally absent for a resource-by-id patch.
-          mutationResources,
-        });
-        const updatedValue = createNestedStateUpdate({
-          state: queryValue,
-          keysPath: path.split('.'),
-          value: optimisticValue,
-        });
-        queryResource.set(updatedValue);
-      });
-    });
-}
-
-export function setAllUpdatesFromMutationOnQueryValue<
-  QueryAndMutationRecord extends QueryAndMutationRecordConstraints,
->({
-  mutationStatus,
-  queryResourceTarget,
-  mutationEffectOptions,
-  mutationResource,
-  mutationParamsSrc,
-  mutationIdentifier,
-  mutationResources,
-}: {
-  mutationStatus: string;
-  queryResourceTarget:
-    | ResourceByIdRef<
-        string,
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >
-    | CraftResourceRef<
-        QueryAndMutationRecord['query']['state'],
-        QueryAndMutationRecord['query']['params']
-      >;
-  mutationEffectOptions: QueryDeclarativeEffect<QueryAndMutationRecord>;
-  mutationResource: CraftResourceRef<any, any> | undefined;
-  mutationParamsSrc: Signal<QueryAndMutationRecord['mutation']['params']>;
-  mutationIdentifier:
-    | QueryAndMutationRecord['mutation']['groupIdentifier']
-    | undefined;
-  mutationResources:
-    | ResourceByIdRef<
-        string,
-        QueryAndMutationRecord['mutation']['state'],
-        QueryAndMutationRecord['mutation']['params']
-      >
-    | undefined;
-}) {
-  if (mutationStatus !== 'loading' && mutationStatus !== 'resolved') {
-    return;
-  }
-  const updateTarget =
-    mutationStatus === 'loading'
-      ? mutationEffectOptions.optimisticUpdate
-      : mutationEffectOptions.update;
-  if (!updateTarget) {
-    return;
-  }
-
-  if ('hasValue' in queryResourceTarget) {
-    const queryResource = queryResourceTarget;
-    const updatedValue = updateTarget({
-      queryResource,
-      mutationResource,
-      //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-      mutationParams: mutationParamsSrc(mutationResource),
-      queryIdentifier: undefined,
-      queryResources: undefined,
-      mutationIdentifier,
-      mutationResources,
-    } as any);
-    queryResource.set(updatedValue);
-    return;
-  }
-  const queryResourceById = queryResourceTarget as ResourceByIdRef<
-    string,
-    QueryAndMutationRecord['query']['state'],
-    QueryAndMutationRecord['query']['params']
-  >;
-  Object.entries(
-    queryResourceById() as Record<string, CraftResourceRef<any, any>>,
-  )
-    .filter(([queryIdentifier, queryResource]) =>
-      (
-        mutationEffectOptions as {
-          filter: FilterQueryById<QueryAndMutationRecord>;
-        }
-      ).filter({
-        queryResource,
-        mutationResource,
-        //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-        mutationParams: mutationParamsSrc(mutationResource),
-        queryIdentifier,
-        queryResources: queryResourceTarget,
-        mutationIdentifier,
-        mutationResources,
-      } as any),
-    )
-    .forEach(([queryIdentifier, queryResource]) => {
-      const updatedValue = updateTarget({
-        queryResource,
-        mutationResource,
-        //@ts-expect-error the mutationParamsSrc depends if fromResourceById is used, this typing part can be improved
-        mutationParams: mutationParamsSrc(mutationResource),
-        queryIdentifier,
-        queryResources: queryResourceTarget,
-        mutationIdentifier,
-        mutationResources,
-      } as any);
-      queryResource.set(updatedValue);
-    });
-}
 
 export type ResourceExceptionConstraints = {
   params: unknown;

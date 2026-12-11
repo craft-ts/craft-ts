@@ -40,6 +40,11 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
 
 - `yield*` every Craft reader. Use `craftUse` only at synchronous boundaries.
 - `state` / `query` / `mutation` / `queryParams` / `asyncProcess` — not `signal()`.
+- Read replayable randomness and clocks inside generator programs with
+  `yield* CraftRandomRuntime.next()`, `yield* CraftTemporalRuntime.dateNow()`
+  or `yield* CraftTemporalRuntime.now()`. For a synchronous callback that needs
+  multiple draws, resolve once (`const random = craftUse(CraftRandomRuntime)`)
+  and call `random.next()` per draw; do not call `craftUse` from each callback.
 - An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`); it never returns an object.
 - One insertion per primitive; compose with the primitive's typed pipe (`insertStatePipe`, `insertQueryPipe`, …) or `craftPipe`.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
@@ -128,6 +133,10 @@ whole migrated scope. A clean normal lint run is not a substitute.
   reactions (`on$`, `insertStateReactOnMutation`, `insertReactOnMutation`)
   instead of chaining writes. Check cancellation, pending state and route
   behavior before moving timers or navigation.
+- In `insertReactOnMutation`, use `mutationValue` in `update`, `patch` or
+  `onMutationResolved` for the published result; don't reconstruct it from
+  `mutationResource.value()`. Use `mutationParams` for the request (also available
+  optimistically), and `mutationError` in `onMutationException`.
 - Use `on$(resource.events$, …)` for an IO attempt's outcome and reactive
   readers for current state. Two identical failures are still two attempts.
   For a page-owned failure, preserve its typed code through the view and handle

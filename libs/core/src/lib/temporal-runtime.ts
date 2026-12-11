@@ -212,13 +212,23 @@ export function provideCraftTemporalRuntime(
 
 // It resolves synchronously and suspends nothing: `never`, so a craftService
 // yielding it keeps a readable exposed API.
-export function* CraftTemporalRuntime(): Generator<
+function* resolveCraftTemporalRuntime(): Generator<
   never,
   CraftTemporalRuntime,
   unknown
 > {
   return ɵinjectCraftTemporalRuntime();
 }
+
+/** Resolves the clock or samples one of its values at the call site. */
+export const CraftTemporalRuntime = Object.assign(resolveCraftTemporalRuntime, {
+  *dateNow(): Generator<never, number, unknown> {
+    return (yield* resolveCraftTemporalRuntime()).dateNow();
+  },
+  *now(): Generator<never, number, unknown> {
+    return (yield* resolveCraftTemporalRuntime()).now();
+  },
+});
 
 export const ɵinjectCraftTemporalRuntime = (): CraftTemporalRuntime => {
   if (activeTemporalRuntimeOverride) return activeTemporalRuntimeOverride;
