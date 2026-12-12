@@ -6,6 +6,11 @@
 
 import type { Provider } from '../host/craft-compat';
 import type {
+  ProvidedServiceNames,
+  ProviderMetadata,
+} from '../provided-service-names';
+import type { ProvidersOperator } from '../with-providers';
+import type {
   ConcreteServiceScope,
   RealCapableScope,
 } from '../craft-service.shared';
@@ -318,7 +323,95 @@ export type ConcreteServiceApi<
         ProvideArguments<ServiceProvidedInput<Inputs>>,
         ExtractServiceTrackingYielded<Metadata>
       >
-    : {}) & {};
+    : {}) &
+  ServicePipe<Name, Scope, Inputs, Output, Metadata, AppStart> & {};
+
+/**
+ * `.pipe(withProviders(() => [...]))` on the API a definition returns: gives
+ * the service its own providers, scoped to it rather than to whoever mounts
+ * it. The services those providers satisfy leave the dependencies of the
+ * service, which gains the dependencies of the providers in their place.
+ */
+export interface ServicePipe<
+  Name extends string,
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Output,
+  Metadata extends AnyServiceTrackingMetadata,
+  AppStart extends boolean = false,
+> {
+  pipe<const Providers extends readonly Provider[]>(
+    operator: ProvidersOperator<undefined, Providers>,
+  ): ConcreteServiceApi<
+    Name,
+    Scope,
+    Inputs,
+    Output,
+    WithServiceProviders<Metadata, Providers>,
+    AppStart
+  >;
+}
+
+/** The yield requests of a service minus the services a provider list proves. */
+type SatisfiedYielded<Yielded, Satisfied extends string> = [Satisfied] extends [
+  never,
+]
+  ? Yielded
+  : Yielded extends ServiceYieldRequest<any, any, infer Requested, any, any>
+    ? Requested extends ServiceTrackingMetadata<
+        infer RequestedName extends string,
+        any,
+        any,
+        any,
+        any,
+        any,
+        any,
+        any
+      >
+      ? string extends RequestedName
+        ? Yielded
+        : RequestedName extends Satisfied
+          ? never
+          : Yielded
+      : Yielded
+    : Yielded;
+
+/** What a provider list yields from the parent scope. */
+type ProviderYielded<Providers> =
+  ProviderMetadata<Providers> extends infer Meta
+    ? Meta extends { yielded: infer Yielded }
+      ? Yielded
+      : never
+    : never;
+
+/**
+ * The tracking metadata of a service once its own providers are declared:
+ * the services they provide are no longer requested of the parent scope, and
+ * what they request themselves is.
+ */
+export type WithServiceProviders<Metadata, Providers> =
+  Metadata extends ServiceTrackingMetadata<
+    infer Name extends string,
+    infer Scope extends ConcreteServiceScope,
+    infer Output,
+    infer Yielded,
+    infer Derived,
+    infer ProvidedInput,
+    infer BrowserBoundary extends boolean,
+    infer AppStart extends boolean
+  >
+    ? ServiceTrackingMetadata<
+        Name,
+        Scope,
+        Output,
+        | SatisfiedYielded<Yielded, ProvidedServiceNames<Providers>>
+        | ProviderYielded<Providers>,
+        Derived,
+        ProvidedInput,
+        BrowserBoundary,
+        AppStart
+      >
+    : Metadata;
 
 export type CraftServiceApi<
   Name extends string,

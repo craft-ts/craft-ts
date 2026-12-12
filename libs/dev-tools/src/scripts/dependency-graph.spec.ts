@@ -1811,6 +1811,28 @@ describe('analyzeDependencyGraph service access', () => {
       expect(edgeLabels(graph, 'Root', 'provides')).toEqual([]);
     });
 
+    it('attributes the providers piped onto a service to the service', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'service.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders } from '@craft-ts/core';
+          import { provideStatusView } from './views';
+          export const { Checkout } = craftService(
+            { name: 'checkout', providedIn: 'toProvide' },
+            function* () {},
+          ).pipe(withProviders(() => [provideStatusView()]));
+        `,
+      });
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+      expect(edgeLabels(graph, 'checkout', 'provides')).toEqual([
+        'provides->statusView',
+      ]);
+    });
+
     it('draws a service reading another through an import', async () => {
       const root = await fixture({
         'views.ts': VIEWS,

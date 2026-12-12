@@ -3,7 +3,6 @@
  * `onAppStart`.
  */
 
-import type { Provider } from '../host/craft-compat';
 import type {
   ConcreteServiceScope,
   RealCapableScope,
@@ -226,7 +225,6 @@ export function craftService<
     requirement: Requirement;
     browserBoundary?: BrowserBoundary;
     appStart: true;
-    providers?: readonly Provider[];
     collection?: boolean;
   },
   factory: Factory &
@@ -255,7 +253,6 @@ export function craftService<
     requirement: Requirement;
     browserBoundary?: BrowserBoundary;
     appStart?: false;
-    providers?: readonly Provider[];
     collection?: boolean;
   },
   factory: Factory &
@@ -281,7 +278,6 @@ export function craftService<
     providedIn: Scope;
     browserBoundary?: BrowserBoundary;
     appStart: true;
-    providers?: readonly Provider[];
     collection?: boolean;
   },
   factory: Factory &
@@ -307,7 +303,6 @@ export function craftService<
     providedIn: Scope;
     browserBoundary?: BrowserBoundary;
     appStart?: false;
-    providers?: readonly Provider[];
     collection?: boolean;
   },
   factory: Factory &
