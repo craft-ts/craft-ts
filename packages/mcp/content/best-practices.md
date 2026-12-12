@@ -61,13 +61,13 @@ When MCP tools are available, call `get_best_practices` once, then `search_docum
 
 ## Which primitive
 
-| Need | Primitive |
-| --- | --- |
-| Local UI state you own | `state` |
-| Server read, refetch from reactive params | `query` |
-| Server write, triggered explicitly | `mutation` |
-| Shareable URL query-string state | `queryParams` |
-| One-off async job with lifecycle | `asyncProcess` |
+| Need                                      | Primitive      |
+| ----------------------------------------- | -------------- |
+| Local UI state you own                    | `state`        |
+| Server read, refetch from reactive params | `query`        |
+| Server write, triggered explicitly        | `mutation`     |
+| Shareable URL query-string state          | `queryParams`  |
+| One-off async job with lifecycle          | `asyncProcess` |
 
 Decision page: `/guide/concepts/choose-primitive`.
 

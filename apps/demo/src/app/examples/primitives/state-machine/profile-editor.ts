@@ -104,8 +104,11 @@ export const {
           },
           insertQueryPipe(
             insertReactOnMutation(saveProfile, {
-              optimisticUpdate: ({ mutationParams }) => mutationParams,
-              update: ({ mutationParams }) => mutationParams,
+              // The same fallback as the mutation's method: its params are
+              // typed before the first save request, hence `undefined`.
+              optimisticUpdate: ({ mutationParams }) =>
+                mutationParams ?? INITIAL_PROFILE,
+              update: ({ mutationParams }) => mutationParams ?? INITIAL_PROFILE,
               reload: { onMutationException: true },
             }),
             function* ({ resource }) {

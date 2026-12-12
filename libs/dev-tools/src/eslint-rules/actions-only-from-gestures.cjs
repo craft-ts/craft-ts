@@ -131,7 +131,8 @@ module.exports = {
         imports.ImportDeclaration(node);
         if (!String(node.source.value).startsWith('.')) return;
         for (const specifier of node.specifiers) {
-          if (isServiceName(specifier.local.name)) handles.add(specifier.local.name);
+          if (isServiceName(specifier.local.name))
+            handles.add(specifier.local.name);
         }
       },
 
@@ -143,7 +144,8 @@ module.exports = {
         const name = resolve(call);
         const producesHandle = yielded
           ? PRIMITIVES.has(name) ||
-            (call.callee.type === 'Identifier' && isServiceName(call.callee.name))
+            (call.callee.type === 'Identifier' &&
+              isServiceName(call.callee.name))
           : name === 'craftService';
         if (producesHandle) bindNames(node.id);
       },
@@ -181,7 +183,8 @@ module.exports = {
           if (!emission) {
             if (!handles.has(root)) continue;
             if (EMISSIONS.has(member) && !declaredActions.has(member)) continue;
-            const known = BUILTIN_ACTIONS.has(member) || declaredActions.has(member);
+            const known =
+              BUILTIN_ACTIONS.has(member) || declaredActions.has(member);
             // A member declared in another file: a command (its result is
             // dropped) with arguments, not a read whose value is used.
             const command =
@@ -195,7 +198,8 @@ module.exports = {
             if (!where) continue;
             // A loader calls the API, an effect writes to the outside world, a
             // render's calls produce bindings: only a known action counts there.
-            if (command && ['loader', 'effect', 'render'].includes(where)) continue;
+            if (command && ['loader', 'effect', 'render'].includes(where))
+              continue;
             report(node, where);
             continue;
           }
@@ -233,7 +237,10 @@ module.exports = {
         if (entry.isPrivate || entry.name === undefined) continue;
         const name = imports.resolve(entry.callee ?? '');
         if (name === 'source$') declaredActions.add(entry.name);
-        if (name === 'craftExpose' && isFunction(unwrap(entry.call.arguments[1]))) {
+        if (
+          name === 'craftExpose' &&
+          isFunction(unwrap(entry.call.arguments[1]))
+        ) {
           declaredActions.add(entry.name);
         }
       }
@@ -248,7 +255,10 @@ module.exports = {
       for (let node = call.parent; node; node = node.parent) {
         if (!isFunction(node)) continue;
         // A named helper runs where it is called, which this walk cannot see.
-        if (node.type === 'FunctionDeclaration' || node.parent?.type === 'VariableDeclarator') {
+        if (
+          node.type === 'FunctionDeclaration' ||
+          node.parent?.type === 'VariableDeclarator'
+        ) {
           return undefined;
         }
         const role = roleOf(node, sourceEmission);
@@ -275,7 +285,10 @@ module.exports = {
       const parent = fn.parent;
       if (parent?.type === 'Property' && !parent.computed) {
         const key = propertyName(parent.key);
-        if ((key === 'loader' || key === 'stream') && configOfPrimitive(parent.parent)) {
+        if (
+          (key === 'loader' || key === 'stream') &&
+          configOfPrimitive(parent.parent)
+        ) {
           return 'loader';
         }
         // In a template, a function-valued property is an event handler or a
@@ -287,7 +300,9 @@ module.exports = {
         const owner = parent.parent;
         if (
           owner?.type === 'Property' &&
-          ['canActivate', 'canMatch', 'canDeactivate'].includes(propertyName(owner.key))
+          ['canActivate', 'canMatch', 'canDeactivate'].includes(
+            propertyName(owner.key),
+          )
         ) {
           return 'guard';
         }
@@ -311,7 +326,8 @@ module.exports = {
       if (name === 'on$' || name === 'afterRecomputation') return 'reaction';
       if (name === 'craftService') return 'service';
       if (name === 'craftComponent') return 'render';
-      if (PRIMITIVES.has(name) && parent.arguments.indexOf(fn) >= 2) return 'insertion';
+      if (PRIMITIVES.has(name) && parent.arguments.indexOf(fn) >= 2)
+        return 'insertion';
       if (name.startsWith('insert')) return 'insertion';
       return undefined;
     }
@@ -334,7 +350,10 @@ module.exports = {
 
     function insideComponent(node) {
       for (let current = node; current; current = current.parent) {
-        if (current.type === 'CallExpression' && resolve(current) === 'craftComponent') {
+        if (
+          current.type === 'CallExpression' &&
+          resolve(current) === 'craftComponent'
+        ) {
           return true;
         }
       }
@@ -350,7 +369,8 @@ function resultIsDropped(call) {
     node.parent &&
     ((node.parent.type === 'YieldExpression' && node.parent.delegate) ||
       node.parent.type === 'AwaitExpression' ||
-      (node.parent.type === 'UnaryExpression' && node.parent.operator === 'void') ||
+      (node.parent.type === 'UnaryExpression' &&
+        node.parent.operator === 'void') ||
       node.parent.type === 'ChainExpression' ||
       node.parent.type === 'TSAsExpression')
   ) {

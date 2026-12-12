@@ -84,7 +84,11 @@ export const { TodoService, provideTodoService } = craftService(
               cValidate({
                 name: 'todoListNotEmpty',
                 validWhen: () => field.value().length > 0,
-                exception: () => craftException({ _tag: 'EmptyTodoList' }, { message: 'Add at least one todo.' }),
+                exception: () =>
+                  craftException(
+                    { _tag: 'EmptyTodoList' },
+                    { message: 'Add at least one todo.' },
+                  ),
               }),
               cValidate({
                 name: 'todoTitlesUnique',
@@ -94,7 +98,11 @@ export const { TodoService, provideTodoService } = craftService(
                     .map((todo) => todo.title.trim().toLocaleLowerCase());
                   return new Set(titles).size === titles.length;
                 },
-                exception: () => craftException({ _tag: 'DuplicateTodoTitles' }, { message: 'Todo titles must be unique.' }),
+                exception: () =>
+                  craftException(
+                    { _tag: 'DuplicateTodoTitles' },
+                    { message: 'Todo titles must be unique.' },
+                  ),
               }),
             ],
           })),

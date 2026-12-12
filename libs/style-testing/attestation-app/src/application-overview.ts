@@ -23,7 +23,6 @@ import {
   state,
   craftService,
   craftPrivate,
-  craftExpose,
 } from '@craft-ts/core';
 import type { ApplicationCaptureInventoryItem } from '@craft-ts/dev-tools/attestation-review';
 import { eventValue } from './annotation-text';
@@ -51,48 +50,48 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
         'category',
         'happy-path',
         function* ({ set }) {
-          yield* craftExpose('choose', set);
+          yield* craftMethod('choose', (value: string) => set(value));
         },
       );
       const pageFilter = yield* state('pageFilter', '', function* ({ set }) {
-        yield* craftExpose('choose', set);
+        yield* craftMethod('choose', (value: string) => set(value));
       });
       const scenarioFilter = yield* state(
         'scenarioFilter',
         '',
         function* ({ set }) {
-          yield* craftExpose('choose', set);
+          yield* craftMethod('choose', (value: string) => set(value));
         },
       );
       const viewportFilter = yield* state(
         'viewportFilter',
         '',
         function* ({ set }) {
-          yield* craftExpose('choose', set);
+          yield* craftMethod('choose', (value: string) => set(value));
         },
       );
       const statusFilter = yield* state(
         'statusFilter',
         '',
         function* ({ set }) {
-          yield* craftExpose('choose', set);
+          yield* craftMethod('choose', (value: string) => set(value));
         },
       );
       const zoom = yield* state(
         'applicationOverviewZoom',
         'fit',
         function* ({ set }) {
-          yield* craftExpose('choose', set);
+          yield* craftMethod('choose', (value: string) => set(value));
         },
       );
       const imageKind = yield* state('imageKind', 'image', function* ({ set }) {
-        yield* craftExpose('choose', set);
+        yield* craftMethod('choose', (value: string) => set(value));
       });
       const note = yield* state(
         'applicationOverviewNote',
         '',
         function* ({ set }) {
-          yield* craftExpose('write', set);
+          yield* craftMethod('write', (value: string) => set(value));
         },
       );
       const pages = yield* craftComputed('pages', function* () {

@@ -9,6 +9,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-9px-05zn3p",
         "padding-inline-12px-g5oelb",
@@ -31,6 +32,7 @@
       "key": "applicationOverview-capture",
       "className": "display-flex-kr444s flex-direction-column-13nmya gap-0-75rem-troa0x flex-none-5hvgqa flex-basis-min-440px-85vw-fgaawy padding-1rem-mwjadh border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-0-75rem-2sjytc background-color-var-review-surfaceRaised-2ixp9z",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -53,6 +55,7 @@
       "key": "applicationOverview-captures",
       "className": "display-flex-kr444s align-items-start-vn87xz gap-1-25rem-n4y1cx padding-block-1rem-ruqehl overflow-inline-auto-g4guc2 min-inline-size-0-wnzhxf",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-start-vn87xz",
@@ -72,6 +75,7 @@
       "key": "applicationOverview-comment",
       "className": "padding-block-9px-05zn3p padding-inline-12px-g5oelb border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-8px-kb54za color-var-review-text-n8tcqu background-color-var-review-surfaceRaised-2ixp9z min-width-min-320px-80vw-okwbyv min-block-size-70px-lz8iyk",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-9px-05zn3p",
         "padding-inline-12px-g5oelb",
@@ -93,6 +97,7 @@
       "key": "applicationOverview-field",
       "className": "display-flex-kr444s flex-direction-column-13nmya gap-0-35rem-vous51",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -112,6 +117,9 @@
           "fit"
         ]
       },
+      "localAxisAttributes": [
+        "data-zoom"
+      ],
       "atoms": [
         "block-size-auto-ick27f",
         "zoom-fit-max-inline-size-100-226c15",
@@ -127,6 +135,7 @@
       "key": "applicationOverview-imageScroll",
       "className": "max-block-size-75vh-sezypt overflow-block-auto-1hcyu4 min-block-size-0-w98ipp",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "max-block-size-75vh-sezypt",
         "overflow-block-auto-1hcyu4",
@@ -143,6 +152,7 @@
       "key": "applicationOverview-progress",
       "className": "font-weight-600-u2d0il",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-weight-600-u2d0il"
       ],
@@ -155,6 +165,7 @@
       "key": "applicationOverview-row",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-end-6rk6ck gap-1rem-vj0rro margin-block-1rem-g52d5m",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -171,6 +182,7 @@
       "key": "applicationOverview-select",
       "className": "display-flex-kr444s align-items-center-isc6vs gap-8px-istfpf",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-center-isc6vs",
@@ -185,6 +197,7 @@
       "key": "craftPending-root",
       "className": "i-padding-1rem-9q707y i-font-family-system-ui-apple-system-sans-serif-m87by0 i-color-5b6472-kzt7d4",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "i-padding-1rem-9q707y",
         "i-font-family-system-ui-apple-system-sans-serif-m87by0",
@@ -203,6 +216,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "i-position-absolute-55e79i",
         "i-left-9999px-eps4sy",
@@ -227,6 +241,7 @@
       "key": "folderLayout-hash",
       "className": "margin-block-0rem-4ipp1p font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-11px-2aep6w overflow-wrap-anywhere-d0mm1t color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-0rem-4ipp1p",
         "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo",
@@ -243,6 +258,7 @@
       "key": "folderLayout-hint",
       "className": "margin-inline-start-auto-2yf5j7 font-size-11px-2aep6w color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-inline-start-auto-2yf5j7",
         "font-size-11px-2aep6w",
@@ -272,6 +288,10 @@
           "moved"
         ]
       },
+      "localAxisAttributes": [
+        "data-rowkind",
+        "data-rowstatus"
+      ],
       "atoms": [
         "display-grid-7zijv5",
         "place-items-center-zhvlby",
@@ -303,6 +323,9 @@
           "deleted"
         ]
       },
+      "localAxisAttributes": [
+        "data-rowstatus"
+      ],
       "atoms": [
         "overflow-inline-clip-nd37at",
         "text-overflow-ellipsis-ltv13m",
@@ -322,6 +345,7 @@
       "key": "folderLayout-legend",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-center-isc6vs gap-6px-3pvhc9",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -344,6 +368,9 @@
           "moved"
         ]
       },
+      "localAxisAttributes": [
+        "data-legendtone"
+      ],
       "atoms": [
         "border-radius-9999px-xfxp0k",
         "font-size-11px-2aep6w",
@@ -369,6 +396,7 @@
       "key": "folderLayout-muted",
       "className": "color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textMuted-6e2qxl"
       ],
@@ -399,6 +427,12 @@
           "true"
         ]
       },
+      "localAxisAttributes": [
+        "data-rowkind",
+        "data-rowlinked",
+        "data-rowlocated",
+        "data-rowstatus"
+      ],
       "atoms": [
         "display-grid-7zijv5",
         "grid-template-columns-18px-minmax-0px-1fr-mbg67j",
@@ -432,6 +466,7 @@
       "key": "folderLayout-rowButton",
       "className": "display-grid-7zijv5 grid-template-columns-minmax-0px-1fr-auto-wwoa3r align-items-center-isc6vs gap-6px-3pvhc9 inline-size-100-qncaq8 min-block-size-24px-uqkh4n padding-block-start-1px-v4byva padding-block-end-1px-uxvfn5 padding-inline-end-8px-fcvfro border-style-none-wu3vhv border-radius-5px-0fz5yv text-align-start-fjd4ru cursor-pointer-9cdah2 background-color-transparent-7417nj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "grid-template-columns-minmax-0px-1fr-auto-wwoa3r",
@@ -470,6 +505,9 @@
           "true"
         ]
       },
+      "localAxisAttributes": [
+        "data-rowstatus"
+      ],
       "atoms": [
         "border-radius-9999px-xfxp0k",
         "font-size-11px-2aep6w",
@@ -497,6 +535,7 @@
       "key": "folderLayout-summary",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-baseline-1kirxm justify-content-space-between-ilm5ua gap-4px-lq7khr color-var-review-textBright-kuqf7e",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -514,6 +553,7 @@
       "key": "folderLayout-tree",
       "className": "display-flex-kr444s flex-direction-column-13nmya min-width-0px-qsugt0 overflow-block-clip-yvhxbb overflow-inline-clip-nd37at border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-10px-2dd0sb background-color-var-review-surface-18g1tj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -542,6 +582,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-3px-xklu4z",
         "padding-inline-7px-vth5en",
@@ -567,6 +608,7 @@
       "key": "folderLayout-treeActions",
       "className": "display-flex-kr444s flex-none-5hvgqa gap-2px-le9g9x",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-none-5hvgqa",
@@ -581,6 +623,7 @@
       "key": "folderLayout-treeHeading",
       "className": "display-flex-kr444s align-items-center-isc6vs justify-content-space-between-ilm5ua gap-8px-istfpf padding-block-start-8px-ryq8df padding-block-end-8px-n7v8f0 padding-inline-start-12px-m6t4qe padding-inline-end-10px-l6jhmt border-block-end-width-1px-gi433n border-block-end-style-solid-uva3ls border-block-end-color-var-review-line-q39le8 color-var-review-textBright-kuqf7e",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-center-isc6vs",
@@ -604,6 +647,7 @@
       "key": "folderLayout-treeList",
       "className": "max-block-size-min-68vh-640px-nwsphc padding-block-start-6px-dum0fd padding-block-end-10px-0biw3x overflow-block-auto-1hcyu4 min-block-size-0-w98ipp overscroll-behavior-contain-4251q3 list-style-type-none-jvywuy font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-12px-s0qs3v",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "max-block-size-min-68vh-640px-nwsphc",
         "padding-block-start-6px-dum0fd",
@@ -626,6 +670,7 @@
       "key": "folderLayout-treeName",
       "className": "white-space-nowrap-tdpons",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "white-space-nowrap-tdpons"
       ],
@@ -638,6 +683,7 @@
       "key": "folderLayout-treeRoot",
       "className": "min-width-0px-qsugt0 overflow-inline-clip-nd37at text-overflow-ellipsis-ltv13m white-space-nowrap-tdpons font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-11px-2aep6w color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0",
         "overflow-inline-clip-nd37at",
@@ -662,6 +708,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-12px-j0xs3y",
@@ -676,6 +723,7 @@
       "key": "folderLayout-treeTitle",
       "className": "display-grid-7zijv5 gap-1px-s08tnq min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-1px-s08tnq",
@@ -690,6 +738,7 @@
       "key": "folderLayout-view",
       "className": "display-grid-7zijv5 gap-14px-1q101w padding-18px-u8avj9 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-12px-co7rhh background-color-var-review-surfaceSunken-6v3hrz",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-14px-1q101w",
@@ -716,6 +765,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "position-relative-4tdvvs",
         "display-inline-block-2y1g9q",
@@ -777,6 +827,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "position-relative-4tdvvs",
         "after-content-attr-data-hint-qbsgq0",
@@ -822,6 +873,7 @@
           "empty"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "min-block-size-92px-00vkg0",
         "padding-block-9px-05zn3p",
@@ -858,6 +910,9 @@
           "active"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewaction"
+      ],
       "atoms": [
         "padding-block-8px-75ieyw",
         "padding-inline-10px-xgl6nd",
@@ -884,6 +939,7 @@
       "key": "reviewBits-chip",
       "className": "padding-block-4px-ph4nhw padding-inline-8px-ghrfr4 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-9999px-xfxp0k font-size-12px-s0qs3v white-space-nowrap-tdpons font-variant-numeric-tabular-nums-fxh6jz color-var-review-textMuted-6e2qxl background-color-var-review-surfaceRaised-2ixp9z",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-4px-ph4nhw",
         "padding-inline-8px-ghrfr4",
@@ -906,6 +962,7 @@
       "key": "reviewBits-code",
       "className": "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo"
       ],
@@ -918,6 +975,7 @@
       "key": "reviewBits-dim",
       "className": "color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textDim-kathsc"
       ],
@@ -930,6 +988,7 @@
       "key": "reviewBits-eyebrow",
       "className": "display-block-kcaew2 letter-spacing-0-14em-p7rras font-weight-700-13enkw color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "letter-spacing-0-14em-p7rras",
@@ -945,6 +1004,7 @@
       "key": "reviewBits-key",
       "className": "margin-inline-4px-l77p23 border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-width-1px-ez4wnb border-radius-4px-9nerdu padding-inline-5px-d4dxgp font-size-11px-2aep6w",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-inline-4px-l77p23",
         "border-style-solid-za5aks",
@@ -963,6 +1023,7 @@
       "key": "reviewBits-list",
       "className": "margin-block-0rem-4ipp1p padding-inline-start-20px-m00hu9",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-0rem-4ipp1p",
         "padding-inline-start-20px-m00hu9"
@@ -976,6 +1037,7 @@
       "key": "reviewBits-muted",
       "className": "color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textMuted-6e2qxl"
       ],
@@ -992,6 +1054,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-inline-block-2y1g9q",
         "margin-block-start-5px-82xu3f",
@@ -1009,6 +1072,7 @@
       "key": "reviewBits-subject",
       "className": "display-block-kcaew2 max-inline-size-760px-3w27s4 font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-12px-s0qs3v overflow-wrap-anywhere-d0mm1t color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "max-inline-size-760px-3w27s4",
@@ -1026,6 +1090,7 @@
       "key": "reviewButton-root",
       "className": "padding-block-8px-75ieyw padding-inline-10px-xgl6nd border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-7px-hqvy0x color-var-review-text-n8tcqu background-color-var-review-surfaceSunken-6v3hrz",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-8px-75ieyw",
         "padding-inline-10px-xgl6nd",
@@ -1045,6 +1110,7 @@
       "key": "reviewBypass-adoption",
       "className": "display-flex-kr444s flex-direction-column-13nmya gap-0-5rem-zi7qsq padding-0-75rem-lflkf6 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-reviewBypass-border-qo72q0 border-radius-0-375rem-5g4kwb",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -1064,6 +1130,7 @@
       "key": "reviewBypass-excerpt",
       "className": "padding-0-5rem-ago4ff background-color-var-reviewBypass-sunken-p0agxs border-radius-0-25rem-glp9u1 font-size-0-75rem-uz7xnu line-height-1rem-77uxly font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo white-space-pre-wrap-7im5n1 overflow-wrap-anywhere-d0mm1t",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-0-5rem-ago4ff",
         "background-color-var-reviewBypass-sunken-p0agxs",
@@ -1087,6 +1154,9 @@
           "active"
         ]
       },
+      "localAxisAttributes": [
+        "data-bypassfilter"
+      ],
       "atoms": [
         "padding-inline-0-75rem-fq7c5q",
         "padding-block-0-25rem-7ggwg7",
@@ -1108,6 +1178,7 @@
       "key": "reviewBypass-filters",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh gap-0-5rem-zi7qsq",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -1122,6 +1193,7 @@
       "key": "reviewBypass-heading",
       "className": "font-size-1rem-vr30dp line-height-1-5rem-shp2en font-weight-600-u2d0il",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-1rem-vr30dp",
         "line-height-1-5rem-shp2en",
@@ -1136,6 +1208,7 @@
       "key": "reviewBypass-item",
       "className": "display-flex-kr444s flex-direction-column-13nmya gap-0-5rem-zi7qsq padding-0-75rem-lflkf6 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-reviewBypass-border-qo72q0 border-radius-0-375rem-5g4kwb",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -1155,6 +1228,7 @@
       "key": "reviewBypass-list",
       "className": "display-flex-kr444s flex-direction-column-13nmya gap-0-75rem-troa0x list-style-type-none-jvywuy padding-0rem-7eywc2",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -1171,6 +1245,7 @@
       "key": "reviewBypass-meta",
       "className": "font-size-0-875rem-ll80zo line-height-1-25rem-c22o6v color-var-reviewBypass-muted-l465zo",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-0-875rem-ll80zo",
         "line-height-1-25rem-c22o6v",
@@ -1189,6 +1264,9 @@
           "missing"
         ]
       },
+      "localAxisAttributes": [
+        "data-bypassreason"
+      ],
       "atoms": [
         "font-size-0-875rem-ll80zo",
         "line-height-1-25rem-c22o6v",
@@ -1208,6 +1286,7 @@
           "dark"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "reviewBypass-muted-5b6472-2hx2kw",
         "reviewBypass-border-e3e6ea-zhvpy6",
@@ -1238,6 +1317,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "inline-size-min-1700px-100-g1etf7",
         "margin-inline-auto-7mqv1a",
@@ -1261,6 +1341,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0",
         "display-grid-7zijv5",
@@ -1283,6 +1364,7 @@
       "key": "reviewCard-evidence",
       "className": "min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0"
       ],
@@ -1295,6 +1377,7 @@
       "key": "reviewCard-fullRow",
       "className": "grid-column-1-1-fat31a",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "grid-column-1-1-fat31a"
       ],
@@ -1311,6 +1394,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -1330,6 +1414,7 @@
       "key": "reviewCard-members",
       "className": "margin-block-end-14px-pau4z6 padding-block-12px-1teeyv padding-inline-16px-dih36j border-inline-start-width-2px-xv0tql border-inline-start-style-solid-vnhmkt border-inline-start-color-var-review-accent-597y9z color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-end-14px-pau4z6",
         "padding-block-12px-1teeyv",
@@ -1352,6 +1437,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0",
         "padding-block-20px-rdzjgo",
@@ -1368,6 +1454,7 @@
       "key": "reviewCard-reason",
       "className": "flex-none-5hvgqa align-self-flex-start-zrnqcj padding-block-6px-he6qci padding-inline-10px-xgl6nd border-radius-9999px-xfxp0k color-var-review-warnText-ttxsx2 background-color-var-review-warnBg-iuekvn",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "flex-none-5hvgqa",
         "align-self-flex-start-zrnqcj",
@@ -1386,6 +1473,7 @@
       "key": "reviewDecision-key",
       "className": "color-var-review-onAccent-t9nfiq",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-onAccent-t9nfiq"
       ],
@@ -1398,6 +1486,7 @@
       "key": "reviewDecision-primary",
       "className": "background-color-var-review-accentActive-tof7c8 color-var-review-onAccent-t9nfiq",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "background-color-var-review-accentActive-tof7c8",
         "color-var-review-onAccent-t9nfiq"
@@ -1418,6 +1507,9 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewkind"
+      ],
       "atoms": [
         "margin-block-start-9px-vrmlaf",
         "display-grid-7zijv5",
@@ -1441,6 +1533,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "interaction-disabled-active-opacity-1-vjpud1",
         "interaction-disabled-active-border-color-var-review-line-wtnxig",
@@ -1456,6 +1549,7 @@
       "key": "reviewDecisionColumn-error",
       "className": "display-block-kcaew2 margin-block-start-5px-82xu3f color-var-review-dangerHover-m6s724",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "margin-block-start-5px-82xu3f",
@@ -1470,6 +1564,7 @@
       "key": "reviewDecisionColumn-fieldRow",
       "className": "display-flex-kr444s align-items-baseline-1kirxm justify-content-space-between-ilm5ua gap-10px-y3vj0g margin-block-end-6px-ku46nb",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-baseline-1kirxm",
@@ -1486,6 +1581,7 @@
       "key": "reviewDecisionColumn-help",
       "className": "display-block-kcaew2 margin-block-start-5px-82xu3f color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "margin-block-start-5px-82xu3f",
@@ -1500,6 +1596,7 @@
       "key": "reviewDecisionColumn-label",
       "className": "display-block-kcaew2 font-weight-700-13enkw",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "font-weight-700-13enkw"
@@ -1513,6 +1610,7 @@
       "key": "reviewDecisionColumn-panel",
       "className": "padding-12px-rmuuyr border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-10px-2dd0sb background-color-var-review-scrim-ryc5ey backdrop-filter-blur-14px-8fwz6n",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-12px-rmuuyr",
         "border-width-1px-ez4wnb",
@@ -1531,6 +1629,7 @@
       "key": "reviewDecisionColumn-previousRejection",
       "className": "padding-block-16px-k6jioz padding-inline-18px-d503rl border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-dangerBorder-7ey9hv border-inline-start-width-4px-yvq2qv border-inline-start-color-var-review-danger-9i6m1u border-radius-9px-i4f51n color-var-review-dangerTextHover-wv68fh background-color-var-review-dangerBg-r6nwr8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-16px-k6jioz",
         "padding-inline-18px-d503rl",
@@ -1552,6 +1651,7 @@
       "key": "reviewDecisionColumn-previousRejectionBody",
       "className": "white-space-pre-wrap-7im5n1",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "white-space-pre-wrap-7im5n1"
       ],
@@ -1564,6 +1664,7 @@
       "key": "reviewDecisionColumn-previousRejectionTitle",
       "className": "color-var-review-dangerText-8gmnkd",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-dangerText-8gmnkd"
       ],
@@ -1576,6 +1677,7 @@
       "key": "reviewDecisionColumn-retirement",
       "className": "display-grid-7zijv5 grid-template-columns-1fr-auto-50vyby gap-8px-istfpf align-items-end-6rk6ck margin-block-start-9px-vrmlaf",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "grid-template-columns-1fr-auto-50vyby",
@@ -1592,6 +1694,7 @@
       "key": "reviewDecisionColumn-retirementLabel",
       "className": "grid-column-1-1-fat31a",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "grid-column-1-1-fat31a"
       ],
@@ -1604,6 +1707,7 @@
       "key": "reviewDecisionColumn-selectionTag",
       "className": "padding-block-2px-6s1fjy padding-inline-8px-ghrfr4 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-accentBorder-dfpj8u border-radius-9999px-xfxp0k font-size-11px-2aep6w font-weight-600-u2d0il white-space-nowrap-tdpons color-var-review-accentText-dgv778 background-color-var-review-accentBg-lubc9h",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-2px-6s1fjy",
         "padding-inline-8px-ghrfr4",
@@ -1626,6 +1730,7 @@
       "key": "reviewDialog-actions",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh justify-content-flex-end-rpy436 gap-10px-y3vj0g",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -1641,6 +1746,7 @@
       "key": "reviewDialog-backdrop",
       "className": "position-fixed-xp9wn8 z-index-1000-chjv17 inset-0px-yxcpok display-grid-7zijv5 place-items-center-zhvlby padding-24px-eis0gg background-color-var-review-backdrop-tya7he backdrop-filter-blur-4px-nmv1je",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-fixed-xp9wn8",
         "z-index-1000-chjv17",
@@ -1660,6 +1766,7 @@
       "key": "reviewDialog-body",
       "className": "color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textMuted-6e2qxl"
       ],
@@ -1679,6 +1786,9 @@
           "primary"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewaction"
+      ],
       "atoms": [
         "padding-block-9px-05zn3p",
         "padding-inline-14px-mufvut",
@@ -1702,6 +1812,7 @@
       "key": "reviewDialog-command",
       "className": "max-block-size-280px-clxmtl overflow-block-auto-1hcyu4 min-block-size-0-w98ipp overflow-inline-auto-g4guc2 min-inline-size-0-wnzhxf padding-12px-rmuuyr border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-7px-hqvy0x font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo white-space-pre-k94j4m color-var-review-text-n8tcqu background-color-var-review-surfaceSunken-6v3hrz",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "max-block-size-280px-clxmtl",
         "overflow-block-auto-1hcyu4",
@@ -1730,6 +1841,7 @@
       "key": "reviewDialog-commandLabel",
       "className": "display-block-kcaew2 color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "color-var-review-textMuted-6e2qxl"
@@ -1743,6 +1855,7 @@
       "key": "reviewDialog-consequences",
       "className": "display-grid-7zijv5 gap-9px-s0914e padding-inline-start-22px-40eslj color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-9px-s0914e",
@@ -1758,6 +1871,7 @@
       "key": "reviewDialog-copy",
       "className": "padding-block-7px-86r4xj padding-inline-9px-9iavhp border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-accentBorder-dfpj8u border-radius-6px-a0y5v8 font-weight-650-397dpi color-var-review-accentText-dgv778 background-color-var-review-surface-18g1tj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-7px-86r4xj",
         "padding-inline-9px-9iavhp",
@@ -1778,6 +1892,7 @@
       "key": "reviewDialog-disclosure",
       "className": "display-grid-7zijv5 gap-10px-y3vj0g",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-10px-y3vj0g"
@@ -1791,6 +1906,7 @@
       "key": "reviewDialog-disclosureSummary",
       "className": "cursor-pointer-9cdah2 color-var-review-accentLink-f2352j",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "cursor-pointer-9cdah2",
         "color-var-review-accentLink-f2352j"
@@ -1804,6 +1920,7 @@
       "key": "reviewDialog-error",
       "className": "color-var-review-dangerText-8gmnkd",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-dangerText-8gmnkd"
       ],
@@ -1816,6 +1933,7 @@
       "key": "reviewDialog-narrow",
       "className": "inline-size-min-560px-100-moqmsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "inline-size-min-560px-100-moqmsc"
       ],
@@ -1828,6 +1946,7 @@
       "key": "reviewDialog-prompt",
       "className": "inline-size-100-qncaq8 min-block-size-250px-xwtbfo resize-vertical-u7qp6p padding-10px-8xrn0t border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-accentBorder-dfpj8u border-radius-7px-hqvy0x font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-12px-s0qs3v line-height-1-4-y9hz2m color-var-review-text-n8tcqu background-color-var-review-surfaceSunken-6v3hrz",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "inline-size-100-qncaq8",
         "min-block-size-250px-xwtbfo",
@@ -1852,6 +1971,7 @@
       "key": "reviewDialog-root",
       "className": "display-grid-7zijv5 gap-12px-j0xs3y inline-size-min-760px-100-msw66a max-block-size-min-760px-90vh-g2rybi overflow-block-auto-1hcyu4 min-block-size-0-w98ipp padding-24px-eis0gg border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-14px-d05vpb color-var-review-text-n8tcqu background-color-var-review-surfaceRaised-2ixp9z box-shadow-0-24px-70px-var-review-shadowStrong-crp8us",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-12px-j0xs3y",
@@ -1879,6 +1999,7 @@
       "key": "reviewDialog-staged",
       "className": "padding-block-10px-jt047l padding-inline-12px-g5oelb border-inline-start-width-3px-5tfjmo border-inline-start-style-solid-vnhmkt border-inline-start-color-var-review-accent-597y9z color-var-review-textMuted-6e2qxl background-color-var-review-surfaceSunken-6v3hrz",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-10px-jt047l",
         "padding-inline-12px-g5oelb",
@@ -1897,6 +2018,7 @@
       "key": "reviewDialog-status",
       "className": "padding-block-10px-jt047l padding-inline-12px-g5oelb border-radius-7px-hqvy0x color-var-review-accentText-dgv778 background-color-var-review-accentBg-lubc9h",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-10px-jt047l",
         "padding-inline-12px-g5oelb",
@@ -1913,6 +2035,7 @@
       "key": "reviewDialog-title",
       "className": "font-size-22px-3fp0x6 color-var-review-textBright-kuqf7e",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-22px-3fp0x6",
         "color-var-review-textBright-kuqf7e"
@@ -1926,6 +2049,7 @@
       "key": "reviewFilters-actions",
       "className": "display-grid-7zijv5 justify-items-end-3k63nn gap-5px-uxn5wq",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "justify-items-end-3k63nn",
@@ -1944,6 +2068,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "flex-none-5hvgqa",
         "padding-block-5px-phnwzl",
@@ -1972,6 +2097,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "inline-size-100-qncaq8",
         "min-width-0px-qsugt0",
@@ -1996,6 +2122,7 @@
       "key": "reviewFilters-field",
       "className": "display-grid-7zijv5 gap-5px-uxn5wq",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-5px-uxn5wq"
@@ -2009,6 +2136,7 @@
       "key": "reviewFilters-heading",
       "className": "display-flex-kr444s align-items-start-vn87xz justify-content-space-between-ilm5ua gap-8px-istfpf padding-inline-4px-k3wpbw",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-start-vn87xz",
@@ -2025,6 +2153,7 @@
       "key": "reviewFilters-hint",
       "className": "display-block-kcaew2 max-inline-size-170px-4mib8x margin-block-start-3px-00nh2h font-size-11px-2aep6w line-height-1-35-lfqnpw color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "max-inline-size-170px-4mib8x",
@@ -2042,6 +2171,7 @@
       "key": "reviewFilters-label",
       "className": "margin-inline-start-1px-a0t2b1 font-size-11px-2aep6w font-weight-650-397dpi color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-inline-start-1px-a0t2b1",
         "font-size-11px-2aep6w",
@@ -2057,6 +2187,7 @@
       "key": "reviewFilters-panel",
       "className": "display-grid-7zijv5 grid-template-columns-1fr-b5kryf gap-10px-y3vj0g padding-inline-12px-g5oelb padding-block-17px-tdz43y border-block-end-width-1px-gi433n border-block-end-style-solid-uva3ls border-block-end-color-var-review-line-q39le8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "grid-template-columns-1fr-b5kryf",
@@ -2076,6 +2207,7 @@
       "key": "reviewFilters-status",
       "className": "font-size-10px-vavxbp white-space-nowrap-tdpons color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-10px-vavxbp",
         "white-space-nowrap-tdpons",
@@ -2090,6 +2222,7 @@
       "key": "reviewFilters-title",
       "className": "font-size-14px-cxqtll",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-14px-cxqtll"
       ],
@@ -2106,6 +2239,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-18px-jeeriw",
@@ -2130,6 +2264,7 @@
       "key": "reviewInventory-detailHeading",
       "className": "display-flex-kr444s align-items-flex-start-mm784t justify-content-space-between-ilm5ua gap-18px-jeeriw",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-flex-start-mm784t",
@@ -2149,6 +2284,9 @@
           "true"
         ]
       },
+      "localAxisAttributes": [
+        "data-inventoryactive"
+      ],
       "atoms": [
         "display-grid-7zijv5",
         "gap-6px-3pvhc9",
@@ -2171,6 +2309,7 @@
       "key": "reviewInventory-heading",
       "className": "align-self-start-0jyux9",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "align-self-start-0jyux9"
       ],
@@ -2187,6 +2326,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-6px-3pvhc9",
@@ -2207,6 +2347,7 @@
       "key": "reviewInventory-list",
       "className": "display-grid-7zijv5 gap-10px-y3vj0g padding-0rem-7eywc2 list-style-type-none-jvywuy",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-10px-y3vj0g",
@@ -2222,6 +2363,7 @@
       "key": "reviewInventory-panel",
       "className": "min-width-0px-qsugt0 padding-28px-afec5o overflow-block-auto-1hcyu4 min-block-size-0-w98ipp",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0",
         "padding-28px-afec5o",
@@ -2239,6 +2381,7 @@
       "key": "reviewInventory-reviewLink",
       "className": "justify-self-start-9cvhps",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "justify-self-start-9cvhps"
       ],
@@ -2255,6 +2398,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-10px-y3vj0g",
@@ -2281,6 +2425,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "min-width-0px-qsugt0",
@@ -2299,6 +2444,7 @@
       "key": "reviewKey-root",
       "className": "margin-inline-start-4px-jnj5l0 border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-width-1px-ez4wnb border-radius-4px-9nerdu padding-inline-5px-d4dxgp font-size-11px-2aep6w align-self-center-krbouu",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-inline-start-4px-jnj5l0",
         "border-style-solid-za5aks",
@@ -2318,6 +2464,7 @@
       "key": "reviewNotice-body",
       "className": "margin-block-start-5px-82xu3f color-var-review-dangerText-8gmnkd",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-start-5px-82xu3f",
         "color-var-review-dangerText-8gmnkd"
@@ -2331,6 +2478,7 @@
       "key": "reviewNotice-copy",
       "className": "min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0"
       ],
@@ -2343,6 +2491,7 @@
       "key": "reviewNotice-detail",
       "className": "margin-block-start-6px-npo9ug",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-start-6px-npo9ug"
       ],
@@ -2355,6 +2504,7 @@
       "key": "reviewNotice-detailLine",
       "className": "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-12px-s0qs3v word-break-break-all-po6cam",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo",
         "font-size-12px-s0qs3v",
@@ -2369,6 +2519,7 @@
       "key": "reviewNotice-detailSummary",
       "className": "cursor-pointer-9cdah2 font-size-12px-s0qs3v opacity-0-85-24a34h",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "cursor-pointer-9cdah2",
         "font-size-12px-s0qs3v",
@@ -2383,6 +2534,7 @@
       "key": "reviewNotice-icon",
       "className": "display-grid-7zijv5 flex-none-5hvgqa place-items-center-zhvlby inline-size-22px-d07yzq block-size-22px-nhc9v2 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-dangerText-wfhzd2 border-radius-9999px-xfxp0k font-weight-800-9hqjf3 line-height-1-1ws9i8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "flex-none-5hvgqa",
@@ -2411,6 +2563,9 @@
           "warning"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewnotice"
+      ],
       "atoms": [
         "inline-size-min-1180px-100-ar0kel",
         "margin-inline-auto-7mqv1a",
@@ -2463,6 +2618,7 @@
       "key": "reviewNotice-title",
       "className": "display-block-kcaew2 color-var-review-dangerTextHover-wv68fh",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "color-var-review-dangerTextHover-wv68fh"
@@ -2476,6 +2632,7 @@
       "key": "reviewNotice-warningTitle",
       "className": "display-block-kcaew2 margin-block-end-6px-ku46nb",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "margin-block-end-6px-ku46nb"
@@ -2489,6 +2646,7 @@
       "key": "reviewPreferences-control",
       "className": "inline-size-100-qncaq8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "inline-size-100-qncaq8"
       ],
@@ -2501,6 +2659,7 @@
       "key": "reviewPreferences-root",
       "className": "display-grid-7zijv5 grid-template-columns-auto-1fr-az4ar0 align-items-center-isc6vs gap-8px-istfpf margin-block-start-14px-p1gfl7",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "grid-template-columns-auto-1fr-az4ar0",
@@ -2521,6 +2680,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -2547,6 +2707,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-none-bgrzsr",
         "viewport-wide-display-block-8zz73j"
@@ -2564,6 +2725,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-17px-4u9myi",
         "viewport-wide-font-size-19px-m5wj2z"
@@ -2577,6 +2739,7 @@
       "key": "reviewShell-emptyQueue",
       "className": "margin-inline-12px-54fv3e margin-block-12px-2rrkbo padding-18px-u8avj9 border-width-1px-ez4wnb border-style-dashed-kziw8m border-color-var-review-lineStrong-7mf6qj border-radius-9px-i4f51n text-align-center-2yhbpz color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-inline-12px-54fv3e",
         "margin-block-12px-2rrkbo",
@@ -2597,6 +2760,7 @@
       "key": "reviewShell-emptyQueueBody",
       "className": "margin-block-start-6px-npo9ug",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-start-6px-npo9ug"
       ],
@@ -2609,6 +2773,7 @@
       "key": "reviewShell-history",
       "className": "margin-block-start-18px-dp14t3 margin-inline-12px-54fv3e padding-block-start-16px-94lor6 border-block-start-width-1px-7wid8k border-block-start-style-solid-kp74wb border-block-start-color-var-review-line-0swy7p",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-start-18px-dp14t3",
         "margin-inline-12px-54fv3e",
@@ -2626,6 +2791,7 @@
       "key": "reviewShell-historyAction",
       "className": "grid-column-1-1-fat31a font-size-12px-s0qs3v color-var-review-accentText-dgv778",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "grid-column-1-1-fat31a",
         "font-size-12px-s0qs3v",
@@ -2640,6 +2806,7 @@
       "key": "reviewShell-historyHint",
       "className": "display-block-kcaew2 margin-block-start-4px-hadfie color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "margin-block-start-4px-hadfie",
@@ -2658,6 +2825,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "inline-size-100-qncaq8",
@@ -2684,6 +2852,7 @@
       "key": "reviewShell-historyList",
       "className": "display-grid-7zijv5 gap-6px-3pvhc9 margin-block-start-12px-gaexrt padding-0rem-7eywc2 list-style-type-none-jvywuy",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-6px-3pvhc9",
@@ -2700,6 +2869,7 @@
       "key": "reviewShell-historyTitle",
       "className": "min-width-0px-qsugt0 overflow-inline-clip-nd37at text-overflow-ellipsis-ltv13m white-space-nowrap-tdpons",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0",
         "overflow-inline-clip-nd37at",
@@ -2717,6 +2887,7 @@
       "key": "reviewShell-historyVerdict",
       "className": "color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textDim-kathsc"
       ],
@@ -2736,6 +2907,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-center-isc6vs",
@@ -2776,6 +2948,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-none-bgrzsr",
         "viewport-wide-display-grid-pgrlo2",
@@ -2799,6 +2972,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-12px-1teeyv",
         "padding-inline-16px-dih36j",
@@ -2816,6 +2990,7 @@
       "key": "reviewShell-panelHint",
       "className": "color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textDim-kathsc"
       ],
@@ -2828,6 +3003,7 @@
       "key": "reviewShell-preferences",
       "className": "flex-basis-100-9rvczl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "flex-basis-100-9rvczl"
       ],
@@ -2850,6 +3026,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-3px-sds854",
@@ -2877,6 +3054,7 @@
       "key": "reviewShell-queueItemHint",
       "className": "overflow-inline-clip-nd37at text-overflow-ellipsis-ltv13m white-space-nowrap-tdpons min-width-0px-qsugt0 color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "overflow-inline-clip-nd37at",
         "text-overflow-ellipsis-ltv13m",
@@ -2899,6 +3077,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "overflow-inline-auto-g4guc2",
@@ -2925,6 +3104,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "min-width-0px-qsugt0",
         "display-flex-kr444s",
@@ -2951,6 +3131,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-inline-block-2y1g9q",
         "padding-block-8px-75ieyw",
@@ -2981,6 +3162,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-center-isc6vs",
@@ -3016,6 +3198,7 @@
       "key": "reviewShell-scenarioName",
       "className": "font-weight-700-13enkw overflow-wrap-anywhere-d0mm1t",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-weight-700-13enkw",
         "overflow-wrap-anywhere-d0mm1t"
@@ -3033,6 +3216,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "min-block-size-100vh-oe3uma",
@@ -3048,6 +3232,7 @@
       "key": "reviewTemplateEvidence-effects",
       "className": "margin-block-start-8px-6mn1wy padding-inline-start-24px-3ogodp",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-start-8px-6mn1wy",
         "padding-inline-start-24px-3ogodp"
@@ -3068,6 +3253,9 @@
           "visual"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewkind"
+      ],
       "atoms": [
         "display-grid-7zijv5",
         "gap-10px-y3vj0g",
@@ -3091,6 +3279,7 @@
       "key": "reviewTemplateEvidence-source",
       "className": "display-grid-7zijv5 gap-10px-y3vj0g",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-10px-y3vj0g"
@@ -3104,6 +3293,7 @@
       "key": "reviewTemplateEvidence-sourceCode",
       "className": "padding-12px-rmuuyr overflow-inline-auto-g4guc2 min-inline-size-0-wnzhxf white-space-pre-k94j4m border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-8px-kb54za font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo font-size-12px-s0qs3v line-height-1-5-x5gesr background-color-var-review-surfaceSunken-6v3hrz",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "padding-12px-rmuuyr",
         "overflow-inline-auto-g4guc2",
@@ -3129,6 +3319,7 @@
       "key": "reviewTemplateEvidence-sourceLocation",
       "className": "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo",
         "color-var-review-textMuted-6e2qxl"
@@ -3142,6 +3333,7 @@
       "key": "reviewTemplateEvidence-sourceSection",
       "className": "display-grid-7zijv5 gap-5px-uxn5wq min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-5px-uxn5wq",
@@ -3156,6 +3348,7 @@
       "key": "reviewTemplateEvidence-statement",
       "className": "font-size-16px-vmu1jj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-16px-vmu1jj"
       ],
@@ -3168,6 +3361,7 @@
       "key": "reviewText-code",
       "className": "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo"
       ],
@@ -3180,6 +3374,7 @@
       "key": "reviewText-eyebrow",
       "className": "color-var-review-textDim-kathsc letter-spacing-0-14em-p7rras font-weight-700-13enkw",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "color-var-review-textDim-kathsc",
         "letter-spacing-0-14em-p7rras",
@@ -3194,6 +3389,7 @@
       "key": "reviewText-small",
       "className": "font-size-0-75rem-uz7xnu line-height-1rem-77uxly color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-0-75rem-uz7xnu",
         "line-height-1rem-77uxly",
@@ -3216,6 +3412,9 @@
           "light"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewtheme"
+      ],
       "atoms": [
         "review-bg-f5f6f8-bvk1or",
         "review-surface-ffffff-qz76d4",
@@ -3386,6 +3585,7 @@
       "key": "reviewVisualEvidence-band",
       "className": "position-absolute-3qy8uz left-var-evidenceBox-left-mhvr3g top-var-evidenceBox-top-pje7pq inline-size-var-evidenceBox-width-ntlb3n block-size-var-evidenceBox-height-ucrawm pointer-events-none-qdhgsc z-index-2-s2qhlk",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-absolute-3qy8uz",
         "left-var-evidenceBox-left-mhvr3g",
@@ -3408,6 +3608,7 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "min-block-size-0-w98ipp",
         "max-block-size-68vh-it2ebj",
@@ -3440,6 +3641,7 @@
       "key": "reviewVisualEvidence-caption",
       "className": "position-sticky-2dnmm5 left-0px-rs0ji0 align-self-end-curjhq margin-block-start-18px-dp14t3 padding-block-5px-phnwzl padding-inline-8px-ghrfr4 border-radius-5px-0fz5yv font-size-12px-s0qs3v color-var-review-textDim-kathsc background-color-var-review-caption-zy5nni",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-sticky-2dnmm5",
         "left-0px-rs0ji0",
@@ -3461,6 +3663,7 @@
       "key": "reviewVisualEvidence-detailCanvas",
       "className": "inline-size-100-qncaq8 min-block-size-260px-polml9 max-block-size-70vh-h9h6fo border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-10px-2dd0sb background-color-var-review-surfaceSunken-6v3hrz display-grid-7zijv5 place-items-center-zhvlby padding-32px-9mymc1",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "inline-size-100-qncaq8",
         "min-block-size-260px-polml9",
@@ -3491,6 +3694,9 @@
           "template"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewkind"
+      ],
       "atoms": [
         "margin-block-start-18px-dp14t3",
         "padding-block-16px-k6jioz",
@@ -3515,6 +3721,7 @@
       "key": "reviewVisualEvidence-diffLine",
       "className": "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo color-var-review-accentText-dgv778",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-family-ui-monospace-SFMono-Regular-Menlo-Consolas-m-dgv7eo",
         "color-var-review-accentText-dgv778"
@@ -3528,6 +3735,7 @@
       "key": "reviewVisualEvidence-fieldLabel",
       "className": "font-size-11px-2aep6w font-weight-700-13enkw letter-spacing-0-14em-p7rras text-transform-uppercase-bapzih color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-11px-2aep6w",
         "font-weight-700-13enkw",
@@ -3544,6 +3752,7 @@
       "key": "reviewVisualEvidence-fold",
       "className": "position-absolute-3qy8uz left-var-evidenceBox-left-mhvr3g top-var-evidenceBox-top-pje7pq inline-size-var-evidenceBox-width-ntlb3n block-size-var-evidenceBox-height-ucrawm pointer-events-none-qdhgsc border-width-2px-o9wvpg border-style-dashed-kziw8m border-color-var-review-accentLink-ip8yq0 box-shadow-0-0px-0px-9999px-080a0e8c-1huyxn after-content-on-screen-at-capture-61y11c after-position-absolute-5r22xr after-right-4px-xun4zx after-bottom-4px-lo9mnm after-padding-block-2px-9f8sci after-padding-inline-6px-4oia0e after-border-radius-4px-2n5k12 after-font-family-Inter-ui-sans-serif-system-ui-sans-ser-lx4wns after-font-size-11px-c4i8ng after-font-weight-600-w3012h after-line-height-1-4-0ta6tu after-color-var-review-accentText-g2wddc after-background-color-var-review-accentBg-pnmf09",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-absolute-3qy8uz",
         "left-var-evidenceBox-left-mhvr3g",
@@ -3578,6 +3787,7 @@
       "key": "reviewVisualEvidence-frame",
       "className": "display-block-kcaew2 border-style-none-wu3vhv background-color-ffffff-o798r2",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "border-style-none-wu3vhv",
@@ -3592,6 +3802,7 @@
       "key": "reviewVisualEvidence-help",
       "className": "margin-block-end-10px-eoou6m color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-end-10px-eoou6m",
         "color-var-review-textDim-kathsc"
@@ -3605,6 +3816,7 @@
       "key": "reviewVisualEvidence-imageHolder",
       "className": "position-relative-4tdvvs display-inline-block-2y1g9q max-inline-size-100-5cmyib line-height-0-30nis5 overflow-block-auto-1hcyu4 min-block-size-0-w98ipp",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-relative-4tdvvs",
         "display-inline-block-2y1g9q",
@@ -3624,6 +3836,7 @@
       "key": "reviewVisualEvidence-metadata",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh gap-6px-3pvhc9",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -3638,6 +3851,7 @@
       "key": "reviewVisualEvidence-noImage",
       "className": "margin-inline-auto-7mqv1a margin-block-auto-nrgidc color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-inline-auto-7mqv1a",
         "margin-block-auto-nrgidc",
@@ -3656,6 +3870,7 @@
           "pressed"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-6px-he6qci",
         "padding-inline-12px-g5oelb",
@@ -3684,6 +3899,9 @@
           "fit"
         ]
       },
+      "localAxisAttributes": [
+        "data-zoom"
+      ],
       "atoms": [
         "display-block-kcaew2",
         "block-size-auto-ick27f",
@@ -3703,6 +3921,7 @@
       "key": "reviewVisualEvidence-replayHolder",
       "className": "position-relative-4tdvvs display-block-kcaew2 max-inline-size-100-5cmyib overflow-block-clip-yvhxbb overflow-inline-clip-nd37at border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-8px-kb54za",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-relative-4tdvvs",
         "display-block-kcaew2",
@@ -3726,6 +3945,7 @@
       "key": "reviewVisualEvidence-replayScale",
       "className": "position-relative-4tdvvs transform-origin-left-bcglzd",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "position-relative-4tdvvs",
         "transform-origin-left-bcglzd"
@@ -3739,6 +3959,7 @@
       "key": "reviewVisualEvidence-toggle",
       "className": "display-inline-flex-2ijtqw padding-3px-fwnfs7 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-8px-kb54za background-color-var-review-surfaceRaised-2ixp9z",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-inline-flex-2ijtqw",
         "padding-3px-fwnfs7",
@@ -3767,6 +3988,7 @@
           "active"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "padding-block-5px-phnwzl",
         "padding-inline-12px-g5oelb",
@@ -3804,6 +4026,9 @@
           "wide"
         ]
       },
+      "localAxisAttributes": [
+        "data-reviewkind"
+      ],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -3829,6 +4054,7 @@
       "key": "reviewVisualEvidence-views",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-center-isc6vs gap-10px-y3vj0g",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -3844,6 +4070,7 @@
       "key": "templateReviewGroup-actionButtons",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh justify-content-flex-end-rpy436 gap-8px-istfpf",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -3859,6 +4086,7 @@
       "key": "templateReviewGroup-actions",
       "className": "display-flex-kr444s flex-direction-column-13nmya align-items-end-6rk6ck gap-8px-istfpf position-sticky-2dnmm5 bottom-0px-q5o442 z-index-2-s2qhlk padding-12px-rmuuyr border-radius-10px-2dd0sb background-color-var-review-surface-18g1tj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-direction-column-13nmya",
@@ -3880,6 +4108,7 @@
       "key": "templateReviewGroup-agentResult",
       "className": "display-grid-7zijv5 gap-4px-lq7khr",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-4px-lq7khr"
@@ -3893,6 +4122,7 @@
       "key": "templateReviewGroup-header",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-center-isc6vs justify-content-space-between-ilm5ua gap-12px-j0xs3y position-sticky-2dnmm5 top-0px-tn1z92 z-index-2-s2qhlk padding-12px-rmuuyr border-radius-10px-2dd0sb background-color-var-review-surface-18g1tj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -3915,6 +4145,7 @@
       "key": "templateReviewGroup-headerControls",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-center-isc6vs gap-8px-istfpf",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -3930,6 +4161,7 @@
       "key": "templateReviewGroup-headerCopy",
       "className": "display-grid-7zijv5 flex-1-1v8j83 gap-4px-lq7khr min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "flex-1-1v8j83",
@@ -3945,6 +4177,7 @@
       "key": "templateReviewGroup-list",
       "className": "display-grid-7zijv5 gap-8px-istfpf max-block-size-55vh-agw4sv min-block-size-0-w98ipp overflow-block-auto-1hcyu4 padding-10px-8xrn0t list-style-type-none-jvywuy border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-10px-2dd0sb",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-8px-istfpf",
@@ -3969,6 +4202,7 @@
       "key": "templateReviewGroup-obligation",
       "className": "display-flex-kr444s align-items-start-vn87xz gap-10px-y3vj0g margin-block-0rem-4ipp1p padding-12px-rmuuyr min-width-0px-qsugt0 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-8px-kb54za background-color-var-review-surface-18g1tj",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-start-vn87xz",
@@ -3991,6 +4225,7 @@
       "key": "templateReviewGroup-obligationCheckbox",
       "className": "margin-block-start-4px-hadfie",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "margin-block-start-4px-hadfie"
       ],
@@ -4003,6 +4238,7 @@
       "key": "templateReviewGroup-obligationCopy",
       "className": "display-grid-7zijv5 flex-1-1v8j83 gap-6px-3pvhc9 min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "flex-1-1v8j83",
@@ -4018,6 +4254,7 @@
       "key": "templateReviewGroup-obligationDetails",
       "className": "display-grid-7zijv5 gap-4px-lq7khr margin-block-start-2px-7068xo",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-4px-lq7khr",
@@ -4032,6 +4269,7 @@
       "key": "templateReviewGroup-obligationMeta",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-center-isc6vs gap-6px-3pvhc9",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -4047,6 +4285,7 @@
       "key": "templateReviewGroup-root",
       "className": "display-grid-7zijv5 gap-14px-1q101w min-width-0px-qsugt0",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-14px-1q101w",
@@ -4061,6 +4300,7 @@
       "key": "templateReviewGroup-selection",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh align-items-center-isc6vs gap-8px-istfpf",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -4076,6 +4316,7 @@
       "key": "tierLegend-entry",
       "className": "display-flex-kr444s align-items-center-isc6vs gap-7px-ape97g",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "align-items-center-isc6vs",
@@ -4090,6 +4331,7 @@
       "key": "tierLegend-root",
       "className": "display-flex-kr444s flex-wrap-wrap-45u4yh gap-4px-lq7khr margin-block-end-10px-eoou6m padding-0rem-7eywc2 list-style-type-none-jvywuy font-size-12px-s0qs3v color-var-review-textMuted-6e2qxl",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-flex-kr444s",
         "flex-wrap-wrap-45u4yh",
@@ -4116,6 +4358,9 @@
           "subject"
         ]
       },
+      "localAxisAttributes": [
+        "data-tier"
+      ],
       "atoms": [
         "display-inline-block-2y1g9q",
         "inline-size-15px-1779o0",
@@ -4139,6 +4384,7 @@
       "key": "viewTabs-copy",
       "className": "display-grid-7zijv5 min-width-0px-qsugt0 gap-2px-le9g9x",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "min-width-0px-qsugt0",
@@ -4153,6 +4399,7 @@
       "key": "viewTabs-count",
       "className": "display-grid-7zijv5 place-items-center-zhvlby min-width-26px-v9ckzy block-size-24px-d753ac padding-inline-6px-50wqtm border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-viewTab-iconBorder-ui6oi7 border-radius-9999px-xfxp0k font-size-11px-2aep6w font-variant-numeric-tabular-nums-fxh6jz color-var-viewTab-iconInk-o5bgaw background-color-var-viewTab-iconBg-wn64p8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "place-items-center-zhvlby",
@@ -4177,6 +4424,7 @@
       "key": "viewTabs-heading",
       "className": "display-grid-7zijv5 gap-3px-sds854 padding-inline-4px-k3wpbw padding-block-4px-ph4nhw",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-3px-sds854",
@@ -4192,6 +4440,7 @@
       "key": "viewTabs-headingHint",
       "className": "display-block-kcaew2 margin-block-start-3px-00nh2h max-inline-size-220px-748j9x font-size-11px-2aep6w color-var-review-textDim-kathsc",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-block-kcaew2",
         "margin-block-start-3px-00nh2h",
@@ -4208,6 +4457,7 @@
       "key": "viewTabs-headingTitle",
       "className": "font-size-12px-s0qs3v letter-spacing-0-1em-w9z6ky text-transform-uppercase-bapzih",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "font-size-12px-s0qs3v",
         "letter-spacing-0-1em-w9z6ky",
@@ -4222,6 +4472,7 @@
       "key": "viewTabs-hint",
       "className": "overflow-inline-clip-nd37at text-overflow-ellipsis-ltv13m white-space-nowrap-tdpons min-width-0px-qsugt0 font-size-11px-2aep6w color-var-viewTab-hint-kbt8lk",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "overflow-inline-clip-nd37at",
         "text-overflow-ellipsis-ltv13m",
@@ -4241,6 +4492,7 @@
       "key": "viewTabs-icon",
       "className": "display-grid-7zijv5 place-items-center-zhvlby inline-size-30px-1fbtij block-size-30px-cvea0j border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-viewTab-iconBorder-ui6oi7 border-radius-8px-kb54za font-size-16px-vmu1jj line-height-1-1ws9i8 color-var-viewTab-iconInk-o5bgaw background-color-var-viewTab-iconBg-wn64p8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "place-items-center-zhvlby",
@@ -4264,6 +4516,7 @@
       "key": "viewTabs-root",
       "className": "display-grid-7zijv5 gap-5px-uxn5wq padding-inline-12px-g5oelb padding-block-15px-8gwv0g border-block-end-width-1px-gi433n border-block-end-style-solid-uva3ls border-block-end-color-var-review-line-q39le8",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "display-grid-7zijv5",
         "gap-5px-uxn5wq",
@@ -4289,6 +4542,7 @@
           "pressed"
         ]
       },
+      "localAxisAttributes": [],
       "atoms": [
         "viewTab-iconBorder-var-review-lineStrong-hhxvl5",
         "viewTab-iconInk-var-review-textDim-999fn1",
@@ -4333,6 +4587,7 @@
       "key": "viewTabs-title",
       "className": "overflow-inline-clip-nd37at text-overflow-ellipsis-ltv13m white-space-nowrap-tdpons min-width-0px-qsugt0 font-size-13px-u7gs1i font-weight-650-397dpi color-var-review-textBright-kuqf7e",
       "axes": {},
+      "localAxisAttributes": [],
       "atoms": [
         "overflow-inline-clip-nd37at",
         "text-overflow-ellipsis-ltv13m",

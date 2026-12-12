@@ -634,326 +634,338 @@ export const AiSendContextChat = craftComponent(
       selectingTarget,
       pickTarget,
     } = yield* AiSendContextChatState();
-    return div({ class: [aiTheme.root, aiChat.overlay] }, [
-      div(
-        {
-          class: aiChat.panel,
-          // A behaviour hook, not a style: outside-press and drag find the
-          // panel by it, whatever its classes are.
-          'data-ai-chat': '',
-          role: 'dialog',
-          'aria-label': 'Send context to AI',
-          contextmenu: (event: MouseEvent) => event.stopPropagation(),
-          // Where the panel was dragged: typed variables, read by the sheet.
-          style: () => {
-            const offset = panelOffset();
-            return {
-              ...assign(chatOffset.x, unit.px(offset.x)),
-              ...assign(chatOffset.y, unit.px(offset.y)),
-            };
-          },
-        },
-        [
-          header(
-            {
-              class: aiChat.header,
-              // Drag the panel out of the way to reach what it covers.
-              title: 'Drag to move · double-click to reset',
-              dblclick: resetPanelOffset,
+    return div(
+      {
+        class: [aiTheme.root, aiChat.overlay],
+        // The colour-mode axis of aiTheme.root: applySendContextTheme writes it once
+        // the overlay is mounted; the template only declares that this element owns it.
+        'data-craftAiScheme': undefined,
+      },
+      [
+        div(
+          {
+            class: aiChat.panel,
+            // A behaviour hook, not a style: outside-press and drag find the
+            // panel by it, whatever its classes are.
+            'data-ai-chat': '',
+            role: 'dialog',
+            'aria-label': 'Send context to AI',
+            contextmenu: (event: MouseEvent) => event.stopPropagation(),
+            // Where the panel was dragged: typed variables, read by the sheet.
+            style: () => {
+              const offset = panelOffset();
+              return {
+                ...assign(chatOffset.x, unit.px(offset.x)),
+                ...assign(chatOffset.y, unit.px(offset.y)),
+              };
             },
-            [
-              strong({ class: aiChat.title }, '✨ Send context to AI'),
-              button(
-                'aiChatClose',
-                {
-                  type: 'button',
-                  class: aiChat.close,
-                  'aria-label': 'Close',
-                  click: () => onClose(),
-                },
-                '×',
-              ),
-            ],
-          ).pipe(
-            craftDrag({
-              onDragStart: dragStart,
-              onDragPreview: dragPreview,
-              onDrop: dragEnd,
-              onDragCancel: dragEnd,
-            }),
-          ),
-
-          section({ class: aiChat.section }, [
-            label(
+          },
+          [
+            header(
               {
-                class: aiChat.sectionHead,
-                htmlFor: 'craft-ai-chat-instruction',
+                class: aiChat.header,
+                // Drag the panel out of the way to reach what it covers.
+                title: 'Drag to move · double-click to reset',
+                dblclick: resetPanelOffset,
               },
-              'Instruction',
-            ),
-            textarea('aiChatInstruction', {
-              id: 'craft-ai-chat-instruction',
-              class: aiChat.textarea,
-              rows: 4,
-              value: instruction,
-              placeholder: 'Describe what you want the AI to do…',
-              *input(event) {
-                yield* writeInstruction(
-                  (event.target as HTMLTextAreaElement).value,
-                );
-              },
-            }),
-          ]),
-
-          section({ class: aiChat.section }, [
-            div({ class: aiChat.sectionHead }, [
-              span(() => `Selected elements (${targets().length})`),
-              button(
-                'aiPickTarget',
-                {
-                  type: 'button',
-                  class: aiChat.button,
-                  click: pickTarget,
-                  'aria-pressed': selectingTarget,
-                },
-                () =>
-                  selectingTarget()
-                    ? 'Cancel selection'
-                    : '+ Select an element',
-              ),
-            ]),
-            ol(
-              { class: aiChat.targets, 'aria-label': 'Selected elements' },
-              forNode(
-                () => targets(),
-                {
-                  track: (target: SendContextTargetRow) => target.key,
-                  empty: () =>
-                    p(
-                      { class: aiChat.empty },
-                      'Select an element on the page or right-click a component.',
-                    ),
-                },
-                (target) =>
-                  li({ class: aiChat.target }, [
-                    span(
-                      {
-                        class: aiChat.targetLabel,
-                        title: function* () {
-                          return (yield* target()).label;
-                        },
-                      },
-                      function* () {
-                        return (yield* target()).label;
-                      },
-                    ),
-                    button(
-                      'aiRemoveTarget',
-                      {
-                        type: 'button',
-                        class: aiChat.targetRemove,
-                        'aria-label': 'Remove this element',
-                        click: () => removeTarget(craftUse(target()).index),
-                      },
-                      '×',
-                    ),
-                  ]),
-              ),
-            ),
-          ]),
-
-          section({ class: aiChat.section }, [
-            div({ class: aiChat.sectionHead }, [
-              span(() => `Timeline (${eventCount()})`),
-              button(
-                'aiToggleTimeline',
-                {
-                  type: 'button',
-                  class: aiChat.button,
-                  'aria-expanded': timelineExpanded,
-                  'aria-controls': 'craft-ai-event-timeline',
-                  click: toggleTimeline,
-                },
-                () => (timelineExpanded() ? 'Hide' : 'Show'),
-              ),
-              span({ class: aiChat.actions }, [
+              [
+                strong({ class: aiChat.title }, '✨ Send context to AI'),
                 button(
-                  'aiToggleRecord',
+                  'aiChatClose',
                   {
                     type: 'button',
-                    class: aiChat.button,
-                    'data-craftAiButton': () =>
-                      recording() ? 'recording' : null,
-                    'aria-pressed': () => recording(),
-                    click: toggleRecord,
+                    class: aiChat.close,
+                    'aria-label': 'Close',
+                    click: () => onClose(),
                   },
-                  () => (recording() ? '■ Stop' : '● Record'),
+                  '×',
                 ),
+              ],
+            ).pipe(
+              craftDrag({
+                onDragStart: dragStart,
+                onDragPreview: dragPreview,
+                onDrop: dragEnd,
+                onDragCancel: dragEnd,
+              }),
+            ),
+
+            section({ class: aiChat.section }, [
+              label(
+                {
+                  class: aiChat.sectionHead,
+                  htmlFor: 'craft-ai-chat-instruction',
+                },
+                'Instruction',
+              ),
+              textarea('aiChatInstruction', {
+                id: 'craft-ai-chat-instruction',
+                class: aiChat.textarea,
+                rows: 4,
+                value: instruction,
+                placeholder: 'Describe what you want the AI to do…',
+                *input(event) {
+                  yield* writeInstruction(
+                    (event.target as HTMLTextAreaElement).value,
+                  );
+                },
+              }),
+            ]),
+
+            section({ class: aiChat.section }, [
+              div({ class: aiChat.sectionHead }, [
+                span(() => `Selected elements (${targets().length})`),
                 button(
-                  'aiClearTimeline',
+                  'aiPickTarget',
                   {
                     type: 'button',
                     class: aiChat.button,
-                    click: clearTimeline,
+                    click: pickTarget,
+                    'aria-pressed': selectingTarget,
                   },
-                  'Clear',
+                  () =>
+                    selectingTarget()
+                      ? 'Cancel selection'
+                      : '+ Select an element',
                 ),
               ]),
-            ]),
-            ol(
-              {
-                id: 'craft-ai-event-timeline',
-                class: aiChat.timeline,
-                'aria-label': 'Recorded events',
-                hidden: () => !timelineExpanded(),
-              },
-              forNode(
-                () => visibleEvents(),
-                {
-                  track: (event: SendContextTimelineRow) => event.id,
-                  empty: () =>
-                    p(
-                      { class: aiChat.empty },
-                      'No event recorded yet — interact with the app or click Record.',
-                    ),
-                },
-                (event) =>
-                  li(
-                    {
-                      class: aiChat.event,
-                      title: function* () {
-                        return (yield* event()).title;
-                      },
-                    },
-                    [
-                      span({ class: aiChat.eventTime }, function* () {
-                        return (yield* event()).time;
-                      }),
+              ol(
+                { class: aiChat.targets, 'aria-label': 'Selected elements' },
+                forNode(
+                  () => targets(),
+                  {
+                    track: (target: SendContextTargetRow) => target.key,
+                    empty: () =>
+                      p(
+                        { class: aiChat.empty },
+                        'Select an element on the page or right-click a component.',
+                      ),
+                  },
+                  (target) =>
+                    li({ class: aiChat.target }, [
                       span(
                         {
-                          class: aiChat.phase,
-                          'data-craftAiPhase': function* () {
-                            return (yield* event()).phase;
+                          class: aiChat.targetLabel,
+                          title: function* () {
+                            return (yield* target()).label;
                           },
                         },
                         function* () {
-                          return (yield* event()).phase;
+                          return (yield* target()).label;
                         },
                       ),
-                      span({ class: aiChat.eventName }, function* () {
-                        return (yield* event()).label;
-                      }),
-                    ],
-                  ),
+                      button(
+                        'aiRemoveTarget',
+                        {
+                          type: 'button',
+                          class: aiChat.targetRemove,
+                          'aria-label': 'Remove this element',
+                          click: () => removeTarget(craftUse(target()).index),
+                        },
+                        '×',
+                      ),
+                    ]),
+                ),
               ),
-            ),
-          ]),
+            ]),
 
-          fieldset({ class: aiChat.options }, [
-            legend({ class: aiChat.legend }, 'What to copy'),
-            promptOption(
-              'aiIncludeTimeline',
-              'Include action timeline',
-              options,
-              writeOptions,
-              'includeTimeline',
-            ),
-            promptOption(
-              'aiIncludePageDomStyles',
-              'Include full page',
-              options,
-              writeOptions,
-              'includePageDomStyles',
-            ),
-          ]),
-          p(
-            {
-              class: aiChat.empty,
-              hidden: () => !selectingTarget(),
-              role: 'status',
-            },
-            'Click an element on the page to add it. Escape cancels selection.',
-          ),
-          liveRegion(
-            { politeness: 'polite' },
-            div(
-              {
-                class: aiChat.success,
-                hidden: () => !status(),
-              },
-              status,
-            ),
-          ),
-          liveRegion(
-            { politeness: 'assertive' },
-            div(
-              {
-                class: aiChat.warning,
-                hidden: () => !error(),
-              },
-              error,
-            ),
-          ),
-
-          footer({ class: aiChat.actions }, [
-            button(
-              'aiChatCancel',
-              { type: 'button', class: aiChat.button, click: () => onClose() },
-              'Close',
-            ),
-            span({ class: aiChat.spacer }),
-            ...(endpoint
-              ? [
+            section({ class: aiChat.section }, [
+              div({ class: aiChat.sectionHead }, [
+                span(() => `Timeline (${eventCount()})`),
+                button(
+                  'aiToggleTimeline',
+                  {
+                    type: 'button',
+                    class: aiChat.button,
+                    'aria-expanded': timelineExpanded,
+                    'aria-controls': 'craft-ai-event-timeline',
+                    click: toggleTimeline,
+                  },
+                  () => (timelineExpanded() ? 'Hide' : 'Show'),
+                ),
+                span({ class: aiChat.actions }, [
                   button(
-                    'aiCopyWebhookPrompt',
+                    'aiToggleRecord',
                     {
                       type: 'button',
                       class: aiChat.button,
-                      disabled: busy,
-                      click: copyPrompt,
+                      'data-craftAiButton': () =>
+                        recording() ? 'recording' : null,
+                      'aria-pressed': () => recording(),
+                      click: toggleRecord,
                     },
-                    'Copy prompt',
+                    () => (recording() ? '■ Stop' : '● Record'),
                   ),
                   button(
-                    'aiRetrySend',
+                    'aiClearTimeline',
                     {
                       type: 'button',
                       class: aiChat.button,
-                      hidden: () => !error(),
-                      disabled: busy,
-                      click: retrySend,
+                      click: clearTimeline,
                     },
-                    'Retry',
-                  ),
-                  button(
-                    'aiSendContext',
-                    {
-                      type: 'button',
-                      class: aiChat.button,
-                      'data-craftAiButton': 'primary',
-                      disabled: busy,
-                      click: sendPayload,
-                    },
-                    () => (busy() ? 'Sending…' : sendButtonLabel()),
-                  ),
-                ]
-              : [
-                  button(
-                    'aiCopyPrompt',
-                    {
-                      type: 'button',
-                      class: aiChat.button,
-                      'data-craftAiButton': 'primary',
-                      disabled: busy,
-                      click: copyPrompt,
-                    },
-                    () => (busy() ? 'Preparing…' : '⧉ Copy prompt'),
+                    'Clear',
                   ),
                 ]),
-          ] as never),
-        ],
-      ),
-    ]);
+              ]),
+              ol(
+                {
+                  id: 'craft-ai-event-timeline',
+                  class: aiChat.timeline,
+                  'aria-label': 'Recorded events',
+                  hidden: () => !timelineExpanded(),
+                },
+                forNode(
+                  () => visibleEvents(),
+                  {
+                    track: (event: SendContextTimelineRow) => event.id,
+                    empty: () =>
+                      p(
+                        { class: aiChat.empty },
+                        'No event recorded yet — interact with the app or click Record.',
+                      ),
+                  },
+                  (event) =>
+                    li(
+                      {
+                        class: aiChat.event,
+                        title: function* () {
+                          return (yield* event()).title;
+                        },
+                      },
+                      [
+                        span({ class: aiChat.eventTime }, function* () {
+                          return (yield* event()).time;
+                        }),
+                        span(
+                          {
+                            class: aiChat.phase,
+                            'data-craftAiPhase': function* () {
+                              return (yield* event()).phase;
+                            },
+                          },
+                          function* () {
+                            return (yield* event()).phase;
+                          },
+                        ),
+                        span({ class: aiChat.eventName }, function* () {
+                          return (yield* event()).label;
+                        }),
+                      ],
+                    ),
+                ),
+              ),
+            ]),
+
+            fieldset({ class: aiChat.options }, [
+              legend({ class: aiChat.legend }, 'What to copy'),
+              promptOption(
+                'aiIncludeTimeline',
+                'Include action timeline',
+                options,
+                writeOptions,
+                'includeTimeline',
+              ),
+              promptOption(
+                'aiIncludePageDomStyles',
+                'Include full page',
+                options,
+                writeOptions,
+                'includePageDomStyles',
+              ),
+            ]),
+            p(
+              {
+                class: aiChat.empty,
+                hidden: () => !selectingTarget(),
+                role: 'status',
+              },
+              'Click an element on the page to add it. Escape cancels selection.',
+            ),
+            liveRegion(
+              { politeness: 'polite' },
+              div(
+                {
+                  class: aiChat.success,
+                  hidden: () => !status(),
+                },
+                status,
+              ),
+            ),
+            liveRegion(
+              { politeness: 'assertive' },
+              div(
+                {
+                  class: aiChat.warning,
+                  hidden: () => !error(),
+                },
+                error,
+              ),
+            ),
+
+            footer({ class: aiChat.actions }, [
+              button(
+                'aiChatCancel',
+                {
+                  type: 'button',
+                  class: aiChat.button,
+                  click: () => onClose(),
+                },
+                'Close',
+              ),
+              span({ class: aiChat.spacer }),
+              ...(endpoint
+                ? [
+                    button(
+                      'aiCopyWebhookPrompt',
+                      {
+                        type: 'button',
+                        class: aiChat.button,
+                        disabled: busy,
+                        click: copyPrompt,
+                      },
+                      'Copy prompt',
+                    ),
+                    button(
+                      'aiRetrySend',
+                      {
+                        type: 'button',
+                        class: aiChat.button,
+                        hidden: () => !error(),
+                        disabled: busy,
+                        click: retrySend,
+                      },
+                      'Retry',
+                    ),
+                    button(
+                      'aiSendContext',
+                      {
+                        type: 'button',
+                        class: aiChat.button,
+                        'data-craftAiButton': 'primary',
+                        disabled: busy,
+                        click: sendPayload,
+                      },
+                      () => (busy() ? 'Sending…' : sendButtonLabel()),
+                    ),
+                  ]
+                : [
+                    button(
+                      'aiCopyPrompt',
+                      {
+                        type: 'button',
+                        class: aiChat.button,
+                        'data-craftAiButton': 'primary',
+                        disabled: busy,
+                        click: copyPrompt,
+                      },
+                      () => (busy() ? 'Preparing…' : '⧉ Copy prompt'),
+                    ),
+                  ]),
+            ] as never),
+          ],
+        ),
+      ],
+    );
   },
 ).pipe(
   withProviders(({ context, onClose }) => [

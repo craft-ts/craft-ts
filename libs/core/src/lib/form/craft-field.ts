@@ -1,4 +1,11 @@
-import { batch, computed, isSignal, signal, Signal, WritableSignal } from '../host/craft-compat';
+import {
+  batch,
+  computed,
+  isSignal,
+  signal,
+  Signal,
+  WritableSignal,
+} from '../host/craft-compat';
 import type { AnyCraftException } from '../craft-exception';
 
 export type CraftFieldError = AnyCraftException;
@@ -13,10 +20,26 @@ export type CraftFieldSchemaErrorSource = Signal<
 >;
 
 export type FieldAttributeMeta =
-  | { kind: 'native-constraint'; target: 'min'; value: number | Date | undefined }
-  | { kind: 'native-constraint'; target: 'max'; value: number | Date | undefined }
-  | { kind: 'native-constraint'; target: 'minLength'; value: number | undefined }
-  | { kind: 'native-constraint'; target: 'maxLength'; value: number | undefined }
+  | {
+      kind: 'native-constraint';
+      target: 'min';
+      value: number | Date | undefined;
+    }
+  | {
+      kind: 'native-constraint';
+      target: 'max';
+      value: number | Date | undefined;
+    }
+  | {
+      kind: 'native-constraint';
+      target: 'minLength';
+      value: number | undefined;
+    }
+  | {
+      kind: 'native-constraint';
+      target: 'maxLength';
+      value: number | undefined;
+    }
   | { kind: 'native-constraint'; target: 'pattern'; value: RegExp | undefined }
   | { kind: 'native-constraint'; target: 'required'; value: boolean };
 
@@ -122,9 +145,15 @@ export type CraftField<T> = {
   ɵmarkUntouched(): void;
   ɵmarkDirty(): void;
   ɵmarkPristine(): void;
-  ɵregisterValidator(validator: CraftValidator<T>, identifier?: unknown): () => void;
+  ɵregisterValidator(
+    validator: CraftValidator<T>,
+    identifier?: unknown,
+  ): () => void;
   ɵregisterSchemaErrorSource(source: CraftFieldSchemaErrorSource): () => void;
-  ɵregisterStateBinding(kind: FieldStateBindingKind, source: Signal<boolean>): () => void;
+  ɵregisterStateBinding(
+    kind: FieldStateBindingKind,
+    source: Signal<boolean>,
+  ): () => void;
   ɵregisterDisabledReason(source: Signal<string | undefined>): () => void;
   ɵresetTrigger: Signal<number>;
   ɵpath: ReadonlyArray<string | number>;
@@ -161,7 +190,11 @@ function readAtSegment(parent: unknown, segment: string | number): unknown {
   return (parent as Record<string | number, unknown>)[segment];
 }
 
-function writeAtSegment<TParent>(parent: TParent, segment: string | number, value: unknown): TParent {
+function writeAtSegment<TParent>(
+  parent: TParent,
+  segment: string | number,
+  value: unknown,
+): TParent {
   if (Array.isArray(parent)) {
     const next = parent.slice();
     (next as unknown[])[segment as number] = value;
@@ -185,19 +218,28 @@ function pathsEqual(
 
 function createCraftFieldInternals<T>(
   options:
-    | { kind: 'root'; backing: FieldRootBackingStore<T>; path: ReadonlyArray<string | number> }
-    | { kind: 'child'; link: ParentLink<unknown, T>; path: ReadonlyArray<string | number> },
+    | {
+        kind: 'root';
+        backing: FieldRootBackingStore<T>;
+        path: ReadonlyArray<string | number>;
+      }
+    | {
+        kind: 'child';
+        link: ParentLink<unknown, T>;
+        path: ReadonlyArray<string | number>;
+      },
 ): CraftFieldInternals<T> {
   const path = options.path;
-  const isDetached = options.kind === 'child' &&
+  const isDetached =
+    options.kind === 'child' &&
     (options.link.isActive || options.link.parent.__isDetached)
-    ? () => options.link.isActive?.() === false || options.link.parent.__isDetached?.() === true
-    : undefined;
+      ? () =>
+          options.link.isActive?.() === false ||
+          options.link.parent.__isDetached?.() === true
+      : undefined;
 
   const schemaErrorSources =
-    options.kind === 'root'
-      ? []
-      : options.link.parent.__schemaErrorSources;
+    options.kind === 'root' ? [] : options.link.parent.__schemaErrorSources;
   const schemaErrorRevision =
     options.kind === 'root'
       ? signal(0)
@@ -312,7 +354,12 @@ function createCraftFieldInternals<T>(
     for (const out of validatorOutputs()) {
       const r = out.result;
       if (r === undefined) continue;
-      if (typeof r === 'object' && r !== null && 'pending' in r && (r as CraftValidatorPending).pending === true) {
+      if (
+        typeof r === 'object' &&
+        r !== null &&
+        'pending' in r &&
+        (r as CraftValidatorPending).pending === true
+      ) {
         continue;
       }
       if (Array.isArray(r)) {
@@ -362,7 +409,10 @@ function createCraftFieldInternals<T>(
   const valid = computed(() => !invalid() && !pending());
 
   // ---------- Native constraint signals ----------
-  const constraintSignal = <V>(target: FieldAttributeMeta['target'], fallback: V) =>
+  const constraintSignal = <V>(
+    target: FieldAttributeMeta['target'],
+    fallback: V,
+  ) =>
     computed<V>(() => {
       let acc: V = fallback;
       let found = false;
@@ -384,8 +434,14 @@ function createCraftFieldInternals<T>(
   const required = constraintSignal<boolean>('required', false);
   const min = constraintSignal<number | Date | undefined>('min', undefined);
   const max = constraintSignal<number | Date | undefined>('max', undefined);
-  const minLength = constraintSignal<number | undefined>('minLength', undefined);
-  const maxLength = constraintSignal<number | undefined>('maxLength', undefined);
+  const minLength = constraintSignal<number | undefined>(
+    'minLength',
+    undefined,
+  );
+  const maxLength = constraintSignal<number | undefined>(
+    'maxLength',
+    undefined,
+  );
   const pattern = constraintSignal<RegExp | undefined>('pattern', undefined);
 
   // ---------- Disabled reasons ----------
@@ -401,19 +457,27 @@ function createCraftFieldInternals<T>(
   });
 
   // ---------- Children registry ----------
-  const children: Map<string | number, CraftFieldInternals<unknown>> = new Map();
+  const children: Map<
+    string | number,
+    CraftFieldInternals<unknown>
+  > = new Map();
 
   // ---------- Reset trigger ----------
   const resetTriggerCount = signal(0);
 
   // ---------- Inherited state from parent ----------
-  const inheritedDisabled = options.kind === 'child' ? options.link.parent.disabled : signal(false);
-  const inheritedHidden = options.kind === 'child' ? options.link.parent.hidden : signal(false);
-  const inheritedReadonly = options.kind === 'child' ? options.link.parent.readonly : signal(false);
+  const inheritedDisabled =
+    options.kind === 'child' ? options.link.parent.disabled : signal(false);
+  const inheritedHidden =
+    options.kind === 'child' ? options.link.parent.hidden : signal(false);
+  const inheritedReadonly =
+    options.kind === 'child' ? options.link.parent.readonly : signal(false);
 
   const disabled = computed(() => inheritedDisabled() || disabledLocal());
   const hidden = computed(() => inheritedHidden() || hiddenLocal());
-  const readonlyComputed = computed(() => inheritedReadonly() || readonlyLocal());
+  const readonlyComputed = computed(
+    () => inheritedReadonly() || readonlyLocal(),
+  );
 
   // ---------- Control syncers ----------
   const syncers = new Set<ControlSyncer<T>>();
@@ -472,14 +536,16 @@ function createCraftFieldInternals<T>(
     batch(() => {
       if (isDetached?.()) return;
       if (!localTouched()) localTouched.set(true);
-      if (options.kind === 'child') options.link.parent.__propagateTouched(true);
+      if (options.kind === 'child')
+        options.link.parent.__propagateTouched(true);
     });
 
   const markUntouched = () =>
     batch(() => {
       if (isDetached?.()) return;
       localTouched.set(false);
-      if (options.kind === 'child') options.link.parent.__propagateTouched(false);
+      if (options.kind === 'child')
+        options.link.parent.__propagateTouched(false);
     });
 
   const markDirty = () =>
@@ -549,7 +615,10 @@ function createCraftFieldInternals<T>(
   ): (() => void) => {
     const ctxField = field as CraftField<T>;
     const out = validator({ value: valueSignal, field: ctxField, identifier });
-    const entry: RegisteredValidator = { result: out.result, attribute: out.attribute };
+    const entry: RegisteredValidator = {
+      result: out.result,
+      attribute: out.attribute,
+    };
     validators.push(entry);
     bumpRevision();
     return () => {
@@ -576,7 +645,11 @@ function createCraftFieldInternals<T>(
     source: Signal<boolean>,
   ): (() => void) => {
     const target =
-      kind === 'hidden' ? hiddenSources : kind === 'disabled' ? disabledSources : readonlySources;
+      kind === 'hidden'
+        ? hiddenSources
+        : kind === 'disabled'
+          ? disabledSources
+          : readonlySources;
     target.push(source);
     bumpRevision();
     return () => {
@@ -586,7 +659,9 @@ function createCraftFieldInternals<T>(
     };
   };
 
-  const registerDisabledReason = (source: Signal<string | undefined>): (() => void) => {
+  const registerDisabledReason = (
+    source: Signal<string | undefined>,
+  ): (() => void) => {
     disabledReasonSources.push(source);
     bumpRevision();
     return () => {
@@ -648,7 +723,9 @@ function createCraftFieldInternals<T>(
   return field;
 }
 
-function createTreeProxy<T>(internals: CraftFieldInternals<T>): CraftFieldTree<T> {
+function createTreeProxy<T>(
+  internals: CraftFieldInternals<T>,
+): CraftFieldTree<T> {
   const proxy = new Proxy(internals as unknown as object, {
     get(_target, prop, receiver) {
       if (typeof prop === 'symbol') {
@@ -698,7 +775,8 @@ function getOrCreateChild(
 ): CraftFieldTree<unknown> {
   const existing = parent.__children.get(segment);
   if (existing) {
-    return (existing as unknown as { __proxy: CraftFieldTree<unknown> }).__proxy;
+    return (existing as unknown as { __proxy: CraftFieldTree<unknown> })
+      .__proxy;
   }
 
   const link: ParentLink<unknown, unknown> = {
@@ -715,7 +793,8 @@ function getOrCreateChild(
   });
   parent.__children.set(segment, childInternals);
   const childProxy = createTreeProxy(childInternals);
-  (childInternals as unknown as { __proxy: CraftFieldTree<unknown> }).__proxy = childProxy;
+  (childInternals as unknown as { __proxy: CraftFieldTree<unknown> }).__proxy =
+    childProxy;
   // Notify parent so its computed `errors`/`pending`/`valid` re-evaluate and
   // pick up the newly-added child.
   parent.__bumpRevision();
@@ -726,7 +805,9 @@ function getOrCreateChild(
  * Create a Craft field tree from an external mutable backing store.
  * Used by `insertForm` to bridge the Craft `state()` signal into the field tree.
  */
-export function createCraftFieldTree<T>(backing: FieldRootBackingStore<T>): CraftFieldTree<T> {
+export function createCraftFieldTree<T>(
+  backing: FieldRootBackingStore<T>,
+): CraftFieldTree<T> {
   const internals = createCraftFieldInternals<T>({
     kind: 'root',
     backing,
@@ -740,8 +821,13 @@ export function createCraftFieldTree<T>(backing: FieldRootBackingStore<T>): Craf
 /**
  * Create a Craft field tree backed by a writable signal (convenience for tests / standalone usage).
  */
-export function craftField<T>(initial: T | WritableSignal<T> | Signal<T>): CraftFieldTree<T> {
-  if (isSignal(initial) && typeof (initial as WritableSignal<T>).set === 'function') {
+export function craftField<T>(
+  initial: T | WritableSignal<T> | Signal<T>,
+): CraftFieldTree<T> {
+  if (
+    isSignal(initial) &&
+    typeof (initial as WritableSignal<T>).set === 'function'
+  ) {
     const s = initial as WritableSignal<T>;
     return createCraftFieldTree<T>({
       read: () => s(),
@@ -768,8 +854,14 @@ export function craftField<T>(initial: T | WritableSignal<T> | Signal<T>): Craft
 }
 
 /** @internal */
-export function ɵgetCraftFieldInternals<T>(field: CraftField<T>): CraftFieldInternals<T> {
-  return (field as unknown as Record<symbol, CraftFieldInternals<T>>)[FIELD_INTERNALS_TOKEN] ?? (field as unknown as CraftFieldInternals<T>);
+export function ɵgetCraftFieldInternals<T>(
+  field: CraftField<T>,
+): CraftFieldInternals<T> {
+  return (
+    (field as unknown as Record<symbol, CraftFieldInternals<T>>)[
+      FIELD_INTERNALS_TOKEN
+    ] ?? (field as unknown as CraftFieldInternals<T>)
+  );
 }
 
 /**
@@ -788,9 +880,15 @@ export function ɵgetCraftFieldInternals<T>(field: CraftField<T>): CraftFieldInt
 export function ɵgetOrCreateDerivedChild<Source, Sub>(
   parent: CraftField<Source>,
   name: string,
-  lens: { read: (s: Source) => Sub; write: (s: Source, next: Sub) => Source; isActive?: () => boolean },
+  lens: {
+    read: (s: Source) => Sub;
+    write: (s: Source, next: Sub) => Source;
+    isActive?: () => boolean;
+  },
 ): CraftFieldTree<Sub> {
-  const parentInternals = ɵgetCraftFieldInternals(parent) as CraftFieldInternals<Source>;
+  const parentInternals = ɵgetCraftFieldInternals(
+    parent,
+  ) as CraftFieldInternals<Source>;
   const existing = parentInternals.__children.get(name);
   if (existing) {
     return (existing as unknown as { __proxy: CraftFieldTree<Sub> }).__proxy;
@@ -809,9 +907,13 @@ export function ɵgetOrCreateDerivedChild<Source, Sub>(
     link: link as unknown as ParentLink<unknown, Sub>,
     path: [...parentInternals.ɵpath, name],
   });
-  parentInternals.__children.set(name, childInternals as CraftFieldInternals<unknown>);
+  parentInternals.__children.set(
+    name,
+    childInternals as CraftFieldInternals<unknown>,
+  );
   const childProxy = createTreeProxy(childInternals);
-  (childInternals as unknown as { __proxy: CraftFieldTree<Sub> }).__proxy = childProxy;
+  (childInternals as unknown as { __proxy: CraftFieldTree<Sub> }).__proxy =
+    childProxy;
   parentInternals.__bumpRevision();
   return childProxy;
 }

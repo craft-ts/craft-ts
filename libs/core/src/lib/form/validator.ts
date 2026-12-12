@@ -173,7 +173,10 @@ type CPatternConfig<TValue extends string | null | undefined> =
     pattern: ValidatorOption<RegExp | undefined>;
   };
 
-type CValidateExceptionOutput = AnyCraftException | readonly AnyCraftException[] | undefined;
+type CValidateExceptionOutput =
+  | AnyCraftException
+  | readonly AnyCraftException[]
+  | undefined;
 
 type CValidateBaseConfig<Name extends string> = {
   name: Name;

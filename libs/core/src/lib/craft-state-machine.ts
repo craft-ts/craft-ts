@@ -306,12 +306,14 @@ export type CraftMachineContext<ContextFactory> = ContextFactory extends (
     ? Context
     : never;
 
-type CurrentStepWithContextForStep<StepContexts, Step extends string> =
-  Step extends keyof StepContexts
-    ? StepContexts[Step] extends object
-      ? { readonly step: Step } & StepContexts[Step]
-      : { readonly step: Step; readonly context: StepContexts[Step] }
-    : { readonly step: Step };
+type CurrentStepWithContextForStep<
+  StepContexts,
+  Step extends string,
+> = Step extends keyof StepContexts
+  ? StepContexts[Step] extends object
+    ? { readonly step: Step } & StepContexts[Step]
+    : { readonly step: Step; readonly context: StepContexts[Step] }
+  : { readonly step: Step };
 
 type CurrentStepWithContextValue<
   StepContexts,
@@ -928,15 +930,26 @@ function createStateMachineRef(
     const owner = `craftStateMachine("${name}") context`;
     let duplicate: string | undefined;
     const wrappedContextFactory = injectFnWrapper()(contextFactory);
-    const returnedContext = ɵdriveMachineGenerator(wrappedContextFactory(), injector, {
-      record: exposedContext,
-      owner,
-      onDuplicate: (key) => { duplicate ??= key; },
-    });
+    const returnedContext = ɵdriveMachineGenerator(
+      wrappedContextFactory(),
+      injector,
+      {
+        record: exposedContext,
+        owner,
+        onDuplicate: (key) => {
+          duplicate ??= key;
+        },
+      },
+    );
     if (returnedContext === undefined && duplicate !== undefined) {
-      throw new Error(`${owner} exposes "${duplicate}" twice. Rename one exposure or keep it internal with craftPrivate(...).`);
+      throw new Error(
+        `${owner} exposes "${duplicate}" twice. Rename one exposure or keep it internal with craftPrivate(...).`,
+      );
     }
-    const context = (returnedContext ?? exposedContext) as Record<string, unknown>;
+    const context = (returnedContext ?? exposedContext) as Record<
+      string,
+      unknown
+    >;
 
     const stepContexts = (
       currentStepWithContextFactory

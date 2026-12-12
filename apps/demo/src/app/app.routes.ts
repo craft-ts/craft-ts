@@ -26,14 +26,22 @@ import {
 // All demo routes are served and checked by default.
 export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
   /* demo-route: query */
-  craftRoute('query/:userId', {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./examples/primitives/query/query')).then(
-        ({ default: component }) => component,
+  craftRoute(
+    'query/:userId',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./examples/primitives/query/query')).then(
+          ({ default: component }) => component,
+        ),
       ),
-    ),
-    pathParams: { userId: userIdPathParam },
-  }).withProviders(({ UserIdPathParams }) => [
+      pathParams: { userId: userIdPathParam },
+    },
+    {
+      UNEXPECTED_ERROR: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ).withProviders(({ UserIdPathParams }) => [
     provideUserIdPathParams(function* () {
       return yield* UserIdPathParams();
     }),
