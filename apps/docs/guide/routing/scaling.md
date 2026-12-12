@@ -42,6 +42,11 @@ The demo proves its 41 routes with one such alias. The type budget
 routes in one collection, the proof exceeds TypeScript's instantiation limit:
 split the collection with `loadChildren`, or prove each route separately.
 
+TypeScript can also give up on a branch of a proof without reporting it: an
+instantiation past five million steps, or a union too large to compare, is
+skipped silently. `npm run type-limits` checks the demo with a trace and fails
+when the check hits one of these limits (it takes a few minutes).
+
 ## Large route files
 
 The per-route check does not recursively instantiate the complete route tuple.
