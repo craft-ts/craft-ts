@@ -506,6 +506,7 @@ export {
   type ExposedFromYielded,
   type InsertionOutputs,
   type UntypedExposure,
+  type ProvidedServiceNames,
 } from './lib/craft-primitive-gen';
 export * from './lib/craft-use';
 export { withProviders, type ProvidersOperator } from './lib/with-providers';
