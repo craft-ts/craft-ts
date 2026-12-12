@@ -5684,6 +5684,32 @@ const TEMPLATE_EVENT_HANDLER_NAMES = new Set([
   'onMouseUp',
 ]);
 
+/**
+ * The semantic callbacks of the `drag` and `swipe` directives from
+ * `@craft-ts/core`. Each runs behind a replay trigger for one user gesture, so
+ * it owns the events it emits like a `click` does. `onDragStart` and
+ * `onDragPreview` are presentation hooks and own nothing.
+ */
+const GESTURE_EVENT_HANDLER_NAMES: ReadonlyMap<
+  string,
+  ReadonlySet<string>
+> = new Map([
+  ['drag', new Set(['onDrop', 'onDragCancel'])],
+  ['swipe', new Set(['onSwipe'])],
+]);
+
+function isGestureEventHandler(
+  owner: CallExpression,
+  propertyName: string,
+): boolean {
+  const callee = owner.getExpression();
+  return (
+    Node.isIdentifier(callee) &&
+    (GESTURE_EVENT_HANDLER_NAMES.get(callee.getText())?.has(propertyName) ??
+      false)
+  );
+}
+
 function isComponentOutputBinding(
   builder: GraphBuilder,
   owner: CallExpression,
@@ -5727,6 +5753,7 @@ function templateEventHandlerIdOf(
         owner &&
         options &&
         (TEMPLATE_EVENT_HANDLER_NAMES.has(propertyName) ||
+          isGestureEventHandler(owner, propertyName) ||
           isComponentOutputBinding(builder, owner, propertyName, current))
       ) {
         return `${current.getSourceFile().getFilePath()}:${current.getStart()}`;

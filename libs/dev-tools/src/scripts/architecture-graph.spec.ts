@@ -353,6 +353,54 @@ describe('source trigger ownership', () => {
     expect(sourceTriggerOwnershipViolations(graph.graph)).toEqual([]);
   });
 
+  it('accepts a craftMethod called from a drag drop or a swipe', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+        declare function drag(options: Record<string, unknown>): unknown;
+        declare function swipe(options: Record<string, unknown>): unknown;
+        const { View } = craftService({ name: 'View' }, function* () {
+          const moved$ = yield* source$('moved$');
+          const swiped$ = yield* source$('swiped$');
+          yield* craftMethod('moveTo', function* () { moved$.emit(); });
+          yield* craftMethod('turn', function* () { swiped$.emit(); });
+        });
+        const Page = craftComponent('Page', function* () {
+          return [
+            div({}, 'Drag me').pipe(
+              drag({
+                *onDrop(gesture: unknown) {
+                  yield* View.moveTo(gesture);
+                },
+              }),
+            ),
+            div({}, 'Swipe me').pipe(swipe({ onSwipe: View.turn })),
+          ];
+        });
+      `,
+    });
+    expect(sourceTriggerOwnershipViolations(graph.graph)).toEqual([]);
+  });
+
+  it('does not treat a drag preview as an event owner', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+        declare function drag(options: Record<string, unknown>): unknown;
+        const { View } = craftService({ name: 'View' }, function* () {
+          const moved$ = yield* source$('moved$');
+          yield* craftMethod('moveTo', function* () { moved$.emit(); });
+        });
+        const Page = craftComponent('Page', function* () {
+          return div({}, 'Drag me').pipe(
+            drag({ onDragPreview: View.moveTo }),
+          );
+        });
+      `,
+    });
+    expect(sourceTriggerOwnershipViolations(graph.graph)).toHaveLength(1);
+  });
+
   it('does not treat an ordinary template callback as an event owner', async () => {
     const graph = await graphOf({
       'app.ts': `
