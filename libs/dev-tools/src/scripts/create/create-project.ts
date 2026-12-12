@@ -1297,6 +1297,7 @@ export default tseslint.config(
     plugins: { 'craft-ts': craftRules },
     rules: {
       ...craftRules.configs.security.rules,
+      'no-nested-ternary': 'error',
     },
   },
   {

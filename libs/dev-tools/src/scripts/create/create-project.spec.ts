@@ -1811,3 +1811,48 @@ it.each(['plain', 'effect'] as const)(
     ).toBe('error');
   },
 );
+
+it.each(['plain', 'effect'] as const)(
+  'reports nested ternaries but accepts guards and a single ternary in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const lint = await localEslint(result.directory);
+    const starterReports = await lint.lintFiles(['src/**/*.ts']);
+    expect(starterReports.length).toBeGreaterThan(0);
+    expect(
+      starterReports.flatMap(({ messages }) =>
+        messages.filter(
+          ({ fatal, ruleId }) => fatal || ruleId === 'no-nested-ternary',
+        ),
+      ),
+    ).toEqual([]);
+    const sourcePath = 'src/app/label-example.ts';
+    const fixture = join(result.directory, sourcePath);
+    async function diagnostics(source: string) {
+      await writeFile(fixture, source);
+      const [report] = await lint.lintFiles([sourcePath]);
+      expect(report.messages.filter((message) => message.fatal)).toEqual([]);
+      return report.messages.filter(
+        ({ ruleId }) => ruleId === 'no-nested-ternary',
+      );
+    }
+    expect(
+      await diagnostics(`
+      export const label = (loading: boolean, failed: boolean) =>
+        loading ? 'loading' : failed ? 'failed' : 'ready';
+    `),
+    ).toEqual([expect.objectContaining({ severity: 2 })]);
+    expect(
+      await diagnostics(`
+      export function label(loading: boolean, failed: boolean) {
+        if (loading) return 'loading';
+        return failed ? 'failed' : 'ready';
+      }
+    `),
+    ).toEqual([]);
+    const effective = await lint.calculateConfigForFile(
+      'src/app/label-example.spec.ts',
+    );
+    expect(effective.rules?.['no-nested-ternary']).toBeUndefined();
+  },
+);

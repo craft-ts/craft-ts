@@ -17,25 +17,54 @@ export interface ResourceAttemptEvents<Value = unknown> {
   };
 }
 
+/** Private channel for reactions that need the request, without publishing it on events$. */
+const ATTEMPT_WITH_PARAMS = Symbol('craft-attempt-with-params');
+
+export type ResourceAttemptWithParams<Value = unknown> = {
+  readonly event: ResourceAttemptEvent<Value>;
+  readonly params: unknown;
+};
+
+export function ɵsubscribeToResourceAttempts<Value>(
+  events: ResourceAttemptEvents<Value>,
+  listener: (details: ResourceAttemptWithParams<Value>) => void,
+): { unsubscribe(): void } {
+  const subscribe: (
+    listener: (details: ResourceAttemptWithParams<Value>) => void,
+  ) => { unsubscribe(): void } = Reflect.get(events, ATTEMPT_WITH_PARAMS);
+  return subscribe(listener);
+}
+
 /** @internal */
 export function createResourceAttemptEvents<Value>() {
-  const emitter = new EventEmitter<ResourceAttemptEvent<Value>>();
+  const emitter = new EventEmitter<ResourceAttemptWithParams<Value>>();
   const attempts = new WeakMap<
     AbortSignal,
-    { attemptId: number; identifier?: string; failure?: { error: unknown } }
+    {
+      attemptId: number;
+      identifier?: string;
+      params: unknown;
+      failure?: { error: unknown };
+    }
   >();
   let sequence = 0;
+  const events: ResourceAttemptEvents<Value> = {
+    subscribe: (listener) => emitter.subscribe(({ event }) => listener(event)),
+  };
+  Object.defineProperty(events, ATTEMPT_WITH_PARAMS, {
+    value: emitter.subscribe.bind(emitter),
+  });
+  const emit = (event: ResourceAttemptEvent<Value>, params: unknown) =>
+    untracked(() => emitter.emit({ event, params }));
   return {
-    events: {
-      subscribe: emitter.subscribe.bind(emitter),
-    } satisfies ResourceAttemptEvents<Value>,
-    start(signal: AbortSignal, identifier?: string) {
+    events,
+    start(signal: AbortSignal, params: unknown, identifier?: string) {
       const attempt = {
         attemptId: ++sequence,
         ...(identifier === undefined ? {} : { identifier }),
       };
-      attempts.set(signal, attempt);
-      untracked(() => emitter.emit({ ...attempt, type: 'started' }));
+      attempts.set(signal, { ...attempt, params });
+      emit({ ...attempt, type: 'started' }, params);
     },
     noteFailure(signal: AbortSignal, error: unknown) {
       const attempt = attempts.get(signal);
@@ -48,14 +77,13 @@ export function createResourceAttemptEvents<Value>() {
       const attempt = attempts.get(signal);
       attempts.delete(signal);
       if (!attempt || signal.aborted) return;
-      const { failure, ...identity } = attempt;
+      const { failure, params, ...identity } = attempt;
       const result = failure ?? outcome;
-      untracked(() =>
-        emitter.emit(
-          'error' in result
-            ? { ...identity, type: 'failed', error: result.error }
-            : { ...identity, type: 'resolved', value: result.value },
-        ),
+      emit(
+        'error' in result
+          ? { ...identity, type: 'failed', error: result.error }
+          : { ...identity, type: 'resolved', value: result.value },
+        params,
       );
     },
   };
