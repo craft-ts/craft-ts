@@ -347,6 +347,10 @@ function tree(
             {
               class: folderLayout.row,
               'data-folder-layout': 'row',
+              // Hover and locate write these from browser-adapter.ts; the row
+              // declares that it owns both axes of folderLayout.row.
+              'data-rowLinked': undefined,
+              'data-rowLocated': undefined,
               'data-rowKind': function* () {
                 return (yield* row()).kind;
               },
