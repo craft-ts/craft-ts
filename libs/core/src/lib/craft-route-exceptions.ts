@@ -438,10 +438,19 @@ export type CraftRouteExceptionType<
 /**
  * The union of every exception delegated to the global error component, across
  * all registered routes and codes. `never` until the registry is augmented.
+ *
+ * The registry is a type parameter (defaulting to the augmented registry) so
+ * that declaring this alias, or a function returning it, does not read the
+ * registry entries. Each entry names `typeof <routes>`, and reading it makes
+ * the type checker infer the whole `craftRoutes(...)` call of the application
+ * — inside the checker of whichever library file happened to mention the
+ * registry. Only the code that consumes the union pays for it.
  */
-export type CraftGlobalHandledException = {
-  [Path in keyof CraftGlobalExceptionRegistry]: CraftGlobalExceptionRegistry[Path][keyof CraftGlobalExceptionRegistry[Path]];
-}[keyof CraftGlobalExceptionRegistry];
+export type CraftGlobalHandledException<
+  Registry = CraftGlobalExceptionRegistry,
+> = {
+  [Path in keyof Registry]: Registry[Path][keyof Registry[Path]];
+}[keyof Registry];
 
 /**
  * The signal the outlet fills with the active global exception just before it
@@ -481,8 +490,12 @@ export const ɵinjectCraftGlobalErrorIn = (
  * // switch (this.error().code) { case 'USER_DISABLED': … }
  * ```
  */
-export function injectCraftGlobalError(): Signal<CraftGlobalHandledException> {
-  return ɵinjectCraftGlobalError() as unknown as Signal<CraftGlobalHandledException>;
+export function injectCraftGlobalError<
+  Registry = CraftGlobalExceptionRegistry,
+>(): Signal<CraftGlobalHandledException<Registry>> {
+  return ɵinjectCraftGlobalError() as unknown as Signal<
+    CraftGlobalHandledException<Registry>
+  >;
 }
 
 /**

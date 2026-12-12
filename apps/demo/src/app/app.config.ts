@@ -43,7 +43,7 @@ import {
 } from '@craft-ts/core';
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
 import { App } from './app';
-import { demoRoutes } from './app.routes';
+import { demoRouteList } from './app.routes';
 import { provideMcpExperimentation } from './function-registry-entry';
 import { provideLogForwarding, provideLogServerUrl } from './log-forwarder';
 import { MyGlobalErrorScreen } from './my-global-error-screen';
@@ -122,7 +122,7 @@ export const appConfig = craftAppConfig({
     provideCraftRouteLoadErrorComponent(MyRouteLoadErrorScreen),
     // Routing + non-blocking outlet config in one provider.
     provideCraftRouter(
-      demoRoutes.toRoutes(),
+      demoRouteList,
       // Outlet-driven View Transitions: unlike Angular's withViewTransitions()
       // (which brackets only the synchronous URL commit), the CraftRouterOutlet
       // drives document.startViewTransition() around its OWN swaps, so the

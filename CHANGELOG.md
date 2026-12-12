@@ -16,6 +16,12 @@
   - ESLint: the `craft-ts/prefer-inline-route-providers` rule is removed.
   - Migrate: run `craft-migrate-providers [files] --write` (options `--root`, `--check`, `--fail-on-manual`, `--core-module`). Uncertain cases (a spread in `craftAppConfig`, a route with providers in several places, `withProviders` imported from another module, `loadCraftComponent` outside a route list) are reported as manual diagnostics.
 
+### Type checking
+
+- **Global exception registry:** `CraftGlobalHandledException` and `injectCraftGlobalError` take the registry as a type parameter, defaulting to `CraftGlobalExceptionRegistry`. Declaring them no longer reads the registry entries, each of which names `typeof <routes>`: checking the library file used to infer the application's whole `craftRoutes(...)` call. Code that consumes the union is unchanged.
+- **Route lists:** the routing guide recommends exporting the compiled list with an explicit type (`export const appRouteList: readonly CraftCompiledRoute[] = appRoutes.toRoutes()`) and mounting it in the app config, so the config does not infer the route collection a second time. The demo does it.
+- On the demo, the two changes take the type check from 27.8 to 17.8 million instantiations (TypeScript 7.0.2), and the slowest file from 9.2 to 4.0 s.
+
 ## 0.13.0 (2026-12-09)
 
 ### ⚠️ Breaking changes

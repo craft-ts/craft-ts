@@ -43,20 +43,51 @@ TypeScript error in the route file.
 A DI proof never answers `true` when it has nothing to prove. Each case below
 fails with a message naming the problem:
 
-| Situation | Message |
-| --- | --- |
-| The contract degraded to `any` (TypeScript gave up with TS2589), or a missing provider entry is `any` | `The component dependency contract could not be computed; …` |
-| The value checked is not a component (`ComponentDepsOf<typeof import('./page')>` instead of its `default`) | `The dependency contract of a component rendered in … is unknown: …` |
-| A component in the tree was typed by hand (`CraftComponent<Props>`) | `The dependency contract of a component rendered in … is unknown: …` |
-| The value checked is a bare object (`{}`) | `The value checked is not a component dependency contract …` |
-| The provided values widened to `any` or `unknown` | `Provided values widened to any or unknown; …` |
-| The provider or input names widened to `string` | `Available provider names widened to string; …` / `Available input names widened to string; …` |
+| Situation                                                                                                  | Message                                                                                        |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| The contract degraded to `any` (TypeScript gave up with TS2589), or a missing provider entry is `any`      | `The component dependency contract could not be computed; …`                                   |
+| The value checked is not a component (`ComponentDepsOf<typeof import('./page')>` instead of its `default`) | `The dependency contract of a component rendered in … is unknown: …`                           |
+| A component in the tree was typed by hand (`CraftComponent<Props>`)                                        | `The dependency contract of a component rendered in … is unknown: …`                           |
+| The value checked is a bare object (`{}`)                                                                  | `The value checked is not a component dependency contract …`                                   |
+| The provided values widened to `any` or `unknown`                                                          | `Provided values widened to any or unknown; …`                                                 |
+| The provider or input names widened to `string`                                                            | `Available provider names widened to string; …` / `Available input names widened to string; …` |
 
 A deep page does not need any of this. Each component computes its contract
 once, so the cost of the proof stays the same per nesting level. Seal the
 components that cross a boundary (export, slot, `forNode` row) with
 [`sealComponent`](/guide/components/composition-boundaries) to keep that true
 where a parent compares children.
+
+## Mount the compiled routes with an explicit type
+
+The type of a `craftRoutes(...)` collection is the costliest type of an
+application: it carries every routed component and its dependencies. The
+TypeScript 7 compiler checks files on several threads, and each thread that
+reads `typeof demoRoutes` infers the whole collection again.
+
+The application config only needs the compiled list. Export it from the route
+file with an explicit type, and mount that:
+
+```ts
+// app.routes.ts
+export const { demoRoutes } = craftRoutes('demo', [ … ]);
+
+export const demoRouteList: readonly CraftCompiledRoute[] =
+  demoRoutes.toRoutes();
+```
+
+```ts
+// app.config.ts
+import { demoRouteList } from './app.routes';
+
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRouter(demoRouteList)]),
+);
+```
+
+The config file reads the annotation and stops there. In the demo, this removes
+one complete inference of the route collection, about 5 million type
+instantiations.
 
 ## Scaling to hundreds of routes
 

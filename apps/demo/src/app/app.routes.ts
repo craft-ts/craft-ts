@@ -7,6 +7,7 @@ import {
   craftRoutes,
   type CanRun,
   type ComponentDepsOf,
+  type CraftCompiledRoute,
   type CraftRouteExceptionType,
   type RouteCheckedDI,
   type ViewTransitionPayloadDef,
@@ -619,6 +620,14 @@ declare module '@craft-ts/core' {
 }
 
 assertExhaustiveRouteExceptions(demoRoutes);
+
+/**
+ * The compiled routes, with an explicit type. Files that only mount the routes
+ * (the app config) read this annotation instead of inferring the whole
+ * `craftRoutes(...)` call again in their own type checker.
+ */
+export const demoRouteList: readonly CraftCompiledRoute[] =
+  demoRoutes.toRoutes();
 
 /* demo-check: guard-registry */
 declare module '@craft-ts/core' {
