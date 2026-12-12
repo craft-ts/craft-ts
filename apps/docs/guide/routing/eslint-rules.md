@@ -1509,16 +1509,96 @@ function statusLabel(loading: boolean, failed: boolean) {
 }
 ```
 
+## Review resource and listener lifetimes
+
+These three warnings ship in `recommended` (and therefore in `effect` and
+`plainFrontend`). They point to bugs during loading, teardown or replay, but
+stay advisory: a listener may be managed by another owner, an initial write
+may be intentional, and a one-shot timer may not need to be restored. There
+is no autofix.
+
+### `require-listener-cleanup`
+
+A long-lived target such as `window` can keep a listener after its Craft owner
+is rebuilt. Give the listener the lifetime of its effect:
+
+```ts
+// Before: the window listener survives the owner.
+yield* craftEffect('resize', () => {
+  window.addEventListener('resize', resize);
+});
+
+// After: remove the same handler from the same target.
+yield* craftEffect('resize', (onCleanup) => {
+  window.addEventListener('resize', resize);
+  onCleanup(() => window.removeEventListener('resize', resize));
+});
+```
+
+An `AbortSignal` tied to teardown is another option; `{ once: true }` is valid
+for a one-shot listener. The rule cannot prove an external signal is aborted.
+
+### `no-mutation-bound-to-state`
+
+`afterRecomputation(draft, ...)` also sees the initial or restored value.
+Unless you filter it out, that may write before the user acts:
+
+```ts
+// Before: an initial draft can trigger a write.
+yield* mutation('save', {
+  method: afterRecomputation(draft, (value) => value),
+  loader: saveDraft,
+});
+
+// After: call save.mutate(value) from the submit handler.
+const save = yield* mutation('save', {
+  method: (value: Draft) => value,
+  loader: saveDraft,
+});
+```
+
+### `no-event-started-timer`
+
+Restoring state does not emit the original start gesture. If the timer must
+resume, derive it from a state that records whether it should be running:
+
+```ts
+// Before: ticks start only when the event emits.
+const ticks = start$.pipe(switchMap(() => interval(1000)));
+
+// After: ticks also start when running is restored as true.
+const resumableTicks = toStream(running).pipe(
+  switchMap((active) => (active ? interval(1000) : never())),
+);
+```
+
+## Check the runtime boundary
+
+- **`server-function-client-match`** (`recommended`): in a `*.fn-client.ts`,
+  use the `typeof` server definition from the same family and the same ID. For
+  example, replace `craftUnique('users.old')` with `craftUnique('users.list')`
+  if that is the declared server ID, or share a `craftHandshake` on both sides.
+  This also checks `portableServerFunction` facades. No autofix: the server
+  contract may be the side that needs to change.
+- **`no-effect-import-in-frontend`** (`plainFrontend` only): replace a direct
+  Effect import in a plain frontend file with a plain Craft adapter, or move
+  the Effect code into an actual server module (or opt into the Effect runtime
+  for the app). Generated plain apps apply the preset to frontend sources only,
+  excluding server and test files. Do not apply it to an Effect frontend. No
+  autofix; changing the runtime or moving code is an application decision.
+
 ## Let the framework do the step (`declarative` preset)
 
 Use `craftRules.configs.declarative` to review new code, refactors and migrations,
 even when normal lint passes. Review changed application files for ordinary
-work and the full migrated scope for a migration. `recommended` (or `effect`)
+work and the full migrated scope for a migration. `recommended` (or the matching runtime preset)
 remains the normal gate for invariants; `declarative` is opt-in and reports
 warnings. Fix safe findings or record why the existing behavior is needed.
 Check reader identity, pending/error states, cancellation and route transitions
 before changing them. The demo enables the preset and `examples/effect-ui`
-contains worked examples.
+contains worked examples. A clean lint run does not justify making these
+rules blocking: for example, a keyed row can intentionally snapshot its input
+for a stable persistence identity.
 
 If the app has not enabled the preset, create a temporary flat-config overlay
 beside its ESLint config. Keep its existing parser, options and rules:

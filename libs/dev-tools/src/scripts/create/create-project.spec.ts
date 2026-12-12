@@ -596,7 +596,7 @@ describe('createCraftProject', () => {
     ).toContain('document.fonts.ready');
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
-    ).toContain('craftRules.configs.recommended.rules');
+    ).toContain('craftRules.configs.plainFrontend.rules');
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).not.toContain('craftRules.configs.declarative');
@@ -617,9 +617,6 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).toContain('craftRules.configs.security.rules');
-    expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
-    ).toContain('craft-ts/no-effect-import-in-frontend');
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).toContain("console: 'readonly'");
@@ -1706,7 +1703,7 @@ it.each(['plain', 'effect'] as const)(
       join(result.directory, 'eslint.config.mjs'),
       'utf8',
     );
-    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
     expect(config).toContain(`craftRules.configs.${preset}.rules`);
     const rules = require('../../eslint-rules/index.cjs');
     expect(rules.configs[preset].rules['craft-ts/no-raw-for-index']).toBe(
@@ -1752,7 +1749,7 @@ it.each(['plain', 'effect'] as const)(
       join(result.directory, 'eslint.config.mjs'),
       'utf8',
     );
-    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
     expect(config).toContain(`craftRules.configs.${preset}.rules`);
     const rules = require('../../eslint-rules/index.cjs');
     expect(rules.configs[preset].rules['craft-ts/no-insertion-return']).toBe(
@@ -1769,7 +1766,7 @@ it.each(['plain', 'effect'] as const)(
       join(result.directory, 'eslint.config.mjs'),
       'utf8',
     );
-    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
     expect(config).toContain(`craftRules.configs.${preset}.rules`);
     const rules = require('../../eslint-rules/index.cjs');
     expect(
@@ -1786,7 +1783,7 @@ it.each(['plain', 'effect'] as const)(
       join(result.directory, 'eslint.config.mjs'),
       'utf8',
     );
-    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
     expect(config).toContain(`craftRules.configs.${preset}.rules`);
     const rules = require('../../eslint-rules/index.cjs');
     expect(
@@ -1803,7 +1800,7 @@ it.each(['plain', 'effect'] as const)(
       join(result.directory, 'eslint.config.mjs'),
       'utf8',
     );
-    const preset = mode === 'effect' ? 'effect' : 'recommended';
+    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
     expect(config).toContain(`craftRules.configs.${preset}.rules`);
     const rules = require('../../eslint-rules/index.cjs');
     expect(
@@ -1857,5 +1854,33 @@ it.each(['plain', 'effect'] as const)(
       'src/app/label-example.spec.ts',
     );
     expect(effective.rules?.['no-nested-ternary']).toBeUndefined();
+  },
+);
+
+it.each(['plain', 'effect'] as const)(
+  'enables lifecycle review and the right frontend boundary in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const config = await readFile(
+      join(result.directory, 'eslint.config.mjs'),
+      'utf8',
+    );
+    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
+    expect(config).toContain(`craftRules.configs.${preset}.rules`);
+    const { configs } = require('../../eslint-rules/index.cjs');
+    expect(configs[preset].rules).toMatchObject({
+      'craft-ts/server-function-client-match': 'error',
+      'craft-ts/require-listener-cleanup': 'warn',
+      'craft-ts/no-mutation-bound-to-state': 'warn',
+      'craft-ts/no-event-started-timer': 'warn',
+    });
+    expect(configs[preset].rules['craft-ts/no-effect-import-in-frontend']).toBe(
+      mode === 'plain' ? 'error' : undefined,
+    );
+    expect(
+      configs.recommended.rules['craft-ts/no-effect-import-in-frontend'],
+    ).toBeUndefined();
+    expect(config).toContain("'src/server/**/*.ts'");
+    expect(config).toContain("'src/**/*.fn-serveur.ts'");
   },
 );

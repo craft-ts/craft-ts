@@ -135,6 +135,9 @@ const roleHasRequiredAria = require('./role-has-required-aria.cjs');
 const targetBlankNoopener = require('./target-blank-noopener.cjs');
 const requireEffectAdapters = require('./require-effect-adapters.cjs');
 const syncEffectBody = require('./sync-effect-body.cjs');
+const requireListenerCleanup = require('./require-listener-cleanup.cjs');
+const noMutationBoundToState = require('./no-mutation-bound-to-state.cjs');
+const noEventStartedTimer = require('./no-event-started-timer.cjs');
 const serverFunctionClientMatch = require('./server-function-client-match.cjs');
 const requireServerFunctionCodec = require('./require-server-function-codec.cjs');
 const noServerFunctionOutsideResource = require('./no-server-function-outside-resource.cjs');
@@ -318,6 +321,9 @@ const plugin = {
     'target-blank-noopener': targetBlankNoopener,
     'require-effect-adapters': requireEffectAdapters,
     'sync-effect-body': syncEffectBody,
+    'require-listener-cleanup': requireListenerCleanup,
+    'no-mutation-bound-to-state': noMutationBoundToState,
+    'no-event-started-timer': noEventStartedTimer,
     'server-function-client-match': serverFunctionClientMatch,
     'require-server-function-codec': requireServerFunctionCodec,
     'no-server-function-outside-resource': noServerFunctionOutsideResource,
@@ -424,6 +430,15 @@ plugin.configs = {
       'craft-ts/no-effect-outside-loaders': 'error',
       'craft-ts/no-explicit-effect-type': 'error',
       'craft-ts/prefer-inline-effect-insertion': 'error',
+    },
+  },
+  // Apply only to frontend sources using the plain runtime (not the server).
+  plainFrontend: {
+    plugins: { 'craft-ts': plugin },
+    rules: {
+      ...recommendedRules,
+      ...securityRules,
+      'craft-ts/no-effect-import-in-frontend': 'error',
     },
   },
   a11y: {

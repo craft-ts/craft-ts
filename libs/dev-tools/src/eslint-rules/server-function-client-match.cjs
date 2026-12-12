@@ -243,13 +243,22 @@ function resolveServerDefinition(sourceFile, call, clientFilePath) {
   if (!serverSource) return undefined;
 
   const declaration = serverSource.getVariableDeclaration(specifier.getName());
-  const serverCall = declaration
-    ?.getInitializer()
-    ?.getDescendantsOfKind(SyntaxKind.CallExpression)
-    .find(
-      (candidate) => candidate.getExpression().getText() === 'serverFunction',
-    );
-  if (!serverCall) return undefined;
+  const serverCall = rootCall(declaration?.getInitializer());
+  const builders = new Set(['serverFunction', 'portableServerFunction']);
+  const builderNames = new Set(builders);
+  for (const imported of serverSource.getImportDeclarations()) {
+    if (imported.getModuleSpecifierValue() !== '@craft-ts/core/server')
+      continue;
+    for (const specifier of imported.getNamedImports()) {
+      if (builders.has(specifier.getName())) {
+        builderNames.add(
+          specifier.getAliasNode()?.getText() ?? specifier.getName(),
+        );
+      }
+    }
+  }
+  if (!serverCall || !builderNames.has(serverCall.getExpression().getText()))
+    return undefined;
 
   const firstArgument = serverCall.getArguments()[0];
   // Le serveur nomme son id soit par une chaîne, soit par un handshake partagé,
@@ -318,11 +327,22 @@ function readImportedContractId(serverSource, argument) {
     : undefined;
 }
 
+// Follow the fluent builder's receiver, not calls inside handler arguments.
+function rootCall(expression) {
+  while (expression?.isKind(SyntaxKind.CallExpression)) {
+    const callee = expression.getExpression();
+    if (!callee.isKind(SyntaxKind.PropertyAccessExpression)) return expression;
+    expression = callee.getExpression();
+  }
+  return undefined;
+}
+
 function resolveRelativeImport(fromFilePath, moduleSpecifier) {
   if (!moduleSpecifier.startsWith('.')) return undefined;
   const base = path.resolve(path.dirname(fromFilePath), moduleSpecifier);
   const candidates = [
     base,
+    ...(/\.js$/.test(base) ? [base.replace(/\.js$/, '.ts')] : []),
     `${base}.ts`,
     `${base}.tsx`,
     path.join(base, 'index.ts'),

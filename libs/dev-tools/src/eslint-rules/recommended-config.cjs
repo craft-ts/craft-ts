@@ -56,6 +56,11 @@ module.exports = {
   'craft-ts/provide-host-name-match-component': 'warn',
   'craft-ts/prefer-craft-http-transport': 'error',
   'craft-ts/no-server-function-outside-resource': 'error',
+  'craft-ts/server-function-client-match': 'error',
+  // Advisory during rollout: these patterns can have intentional lifetimes or triggers.
+  'craft-ts/require-listener-cleanup': 'warn',
+  'craft-ts/no-mutation-bound-to-state': 'warn',
+  'craft-ts/no-event-started-timer': 'warn',
   'craft-ts/require-server-function-codec': 'error',
   'craft-ts/no-craft-service-component-same-file': 'warn',
   'craft-ts/no-template-elements-in-craft-service': 'error',

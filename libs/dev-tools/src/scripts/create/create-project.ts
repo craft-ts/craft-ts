@@ -1319,7 +1319,7 @@ export default tseslint.config(
     rules: {
       // This preset enforces remote placement, loader inference, route-level
       // filter params and source-driven template actions.
-      ...craftRules.configs.${effect ? 'effect' : 'recommended'}.rules,
+      ...craftRules.configs.${effect ? 'effect' : 'plainFrontend'}.rules,
 ${i18n ? '      // Visible text belongs to src/i18n, not to a template literal.\n      ...craftRules.configs.i18n.rules,\n' : ''}      // Keeps npm run style:check honest: a :hover or a colour written
       // outside the DSL is invisible to it, so the run would come back clean
       // on styles nobody proved.
@@ -1327,7 +1327,6 @@ ${i18n ? '      // Visible text belongs to src/i18n, not to a template literal.\
       // An _-prefixed parameter declares a contract (a component's inputs)
       // before the body reads it.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-${effect ? '' : "      'craft-ts/no-effect-import-in-frontend': 'error',"}
     },
   },
   {
