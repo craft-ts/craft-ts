@@ -36,19 +36,20 @@ suspending value with no `pendingNode` around it does not compile.
 ## Reading a settled value in a computed
 
 Inside a `craftComputed` generator, `yield* settled(ref)` hands back the
-resource's settled read:
+resource's settled **value**:
 
 ```typescript
 const teams = craftUse(craftComputed('teams', function* () {
   const list = yield* settled(users);
-  // `list()` is `User[]` here — never undefined, never in exception
-  return () => [...new Set(list().map((user) => user.team))].sort();
+  // `list` is `User[]` here — never undefined, never in exception
+  return [...new Set(list.map((user) => user.team))].sort();
 }));
 ```
 
-Nothing is awaited and nothing is yielded at runtime: the markers are type-only.
-What they do is tag `teams` as _depending on the async source `users`_, which is
-what the template checker reads.
+The read is synchronous: it returns the value, suspends, or propagates the
+resource exception. Its dependency markers tag `teams` as _depending on the
+async source `users`_ so the template checker can enforce pending and exception
+handling.
 
 ## The boundary
 
@@ -87,7 +88,7 @@ craftComponent(
     const users = yield* query('users', { ... });
     const teams = yield* craftComputed('teams', function* () {
       const list = yield* settled(users);
-      return () => list().length;
+      return list.length;
     });
     return div([span(teams)]);
   },

@@ -1,4 +1,5 @@
 module.exports = {
+  'craft-ts/no-yield-star-nullish-fallback': 'error',
   'craft-ts/no-raw-for-index': 'error',
   'craft-ts/no-positional-form-binding-in-keyed-row': 'error',
   'craft-ts/no-craft-computed-in-component': 'error',

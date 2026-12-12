@@ -53,6 +53,7 @@ describe('declarative preset', () => {
       'craft-ts/actions-only-from-gestures': 'warn',
       'craft-ts/no-sequential-primitive-actions': 'warn',
       'craft-ts/no-untracked-input-read': 'warn',
+      'craft-ts/prefer-settled-resource-read': 'warn',
       'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
     });
     for (const name of Object.keys(plugin.configs.declarative.rules)) {

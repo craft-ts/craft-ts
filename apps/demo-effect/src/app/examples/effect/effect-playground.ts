@@ -19,11 +19,7 @@ import {
 } from '@craft-ts/core';
 import { mutationEffect, queryEffect } from '@craft-ts/effect';
 import { Effect } from 'effect';
-import {
-  type TodoNotFound,
-  TodoStore,
-  type EffectTodo,
-} from './effect-playground-domain';
+import { TodoStore } from './effect-playground-domain';
 import { example } from '../../effect-demo.style';
 
 const TODO_ICONS: Readonly<Record<string, string>> = {
@@ -41,14 +37,7 @@ export const { EffectPlaygroundView, provideEffectPlaygroundView } =
   craftService(
     { name: 'effectPlaygroundView', providedIn: 'toProvide' },
     function* () {
-      const addTodo = yield* mutationEffect<
-        'addTodo',
-        string,
-        string,
-        EffectTodo,
-        never,
-        TodoStore
-      >('addTodo', {
+      const addTodo = yield* mutationEffect('addTodo', {
         method: (title: string) => title.trim(),
         loader: ({ params }) =>
           Effect.gen(function* () {
@@ -56,14 +45,7 @@ export const { EffectPlaygroundView, provideEffectPlaygroundView } =
             return yield* add(params);
           }),
       });
-      const toggleTodoMutation = yield* mutationEffect<
-        'toggleTodoMutation',
-        number,
-        number,
-        EffectTodo,
-        TodoNotFound,
-        TodoStore
-      >('toggleTodoMutation', {
+      const toggleTodoMutation = yield* mutationEffect('toggleTodoMutation', {
         method: (id: number) => id,
         loader: ({ params }) =>
           Effect.gen(function* () {
@@ -71,14 +53,7 @@ export const { EffectPlaygroundView, provideEffectPlaygroundView } =
             return yield* toggle(params);
           }),
       });
-      const removeTodoMutation = yield* mutationEffect<
-        'removeTodoMutation',
-        number,
-        number,
-        EffectTodo,
-        TodoNotFound,
-        TodoStore
-      >('removeTodoMutation', {
+      const removeTodoMutation = yield* mutationEffect('removeTodoMutation', {
         method: (id: number) => id,
         loader: ({ params }) =>
           Effect.gen(function* () {

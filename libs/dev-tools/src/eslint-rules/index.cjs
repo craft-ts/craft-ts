@@ -88,6 +88,8 @@ const noEventOnlyCraftMethod = require('./no-event-only-craft-method.cjs');
 const noReactiveNavigation = require('./no-reactive-navigation.cjs');
 const preferResourceReload = require('./prefer-resource-reload.cjs');
 const noDelayRelayPrimitive = require('./no-delay-relay-primitive.cjs');
+const noYieldStarNullishFallback = require('./no-yield-star-nullish-fallback.cjs');
+const preferSettledResourceRead = require('./prefer-settled-resource-read.cjs');
 const preferResourceDefaultValue = require('./prefer-resource-default-value.cjs');
 const preferResourceStatusFlags = require('./prefer-resource-status-flags.cjs');
 const noMirroredResourceValue = require('./no-mirrored-resource-value.cjs');
@@ -362,6 +364,8 @@ const plugin = {
     'no-reactive-navigation': noReactiveNavigation,
     'prefer-resource-reload': preferResourceReload,
     'no-delay-relay-primitive': noDelayRelayPrimitive,
+    'no-yield-star-nullish-fallback': noYieldStarNullishFallback,
+    'prefer-settled-resource-read': preferSettledResourceRead,
     'prefer-resource-default-value': preferResourceDefaultValue,
     'prefer-resource-status-flags': preferResourceStatusFlags,
     'no-mirrored-resource-value': noMirroredResourceValue,
@@ -399,6 +403,7 @@ const declarativeRules = {
   'craft-ts/prefer-resource-reload': 'warn',
   'craft-ts/no-delay-relay-primitive': 'warn',
   'craft-ts/prefer-resource-default-value': 'warn',
+  'craft-ts/prefer-settled-resource-read': 'warn',
   'craft-ts/prefer-resource-status-flags': 'warn',
   'craft-ts/no-mirrored-resource-value': 'warn',
   'craft-ts/actions-only-from-gestures': 'warn',
