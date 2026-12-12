@@ -37,6 +37,33 @@ describe('server-function-client-match', () => {
     expect(messages).toEqual([]);
   });
 
+  it.each(['users.list', 'users.other'])(
+    'checks the id of a portable server definition (%s)',
+    async (clientId) => {
+      const messages = await lintFixture({
+        'users/list.fn-serveur.ts': `
+          import { portableServerFunction as define } from '@craft-ts/core/server';
+          export const listUsers = define('users.list', schema)
+            .pipe(audit).handler(async () => []).exposeErrors({});
+        `,
+        'users/list.fn-client.ts': `
+          import { craftUnique, createServerFunctionClient } from '@craft-ts/core';
+          import type { listUsers as ServerListUsers } from './list.fn-serveur.js';
+          export const getUsers = createServerFunctionClient<typeof ServerListUsers>(
+            craftUnique('${clientId}'),
+          );
+        `,
+      });
+      expect(messages).toEqual(
+        clientId === 'users.list'
+          ? []
+          : [
+              'The client facade id "users.other" does not match server definition id "users.list".',
+            ],
+      );
+    },
+  );
+
   it('accepte un craftHandshake déclaré dans la façade', async () => {
     const messages = await lintFixture({
       'users/list.fn-serveur.ts': `

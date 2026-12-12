@@ -5,6 +5,7 @@ type CraftConfigName =
   | 'e2e'
   | 'recommended'
   | 'effect'
+  | 'plainFrontend'
   | 'a11y'
   | 'declarative'
   | 'security'
