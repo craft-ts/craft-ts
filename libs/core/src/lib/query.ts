@@ -36,9 +36,15 @@ import {
   isGeneratorFunction,
   runCraftGenerator,
 } from './craft-generator-runtime';
-import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
+import {
+  executeGeneratorCompatibleFactoryAsync,
+  ɵexecuteReturningShortCircuit,
+} from './craft-program-runtime';
 import type { ExtractCraftGenExceptions } from './craft-gen';
-import type { RejectGeneratorLoaderState } from './generator-loader-types';
+import type {
+  GeneratorCompatibleLoader,
+  RejectGeneratorLoaderState,
+} from './generator-loader-types';
 import {
   attachCraftSettledValue,
   createYieldableSettledValue,
@@ -230,10 +236,9 @@ type QueryConfig<
          * If a request function isn't provided, the loader won't rerun unless the resource is reloaded.
          */
         params: GeneratorCompatibleFactory<() => Params, ParamsYielded>;
-        loader: GeneratorCompatibleFactory<
-          (
-            param: NoInfer<ResourceLoaderParams<StripCraftException<Params>>>,
-          ) => Promise<ResourceState> | ResourceState,
+        loader: GeneratorCompatibleLoader<
+          NoInfer<ResourceLoaderParams<StripCraftException<Params>>>,
+          ResourceState,
           LoaderYielded
         >;
         method?: never;
@@ -260,16 +265,15 @@ type QueryConfig<
               MethodYielded
             >
           | ReadonlySource<SourceParams>;
-        loader: GeneratorCompatibleFactory<
-          (
-            param: ResourceLoaderParams<
-              NonNullable<
-                [unknown] extends [Params]
-                  ? NoInfer<StripCraftException<SourceParams>>
-                  : NoInfer<StripCraftException<Params>>
-              >
-            >,
-          ) => Promise<ResourceState> | ResourceState,
+        loader: GeneratorCompatibleLoader<
+          ResourceLoaderParams<
+            NonNullable<
+              [unknown] extends [Params]
+                ? NoInfer<StripCraftException<SourceParams>>
+                : NoInfer<StripCraftException<Params>>
+            >
+          >,
+          ResourceState,
           LoaderYielded
         >;
         params?: never;
@@ -329,10 +333,9 @@ type QueryConfig<
           ) => Params,
           ParamsYielded
         >;
-        loader: GeneratorCompatibleFactory<
-          (
-            param: NoInfer<ResourceLoaderParams<Params>>,
-          ) => Promise<ResourceState> | ResourceState,
+        loader: GeneratorCompatibleLoader<
+          NoInfer<ResourceLoaderParams<Params>>,
+          ResourceState,
           LoaderYielded
         >;
         method?: never;
@@ -1037,7 +1040,9 @@ export function query<
     unknown,
     {},
     ResourceExceptionConstraints & {
-      params: ExtractCraftException<QueryParams>;
+      params:
+        | ExtractCraftException<QueryParams>
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
       loader:
         | ExtractCraftException<Awaited<QueryState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1093,7 +1098,9 @@ export function query<
     unknown,
     {},
     ResourceExceptionConstraints & {
-      params: ExtractCraftException<QueryParams>;
+      params:
+        | ExtractCraftException<QueryParams>
+        | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
       loader:
         | ExtractCraftException<Awaited<QueryState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1188,7 +1195,10 @@ export function query<
     unknown,
     {},
     ResourceExceptionConstraints & {
-      params: never;
+      params: Extract<
+        ExtractCraftGenExceptions<ParamsYielded>,
+        AnyCraftException
+      >;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1270,7 +1280,9 @@ export function query<
     unknown,
     {},
     ResourceExceptionConstraints & {
-      params: ExtractCraftException<LoaderParams>;
+      params:
+        | ExtractCraftException<LoaderParams>
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1391,7 +1403,10 @@ export function query<
     ? P
     : never[],
   Exceptions extends ResourceExceptionConstraints = {
-    params: ExtractCraftException<QueryParams>;
+    params:
+      | ExtractCraftException<QueryParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
     loader:
       | ExtractCraftException<QueryState>
       | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1458,7 +1473,10 @@ export function query<
     ? P
     : never[],
   Exceptions extends ResourceExceptionConstraints = {
-    params: ExtractCraftException<QueryParams>;
+    params:
+      | ExtractCraftException<QueryParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
     loader:
       | ExtractCraftException<QueryState>
       | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1788,10 +1806,9 @@ export function query<
     'params' | 'loader' | 'method'
   > & {
     method: CraftResourceMethodStream<Params, MethodStreamYielded>;
-    loader: GeneratorCompatibleFactory<
-      (
-        param: ResourceLoaderParams<StripCraftException<Params>>,
-      ) => Promise<State> | State,
+    loader: GeneratorCompatibleLoader<
+      ResourceLoaderParams<StripCraftException<Params>>,
+      State,
       LoaderYielded
     >;
     identifier?: (
@@ -1854,10 +1871,9 @@ export function query<
     'params' | 'loader' | 'method'
   > & {
     method: CraftResourceMethodStream<Params, MethodStreamYielded>;
-    loader: GeneratorCompatibleFactory<
-      (
-        param: ResourceLoaderParams<StripCraftException<Params>>,
-      ) => Promise<State> | State,
+    loader: GeneratorCompatibleLoader<
+      ResourceLoaderParams<StripCraftException<Params>>,
+      State,
       LoaderYielded
     >;
     identifier?: (
@@ -2228,7 +2244,7 @@ function createQueryRef<
       !('fromResourceById' in queryConfig && queryConfig.fromResourceById)
     ) {
       const paramsValue = ɵoutsideBehaviorProof(() =>
-        executeGeneratorCompatibleFactory({
+        ɵexecuteReturningShortCircuit({
           factory: queryConfig.params as () => QueryParams,
           thisArg: undefined,
           getInjector,
@@ -2267,7 +2283,7 @@ function createQueryRef<
     'params' in queryConfig && queryConfig.params
       ? (((...args: unknown[]) => {
           const value = ɵoutsideBehaviorProof(() =>
-            executeGeneratorCompatibleFactory({
+            ɵexecuteReturningShortCircuit({
               factory: queryConfig.params as (
                 ...args: unknown[]
               ) => QueryParams,
@@ -2888,7 +2904,7 @@ function createQueryRef<
               methodArg = parsedMethod.value;
             }
             const result = ɵoutsideBehaviorProof(() =>
-              executeGeneratorCompatibleFactory({
+              ɵexecuteReturningShortCircuit({
                 factory: queryConfig.method as unknown as (
                   args: QueryArgsParams,
                 ) => QueryParams,

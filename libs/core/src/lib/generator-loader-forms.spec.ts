@@ -169,6 +169,74 @@ describe('a generator loader with schema stages', () => {
   });
 });
 
+describe('a generator loader that returns an exception itself', () => {
+  const loadOrRefuse = function* ({ params }: { params: string }) {
+    if (!params) return craftException({ _tag: 'EMPTY_ID' });
+    return { id: params, name: 'Ada' } satisfies User;
+  };
+
+  it('mutation: keeps it on the mutation', async () => {
+    const { injector } = boot();
+    const rename = injector.run(() =>
+      craftUse(
+        mutation('rename', {
+          method: (id: string) => id,
+          loader: loadOrRefuse,
+        }),
+      ),
+    );
+
+    rename.mutate('');
+    await settle(injector);
+    expect(craftUse(rename.exception())?._tag).toBe('EMPTY_ID');
+
+    rename.mutate('4');
+    await settle(injector);
+    expect(craftUse(rename.value())).toEqual({ id: '4', name: 'Ada' });
+  });
+
+  it('asyncProcess: keeps it on the process', async () => {
+    const { injector } = boot();
+    const exportUser = injector.run(() =>
+      craftUse(
+        asyncProcess('exportUser', {
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params, name: 'Ada' } satisfies User;
+          },
+        }),
+      ),
+    );
+
+    exportUser.method('');
+    await settle(injector);
+    expect(craftUse(exportUser.exception())?._tag).toBe('EMPTY_ID');
+  });
+
+  it('query by identifier: keeps it on the resource of that identifier', async () => {
+    const { injector } = boot();
+    const users = injector.run(() =>
+      craftUse(
+        query('users', {
+          method: (id: string) => id,
+          identifier: (id: string) => id || 'none',
+          loader: loadOrRefuse,
+        }),
+      ),
+    );
+
+    users.call('');
+    users.call('2');
+    await settle(injector);
+    expect(craftUse(users.select('none')!.exception())?._tag).toBe('EMPTY_ID');
+    expect(craftUse(users.select('2')!.value())).toEqual({
+      id: '2',
+      name: 'Ada',
+    });
+  });
+});
+
 describe('a generator loader with an identifier', () => {
   it('query: loads one resource per identifier', async () => {
     const { injector } = boot();

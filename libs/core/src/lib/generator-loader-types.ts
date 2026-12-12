@@ -22,3 +22,21 @@ export type RejectGeneratorLoaderState<State> = 0 extends 1 & State
         readonly 'craft-ts: this loader returns a generator, which is not a state': never;
       }
     : unknown;
+
+/**
+ * A loader of `query`, `mutation` or `asyncProcess`: a function that returns
+ * its state, a promise of it, or a generator that resolves to either.
+ *
+ * It accepts what `GeneratorCompatibleFactory<(param) => Promise<State> |
+ * State, Yielded>` accepts. That type writes the generator's result as
+ * `Result | Awaited<Result>`, and inferring `State` through `Awaited` keeps
+ * one member of a union only: a generator loader returning `User |
+ * craftException` was inferred as returning `User`, and then refused for
+ * returning the exception. Here `State` is inferred whole.
+ */
+export type GeneratorCompatibleLoader<Param, State, Yielded = never> = (
+  param: Param,
+) =>
+  | Promise<State>
+  | State
+  | Generator<Yielded, Promise<State> | State, unknown>;

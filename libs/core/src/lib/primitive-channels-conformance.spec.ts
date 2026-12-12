@@ -730,8 +730,8 @@ describe('query: an identifier with a generator loader', () => {
   });
 });
 
-describe('query: an exception a generator loader returns itself', () => {
-  it('is on the query, like one a delegated program advertises', () => {
+describe('resource primitives: an exception a generator loader returns itself', () => {
+  it('is on the resource, like one a delegated program advertises', () => {
     const { Params } = craftService(
       { name: 'Params', providedIn: 'toProvide' },
       function* () {
@@ -770,6 +770,40 @@ describe('query: an exception a generator loader returns itself', () => {
       },
     );
 
+    const { Mutation } = craftService(
+      { name: 'Mutation', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params, name: 'Ada' } satisfies User;
+          },
+        });
+      },
+    );
+    const { AsyncProcess } = craftService(
+      { name: 'AsyncProcess', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          params: () => '1',
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params, name: 'Ada' } satisfies User;
+          },
+        });
+      },
+    );
+
+    type _Mutation = Expect<
+      Equal<ExceptionCodesOf<typeof Mutation>, 'EMPTY_ID'>
+    >;
+    type _MutationValue = Expect<
+      Equal<ValueOf<typeof Mutation>, User | undefined>
+    >;
+    type _AsyncProcess = Expect<
+      Equal<ExceptionCodesOf<typeof AsyncProcess>, 'EMPTY_ID'>
+    >;
     type _Params = Expect<Equal<ExceptionCodesOf<typeof Params>, 'EMPTY_ID'>>;
     type _ParamsValue = Expect<Equal<ValueOf<typeof Params>, User | undefined>>;
     type _Method = Expect<Equal<ExceptionCodesOf<typeof Method>, 'EMPTY_ID'>>;
@@ -777,7 +811,7 @@ describe('query: an exception a generator loader returns itself', () => {
       Equal<ExceptionCodesOf<typeof Both>, 'EMPTY_ID' | 'NOT_AUTHENTICATED'>
     >;
 
-    expectServices(Params, Method, Both);
+    expectServices(Params, Method, Both, Mutation, AsyncProcess);
   });
 });
 
@@ -970,6 +1004,102 @@ describe('resource primitives: the providers of the primitive itself', () => {
       MutationUnbranded,
       AsyncProcessWidened,
       QueryMixed,
+    );
+  });
+});
+
+describe('resource primitives: the exception of a program params or method delegates to', () => {
+  /** Fails with `NO_ID`, and needs nothing. */
+  const readId = craftGen(function* (id: string) {
+    if (!id) return craftException({ _tag: 'NO_ID' });
+    return id;
+  });
+
+  it('is on the resource', () => {
+    const { QueryParams } = craftService(
+      { name: 'QueryParams', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          params: function* () {
+            return yield* readId('1');
+          },
+          loader: function* ({ params }) {
+            return { id: params };
+          },
+        });
+      },
+    );
+    const { QueryParamsAsyncLoader } = craftService(
+      { name: 'QueryParamsAsyncLoader', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          params: function* () {
+            return yield* readId('1');
+          },
+          loader: async ({ params }) => ({ id: params }),
+        });
+      },
+    );
+    const { QueryMethod } = craftService(
+      { name: 'QueryMethod', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          method: function* (id: string) {
+            return yield* readId(id);
+          },
+          loader: function* ({ params }) {
+            return { id: params };
+          },
+        });
+      },
+    );
+    const { Mutation } = craftService(
+      { name: 'Mutation', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          method: function* (id: string) {
+            return yield* readId(id);
+          },
+          loader: function* ({ params }) {
+            return { id: params };
+          },
+        });
+      },
+    );
+    const { AsyncProcess } = craftService(
+      { name: 'AsyncProcess', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          method: function* (id: string) {
+            return yield* readId(id);
+          },
+          loader: function* ({ params }) {
+            return { id: params };
+          },
+        });
+      },
+    );
+
+    type _QueryParams = Expect<
+      Equal<ExceptionCodesOf<typeof QueryParams>, 'NO_ID'>
+    >;
+    type _QueryParamsAsyncLoader = Expect<
+      Equal<ExceptionCodesOf<typeof QueryParamsAsyncLoader>, 'NO_ID'>
+    >;
+    type _QueryMethod = Expect<
+      Equal<ExceptionCodesOf<typeof QueryMethod>, 'NO_ID'>
+    >;
+    type _Mutation = Expect<Equal<ExceptionCodesOf<typeof Mutation>, 'NO_ID'>>;
+    type _AsyncProcess = Expect<
+      Equal<ExceptionCodesOf<typeof AsyncProcess>, 'NO_ID'>
+    >;
+
+    expectServices(
+      QueryParams,
+      QueryParamsAsyncLoader,
+      QueryMethod,
+      Mutation,
+      AsyncProcess,
     );
   });
 });
