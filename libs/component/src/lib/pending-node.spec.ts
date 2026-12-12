@@ -36,6 +36,7 @@ import {
   catchNode,
   craftComponent,
   div,
+  forNode,
   p,
   pendingNode,
   section,
@@ -174,6 +175,34 @@ describe('pendingNode', () => {
     destroy();
   });
 
+  it('suspends on a settled collection before rendering the first row', async () => {
+    const { CollectionView, provideCollectionView } = craftService(
+      { name: 'collectionView', providedIn: 'toProvide' },
+      function* () {
+        yield* query('users', {
+          params: () => true,
+          loader: async (): Promise<User[]> => {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            return [{ id: '1', name: 'Ada' }];
+          },
+        });
+      },
+    );
+    const root = craftComponent('pendingCollection', function* () {
+      const { users } = yield* CollectionView();
+      return forNode(users.settledValue, { track: (user) => user.id }, () =>
+        span('row'),
+      ).pipe(pendingNode.exhaustive({ users: () => p('loading') }));
+    }).pipe(withProviders(() => [provideCollectionView()]));
+    const { nativeElement, flush, destroy } =
+      await renderCraftComponentForSpec(root);
+    expect(nativeElement.textContent).toBe('loading');
+    await vi.runAllTimersAsync();
+    await flush();
+    expect(nativeElement.textContent).toBe('row');
+    destroy();
+  });
+
   it('renders a settledValue bound directly in the template', async () => {
     const { PendingDirectView, providePendingDirectView } = craftService(
       { name: 'pendingDirectView', providedIn: 'toProvide' },
@@ -213,98 +242,115 @@ describe('pendingNode', () => {
     destroy();
   });
 
-  it('shows the reloading slot while a settled source refetches', async () => {
-    const session = recordRuntimeEvents();
-    const { PendingReloadingView, providePendingReloadingView } = craftService(
-      { name: 'pendingReloadingView', providedIn: 'toProvide' },
-      function* () {
-        const reload = yield* state('reload', 0, function* ({ update }) {
-          yield* craftMethod('again', () => update((current) => current + 1));
-        });
-        const users = yield* craftPrivate(
-          query('users', {
-            params: function* () {
-              const _reload = yield* reload();
-              return _reload;
-            },
-            loader: async ({ params }): Promise<User[]> => {
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-              return [{ id: String(params), name: `Ada ${params}` }];
-            },
-          }),
+  it.each(['local', 'ancestor'] as const)(
+    'shows the %s reloading slot while a settled source refetches',
+    async (owner) => {
+      const session = recordRuntimeEvents();
+      const { PendingReloadingView, providePendingReloadingView } =
+        craftService(
+          { name: 'pendingReloadingView', providedIn: 'toProvide' },
+          function* () {
+            const reload = yield* state('reload', 0, function* ({ update }) {
+              yield* craftMethod('again', () =>
+                update((current) => current + 1),
+              );
+            });
+            const users = yield* craftPrivate(
+              query('users', {
+                params: function* () {
+                  const _reload = yield* reload();
+                  return _reload;
+                },
+                loader: async ({ params }): Promise<User[]> => {
+                  await new Promise((resolve) => setTimeout(resolve, 1000));
+                  return [{ id: String(params), name: `Ada ${params}` }];
+                },
+              }),
+            );
+            yield* craftComputed('firstName', function* () {
+              const list = yield* settled(users);
+              return list[0].name;
+            });
+          },
         );
-        yield* craftComputed('firstName', function* () {
-          const list = yield* settled(users);
-          return list[0].name;
-        });
-      },
-    );
 
-    const root = craftComponent('pendingReloading', function* () {
-      const { firstName, reload } = yield* PendingReloadingView();
-      return section([
-        button({ click: reload.again }, 'recharger'),
-        div([span(firstName)]).pipe(
-          pendingNode.exhaustive({
-            users: {
-              pending: () => p('vide'),
-              reloading: () => p('rafraichissement'),
-            },
+      const root = craftComponent(`pendingReloading-${owner}`, function* () {
+        const { firstName, reload } = yield* PendingReloadingView();
+        return section([
+          button({ click: reload.again }, 'recharger'),
+          div([span(firstName)])
+            .pipe(
+              pendingNode.exhaustive({
+                users:
+                  owner === 'local'
+                    ? {
+                        pending: () => p('vide'),
+                        reloading: () => p('rafraichissement'),
+                      }
+                    : () => p('vide'),
+              }),
+            )
+            .pipe(
+              pendingNode({
+                reloading: () =>
+                  p(owner === 'ancestor' ? 'rafraichissement' : 'duplicate'),
+              }),
+            ),
+        ]);
+      }).pipe(withProviders(() => [providePendingReloadingView()]));
+
+      const {
+        nativeElement: element,
+        flush,
+        destroy,
+      } = await renderCraftComponentForSpec(root);
+      expect(element.textContent).toContain('vide');
+
+      await vi.runAllTimersAsync();
+      await flush();
+      expect(element.textContent).toContain('Ada 0');
+
+      (element.querySelector('button') as HTMLButtonElement).click();
+      await flush();
+
+      // A refetch keeps the stale value on screen and adds the indicator next
+      // to it — it does not suspend.
+      expect(element.textContent).toContain('rafraichissement');
+      expect(element.textContent).not.toContain('duplicate');
+      expect(element.textContent).toContain('Ada 0');
+      expect(element.textContent).not.toContain('vide');
+
+      await vi.runAllTimersAsync();
+      await flush();
+      expect(element.textContent).toContain('Ada 1');
+      expect(element.textContent).not.toContain('rafraichissement');
+      expect(session.events).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'pending',
+            phase: 'started',
+            payload: expect.objectContaining({
+              source: 'users',
+              mode: 'reloading',
+              transition: 'visible',
+              fallbackRendered: true,
+            }),
           }),
-        ),
-      ]);
-    }).pipe(withProviders(() => [providePendingReloadingView()]));
-
-    const {
-      nativeElement: element,
-      flush,
-      destroy,
-    } = await renderCraftComponentForSpec(root);
-    expect(element.textContent).toContain('vide');
-
-    await vi.runAllTimersAsync();
-    await flush();
-    expect(element.textContent).toContain('Ada 0');
-
-    (element.querySelector('button') as HTMLButtonElement).click();
-    await flush();
-
-    // A refetch keeps the stale value on screen and adds the indicator next
-    // to it — it does not suspend.
-    expect(element.textContent).toContain('rafraichissement');
-    expect(element.textContent).toContain('Ada 0');
-    expect(element.textContent).not.toContain('vide');
-
-    await vi.runAllTimersAsync();
-    await flush();
-    expect(element.textContent).toContain('Ada 1');
-    expect(element.textContent).not.toContain('rafraichissement');
-    expect(session.events).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'pending',
-          phase: 'started',
-          payload: expect.objectContaining({
-            source: 'users',
-            mode: 'reloading',
-            transition: 'visible',
-            fallbackRendered: true,
+          expect.objectContaining({
+            kind: 'pending',
+            phase: 'succeeded',
+            payload: expect.objectContaining({
+              source: 'users',
+              mode: 'reloading',
+              transition: 'settled',
+            }),
           }),
-        }),
-        expect.objectContaining({
-          kind: 'pending',
-          phase: 'succeeded',
-          payload: expect.objectContaining({
-            source: 'users',
-            mode: 'reloading',
-            transition: 'settled',
-          }),
-        }),
-      ]),
-    );
+        ]),
+      );
 
-    destroy();
-  });
+      destroy();
+    },
+  );
 
   it('routes a source exception to the catchNode, not to the fallback', async () => {
     const session = recordRuntimeEvents();
@@ -430,6 +476,35 @@ describe('pendingNode type-level contract', () => {
     };
   } => ({ users: { settledValue: (() => '') as never } });
 
+  it('tracks the list source even when rows read nothing asynchronous', () => {
+    const users = signal<User[]>([]) as unknown as CraftSettledSignal<
+      User[],
+      'users',
+      CraftExceptionResult<{ _tag: 'MISSING_USER_ID' }, undefined>
+    >;
+    const list = forNode(users, { track: (user) => user.id }, () =>
+      span('row'),
+    );
+    craftComponent(
+      'missingListPending',
+      // @ts-expect-error the collection itself suspends
+      () => list,
+    );
+    const pending = list.pipe(
+      pendingNode.exhaustive({ users: () => p('loading') }),
+    );
+    craftComponent(
+      'missingListCatch',
+      // @ts-expect-error pending does not catch MISSING_USER_ID
+      () => pending,
+    );
+    craftComponent('coveredList', () =>
+      pending.pipe(
+        catchNode.exhaustive({ MISSING_USER_ID: () => p('missing') }),
+      ),
+    );
+  });
+
   it('bubbles the async source up through the node tree', () => {
     const { users } = _asyncTemplate();
     const _tree = section([div([span(users.settledValue)])]);
@@ -448,6 +523,22 @@ describe('pendingNode type-level contract', () => {
     expectTypeOf<
       CraftNodeChildrenPendingSources<typeof _covered>
     >().toBeNever();
+  });
+
+  it('keeps obligations from the reloading UI separate from the initial fallback', () => {
+    const { users } = _asyncFailingTemplate();
+    const _tree = div('content').pipe(
+      pendingNode({
+        fallback: () => p('loading'),
+        reloading: () => span(users.settledValue),
+      }),
+    );
+    expectTypeOf<
+      CraftNodeChildrenPendingSources<typeof _tree>
+    >().toEqualTypeOf<'users'>();
+    expectTypeOf<
+      CraftNodeChildrenSettledExceptions<typeof _tree>
+    >().toEqualTypeOf<'MISSING_USER_ID'>();
   });
 
   it('clears only the sources the exhaustive form lists', () => {

@@ -145,36 +145,37 @@ function createPendingDirective<Handlers extends PendingHandlers | undefined>(
   return directive;
 }
 
-type PendingBaseOptions<Fallback extends PendingFallback = PendingFallback> =
-  Readonly<{
-    /**
-     * Rendered next to the still-visible subtree while a source that already has
-     * a value is refetching. A refetch does not suspend — the stale value stays
-     * on screen — so this is how the boundary reports it.
-     */
-    readonly reloading?: Fallback;
-    /** Where the fallback goes relative to the (hidden) subtree. Defaults to `'before'`. */
-    readonly position?: PendingPosition;
-  }>;
+type PendingBaseOptions<Reloading extends PendingFallback> = Readonly<{
+  /**
+   * Rendered next to the still-visible subtree while a source that already has
+   * a value is refetching. A refetch does not suspend — the stale value stays
+   * on screen — so this is how the boundary reports it.
+   */
+  readonly reloading?: Reloading;
+  /** Where the fallback goes relative to the (hidden) subtree. Defaults to `'before'`. */
+  readonly position?: PendingPosition;
+}>;
 
 /**
  * A client-only SSR boundary must name the shell that replaces the skipped
  * subtree. Other modes may omit it when an exhaustive handler or an outer
  * boundary owns the pending UI.
  */
-export type PendingOptions<Fallback extends PendingFallback = PendingFallback> =
-  PendingBaseOptions<Fallback> &
-    (
-      | Readonly<{
-          readonly ssr: 'client';
-          readonly fallback: Fallback;
-        }>
-      | Readonly<{
-          readonly ssr?: Exclude<SsrMode, 'client'>;
-          /** Rendered while the subtree has an async source with no value yet. */
-          readonly fallback?: Fallback;
-        }>
-    );
+export type PendingOptions<
+  Fallback extends PendingFallback = PendingFallback,
+  Reloading extends PendingFallback = Fallback,
+> = PendingBaseOptions<Reloading> &
+  (
+    | Readonly<{
+        readonly ssr: 'client';
+        readonly fallback: Fallback;
+      }>
+    | Readonly<{
+        readonly ssr?: Exclude<SsrMode, 'client'>;
+        /** Rendered while the subtree has an async source with no value yet. */
+        readonly fallback?: Fallback;
+      }>
+  );
 
 interface PendingFactory {
   /**
@@ -191,14 +192,12 @@ interface PendingFactory {
    * CSS-hidden) so nothing below it is torn down and rebuilt when the data
    * arrives. The fallback is announced with `aria-live="polite"`.
    */
-  <Fallback extends PendingFallback>(
-    options?: PendingOptions<Fallback>,
-  ): PendingDirective<
-    undefined,
-    ReturnType<Fallback> extends CraftNodeChildren
-      ? ReturnType<Fallback>
-      : CraftNodeChildren
-  >;
+  <
+    Fallback extends PendingFallback = never,
+    Reloading extends PendingFallback = never,
+  >(
+    options?: PendingOptions<Fallback, Reloading>,
+  ): PendingDirective<undefined, ReturnType<Fallback> | ReturnType<Reloading>>;
 
   /**
    * A boundary with one fallback per async source, checked exhaustively against

@@ -716,6 +716,8 @@ export type ForNodePipe<
   Schedule extends ForSchedulePolicy | undefined =
     | ForSchedulePolicy
     | undefined,
+  SourcePending extends string = never,
+  SourceCodes extends string = never,
 > = CraftNodePipe<
   Dependencies,
   Exceptions,
@@ -732,7 +734,9 @@ export type ForNodePipe<
     SourceName,
     ItemChildren,
     EmptyChildren,
-    Policy
+    Policy,
+    SourcePending,
+    SourceCodes
   >;
 };
 
@@ -935,15 +939,19 @@ export interface ForNode<
   Schedule extends ForSchedulePolicy | undefined =
     | ForSchedulePolicy
     | undefined,
+  SourcePending extends string = string,
+  SourceCodes extends string = string,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<
       CraftNodeChildrenChannels<ItemChildren | EmptyChildren>
     >,
     CraftNodePendingCarrier<
+      | SourcePending
       | CraftNodeChildrenPendingSources<ItemChildren>
       | CraftNodeChildrenPendingSources<EmptyChildren>
     >,
     CraftNodeSettledExceptionsCarrier<
+      | SourceCodes
       | CraftNodeChildrenSettledExceptions<ItemChildren>
       | CraftNodeChildrenSettledExceptions<EmptyChildren>
     >,
@@ -974,15 +982,19 @@ export interface ForNode<
     Dependencies,
     CraftNodeChildrenExceptions<ItemChildren | EmptyChildren>,
     CraftNodeChildrenRawFieldExceptions<ItemChildren | EmptyChildren>,
+    | SourcePending
     | CraftNodeChildrenPendingSources<ItemChildren>
     | CraftNodeChildrenPendingSources<EmptyChildren>,
-    CraftNodeChildrenSettledExceptions<ItemChildren | EmptyChildren>,
+    | SourceCodes
+    | CraftNodeChildrenSettledExceptions<ItemChildren | EmptyChildren>,
     Item,
     Key,
     SourceName,
     ItemChildren,
     EmptyChildren,
-    Schedule
+    Schedule,
+    SourcePending,
+    SourceCodes
   >;
 }
 
@@ -1145,7 +1157,7 @@ export type CraftNode =
   | ServiceShortcutTextNode
   | ComponentNode<any, any, any, any, any, any>
   | CraftDirectiveNode<any>
-  | ForNode<any, any, any, any, any, any>
+  | ForNode<any, any, any, any, any, any, any, any, any>
   | IfNode<any, any, any, any>
   | HeadingNode<any, any, any>
   | HeadingSectionNode<any, any>
