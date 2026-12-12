@@ -838,6 +838,13 @@ assertDeclarativeArchitecture(graph.graph, {
 `'off'` does not run the rule, and the waivers written for it are then not
 read, so they are not reported as stale.
 
+### `client-storage-write-ownership`: review overlapping writes
+
+The architecture report warns when two independent operations derive a new
+value from a read of the same client-storage entry and write it back. See
+[Client storage write ownership](/guide/testing/architecture/client-storage-write-ownership)
+for the supported backends, examples, and ways to give the entry one owner.
+
 ### `fn-wrapper-di`: opt-in review of wrapper dependencies
 
 `provideFnWrapper` runs in the injection context of each Craft factory it

@@ -82,6 +82,14 @@ const { myQuery } = query(
 );
 ```
 
+## Give each client entry one write owner
+
+When several actions change the same stored collection, have them apply changes
+through one persisted state or storage service. Don't let each action read its
+own snapshot and write a replacement later. The
+[client storage ownership warning](/guide/testing/architecture/client-storage-write-ownership)
+can find independent read–modify–write paths, including outside Web Storage.
+
 ## Options
 
 The identity (`storeName` + `key`) is the first argument, wrapped in `craftUnique` so the static graph can guarantee it appears only once. Options are the second argument.

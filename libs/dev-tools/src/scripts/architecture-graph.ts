@@ -6,6 +6,7 @@ import { STYLE_ARCHITECTURE_RULES } from './architecture-style-rules.ts';
 import { SERVICE_ARCHITECTURE_RULES } from './architecture-service-rules.ts';
 import { STABILITY_ARCHITECTURE_RULES } from './architecture-stability-rules.ts';
 import { FOLDER_LAYOUT_ARCHITECTURE_RULES } from './folder-layout-rule.ts';
+import { clientStorageWriteOwnershipFindings } from './architecture-client-storage.js';
 import {
   applyArchitectureWaivers,
   type ArchitectureRuleName,
@@ -5119,6 +5120,7 @@ export const DEFAULT_ARCHITECTURE_RULE_SEVERITY: Partial<
   Record<ArchitectureRuleName, ArchitectureRuleSeverity>
 > = {
   'no-unused-service': 'warn',
+  'client-storage-write-ownership': 'warn',
   // Runtime wrappers can span many injection contexts. Start opt-in until
   // each finding has been reviewed against the application's injector tree.
   'fn-wrapper-di': 'off',
@@ -5246,6 +5248,7 @@ export function architectureReport(
     ...SERVICE_ARCHITECTURE_RULES,
     ...STABILITY_ARCHITECTURE_RULES,
     ...FOLDER_LAYOUT_ARCHITECTURE_RULES,
+    ['client-storage-write-ownership', clientStorageWriteOwnershipFindings],
   ] as readonly (readonly [
     string,
     (graph: DependencyGraph) => readonly { target: string; message: string }[],

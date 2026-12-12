@@ -38,6 +38,22 @@ describe('loadCraftMcpResources', () => {
     expect(migration).not.toContain("craftExpose('set', set)");
   });
 
+  it('ships the modeling and review reference linked from the CraftTS skill', () => {
+    const { skills } = loadCraftMcpResources();
+    const skill = skills.find(({ name }) => name === 'craft-ts');
+    const reference = 'modeling-and-review.md';
+    expect(skill?.markdown).toContain(`(references/${reference})`);
+    expect(skill?.references[reference]).toContain(
+      'Model exclusive phases as variants',
+    );
+    expect(skill?.references[reference]).toContain(
+      'Tag failures by the recovery they require',
+    );
+    expect(skill?.references[reference]).toContain(
+      'Comment the decision, not the statement',
+    );
+  });
+
   it('treats architecture tests as a baseline and anti-regression contract', () => {
     const resources = loadCraftMcpResources();
     const architecture = resources.skills.find(
@@ -54,8 +70,9 @@ describe('loadCraftMcpResources', () => {
     expect(resources.agentsMd).toContain('without an Angular dependency');
     expect(resources.agentsMd).toContain('architecture/');
     expect(
-      resources.skills.find((skill) => skill.name === 'translate-spec-to-craft-ts')
-        ?.markdown,
+      resources.skills.find(
+        (skill) => skill.name === 'translate-spec-to-craft-ts',
+      )?.markdown,
     ).toContain('Baseline helper already covering this');
   });
 });

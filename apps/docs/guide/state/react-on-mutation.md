@@ -34,25 +34,34 @@ const queryRef = yield* query(
   },
   insertReactOnMutation(updateUser, {
     patch: {
-      name: ({ mutationParams: { name } }) => name,
+      name: ({ mutationValue: { name } }) => name,
     },
   }),
 );
 ```
 
-Three levers, combinable:
+## What each callback receives
 
-| Option             | Effect                                                       |
-| ------------------ | ------------------------------------------------------------ |
-| `patch`            | Apply a field-by-field change once the mutation resolves     |
-| `optimisticPatch`  | Apply it **immediately**, before the server answers          |
-| `optimisticUpdate` | Same, but you compute the whole new value                    |
-| `reload`           | Re-run the loader — `onMutationSuccess` / `onMutationException` / `onMutationResolved` |
-| `filter`           | Only react when this predicate passes                        |
+The reaction runs on a mutation attempt, not on changes to `status()` or to the
+resource's last value. `mutationParams` are the loader's parameters for that
+attempt, after the `method` mapping. The callback also keeps access to
+`queryResource` and `mutationResource` as live readers.
 
-The usual pairing is an optimistic change plus
-`reload: { onMutationException: true }` — show the result instantly, and go get
-the truth back if the write failed.
+| Callback                                                          | Additional payload                                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `optimisticUpdate`, `optimisticPatch`, `reload.onMutationLoading` | No result: the loader has just started.                                                                 |
+| `update`, `patch`, `reload.onMutationResolved`                    | `mutationValue`: the result this attempt published.                                                     |
+| `reload.onMutationException`                                      | `mutationError`: the loader's `craftException` or technical error, typed as `unknown` at this boundary. |
+
+Use `mutationValue` to consume the result, rather than
+`mutationResource.value()`. Its type is the loader's success type (which can
+itself include `undefined` if that is a valid result). Two identical outcomes
+are two attempts; an aborted or superseded load cannot report a stale result.
+Local resource writes and previously completed attempts do not run the reaction.
+For a streaming loader, the first published item settles the attempt.
+
+Pair an optimistic change with `reload: { onMutationException: true }` to get
+fresh data back if the write fails.
 
 ## Targeting the right parallel query
 
@@ -76,7 +85,7 @@ const queryRef = yield* query(
     filter: ({ queryIdentifier, mutationParams }) =>
       mutationParams.id === queryIdentifier,
     patch: {
-      name: ({ mutationParams: { name } }) => name,
+      name: ({ mutationValue: { name } }) => name,
     },
   }),
 );
@@ -133,7 +142,6 @@ const { users } = query(
     ),
 );
 ```
-
 
 ## Pitfalls
 

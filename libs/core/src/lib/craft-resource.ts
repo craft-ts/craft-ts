@@ -144,8 +144,13 @@ export function craftResource<Value, Params>(
     };
 
     if (options.loader) {
-      options.attempts?.start(controller.signal, options.attemptIdentifier);
-      if (destroyed || controller.signal.aborted || version !== requestVersion) return;
+      options.attempts?.start(
+        controller.signal,
+        params,
+        options.attemptIdentifier,
+      );
+      if (destroyed || controller.signal.aborted || version !== requestVersion)
+        return;
       let result: Value | PromiseLike<Value>;
       try {
         result = options.loader(loaderParams);
@@ -177,8 +182,13 @@ export function craftResource<Value, Params>(
     }
 
     if (options.stream) {
-      options.attempts?.start(controller.signal, options.attemptIdentifier);
-      if (destroyed || controller.signal.aborted || version !== requestVersion) return;
+      options.attempts?.start(
+        controller.signal,
+        params,
+        options.attemptIdentifier,
+      );
+      if (destroyed || controller.signal.aborted || version !== requestVersion)
+        return;
       let startedStream: ReturnType<NonNullable<typeof options.stream>>;
       try {
         startedStream = options.stream(loaderParams);
@@ -224,7 +234,9 @@ export function craftResource<Value, Params>(
                   valueState.set(item.value);
                   statusState.set('resolved');
                 });
-                options.attempts?.settle(controller.signal, { value: item.value });
+                options.attempts?.settle(controller.signal, {
+                  value: item.value,
+                });
               }
             },
             { injector },
