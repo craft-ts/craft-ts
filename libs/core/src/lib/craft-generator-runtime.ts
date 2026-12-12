@@ -368,10 +368,12 @@ export function runCraftGenerator({
           yielded.name,
         );
         if (existing?.enumerable) {
-          if (collectExposed.onDuplicate) collectExposed.onDuplicate(yielded.name);
-          else throw new Error(
-            `${collectExposed.owner} exposes "${yielded.name}" twice. Each named primitive yielded by a craftService is exposed under its name, so names must be unique; rename one, or wrap it in craftPrivate(...) to keep it internal.`,
-          );
+          if (collectExposed.onDuplicate)
+            collectExposed.onDuplicate(yielded.name);
+          else
+            throw new Error(
+              `${collectExposed.owner} exposes "${yielded.name}" twice. Each named primitive yielded by a craftService is exposed under its name, so names must be unique; rename one, or wrap it in craftPrivate(...) to keep it internal.`,
+            );
         }
         Object.defineProperty(collectExposed.record, yielded.name, {
           configurable: true,

@@ -226,7 +226,9 @@ describe('no-delay-relay-primitive', () => {
     `,
     );
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain("'debounced' only waits and returns its params");
+    expect(messages[0]).toContain(
+      "'debounced' only waits and returns its params",
+    );
   });
 
   it('allows a loader that stands in for slow work no primitive consumes', async () => {

@@ -58,7 +58,12 @@ describe('resource events$', () => {
     await vi.waitFor(() =>
       expect(events).toEqual([
         { type: 'started', attemptId: 1, identifier: 'a' },
-        { type: 'resolved', attemptId: 1, identifier: 'a', value: { label: 'A' } },
+        {
+          type: 'resolved',
+          attemptId: 1,
+          identifier: 'a',
+          value: { label: 'A' },
+        },
       ]),
     );
   });

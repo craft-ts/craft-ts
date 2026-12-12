@@ -153,10 +153,10 @@ export type FormWithInsertions<
     FieldValidationCasesFromInsertions<Insertions, Path>
   > &
   CraftFieldExceptionSourceCarrier & {
-      hasAttemptedSubmit: Signal<boolean>;
-  submitting: Signal<boolean>;
-  isValid: YieldableReactiveValue<boolean>;
-  validatedFormValue: Signal<ValidatedFormValue<Model>>;
+    hasAttemptedSubmit: Signal<boolean>;
+    submitting: Signal<boolean>;
+    isValid: YieldableReactiveValue<boolean>;
+    validatedFormValue: Signal<ValidatedFormValue<Model>>;
   } & FormExceptionsInsertion<Insertions>;
 
 export type InsertionFormFactoryContext<
@@ -529,7 +529,10 @@ export function buildSubForm<Sub>(options: {
   );
 
   return wrapSubFieldWithExtras(options.subField, {
-    isValid: createYieldableReactiveValue(options.subField.valid, 'isValid', { primitive: 'form', path: 'form.isValid' }),
+    isValid: createYieldableReactiveValue(options.subField.valid, 'isValid', {
+      primitive: 'form',
+      path: 'form.isValid',
+    }),
     ...exposedInsertionsOutput,
     ...formExceptions,
     hasAttemptedSubmit: options.parentContext.hasAttemptedSubmit,

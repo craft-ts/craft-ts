@@ -581,7 +581,9 @@ export function styleDump(
           ...new Set(
             registered.rules.flatMap((rule) => {
               if (rule.pseudoElement) return [];
-              const selectors = rule.conditions.filter((point) => !isAtRule(point));
+              const selectors = rule.conditions.filter(
+                (point) => !isAtRule(point),
+              );
               // A combined selector may move the subject to another element.
               // Record only one explicit subject attribute, with optional at-rules.
               if (selectors.length !== 1) return [];

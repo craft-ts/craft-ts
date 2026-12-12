@@ -186,7 +186,13 @@ export function resourceById<
 ): ResourceByIdRef<GroupIdentifier, State, ResourceParams> {
   const injector = inject(CraftInjector);
   const {
-    identifier, params, loader, stream, equalParams, ssrSourceName, attempts,
+    identifier,
+    params,
+    loader,
+    stream,
+    equalParams,
+    ssrSourceName,
+    attempts,
   } = config;
   const fromResourceById =
     'fromResourceById' in config ? config.fromResourceById : undefined;
