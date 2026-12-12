@@ -79,6 +79,9 @@ export const AiSendContextLauncher: CraftComponent<{
     return div(
       {
         class: [aiTheme.root, aiLauncher.root],
+        // The colour-mode axis of aiTheme.root: applySendContextTheme writes it once
+        // the overlay is mounted; the template only declares that this element owns it.
+        'data-craftAiScheme': undefined,
         'data-ai-launcher': '',
         role: 'group',
         'aria-label': 'AI report controls',

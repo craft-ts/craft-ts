@@ -340,6 +340,9 @@ export const AiSendDialog = craftComponent(
     return dialog(
       {
         class: [aiTheme.root, aiDialog.overlay],
+        // The colour-mode axis of aiTheme.root: applySendContextTheme writes it once
+        // the overlay is mounted; the template only declares that this element owns it.
+        'data-craftAiScheme': undefined,
         open: true,
         labelledBy: 'craft-ai-dialog-title',
         onClose: () => onClose(),

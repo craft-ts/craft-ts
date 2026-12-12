@@ -54,6 +54,9 @@ export const AiContextMenu = craftComponent(
       'aiContextMenu',
       {
         class: [aiTheme.root, aiMenu.root],
+        // The colour-mode axis of aiTheme.root: applySendContextTheme writes it once
+        // the overlay is mounted; the template only declares that this element owns it.
+        'data-craftAiScheme': undefined,
         role: 'menu',
         tabIndex: -1,
         'aria-label': 'Component actions',
