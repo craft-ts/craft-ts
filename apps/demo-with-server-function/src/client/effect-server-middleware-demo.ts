@@ -285,6 +285,6 @@ const EffectServerMiddlewareDemo = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectServerMiddlewareDemoView()]));
+).pipe(withProviders(() => [provideEffectServerMiddlewareDemoView()]));
 
 export { EffectServerMiddlewareDemo };

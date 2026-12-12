@@ -235,19 +235,23 @@ function createCraftComponent<
         ) as { readonly [CRAFT_DIRECTIVE]: DirectiveDefinition };
         const applied = resolvedDirective[CRAFT_DIRECTIVE];
         const currentDefinition = currentComponent[CRAFT_COMPONENT];
-        const staticProviders =
-          currentDefinition.scopeOwners.length === 1 &&
-          !currentDefinition.meta.providers
-            ? staticProvidersOf(applied)
-            : undefined;
+        const providerOnly = declaresOnlyProviders(applied);
+        const operator = applied.componentOperator;
+        // A list known up front, before any per-instance provider, joins the
+        // component's own scope; every other provider declaration is built once
+        // per instance, in declaration order.
+        const lifted =
+          providerOnly &&
+          operator?.providers !== undefined &&
+          !currentDefinition.composition?.componentProviders;
         return createCraftComponent<any, any, any>({
           name: currentDefinition.name,
-          meta: staticProviders
+          meta: lifted
             ? {
                 ...currentDefinition.meta,
                 providers: [
                   ...(currentDefinition.meta.providers ?? []),
-                  ...staticProviders,
+                  ...operator.providers!,
                 ],
               }
             : currentDefinition.meta,
@@ -265,7 +269,7 @@ function createCraftComponent<
             ...(currentDefinition.service ?? []),
             ...(applied.service ?? []),
           ],
-          scopeOwners: staticProviders
+          scopeOwners: providerOnly
             ? currentDefinition.scopeOwners
             : [
                 ...currentDefinition.scopeOwners,
@@ -276,11 +280,11 @@ function createCraftComponent<
                 },
               ],
           scopeDefinition: currentDefinition.scopeDefinition,
-          composition: staticProviders
+          composition: lifted
             ? currentDefinition.composition
             : mergeComponentComposition(
                 currentDefinition.composition,
-                applied.componentOperator,
+                stableProvidersOf(operator),
               ),
         });
       }, craftComponent),
@@ -291,28 +295,31 @@ function createCraftComponent<
 }
 
 /**
- * The providers of an operator that only declares a fixed provider list.
- *
- * Applied first on a component, they join the component's own scope — the one
- * `craftComponent` read them into before it lost its configuration argument. A
- * parallel composition scope would build a second injector and redraw the
- * component for nothing. Later operators keep their own reactive scope.
+ * An operator that only declares providers adds no directive to the component:
+ * its providers join the component's own scope.
  */
-function staticProvidersOf(
-  applied: DirectiveDefinition,
-): readonly unknown[] | undefined {
+function declaresOnlyProviders(applied: DirectiveDefinition): boolean {
   const operator = applied.componentOperator;
-  if (
-    applied.name !== 'withProviders' ||
-    !operator?.providers ||
-    applied.template ||
-    (applied.service?.length ?? 0) > 0
-  ) {
-    return undefined;
+  return (
+    applied.name === 'withProviders' &&
+    operator !== undefined &&
+    Object.keys(operator).every(
+      (key) => key === 'providers' || key === 'componentProviders',
+    ) &&
+    !applied.template &&
+    (applied.service?.length ?? 0) === 0
+  );
+}
+
+/** A provider list becomes a provider scope built once per instance. */
+function stableProvidersOf(
+  operator: ComponentCompositionDefinition | undefined,
+): ComponentCompositionDefinition | undefined {
+  if (!operator?.providers) {
+    return operator;
   }
-  return Object.keys(operator).every((key) => key === 'providers')
-    ? operator.providers
-    : undefined;
+  const { providers, ...rest } = operator;
+  return { ...rest, componentProviders: () => providers };
 }
 
 type DirectiveDefinition = {
@@ -330,20 +337,14 @@ function mergeComponentComposition(
     return undefined;
   }
 
-  const providers = [
-    ...(existing?.providers ?? []),
-    ...(next?.providers ?? []),
-  ];
-  // Keep declaration order even when static providers and input factories mix.
+  // Keep declaration order across the provider declarations of a pipe.
   const componentProviders =
-    existing?.componentProviders || next?.componentProviders
+    existing?.componentProviders && next?.componentProviders
       ? (inputs: object) => [
-          ...(existing?.componentProviders?.(inputs) ??
-            existing?.providers ??
-            []),
-          ...(next?.componentProviders?.(inputs) ?? next?.providers ?? []),
+          ...existing.componentProviders!(inputs),
+          ...next.componentProviders!(inputs),
         ]
-      : undefined;
+      : (existing?.componentProviders ?? next?.componentProviders);
   const catchHandlers = next?.catchHandlers ?? existing?.catchHandlers;
   const catchTagHandlers = next?.catchTagHandlers ?? existing?.catchTagHandlers;
   const catchNodePosition =
@@ -356,7 +357,6 @@ function mergeComponentComposition(
     next?.fieldExceptionOptions ?? existing?.fieldExceptionOptions;
 
   return {
-    ...(providers.length ? { providers } : {}),
     ...(componentProviders ? { componentProviders } : {}),
     ...(catchHandlers ? { catchHandlers } : {}),
     ...(catchTagHandlers ? { catchTagHandlers } : {}),

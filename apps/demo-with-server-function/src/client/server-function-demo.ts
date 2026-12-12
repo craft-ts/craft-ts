@@ -367,6 +367,6 @@ const ServerFunctionDemo = craftComponent('ServerFunctionDemo', function* () {
       span({ class: demoPage.footerFile }, 'apps/demo-with-server-function'),
     ]),
   ]);
-}).pipe(withProviders([provideServerFunctionDemoView()]));
+}).pipe(withProviders(() => [provideServerFunctionDemoView()]));
 
 export { ServerFunctionDemo };

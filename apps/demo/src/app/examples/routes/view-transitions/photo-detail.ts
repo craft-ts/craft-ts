@@ -6,7 +6,7 @@ import {
   ifNode,
   p,
   span,
-  withComponentProviders,
+  withProviders,
   type Input,
   heading,
 } from '@craft-ts/component';
@@ -114,10 +114,6 @@ const ViewTransitionsDetailComponent = craftComponent(
       () => p(PhotoDetailView.noPhotoMessage),
     ),
   ],
-).pipe(
-  withComponentProviders(({ photoId }) => [
-    providePhotoDetailView({ photoId }),
-  ]),
-);
+).pipe(withProviders(({ photoId }) => [providePhotoDetailView({ photoId })]));
 
 export default ViewTransitionsDetailComponent;

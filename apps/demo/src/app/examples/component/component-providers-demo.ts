@@ -8,7 +8,6 @@ import {
   p,
   section,
   span,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
 import {
@@ -72,7 +71,7 @@ const profileWithComponentProviders = craftComponent(
     ]),
 ).pipe(
   // The list is fixed; only the value read through profileId changes.
-  withComponentProviders(({ profileId }) => [
+  withProviders(({ profileId }) => [
     provideComponentProfileContext({ profileId }),
   ]),
 );
@@ -98,7 +97,7 @@ export const componentProvidersDemo = craftComponent(
   'componentProvidersDemo',
   () =>
     section({ class: componentUi.list }, [
-      heading('withComponentProviders: inputs and a stable service scope'),
+      heading('withProviders: inputs and a stable service scope'),
       p(
         'Both cards render the same component. Each provides its own service, configured with its profileId input.',
       ),
@@ -144,4 +143,4 @@ export const componentProvidersDemo = craftComponent(
         }),
       ]),
     ]),
-).pipe(withProviders([provideComponentProvidersDemoView()]));
+).pipe(withProviders(() => [provideComponentProvidersDemoView()]));

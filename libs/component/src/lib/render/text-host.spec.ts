@@ -78,7 +78,7 @@ describe('text host', () => {
           row([text('↑↓: move'), text('q: quit')]),
         ],
       ),
-    ).pipe(withProviders([provideTaskView()]));
+    ).pipe(withProviders(() => [provideTaskView()]));
     // The tags come from the template's type, the list items' included.
     expectTypeOf<ComponentTags<typeof board>>().toEqualTypeOf<
       'box' | 'row' | 'text'
@@ -241,7 +241,7 @@ describe('text host', () => {
           ),
         ],
       );
-    }).pipe(withProviders([provideScrollList()]));
+    }).pipe(withProviders(() => [provideScrollList()]));
     const host = createCraftTextHost();
     const { root, flush, destroy } = await renderCraftComponentOnTestHost(
       list,

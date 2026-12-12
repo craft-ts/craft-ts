@@ -27,7 +27,7 @@ service context. Use `global` only for an app-wide singleton.
 - use for mutable state or context owned by a component, feature, or route
 - configure it with `provideX()` where that owner is mounted
 - works well with tests that need explicit providers
-- accepts only `$provided` factory configuration; use `withComponentProviders`
+- accepts only `$provided` factory configuration; use `withProviders(callback)`
   when those values come from component inputs
 
 ### `manuallyProvidedAtRoot`
@@ -72,7 +72,7 @@ resolved. `appStart: true` makes the service eager during app initialization.
 - Use `toProvide` for state that belongs to a component or route, even if the
   owning component is its only consumer. Put `provideX()` in that component's
   or route's providers. If configuration comes from component inputs, pass it
-  once with `withComponentProviders`; consumers then call `X()` without
+  once with `withProviders(callback)`; consumers then call `X()` without
   repeating those values.
 - Use `function` for reusable per-call work composed by other services. Each
   `X(inputs)` call creates its own service context, so it is not a shared store
@@ -86,6 +86,26 @@ resolved. `appStart: true` makes the service eager during app initialization.
   elsewhere, prefer `function` together with `provideAppStart(...)`. If
   the same instance also needs to be injected by other services, use `global`
   instead.
+
+## Where to declare providers
+
+| Owner                       | Where                                                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Component                   | `.pipe(withProviders(inputs => [...]))`; `.pipe(withDynamicProviders(...))` when a condition picks the providers |
+| Route                       | `{ providers: [...] }`, or `craftRoute(...).withProviders(helpers => [...])`                                     |
+| Service                     | `providers` in the `craftService` config; its `$provided` values are passed through `provideX({ ... })`          |
+| Primitive and `craftMethod` | `providers` in their config (`state`, `query`, `mutation`, `asyncProcess`, `craftMethod`)                        |
+| Insertion                   | no attachment point of its own: it inherits the scope of its primitive                                           |
+| App                         | `craftAppConfig({ providers: [...] })`                                                                           |
+
+The component's `withProviders` and the route's `.withProviders` have the same
+shape: a callback that receives the typed readers of the host (the component's
+`Input<T>` readers, the route's helpers) and returns the provider list. On a
+component the scope is built once per rendered instance, whatever the position
+of the operator in `.pipe(...)`: the list and its order are fixed, and the
+services stay alive when an input, the template or a host prop changes. To vary
+a value, pass a reader in the service's `$provided`; to vary the providers,
+use `withDynamicProviders`.
 
 ## The injector
 

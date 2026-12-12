@@ -6,7 +6,7 @@ import {
   ifNode,
   p,
   pre,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 import { isCraftDebugReplayLaunch } from '@craft-ts/ai';
@@ -125,8 +125,6 @@ const GlobalQuery = craftComponent(
         ),
       ]),
     ]),
-).pipe(
-  withComponentProviders(({ userId }) => [provideGlobalQueryView({ userId })]),
-);
+).pipe(withProviders(({ userId }) => [provideGlobalQueryView({ userId })]));
 
 export default GlobalQuery;

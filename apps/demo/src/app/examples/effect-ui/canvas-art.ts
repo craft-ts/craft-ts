@@ -160,6 +160,6 @@ const EffectCanvasArt = craftComponent('EffectCanvasArt', () =>
       ]),
     ]),
   ]),
-).pipe(withProviders([provideEffectCanvasArtView()]));
+).pipe(withProviders(() => [provideEffectCanvasArtView()]));
 
 export default EffectCanvasArt;

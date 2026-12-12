@@ -97,4 +97,4 @@ export const OverviewPage = craftComponent('SsrOverviewPage', () =>
       ]),
     ]),
   ),
-).pipe(withProviders([provideSsrOverviewPageView()]));
+).pipe(withProviders(() => [provideSsrOverviewPageView()]));

@@ -63,7 +63,7 @@ describe('CraftFieldDirective on a server render', () => {
           CraftFieldDirective(newsletter.form),
         ),
       ]);
-    }).pipe(withProviders([provideSsrFieldProfile()]));
+    }).pipe(withProviders(() => [provideSsrFieldProfile()]));
 
     const { rootHtml } = await renderCraft({
       config: { providers: [provideCraftRootComponent(Profile)] },

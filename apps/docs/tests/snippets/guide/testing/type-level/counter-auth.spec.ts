@@ -38,7 +38,7 @@ const Counter = craftComponent('Counter', () =>
       ]),
     () => [],
   ),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 // #endregion counter-auth
 
 describe('guide/testing/type-level.md #counter-auth', () => {

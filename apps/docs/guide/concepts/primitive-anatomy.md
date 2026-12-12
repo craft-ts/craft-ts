@@ -101,6 +101,10 @@ query('userQuery', {
 });
 ```
 
+The list is stable. Insertions have no scope of their own and inherit their
+primitive's. See [where to declare providers](/guide/app/service-scopes#where-to-declare-providers)
+for every owner (component, route, service, primitive, app).
+
 ## Injectable runtime context
 
 Everyday insertions already receive `set`, `update`, and `patch` as arguments.

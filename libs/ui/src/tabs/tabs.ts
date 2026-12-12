@@ -116,4 +116,4 @@ export const DocTabs = craftComponent('DocTabs', function* (input: TabsInput) {
     ),
     ...panels,
   ]);
-}).pipe(withProviders([provideDocTabsView()]));
+}).pipe(withProviders(() => [provideDocTabsView()]));

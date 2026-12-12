@@ -53,7 +53,7 @@ describe('toasts', () => {
       ),
       DocToastRegion({}),
     ]);
-  }).pipe(withProviders([provideDocToastQueue()]));
+  }).pipe(withProviders(() => [provideDocToastQueue()]));
 
   it('shows a pushed message in a polite region, and dismisses it on request', async () => {
     const rendered = await renderCraftComponent(Host as never);

@@ -1,3 +1,13 @@
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **Components:** `withComponentProviders` is removed and `withProviders` now takes a callback, like `craftRoute(...).withProviders(helpers => [...])`: `withProviders(() => [provideCart()])` or `withProviders(({ profileId }) => [provideProfileContext({ profileId })])`. The list form `withProviders([...])` no longer exists.
+  - Wherever it sits in `.pipe(...)`, `withProviders` builds one stable scope per rendered instance: the list and its order are fixed, and the services stay alive when an input, the template or a host prop changes. Several `withProviders` in a pipe keep their declaration order. A provider that reads a signal in its factory no longer makes the scope reactive: pass a reader (`Input<T>`) in the service's `$provided`, or choose providers with `withDynamicProviders`.
+  - Migrate: run `craft-migrate-components --write`, which rewrites `withComponentProviders(` to `withProviders(` and `withProviders([` to `withProviders(() => [`. A list held in a variable becomes `withProviders(() => list)`; route `.withProviders(` calls are unchanged.
+  - An abstract service implemented with an exception raises it as soon as the scope is built, whether the provider list was static or built from inputs; the template no longer has to read the service for the handlers to run.
+  - ESLint: `craft-ts/require-fixed-component-provider-list` now targets `withProviders`.
+
 ## 0.13.0 (2026-12-09)
 
 ### ⚠️ Breaking changes
@@ -5,7 +15,7 @@
 Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.13" in the documentation (`resources/migration`).
 
 - **Insertions** are generators that yield what they expose; returning an object throws. Run `craft-migrate-insertions --write`.
-- **Components:** `craftComponent(name, template)` takes no configuration. Use `.pipe(withProviders([...]))`; `craft-migrate-components` handles the simple cases.
+- **Components:** `craftComponent(name, template)` takes no configuration. Use `.pipe(withProviders(() => [...]))`; `craft-migrate-components` handles the simple cases.
 - **`seals` / `seal()`** → `assertContextSatisfied(node)`. Only an ancestor now satisfies `requires(...)`.
 - **`projection<Contract>()`** is removed → `RequiredContent` / `KeyedComponentNode`.
 - **AI tooling** moved to `@craft-ts/ai` (`craftAiLauncherPosition` from `@craft-ts/ai/style`); the other AI exports are removed.

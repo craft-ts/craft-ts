@@ -45,7 +45,7 @@ const UploadCard = craftComponent('UploadCard', function* () {
       }),
     ],
   );
-}).pipe(withProviders([provideUploadCardView()]));
+}).pipe(withProviders(() => [provideUploadCardView()]));
 // #endregion component
 
 describe('guide/components/styles.md', () => {

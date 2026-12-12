@@ -79,7 +79,7 @@ const ShippingLine = craftComponent('ShippingLine', () =>
       'Imperial',
     ),
   ]),
-).pipe(withProviders([provideShippingLineView()]));
+).pipe(withProviders(() => [provideShippingLineView()]));
 // #endregion di-token
 
 describe('guide/i18n/tokens.md #di-token', () => {

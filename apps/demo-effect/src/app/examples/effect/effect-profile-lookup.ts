@@ -165,6 +165,6 @@ const EffectYieldComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectYieldView()]));
+).pipe(withProviders(() => [provideEffectYieldView()]));
 
 export default EffectYieldComponent;

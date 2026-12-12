@@ -70,7 +70,7 @@ describe('SSR request isolation', () => {
             { visibility: 'always' },
           ),
         ),
-    ).pipe(withProviders([provideSsrIsolationLogin()]));
+    ).pipe(withProviders(() => [provideSsrIsolationLogin()]));
     const config = configFor(LoginForm);
 
     const [first, second] = await Promise.all([

@@ -36,8 +36,8 @@ describe(name, () => {
     '() => [{ provide: TOKEN, useFactory: () => enabled ? first : second }]',
   ])('accepts %s', async (factory) => {
     const result =
-      await lint(`import { withComponentProviders } from '@craft-ts/component';
-      withComponentProviders(${factory});`);
+      await lint(`import { withProviders } from '@craft-ts/component';
+      withProviders(${factory});`);
     expect(result.messages).toEqual([]);
   });
 
@@ -73,8 +73,8 @@ describe(name, () => {
     '() => [provideContext()] as const',
   ])('rejects %s without fixing it', async (factory) => {
     const result =
-      await lint(`import { withComponentProviders } from '@craft-ts/component';
-      withComponentProviders(${factory});`);
+      await lint(`import { withProviders } from '@craft-ts/component';
+      withProviders(${factory});`);
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0].messageId).toBe('fixedList');
     expect(result.messages[0].message).toContain('pass reactive readers');
@@ -84,11 +84,11 @@ describe(name, () => {
 
   it('recognizes renamed and namespace imports', async () => {
     const result = await lint(`
-      import { withComponentProviders as bind } from '@craft-ts/component';
+      import { withProviders as bind } from '@craft-ts/component';
       import * as craft from '@craft-ts/component';
       bind(() => providers);
-      craft.withComponentProviders(() => providers);
-      craft['withComponentProviders'](() => providers);
+      craft.withProviders(() => providers);
+      craft['withProviders'](() => providers);
     `);
     expect(result.messages.map(({ messageId }) => messageId)).toEqual([
       'fixedList',
@@ -99,15 +99,15 @@ describe(name, () => {
 
   it('ignores local, foreign and shadowed homonyms', async () => {
     const result = await lint(`
-      import { withComponentProviders as imported } from '@craft-ts/component';
+      import { withProviders as imported } from '@craft-ts/component';
       import * as craft from '@craft-ts/component';
-      import { withComponentProviders as foreign } from './domain';
-      const withComponentProviders = (factory) => factory();
-      withComponentProviders(() => providers);
+      import { withProviders as foreign } from './domain';
+      const withProviders = (factory) => factory();
+      withProviders(() => providers);
       foreign(() => providers);
       function local(imported, craft) {
         imported(() => providers);
-        craft.withComponentProviders(() => providers);
+        craft.withProviders(() => providers);
       }
     `);
     expect(result.messages).toEqual([]);

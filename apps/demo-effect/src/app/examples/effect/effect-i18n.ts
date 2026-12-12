@@ -158,6 +158,6 @@ const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
       ' accepts the French catalogue. Drop a key from it and the build fails on the catalogue, before any French speaker sees an English string.',
     ]),
   ]);
-}).pipe(withProviders([provideEffectI18nView()]));
+}).pipe(withProviders(() => [provideEffectI18nView()]));
 
 export default EffectI18nComponent;

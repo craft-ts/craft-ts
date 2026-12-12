@@ -20,7 +20,7 @@ import {
   span,
   strong,
   summary,
-  withComponentProviders,
+  withProviders,
   ul,
 } from '@craft-ts/component';
 import { assign, unit } from '@craft-ts/style';
@@ -535,6 +535,4 @@ export const ReviewLiveEvidence = craftComponent(
       ),
     ];
   },
-).pipe(
-  withComponentProviders((inputs) => [provideReviewLiveEvidenceView(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideReviewLiveEvidenceView(inputs)]));

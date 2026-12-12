@@ -194,7 +194,7 @@ const TextEditorStateMachine = craftComponent('TextEditorStateMachine', () =>
       },
     ),
   ]),
-).pipe(withProviders([provideTextEditorStateMachineView()]));
+).pipe(withProviders(() => [provideTextEditorStateMachineView()]));
 
 function labelText(text: string) {
   return span({ class: editor.label }, text);

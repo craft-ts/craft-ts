@@ -91,6 +91,6 @@ const QuickstartTaskPage = craftComponent('QuickstartTaskPage', () =>
       'Reload task',
     ),
   ]),
-).pipe(withProviders([provideQuickstartTaskPageView()]));
+).pipe(withProviders(() => [provideQuickstartTaskPageView()]));
 
 export default QuickstartTaskPage;

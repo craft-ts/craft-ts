@@ -1,5 +1,5 @@
-const MODULE = '@craft-ts/component';
-const HELPER = 'withComponentProviders';
+const { providerOperatorOf } = require('./component-provider-operators.cjs');
+
 const LIST_METHODS = new Set([
   'map',
   'flatMap',
@@ -25,14 +25,16 @@ module.exports = {
     schema: [],
     messages: {
       fixedList:
-        'withComponentProviders requires a concise arrow returning an array literal with fixed entries and order. Choose providers that are always present and pass reactive readers in their configuration instead of varying the list.',
+        'withProviders requires a concise arrow returning an array literal with fixed entries and order. Choose providers that are always present and pass reactive readers in their configuration instead of varying the list, or choose them with withDynamicProviders.',
     },
   },
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        if (!isHelper(node.callee, sourceCode)) return;
+        if (providerOperatorOf(node.callee, sourceCode) !== 'withProviders') {
+          return;
+        }
         const factory = node.arguments[0];
         if (
           factory?.type !== 'ArrowFunctionExpression' ||
@@ -102,37 +104,4 @@ function isFixedCallee(raw) {
       !node.computed &&
       isFixedCallee(node.object))
   );
-}
-
-function isHelper(callee, sourceCode) {
-  if (callee.type === 'Identifier') {
-    return imported(callee, sourceCode, 'ImportSpecifier');
-  }
-  return (
-    callee.type === 'MemberExpression' &&
-    callee.object.type === 'Identifier' &&
-    (callee.computed ? callee.property.value : callee.property.name) ===
-      HELPER &&
-    imported(callee.object, sourceCode, 'ImportNamespaceSpecifier')
-  );
-}
-
-function imported(identifier, sourceCode, kind) {
-  let scope = sourceCode.getScope(identifier);
-  while (scope) {
-    const variable = scope.set.get(identifier.name);
-    if (variable) {
-      return variable.defs.some(
-        (definition) =>
-          definition.type === 'ImportBinding' &&
-          definition.parent?.source?.value === MODULE &&
-          definition.node.type === kind &&
-          (kind === 'ImportNamespaceSpecifier' ||
-            (definition.node.imported.name ??
-              definition.node.imported.value) === HELPER),
-      );
-    }
-    scope = scope.upper;
-  }
-  return false;
 }

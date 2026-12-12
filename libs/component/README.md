@@ -87,7 +87,7 @@ export const Cart = craftComponent(
     p(CartView.items.totalLabel),
     button({ type: 'button', disabled: CartView.items.isEmpty }, 'Clear'),
   ],
-).pipe(withProviders([provideCartView()]));
+).pipe(withProviders(() => [provideCartView()]));
 ```
 
 A value read while the template is built — `p(craftUse(items.totalLabel()))`

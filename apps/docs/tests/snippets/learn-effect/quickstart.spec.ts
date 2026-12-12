@@ -37,7 +37,7 @@ export const loadUser = Effect.fnUntraced(function* (userId: string) {
 // #endregion domain
 
 // #region component
-import { craftComponent, p, withComponentProviders } from '@craft-ts/component';
+import { craftComponent, p, withProviders } from '@craft-ts/component';
 import { craftService } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 
@@ -59,7 +59,7 @@ export const Profile = craftComponent('EffectQuickstartProfile', function* () {
       );
     }),
   ];
-}).pipe(withComponentProviders(() => [provideProfileData()]));
+}).pipe(withProviders(() => [provideProfileData()]));
 // #endregion component
 
 // #region bootstrap

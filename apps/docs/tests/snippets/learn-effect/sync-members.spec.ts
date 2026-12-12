@@ -97,7 +97,7 @@ const { CartTotalView, provideCartTotalView } = craftService(
 
 export const CartTotal = craftComponent('LearnEffectCartTotal', () =>
   p(CartTotalView.totalLabel),
-).pipe(withProviders([provideCartTotalView()]));
+).pipe(withProviders(() => [provideCartTotalView()]));
 // #endregion component
 
 // #region refused

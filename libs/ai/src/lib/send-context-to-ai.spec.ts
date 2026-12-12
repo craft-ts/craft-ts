@@ -300,7 +300,7 @@ describe('provideSendContextToAi', () => {
       return div({ class: 'context-target' }, [
         span({ class: 'nested-target' }, 'Target'),
       ]);
-    }).pipe(withProviders([provideContextHostView()]));
+    }).pipe(withProviders(() => [provideContextHostView()]));
     const rendered = await renderCraftComponent(component, {
       providers: [
         ...provideSendContextToAi({ recording: true }),
@@ -348,7 +348,7 @@ describe('provideSendContextToAi', () => {
     const component = craftComponent('ContextHostWithDefaultAi', function* () {
       yield* ContextHostWithDefaultAiView();
       return div({}, 'content');
-    }).pipe(withProviders([provideContextHostWithDefaultAiView()]));
+    }).pipe(withProviders(() => [provideContextHostWithDefaultAiView()]));
 
     const parent = createCraftChildInjector(
       [
@@ -382,7 +382,7 @@ describe('provideSendContextToAi', () => {
     const component = craftComponent('ContextHostWithLauncher', function* () {
       yield* ContextHostWithLauncherView();
       return div({}, 'content');
-    }).pipe(withProviders([provideContextHostWithLauncherView()]));
+    }).pipe(withProviders(() => [provideContextHostWithLauncherView()]));
 
     const parent = createCraftChildInjector(
       [
@@ -503,7 +503,9 @@ describe('provideSendContextToAi', () => {
             span({ class: 'second-target' }, 'Second target'),
           ]);
         },
-      ).pipe(withProviders([provideContextHostWithMultipleTargetsView()]));
+      ).pipe(
+        withProviders(() => [provideContextHostWithMultipleTargetsView()]),
+      );
 
       const parent = createCraftChildInjector(
         [
@@ -664,7 +666,7 @@ describe('provideSendContextToAi', () => {
     const custom = craftComponent('CustomSendContextUi', function* () {
       yield* CustomSendContextUiView();
       return div({}, 'custom');
-    }).pipe(withProviders([provideCustomSendContextUiView()]));
+    }).pipe(withProviders(() => [provideCustomSendContextUiView()]));
 
     const rendererProvider: Provider = provideSendContextUiRenderer(
       () => custom,

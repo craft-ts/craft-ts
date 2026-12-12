@@ -43,7 +43,9 @@ export const CraftRouterOutlet = craftComponent(
       injector: craftUse(outlet.displayedInjector()),
     });
   },
-).pipe(withProviders([provideCraftRouterOutletState()])) as CraftComponent<
+).pipe(
+  withProviders(() => [provideCraftRouterOutletState()]),
+) as CraftComponent<
   Record<never, never>,
   // The outlet depends on nothing itself; each route is checked on its own.
   EmptyComponentDependencies,

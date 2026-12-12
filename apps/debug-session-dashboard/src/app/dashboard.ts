@@ -152,7 +152,7 @@ export const DebugSessionDashboard = craftComponent(
     ]).pipe(replayHost);
   },
 ).pipe(
-  withProviders([
+  withProviders(() => [
     provideDocModeView(),
     provideDocSeasonView(),
     provideReplayRoute(),

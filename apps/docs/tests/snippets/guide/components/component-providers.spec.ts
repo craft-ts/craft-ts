@@ -11,7 +11,7 @@ import {
 import {
   craftComponent,
   p,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 
@@ -28,9 +28,7 @@ const Profile = craftComponent(
   'Profile',
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.label),
 ).pipe(
-  withComponentProviders(({ profileId }) => [
-    provideProfileContext({ profileId }),
-  ]),
+  withProviders(({ profileId }) => [provideProfileContext({ profileId })]),
 );
 // #endregion component-providers
 

@@ -1,6 +1,6 @@
 import { craftService, craftUse, fromEventToSource$ } from '@craft-ts/core';
 import { craftComponent } from '@craft-ts/component';
-import { withComponentProviders } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/component';
 import { button, div, span } from '@craft-ts/component';
 import type {
   CraftComponent,
@@ -78,7 +78,7 @@ export const AiContextMenu = craftComponent(
     );
   },
 ).pipe(
-  withComponentProviders(({ onDismiss }) => [
+  withProviders(({ onDismiss }) => [
     provideAiContextMenuDismissal({ onDismiss }),
   ]),
 ) as unknown as CraftComponent<

@@ -61,4 +61,4 @@ export const StaticPage = craftComponent('SsrStaticPage', () =>
       ]),
     ]),
   ),
-).pipe(withProviders([provideSsrStaticPageView()]));
+).pipe(withProviders(() => [provideSsrStaticPageView()]));

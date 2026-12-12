@@ -192,7 +192,7 @@ const App = craftComponent('PerformanceSmoke', () =>
       }).pipe(scheduleFor({ enabled: scheduled, strategy: 'frame' })),
     ),
   ]),
-).pipe(withProviders([provideSmoke()]));
+).pipe(withProviders(() => [provideSmoke()]));
 
 const started = performance.now();
 bootstrapCraft({

@@ -128,6 +128,6 @@ const ExceptionQueryParamsComponent = craftComponent(
         () => p([strong('Exception: '), 'none']),
       ),
     ]),
-).pipe(withProviders([provideExceptionQueryParamsView()]));
+).pipe(withProviders(() => [provideExceptionQueryParamsView()]));
 
 export default ExceptionQueryParamsComponent;

@@ -164,6 +164,6 @@ const EffectAuthLogin = craftComponent('EffectAuthLogin', () =>
       },
     }),
   ),
-).pipe(withProviders([provideEffectAuthLoginView()]));
+).pipe(withProviders(() => [provideEffectAuthLoginView()]));
 
 export default EffectAuthLogin;

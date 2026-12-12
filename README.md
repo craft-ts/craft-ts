@@ -93,7 +93,7 @@ export const Counter = craftComponent(
       'Increment',
     ),
   ],
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 ```
 
 An app-wide service is `providedIn: 'global'`; another service consumes it by

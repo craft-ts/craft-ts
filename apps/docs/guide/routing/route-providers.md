@@ -193,6 +193,9 @@ craftRoute('admin', {
 Under the hood the builder stores the factory on a dedicated `providersFn` field, kept separate from
 the route's `providers` array.
 
+A component uses the same shape with `.pipe(withProviders(inputs => [...]))`: see
+[where to declare providers](/guide/app/service-scopes#where-to-declare-providers).
+
 ## See Also
 
 - [Setup](/guide/routing/setup) — per-route DI checks

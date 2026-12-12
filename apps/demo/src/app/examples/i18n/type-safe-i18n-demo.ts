@@ -151,7 +151,7 @@ export const TypeSafeI18nDemo = craftComponent('TypeSafeI18nDemo', () =>
     ]),
   ]),
 ).pipe(
-  withProviders([
+  withProviders(() => [
     provideTypeSafeI18nDemoView(),
     provideClientCurrency(),
     provideClientUnits(),

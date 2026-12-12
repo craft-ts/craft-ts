@@ -372,7 +372,7 @@ const Gallery = craftComponent('Gallery', function* () {
     DocForest({}),
     DocToastRegion({}),
   ]);
-}).pipe(withProviders([provideDocToastQueue(), provideDocModeView()]));
+}).pipe(withProviders(() => [provideDocToastQueue(), provideDocModeView()]));
 
 export const Preview = craftComponent('Preview', function* () {
   const page =

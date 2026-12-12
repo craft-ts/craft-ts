@@ -47,6 +47,231 @@ describe('components migration', () => {
     expect(second.diagnostics).toEqual([]);
   });
 
+  it('turns provider lists into callbacks and withComponentProviders into withProviders', async () => {
+    const root = await fixture({
+      'tsconfig.json': '{}',
+      'card.ts': `
+        import {
+          craftComponent,
+          withComponentProviders,
+          withProviders,
+        } from '@craft-ts/component';
+        export const Card = craftComponent('Card', () => [])
+          .pipe(withProviders([provideStore()]))
+          .pipe(withComponentProviders(({ id }) => [provideCard({ id })]));
+      `,
+      'badge.ts': `
+        import { craftComponent, withComponentProviders } from '@craft-ts/component';
+        export const Badge = craftComponent('Badge', () => []).pipe(
+          withComponentProviders(() => [provideBadge()]),
+        );
+      `,
+    });
+
+    const run = () =>
+      runComponentsMigration({
+        rootDir: root,
+        write: true,
+        log: () => undefined,
+      });
+    const first = await run();
+    const card = await readFile(join(root, 'card.ts'), 'utf8');
+    const badge = await readFile(join(root, 'badge.ts'), 'utf8');
+
+    expect(first.diagnostics).toEqual([]);
+    expect(card).toContain('withProviders(() => [provideStore()])');
+    expect(card).toContain('withProviders(({ id }) => [provideCard({ id })])');
+    expect(card).not.toContain('withComponentProviders');
+    expect(badge).toContain(
+      "import { craftComponent, withProviders } from '@craft-ts/component'",
+    );
+    expect(badge).toContain('withProviders(() => [provideBadge()])');
+    expect((await run()).changedFiles).toEqual([]);
+  });
+
+  const IMPORT =
+    "import { craftComponent, withProviders, withComponentProviders } from '@craft-ts/component';";
+  it.each([
+    {
+      name: 'a named callback keeps its call',
+      source: `${IMPORT}
+        const buildProviders = () => [provideA()];
+        export const A = craftComponent('A', () => []).pipe(withComponentProviders(buildProviders));`,
+      contains: ['withProviders(buildProviders)'],
+      excludes: ['() => buildProviders'],
+    },
+    {
+      name: 'a parenthesized callback keeps its call',
+      source: `${IMPORT}
+        export const A = craftComponent('A', () => []).pipe(withComponentProviders((() => [provideA()])));`,
+      contains: ['withProviders((() => [provideA()]))'],
+      excludes: ['() => (()'],
+    },
+    {
+      name: 'an already migrated named callback is untouched',
+      source: `import { craftComponent, withProviders } from '@craft-ts/component';
+        const buildProviders = () => [provideA()];
+        export const A = craftComponent('A', () => []).pipe(withProviders(buildProviders));`,
+      contains: ['withProviders(buildProviders)'],
+      excludes: ['() => buildProviders'],
+      unchanged: true,
+    },
+    {
+      name: 'a named list is wrapped',
+      source: `${IMPORT}
+        const list = [provideA()];
+        export const A = craftComponent('A', () => []).pipe(withProviders(list));`,
+      contains: ['withProviders(() => list)'],
+    },
+    {
+      name: 'an alias keeps naming the operator',
+      source: `import { craftComponent, withComponentProviders as scope } from '@craft-ts/component';
+        export const A = craftComponent('A', () => []).pipe(scope(() => [provideA()]));`,
+      contains: ['withProviders as scope', 'scope(() => [provideA()])'],
+      excludes: ['withComponentProviders'],
+    },
+    {
+      name: 'a reference that is not a call keeps its local name',
+      source: `import { craftComponent, withComponentProviders } from '@craft-ts/component';
+        export const operator = withComponentProviders;`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'operator = withComponentProviders',
+      ],
+    },
+    {
+      name: 'a non-call reference next to a modern import keeps the local name',
+      source: `${IMPORT}
+        export const operator = withComponentProviders;
+        export const A = craftComponent('A', () => []).pipe(withProviders([provideA()]));`,
+      contains: [
+        'operator = withComponentProviders',
+        'withProviders(() => [provideA()])',
+      ],
+    },
+    {
+      name: 'a namespace member follows the rename',
+      source: `import * as C from '@craft-ts/component';
+        export const A = C.craftComponent('A', () => []).pipe(C.withComponentProviders(() => [provideA()]));`,
+      contains: ['C.withProviders(() => [provideA()])'],
+      excludes: ['withComponentProviders'],
+    },
+    {
+      name: 'a homonym that is not the operator is left alone',
+      source: `const withComponentProviders = (list: unknown[]) => list;
+        export const value = withComponentProviders([1]);`,
+      contains: ['withComponentProviders([1])'],
+      unchanged: true,
+    },
+    {
+      name: 'a spread is reported, not patched',
+      source: `${IMPORT}
+        export const make = (...args: unknown[]) => craftComponent('A', () => []).pipe(withProviders(...args));`,
+      contains: ['withProviders(...args)'],
+      excludes: ['() => ...args'],
+      manual: true,
+    },
+    {
+      name: 'an awaited list is reported, not patched',
+      source: `${IMPORT}
+        export const make = async (list: Promise<unknown[]>) => craftComponent('A', () => []).pipe(withProviders(await list));`,
+      contains: ['withProviders(await list)'],
+      excludes: ['() => await'],
+      manual: true,
+    },
+    {
+      name: 'a re-exported operator is reported, not patched',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export { withComponentProviders };`,
+      contains: ['withComponentProviders'],
+      manual: true,
+    },
+    {
+      name: 'a parameter named withProviders keeps its own binding',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export function wrap(withProviders: (value: number) => void) {
+          withProviders(1);
+          return withComponentProviders(() => []);
+        }`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'withProviders(1)',
+        'withComponentProviders(() => [])',
+      ],
+    },
+    {
+      name: 'a default import named withProviders keeps its own binding',
+      source: `import withProviders from './other';
+        import { withComponentProviders } from '@craft-ts/component';
+        export const op = withComponentProviders(() => []);
+        export const keep = withProviders;`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'keep = withProviders',
+        'op = withComponentProviders(() => [])',
+      ],
+    },
+    {
+      name: 'a shorthand property keeps its public key',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export const api = { withComponentProviders };`,
+      contains: [
+        'withProviders as withComponentProviders',
+        'api = { withComponentProviders }',
+      ],
+    },
+    {
+      name: 'a direct re-export is reported, not patched',
+      source: `export { withComponentProviders } from '@craft-ts/component';`,
+      contains: [
+        "export { withComponentProviders } from '@craft-ts/component'",
+      ],
+      manual: true,
+    },
+  ])('provider operators: $name', async (scenario) => {
+    const root = await fixture({
+      'tsconfig.json': '{}',
+      'subject.ts': scenario.source,
+    });
+    const run = (check = false) =>
+      runComponentsMigration({
+        rootDir: root,
+        write: true,
+        check,
+        failOnManual: true,
+        log: () => undefined,
+      });
+    const first = await run();
+    const output = await readFile(join(root, 'subject.ts'), 'utf8');
+    for (const text of scenario.contains) expect(output).toContain(text);
+    for (const text of scenario.excludes ?? [])
+      expect(output).not.toContain(text);
+    expect(first.diagnostics.length > 0).toBe(scenario.manual === true);
+    expect(first.exitCode).toBe(scenario.manual ? 1 : 0);
+    if (scenario.unchanged) expect(first.changedFiles).toEqual([]);
+    if (!scenario.manual) {
+      const second = await run(true);
+      expect(second.changedFiles).toEqual([]);
+      expect(second.exitCode).toBe(0);
+    }
+  });
+
+  it('fails check mode while a legacy provider operator is still present', async () => {
+    const root = await fixture({
+      'tsconfig.json': '{}',
+      'subject.ts': `${IMPORT}
+        export const A = craftComponent('A', () => []).pipe(withComponentProviders(() => []));`,
+    });
+    const result = await runComponentsMigration({
+      rootDir: root,
+      check: true,
+      write: false,
+      log: () => undefined,
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.remainingLegacyProviders).toBe(1);
+  });
+
   it('folds the logic factory into the template generator', async () => {
     const root = await fixture({
       'tsconfig.json': '{}',

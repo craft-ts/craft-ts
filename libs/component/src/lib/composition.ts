@@ -16,8 +16,45 @@ import {
   type TemplateInput,
 } from './types';
 
-/** Creates a fixed provider list once per rendered component, from its input readers. */
-export function withComponentProviders<
+/**
+ * The operator of a provider scope: a list known where the operator is applied
+ * (`providers`), or one built once per rendered instance (`componentProviders`).
+ */
+function providersOperator<Providers extends readonly CraftServiceProvider[]>(
+  definition:
+    | { readonly providers: Providers }
+    | { readonly componentProviders: (inputs: object) => Providers },
+): ComponentOperator<Providers> {
+  const operator = craftDirective(
+    'withProviders',
+    {},
+    {},
+    definition,
+  ) as unknown as ComponentOperator<Providers>;
+
+  Object.defineProperty(operator, COMPONENT_OPERATOR, {
+    value: { kind: 'providers', ...definition },
+    enumerable: false,
+  });
+  return operator;
+}
+
+/**
+ * Declares the providers of a component's own scope.
+ *
+ * The callback receives the typed `Input<T>` readers of the template, like a
+ * route's `.withProviders(...)` receives its helpers, and runs once per rendered
+ * instance. Where it sits in the pipe does not matter: the list and its order
+ * stay fixed, and the services it provides stay alive across input, template
+ * and host updates. Put what varies in the values passed to a service (a reader
+ * consumed by a `craftComputed` or a query's `params`), or choose the providers
+ * with `withDynamicProviders`.
+ *
+ * A callback that declares no parameter reads nothing from the instance: it is
+ * read once, where the operator is applied, and the component's scope is
+ * prepared from that list.
+ */
+export function withProviders<
   Factory extends ComponentFactory,
   const Providers extends readonly CraftServiceProvider[],
 >(
@@ -25,21 +62,12 @@ export function withComponentProviders<
 ): (component: {
   readonly [CRAFT_COMPONENT]: { readonly template: Factory };
 }) => ComponentOperator<Providers> {
-  return () => {
-    const componentProviders = providers as (inputs: object) => Providers;
-    const operator = craftDirective(
-      'withComponentProviders',
-      {},
-      {},
-      { componentProviders },
-    ) as unknown as ComponentOperator<Providers>;
-
-    Object.defineProperty(operator, COMPONENT_OPERATOR, {
-      value: { kind: 'providers', componentProviders },
-      enumerable: false,
-    });
-    return operator;
-  };
+  return () =>
+    providers.length === 0
+      ? providersOperator({ providers: (providers as () => Providers)() })
+      : providersOperator({
+          componentProviders: providers as (inputs: object) => Providers,
+        });
 }
 
 /**
@@ -97,10 +125,11 @@ export function withDynamicProviders<
                 craftComponent(`${name}/${key}`, base as never) as {
                   pipe(operator: unknown): (props: object) => unknown;
                 }
-              ).pipe(
-                withComponentProviders(
-                  () => providers as readonly CraftServiceProvider[],
-                ),
+              ).pipe(() =>
+                providersOperator({
+                  componentProviders: () =>
+                    providers as readonly CraftServiceProvider[],
+                }),
               );
               branches.set(key, branch);
             }
@@ -117,25 +146,6 @@ export function withDynamicProviders<
     });
     return operator;
   };
-}
-
-/** Adds a component-local provider scope to the component invocation. */
-export function withProviders<
-  const Providers extends readonly CraftServiceProvider[],
->(providers: Providers): ComponentOperator<Providers> {
-  const operator = craftDirective(
-    'withProviders',
-    {},
-    {},
-    { providers },
-  ) as unknown as ComponentOperator<Providers>;
-
-  Object.defineProperty(operator, COMPONENT_OPERATOR, {
-    value: { kind: 'providers', providers },
-    enumerable: false,
-  });
-
-  return operator;
 }
 
 export type CatchTagHandlers<Codes extends string> = {

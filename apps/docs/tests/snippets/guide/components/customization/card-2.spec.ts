@@ -42,7 +42,7 @@ const Card = craftComponent('Card', () =>
       },
     }),
   ]),
-).pipe(withProviders([provideCardView()]));
+).pipe(withProviders(() => [provideCardView()]));
 // #endregion card-2
 
 describe('guide/components/customization.md #card-2', () => {

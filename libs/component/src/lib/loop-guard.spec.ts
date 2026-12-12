@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { craftService, query } from '@craft-ts/core';
 import { ɵloopGuardOf } from '@craft-ts/core/internal';
 import { craftComponent } from './component';
-import { withComponentProviders } from './composition';
+import { withProviders } from './composition';
 import { div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
 import {
@@ -49,7 +49,7 @@ function sessionsPage() {
   const Page = craftComponent(`LoopGuardPage${id}`, function* () {
     yield* service();
     return div([p('sessions')]);
-  }).pipe(withComponentProviders(() => [provideService()] as never));
+  }).pipe(withProviders(() => [provideService()] as never));
   return { Page, loads: () => loads };
 }
 

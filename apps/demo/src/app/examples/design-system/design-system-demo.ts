@@ -209,6 +209,6 @@ export const designSystemDemo = craftComponent('designSystemDemo', () =>
       ]),
     ],
   ),
-).pipe(withProviders([provideDesignSystemDemoView()]));
+).pipe(withProviders(() => [provideDesignSystemDemoView()]));
 
 export default designSystemDemo;

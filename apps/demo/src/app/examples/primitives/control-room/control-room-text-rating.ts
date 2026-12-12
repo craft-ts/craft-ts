@@ -68,7 +68,7 @@ export const TextField = craftComponent(
         small({ class: example.text, 'data-exampleText': 'error' }, 'Too long'),
       ),
     ]),
-).pipe(withProviders([provideControlRoomTextFieldView()]));
+).pipe(withProviders(() => [provideControlRoomTextFieldView()]));
 
 // -- Rating -----------------------------------------------------------------
 
@@ -132,4 +132,4 @@ export const Rating = craftComponent(
       ),
       small({ class: example.hint }, ControlRoomRatingView.stars.summary),
     ]),
-).pipe(withProviders([provideControlRoomRatingView()]));
+).pipe(withProviders(() => [provideControlRoomRatingView()]));

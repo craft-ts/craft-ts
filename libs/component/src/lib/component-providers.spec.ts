@@ -14,14 +14,13 @@ import {
   catchNode,
   craftComponent,
   p,
-  withComponentProviders,
   withProviders,
   type ComponentInitializationExceptionsOf,
   type Input,
 } from '../index';
 import { renderCraftComponent } from './testing';
 
-describe('withComponentProviders', () => {
+describe('withProviders', () => {
   it('infers inputs and preserves per-instance services across input and host updates', async () => {
     let factoryCalls = 0;
     let serviceCalls = 0;
@@ -45,7 +44,7 @@ describe('withComponentProviders', () => {
         return p({ title: inputs.profileId }, service.label);
       },
     ).pipe(
-      withComponentProviders(({ profileId }) => {
+      withProviders(({ profileId }) => {
         expectTypeOf(profileId).toEqualTypeOf<Input<string>>();
         factoryCalls += 1;
         return [provideProfileContext({ profileId })];
@@ -131,7 +130,7 @@ describe('withComponentProviders', () => {
         return p(shared.label);
       },
     ).pipe(
-      withComponentProviders(({ profileId }) => [
+      withProviders(({ profileId }) => [
         provideConsumer(),
         provideShared({ profileId }),
       ]),
@@ -149,23 +148,103 @@ describe('withComponentProviders', () => {
     rendered.destroy();
   });
 
-  it('keeps the declared order across successive static and input-bound operators', async () => {
-    const { Label, provideLabel } = craftService(
-      { name: 'Label', providedIn: 'abstract' },
-      abstract<string>(),
-    );
+  const labelService = () =>
+    craftService({ name: 'Label', providedIn: 'abstract' }, abstract<string>());
+
+  const orders = (() => {
+    const { Label, provideLabel } = labelService();
     const Base = craftComponent('ProviderOrder', () => p(Label));
-    const First = Base.pipe(
-      withComponentProviders(() => [provideLabel(() => 'first')]),
-    ).pipe(withProviders([provideLabel(() => 'last')]));
-    const Second = Base.pipe(withProviders([provideLabel(() => 'first')])).pipe(
-      withComponentProviders(() => [provideLabel(() => 'last')]),
-    );
-    for (const component of [First, Second]) {
+    const staticLabel = (value: string) =>
+      withProviders(() => [provideLabel(() => value)]);
+    const boundLabel = (value: string) =>
+      withProviders((_inputs) => [provideLabel(() => value)]);
+    return {
+      'static, static': [
+        Base.pipe(staticLabel('first')).pipe(staticLabel('last')),
+        'last',
+      ],
+      'bound, bound': [
+        Base.pipe(boundLabel('first')).pipe(boundLabel('last')),
+        'last',
+      ],
+      'static, bound': [
+        Base.pipe(staticLabel('first')).pipe(boundLabel('last')),
+        'last',
+      ],
+      'bound, static': [
+        Base.pipe(boundLabel('first')).pipe(staticLabel('last')),
+        'last',
+      ],
+    } as const;
+  })();
+
+  it.each(Object.entries(orders))(
+    'keeps the last declared provider across successive operators: %s',
+    async (_name, [component, expected]) => {
       const rendered = await renderCraftComponent(component);
-      expect(rendered.element.textContent).toBe('last');
+      expect(rendered.element.textContent).toBe(expected);
       rendered.destroy();
-    }
+    },
+  );
+
+  describe('a provider list next to catchNode', () => {
+    let calls = 0;
+    const denied = craftException({ _tag: 'DENIED' });
+    const { Counter, provideCounter } = craftService(
+      { name: 'Counter', providedIn: 'abstract' },
+      abstract<number | typeof denied>(),
+    );
+    const Base = craftComponent(
+      'CatchStability',
+      function* (props: { label: Input<string> }) {
+        const count = yield* Counter();
+        return p({ title: props.label }, `${count}`);
+      },
+    );
+    const catches = catchNode.exhaustive({ DENIED: () => p('denied') });
+    const stable = {
+      static: Base.pipe(
+        withProviders(() => [provideCounter(() => (calls += 1))]),
+      ).pipe(catches),
+      bound: Base.pipe(
+        withProviders((_inputs) => [provideCounter(() => (calls += 1))]),
+      ).pipe(catches),
+    } as const;
+
+    it.each(Object.entries(stable))(
+      'is created once across input and host updates: %s',
+      async (_name, component) => {
+        calls = 0;
+        const rendered = await renderCraftComponent(component, {
+          props: {
+            label: function* () {
+              return 'a';
+            },
+          },
+        });
+        expect(calls).toBe(1);
+        rendered.mounted.updateProps({
+          label: function* () {
+            return 'b';
+          },
+        });
+        await rendered.flush();
+        expect(rendered.element.querySelector('p')?.getAttribute('title')).toBe(
+          'b',
+        );
+        expect(calls).toBe(1);
+        const hostProps = {
+          label: function* () {
+            return 'b';
+          },
+          title: 'host only',
+        };
+        rendered.mounted.updateProps(hostProps);
+        await rendered.flush();
+        expect(calls).toBe(1);
+        rendered.destroy();
+      },
+    );
   });
 
   it('propagates provider exceptions and handles them at the component boundary', async () => {
@@ -175,7 +254,7 @@ describe('withComponentProviders', () => {
       abstract<string | typeof denied>(),
     );
     const Profile = craftComponent('DeniedProfile', () => p('profile')).pipe(
-      withComponentProviders(() => [provideAccess(() => denied)]),
+      withProviders(() => [provideAccess(() => denied)]),
     );
     expectTypeOf<
       ComponentInitializationExceptionsOf<typeof Profile>
@@ -207,9 +286,7 @@ describe('withComponentProviders', () => {
       (inputs: { profileId: Input<string> }) => p(inputs.profileId),
     );
     const _Profile = Base.pipe(
-      withComponentProviders(({ profileId }) => [
-        provideBound({ id: profileId }),
-      ]),
+      withProviders(({ profileId }) => [provideBound({ id: profileId })]),
     );
     type Dependencies = ComponentDepsOf<typeof _Profile>;
     expectTypeOf<keyof Dependencies['provided']>().toEqualTypeOf<'Bound'>();
@@ -223,20 +300,16 @@ describe('withComponentProviders', () => {
         const service = yield* Bound();
         return p(service.id);
       },
-    ).pipe(
-      withComponentProviders(({ profileId }) => [
-        provideBound({ id: profileId }),
-      ]),
-    );
+    ).pipe(withProviders(({ profileId }) => [provideBound({ id: profileId })]));
     expectTypeOf<
       keyof ComponentDepsOf<typeof Consumed>['missingProvider']
     >().toEqualTypeOf<'Dependency'>();
     const _Complete = Consumed.pipe(
-      withComponentProviders(({ profileId }) => [
+      withProviders(({ profileId }) => [
         provideDependency(),
         provideBound({ id: profileId }),
       ]),
-    ).pipe(withProviders([]));
+    ).pipe(withProviders(() => []));
     expectTypeOf<
       keyof ComponentDepsOf<typeof _Complete>['provided']
     >().toEqualTypeOf<'Bound' | 'Dependency'>();
@@ -245,7 +318,7 @@ describe('withComponentProviders', () => {
     >().toEqualTypeOf<never>();
 
     Base.pipe(
-      withComponentProviders(
+      withProviders(
         ({
           // @ts-expect-error — only template inputs are available.
           missing,
@@ -257,7 +330,7 @@ describe('withComponentProviders', () => {
       (inputs: { profileId: Input<number> }) => p(inputs.profileId),
     );
     Numeric.pipe(
-      withComponentProviders(({ profileId }) => [
+      withProviders(({ profileId }) => [
         // @ts-expect-error — a number reader cannot configure a string reader.
         provideBound({ id: profileId }),
       ]),

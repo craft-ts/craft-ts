@@ -214,4 +214,4 @@ export const DocSeasonPicker = craftComponent(
       ),
     ]);
   },
-).pipe(withProviders([provideDocMenuView()]));
+).pipe(withProviders(() => [provideDocMenuView()]));

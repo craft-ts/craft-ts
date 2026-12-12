@@ -78,7 +78,7 @@ const App = craftComponent('FrameworkBenchApp', () => {
       Row({ row, position: index }),
     ),
   );
-}).pipe(withProviders([provideBench()]));
+}).pipe(withProviders(() => [provideBench()]));
 begin();
 bootstrapCraft({
   host: document.getElementById('mount')!,

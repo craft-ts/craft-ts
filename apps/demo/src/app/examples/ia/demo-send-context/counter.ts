@@ -5,7 +5,7 @@ import {
   p,
   type Input,
   heading,
-  withComponentProviders,
+  withProviders,
 } from '@craft-ts/component';
 import {
   craftExpose,
@@ -70,7 +70,7 @@ export const SendContextCounterComponent = craftComponent(
       ]),
     ]),
 ).pipe(
-  withComponentProviders(({ initialValue }) => [
+  withProviders(({ initialValue }) => [
     provideSendContextCounterView({ initialValue }),
   ]),
 );

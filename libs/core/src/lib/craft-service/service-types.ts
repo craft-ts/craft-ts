@@ -188,6 +188,8 @@ export type BrandedServiceProvider<
     providedIn: Scope;
     output: Output;
     yielded: Yielded;
+    /** The provider implements an abstract service's contract. */
+    implementsRequirement?: boolean;
   };
 };
 

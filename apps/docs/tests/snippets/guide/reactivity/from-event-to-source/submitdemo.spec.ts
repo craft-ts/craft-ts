@@ -54,7 +54,7 @@ export const SubmitDemo = craftComponent('SubmitDemo', () =>
       return yield* (yield* SubmitDemoView()).formData.formDataJson();
     }),
   ]),
-).pipe(withProviders([provideSubmitDemoView()]));
+).pipe(withProviders(() => [provideSubmitDemoView()]));
 // #endregion submitdemo
 
 describe('guide/reactivity/from-event-to-source.md #submitdemo', () => {

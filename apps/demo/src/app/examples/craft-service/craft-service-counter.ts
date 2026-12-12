@@ -113,6 +113,6 @@ const CraftServiceCounterComponent = craftComponent(
         'Clique sur +, − ou Réinitialiser, puis cherche [Counter/count] et les valeurs before / after dans la console.',
       ),
     ]),
-).pipe(withProviders([provideCraftServiceCounterView()]));
+).pipe(withProviders(() => [provideCraftServiceCounterView()]));
 
 export default CraftServiceCounterComponent;

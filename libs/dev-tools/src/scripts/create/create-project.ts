@@ -3645,7 +3645,7 @@ export const HomePage = craftComponent(
       })),
     ),
   ])
-).pipe(withProviders([provideHomePageViewModel()]));
+).pipe(withProviders(() => [provideHomePageViewModel()]));
 
 export type HomePageError = unknown;
 
