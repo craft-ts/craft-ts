@@ -102,7 +102,19 @@ computeds in one template are all covered by the same rule: every one of them
 needs a boundary above it.
 
 The obligation travels through `forNode`, `ifNode`, `deferNode`, projected content and
-nested elements — anywhere a node can carry children.
+nested elements — anywhere a node can carry children. In `forNode`, the
+collection itself can suspend or raise an exception **before any row exists**.
+A boundary inside a row cannot handle that read:
+
+```typescript
+// Uncovered if returned directly from the component.
+const rows = forNode(users.settledValue, { track: user => user.id }, renderRow);
+
+// Cover the collection, not just its rows (assuming this one exception code).
+return rows
+  .pipe(pendingNode.exhaustive({ users: () => SkeletonList() }))
+  .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() }));
+```
 
 ## Stale-while-revalidate
 
@@ -127,6 +139,19 @@ pendingNode.exhaustive({
 // or, for the catch-all form
 pendingNode({ fallback: () => Skeleton(), reloading: () => Spinner() });
 ```
+
+The nearest boundary with a `reloading` slot for that source owns the
+indicator. A local skeleton can therefore defer refresh UI to an ancestor:
+
+```typescript
+div([span(teams)])
+  .pipe(pendingNode({ fallback: () => Skeleton() }))
+  .pipe(pendingNode({ reloading: () => Spinner() }));
+```
+
+The two slots can return different node types. Reads in either slot need
+coverage **outside** that boundary. The `reloading` slot itself is optional:
+`exhaustive` checks source names, not whether a refetch can happen.
 
 ## Runtime behaviour
 
@@ -180,8 +205,10 @@ payload itself.
 
 ## Current limits
 
-- The by-id forms (`select(...)` / `selectOrCreate(...)`) have no settled read
-  yet: a by-id ref holds one status per group member.
+- Selected query members (`select(...)` / `selectOrCreate(...)`) expose a
+  settled read, but the boundary tracks reloads by source name, not by member
+  ID. Two members of the same query do not get independent indicators in one
+  boundary.
 - A component cannot yet delegate its boundaries to its caller: both checks are
   enforced on each `craftComponent` template.
 - A settled read hidden inside a lambda loses its brand, and with it both

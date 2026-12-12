@@ -510,6 +510,12 @@ export class PendingRenderedNode implements RenderedNode {
     });
   }
 
+  private handlesReload(source: string): boolean {
+    if (!this.node.handlers) return !!this.node.reloading;
+    const handler = this.node.handlers[source];
+    return typeof handler === 'object' && !!handler.reloading;
+  }
+
   /**
    * Records a source read below this boundary. A refetch throws nothing, so the
    * boundary cannot learn about it from the suspension channel: it watches the
@@ -517,7 +523,12 @@ export class PendingRenderedNode implements RenderedNode {
    * when the binding that first reported it never re-runs.
    */
   private watch(notice: CraftSettledReadNotice): void {
-    if (!this.handles(notice.source)) {
+    // A boundary can own the initial skeleton without owning refetch UI.
+    // Only the nearest explicit reload slot should render an indicator.
+    if (
+      !this.handles(notice.source) ||
+      (!this.handlesReload(notice.source) && this.context.settledReadObserver)
+    ) {
       this.context.settledReadObserver?.(notice);
       return;
     }
@@ -542,8 +553,13 @@ export class PendingRenderedNode implements RenderedNode {
         notice.value() !== undefined &&
         (status === 'loading' || status === 'reloading')
       ) {
-        reloading = source;
-        break;
+        // Keep reporting slotless reloads to the recorder, but never let
+        // one hide a concurrent reload with visible UI.
+        if (this.handlesReload(source)) {
+          reloading = source;
+          break;
+        }
+        reloading ??= source;
       }
     }
 
