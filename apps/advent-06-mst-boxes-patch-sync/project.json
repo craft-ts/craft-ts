@@ -1,0 +1,55 @@
+{
+  "name": "advent-06-mst-boxes-patch-sync",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/advent-06-mst-boxes-patch-sync/src",
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/apps/advent-06-mst-boxes-patch-sync"],
+      "options": {
+        "command": "npx vite build --config apps/advent-06-mst-boxes-patch-sync/vite.config.ts"
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vite --config apps/advent-06-mst-boxes-patch-sync/vite.config.ts"
+      }
+    },
+    "typecheck": {
+      "dependsOn": [],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx tsc -p apps/advent-06-mst-boxes-patch-sync/tsconfig.json --noEmit --pretty false"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/advent-06-mst-boxes-patch-sync",
+        "command": "npx eslint . --max-warnings 0"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vitest run --config apps/advent-06-mst-boxes-patch-sync/vitest.config.ts"
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "npx playwright test --config apps/advent-06-mst-boxes-patch-sync/playwright.config.ts"
+      }
+    },
+    "architecture": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vitest run --config apps/advent-06-mst-boxes-patch-sync/vitest.architecture.config.ts"
+      }
+    }
+  }
+}
