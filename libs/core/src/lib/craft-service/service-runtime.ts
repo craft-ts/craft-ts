@@ -34,6 +34,7 @@ import { injectFnWrapper } from '../fn-wrapper';
 import { SHORTCUT_MEMBER } from '../craft-primitive-gen';
 import { markNamedReactiveProperties } from '../yieldable';
 import { ɵrunOutsideScheduledContext } from '../temporal-runtime';
+import { PROVIDERS_CALLBACK, type ProvidersOperator } from '../with-providers';
 import {
   SERVICE_RUNTIME_DEFINITION,
   SERVICE_REQUIREMENT_TOKEN,
@@ -113,7 +114,6 @@ export type CraftServiceRuntimeOptions = {
   requirement?: ServiceRequirement<unknown>;
   browserBoundary?: boolean;
   appStart?: boolean;
-  providers?: readonly Provider[];
   collection?: boolean;
 };
 
@@ -134,7 +134,6 @@ export function ɵcraftValueService<
     name: Name;
     providedIn: Scope;
     browserBoundary?: BrowserBoundary;
-    providers?: readonly Provider[];
     collection?: boolean;
   },
   factory: Factory &
@@ -259,7 +258,7 @@ export function createCraftServiceApi(
     browserBoundary: options.browserBoundary ?? false,
     appStart: options.appStart ?? false,
     collection: options.collection ?? false,
-    providers: options.providers,
+    providers: [],
     requirement: options.requirement,
     // Only function-scoped services accept call-site inputs. A provider's
     // factory parameter is its private $provided configuration, so shortcut
@@ -321,6 +320,26 @@ export function createCraftServiceApi(
     runtimeDefinition,
   });
   api[metaDataName] = serviceMetaData;
+
+  // `.pipe(withProviders(() => [...]))` gives the service its own providers.
+  // The API is registered under the service's name, so the pipe extends this
+  // definition in place and hands the same API back; only its type changes.
+  Object.defineProperty(api, 'pipe', {
+    value: (operator: ProvidersOperator<undefined>) => {
+      const readProviders = operator?.[PROVIDERS_CALLBACK];
+      if (typeof readProviders !== 'function') {
+        throw new Error(
+          `craftService("${options.name}") can only be piped through withProviders(...).`,
+        );
+      }
+      runtimeDefinition.providers = [
+        ...(runtimeDefinition.providers ?? []),
+        ...readProviders(undefined),
+      ];
+      return api;
+    },
+    enumerable: false,
+  });
 
   attachServiceRuntimeMeta(injectHelper, serviceMetaData);
   attachServiceRuntimeMeta(api[serviceName], serviceMetaData);

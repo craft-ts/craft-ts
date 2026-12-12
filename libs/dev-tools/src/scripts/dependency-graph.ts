@@ -2233,6 +2233,7 @@ function linkPipedProviders(builder: GraphBuilder): void {
   const hosts = new Map<Node, DependencyGraphNode>([
     ...builder.components.map(({ call, node }) => [call, node] as const),
     ...builder.appConfigs.map(({ call, node }) => [call, node] as const),
+    ...builder.services.map(({ call, node }) => [call, node] as const),
   ]);
   for (const sourceFile of builder.project.getSourceFiles()) {
     if (sourceFile.isDeclarationFile()) continue;

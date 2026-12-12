@@ -111,21 +111,17 @@ shows the complete example.
 
 ## Giving the service its own providers
 
-The service config also takes `providers`, for dependencies that should be
-scoped to this service rather than to whoever mounts it:
+Pipe `withProviders` onto the service for dependencies that should be scoped
+to this service rather than to whoever mounts it:
 
 ```typescript
 export const { TaskList } = craftService(
-  {
-    name: 'TaskList',
-    providedIn: 'function',
-    providers: [provideTaskApi()],
-  },
+  { name: 'TaskList', providedIn: 'function' },
   function* () {
     const api = yield* TaskApi();
     // …
   },
-);
+).pipe(withProviders(() => [provideTaskApi()]));
 ```
 
 Note this is a different thing from `provideTaskList()`, which is the helper

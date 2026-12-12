@@ -2,6 +2,7 @@ import {
   provideCraftRouter,
   provideLoopGuard,
   type CraftLoopGuardGlobal,
+  type CraftServiceProvider,
   type LoopActivity,
   type LoopGuard,
 } from '@craft-ts/core';
@@ -12,6 +13,7 @@ import {
 import { runInCraftContext } from './host-runtime';
 import { CraftRouterOutlet } from './craft-router-outlet';
 import { renderCraftComponent } from './testing';
+import type { CraftComponent } from './types';
 
 /**
  * "The page settles": mount a page, watch it for a few seconds, fail if the
@@ -155,7 +157,14 @@ function stabilityProviders(
   });
 }
 
-type RenderOptions = NonNullable<Parameters<typeof renderCraftComponent>[1]>;
+/**
+ * What the page receives. The component is erased here (any page), so its
+ * providers are not proven at compile time: the injector still fails at mount.
+ */
+type RenderOptions = {
+  readonly props?: unknown;
+  readonly providers?: readonly CraftServiceProvider[];
+};
 
 /**
  * Mounts a component and fails if it does more than its budget allows while
@@ -169,7 +178,7 @@ type RenderOptions = NonNullable<Parameters<typeof renderCraftComponent>[1]>;
  * ```
  */
 export async function expectPageToSettle(
-  component: Parameters<typeof renderCraftComponent>[0],
+  component: CraftComponent<any>,
   options: PageStabilityOptions &
     Pick<RenderOptions, 'props' | 'providers'> & {
       /** Runs once mounted, before the watch starts (a click, a navigation). */
@@ -180,8 +189,8 @@ export async function expectPageToSettle(
 ): Promise<PageStabilityReport> {
   const settleMs = options.settleMs ?? 1500;
   const wait = options.wait ?? realWait;
-  const rendered = await renderCraftComponent(component, {
-    ...(options.props ? { props: options.props } : {}),
+  const rendered = await renderCraftComponent(component as never, {
+    ...(options.props ? { props: options.props as never } : {}),
     providers: [
       ...(options.providers ?? []),
       ...(stabilityProviders(options.budget, settleMs) as never[]),

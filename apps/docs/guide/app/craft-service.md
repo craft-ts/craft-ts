@@ -199,15 +199,14 @@ and `function` for reusable per-call logic. The full decision guide is
 
 ## Scoping providers to the service
 
-Use `providers` in the service config when the service factory itself needs locally-scoped dependencies:
+Pipe `withProviders` onto the service when its factory itself needs
+locally-scoped dependencies. It is the same operator as on components,
+primitives and the application config; the callback is read once, when the
+definition is created:
 
 ```typescript
-const { UserFacade } = craftService(
-  {
-    name: 'UserFacade',
-    providedIn: 'global',
-    providers: [provideUserApi(), provideUserLogger()],
-  },
+const { UserFacade, provideUserFacade } = craftService(
+  { name: 'UserFacade', providedIn: 'toProvide' },
   function* () {
     const api = yield* UserApi();
     const logger = yield* UserLogger();
@@ -217,8 +216,19 @@ const { UserFacade } = craftService(
       return api.updateUser({ ...user, name });
     });
   },
-);
+).pipe(withProviders(() => [provideUserApi(), provideUserLogger()]));
 ```
+
+The providers belong to the service's own scope: only the service sees them.
+The services they provide are no longer requested of whoever mounts
+`UserFacade`, so `provideUserFacade()` alone is enough, while the dependencies
+the piped providers themselves yield move up to that mounting site. A provider
+list that can change at runtime (a conditional, a widened array) proves
+nothing: its services stay required. `craftService({ providers: [...] }, ...)`
+no longer exists.
+
+`withProviders` can be piped several times; the lists add up in order. It is
+not available on `providedIn: 'abstract'`, which has no factory.
 
 This is separate from `provideUserFacade()`, which is only generated for provider-capable scopes like `toProvide`.
 

@@ -26,6 +26,7 @@ import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { craftGen } from './craft-gen';
+import { withProviders } from './with-providers';
 
 // todo later ne pas passer d'input et passer une dérivation inject...
 
@@ -2568,19 +2569,17 @@ describe('craftService — providers', () => {
     };
 
     const { TrackedService } = craftService(
-      {
-        name: 'TrackedService',
-        providedIn: 'global',
-        providers: [
-          provideFnWrapper(
-            'Warning: dependency injection here is not type-safe and may fail at runtime',
-            trackingWrapper,
-          ),
-        ],
-      },
+      { name: 'TrackedService', providedIn: 'global' },
       function* () {
         yield* craftExpose('value', () => 1);
       },
+    ).pipe(
+      withProviders(() => [
+        provideFnWrapper(
+          'Warning: dependency injection here is not type-safe and may fail at runtime',
+          trackingWrapper,
+        ),
+      ]),
     );
 
     CraftTestBed.runInCraftContext(() => {
@@ -2599,19 +2598,17 @@ describe('craftService — providers', () => {
     };
 
     const { SiblingA } = craftService(
-      {
-        name: 'SiblingA',
-        providedIn: 'global',
-        providers: [
-          provideFnWrapper(
-            'Warning: dependency injection here is not type-safe and may fail at runtime',
-            trackingWrapper,
-          ),
-        ],
-      },
+      { name: 'SiblingA', providedIn: 'global' },
       function* () {
         yield* craftExpose('value', () => 1);
       },
+    ).pipe(
+      withProviders(() => [
+        provideFnWrapper(
+          'Warning: dependency injection here is not type-safe and may fail at runtime',
+          trackingWrapper,
+        ),
+      ]),
     );
     const { SiblingB } = craftService(
       { name: 'SiblingB', providedIn: 'global' },

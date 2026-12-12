@@ -19,29 +19,7 @@ import { example } from '../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
 
 export const { Counter } = craftService(
-  {
-    name: 'Counter',
-    providedIn: 'global',
-    providers: [
-      provideFnWrapper(
-        'Warning: dependency injection here is not type-safe and may fail at runtime',
-        function* (factory, thisArg, args) {
-          const context = injectStateMethodRuntimeContext();
-
-          if (!context) {
-            return yield* factory.apply(thisArg, args);
-          }
-
-          const before = context.get();
-          const result = yield* factory.apply(thisArg, args);
-          const after = context.get();
-
-          yield* Console.log('[Counter/count]', { before, after });
-          return result;
-        },
-      ),
-    ],
-  },
+  { name: 'Counter', providedIn: 'global' },
   function* () {
     yield* state('count', 0, function* ({ update, set }) {
       yield* craftMethod('increment', () => update((n) => n + 1));
@@ -49,6 +27,26 @@ export const { Counter } = craftService(
       yield* craftMethod('reset', () => set(0));
     });
   },
+).pipe(
+  withProviders(() => [
+    provideFnWrapper(
+      'Warning: dependency injection here is not type-safe and may fail at runtime',
+      function* (factory, thisArg, args) {
+        const context = injectStateMethodRuntimeContext();
+
+        if (!context) {
+          return yield* factory.apply(thisArg, args);
+        }
+
+        const before = context.get();
+        const result = yield* factory.apply(thisArg, args);
+        const after = context.get();
+
+        yield* Console.log('[Counter/count]', { before, after });
+        return result;
+      },
+    ),
+  ]),
 );
 
 export const { CraftServiceCounterView, provideCraftServiceCounterView } =

@@ -429,76 +429,52 @@ type CascadeRouteEntryError<
     : []
   : [];
 
-// Unrolls 4 routes per recursion step (same shape as RoutesErrorMessagesByIndex
-// in app-checked-di.ts) to stay well below the TS2589 limit even for large
-// route arrays.
+// The errors of every route, one tuple per route. A mapped type over the
+// `META_DATA` tuple visits each entry without recursion: the cost grows with
+// the number of routes, never the nesting depth. (A recursion that unrolled
+// four routes per step and spread its own result was not tail-recursive and
+// hit TS2589 around two hundred routes.)
+type CascadeErrorsPerRoute<
+  ParentNames extends string,
+  ParentValues,
+  RoutesMeta extends readonly unknown[],
+  ParentInputNames extends string,
+> = {
+  [Index in keyof RoutesMeta]: CascadeRouteEntryError<
+    ParentNames,
+    ParentValues,
+    ParentInputNames,
+    RoutesMeta[Index]
+  >;
+};
+
+// Joins the per-route tuples in route order. Tail-recursive (the accumulator
+// carries the result), so TypeScript runs it as a loop.
+type ConcatErrorTuples<
+  Tuples extends readonly unknown[],
+  Acc extends readonly string[] = [],
+> = Tuples extends readonly [infer Head, ...infer Tail]
+  ? ConcatErrorTuples<
+      Tail,
+      Head extends readonly string[] ? [...Acc, ...Head] : Acc
+    >
+  : Acc;
+
 type AggregateCascadeErrorsByIndex<
   ParentNames extends string,
   ParentValues,
   RoutesMeta extends readonly unknown[],
   ParentInputNames extends string = never,
-  Traversed extends readonly unknown[] = readonly [],
 > = number extends RoutesMeta['length']
   ? []
-  : Traversed['length'] extends RoutesMeta['length']
-    ? []
-    : [...Traversed, unknown]['length'] extends RoutesMeta['length']
-      ? [
-          ...CascadeRouteEntryError<
-            ParentNames,
-            ParentValues,
-            ParentInputNames,
-            RoutesMeta[Traversed['length']]
-          >,
-        ]
-      : [...Traversed, unknown, unknown]['length'] extends RoutesMeta['length']
-        ? [
-            ...CascadeRouteEntryError<
-              ParentNames,
-              ParentValues,
-              ParentInputNames,
-              RoutesMeta[Traversed['length']]
-            >,
-            ...CascadeRouteEntryError<
-              ParentNames,
-              ParentValues,
-              ParentInputNames,
-              RoutesMeta[[...Traversed, unknown]['length']]
-            >,
-          ]
-        : [
-            ...CascadeRouteEntryError<
-              ParentNames,
-              ParentValues,
-              ParentInputNames,
-              RoutesMeta[Traversed['length']]
-            >,
-            ...CascadeRouteEntryError<
-              ParentNames,
-              ParentValues,
-              ParentInputNames,
-              RoutesMeta[[...Traversed, unknown]['length']]
-            >,
-            ...CascadeRouteEntryError<
-              ParentNames,
-              ParentValues,
-              ParentInputNames,
-              RoutesMeta[[...Traversed, unknown, unknown]['length']]
-            >,
-            ...CascadeRouteEntryError<
-              ParentNames,
-              ParentValues,
-              ParentInputNames,
-              RoutesMeta[[...Traversed, unknown, unknown, unknown]['length']]
-            >,
-            ...AggregateCascadeErrorsByIndex<
-              ParentNames,
-              ParentValues,
-              RoutesMeta,
-              ParentInputNames,
-              [...Traversed, unknown, unknown, unknown, unknown]
-            >,
-          ];
+  : ConcatErrorTuples<
+      CascadeErrorsPerRoute<
+        ParentNames,
+        ParentValues,
+        RoutesMeta,
+        ParentInputNames
+      >
+    >;
 
 /**
  * Aggregates `RouteCheckedDI` over every leaf route in a `craftRoutes(...)`

@@ -116,28 +116,17 @@ type AppStartDependencyRequestUnion<Yielded> =
       : never
     : never;
 
-type DependencyRequests<Yielded> = UnionToTuple<
+type DependencyRequestUnion<Yielded> =
   | DirectDependencyRequestUnion<Yielded>
-  | AppStartDependencyRequestUnion<Yielded>
+  | AppStartDependencyRequestUnion<Yielded>;
+
+type DependencyRequests<Yielded> = UnionToTuple<
+  DependencyRequestUnion<Yielded>
 >;
 
 type DependencyMetadata<Request> =
   Request extends ServiceYieldRequest<any, any, infer Metadata, any, any>
     ? Metadata
-    : never;
-
-type DependencyName<Request> =
-  DependencyMetadata<Request> extends ServiceTrackingMetadata<
-    infer Name,
-    any,
-    any,
-    any,
-    any,
-    any,
-    any,
-    any
-  >
-    ? Name
     : never;
 
 type NodeDerivedProperties<Node> = Node extends {
@@ -264,7 +253,7 @@ export type ResolveServiceTrackingMetadata<Metadata> =
     ? ServiceDependencies<
         Scope,
         MergeDependencyNodeMaps<
-          BuildDependencyMap<DependencyRequests<Yielded>>,
+          BuildDependencyMapFromUnion<DependencyRequestUnion<Yielded>>,
           TrackedDepsMapFromYielded<Yielded>
         >,
         WithServiceNodeFlags<Derived, BrowserBoundary, AppStart>
@@ -303,9 +292,8 @@ export type ServiceHelperDependencyMapOf<Value> =
     ? ExtractServiceHelperDependencyMap<Value>
     : {};
 
-export type ServiceDependencyMapFromYielded<Yielded> = BuildDependencyMap<
-  DependencyRequests<Yielded>
->;
+export type ServiceDependencyMapFromYielded<Yielded> =
+  BuildDependencyMapFromUnion<DependencyRequestUnion<Yielded>>;
 
 type DependencyMapFromValue<Value> = Value extends {
   readonly [SERVICE_HELPER_DEPENDENCIES]?: infer Dependencies extends object;
@@ -358,36 +346,62 @@ type DependencyDefinition<Request> = ResolveServiceTrackingMetadata<
   DependencyMetadata<Request>
 >;
 
-type DependencyRecord<Request> =
-  DependencyMetadata<Request> extends ServiceTrackingMetadata<
-    infer Name extends string,
-    any,
-    any,
-    any,
-    any,
-    any,
-    any,
-    any
-  >
-    ? // Some yield requests (e.g. raw injector helpers like `HostTag`)
-      // are structurally compatible with `ServiceYieldRequest<any, any, any>`
-      // but carry no explicit metadata, so `Name` widens to `string`. Without
-      // this guard, `[Key in string]` would emit an index signature that
-      // corrupts the merged deps map for every other entry.
-      string extends Name
-      ? {}
-      : { [Key in Name]: DependencyDefinition<Request> }
-    : {};
-
-type BuildDependencyMap<
-  Requests extends unknown[],
-  Accumulator extends object = {},
-> = Requests extends [infer First, ...infer Rest]
-  ? BuildDependencyMap<
-      Rest,
-      MergeDependencyNodeMaps<Accumulator, DependencyRecord<First>>
+// The literal service name a request yields, or `never`: no metadata, or a
+// name widened to `string` (raw injector helpers such as `HostTag` match
+// `ServiceYieldRequest` without metadata). A `string` key would become an index
+// signature and corrupt every other entry of the map.
+type LiteralDependencyName<Request> = Request extends unknown
+  ? DependencyMetadata<Request> extends ServiceTrackingMetadata<
+      infer Name extends string,
+      any,
+      any,
+      any,
+      any,
+      any,
+      any,
+      any
     >
-  : Simplify<Accumulator>;
+    ? string extends Name
+      ? never
+      : Name
+    : never
+  : never;
+
+// The definitions of every request yielding the service `Name`.
+type DependencyDefinitionsNamed<
+  Requests,
+  Name extends string,
+> = Requests extends unknown
+  ? Name extends LiteralDependencyName<Requests>
+    ? DependencyDefinition<Requests>
+    : never
+  : never;
+
+type MergeDependencyDefinitions<Definitions extends unknown[]> =
+  Definitions extends [infer First, ...infer Rest]
+    ? Rest extends []
+      ? First
+      : MergeDependencyNodes<First, MergeDependencyDefinitions<Rest>>
+    : never;
+
+/**
+ * The dependency map of the services yielded, keyed by name: one mapped type
+ * over the union of the requests, with no fold over them.
+ *
+ * A fold (`UnionToTuple`, then one `MergeDependencyNodeMaps` per request) is
+ * quadratic and nests one deferred merge per yielded service: a service
+ * yielding about twenty-five services exceeded the instantiation depth
+ * (TS2589) once a component read its contract. Here each name is resolved on
+ * its own; only a service yielded several times with different tracking (two
+ * sets of derived properties) is merged, over its own few definitions.
+ */
+type BuildDependencyMapFromUnion<Requests> = Simplify<{
+  [Name in LiteralDependencyName<Requests>]: UnionToTuple<
+    DependencyDefinitionsNamed<Requests, Name>
+  > extends infer Definitions extends unknown[]
+    ? MergeDependencyDefinitions<Definitions>
+    : never;
+}>;
 
 type NormalizeWholeServiceUsage<Derived> = [Derived] extends [undefined]
   ? WholeServiceUsageTracking

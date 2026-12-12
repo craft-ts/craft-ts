@@ -13,7 +13,11 @@ import { craftMethod } from './craft-method';
 import { craftUse } from './craft-use';
 import { craftExpose, type HelperDependencyMap } from './craft-primitive-gen';
 import type { ResolveGeneratorResult } from './craft-generator-runtime';
-import { craftService, type GetServiceDependencies } from './craft-service';
+import {
+  abstract,
+  craftService,
+  type GetServiceDependencies,
+} from './craft-service';
 import { query } from './query';
 import { state } from './state';
 import { withProviders, type ProvidersOperator } from './with-providers';
@@ -321,5 +325,160 @@ describe('withProviders explicit type arguments', () => {
     // It needs the input, which a primitive does not supply.
     // @ts-expect-error a primitive supplies no input.
     state('explicit2', 0).pipe(operator);
+  });
+});
+
+describe('withProviders on services', () => {
+  const { PipedCartApi: CartApi, providePipedCartApi: provideCartApi } =
+    craftService(
+      { name: 'PipedCartApi', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('total', 42);
+      },
+    );
+  const { PipedClock: Clock, providePipedClock: provideClock } = craftService(
+    { name: 'PipedClock', providedIn: 'toProvide' },
+    function* () {
+      yield* craftExpose('now', 1);
+    },
+  );
+
+  it('offers .pipe on a concrete service only, and hands the same API back', () => {
+    const api = craftService(
+      { name: 'PipedSame', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('value', 1);
+      },
+    );
+    const piped = api.pipe(withProviders(() => []));
+    expect(piped).toBe(api);
+    expect(Object.keys(api)).not.toContain('pipe');
+
+    const contract = craftService(
+      { name: 'PipedAbstract', providedIn: 'abstract' },
+      abstract<{ value: number }>(),
+    );
+    expect('pipe' in contract).toBe(false);
+  });
+
+  it('rejects an operator that is not withProviders', () => {
+    const api = craftService(
+      { name: 'PipedBad2', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('value', 1);
+      },
+    );
+    // @ts-expect-error only provider operators can be piped onto a service.
+    expect(() => api.pipe(() => undefined)).toThrow();
+  });
+
+  it('satisfies a service the factory yields with the piped providers', () => {
+    const { PipedCheckout, providePipedCheckout } = craftService(
+      { name: 'PipedCheckout', providedIn: 'toProvide' },
+      function* () {
+        const cart = yield* CartApi();
+        yield* craftExpose('total', cart.total);
+      },
+    ).pipe(withProviders(() => [provideCartApi()]));
+
+    CraftTestBed.configureTestingModule({
+      providers: [providePipedCheckout()],
+    });
+    CraftTestBed.runInCraftContext(() => {
+      expect(craftUse(PipedCheckout()).total).toBe(42);
+    });
+  });
+
+  it('keeps the dependency without the pipe and drops it with it', () => {
+    const { Plain: _Plain } = craftService(
+      { name: 'Plain', providedIn: 'toProvide' },
+      function* () {
+        yield* CartApi();
+      },
+    );
+    const { Piped: _Piped } = craftService(
+      { name: 'Piped', providedIn: 'toProvide' },
+      function* () {
+        yield* CartApi();
+      },
+    ).pipe(withProviders(() => [provideCartApi()]));
+    const { Partial: _Partial } = craftService(
+      { name: 'Partial', providedIn: 'toProvide' },
+      function* () {
+        yield* CartApi();
+        yield* Clock();
+      },
+    ).pipe(withProviders(() => [provideCartApi()]));
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof _Plain>['dependencies']
+    >().toEqualTypeOf<'PipedCartApi'>();
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof _Piped>['dependencies']
+    >().toEqualTypeOf<never>();
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof _Partial>['dependencies']
+    >().toEqualTypeOf<'PipedClock'>();
+  });
+
+  it('takes the dependencies of the piped providers in place of the satisfied ones', () => {
+    const { PipedWorker: Worker, providePipedWorker: provideWorker } =
+      craftService(
+        { name: 'PipedWorker', providedIn: 'toProvide' },
+        function* () {
+          yield* Clock();
+        },
+      );
+    const { PipedTop: _Top } = craftService(
+      { name: 'PipedTop', providedIn: 'toProvide' },
+      function* () {
+        yield* Worker();
+      },
+    ).pipe(withProviders(() => [provideWorker()]));
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof _Top>['dependencies']
+    >().toEqualTypeOf<'PipedClock'>();
+  });
+
+  it('proves nothing from a conditional provider list', () => {
+    const flag = Boolean(Date.now());
+    const { PipedConditional: _Top } = craftService(
+      { name: 'PipedConditional', providedIn: 'toProvide' },
+      function* () {
+        yield* CartApi();
+      },
+    ).pipe(withProviders(() => (flag ? [provideCartApi()] : [])));
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof _Top>['dependencies']
+    >().toEqualTypeOf<'PipedCartApi'>();
+  });
+
+  it('scopes the providers to the service', () => {
+    const { Scoped } = craftService(
+      { name: 'Scoped', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('value', 1);
+      },
+    ).pipe(withProviders(() => [provideCartApi()]));
+    void Scoped;
+    CraftTestBed.runInCraftContext(() => {
+      expect(() => craftUse(CartApi())).toThrow();
+    });
+  });
+
+  it('accumulates several pipes', () => {
+    const { Multi, provideMulti } = craftService(
+      { name: 'Multi', providedIn: 'toProvide' },
+      function* () {
+        const cart = yield* CartApi();
+        const clock = yield* Clock();
+        yield* craftExpose('sum', cart.total + clock.now);
+      },
+    )
+      .pipe(withProviders(() => [provideCartApi()]))
+      .pipe(withProviders(() => [provideClock()]));
+    CraftTestBed.configureTestingModule({ providers: [provideMulti()] });
+    CraftTestBed.runInCraftContext(() => {
+      expect(craftUse(Multi()).sum).toBe(43);
+    });
   });
 });

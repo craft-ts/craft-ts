@@ -1,14 +1,13 @@
 import { loadCraftComponent } from '@craft-ts/component';
 import {
-  CRAFT_SERVICE_PROVIDER_BRAND,
   assertExhaustiveRouteExceptions,
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
   type CanRun,
-  type ComponentDepsOf,
+  type CraftCompiledRoute,
   type CraftRouteExceptionType,
-  type RouteCheckedDI,
+  type ValidateCascadeRoutesFile,
   type ViewTransitionPayloadDef,
 } from '@craft-ts/core';
 import { authGuard } from './guard/auth.guard';
@@ -620,6 +619,14 @@ declare module '@craft-ts/core' {
 
 assertExhaustiveRouteExceptions(demoRoutes);
 
+/**
+ * The compiled routes, with an explicit type. Files that only mount the routes
+ * (the app config) read this annotation instead of inferring the whole
+ * `craftRoutes(...)` call again in their own type checker.
+ */
+export const demoRouteList: readonly CraftCompiledRoute[] =
+  demoRoutes.toRoutes();
+
 /* demo-check: guard-registry */
 declare module '@craft-ts/core' {
   interface CraftGlobalExceptionRegistry {
@@ -654,411 +661,19 @@ declare module '@craft-ts/core' {
   }
 }
 /* demo-check-end */
-type DemoRouteCheckedDI<
-  Component,
-  RouteInputs extends string = never,
-  Context extends string = 'demo route component',
-  RouteProviderNames extends string = never,
-> = RouteCheckedDI<
-  ComponentDepsOf<Component>,
-  AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute' | RouteProviderNames,
-  AppProvidedValues,
-  Context,
-  RouteInputs
->;
 
-type RouteProviderNames<RouteDefinition> = RouteDefinition extends {
-  providersFn: infer Factory;
-}
-  ? Factory extends (...args: never[]) => infer Providers
-    ? Providers extends readonly (infer Provider)[]
-      ? Provider extends {
-          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: {
-            name: infer Name extends string;
-          };
-        }
-        ? Name
-        : never
-      : never
-    : never
-  : never;
-
-type QueryParamsRouteProviderNames = RouteProviderNames<
-  Extract<(typeof demoRoutes)['_routes'][number], { path: 'query-params' }>
->;
-
-/* demo-check: debounced-web-search */
-type _CanRunDebouncedWebSearch = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/debounced-web-search/debounced-web-search'))['default'],
-    never,
-    'path: "debounced-web-search"'
+// One DI proof for every route of the collection. Each route is checked against
+// what its mount point provides (the app config, plus the router services) and
+// what the route itself provides: its `.withProviders(...)`, its path params and
+// its data. A broken route is named in the error, e.g.
+//   'The craftServiceUserDetailView service is not provided in path: "craft-service/user-detail"'.
+type _CanRunDemoRoutes = CanRun<
+  ValidateCascadeRoutesFile<
+    AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute',
+    AppProvidedValues,
+    typeof demoRoutes
   >
 >;
-/* demo-check-end */
-/* demo-check: query */
-type _CanRunQuery = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/query/query'))['default'],
-    'userId',
-    'path: "query/:userId"',
-    'UserIdPathParams'
-  >
->;
-/* demo-check-end */
-/* demo-check: mutation */
-type _CanRunMutation = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/mutation/mutation'))['default'],
-    'userId',
-    'path: "mutation/:userId"',
-    'UserIdPathParams'
-  >
->;
-/* demo-check-end */
-/* demo-check: i18n */
-type _CanRunTypeSafeI18nDemo = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/i18n/type-safe-i18n-demo'))['TypeSafeI18nDemo'],
-    never,
-    'path: "i18n"'
-  >
->;
-/* demo-check-end */
-/* demo-check: design-system */
-type _CanRunDesignSystem = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/design-system/design-system-demo'))['designSystemDemo'],
-    never,
-    'path: "design-system"'
-  >
->;
-/* demo-check-end */
-/* demo-check: design-system-scroll */
-type _CanRunDesignSystemScroll = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/design-system/scroll'))['ScrollDemo'],
-    never,
-    'path: "design-system/scroll"'
-  >
->;
-/* demo-check-end */
-/* demo-check: herbier */
-type _CanRunHerbierGallery = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/herbier/herbier-gallery'))['HerbierGallery'],
-    never,
-    'path: "herbier"'
-  >
->;
-/* demo-check-end */
-/* demo-check: home */
-type _CanRunComponentDemo = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/component-demo'))['componentDemo'],
-    never,
-    'path: ""'
-  >
->;
-/* demo-check-end */
-/* demo-check: content-projection */
-type _CanRunContentProjection = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/content-projection-demo'))['contentProjectionDemo'],
-    never,
-    'path: "content-projection"'
-  >
->;
-/* demo-check-end */
-/* demo-check: component-composition */
-type _CanRunComponentComposition = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/component-composition-demo'))['componentCompositionDemo'],
-    never,
-    'path: "component-composition"'
-  >
->;
-/* demo-check-end */
-/* demo-check: pending-node */
-type _CanRunPendingBlock = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/pending-node-demo'))['default'],
-    never,
-    'path: "pending-node"'
-  >
->;
-/* demo-check-end */
-/* demo-check: pending-node-exception */
-type _CanRunPendingBlockException = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/pending-node-exception-demo'))['default'],
-    never,
-    'path: "pending-node/exception"'
-  >
->;
-/* demo-check-end */
-/* demo-check: css-vars */
-type _CanRunCssVars = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/css-vars-demo'))['default'],
-    never,
-    'path: "css-vars"'
-  >
->;
-/* demo-check-end */
-/* demo-check: css-vars-required */
-type _CanRunCssVarsRequired = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/css-vars-required-demo'))['default'],
-    never,
-    'path: "css-vars/required"'
-  >
->;
-/* demo-check-end */
-/* demo-check: css-vars-inheritance */
-type _CanRunCssVarsInheritance = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/css-vars-inheritance-demo'))['default'],
-    never,
-    'path: "css-vars/inheritance"'
-  >
->;
-/* demo-check-end */
-/* demo-check: css-vars-forwarding */
-type _CanRunCssVarsForwarding = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/css-vars-forwarding-demo'))['default'],
-    never,
-    'path: "css-vars/forwarding"'
-  >
->;
-/* demo-check-end */
-/* demo-check: css-vars-property */
-type _CanRunCssVarsProperty = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/component/css-vars-property-demo'))['default'],
-    never,
-    'path: "css-vars/property"'
-  >
->;
-/* demo-check-end */
-/* demo-check: list-with-pagination */
-type _CanRunListWithPagination = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/list-with-pagination/list-with-pagination'))['default'],
-    never,
-    'path: "list-with-pagination"'
-  >
->;
-/* demo-check-end */
-/* demo-check: granular-mutation */
-type _CanRunGranularMutation = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/granular-mutation/granular-mutation'))['default'],
-    never,
-    'path: "granular-mutation"'
-  >
->;
-/* demo-check-end */
-/* demo-check: full-demo */
-type _CanRunFullDemo = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/full-demo/full-demo'))['default'],
-    never,
-    'path: "full-demo"'
-  >
->;
-/* demo-check-end */
-/* demo-check: pixel-art */
-type _CanRunPixelArt = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/pixel-art/pixel-art'))['default'],
-    never,
-    'path: "pixel-art"'
-  >
->;
-/* demo-check-end */
-/* demo-check: pixel-art-matrix */
-type _CanRunPixelArtMatrix = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/pixel-art-matrix/pixel-art-matrix'))['default'],
-    never,
-    'path: "pixel-art-matrix"'
-  >
->;
-/* demo-check-end */
-/* demo-check: control-room */
-type _CanRunControlRoom = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/control-room/control-room'))['default'],
-    never,
-    'path: "control-room"'
-  >
->;
-/* demo-check-end */
-/* demo-check: exceptions */
-type _CanRunExceptions = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/exceptions/exceptions'))['default'],
-    never,
-    'path: "exceptions"'
-  >
->;
-/* demo-check-end */
-/* demo-check: exception-query-params */
-type _CanRunExceptionQueryParams = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/exceptions/exception-query-params'))['default'],
-    never,
-    'path: "exception-query-params"'
-  >
->;
-/* demo-check-end */
-/* demo-check: craft-lazy-layout */
-type _CanRunLazyLayout = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/craft/lazy-layout/lazy-layout'))['default'],
-    'teamId' | 'someParentRouteData',
-    'path: "craft/lazy-layout/:teamId"'
-  >
->;
-/* demo-check-end */
-/* demo-check: state-machine-list */
-type _CanRunStateMachineList = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/state-machine-list/task-board'))['default'],
-    never,
-    'path: "state-machine-list"'
-  >
->;
-/* demo-check-end */
-/* demo-check: replay-methods */
-type _CanRunReplayMethods = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/replay-methods/replay-methods'))['default'],
-    never,
-    'path: "replay-methods"'
-  >
->;
-/* demo-check-end */
-/* demo-check: temporal-stream-replay */
-type _CanRunTemporalStreamReplay = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/temporal-stream-replay/temporal-stream-replay'))['default'],
-    never,
-    'path: "temporal-stream-replay"'
-  >
->;
-/* demo-check-end */
-/* demo-check: counter */
-type _CanRunCounter = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/counter/counter'))['default'],
-    never,
-    'path: "counter"'
-  >
->;
-/* demo-check-end */
-/* demo-check: state-machine */
-type _CanRunStateMachine = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/state-machine/profile-editor'))['default'],
-    never,
-    'path: "state-machine"'
-  >
->;
-/* demo-check-end */
-/* demo-check: state-machine-text */
-type _CanRunStateMachineText = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/state-machine/text-editor'))['default'],
-    never,
-    'path: "state-machine-text"'
-  >
->;
-/* demo-check-end */
-/* demo-check: login-form */
-type _CanRunLoginForm = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/primitives/forms/login-form'))['default'],
-    never,
-    'path: "login-form"'
-  >
->;
-/* demo-check-end */
-/* demo-check: craft-service-counter */
-type _CanRunCraftServiceCounter = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/craft-service/craft-service-counter'))['default'],
-    never,
-    'path: "craft-service/counter"'
-  >
->;
-/* demo-check-end */
-/* demo-check: craft-service-register-for */
-type _CanRunCraftServiceRegisterFor = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/craft-service/register-for'))['default'],
-    never,
-    'path: "craft-service/register-for"'
-  >
->;
-/* demo-check-end */
-/* demo-check: craft-service-user-detail */
-type _CanRunCraftServiceUserDetail = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/craft-service/craft-service-user-detail'))['default'],
-    never,
-    'path: "craft-service/user-detail"'
-  >
->;
-/* demo-check-end */
-/* demo-check: demo-send-context */
-type _CanRunDemoSendContext = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/ia/demo-send-context/demo-send-context'))['default'],
-    never,
-    'path: "demo-send-context"'
-  >
->;
-/* demo-check-end */
-/* demo-check: playground */
-type _CanRunPlayground = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/playground/playground'))['default'],
-    never,
-    'path: "playground"'
-  >
->;
-/* demo-check-end */
-/* demo-check: interaction-replay */
-type _CanRunInteractionReplayDemo = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/interaction-replay/interaction-replay-demo'))['InteractionReplayDemo'],
-    never,
-    'path: "interaction-replay"'
-  >
->;
-/* demo-check-end */
-/* demo-check: query-params */
-type _CanRunQueryParams = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/routes/list-with-pagination/qp-list-with-pagination'))['default'],
-    never,
-    'path: "query-params"',
-    QueryParamsRouteProviderNames
-  >
->;
-/* demo-check-end */
-/* demo-check: guard-demo */
-type _CanRunGuardDemo = CanRun<
-  DemoRouteCheckedDI<
-    (typeof import('./examples/routes/guard-demo/GuardDemo'))['GuardDemo'],
-    never,
-    'path: "guard-demo"'
-  >
->;
-/* demo-check-end */
 
 /* demo-check: child-mount-shared */
 type ChildMountCheckedDI<

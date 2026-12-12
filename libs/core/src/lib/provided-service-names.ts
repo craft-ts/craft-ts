@@ -16,13 +16,20 @@ import type {
  * One definition for primitives, components, applications and routes.
  */
 
-export type ProviderMetadata<Provider> = 0 extends 1 & Provider
+export type ProviderMetadata<
+  Provider,
+  Depth extends readonly unknown[] = [],
+> = 0 extends 1 & Provider
   ? never
   : Provider extends { readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Meta }
     ? Meta
-    : Provider extends readonly (infer Entry)[]
-      ? ProviderMetadata<Entry>
-      : never;
+    : // `CraftServiceProvider` contains `CraftServiceProvider[]`: a widened
+      // provider would unfold forever. Nested lists stop well before that.
+      Depth['length'] extends 6
+      ? never
+      : Provider extends readonly (infer Entry)[]
+        ? ProviderMetadata<Entry, [...Depth, unknown]>
+        : never;
 
 type PossibleProviderNames<Providers> =
   ProviderMetadata<Providers> extends infer Meta

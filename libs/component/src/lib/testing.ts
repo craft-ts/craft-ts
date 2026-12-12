@@ -22,7 +22,9 @@ import {
   type ServiceRuntimeOverride,
   type CraftServiceProvider,
   type CompleteServiceDependencyMapFromYielded,
+  type ComponentDepsOf,
   type FlattenDependencyTree,
+  type ProvidedServiceNames,
   type UnknownComponentContractKey,
 } from '@craft-ts/core';
 import {
@@ -629,15 +631,61 @@ export const setupCraftComponentTemplateTest = Object.assign(
   { byRegister: setupCraftComponentTemplateTestImpl },
 );
 
+/**
+ * The services `Component` still needs from its parent once `Providers` is
+ * installed above it. Only a fixed list proves a service (see
+ * `ProvidedServiceNames`). A component typed by hand, `any` or `never` is not
+ * checked: its contract is gone, and the injector still fails at mount.
+ */
+export type CraftComponentMissingProviders<Component, Providers> =
+  IsAny<Component> extends true
+    ? never
+    : [Component] extends [never]
+      ? never
+      : ComponentDepsOf<Component> extends {
+            missingProvider: infer Missing extends object;
+          }
+        ? Exclude<
+            Extract<keyof Missing, string>,
+            ProvidedServiceNames<Providers> | UnknownComponentContractKey
+          >
+        : never;
+
+type RenderOptions<Component, Providers> = {
+  props?: PropsOf<Component>;
+  providers?: Providers;
+};
+
+/**
+ * The options of {@link renderCraftComponent}: optional when the component
+ * needs nothing more, required and refused otherwise, with the services left
+ * to provide named in the error.
+ */
+type RenderArgs<Component, Providers> = [
+  CraftComponentMissingProviders<Component, Providers>,
+] extends [never]
+  ? [options?: RenderOptions<Component, Providers>]
+  : [
+      options: RenderOptions<Component, Providers> & {
+        readonly 'services to provide': CraftComponentMissingProviders<
+          Component,
+          Providers
+        >;
+      },
+    ];
+
+/**
+ * Mounts a component under a test injector holding `providers`.
+ *
+ * Like an application or a route, the test has to provide every service the
+ * component does not provide itself: a missing one is a compile error naming
+ * it, not a mount failure at runtime.
+ */
 export async function renderCraftComponent<
   Component extends CraftComponent<any>,
->(
-  component: Component,
-  options: {
-    props?: PropsOf<Component>;
-    providers?: CraftServiceProvider[];
-  } = {},
-) {
+  const Providers extends readonly CraftServiceProvider[] = [],
+>(component: Component, ...args: RenderArgs<Component, Providers>) {
+  const options: RenderOptions<Component, Providers> = args[0] ?? {};
   const parent = createTestingInjector(options.providers);
   const host = document.createElement('div');
   document.body.append(host);
