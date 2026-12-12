@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "e3d6192049b734a1",
+  "graphHash": "3b5e598cbb3dab25",
   "routes": [
     "",
     "application",
@@ -442,6 +442,7 @@ export const architectureCatalog = {
     "warningHidden",
     "warningText",
     "workspaceInert",
+    "write",
     "writeFromInput",
     "writeTemplateGroup"
   ],
