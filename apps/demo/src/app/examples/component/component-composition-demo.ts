@@ -82,9 +82,7 @@ export const componentCompositionDemo = craftComponent(
       p(ComponentCompositionDemoView.lastHandledException),
       restrictedContent.pipe(
         withDynamicProviders(() => ({
-          when: function* () {
-            return yield* ComponentCompositionDemoView.canReadRestrictedData();
-          },
+          when: ComponentCompositionDemoView.canReadRestrictedData,
           then: () => [
             provideRestrictedData(() => 'accessible'),
             provideRestrictedContentView(),
