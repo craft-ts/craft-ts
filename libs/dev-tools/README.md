@@ -127,7 +127,7 @@ guessing business or lifecycle semantics. Use `--json <path>` for a report.
 (`(ctx) => ({ … })`, `return { … }`, `(ctx) => craftPipe(ctx, …)`) into the
 generator form that yields what it exposes (`yield* craftMethod('name', …)`).
 Name `.md` files on the command line, or pass `--markdown`, to also rewrite the
-```` ```ts ```` fences of your documentation.
+` ```ts ` fences of your documentation.
 
 For standalone markup conversion:
 

@@ -227,7 +227,10 @@ function readGitChurn(
   };
   const repositoryRoot = git(['rev-parse', '--show-toplevel'], rootDir).trim();
   return churnFromGitLog(
-    git(['log', `--since=${since}`, '--name-only', '--pretty=format:'], repositoryRoot),
+    git(
+      ['log', `--since=${since}`, '--name-only', '--pretty=format:'],
+      repositoryRoot,
+    ),
     repositoryRoot,
   );
 }
@@ -386,7 +389,8 @@ if (contrast) {
 } else if (!runStyleQuery(argv)) {
   Promise.resolve()
     .then(async () => {
-      const { options, churnSince, coveragePath, cacheEnabled } = parseArgs(argv);
+      const { options, churnSince, coveragePath, cacheEnabled } =
+        parseArgs(argv);
       const rootDir = resolve(options.rootDir ?? process.cwd());
       const outputOptions: WriteDependencyGraphOptions = {
         ...options,
@@ -408,12 +412,16 @@ if (contrast) {
       return { graph: await writeDependencyGraph(outputOptions, graph), cache };
     })
     .then(({ graph, cache }) => {
-      console.log(`Craft graph cache: ${{
-        hit: 'hit (restored analysis)',
-        miss: 'miss (analysed and stored)',
-        disabled: 'disabled (analysed)',
-        unavailable: 'unavailable (analysed)',
-      }[cache]}.`);
+      console.log(
+        `Craft graph cache: ${
+          {
+            hit: 'hit (restored analysis)',
+            miss: 'miss (analysed and stored)',
+            disabled: 'disabled (analysed)',
+            unavailable: 'unavailable (analysed)',
+          }[cache]
+        }.`,
+      );
       console.log(
         `Craft graph written: ${graph.nodes.length} nodes, ${graph.edges.length} edges.`,
       );
