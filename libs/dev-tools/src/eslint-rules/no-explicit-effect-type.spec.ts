@@ -44,6 +44,42 @@ describe('no-explicit-effect-type', () => {
     );
   });
 
+  it('requires mutationEffect type arguments to be inferred from its imported API', async () => {
+    const result = await lint(`
+      import { mutationEffect as mutate } from '@craft-ts/effect';
+      mutate<string, never>('save', {});
+    `);
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0].message).toContain('Let mutationEffect infer');
+    expect(result.messages[0].suggestions).toBeUndefined();
+  });
+
+  it('requires inference with namespace imports and keeps explicit type arguments unmodified', async () => {
+    const source = `import * as craftEffect from '@craft-ts/effect';
+      craftEffect.mutationEffect<'save'>('save', {});
+      craftEffect.mutationEffect('save', {});`;
+    const result = await lint(source, true);
+    expect(result.messages).toEqual([
+      expect.objectContaining({ messageId: 'mutationEffect' }),
+    ]);
+    expect(result.output).toBeUndefined();
+  });
+
+  it('respects shadowed bindings and unrelated mutationEffect names', async () => {
+    const result = await lint(`
+      import { mutationEffect } from '@craft-ts/effect';
+      mutationEffect<string>('save', {});
+      function local(mutationEffect: (x: string) => void) {
+        mutationEffect<string>('save');
+      }
+      import { mutationEffect as other } from 'other';
+      other<string>('save');
+    `);
+
+    expect(result.messages).toHaveLength(1);
+  });
+
   it('keeps explicit Effect types used as contracts', async () => {
     const result = await lint(`
       import { Effect } from 'effect';

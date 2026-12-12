@@ -1266,7 +1266,16 @@ checks exported arrow functions.
 - `craft-ts/no-craft-computed-side-effects`: forbids writes, asynchronous work and unproven service resolution inside `craftComputed`; only reactive reads, `settled(...)`, `syncEffect(...)`, the synchronous core capabilities and proven i18n readers are allowed (see [Only provable reads go inside a `craftComputed`](#only-provable-reads-go-inside-a-craftcomputed)). The graph-wide counterpart is [`assertCraftComputedPure`](/guide/testing/architecture#assertcraftcomputedpure).
 - `craft-ts/no-effect-outside-loaders`: keeps `params`, methods, `craftComputed(...)`, and `craftEffect(...)` synchronous by allowing Effect values and Effect service reads only in Effect loaders; `no-effect-in-params` remains as a compatibility alias
 - `craft-ts/sync-effect-body`: keeps a body declared synchronous (`SyncOp` in its requirements) free of anything that may suspend — async constructors such as `Effect.sleep`/`Effect.promise`, and members nothing declares synchronous. Type-aware: the ESLint parser must use `projectService: true` or a TypeScript `project`
-- `craft-ts/no-explicit-effect-type`: lets `Effect.gen` infer its complete type instead of repeating an explicit Effect annotation; contracts declared in interfaces and type aliases remain allowed
+- `craft-ts/no-explicit-effect-type`: lets `Effect.gen` infer its complete type instead of repeating an explicit Effect annotation; contracts declared in interfaces and type aliases remain allowed. It also rejects explicit type arguments on imported `mutationEffect` calls; infer them instead. No autofix is offered for this case.
+
+  ```ts
+  // ❌ Explicit generic arguments duplicate mutationEffect's inference
+  mutationEffect<User, never>('save-user', { user });
+
+  // ✅ Let the imported mutationEffect infer its types
+  mutationEffect('save-user', { user });
+  ```
+
 - `craft-ts/prefer-inline-effect-insertion`: keeps the `queryEffect` insertion factory inline so its resource and exception types are inferred without a separate `InsertionParams` context alias
 - `craft-ts/prefer-craft-reactivity`: rejects authored signal/computed/effect/resource APIs, explicit `.subscribe()` calls, and RxJS `Subject`/`BehaviorSubject`/`ReplaySubject`; use `state`, `craftComputed`, `craftEffect`, `query`, and named `source$`/`on$` flows
 - `craft-ts/prefer-craft-service`: keeps services in the `craftService(...)` model
@@ -1509,6 +1518,21 @@ function statusLabel(loading: boolean, failed: boolean) {
 }
 ```
 
+## Put fallbacks after the Craft read
+
+`craft-ts/no-yield-star-nullish-fallback` is an error in the base and Effect
+presets. `yield*` has lower precedence than `??`, so the left example tries to
+pick an iterable **before** it reads the resource. The lint requires the reader
+origin to be recognizable (a local Craft state/resource or a resource insertion);
+it leaves unrelated generator fallbacks alone. No autofix: it changes behavior.
+
+```ts
+// Before: delegates to (todos.value() ?? []).
+const items = yield* todos.value() ?? [];
+// After: fall back if the yielded data is absent.
+const items = (yield* todos.value()) ?? [];
+```
+
 ## Let the framework do the step (`declarative` preset)
 
 Use `craftRules.configs.declarative` to review new code, refactors and migrations,
@@ -1548,6 +1572,7 @@ read the warnings before finishing the review.
 | `craft-ts/no-reactive-navigation`                | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state                                                                           | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions`                                                                                 |
 | `craft-ts/prefer-resource-reload`                | a number only incremented and read by a resource's `params` (attempt, refresh key)                                                                                                                        | the resource's `reload()`, published from its insertion                                                                                                                                                 |
 | `craft-ts/no-delay-relay-primitive`              | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce)                                                                                             | the wait at the start of the consumer's loader: a query drops its running load when its params change                                                                                                   |
+| `craft-ts/prefer-settled-resource-read`          | a derived computation substitutes an empty collection for a resource value that may still be loading                                                                                                      | use `settled(resource)` with `pendingNode` when the view needs real data; keep `value()` for explicit status handling or intentional partial data                                                       |
 | `craft-ts/prefer-resource-default-value`         | a `craftComputed` returning only `resource.value() ?? fallback`                                                                                                                                           | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole                                                                                                                  |
 | `craft-ts/prefer-resource-status-flags`          | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined`                                                                                                       | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained)                                        |
 | `craft-ts/no-mirrored-resource-value`            | a `state` that directly copies a query or process value                                                                                                                                                   | read the resource value where it is needed                                                                                                                                                              |
@@ -1555,6 +1580,25 @@ read the warnings before finishing the review.
 | `craft-ts/no-untracked-input-read`               | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                                                |
 | `craft-ts/no-sequential-primitive-actions`       | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                                             |
 | `craft-ts/prefer-insert-state-react-on-mutation` | a state insertion writing when a loader-backed mutation's value changes                                                                                                                                   | declare the successful-result reaction with `insertStateReactOnMutation`                                                                                                                                |
+
+### Prefer a settled read for a derived data view
+
+```ts
+// Before: the same total is shown for an empty list and a missing result.
+const total = yield* craftComputed('total', function* () {
+  const items = (yield* todos.value()) ?? [];
+  return items.length;
+});
+// After: read the settled data; render `total` under a pendingNode.
+const total = yield* craftComputed('total', function* () {
+  const items = yield* settled(todos);
+  return items.length;
+});
+```
+
+`prefer-settled-resource-read` warns only during declarative review. The change
+requires a [pending boundary and appropriate exception handling](/guide/components/pending-node),
+so there is no autofix. An explicitly status-aware computed is left alone.
 
 ### Reactive input reads
 
@@ -1604,7 +1648,12 @@ must explicitly perform two actions can keep them together.
 
 A `craftMethod`, or a function published with `craftExpose`, counts as part of
 the gesture that calls it. `['warn', { craftMethod: 'report' }]` reports those
-too. A named helper is never reported, because its caller is not visible.
+too. An arbitrary named helper is not analyzed. One narrow case is checked: a named
+handler directly attached to a same-file template event that starts a local
+service mutation and then immediately writes a state of that service. If the
+write depends on successful completion, move it to `insertStateReactOnMutation`
+in the state insertion. Intentional optimistic clearing needs explicit recovery.
+There is no autofix.
 Navigation is left to `no-reactive-navigation`.
 
 For an entirely local submit, a `craftMethod` can emit one event whether it is
@@ -2259,6 +2308,11 @@ forNode(
 The rule is diagnostic-only because choosing the insertion belongs to the
 primitive that owns the collection. `insertDeepYieldable('products')` leaves
 `catalog.products` unchanged and adds `catalog.deepYieldableProducts`.
+
+For a filtered `craftComputed`, keep the filtered list derived. Wrap its reader
+once with `deepYieldable(visibleTodos)` in the model, expose it with `craftExpose`,
+and pass that exposed reader directly to `forNode`. Do not add a mirror state or
+adapt each row in the template.
 
 ### Yield insertion writes from generator methods
 

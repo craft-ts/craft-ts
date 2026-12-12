@@ -11,7 +11,7 @@ module.exports = {
     schema: [],
     messages: {
       preferDeep:
-        "The `{{item}}` item is read repeatedly with `yield*` to access properties. Expose `{{source}}` as a named deep-yieldable collection (for example `insertDeepYieldable('products')` => `catalog.deepYieldableProducts`), or use `insertDeepYieldableValue()` for `query.value`, then bind properties directly as `{{item}}.property`.",
+        'The `{{item}}` item is read repeatedly with `yield*` to access properties. Prefer exposing {{source}} as a deep-yieldable collection from its computed/model, then bind `{{item}}.property` directly. For a derived reader, adapt the computed once with `deepYieldable(computed)` and pass the exposed reader directly to `forNode`.',
     },
   },
 
@@ -77,7 +77,11 @@ module.exports = {
         messageId: 'preferDeep',
         data: {
           item: itemParameter.name,
-          source: sourceCode.getText(source),
+          source: ['ArrowFunctionExpression', 'FunctionExpression'].includes(
+            unwrap(source).type,
+          )
+            ? 'the reader passed to forNode'
+            : `\`${sourceCode.getText(source)}\``,
         },
       });
     }

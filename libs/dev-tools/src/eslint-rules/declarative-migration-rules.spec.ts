@@ -61,6 +61,48 @@ describe('no-sequential-primitive-actions', () => {
     expect(messages).toHaveLength(1);
   });
 
+  it('advises on a named template handler that mutates then clears another state', async () => {
+    const example = `${header}
+      import { craftComponent, button } from '@craft-ts/component';
+      import { mutationEffect as makeMutation } from '@craft-ts/effect';
+      const { TodoView } = craftService({ name: 'todoView', providedIn: 'global' }, function* () {
+        yield* makeMutation('save', { method: (title: string) => title, loader: saveTitle });
+        yield* state('draft', '', function* ({ set }) {
+          yield* craftMethod('clear', () => set(''));
+        });
+      });
+      function* submitTitle() {
+        const view = yield* TodoView();
+        yield* view.save.mutate('todo');
+        yield* view.draft.clear();
+      }
+      craftComponent('Todo', () => button({ click: submitTitle }, 'Save'));`;
+    const messages = await lint(rule, example);
+    expect(messages).toEqual([
+      expect.objectContaining({
+        messageId: 'writeAfterMutation',
+        message: expect.stringContaining(
+          'view.draft.clear immediately after starting view.save.mutate',
+        ),
+      }),
+    ]);
+    expect(
+      await lint(
+        rule,
+        example.replace('click: submitTitle', 'click: unrelated'),
+      ),
+    ).toEqual([]);
+    expect(
+      await lint(rule, example.replace("() => set('')", '() => debugDraft()')),
+    ).toEqual([]);
+    expect(
+      await lint(
+        rule,
+        example.replace('view.save.mutate(', 'view.fake.mutate('),
+      ),
+    ).toEqual([]);
+  });
+
   it('leaves a single action, reads, boundary services and exclusive branches alone', async () => {
     const messages = await lint(
       rule,

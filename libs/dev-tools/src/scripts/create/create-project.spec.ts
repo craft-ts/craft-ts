@@ -1813,6 +1813,21 @@ it.each(['plain', 'effect'] as const)(
 );
 
 it.each(['plain', 'effect'] as const)(
+  'inherits the Craft reader fallback rule in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const eslint = await localEslint(result.directory);
+    const config = await eslint.calculateConfigForFile('src/app/app.ts');
+    expect(config.rules?.['craft-ts/no-yield-star-nullish-fallback']).toEqual([
+      2,
+    ]);
+    expect(
+      config.rules?.['craft-ts/prefer-settled-resource-read'],
+    ).toBeUndefined();
+  },
+);
+
+it.each(['plain', 'effect'] as const)(
   'reports nested ternaries but accepts guards and a single ternary in generated %s apps',
   async (mode) => {
     const result = await createFixture(mode);

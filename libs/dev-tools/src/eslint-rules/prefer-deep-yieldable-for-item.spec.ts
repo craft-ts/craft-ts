@@ -26,7 +26,7 @@ describe('prefer-deep-yieldable-for-item', () => {
     `);
 
     expect(result.messages.map((message) => message.message)).toEqual([
-      "The `product` item is read repeatedly with `yield*` to access properties. Expose `catalog.products` as a named deep-yieldable collection (for example `insertDeepYieldable('products')` => `catalog.deepYieldableProducts`), or use `insertDeepYieldableValue()` for `query.value`, then bind properties directly as `product.property`.",
+      'The `product` item is read repeatedly with `yield*` to access properties. Prefer exposing `catalog.products` as a deep-yieldable collection from its computed/model, then bind `product.property` directly. For a derived reader, adapt the computed once with `deepYieldable(computed)` and pass the exposed reader directly to `forNode`.',
     ]);
   });
 
@@ -54,6 +54,37 @@ describe('prefer-deep-yieldable-for-item', () => {
     `);
 
     expect(result.messages).toEqual([]);
+  });
+
+  it('offers a concrete alternative for a derived source without requiring an insertion', async () => {
+    const result = await lintFixture(`
+      declare function craftComponent(...args: unknown[]): unknown;
+      declare function forNode(...args: unknown[]): unknown;
+      declare function div(...args: unknown[]): unknown;
+      declare function span(...args: unknown[]): unknown;
+      declare function craftComputed(...args: unknown[]): unknown;
+      declare function craftService(...args: unknown[]): unknown;
+      const { Todo } = craftService({ name: 'todo', providedIn: 'global' }, function* () {
+        const snapshot = yield* craftComputed('snapshot', function* () { return []; });
+        return { snapshot };
+      });
+
+      craftComponent('Todo', () =>
+        div(forNode(Todo.snapshot, {}, (todo) => div([
+          span(function* () { return (yield* todo()).title; }),
+          span(function* () { return (yield* todo()).done; }),
+        ]))),
+      );
+    `);
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0].message).toContain(
+      'Prefer exposing `Todo.snapshot` as a deep-yieldable',
+    );
+    expect(result.messages[0].message).toContain('deepYieldable(computed)');
+    expect(result.messages[0].message).not.toContain('insertDeepYieldable');
+    expect(result.messages[0].message).not.toContain('insertState');
+    expect(result.messages[0].message).not.toContain('insertQuery');
   });
 
   it('reports nested list item templates independently', async () => {

@@ -1,19 +1,22 @@
 'use strict';
 
 const EFFECT_PACKAGE = 'effect';
+const { importedCall } = require('./craft-resource-read-utils.cjs');
 
 module.exports = {
   meta: {
     type: 'suggestion',
     docs: {
       description:
-        'Prefer the type inferred by Effect.gen over an explicit Effect return annotation.',
+        'Prefer inferred Effect types at Effect.gen and mutationEffect call sites.',
     },
     fixable: 'code',
     schema: [],
     messages: {
       explicit:
         'Effect.gen infers the complete Effect type. Remove this explicit type annotation.',
+      mutationEffect:
+        'Let mutationEffect infer its types; remove the explicit type arguments.',
     },
   },
 
@@ -33,6 +36,20 @@ module.exports = {
           ) {
             effectBindings.add(specifier.local.name);
           }
+        }
+      },
+
+      CallExpression(node) {
+        if (!node.typeArguments?.params?.length) return;
+        const binding = importedCall(node, context.sourceCode);
+        if (
+          binding?.pkg === '@craft-ts/effect' &&
+          binding.name === 'mutationEffect'
+        ) {
+          context.report({
+            node: node.typeArguments,
+            messageId: 'mutationEffect',
+          });
         }
       },
 
