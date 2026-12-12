@@ -25,10 +25,13 @@ import {
   state,
 } from '../index';
 import type {
+  BrandedServiceProvider,
+  CraftSettledCodesOf,
   ExtractServiceHelperDependencies,
   ExtractServiceHelperDependencyMap,
   GetServiceOutput,
   MissingProvidersFromDepsMap,
+  Provider,
 } from '../index';
 
 type TestSchema<Input, Output> = {
@@ -46,13 +49,26 @@ type TestSchema<Input, Output> = {
 
 type User = { id: string; name: string };
 
-declare const userSchema: TestSchema<unknown, User>;
-declare const idSchema: TestSchema<unknown, string>;
+/** Type-only: a schema is never run here, the rows below are never called. */
+const schema = <Input, Output>() =>
+  ({}) as unknown as TestSchema<Input, Output>;
 
-const { Session } = craftService(
+const userSchema = schema<unknown, User>();
+const idSchema = schema<unknown, string>();
+/** What the loader returns, and what the schema turns it into. */
+const parsedUserSchema = schema<User, User & { parsed: true }>();
+const argSchema = schema<{ raw: string }, { id: string }>();
+
+const { Session, provideSession } = craftService(
   { name: 'Session', providedIn: 'toProvide' },
   function* () {
     yield* state('token', '');
+  },
+);
+const { Clock } = craftService(
+  { name: 'Clock', providedIn: 'toProvide' },
+  function* () {
+    yield* state('now', 0);
   },
 );
 
@@ -86,6 +102,28 @@ type CarriesBothChannels<Service> = [
   : {
       requirements: RequirementsOf<Service>;
       exceptions: ExceptionCodesOf<Service>;
+    };
+
+/** What the owner's `resource` member reads as its value. */
+type ValueOf<Service> =
+  GetServiceOutput<Service> extends {
+    resource: { value: (...args: never[]) => infer Value };
+  }
+    ? Value
+    : 'the resource has no value member';
+
+/**
+ * A schema form: both channels, and the value the loader's result becomes —
+ * not the generator the loader is.
+ */
+type CarriesBothChannelsAndValue<Service, Value> = [
+  CarriesBothChannels<Service>,
+  Equal<ValueOf<Service>, Value | undefined>,
+] extends [true, true]
+  ? true
+  : {
+      channels: CarriesBothChannels<Service>;
+      value: ValueOf<Service>;
     };
 
 /** The requirement alone, for a form that yields `Session` and cannot fail. */
@@ -400,5 +438,538 @@ describe('resource primitives: requirements and exceptions of generator configs'
     type _Missing = Expect<Equal<Missing, 'Users' | 'Session'>>;
 
     expectServices(Users);
+  });
+});
+
+describe('resource primitives: schema stages with a generator loader', () => {
+  it('query', () => {
+    const { MethodSchema } = craftService(
+      { name: 'MethodSchema', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          methodSchema: argSchema,
+          method: (arg) => arg.id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { LoaderSchemaParams } = craftService(
+      { name: 'LoaderSchemaParams', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          loaderSchema: parsedUserSchema,
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { LoaderSchemaMethod } = craftService(
+      { name: 'LoaderSchemaMethod', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          loaderSchema: parsedUserSchema,
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { AllSchemas } = craftService(
+      { name: 'AllSchemas', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          methodSchema: argSchema,
+          paramsSchema: idSchema,
+          loaderSchema: parsedUserSchema,
+          method: (arg) => arg.id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    // The same stage with a loader that returns a promise still reaches the
+    // overload written for it.
+    const { MethodSchemaPromise } = craftService(
+      { name: 'MethodSchemaPromise', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          methodSchema: argSchema,
+          method: (arg) => arg.id,
+          loader: async ({ params }) => ({ id: params, name: 'Ada' }),
+        });
+      },
+    );
+
+    type _MethodSchema = Expect<
+      CarriesBothChannelsAndValue<typeof MethodSchema, User>
+    >;
+    type _LoaderSchemaParams = Expect<
+      CarriesBothChannelsAndValue<
+        typeof LoaderSchemaParams,
+        User & { parsed: true }
+      >
+    >;
+    type _LoaderSchemaMethod = Expect<
+      CarriesBothChannelsAndValue<
+        typeof LoaderSchemaMethod,
+        User & { parsed: true }
+      >
+    >;
+    type _AllSchemas = Expect<
+      CarriesBothChannelsAndValue<typeof AllSchemas, User & { parsed: true }>
+    >;
+    type _MethodSchemaPromise = Expect<
+      Equal<ValueOf<typeof MethodSchemaPromise>, User | undefined>
+    >;
+
+    expectServices(
+      MethodSchema,
+      LoaderSchemaParams,
+      LoaderSchemaMethod,
+      AllSchemas,
+      MethodSchemaPromise,
+    );
+  });
+
+  it('mutation', () => {
+    const { MethodSchema } = craftService(
+      { name: 'MethodSchema', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          methodSchema: argSchema,
+          method: (arg) => arg.id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { ParamsSchema } = craftService(
+      { name: 'ParamsSchema', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          paramsSchema: idSchema,
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { LoaderSchemaParams } = craftService(
+      { name: 'LoaderSchemaParams', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          loaderSchema: parsedUserSchema,
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { AllSchemas } = craftService(
+      { name: 'AllSchemas', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          methodSchema: argSchema,
+          paramsSchema: idSchema,
+          loaderSchema: parsedUserSchema,
+          method: (arg) => arg.id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+
+    type _MethodSchema = Expect<
+      CarriesBothChannelsAndValue<typeof MethodSchema, User>
+    >;
+    type _ParamsSchema = Expect<
+      CarriesBothChannelsAndValue<typeof ParamsSchema, User>
+    >;
+    type _LoaderSchemaParams = Expect<
+      CarriesBothChannelsAndValue<
+        typeof LoaderSchemaParams,
+        User & { parsed: true }
+      >
+    >;
+    type _AllSchemas = Expect<
+      CarriesBothChannelsAndValue<typeof AllSchemas, User & { parsed: true }>
+    >;
+
+    expectServices(MethodSchema, ParamsSchema, LoaderSchemaParams, AllSchemas);
+  });
+
+  it('asyncProcess', () => {
+    const { MethodSchema } = craftService(
+      { name: 'MethodSchema', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          methodSchema: argSchema,
+          method: (arg) => arg.id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { ParamsSchema } = craftService(
+      { name: 'ParamsSchema', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          paramsSchema: idSchema,
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { LoaderSchemaParams } = craftService(
+      { name: 'LoaderSchemaParams', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          loaderSchema: parsedUserSchema,
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { AllSchemas } = craftService(
+      { name: 'AllSchemas', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          methodSchema: argSchema,
+          paramsSchema: idSchema,
+          loaderSchema: parsedUserSchema,
+          method: (arg) => arg.id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+
+    type _MethodSchema = Expect<
+      CarriesBothChannelsAndValue<typeof MethodSchema, User>
+    >;
+    type _ParamsSchema = Expect<
+      CarriesBothChannelsAndValue<typeof ParamsSchema, User>
+    >;
+    type _LoaderSchemaParams = Expect<
+      CarriesBothChannelsAndValue<
+        typeof LoaderSchemaParams,
+        User & { parsed: true }
+      >
+    >;
+    type _AllSchemas = Expect<
+      CarriesBothChannelsAndValue<typeof AllSchemas, User & { parsed: true }>
+    >;
+
+    expectServices(MethodSchema, ParamsSchema, LoaderSchemaParams, AllSchemas);
+  });
+});
+
+describe('query: an identifier with a generator loader', () => {
+  it('stays a query by identifier, with both channels', () => {
+    const { ByIdParams } = craftService(
+      { name: 'ByIdParams', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          params: () => '1',
+          identifier: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+    const { ByIdMethod } = craftService(
+      { name: 'ByIdMethod', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          method: (id: string) => id,
+          identifier: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+
+    /** The codes of the resource `selectOrCreate` hands back for one id. */
+    type CodesById<Service> =
+      GetServiceOutput<Service> extends {
+        resource: {
+          selectOrCreate: (id: string) => { settledValue: infer Settled };
+        };
+      }
+        ? CraftSettledCodesOf<Settled>
+        : 'the resource is not a query by identifier';
+
+    type _ByIdParams = Expect<CarriesRequirement<typeof ByIdParams>>;
+    type _ByIdParamsCodes = Expect<
+      Equal<CodesById<typeof ByIdParams>, 'NOT_AUTHENTICATED'>
+    >;
+    type _ByIdMethod = Expect<CarriesRequirement<typeof ByIdMethod>>;
+    type _ByIdMethodCodes = Expect<
+      Equal<CodesById<typeof ByIdMethod>, 'NOT_AUTHENTICATED'>
+    >;
+
+    expectServices(ByIdParams, ByIdMethod);
+  });
+});
+
+describe('query: an exception a generator loader returns itself', () => {
+  it('is on the query, like one a delegated program advertises', () => {
+    const { Params } = craftService(
+      { name: 'Params', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          params: () => '1',
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params, name: 'Ada' } satisfies User;
+          },
+        });
+      },
+    );
+    const { Method } = craftService(
+      { name: 'Method', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params, name: 'Ada' } satisfies User;
+          },
+        });
+      },
+    );
+    // Returned and advertised: both are on the query.
+    const { Both } = craftService(
+      { name: 'Both', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          params: () => '1',
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return yield* loadUser(params);
+          },
+        });
+      },
+    );
+
+    type _Params = Expect<Equal<ExceptionCodesOf<typeof Params>, 'EMPTY_ID'>>;
+    type _ParamsValue = Expect<Equal<ValueOf<typeof Params>, User | undefined>>;
+    type _Method = Expect<Equal<ExceptionCodesOf<typeof Method>, 'EMPTY_ID'>>;
+    type _Both = Expect<
+      Equal<ExceptionCodesOf<typeof Both>, 'EMPTY_ID' | 'NOT_AUTHENTICATED'>
+    >;
+
+    expectServices(Params, Method, Both);
+  });
+});
+
+describe('resource primitives: the providers of the primitive itself', () => {
+  /** Needs `Session` and `Clock`. */
+  const loadStamped = craftGen(function* (id: string) {
+    const session = yield* Session();
+    const clock = yield* Clock();
+    return { id, token: session.token(), at: clock.now() };
+  });
+  /** `provideSession()`, its name lost to an annotation. */
+  const widened: BrandedServiceProvider = provideSession();
+  /** A provider no Craft service stands behind. */
+  const unbranded: Provider = { provide: {}, useValue: true };
+
+  it('take off the owner what they provide, and nothing else', () => {
+    const { QueryParams } = craftService(
+      { name: 'QueryParams', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          providers: [provideSession()],
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+    const { QueryMethod } = craftService(
+      { name: 'QueryMethod', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          providers: [provideSession()],
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+    const { QueryGeneratorParams } = craftService(
+      { name: 'QueryGeneratorParams', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          providers: [provideSession()],
+          params: function* () {
+            const session = yield* Session();
+            yield* Clock();
+            return session.token();
+          },
+          loader: function* ({ params }) {
+            return { id: params };
+          },
+        });
+      },
+    );
+    const { Mutation } = craftService(
+      { name: 'Mutation', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          providers: [provideSession()],
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+    const { AsyncProcess } = craftService(
+      { name: 'AsyncProcess', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          providers: [provideSession()],
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+
+    type _QueryParams = Expect<
+      Equal<RequirementsOf<typeof QueryParams>, 'Clock'>
+    >;
+    type _QueryMethod = Expect<
+      Equal<RequirementsOf<typeof QueryMethod>, 'Clock'>
+    >;
+    type _QueryGeneratorParams = Expect<
+      Equal<RequirementsOf<typeof QueryGeneratorParams>, 'Clock'>
+    >;
+    type _Mutation = Expect<Equal<RequirementsOf<typeof Mutation>, 'Clock'>>;
+    type _AsyncProcess = Expect<
+      Equal<RequirementsOf<typeof AsyncProcess>, 'Clock'>
+    >;
+
+    expectServices(
+      QueryParams,
+      QueryMethod,
+      QueryGeneratorParams,
+      Mutation,
+      AsyncProcess,
+    );
+  });
+
+  it('prove nothing when their name is unknown', () => {
+    // Read as a name, `string` would stand for every service: the owner would
+    // be left with no requirement at all.
+    const { QueryWidened } = craftService(
+      { name: 'QueryWidened', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          providers: [widened],
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+    const { QueryUnbranded } = craftService(
+      { name: 'QueryUnbranded', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          providers: [unbranded],
+          method: function* (id: string) {
+            yield* Session();
+            return id;
+          },
+          loader: async ({ params }) => ({ id: params }),
+        });
+      },
+    );
+    const { MutationUnbranded } = craftService(
+      { name: 'MutationUnbranded', providedIn: 'toProvide' },
+      function* () {
+        yield* mutation('resource', {
+          providers: [unbranded],
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+    const { AsyncProcessWidened } = craftService(
+      { name: 'AsyncProcessWidened', providedIn: 'toProvide' },
+      function* () {
+        yield* asyncProcess('resource', {
+          providers: [widened],
+          method: (id: string) => id,
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+    // A known name beside an unknown one still counts.
+    const { QueryMixed } = craftService(
+      { name: 'QueryMixed', providedIn: 'toProvide' },
+      function* () {
+        yield* query('resource', {
+          providers: [unbranded, provideSession()],
+          params: () => '1',
+          loader: function* ({ params }) {
+            return yield* loadStamped(params);
+          },
+        });
+      },
+    );
+
+    type _QueryWidened = Expect<
+      Equal<RequirementsOf<typeof QueryWidened>, 'Session' | 'Clock'>
+    >;
+    type _QueryUnbranded = Expect<
+      Equal<RequirementsOf<typeof QueryUnbranded>, 'Session'>
+    >;
+    type _MutationUnbranded = Expect<
+      Equal<RequirementsOf<typeof MutationUnbranded>, 'Session' | 'Clock'>
+    >;
+    type _AsyncProcessWidened = Expect<
+      Equal<RequirementsOf<typeof AsyncProcessWidened>, 'Session' | 'Clock'>
+    >;
+    type _QueryMixed = Expect<
+      Equal<RequirementsOf<typeof QueryMixed>, 'Clock'>
+    >;
+
+    expectServices(
+      QueryWidened,
+      QueryUnbranded,
+      MutationUnbranded,
+      AsyncProcessWidened,
+      QueryMixed,
+    );
   });
 });

@@ -58,6 +58,7 @@ import { getServiceMetaData, ɵcraftValueService } from './craft-service';
 import type {
   SERVICE_HELPER_DEPENDENCIES,
   BrandedServiceProvider,
+  ProvidedServiceNames,
   NamedBrandedServiceProvider,
   CraftServiceApi,
   GetServiceDependencies,
@@ -685,22 +686,6 @@ type MapRoutePublicPropertiesToErrors<
       };
     };
 
-// A branded provider is a `Provider` with a brand, and `Provider` has an `any[]`
-// member: asked first whether it is an array, that member answers yes and its
-// items — `any` — then name every service at once. So the brand is looked for
-// first, one member at a time, and an `any` entry names nothing.
-type RouteProvidedServiceNamesFromEntry<Entry> = 0 extends 1 & Entry
-  ? never
-  : Entry extends unknown
-    ? typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
-      ? Entry extends BrandedServiceProvider<infer Name, any, any, any>
-        ? Name
-        : never
-      : Entry extends readonly unknown[]
-        ? RouteProvidedServiceNames<Entry>
-        : never
-    : never;
-
 // Resolves the providers array for both the plain-array form and the callback
 // form `(helpers) => Providers[]`.
 type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
@@ -709,12 +694,12 @@ type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
     ? Result
     : never;
 
-type RouteProvidedServiceNames<Providers> =
-  RouteProvidersArray<Providers> extends infer Resolved
-    ? Resolved extends readonly unknown[]
-      ? RouteProvidedServiceNamesFromEntry<Resolved[number]>
-      : never
-    : never;
+// Only the names a provider proves count (see `ProvidedServiceNames`): an
+// unbranded provider, or one whose name widened to `string`, takes nothing off
+// the providers a route is still missing.
+type RouteProvidedServiceNames<Providers> = ProvidedServiceNames<
+  RouteProvidersArray<Providers>
+>;
 
 // The services yielded inside callback-form providers (read off each branded
 // provider's tracked `Yielded`), surfaced as a dependency map for the cascade.

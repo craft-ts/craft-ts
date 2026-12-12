@@ -240,7 +240,11 @@ type ComponentProviderNames<Providers> =
           readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
         }
       ? Metadata extends { name: infer Name extends string }
-        ? Name
+        ? // A name widened to `string` proves nothing: as a key it would stand
+          // for every service and discharge every requirement of the component.
+          string extends Name
+          ? never
+          : Name
         : never
       : never;
 

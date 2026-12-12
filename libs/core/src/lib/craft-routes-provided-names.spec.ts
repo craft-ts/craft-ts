@@ -7,7 +7,10 @@ import {
   provideCraftRouter,
   type ComponentDepsCarrier,
   type GetServiceDependencies,
+  type BrandedServiceProvider,
+  type CanRun,
   type Provider,
+  type ValidateCascadeRoutesFile,
 } from '../index';
 
 // A route that provides a service takes it off the providers its component is
@@ -48,6 +51,8 @@ const needsAll = {} as ComponentDepsCarrier<{
   };
 }>;
 const load = async () => null as never;
+/** `provideCounter()`, its name lost to an annotation. */
+const widened: BrandedServiceProvider = provideCounter();
 /** A provider no Craft service stands behind. */
 const unbranded: Provider = { provide: {}, useValue: true };
 
@@ -84,6 +89,16 @@ const { providedNamesRoutes } = craftRoutes('providedNames', [
   craftRoute('callback', { loadComponent: load, ...needsAll }).withProviders(
     () => [provideCounter(), providePermissions()],
   ),
+  {
+    path: 'widened',
+    loadComponent: load,
+    ...needsAll,
+    providers: [widened],
+  },
+  craftRoute('widenedCallback', {
+    loadComponent: load,
+    ...needsAll,
+  }).withProviders(() => [widened]),
   {
     path: 'parent',
     providers: [provideCounter()],
@@ -137,10 +152,66 @@ describe('the providers a route is still missing', () => {
     >();
   });
 
+  it('takes nothing off for a provider whose name widened to string', () => {
+    // Read as a name, `string` would stand for every service: the route would
+    // be left with no missing provider at all.
+    expectTypeOf<StillMissing<'widened'>>().toEqualTypeOf<
+      'Counter' | 'Permissions' | 'Audit'
+    >();
+    expectTypeOf<StillMissing<'widenedCallback'>>().toEqualTypeOf<
+      'Counter' | 'Permissions' | 'Audit'
+    >();
+  });
+
   it('builds the collection', () => {
     expect(providedNamesRoutes.name).toBe('providedNames');
     for (const service of [Counter, Permissions, Audit]) {
       expect(typeof service).toBe('function');
     }
+  });
+});
+
+describe('the DI proof of a route file', () => {
+  const needsCounter = {} as ComponentDepsCarrier<{
+    deps: Record<never, never>;
+    provided: Record<never, never>;
+    publicProperties: Record<never, never>;
+    missingProvider: {
+      Counter: GetServiceDependencies<typeof Counter>;
+    };
+  }>;
+
+  it('accepts a route that provides what its component needs', () => {
+    const { provenRoutes } = craftRoutes('proven', [
+      craftRoute('page', {
+        loadComponent: load,
+        ...needsCounter,
+      }).withProviders(() => [provideCounter()]),
+    ]);
+
+    expectTypeOf<
+      CanRun<ValidateCascadeRoutesFile<never, never, typeof provenRoutes>>
+    >().toEqualTypeOf<true>();
+    expect(provenRoutes.name).toBe('proven');
+  });
+
+  it('refuses a route whose only provider has lost its name', () => {
+    // `Permissions` is provided under a name nobody can read, and `Counter` is
+    // not provided at all: the proof must not pass on either account.
+    const widenedPermissions: BrandedServiceProvider = providePermissions();
+    const { unprovenRoutes } = craftRoutes('unproven', [
+      craftRoute('page', {
+        loadComponent: load,
+        ...needsCounter,
+      }).withProviders(() => [widenedPermissions]),
+    ]);
+    type Check = ValidateCascadeRoutesFile<never, never, typeof unprovenRoutes>;
+
+    expectTypeOf<Check>().toEqualTypeOf<
+      ['The Counter service is not provided in path: "page"']
+    >();
+    // @ts-expect-error - Counter is not provided: the route cannot run.
+    type _CanRun = CanRun<Check>;
+    expect(unprovenRoutes.name).toBe('unproven');
   });
 });
