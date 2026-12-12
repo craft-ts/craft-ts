@@ -1816,6 +1816,11 @@ it.each(['plain', 'effect'] as const)(
   'reports nested ternaries but accepts guards and a single ternary in generated %s apps',
   async (mode) => {
     const result = await createFixture(mode);
+    const sourcePath = 'src/app/label-example.ts';
+    const fixture = join(result.directory, sourcePath);
+    // Typed linting builds its program on the first lint, and in single-run
+    // mode (CI=true) never rebuilds it: the file must exist before that.
+    await writeFile(fixture, `export const label = 'ready';\n`);
     const lint = await localEslint(result.directory);
     const starterReports = await lint.lintFiles(['src/**/*.ts']);
     expect(starterReports.length).toBeGreaterThan(0);
@@ -1826,8 +1831,6 @@ it.each(['plain', 'effect'] as const)(
         ),
       ),
     ).toEqual([]);
-    const sourcePath = 'src/app/label-example.ts';
-    const fixture = join(result.directory, sourcePath);
     async function diagnostics(source: string) {
       await writeFile(fixture, source);
       const [report] = await lint.lintFiles([sourcePath]);
