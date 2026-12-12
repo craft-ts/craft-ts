@@ -86,10 +86,10 @@ import {
   ɵcurrentCorrelationId,
 } from './correlation-id';
 import {
-  createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -210,7 +210,38 @@ const QUERY_INVALID_YIELD_ERROR_MESSAGE =
 const QUERY_APP_START_ERROR_MESSAGE =
   'query generators do not support onAppStart(...).';
 
+/** `providers` moved to `.pipe(withProviders(...))`: a stray key is an error. */
 type QueryConfig<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  FromObjectGroupIdentifier extends string,
+  FromObjectState,
+  FromObjectResourceParams,
+  ParamsYielded = never,
+  MethodYielded = never,
+  LoaderYielded = never,
+  StreamYielded = never,
+> = QueryConfigBase<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  FromObjectGroupIdentifier,
+  FromObjectState,
+  FromObjectResourceParams,
+  ParamsYielded,
+  MethodYielded,
+  LoaderYielded,
+  StreamYielded
+> & {
+  readonly providers?: never;
+};
+
+type QueryConfigBase<
   ResourceState,
   Params,
   ParamsArgs,
@@ -850,7 +881,6 @@ export function query<
   LoaderSchema extends CraftSchema,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -861,10 +891,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -880,14 +910,7 @@ export function query<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    QueryTrackedDependencies<
-      never,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<never, never, LoaderYielded>,
     true,
     never,
     Name
@@ -902,7 +925,7 @@ export function query<
 >(
   name: Name,
   queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -933,7 +956,6 @@ export function query<
   Params,
   LoaderState extends object | undefined,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -942,10 +964,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<LoaderState>,
@@ -961,14 +983,7 @@ export function query<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    QueryTrackedDependencies<
-      never,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<never, never, LoaderYielded>,
     true,
     never,
     Name
@@ -986,9 +1001,10 @@ export function query<
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
     loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<State>>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     State,
@@ -1017,7 +1033,6 @@ export function query<
   QueryParams,
   ParamsYielded = never,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -1027,10 +1042,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   } & NoIdentifierNorSchema,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<QueryState>>,
@@ -1047,14 +1062,7 @@ export function query<
         | ExtractCraftException<Awaited<QueryState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
     },
-    QueryTrackedDependencies<
-      ParamsYielded,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
     false,
     never,
     Name
@@ -1075,7 +1083,6 @@ export function query<
   QueryArgsParams,
   MethodYielded = never,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -1085,10 +1092,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   } & NoIdentifierNorSchema,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<QueryState>>,
@@ -1105,14 +1112,7 @@ export function query<
         | ExtractCraftException<Awaited<QueryState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
     },
-    QueryTrackedDependencies<
-      never,
-      MethodYielded,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<never, MethodYielded, LoaderYielded>,
     false,
     MethodYielded,
     Name
@@ -1125,7 +1125,6 @@ export function query<
   QueryParams,
   QueryArgsParams,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -1133,10 +1132,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   } & NoIdentifierNorSchema,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<QueryState>,
@@ -1151,14 +1150,7 @@ export function query<
         | ExtractCraftException<Awaited<QueryState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
     },
-    QueryTrackedDependencies<
-      never,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<never, never, LoaderYielded>,
     false,
     never,
     Name
@@ -1171,7 +1163,6 @@ export function query<
   LoaderState extends object | undefined,
   ParamsYielded = never,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -1182,10 +1173,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<LoaderState>,
@@ -1204,14 +1195,7 @@ export function query<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    QueryTrackedDependencies<
-      ParamsYielded,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
     true,
     never,
     Name
@@ -1230,9 +1214,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
+    providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<ParamsState>>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     ParamsState,
@@ -1256,7 +1241,6 @@ export function query<
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   ParamsYielded = never,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -1267,10 +1251,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -1288,14 +1272,7 @@ export function query<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    QueryTrackedDependencies<
-      ParamsYielded,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
     true,
     never,
     Name
@@ -1314,9 +1291,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -1340,7 +1318,6 @@ export function query<
   LoaderArgs,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: {
@@ -1349,10 +1326,10 @@ export function query<
     loader: (
       param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     SchemaOutput<LoaderSchema>,
@@ -1368,14 +1345,7 @@ export function query<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    QueryTrackedDependencies<
-      never,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    QueryTrackedDependencies<never, never, LoaderYielded>,
     true,
     never,
     Name
@@ -1396,12 +1366,6 @@ export function query<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
@@ -1426,9 +1390,8 @@ export function query<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > &
-    Config,
-): NamedCraftPrimitiveGen<
+  >,
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<QueryState>,
@@ -1444,7 +1407,7 @@ export function query<
       LoaderYielded,
       StreamYielded,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -1466,12 +1429,6 @@ export function query<
   LoaderYielded = never,
   StreamYielded = never,
   Insertion1Yielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
@@ -1496,8 +1453,7 @@ export function query<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > &
-    Config,
+  >,
   insertion1: InsertionsResourcesFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<QueryState>>,
@@ -1508,7 +1464,7 @@ export function query<
     Insertion1Yielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<QueryState>,
@@ -1524,7 +1480,7 @@ export function query<
       LoaderYielded,
       StreamYielded,
       Insertion1Yielded,
-      Providers,
+      never,
       InsertionOutputs<Insertion1Yielded>
     >,
     false,
@@ -1798,7 +1754,6 @@ export function query<
   MethodStreamYielded = never,
   LoaderYielded = never,
   GroupIdentifier = unknown,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: Omit<
@@ -1814,13 +1769,13 @@ export function query<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     params?: never;
     stream?: never;
     fromResourceById?: never;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<State>>,
@@ -1846,7 +1801,7 @@ export function query<
       LoaderYielded,
       never,
       never,
-      Providers,
+      never,
       never
     >,
     false,
@@ -1863,7 +1818,6 @@ export function query<
   LoaderYielded = never,
   GroupIdentifier = unknown,
   InsertionYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   queryConfig: Omit<
@@ -1879,10 +1833,10 @@ export function query<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     params?: never;
     stream?: never;
     fromResourceById?: never;
+    providers?: never;
     [key: string]: unknown;
   },
   insertion: InsertionsResourcesFactory<
@@ -1910,7 +1864,7 @@ export function query<
     InsertionYielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<Awaited<State>>,
@@ -1936,7 +1890,7 @@ export function query<
       LoaderYielded,
       never,
       InsertionYielded,
-      Providers,
+      never,
       InsertionOutputs<InsertionYielded>
     >,
     false,
@@ -1965,6 +1919,7 @@ export function query<
     params: () => Params;
     identifier: (params: NonNullable<Params>) => GroupIdentifier;
     loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    providers?: never;
     [key: string]: unknown;
   },
   insertion: ((
@@ -1972,7 +1927,7 @@ export function query<
     context: any,
   ) => Generator<InsertionYielded, void, unknown>) &
     NoInfer<RequireIdentifierQueryInsertion<InsertionYielded>>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
     StripCraftException<State>,
@@ -1997,9 +1952,8 @@ export function query(
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-  return createNamedPrimitiveGen(
-    name,
-    createQueryRef(name, queryConfig, ...insertions),
+  return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+    createQueryRef(name, queryConfig, scopeProviders, ...insertions),
   );
 }
 
@@ -2031,7 +1985,8 @@ function createQueryRef<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > & { providers?: readonly Provider[] },
+  >,
+  scopeProviders: readonly Provider[],
   ...insertions: any[]
 ): QueryOutput<
   StripCraftException<QueryState>,
@@ -2048,7 +2003,7 @@ function createQueryRef<
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
   const queryExtraProviders = [
     provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
-    ...(queryConfig.providers ?? []),
+    ...scopeProviders,
   ];
   let injector: CraftInjector | undefined;
   if (

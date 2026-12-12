@@ -100,6 +100,6 @@ const EffectLayerScopeComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectLayerScopeView()]));
+).pipe(withProviders(() => [provideEffectLayerScopeView()]));
 
 export default EffectLayerScopeComponent;

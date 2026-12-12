@@ -22,10 +22,9 @@ reactive readers such as `status()` to render what the resource **is** now:
 
 ```typescript
 // Inside a service or insertion:
-yield *
-  on$(request.events$, (event) => {
-    if (event.type === 'failed') reportFailure(event.attemptId, event.error);
-  });
+yield* on$(request.events$, (event) => {
+  if (event.type === 'failed') reportFailure(event.attemptId, event.error);
+});
 ```
 
 The stream is live (no replay). `started` carries an `attemptId`, and an accepted
@@ -41,7 +40,7 @@ several values. Neither case needs a writable `source$` that mirrors status.
 
 For dependent indexed queries, pass the parent query to `fromResourceById` and
 read its current value in `params`. This also works when the child is created
-*after* the parent's value was restored from storage. Use `hasValue()` when a
+_after_ the parent's value was restored from storage. Use `hasValue()` when a
 restored or previously available value is suitable for the child. Do not treat
 `hasValue()` as proof of a new network result. A fresh persisted
 entry can feed the child without producing a parent `events$` notification. If
@@ -430,14 +429,14 @@ Working source:
 :::
 
 ::: details Advanced — yielding dependencies from `params`
-`params` can be a generator, and so can an insertion:
+`params` can be a generator, and so can an insertion. Services only this query
+needs are attached with `.pipe(withProviders(...))`:
 
 ```typescript
 const { userQuery } =
   yield* query(
     'userQuery',
     {
-      providers: [provideUserService(), provideUserApiService()],
       params: function* () {
         return yield* UserService.userId();
       },
@@ -449,7 +448,7 @@ const { userQuery } =
       const queryTools = yield* QueryTools();
       yield* craftExpose('queryKey', `${queryTools.prefix()}:details`);
     },
-  );
+  ).pipe(withProviders(() => [provideUserService(), provideUserApiService()]));
 ```
 
 :::

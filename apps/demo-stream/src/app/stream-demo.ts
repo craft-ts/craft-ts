@@ -170,6 +170,6 @@ const StreamDemo = craftComponent('StreamDemo', () =>
       ),
     ]),
   ]),
-).pipe(withProviders([provideSearchApi(), provideStreamDemoView()]));
+).pipe(withProviders(() => [provideSearchApi(), provideStreamDemoView()]));
 
 export default StreamDemo;

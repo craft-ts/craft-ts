@@ -143,7 +143,7 @@ describe('terminal host', () => {
           row([text('↑↓: move'), text('^C: quit')]),
         ],
       ),
-    ).pipe(withProviders([provideTerminalTasks()]));
+    ).pipe(withProviders(() => [provideTerminalTasks()]));
     const terminal = fakeTerminal();
     const host = createCraftTerminalHost(terminal);
     const mounted = mountCraftComponentOnHost(

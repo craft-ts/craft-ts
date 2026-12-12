@@ -184,6 +184,6 @@ const EffectPeople = craftComponent('EffectPeople', () =>
       ),
     ),
   ]),
-).pipe(withProviders([provideEffectPeopleView()]));
+).pipe(withProviders(() => [provideEffectPeopleView()]));
 
 export default EffectPeople;

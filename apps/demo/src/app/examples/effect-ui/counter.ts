@@ -141,6 +141,6 @@ const EffectCounter = craftComponent('EffectCounter', () =>
       ]),
     ]),
   ]),
-).pipe(withProviders([provideEffectCounterView()]));
+).pipe(withProviders(() => [provideEffectCounterView()]));
 
 export default EffectCounter;

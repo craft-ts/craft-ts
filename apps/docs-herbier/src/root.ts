@@ -228,4 +228,6 @@ export const DocsRoot = craftComponent(
     children.push(layout);
     return div(children);
   },
-).pipe(withProviders([provideDocsSearchIndex(), provideDocsNavigation()]));
+).pipe(
+  withProviders(() => [provideDocsSearchIndex(), provideDocsNavigation()]),
+);

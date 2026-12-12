@@ -154,6 +154,11 @@ Use ESLint errors for provable local invariants, architecture assertions for
 cross-file relationships, and advisory review for choices that depend on intent.
 Check mechanical formatting separately with the project's formatter.
 
+When reviewing a domain model, failure handling or rationale comments, read
+[Modeling and review](references/modeling-and-review.md) (MCP: `get_skill` for
+`craft-ts`, reference `modeling-and-review.md`). It shows when to use tagged
+phases, tag failures by recovery, and explain decisions rather than statements.
+
 ### Dirty checks on saved data
 
 Start with a pure projection of the saved fields and an immutable baseline from

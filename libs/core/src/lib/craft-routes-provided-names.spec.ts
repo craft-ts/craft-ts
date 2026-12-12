@@ -62,48 +62,28 @@ const { leafRoutes } = craftRoutes('leaf', [
 
 const { providedNamesRoutes } = craftRoutes('providedNames', [
   { path: 'none', loadComponent: load, ...needsAll },
-  {
-    path: 'one',
+  craftRoute('one', { loadComponent: load, ...needsAll }).withProviders(() => [
+    provideCounter(),
+  ]),
+  craftRoute('nested', { loadComponent: load, ...needsAll }).withProviders(
+    () => [[provideCounter()], providePermissions()],
+  ),
+  craftRoute('mixed', { loadComponent: load, ...needsAll }).withProviders(
+    () => [provideCounter(), unbranded, provideCraftRouter([])],
+  ),
+  craftRoute('unbranded', {
     loadComponent: load,
     ...needsAll,
-    providers: [provideCounter()],
-  },
-  {
-    path: 'nested',
-    loadComponent: load,
-    ...needsAll,
-    providers: [[provideCounter()], providePermissions()],
-  },
-  {
-    path: 'mixed',
-    loadComponent: load,
-    ...needsAll,
-    providers: [provideCounter(), unbranded, provideCraftRouter([])],
-  },
-  {
-    path: 'unbranded',
-    loadComponent: load,
-    ...needsAll,
-    providers: [unbranded],
-  },
+  }).withProviders(() => [unbranded]),
   craftRoute('callback', { loadComponent: load, ...needsAll }).withProviders(
     () => [provideCounter(), providePermissions()],
   ),
-  {
-    path: 'widened',
-    loadComponent: load,
-    ...needsAll,
-    providers: [widened],
-  },
-  craftRoute('widenedCallback', {
-    loadComponent: load,
-    ...needsAll,
-  }).withProviders(() => [widened]),
-  {
-    path: 'parent',
-    providers: [provideCounter()],
+  craftRoute('widened', { loadComponent: load, ...needsAll }).withProviders(
+    () => [widened],
+  ),
+  craftRoute('parent', {
     loadChildren: async () => leafRoutes,
-  },
+  }).withProviders(() => [provideCounter()]),
 ]);
 
 type MetaData = (typeof providedNamesRoutes.META_DATA)[number];
@@ -156,9 +136,6 @@ describe('the providers a route is still missing', () => {
     // Read as a name, `string` would stand for every service: the route would
     // be left with no missing provider at all.
     expectTypeOf<StillMissing<'widened'>>().toEqualTypeOf<
-      'Counter' | 'Permissions' | 'Audit'
-    >();
-    expectTypeOf<StillMissing<'widenedCallback'>>().toEqualTypeOf<
       'Counter' | 'Permissions' | 'Audit'
     >();
   });

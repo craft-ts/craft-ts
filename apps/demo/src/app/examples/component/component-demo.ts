@@ -138,4 +138,4 @@ export const componentDemo = craftComponent('componentDemo', () =>
       },
     ),
   ]),
-).pipe(withProviders([provideComponentDemoView()]));
+).pipe(withProviders(() => [provideComponentDemoView()]));

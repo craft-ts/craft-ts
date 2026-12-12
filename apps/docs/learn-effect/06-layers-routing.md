@@ -9,13 +9,14 @@ injectors.
 
 ```typescript
 import { Layer } from 'effect';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { provideLayer } from '@craft-ts/effect';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideLayer(Layer.mergeAll(AccessPolicyLive, SessionLive)),
-  ],
-});
+  ]),
+);
 ```
 
 The Layer is built once at that injector level. Child injectors reuse the parent
@@ -23,18 +24,16 @@ context and add their own services.
 
 ## Add a route Layer
 
-Inline route providers in `loadCraftComponent(...)`; the compile-time proof
-preserves and inspects the tuple from the typed route collection:
+Attach route providers with `craftRoute(...).withProviders(...)`; the compile-time
+proof inspects the providers of the typed route collection:
 
 ```typescript
 const routes = craftRoutes('app', [
-  {
-    path: 'team',
-    ...loadCraftComponent(
-      () => import('./team').then(({ default: component }) => component),
-      [provideLayer(SupportTeamLive)] as const,
+  craftRoute('team', {
+    ...loadCraftComponent(() =>
+      import('./team').then(({ default: component }) => component),
     ),
-  },
+  }).withProviders(() => [provideLayer(SupportTeamLive)]),
 ]);
 ```
 
@@ -47,13 +46,13 @@ route injector is destroyed, so Layer scopes do not leak across navigation.
 `provideLayer(...)` is a normal Craft provider, so the same Effect context can
 be attached at every Craft scope that accepts providers:
 
-| Scope       | Where to put `provideLayer(...)`       | Lifetime and visibility                          |
-| ----------- | -------------------------------------- | ------------------------------------------------ |
-| Application | `appConfig.providers`                  | shared by the whole application                  |
-| Route       | the route's `providers` array          | shared by that route and its children            |
-| Component   | `.pipe(withProviders([...]))`          | limited to that component subtree                |
-| Primitive   | a primitive config's `providers`       | limited to that primitive                        |
-| Insertion   | the containing primitive's `providers` | inherited by its insertion callbacks and methods |
+| Scope       | Where to put `provideLayer(...)`                     | Lifetime and visibility                          |
+| ----------- | ---------------------------------------------------- | ------------------------------------------------ |
+| Application | `craftAppConfig().pipe(withProviders(() => [...]))`  | shared by the whole application                  |
+| Route       | `craftRoute(...).withProviders(() => [...])`         | shared by that route and its children            |
+| Component   | `.pipe(withProviders(() => [...]))`                  | limited to that component subtree                |
+| Primitive   | `.pipe(withProviders(() => [...]))` on the primitive | limited to that primitive                        |
+| Insertion   | the containing primitive's `withProviders` pipe      | inherited by its insertion callbacks and methods |
 
 For example, a component or a primitive can provide a local implementation
 without changing the application Layer:
@@ -62,22 +61,23 @@ without changing the application Layer:
 const Profile = craftComponent(
   'Profile',
   /* … */
-).pipe(withProviders([provideLayer(AccessPolicyLive)]));
+).pipe(withProviders(() => [provideLayer(AccessPolicyLive)]));
 
 const profile = yield* queryEffect('profile', {
-  providers: [provideLayer(AccessPolicyLive)],
   params: () => 'user-ada',
   loader: ({ params }) => checkUserAccess(params),
-});
+}).pipe(withProviders(() => [provideLayer(AccessPolicyLive)]));
 ```
 
 An insertion receives the primitive's injector, so its generators and methods
 see the primitive's Layer as well. There is no separate `provideLayer` argument
-on an insertion today; use the containing primitive's `providers` to scope it.
+on an insertion today; pipe `withProviders` onto the containing primitive to scope it.
 If two services must be provided at the same scope, merge them into one Layer:
 
 ```typescript
-providers: [provideLayer(Layer.mergeAll(AccessPolicyLive, SessionLive))]
+withProviders(() => [
+  provideLayer(Layer.mergeAll(AccessPolicyLive, SessionLive)),
+]);
 ```
 
 Child scopes inherit the parent context and can add a more local implementation

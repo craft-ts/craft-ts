@@ -30,7 +30,7 @@ const Counted = craftComponent('Counted', function* () {
     p({ 'data-testid': 'value' }, counter.count),
     button('increment', { type: 'button', click: counter.increment }, '+'),
   ]);
-}).pipe(withProviders([provideServiceDrivenCounter()]));
+}).pipe(withProviders(() => [provideServiceDrivenCounter()]));
 
 function valueOf(rendered: { element: HTMLElement }): string | undefined {
   return (

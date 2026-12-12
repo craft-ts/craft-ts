@@ -270,7 +270,7 @@ const SimpleListDemo = craftComponent('SimpleListDemo', function* () {
       span({ class: demoPage.footerFile }, 'apps/demo-with-server-function'),
     ]),
   ]);
-}).pipe(withProviders([provideSimpleListDemoView()]));
+}).pipe(withProviders(() => [provideSimpleListDemoView()]));
 
 function exceptionMessage(error: unknown, fallback: string): string {
   if (!isCraftException(error) || !isRecord(error.payload)) return fallback;

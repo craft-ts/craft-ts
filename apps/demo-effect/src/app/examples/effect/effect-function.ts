@@ -129,6 +129,6 @@ const EffectFunctionComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectFunctionView()]));
+).pipe(withProviders(() => [provideEffectFunctionView()]));
 
 export default EffectFunctionComponent;

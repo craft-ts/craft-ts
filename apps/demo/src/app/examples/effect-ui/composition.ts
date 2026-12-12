@@ -66,7 +66,7 @@ const EffectLabelledCounter = craftComponent(
         '+',
       ),
     ]),
-).pipe(withProviders([provideEffectLabelledCounterView()]));
+).pipe(withProviders(() => [provideEffectLabelledCounterView()]));
 
 export const { EffectCompositionView, provideEffectCompositionView } =
   craftService(
@@ -107,6 +107,6 @@ const EffectComposition = craftComponent('EffectComposition', () =>
       }),
     ),
   ]),
-).pipe(withProviders([provideEffectCompositionView()]));
+).pipe(withProviders(() => [provideEffectCompositionView()]));
 
 export default EffectComposition;

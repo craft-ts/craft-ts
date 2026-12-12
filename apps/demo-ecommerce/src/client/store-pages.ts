@@ -713,7 +713,7 @@ const HomePage = craftComponent('EcommerceHomePage', function* () {
       ),
     ),
   ]);
-}).pipe(withProviders([provideStorefrontView()]));
+}).pipe(withProviders(() => [provideStorefrontView()]));
 
 const CataloguePage = craftComponent('EcommerceCataloguePage', function* () {
   const { storeQuery } = yield* StorefrontView();
@@ -841,7 +841,7 @@ const CataloguePage = craftComponent('EcommerceCataloguePage', function* () {
         ),
     ),
   ]);
-}).pipe(withProviders([provideStorefrontView(), provideSearchView()]));
+}).pipe(withProviders(() => [provideStorefrontView(), provideSearchView()]));
 
 const ProductPage = craftComponent('EcommerceProductPage', function* () {
   const { storeQuery } = yield* StorefrontView();
@@ -943,7 +943,7 @@ const ProductPage = craftComponent('EcommerceProductPage', function* () {
         ]),
     ),
   ]);
-}).pipe(withProviders([provideStorefrontView(), provideProductView()]));
+}).pipe(withProviders(() => [provideStorefrontView(), provideProductView()]));
 
 const FormulaComposer = craftComponent(
   'EcommerceFormulaComposer',
@@ -1114,7 +1114,7 @@ const FormulaPage = craftComponent('EcommerceFormulaPage', function* () {
       () => headingSection(FormulaComposer()),
     ),
   ]);
-}).pipe(withProviders([provideStorefrontView(), provideProductView()]));
+}).pipe(withProviders(() => [provideStorefrontView(), provideProductView()]));
 
 function selectionSummary(
   line: CartLine,
@@ -1304,7 +1304,7 @@ const CartPage = craftComponent('EcommerceCartPage', function* () {
         ]),
     ),
   ]);
-}).pipe(withProviders([provideStorefrontView(), provideCartPageView()]));
+}).pipe(withProviders(() => [provideStorefrontView(), provideCartPageView()]));
 
 export const { CheckoutPageView, provideCheckoutPageView } = craftService(
   { name: 'checkoutPageView', providedIn: 'toProvide' },
@@ -1460,7 +1460,9 @@ const CheckoutPage = craftComponent('EcommerceCheckoutPage', function* () {
         ]),
     ),
   ]);
-}).pipe(withProviders([provideStorefrontView(), provideCheckoutPageView()]));
+}).pipe(
+  withProviders(() => [provideStorefrontView(), provideCheckoutPageView()]),
+);
 
 export {
   HomePage,

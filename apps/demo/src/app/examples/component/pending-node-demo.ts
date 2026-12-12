@@ -110,6 +110,6 @@ export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
       }),
     ),
   ]),
-).pipe(withProviders([providePendingNodeDemoView()]));
+).pipe(withProviders(() => [providePendingNodeDemoView()]));
 
 export default pendingNodeDemo;

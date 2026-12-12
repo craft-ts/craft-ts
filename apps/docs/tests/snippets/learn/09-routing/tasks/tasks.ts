@@ -11,4 +11,4 @@ export const { TasksView, provideTasksView } = craftService(
 export default craftComponent('Tasks', function* () {
   yield* TasksView();
   return p('Tasks');
-}).pipe(withProviders([provideTasksView()]));
+}).pipe(withProviders(() => [provideTasksView()]));

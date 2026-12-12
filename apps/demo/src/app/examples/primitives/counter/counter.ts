@@ -146,6 +146,6 @@ const Counter = craftComponent('Counter', () =>
       ]),
     ]),
   ]),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 
 export default Counter;

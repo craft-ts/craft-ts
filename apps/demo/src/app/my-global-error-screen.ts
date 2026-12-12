@@ -50,4 +50,4 @@ export const MyGlobalErrorScreen = craftComponent('MyGlobalErrorScreen', () =>
       ),
     ),
   ]),
-).pipe(withProviders([provideMyGlobalErrorScreenView()]));
+).pipe(withProviders(() => [provideMyGlobalErrorScreenView()]));

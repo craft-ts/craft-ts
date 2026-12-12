@@ -92,7 +92,7 @@ const EffectCounterRow = craftComponent(
         'Remove',
       ),
     ]),
-).pipe(withProviders([provideEffectCounterRowView()]));
+).pipe(withProviders(() => [provideEffectCounterRowView()]));
 
 const EffectCounters = craftComponent('EffectCounters', () =>
   section({ class: example.page, 'data-testid': 'effect-counters' }, [
@@ -119,6 +119,6 @@ const EffectCounters = craftComponent('EffectCounters', () =>
       '+ Add Counter',
     ),
   ]),
-).pipe(withProviders([provideEffectCountersView()]));
+).pipe(withProviders(() => [provideEffectCountersView()]));
 
 export default EffectCounters;

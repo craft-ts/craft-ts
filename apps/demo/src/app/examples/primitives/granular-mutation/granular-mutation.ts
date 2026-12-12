@@ -248,6 +248,6 @@ const GranularMutation = craftComponent('GranularMutation', () =>
       ]),
     ]),
   ]),
-).pipe(withProviders([provideGranularMutationView()]));
+).pipe(withProviders(() => [provideGranularMutationView()]));
 
 export default GranularMutation;

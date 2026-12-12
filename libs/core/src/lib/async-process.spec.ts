@@ -28,6 +28,7 @@ import type {
   YieldableReactiveSignal,
 } from './reactive-read';
 import { craftExpose } from './craft-primitive-gen';
+import { withProviders } from './with-providers';
 import { craftMethod } from './craft-method';
 
 type EmptyAsyncProcessExceptions = {
@@ -1605,20 +1606,21 @@ describe('asyncProcess — providers', () => {
         asyncProcess(
           'processRef',
           {
-            providers: [
-              runtimeContextWrapper,
-              provideFnWrapObserver(() => {
-                observedRuntimeContext =
-                  injectAsyncProcessMethodRuntimeContext() ??
-                  observedRuntimeContext;
-              }),
-            ],
             method: (id: string) => id,
             loader: async () => ({ count: 0 }),
           },
           function* ({ set }) {
             yield* craftMethod('initialize', () => set({ count: 1 }));
           },
+        ).pipe(
+          withProviders(() => [
+            runtimeContextWrapper,
+            provideFnWrapObserver(() => {
+              observedRuntimeContext =
+                injectAsyncProcessMethodRuntimeContext() ??
+                observedRuntimeContext;
+            }),
+          ]),
         ),
       );
 
@@ -1639,14 +1641,15 @@ describe('asyncProcess — providers', () => {
     CraftTestBed.runInCraftContext(() => {
       const processRef = craftUse(
         asyncProcess('processRef', {
-          providers: [
+          method: (id: string) => id,
+          loader: async () => ({ count: 0 }),
+        }).pipe(
+          withProviders(() => [
             providePrimitiveResourceRuntimeObserver((context) => {
               resourceContext = context;
             }),
-          ],
-          method: (id: string) => id,
-          loader: async () => ({ count: 0 }),
-        }),
+          ]),
+        ),
       );
 
       expect(resourceContext?.kind).toBe('asyncProcess');
@@ -1670,17 +1673,18 @@ describe('asyncProcess — providers', () => {
     await CraftTestBed.runInCraftContext(async () => {
       const processRef = craftUse(
         asyncProcess('processRef', {
-          providers: [
-            provideFnWrapper(
-              'Warning: dependency injection here is not type-safe and may fail at runtime',
-              trackingWrapper,
-            ),
-          ],
           method: function* (id: string) {
             return id;
           },
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
+        ),
       );
 
       expect(callLog).toEqual([]);
@@ -1702,17 +1706,18 @@ describe('asyncProcess — providers', () => {
     await CraftTestBed.runInCraftContext(async () => {
       const withProvider = craftUse(
         asyncProcess('withProvider', {
-          providers: [
-            provideFnWrapper(
-              'Warning: dependency injection here is not type-safe and may fail at runtime',
-              trackingWrapper,
-            ),
-          ],
           method: function* (id: string) {
             return id;
           },
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
+        ),
       );
       const withoutProvider = craftUse(
         asyncProcess('withoutProvider', {
@@ -1756,14 +1761,13 @@ describe('asyncProcess — providers', () => {
         'AsyncService' extends keyof WithoutDeps ? true : false
       >().toEqualTypeOf<true>();
 
-      const withProviders = craftUse(
+      const scoped = craftUse(
         asyncProcess('withProviders', {
-          providers: [provideAsyncService()],
           method: (id: string) => id,
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(withProviders(() => [provideAsyncService()])),
       );
-      expectTypeOf(withProviders.method).toBeFunction();
+      expectTypeOf(scoped.method).toBeFunction();
     });
   });
 });

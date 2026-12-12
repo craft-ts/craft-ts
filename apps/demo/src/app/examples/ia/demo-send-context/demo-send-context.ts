@@ -41,6 +41,6 @@ const DemoSendContextComponent = craftComponent(
         ),
       ),
     ]),
-).pipe(withProviders([provideDemoSendContextView()]));
+).pipe(withProviders(() => [provideDemoSendContextView()]));
 
 export default DemoSendContextComponent;

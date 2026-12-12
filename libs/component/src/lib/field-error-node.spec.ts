@@ -66,7 +66,7 @@ describe('fieldErrorNode', () => {
         CraftNodeChildrenFieldExceptions<typeof handled>
       >().toEqualTypeOf<never>();
       return handled;
-    }).pipe(withProviders([provideLogin()]));
+    }).pipe(withProviders(() => [provideLogin()]));
     const view = await renderCraftComponent(LoginForm);
     await view.flush();
     expect(view.element.textContent).toContain('Required.');
@@ -102,7 +102,7 @@ describe('fieldErrorNode', () => {
           { visibility: 'always' },
         ),
       );
-    }).pipe(withProviders([provideSelectorLogin()]));
+    }).pipe(withProviders(() => [provideSelectorLogin()]));
     const view = await renderCraftComponent(LoginForm);
     await view.flush();
     expect(view.element.textContent).toContain('Required.');
@@ -211,7 +211,7 @@ describe('fieldErrorNode', () => {
           }),
         );
       },
-    ).pipe(withProviders([providePartialFieldExceptionBoundaryView()]));
+    ).pipe(withProviders(() => [providePartialFieldExceptionBoundaryView()]));
     const {
       nativeElement: element,
       flush,
@@ -278,7 +278,7 @@ describe('fieldErrorNode', () => {
             }),
           );
       },
-    ).pipe(withProviders([provideFieldExceptionDefaultVisibilityView()]));
+    ).pipe(withProviders(() => [provideFieldExceptionDefaultVisibilityView()]));
     const {
       nativeElement: element,
       flush,
@@ -344,7 +344,7 @@ describe('fieldErrorNode', () => {
             ),
           );
       },
-    ).pipe(withProviders([provideFieldExceptionTouchedVisibilityView()]));
+    ).pipe(withProviders(() => [provideFieldExceptionTouchedVisibilityView()]));
     const {
       nativeElement: element,
       flush,
@@ -406,7 +406,7 @@ describe('fieldErrorNode', () => {
           ),
         ]);
       },
-    ).pipe(withProviders([provideFieldExceptionComponentBoundaryView()]));
+    ).pipe(withProviders(() => [provideFieldExceptionComponentBoundaryView()]));
     expectTypeOf<
       ComponentFieldExceptionsOf<typeof unsafe>
     >().not.toEqualTypeOf<never>();
@@ -534,7 +534,7 @@ describe('fieldErrorNode', () => {
           CraftFieldDirective(credentials.confirmation),
         ),
       ]);
-    }).pipe(withProviders([provideRegistrationView()]));
+    }).pipe(withProviders(() => [provideRegistrationView()]));
 
     expectTypeOf<
       ComponentFieldExceptionsOf<typeof unsafe>
@@ -572,7 +572,7 @@ describe('fieldErrorNode', () => {
           }),
         );
       },
-    ).pipe(withProviders([provideRegistrationView()]));
+    ).pipe(withProviders(() => [provideRegistrationView()]));
     expectTypeOf<
       ComponentFieldExceptionsOf<typeof safeInTemplate>
     >().toEqualTypeOf<never>();

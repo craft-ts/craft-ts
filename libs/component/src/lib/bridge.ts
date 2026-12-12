@@ -4,7 +4,6 @@ import {
   type ComponentDepsCarrier,
   type ComponentDepsOf,
   type ComponentExceptionsCarrier,
-  type CraftRouteAdditionalProvidersCarrier,
   type CraftRouteLazyLoadHelpers,
   type CraftHost,
   type CraftHostNodeOf,
@@ -147,21 +146,15 @@ type RequireHandledRouteFieldExceptions<Component> =
             'fieldErrorNode.exhaustive is required before routing component field exceptions': ComponentFieldExceptionsOf<Component>;
           };
 
-export function loadCraftComponent<
-  const Component extends CraftComponent<any>,
-  const AdditionalProviders extends NonNullable<
-    Route['providers']
-  > = readonly [],
->(
+export function loadCraftComponent<const Component extends CraftComponent<any>>(
   loader: ((helpers: CraftRouteLazyLoadHelpers) => Promise<Component>) &
     RequireHandledRouteFieldExceptions<NoInfer<Component>>,
-  additionalProviders: AdditionalProviders = [] as unknown as AdditionalProviders,
 ): {
   loadComponent: (helpers: CraftRouteLazyLoadHelpers) => Promise<Type<unknown>>;
-  providers: NonNullable<Route['providers']>;
+  /** @internal The wiring of the route target; providers go through `.withProviders(...)`. */
+  ɵrouteTargetProviders: NonNullable<Route['providers']>;
 } & ComponentDepsCarrier<ComponentDepsOf<Component>> &
-  ComponentExceptionsCarrier<ComponentInitializationExceptionsOf<Component>> &
-  CraftRouteAdditionalProvidersCarrier<AdditionalProviders> {
+  ComponentExceptionsCarrier<ComponentInitializationExceptionsOf<Component>> {
   let loadedComponent: Component | undefined;
 
   const fragment = {
@@ -170,7 +163,7 @@ export function loadCraftComponent<
       // The outlet mounts Craft components directly from the route target.
       return loadedComponent as unknown as Type<unknown>;
     },
-    providers: [
+    ɵrouteTargetProviders: [
       provideCraftRouteTarget(() => {
         if (!loadedComponent) {
           throw new Error(
@@ -189,7 +182,6 @@ export function loadCraftComponent<
           return loadedComponent;
         }),
       },
-      ...additionalProviders,
     ],
   };
 
@@ -197,10 +189,9 @@ export function loadCraftComponent<
     loadComponent: (
       helpers: CraftRouteLazyLoadHelpers,
     ) => Promise<Type<unknown>>;
-    providers: NonNullable<Route['providers']>;
+    ɵrouteTargetProviders: NonNullable<Route['providers']>;
   } & ComponentDepsCarrier<ComponentDepsOf<Component>> &
-    ComponentExceptionsCarrier<ComponentInitializationExceptionsOf<Component>> &
-    CraftRouteAdditionalProvidersCarrier<AdditionalProviders>;
+    ComponentExceptionsCarrier<ComponentInitializationExceptionsOf<Component>>;
 }
 
 export function craftComponentRouteData(

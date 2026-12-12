@@ -33,6 +33,6 @@ const EffectAuthDashboard = craftComponent('EffectAuthDashboard', () =>
       }),
     ),
   ]),
-).pipe(withProviders([provideEffectAuthDashboardView()]));
+).pipe(withProviders(() => [provideEffectAuthDashboardView()]));
 
 export default EffectAuthDashboard;

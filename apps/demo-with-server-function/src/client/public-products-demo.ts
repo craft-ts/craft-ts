@@ -178,6 +178,6 @@ const PublicProductsDemo = craftComponent('PublicProductsDemo', function* () {
       ),
     ]),
   ]);
-}).pipe(withProviders([providePublicProductsDemoView()]));
+}).pipe(withProviders(() => [providePublicProductsDemoView()]));
 
 export { PublicProductsDemo };

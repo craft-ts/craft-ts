@@ -8,7 +8,7 @@ import {
   section,
   small,
   span,
-  withComponentProviders,
+  withProviders,
   type Input,
   type Output,
 } from '@craft-ts/component';
@@ -435,6 +435,4 @@ export const ReviewDecisionPanel = craftComponent(
       ]),
     ]);
   },
-).pipe(
-  withComponentProviders((inputs) => [provideReviewDecisionPanelView(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideReviewDecisionPanelView(inputs)]));

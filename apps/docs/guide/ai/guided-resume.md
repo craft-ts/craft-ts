@@ -43,19 +43,24 @@ import {
   provideCraftGuidedResume,
   provideCraftGuidedResumeChat,
 } from '@craft-ts/ai';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 
-providers: [
-  ...(import.meta.env.DEV
-    ? [
-        ...provideCraftDevTools(),
-        ...provideCraftGuidedResume({ logServerUrl: 'http://127.0.0.1:4319' }),
-        ...provideCraftGuidedResumeChat({
-          logServerUrl: 'http://127.0.0.1:4319',
-        }),
-      ]
-    : []),
-];
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    ...(import.meta.env.DEV
+      ? [
+          ...provideCraftDevTools(),
+          ...provideCraftGuidedResume({
+            logServerUrl: 'http://127.0.0.1:4319',
+          }),
+          ...provideCraftGuidedResumeChat({
+            logServerUrl: 'http://127.0.0.1:4319',
+          }),
+        ]
+      : []),
+  ]),
+);
 ```
 
 The repo's `.mcp.json` declares the two MCP servers the AI host needs:

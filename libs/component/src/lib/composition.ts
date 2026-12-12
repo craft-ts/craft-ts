@@ -1,8 +1,13 @@
-import type { AnyCraftException, CraftServiceProvider } from '@craft-ts/core';
+import {
+  withProviders as coreWithProviders,
+  type AnyCraftException,
+  type CraftServiceProvider,
+} from '@craft-ts/core';
 import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import { craftDirective } from './directive';
+import { providersOperator } from './provider-operator';
 import { craftComponent } from './component';
 import {
   COMPONENT_OPERATOR,
@@ -16,31 +21,14 @@ import {
   type TemplateInput,
 } from './types';
 
-/** Creates a fixed provider list once per rendered component, from its input readers. */
-export function withComponentProviders<
-  Factory extends ComponentFactory,
-  const Providers extends readonly CraftServiceProvider[],
->(
-  providers: (inputs: TemplateInput<Factory>) => Providers,
-): (component: {
-  readonly [CRAFT_COMPONENT]: { readonly template: Factory };
-}) => ComponentOperator<Providers> {
-  return () => {
-    const componentProviders = providers as (inputs: object) => Providers;
-    const operator = craftDirective(
-      'withComponentProviders',
-      {},
-      {},
-      { componentProviders },
-    ) as unknown as ComponentOperator<Providers>;
-
-    Object.defineProperty(operator, COMPONENT_OPERATOR, {
-      value: { kind: 'providers', componentProviders },
-      enumerable: false,
-    });
-    return operator;
-  };
-}
+/**
+ * The same operator as `withProviders` from `@craft-ts/core`, re-exported so
+ * existing imports keep compiling.
+ *
+ * @deprecated Import `withProviders` from `@craft-ts/core`; the
+ * `craft-migrate` components codemod rewrites the import.
+ */
+export const withProviders: typeof coreWithProviders = coreWithProviders;
 
 /**
  * The providers of a conditional scope. `when` reads the component's inputs the
@@ -97,10 +85,11 @@ export function withDynamicProviders<
                 craftComponent(`${name}/${key}`, base as never) as {
                   pipe(operator: unknown): (props: object) => unknown;
                 }
-              ).pipe(
-                withComponentProviders(
-                  () => providers as readonly CraftServiceProvider[],
-                ),
+              ).pipe(() =>
+                providersOperator({
+                  componentProviders: () =>
+                    providers as readonly CraftServiceProvider[],
+                }),
               );
               branches.set(key, branch);
             }
@@ -117,25 +106,6 @@ export function withDynamicProviders<
     });
     return operator;
   };
-}
-
-/** Adds a component-local provider scope to the component invocation. */
-export function withProviders<
-  const Providers extends readonly CraftServiceProvider[],
->(providers: Providers): ComponentOperator<Providers> {
-  const operator = craftDirective(
-    'withProviders',
-    {},
-    {},
-    { providers },
-  ) as unknown as ComponentOperator<Providers>;
-
-  Object.defineProperty(operator, COMPONENT_OPERATOR, {
-    value: { kind: 'providers', providers },
-    enumerable: false,
-  });
-
-  return operator;
 }
 
 export type CatchTagHandlers<Codes extends string> = {

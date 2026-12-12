@@ -13,7 +13,7 @@ import {
   small,
   strong,
   textarea,
-  withComponentProviders,
+  withProviders,
   type Input,
   type Output,
 } from '@craft-ts/component';
@@ -565,6 +565,4 @@ export const ApplicationOverview = craftComponent(
       ),
     ]);
   },
-).pipe(
-  withComponentProviders((inputs) => [provideApplicationOverviewView(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideApplicationOverviewView(inputs)]));

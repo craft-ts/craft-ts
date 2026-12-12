@@ -30,7 +30,7 @@ import type {
  * Typical use (chained at generation time):
  *
  *   // app.config.ts
- *   export const appConfig = craftAppConfig({ providers: [...] });
+ *   export const appConfig = craftAppConfig().pipe(withProviders(() => [...]));
  *   export type AppProvidedNames = AppProvidedServiceNamesOf<typeof appConfig>;
  *   export type AppProvidedValues = AppProvidedDependencyValuesOf<typeof appConfig>;
  *
@@ -179,10 +179,7 @@ type HasAnyMissingProviderEntry<MissingProviders> = true extends {
  * - a component in the tree was widened or annotated by hand
  *   (`CraftComponent<Props>`), which used to drop its whole contract.
  */
-type UncomputableContractError<
-  ComponentDeps,
-  Context extends string,
-> =
+type UncomputableContractError<ComponentDeps, Context extends string> =
   IsAnyContract<ComponentDeps> extends true
     ? [UncomputableContractMessage]
     : IsAnyContract<MissingProviderMap<ComponentDeps>> extends true
@@ -195,22 +192,19 @@ type UncomputableContractError<
           string extends keyof MissingProviderMap<ComponentDeps>
           ? [UncomputableContractMessage]
           : UnknownComponentContractKey extends keyof MissingProviderMap<ComponentDeps>
-          ? [UnknownContractMessage<Context>]
-          : HasAnyMissingProviderEntry<
-                MissingProviderMap<ComponentDeps>
-              > extends true
-            ? [UncomputableContractMessage]
-            : []
+            ? [UnknownContractMessage<Context>]
+            : HasAnyMissingProviderEntry<
+                  MissingProviderMap<ComponentDeps>
+                > extends true
+              ? [UncomputableContractMessage]
+              : []
         : [NotAContractMessage];
 
 /**
  * Fail closed when the names or values used to discharge a dependency widen:
  * every missing provider would match them and the proof would read `true`.
  */
-type WidenedDischargeError<
-  ProvidedValues,
-  AvailableInputNames extends string,
-> =
+type WidenedDischargeError<ProvidedValues, AvailableInputNames extends string> =
   IsAnyContract<ProvidedValues> extends true
     ? [WidenedProvidedValuesMessage]
     : unknown extends ProvidedValues
@@ -242,10 +236,9 @@ type NamesMatchingProvidedValues<
   MissingProviders extends object,
   ProvidedValues,
 > = {
-  [Name in Extract<
-    keyof MissingProviders,
-    string
-  >]: IsAnyContract<MissingProviders[Name]> extends true
+  [Name in Extract<keyof MissingProviders, string>]: IsAnyContract<
+    MissingProviders[Name]
+  > extends true
     ? // `any extends ProvidedValues` holds whatever was provided.
       never
     : MissingProviders[Name] extends ProvidedValues
@@ -304,35 +297,35 @@ export type RouteCheckedDI<
   : WidenedDischargeError<ProvidedValues, AvailableInputNames> extends [string]
     ? WidenedDischargeError<ProvidedValues, AvailableInputNames>
     : UncomputableContractError<ComponentDeps, Context> extends [string]
-    ? UncomputableContractError<ComponentDeps, Context>
-    : [
-          ...InputErrorMessagesFromNames<
-            UnionToTuple<
-              Exclude<
-                Extract<keyof PublicPropertiesMap<ComponentDeps>, string>,
-                AvailableInputNames
-              >
+      ? UncomputableContractError<ComponentDeps, Context>
+      : [
+            ...InputErrorMessagesFromNames<
+              UnionToTuple<
+                Exclude<
+                  Extract<keyof PublicPropertiesMap<ComponentDeps>, string>,
+                  AvailableInputNames
+                >
+              >,
+              Context
             >,
-            Context
-          >,
-          ...InjectedErrorMessagesFromNames<
-            UnionToTuple<
-              Extract<
-                keyof ResolvedMissing<
-                  ComponentDeps,
-                  AvailableProviderNames,
-                  ProvidedValues
-                >,
-                string
-              >
+            ...InjectedErrorMessagesFromNames<
+              UnionToTuple<
+                Extract<
+                  keyof ResolvedMissing<
+                    ComponentDeps,
+                    AvailableProviderNames,
+                    ProvidedValues
+                  >,
+                  string
+                >
+              >,
+              Context
             >,
-            Context
-          >,
-        ] extends infer Errors extends string[]
-      ? Errors extends []
-        ? true
-        : Errors
-      : never;
+          ] extends infer Errors extends string[]
+        ? Errors extends []
+          ? true
+          : Errors
+        : never;
 
 /** O(1) DI check for renderComponent/errorComponent/withErrorComponent branches. */
 export type RouteExceptionComponentCheckedDI<
@@ -358,11 +351,11 @@ export type RouteExceptionComponentCheckedDI<
  *   export type AppProvidedNames = AppProvidedServiceNamesOf<typeof appConfig>;
  */
 export type AppProvidedServiceNamesOf<AppConfigResult> =
-  AppConfigResult extends {
-    readonly [Key in AppConfigProvidedServiceNamesKey]?: infer Names extends
-      string;
-  }
-    ? Names
+  AppConfigProvidedServiceNamesKey extends keyof AppConfigResult
+    ? // Read, not inferred: an application proving no service carries a
+      // `never` phantom, which inference would widen to `string` — and a
+      // widened name list hides every missing provider.
+      Extract<AppConfigResult[AppConfigProvidedServiceNamesKey], string>
     : never;
 
 /**

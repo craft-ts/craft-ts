@@ -409,7 +409,7 @@ export const App = craftComponent('App', () =>
     ]),
   ]),
 ).pipe(
-  withProviders([
+  withProviders(() => [
     provideAppView(),
     provideDocModeView(),
     provideDocSeasonView(),

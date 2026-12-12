@@ -135,6 +135,6 @@ const QpListWithPagination = craftComponent('QpListWithPagination', () =>
       ),
     ]),
   ]),
-).pipe(withProviders([provideQpListWithPaginationView()]));
+).pipe(withProviders(() => [provideQpListWithPaginationView()]));
 
 export default QpListWithPagination;

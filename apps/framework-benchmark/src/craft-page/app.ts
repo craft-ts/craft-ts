@@ -47,6 +47,6 @@ export const App = craftComponent('App', () => {
       Footer({}),
     ],
   );
-}).pipe(withProviders([providePage(), provideCurrentUser()]));
+}).pipe(withProviders(() => [providePage(), provideCurrentUser()]));
 
 void CurrentUser;

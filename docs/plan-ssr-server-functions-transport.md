@@ -147,12 +147,12 @@ Transformer la configuration SSR en factory :
 
 ```ts
 function createSsrAppConfig(application: Server) {
-  return craftAppConfig({
-    providers: [
+  return craftAppConfig().pipe(
+    withProviders(() => [
       provideServerFunctionTransport(/* transport en mémoire */),
       // providers communs
-    ],
-  });
+    ]),
+  );
 }
 ```
 

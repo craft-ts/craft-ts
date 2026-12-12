@@ -42,6 +42,6 @@ const EffectAuthSettings = craftComponent('EffectAuthSettings', () =>
       'Sign out',
     ),
   ]),
-).pipe(withProviders([provideEffectAuthSettingsView()]));
+).pipe(withProviders(() => [provideEffectAuthSettingsView()]));
 
 export default EffectAuthSettings;

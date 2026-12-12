@@ -24,18 +24,18 @@ and on `window.__CRAFT_LOOP_GUARD__`.
 
 ```typescript
 import { provideCraftLoopGuard } from '@craft-ts/component';
-import { craftAppConfig, isCraftDevMode } from '@craft-ts/core';
+import { craftAppConfig, isCraftDevMode, withProviders } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...(isCraftDevMode()
       ? provideCraftLoopGuard({
           tripBreaker: true,
           exempt: { 'GET /api/ticker': { httpRequests: 60 } },
         })
       : []),
-  ],
-});
+  ]),
+);
 ```
 
 It installs nothing when `enabled` is `false` or in production mode

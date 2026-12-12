@@ -220,4 +220,4 @@ export const contentProjectionDemo = craftComponent(
         ),
       ]),
     ]),
-).pipe(withProviders([provideContentProjectionDemoView()]));
+).pipe(withProviders(() => [provideContentProjectionDemoView()]));

@@ -15,6 +15,7 @@ import {
   setupCraftServiceTest,
 } from './setup-craft-service-test';
 import { state } from './state';
+import { withProviders } from './with-providers';
 
 type TestSchema<Input, Output> = {
   '~standard': {
@@ -280,12 +281,11 @@ describe('a generator loader with the providers of its primitive', () => {
     const welcome = injector.run(() =>
       craftUse(
         query('welcome', {
-          providers: [provideGreeting()],
           params: () => 'Ada',
           loader: function* ({ params }) {
             return { text: `${yield* Greeting.text()}, ${params}` };
           },
-        }),
+        }).pipe(withProviders(() => [provideGreeting()])),
       ),
     );
 

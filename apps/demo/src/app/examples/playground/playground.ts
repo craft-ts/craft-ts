@@ -289,6 +289,6 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
       ),
     ),
   ]),
-).pipe(withProviders([providePlaygroundView()]));
+).pipe(withProviders(() => [providePlaygroundView()]));
 
 export default PlaygroundComponent;

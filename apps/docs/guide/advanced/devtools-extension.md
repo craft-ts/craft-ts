@@ -20,12 +20,14 @@ application installs in development mode only. `provideCraftDevTools()`
 already includes it; an app that wants nothing else provides the hook alone:
 
 ```ts
-import { craftAppConfig } from '@craft-ts/core';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
 
-export const appConfig = craftAppConfig({
-  providers: [...(import.meta.env.DEV ? [provideCraftDevToolsHook()] : [])],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    ...(import.meta.env.DEV ? [provideCraftDevToolsHook()] : []),
+  ]),
+);
 ```
 
 The hook installs nothing in production mode, nor outside a browser.

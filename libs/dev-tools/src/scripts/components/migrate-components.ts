@@ -9,11 +9,19 @@ import {
   type ArrowFunction,
   type CallExpression,
   type FunctionExpression,
+  type ImportSpecifier,
   type Statement,
 } from 'ts-morph';
 
-type FunctionLikeArgument = ArrowFunction | FunctionExpression;
+import {
+  addCoreProviderOperatorImport,
+  hasProviderOperatorNameInScope,
+  providerOperatorExpressionsInScope,
+  PROVIDER_OPERATOR,
+} from '../providers/provider-operator-import.js';
 import type { ComponentMigrationDiagnostic } from './migration-diagnostic.js';
+
+type FunctionLikeArgument = ArrowFunction | FunctionExpression;
 
 export type MigrateComponentsOptions = {
   rootDir?: string;
@@ -32,6 +40,7 @@ export type MigrateComponentsResult = {
   diagnostics: ComponentMigrationDiagnostic[];
   remainingLegacyComponents: number;
   remainingLegacyDirectives: number;
+  remainingLegacyProviders: number;
   exitCode: number;
 };
 
@@ -64,6 +73,8 @@ export async function runComponentsMigration(
   });
   const touched = new Set<SourceFile>();
   const diagnostics: ComponentMigrationDiagnostic[] = [];
+  let legacyProviderRewrites = 0;
+  let manualProviderDiagnostics = 0;
   const legacyComponentsBeforeMigration = sourceFiles.reduce(
     (count, sourceFile) => count + countLegacyComponentCalls(sourceFile),
     0,
@@ -133,6 +144,12 @@ export async function runComponentsMigration(
       }
     }
 
+    const providers = migrateProviderOperators(sourceFile);
+    if (providers.changed) touched.add(sourceFile);
+    legacyProviderRewrites += providers.rewrites;
+    manualProviderDiagnostics += providers.diagnostics.length;
+    diagnostics.push(...providers.diagnostics);
+
     const directiveCalls = sourceFile
       .getDescendantsOfKind(SyntaxKind.CallExpression)
       .filter((call) => call.getExpression().getText() === 'craftDirective');
@@ -180,6 +197,8 @@ export async function runComponentsMigration(
     (options.write
       ? remainingLegacyComponentsAfterMigration
       : legacyComponentsBeforeMigration) + unfoldedComponents;
+  const remainingLegacyProviders =
+    (options.write ? 0 : legacyProviderRewrites) + manualProviderDiagnostics;
   const remainingLegacyDirectives = sourceFiles.reduce(
     (count, sourceFile) =>
       count + countCalls(sourceFile, 'craftDirective', true),
@@ -190,9 +209,12 @@ export async function runComponentsMigration(
     diagnostics,
     remainingLegacyComponents,
     remainingLegacyDirectives,
+    remainingLegacyProviders,
     exitCode:
       (options.check &&
-        (remainingLegacyComponents > 0 || remainingLegacyDirectives > 0)) ||
+        (remainingLegacyComponents > 0 ||
+          remainingLegacyDirectives > 0 ||
+          remainingLegacyProviders > 0)) ||
       (options.failOnManual && diagnostics.length > 0)
         ? 1
         : 0,
@@ -255,7 +277,7 @@ function foldLogicIntoTemplate(
 
 /**
  * `craftComponent(name, template)` takes no configuration. An old `{}` goes,
- * and `{ providers }` becomes `.pipe(withProviders(providers))`.
+ * and `{ providers }` becomes `.pipe(withProviders(() => providers))`.
  */
 function dropConfigurationArgument(
   call: CallExpression,
@@ -276,26 +298,268 @@ function dropConfigurationArgument(
   ) {
     return 'manual';
   }
-  const providers = only.getInitializer()?.getText();
-  if (!providers) return 'manual';
+  const providers = only.getInitializer();
+  if (!providers || containsAwaitOrYield(providers)) return 'manual';
+  let operator = providerOperatorExpressionsInScope(call)[0];
+  if (!operator) {
+    if (hasProviderOperatorNameInScope(call)) return 'manual';
+    addCoreProviderOperatorImport(sourceFile);
+    operator = PROVIDER_OPERATOR;
+  }
+  const providersText = providers.getText();
   call.removeArgument(1);
-  call.replaceWithText(`${call.getText()}.pipe(withProviders(${providers}))`);
-  const componentImport = sourceFile
-    .getImportDeclarations()
-    .find((declaration) =>
-      declaration
-        .getNamedImports()
-        .some((specifier) => specifier.getName() === 'craftComponent'),
+  call.replaceWithText(
+    `${call.getText()}.pipe(${operator}(() => ${providersText}))`,
+  );
+  return 'dropped';
+}
+
+type ProviderOperatorName = 'withProviders' | 'withComponentProviders';
+type ProviderMigration = {
+  changed: boolean;
+  rewrites: number;
+  diagnostics: ComponentMigrationDiagnostic[];
+};
+
+/**
+ * `withProviders` takes a callback, like a route's `.withProviders(...)`, and
+ * `withComponentProviders` is that same operator. Bindings are resolved through
+ * their import, so aliases and namespaces are followed and unrelated homonyms
+ * are left alone. What cannot be told apart is reported, never patched.
+ */
+function migrateProviderOperators(sourceFile: SourceFile): ProviderMigration {
+  const migration: ProviderMigration = {
+    changed: false,
+    rewrites: 0,
+    diagnostics: [],
+  };
+  const manual = (node: Node, message: string): void => {
+    migration.diagnostics.push({
+      code: 'PROVIDER_OPERATOR_MANUAL',
+      filePath: sourceFile.getFilePath(),
+      message: `${message} (line ${node.getStartLineNumber()}).`,
+      manual: true,
+    });
+  };
+
+  const calls = sourceFile
+    .getDescendantsOfKind(SyntaxKind.CallExpression)
+    .sort((a, b) => b.getStart() - a.getStart());
+  for (const call of calls) {
+    if (providerOperatorOf(call.getExpression()) !== 'withProviders') continue;
+    const argument = call.getArguments()[0];
+    if (!argument) continue;
+    const form = providerArgumentForm(argument);
+    if (form === 'callback') continue;
+    if (form === 'manual') {
+      manual(
+        call,
+        'withProviders(...) takes a callback: wrap this provider list in `() => [...]` by hand',
+      );
+      continue;
+    }
+    argument.replaceWithText(`() => ${argument.getText()}`);
+    migration.changed = true;
+    migration.rewrites += 1;
+  }
+
+  for (const specifier of providerImports(
+    sourceFile,
+    'withComponentProviders',
+  )) {
+    migrateLegacySpecifier(sourceFile, specifier, migration, manual);
+  }
+  for (const declaration of sourceFile.getExportDeclarations()) {
+    if (
+      !declaration.getModuleSpecifierValue()?.startsWith('@craft-ts/component')
+    ) {
+      continue;
+    }
+    for (const exported of declaration.getNamedExports()) {
+      if (exported.getName() === 'withComponentProviders') {
+        manual(
+          exported,
+          'withComponentProviders is re-exported: re-export withProviders and update its consumers',
+        );
+      }
+    }
+  }
+  for (const access of sourceFile
+    .getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)
+    .filter(
+      (node) =>
+        providerOperatorOf(node) === 'withComponentProviders' &&
+        Node.isIdentifier(node.getExpression()),
+    )) {
+    access.getNameNode().replaceWithText('withProviders');
+    migration.changed = true;
+    migration.rewrites += 1;
+  }
+  return migration;
+}
+
+/** `withComponentProviders` is the same operator: `withProviders`. */
+function migrateLegacySpecifier(
+  sourceFile: SourceFile,
+  specifier: ImportSpecifier,
+  migration: ProviderMigration,
+  manual: (node: Node, message: string) => void,
+): void {
+  const alias = specifier.getAliasNode();
+  const binding = alias ?? specifier.getNameNode();
+  if (!Node.isIdentifier(binding)) return;
+  const references = binding
+    .findReferencesAsNodes()
+    .filter(
+      (reference) =>
+        reference.getSourceFile() === sourceFile &&
+        reference !== binding &&
+        !specifier.containsRange(reference.getPos(), reference.getEnd()),
     );
   if (
-    componentImport &&
-    !componentImport
-      .getNamedImports()
-      .some((specifier) => specifier.getName() === 'withProviders')
+    !alias &&
+    references.some((reference) =>
+      Node.isExportSpecifier(reference.getParent()),
+    )
   ) {
-    componentImport.addNamedImport('withProviders');
+    manual(
+      specifier,
+      'withComponentProviders is re-exported: re-export withProviders and update its consumers',
+    );
+    return;
   }
-  return 'dropped';
+  const typeOnly =
+    specifier.isTypeOnly() || specifier.getImportDeclaration().isTypeOnly();
+  const onlyCalls =
+    !alias &&
+    !typeOnly &&
+    references.every((reference) => {
+      const parent = reference.getParent();
+      return (
+        Node.isCallExpression(parent) && parent.getExpression() === reference
+      );
+    });
+  let local = binding.getText();
+  let reusable: string | undefined;
+  if (onlyCalls) {
+    // All call sites must see the same binding. In particular, reusing an aliased
+    // or namespace import must not capture a parameter with the same name.
+    const visibleAtEachCall = references.map((reference) =>
+      providerOperatorExpressionsInScope(reference),
+    );
+    reusable = (
+      visibleAtEachCall[0] ?? providerOperatorExpressionsInScope(specifier)
+    ).find((expression) =>
+      visibleAtEachCall.every((visible) => visible.includes(expression)),
+    );
+    if (
+      !reusable &&
+      ![specifier, ...references].some(hasProviderOperatorNameInScope)
+    ) {
+      local = PROVIDER_OPERATOR;
+    }
+  }
+  const replacement = reusable ?? local;
+  for (const reference of references) {
+    if (replacement !== reference.getText())
+      reference.replaceWithText(replacement);
+  }
+  const declaration = specifier.getImportDeclaration();
+  specifier.remove();
+  // `import {} from '...'` would be left behind with its last specifier.
+  if (
+    declaration.getNamedImports().length === 0 &&
+    !declaration.getDefaultImport() &&
+    !declaration.getNamespaceImport()
+  ) {
+    declaration.remove();
+  }
+  if (!reusable) addCoreProviderOperatorImport(sourceFile, local, typeOnly);
+  migration.changed = true;
+  migration.rewrites += 1;
+}
+
+/** The named imports of one provider operator, whatever their local alias. */
+function providerImports(
+  sourceFile: SourceFile,
+  name: ProviderOperatorName,
+): ImportSpecifier[] {
+  return sourceFile
+    .getImportDeclarations()
+    .filter((declaration) =>
+      declaration.getModuleSpecifierValue().startsWith('@craft-ts/component'),
+    )
+    .flatMap((declaration) => declaration.getNamedImports())
+    .filter((specifier) => specifier.getName() === name);
+}
+
+/** Which provider operator an expression names, resolved through its import. */
+function providerOperatorOf(
+  expression: Node,
+): ProviderOperatorName | undefined {
+  const operatorNames: readonly string[] = [
+    'withProviders',
+    'withComponentProviders',
+  ];
+  const isOperator = (name: string): name is ProviderOperatorName =>
+    operatorNames.includes(name);
+  const fromComponent = (declaration: Node | undefined): boolean => {
+    const importDeclaration = declaration?.getFirstAncestorByKind(
+      SyntaxKind.ImportDeclaration,
+    );
+    return (
+      importDeclaration
+        ?.getModuleSpecifierValue()
+        .startsWith('@craft-ts/component') === true
+    );
+  };
+  if (Node.isIdentifier(expression)) {
+    const declaration = expression
+      .getSymbol()
+      ?.getDeclarations()
+      .find(Node.isImportSpecifier);
+    return declaration &&
+      fromComponent(declaration) &&
+      isOperator(declaration.getName())
+      ? (declaration.getName() as ProviderOperatorName)
+      : undefined;
+  }
+  if (Node.isPropertyAccessExpression(expression)) {
+    const namespace = expression.getExpression();
+    const declaration = Node.isIdentifier(namespace)
+      ? namespace.getSymbol()?.getDeclarations().find(Node.isNamespaceImport)
+      : undefined;
+    const name = expression.getName();
+    return declaration && fromComponent(declaration) && isOperator(name)
+      ? name
+      : undefined;
+  }
+  return undefined;
+}
+
+/** A callback is the current form; a list is legacy; anything else is unclear. */
+function providerArgumentForm(argument: Node): 'callback' | 'list' | 'manual' {
+  let value = argument;
+  while (Node.isParenthesizedExpression(value)) value = value.getExpression();
+  if (Node.isArrowFunction(value) || Node.isFunctionExpression(value)) {
+    return 'callback';
+  }
+  if (Node.isSpreadElement(value) || containsAwaitOrYield(value))
+    return 'manual';
+  if (Node.isArrayLiteralExpression(value)) return 'list';
+  const type = value.getType();
+  if (type.getCallSignatures().length > 0) return 'callback';
+  if (type.isArray() || type.isReadonlyArray() || type.isTuple()) return 'list';
+  return 'manual';
+}
+
+function containsAwaitOrYield(value: Node): boolean {
+  return (
+    value.getKind() === SyntaxKind.AwaitExpression ||
+    value.getDescendantsOfKind(SyntaxKind.AwaitExpression).length > 0 ||
+    value.getKind() === SyntaxKind.YieldExpression ||
+    value.getDescendantsOfKind(SyntaxKind.YieldExpression).length > 0
+  );
 }
 
 function asFunction(node: Node | undefined): FunctionLikeArgument | undefined {

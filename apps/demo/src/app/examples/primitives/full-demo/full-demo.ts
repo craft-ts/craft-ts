@@ -171,6 +171,6 @@ const FullDemo = craftComponent('FullDemo', () =>
       ),
     ),
   ]),
-).pipe(withProviders([provideFullDemoView()]));
+).pipe(withProviders(() => [provideFullDemoView()]));
 
 export default FullDemo;

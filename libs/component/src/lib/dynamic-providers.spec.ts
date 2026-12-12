@@ -117,7 +117,7 @@ describe('withDynamicProviders', () => {
         return p(`${parent.label}:${branch.label}`);
       },
     )
-      .pipe(withProviders([stable.service.provideStableView()]))
+      .pipe(withProviders(() => [stable.service.provideStableView()]))
       .pipe(
         withDynamicProviders((input) => ({
           when: function* () {
@@ -215,7 +215,9 @@ describe('withDynamicProviders', () => {
     );
     expectTypeOf(missing(elseIncomplete)).toEqualTypeOf<'BranchB'>();
 
-    const stableThenDynamic = Base.pipe(withProviders([provideBranchA()])).pipe(
+    const stableThenDynamic = Base.pipe(
+      withProviders(() => [provideBranchA()]),
+    ).pipe(
       withDynamicProviders(() => ({
         when: () => true,
         then: () => [provideBranchB()],

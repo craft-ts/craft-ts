@@ -15,6 +15,7 @@ import {
   matchNode,
   p,
   section,
+  withDynamicProviders,
   withProviders,
 } from '../index';
 import type {
@@ -57,7 +58,7 @@ describe('component composition', () => {
     catchTag.exhaustive({ NO_ACCESS: () => p('No access') });
   });
 
-  it('reactively recreates providers and transitions success → exception → success', async () => {
+  it('swaps the provider scope and transitions success → exception → success', async () => {
     const state = signal<'ready' | 'denied'>('ready');
     let factoryCalls = 0;
     const noAccess = craftException({ _tag: 'NO_ACCESS' });
@@ -75,14 +76,15 @@ describe('component composition', () => {
       },
     );
 
-    const base = craftComponent('restricted', function* () {
+    const restricted = craftComponent('restricted', function* () {
       yield* RestrictedView();
       return p('Content');
-    }).pipe(withProviders([provideRestrictedView()]));
-    const restricted = base.pipe(
-      withProviders([
-        provideData(() => (state() === 'ready' ? 'Content' : noAccess)),
-      ]),
+    }).pipe(
+      withDynamicProviders(() => ({
+        when: () => state() === 'ready',
+        then: () => [provideData(() => 'Content'), provideRestrictedView()],
+        else: () => [provideData(() => noAccess), provideRestrictedView()],
+      })),
       catchTag.exhaustive({
         NO_ACCESS: function* () {
           handled += 1;
@@ -124,7 +126,7 @@ describe('component composition', () => {
     const base = craftComponent('stylelessOperatorBase', function* () {
       yield* StylelessOperatorBaseView();
       return p('Content');
-    }).pipe(withProviders([provideStylelessOperatorBaseView()]));
+    }).pipe(withProviders(() => [provideStylelessOperatorBaseView()]));
     const { StylelessOperatorPageView, provideStylelessOperatorPageView } =
       craftService(
         { name: 'stylelessOperatorPageView', providedIn: 'toProvide' },
@@ -135,8 +137,11 @@ describe('component composition', () => {
 
     const page = craftComponent('stylelessOperatorPage', function* () {
       yield* StylelessOperatorPageView();
-      return [p(String(renderVersion())), base.pipe(withProviders([]))({})];
-    }).pipe(withProviders([provideStylelessOperatorPageView()]));
+      return [
+        p(String(renderVersion())),
+        base.pipe(withProviders(() => []))({}),
+      ];
+    }).pipe(withProviders(() => [provideStylelessOperatorPageView()]));
     const {
       nativeElement: element,
       flush,
@@ -177,7 +182,7 @@ describe('component composition', () => {
           },
         ),
       ]);
-    }).pipe(withProviders([provideQueryCatchRuntimeView()]));
+    }).pipe(withProviders(() => [provideQueryCatchRuntimeView()]));
     expectTypeOf<
       CraftNodeChildrenHandledExceptionCodes<
         TemplateChildren<ComponentTemplateOf<typeof source>>
@@ -237,7 +242,7 @@ describe('component composition', () => {
           },
         ),
       ]);
-    }).pipe(withProviders([provideQueryMatchEmptyBucketView()]));
+    }).pipe(withProviders(() => [provideQueryMatchEmptyBucketView()]));
     const {
       nativeElement: element,
       flush,
@@ -276,8 +281,8 @@ describe('component composition', () => {
       yield* UncaughtRestrictedView();
       return p('Content');
     })
-      .pipe(withProviders([provideUncaughtRestrictedView()]))
-      .pipe(withProviders([provideData(() => noAccess)]));
+      .pipe(withProviders(() => [provideUncaughtRestrictedView()]))
+      .pipe(withProviders(() => [provideData(() => noAccess)]));
 
     const provider = provideData(() => noAccess);
     expectTypeOf<ProviderExceptions<typeof provider>>().toEqualTypeOf<
@@ -318,7 +323,7 @@ describe('component composition', () => {
       yield* QueryExceptionView();
       return p('Todos');
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideQueryExceptionView(),
         provideTodoStoreWithQueryException(),
       ]),
@@ -375,7 +380,7 @@ describe('component composition', () => {
         yield* DirectQueryExceptionView();
         return p('Todos');
       },
-    ).pipe(withProviders([provideDirectQueryExceptionView()]));
+    ).pipe(withProviders(() => [provideDirectQueryExceptionView()]));
 
     expectTypeOf<
       ComponentInitializationExceptionsOf<typeof component>

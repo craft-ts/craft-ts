@@ -3,7 +3,7 @@ import {
   li,
   span,
   ul,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 import { craftComputed, craftService } from '@craft-ts/core';
@@ -140,4 +140,4 @@ export const TierLegend = craftComponent(
         }),
       ],
     ),
-).pipe(withComponentProviders((inputs) => [provideTierLegendView(inputs)]));
+).pipe(withProviders((inputs) => [provideTierLegendView(inputs)]));

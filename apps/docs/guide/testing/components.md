@@ -201,8 +201,8 @@ Resolution follows the same rules as service tests:
 - `'provided'` requests the value provided by the parent injector;
 - a `provideX(...)` provider explicitly configures a service.
 
-Providers piped onto the component, with `withProviders` for instance, are
-available in the component scope. Upstream providers go in `providers`:
+Providers piped onto the component with `withProviders(callback)` are
+available in the component's stable scope (built once per rendered instance). Upstream providers go in `providers`:
 
 ```ts
 await setupCraftComponentTemplateTest.byRegister(Component, {

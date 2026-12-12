@@ -43,7 +43,7 @@ it('escapes a contained pane while retaining its declaring injector, bindings an
   });
   const Root = craftComponent('PortalOwner', () =>
     div({ id: 'pane' }, portalNode('body', Content({}))),
-  ).pipe(withProviders([provideOverlayView()]));
+  ).pipe(withProviders(() => [provideOverlayView()]));
   const view = await renderCraftComponent(Root);
   const pane = view.element.querySelector<HTMLElement>('#pane')!;
   pane.style.contain = 'layout paint';

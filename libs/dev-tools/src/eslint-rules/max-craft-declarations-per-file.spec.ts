@@ -48,6 +48,51 @@ describe('max-craft-declarations-per-file', () => {
     ]);
   });
 
+  it.each([
+    'withProviders(() => [provideThree()])',
+    'withDynamicProviders(() => ({ when: () => true, then: () => [provideThree()] }))',
+  ])(
+    'does not count a service the component provides through %s',
+    async (operator) => {
+      const result = await lint(`
+      import { craftComponent, withDynamicProviders } from '@craft-ts/component';
+      import { craftService, withProviders } from '@craft-ts/core';
+
+      craftService({ name: 'ServiceOne', scope: 'global' }, () => ({}));
+      craftService({ name: 'ServiceTwo', scope: 'global' }, () => ({}));
+      const { Three, provideThree } = craftService({ name: 'three', scope: 'toProvide' }, () => ({}));
+      craftComponent('ComponentOne', () => []).pipe(${operator});
+    `);
+
+      expect(result.messages).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['an aliased operator', 'bind(() => [provideThree()])', 0],
+    [
+      'a local no-op with the operator name',
+      'withDynamicProviders(() => ({ when: () => true, then: () => [provideThree()] }))',
+      1,
+    ],
+  ])(
+    'resolves the operator binding, not its name: %s',
+    async (_name, operator, expected) => {
+      const result = await lint(`
+        import { craftComponent } from '@craft-ts/component';
+        import { craftService, withProviders as bind } from '@craft-ts/core';
+        const withDynamicProviders = (_decide: unknown) => (component: unknown) => component;
+
+        craftService({ name: 'ServiceOne', scope: 'global' }, () => ({}));
+        craftService({ name: 'ServiceTwo', scope: 'global' }, () => ({}));
+        const { Three, provideThree } = craftService({ name: 'three', scope: 'toProvide' }, () => ({}));
+        craftComponent('ComponentOne', () => []).pipe(${operator});
+      `);
+
+      expect(result.messages).toHaveLength(expected);
+    },
+  );
+
   it('supports aliases and namespace imports', async () => {
     const result = await lint(`
       import { craftComponent as createComponent, craftDirective as createDirective } from '@craft-ts/component';

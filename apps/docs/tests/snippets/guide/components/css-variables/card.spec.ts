@@ -62,7 +62,7 @@ const Page = craftComponent('Page', () => [
       }),
     ],
   ),
-]).pipe(withProviders([providePageView()]));
+]).pipe(withProviders(() => [providePageView()]));
 // #endregion card
 
 describe('guide/components/css-variables.md #card', () => {

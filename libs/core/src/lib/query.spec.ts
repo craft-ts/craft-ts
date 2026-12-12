@@ -39,6 +39,7 @@ import {
 import { craftSignal } from './host/craft-signal';
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import { withProviders } from './with-providers';
 
 const runInCraftContext = <T>(fn: () => T): T =>
   setupCraftServiceTest().injector.run(fn);
@@ -1804,19 +1805,20 @@ describe('query — providers', () => {
         query(
           'queryRef',
           {
-            providers: [
-              runtimeContextWrapper,
-              provideFnWrapObserver(() => {
-                observedRuntimeContext =
-                  injectQueryMethodRuntimeContext() ?? observedRuntimeContext;
-              }),
-            ],
             params: () => 'initial',
             loader: async () => ({ count: 0 }),
           },
           function* ({ set }) {
             yield* craftMethod('initialize', () => set({ count: 1 }));
           },
+        ).pipe(
+          withProviders(() => [
+            runtimeContextWrapper,
+            provideFnWrapObserver(() => {
+              observedRuntimeContext =
+                injectQueryMethodRuntimeContext() ?? observedRuntimeContext;
+            }),
+          ]),
         ),
       );
 
@@ -1837,14 +1839,15 @@ describe('query — providers', () => {
     runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
-          providers: [
+          params: () => 'initial',
+          loader: async () => ({ count: 0 }),
+        }).pipe(
+          withProviders(() => [
             providePrimitiveResourceRuntimeObserver((context) => {
               resourceContext = context;
             }),
-          ],
-          params: () => 'initial',
-          loader: async () => ({ count: 0 }),
-        }),
+          ]),
+        ),
       );
 
       expect(resourceContext?.kind).toBe('query');
@@ -1862,15 +1865,16 @@ describe('query — providers', () => {
     runInCraftContext(() => {
       const queryRef = craftUse(
         query('queryRef', {
-          providers: [
-            providePrimitiveResourceRuntimeObserver((context) => {
-              resourceContext = context;
-            }),
-          ],
           method: (id: string) => ({ id }),
           identifier: (params: { id: string }) => params.id,
           loader: async ({ params }) => ({ id: params.id, name: 'server' }),
-        }),
+        }).pipe(
+          withProviders(() => [
+            providePrimitiveResourceRuntimeObserver((context) => {
+              resourceContext = context;
+            }),
+          ]),
+        ),
       );
 
       expect(resourceContext?.kind).toBe('query');
@@ -1899,14 +1903,15 @@ describe('query — providers', () => {
     runInCraftContext(() => {
       craftUse(
         query('user', {
-          providers: [
+          params: () => 'initial',
+          loader: async () => [],
+        }).pipe(
+          withProviders(() => [
             providePrimitiveResourceRuntimeObserver((context) => {
               resourceContext = context;
             }),
-          ],
-          params: () => 'initial',
-          loader: async () => [],
-        }),
+          ]),
+        ),
       );
 
       resourceContext?.set([{ id: '1', name: 'Romain' }]);
@@ -1933,15 +1938,16 @@ describe('query — providers', () => {
       runInCraftContext(() =>
         craftUse(
           query('user', {
-            providers: [
+            params: () => 'user-1',
+            loader: async ({ params }) => ({ id: params }),
+          }).pipe(
+            withProviders(() => [
               provideFnWrapper(
                 'Warning: dependency injection here is not type-safe and may fail at runtime',
                 trackingWrapper,
               ),
-            ],
-            params: () => 'user-1',
-            loader: async ({ params }) => ({ id: params }),
-          }),
+            ]),
+          ),
         ),
       );
 
@@ -1974,15 +1980,16 @@ describe('query — providers', () => {
       runInCraftContext(() =>
         craftUse(
           query('user', {
-            providers: [
+            params: () => 'user-1',
+            loader: async ({ params }) => ({ id: params }),
+          }).pipe(
+            withProviders(() => [
               provideFnWrapper(
                 'Warning: dependency injection here is not type-safe and may fail at runtime',
                 trackingWrapper,
               ),
-            ],
-            params: () => 'user-1',
-            loader: async ({ params }) => ({ id: params }),
-          }),
+            ]),
+          ),
         ),
       );
       await vi.runAllTimersAsync();
@@ -2013,15 +2020,62 @@ describe('query — providers', () => {
         'QueryService' extends keyof WithoutDeps ? true : false
       >().toEqualTypeOf<true>();
 
-      const withProviders = craftUse(
+      const scopedQuery = craftUse(
         query('withProviders', {
-          providers: [provideQueryService()],
           params: () => 'user-1',
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(withProviders(() => [provideQueryService()])),
       );
-      expectTypeOf(withProviders.hasValue).toBeFunction();
+      expectTypeOf(scopedQuery.hasValue).toBeFunction();
     });
+  });
+});
+
+describe('query — withProviders dependency proof', () => {
+  it('removes from the host the services the piped providers satisfy', () => {
+    const { Api, provideApi } = craftService(
+      { name: 'Api', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('get', () => 42);
+      },
+    );
+    const { Other } = craftService(
+      { name: 'Other', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('get', () => 1);
+      },
+    );
+    const { Piped } = craftService(
+      { name: 'Piped', providedIn: 'global' },
+      function* () {
+        yield* query('piped', {
+          params: () => true,
+          loader: function* () {
+            yield* Api();
+            yield* Other();
+            return 1;
+          },
+        }).pipe(withProviders(() => [provideApi()]));
+      },
+    );
+    const { Bare } = craftService(
+      { name: 'Bare', providedIn: 'global' },
+      function* () {
+        yield* query('bare', {
+          params: () => true,
+          loader: function* () {
+            yield* Api();
+            return 1;
+          },
+        });
+      },
+    );
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof Piped>['dependencies']
+    >().toEqualTypeOf<'Other'>();
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof Bare>['dependencies']
+    >().toEqualTypeOf<'Api'>();
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { provideCraftRouter as provideRouter } from '@craft-ts/core';
+import { provideCraftRouter as provideRouter, withProviders } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../snippet-harness';
 import { appRoutes } from './app-routes';
@@ -9,9 +9,7 @@ useSnippetHarness();
 // #region app-config
 import { craftAppConfig } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [provideRouter(appRoutes.toRoutes(), )],
-});
+export const appConfig = craftAppConfig().pipe(withProviders(() => [provideRouter(appRoutes.toRoutes(), )]));
 // #endregion app-config
 
 describe('Learn 09 app config', () => {

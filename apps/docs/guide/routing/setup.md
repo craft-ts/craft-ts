@@ -98,12 +98,16 @@ paths without mutating files, so business logic is never guessed.
 Then wire the crafted routes into your application config:
 
 ```ts
-import { craftAppConfig, provideCraftRouter } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideCraftRouter,
+  withProviders,
+} from '@craft-ts/core';
 import { appRoutes } from './app.routes';
 
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRouter(appRoutes.toRoutes())],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRouter(appRoutes.toRoutes())]),
+);
 ```
 
 Notes:
