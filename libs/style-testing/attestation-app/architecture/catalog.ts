@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "b6b0e1909664b465",
+  "graphHash": "e3d6192049b734a1",
   "routes": [
     "",
     "application",
@@ -512,6 +512,8 @@ export const architectureCatalog = {
   ],
   "uniques": [],
   "providers": [
+    "ReviewAppModel",
+    "ReviewNavigation",
     "aiContextMenuDismissal",
     "aiSendContextChatState",
     "aiSendDialogState",
@@ -581,6 +583,20 @@ export const architectureCatalog = {
     ]
   },
   "providedOn": {
+    "ReviewAppModel": [
+      {
+        "kind": "app-config",
+        "name": "config",
+        "file": "libs/style-testing/attestation-app/src/main.ts"
+      }
+    ],
+    "ReviewNavigation": [
+      {
+        "kind": "app-config",
+        "name": "config",
+        "file": "libs/style-testing/attestation-app/src/main.ts"
+      }
+    ],
     "aiContextMenuDismissal": [
       {
         "kind": "component",
