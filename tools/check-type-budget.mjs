@@ -237,6 +237,37 @@ export const root = flatRoutes.toRoutes();`);
   return lines.join('\n');
 }
 
+/**
+ * A service yielding `count` services that each have to be provided, used by a
+ * component. Its DI proof lists every one of them, in order.
+ */
+function manyDependencies(count) {
+  const lines = [];
+  const yields = [];
+  const messages = [];
+  for (let index = 1; index <= count; index += 1) {
+    lines.push(
+      `const { Dep${index} } = craftService({ name: 'Dep${index}', providedIn: 'toProvide' }, function* () { yield* craftComputed('v', () => ${index}); });`,
+    );
+    yields.push(`  yield* Dep${index}();`);
+    messages.push(
+      `'The Dep${index} service is not provided in this component'`,
+    );
+  }
+  lines.push(`const { Hub } = craftService({ name: 'Hub', providedIn: 'toProvide' }, function* () {
+${yields.join('\n')}
+  yield* craftComputed('sum', () => 0);
+});
+const UsesHub = craftComponent('UsesHub', function* () {
+  const hub = yield* Hub();
+  return p(hub.sum);
+});
+type Missing = RouteCheckedDI<ComponentDepsOf<typeof UsesHub>, 'Hub'>;
+export const missingCount: Missing['length'] = ${count};
+export const firstMissing: Missing[number] = ${messages[0]};`);
+  return lines.join('\n');
+}
+
 /** Typed constants that only compile while the DI proof is exact. */
 function proof(component) {
   return `
@@ -314,6 +345,14 @@ ${proof('Exported')}`,
     depths: [4],
     totalBudget: 3_115_000,
     source: (depth) => nestedRoutes(depth),
+  },
+  {
+    name: 'many-dependencies',
+    description:
+      'a service yielding forty services to provide (TS2589 from twenty-five before)',
+    depths: [20, 40],
+    perLevelBudget: 20_000,
+    source: (depth) => manyDependencies(depth),
   },
   {
     name: 'flat-routes',
