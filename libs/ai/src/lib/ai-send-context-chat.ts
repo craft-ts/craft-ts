@@ -17,7 +17,7 @@ import { drag as craftDrag } from '@craft-ts/core';
 import { craftService } from '@craft-ts/core';
 import { liveRegion } from '@craft-ts/component';
 import { craftComponent } from '@craft-ts/component';
-import { withComponentProviders } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/component';
 import { DestroyRef, inject } from './host-runtime';
 import { forNode } from '@craft-ts/component';
 import {
@@ -956,7 +956,7 @@ export const AiSendContextChat = craftComponent(
     ]);
   },
 ).pipe(
-  withComponentProviders(({ context, onClose }) => [
+  withProviders(({ context, onClose }) => [
     provideAiSendContextChatState({ context, onClose }),
   ]),
 ) as unknown as CraftComponent<

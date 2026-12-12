@@ -151,6 +151,6 @@ const EffectSharedServiceComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectSharedServiceView()]));
+).pipe(withProviders(() => [provideEffectSharedServiceView()]));
 
 export default EffectSharedServiceComponent;

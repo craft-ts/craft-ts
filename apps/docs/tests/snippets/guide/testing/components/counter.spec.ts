@@ -45,7 +45,7 @@ const Counter = craftComponent('Counter', () =>
     },
     '+',
   ),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 
 // The service is where the state lives, so that is where the derivation is
 // tested — no DOM involved.

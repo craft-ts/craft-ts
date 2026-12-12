@@ -102,4 +102,4 @@ export const DataPage = craftComponent('SsrDataPage', () =>
       }),
     ),
   ),
-).pipe(withProviders([provideSsrDataPageView()]));
+).pipe(withProviders(() => [provideSsrDataPageView()]));

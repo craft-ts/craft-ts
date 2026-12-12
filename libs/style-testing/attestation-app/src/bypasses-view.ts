@@ -12,7 +12,7 @@ import {
   span,
   strong,
   ul,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 import type {
@@ -156,7 +156,7 @@ export const BypassesView = craftComponent(
         ),
       ),
     ]),
-).pipe(withComponentProviders((inputs) => [provideBypassesViewModel(inputs)]));
+).pipe(withProviders((inputs) => [provideBypassesViewModel(inputs)]));
 
 /**
  * A bypass card in the review queue: the rule, what it excuses, and the
@@ -191,6 +191,4 @@ export const BypassCardEvidence = craftComponent(
       }),
       pre({ class: bypassesView.excerpt }, inputs.code),
     ]),
-).pipe(
-  withComponentProviders((inputs) => [provideBypassCardEvidenceView(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideBypassCardEvidenceView(inputs)]));

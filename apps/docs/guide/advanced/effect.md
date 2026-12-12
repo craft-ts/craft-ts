@@ -104,16 +104,16 @@ The bridge teaches Craft's generator driver how to execute a yielded Effect.
 Install it at application bootstrap:
 
 ```typescript
-import { provideAppStart } from '@craft-ts/core';
+import { provideAppStart, withProviders } from '@craft-ts/core';
 import { installCraftEffectBridge } from '@craft-ts/effect';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ],
-});
+  ]),
+);
 ```
 
 In a test, install it in `beforeEach` and call the returned disposer in
@@ -332,21 +332,20 @@ Effect's `E` channel to Craft's route-exception analysis. `runEffect` does.
 `provideLayer` attaches a built Effect context to a Craft injector:
 
 ```typescript
-export const appConfig = craftAppConfig({
-  providers: [provideLayer(Layer.mergeAll(UserRepositoryLive, SessionLive))],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideLayer(Layer.mergeAll(UserRepositoryLive, SessionLive)),
+  ]),
+);
 ```
 
 Use one merged Layer per injector level. A route can add a narrower Layer:
 
 ```typescript
 const routes = craftRoutes('app', [
-  {
-    path: 'team',
-    ...loadCraftComponent(() => import('./team'), [
-      provideLayer(TeamContextLive),
-    ] as const),
-  },
+  craftRoute('team', {
+    ...loadCraftComponent(() => import('./team')),
+  }).withProviders(() => [provideLayer(TeamContextLive)]),
 ]);
 ```
 

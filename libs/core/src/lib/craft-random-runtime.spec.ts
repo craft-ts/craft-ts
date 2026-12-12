@@ -18,6 +18,18 @@ describe('Craft random runtime', () => {
     expect(injector.get(CRAFT_RANDOM_RUNTIME)).toBe(runtime);
   });
 
+  it('draws numbers through the injected generator helper', () => {
+    const runtime = new SeededCraftRandomRuntime(1234);
+    const expected = new SeededCraftRandomRuntime(1234);
+    const restore = activateCraftRandomRuntime(runtime);
+    try {
+      expect(craftUse(CraftRandomRuntime.next())).toBe(expected.next());
+      expect(craftUse(CraftRandomRuntime.next())).toBe(expected.next());
+    } finally {
+      restore();
+    }
+  });
+
   it('repeats the same sequence from the same seed', () => {
     const first = new SeededCraftRandomRuntime(1234);
     const second = new SeededCraftRandomRuntime(1234);

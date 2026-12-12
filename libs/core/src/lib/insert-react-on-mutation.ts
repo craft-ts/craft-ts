@@ -1,16 +1,12 @@
 import { WritableSignal } from './host/craft-compat';
 import {
-  ResourceByIdLikeMutationRef,
-  ResourceLikeMutationRef,
-} from './mutation';
-import { ResourceByIdLikeQueryRef, ResourceLikeQueryRef } from './query';
-import {
   InsertionParams,
   QueryDeclarativeEffect,
   ResourceExceptionConstraints,
 } from './query.core';
 import { ResourceByIdRef } from './resource-by-id';
 import { reactOnMutationEffect } from './util/react-on-mutation-effect';
+import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { InternalType } from './util/types/util.type';
 import {
   rawReactiveFacade,
@@ -20,30 +16,24 @@ import {
 
 type PublicMutation = {
   readonly kind: 'mutation';
+  readonly events$: ResourceAttemptEvents<any>;
   readonly resourceParamsSrc: YieldableReactiveValue<any>;
-  readonly value?: YieldableReactiveValue<any>;
   readonly mutate?: (...args: any[]) => unknown;
   readonly select?: (...args: any[]) => unknown;
 };
 
 type PublicMutationState<Mutation> = Mutation extends {
-  readonly value: YieldableReactiveValue<infer Value>;
+  readonly events$: ResourceAttemptEvents<infer Value>;
 }
-  ? Exclude<Value, undefined>
-  : Mutation extends {
-        readonly select: (...args: any[]) => infer Selected;
-      }
-    ? NonNullable<Selected> extends {
-        readonly value: YieldableReactiveValue<infer Value>;
-      }
-      ? Exclude<Value, undefined>
-      : unknown
-    : unknown;
+  ? Value
+  : unknown;
 
 type PublicMutationParams<Mutation> = Mutation extends {
   readonly resourceParamsSrc: YieldableReactiveValue<infer Params>;
 }
-  ? Exclude<Params, undefined>
+  ? Mutation extends { readonly mutate: (...args: any[]) => unknown }
+    ? Params
+    : Exclude<Params, undefined>
   : unknown;
 
 type PublicMutationArgs<Mutation> = Mutation extends {
@@ -59,7 +49,7 @@ type PublicMutationIdentifier<Mutation> = Mutation extends {
   : unknown;
 
 /**
- * Creates an insertion function that makes a query react to mutation state changes.
+ * Creates an insertion function that makes a query react to mutation attempts.
  *
  * This insertion enables declarative synchronization between queries and mutations, allowing you to:
  * - Optimistically update query data when a mutation starts (before server response)
@@ -85,6 +75,10 @@ type PublicMutationIdentifier<Mutation> = Mutation extends {
  *   - `patch`: Object mapping query fields to mutation values for final updates
  *   - `reload`: Configuration to reload the query when mutation reaches specific states
  *   - `filter`: Function to determine which query instances should react (required when using identifiers)
+ *
+ * Success callbacks receive `mutationValue`, and exception reloads receive
+ * `mutationError`. All callbacks see the original `mutationParams`, not a
+ * subsequent invocation's params. The resource readers remain live.
  *
  * @returns An insertion function that can be passed to query() to enable the reactive behavior
  *
@@ -355,54 +349,20 @@ export function insertReactOnMutation<
             : never;
         },
   ): Generator<never, void, unknown> {
-    // The reaction is an effect bound to the query's injector: nothing to
-    // expose.
+    // The subscription belongs to the query's injector; nothing is exposed.
+    type RuntimeTargets = Parameters<typeof reactOnMutationEffect>[0];
     reactOnMutationEffect(
       {
         queryTargeted: rawReactiveFacade(
           'resource' in context ? context.resource : context.resourceById,
-        ) as unknown as
-          | ResourceLikeQueryRef<
-              QueryResourceState,
-              QueryResourceParams,
-              QueryIsMethod,
-              QueryResourceArgsParams,
-              QuerySourceParams,
-              QueryInsertions,
-              QueryExceptions
-            >
-          | ResourceByIdLikeQueryRef<
-              QueryResourceState,
-              QueryResourceParams,
-              QueryIsMethod,
-              QueryResourceArgsParams,
-              QuerySourceParams,
-              QueryInsertions,
-              QueryGroupIdentifier,
-              QueryExceptions
-            >,
-        mutationTargeted: rawReactiveFacade(mutation) as unknown as
-          | ResourceLikeMutationRef<
-              MutationResourceState,
-              MutationResourceParams,
-              MutationIsMethod,
-              MutationResourceArgsParams,
-              MutationSourceParams,
-              MutationInsertions,
-              MutationExceptions
-            >
-          | ResourceByIdLikeMutationRef<
-              MutationResourceState,
-              MutationResourceParams,
-              MutationIsMethod,
-              MutationResourceArgsParams,
-              MutationSourceParams,
-              MutationInsertions,
-              MutationGroupIdentifier,
-              MutationExceptions
-            >,
+        ) as unknown as RuntimeTargets['queryTargeted'],
+        mutationTargeted: rawReactiveFacade(
+          mutation,
+        ) as unknown as RuntimeTargets['mutationTargeted'],
       },
-      mutationEffectOptions,
+      mutationEffectOptions as unknown as Parameters<
+        typeof reactOnMutationEffect
+      >[1],
     );
   };
 }

@@ -179,9 +179,11 @@ the codemod leaves to you.
 | Before                                         | After                                                                                          |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `craftComponent(name, {}, template)`           | `craftComponent(name, template)`                                                               |
-| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(list))`                                            |
+| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(() => list))`                                      |
 | `seals`, `seal()`                              | [`assertContextSatisfied(node)`](/guide/style/obligations) around the subtree, in the template |
 | `projection<Contract>()` and its types         | [`RequiredContent` or `KeyedComponentNode`](/guide/components/content-projection)              |
+
+`withComponentProviders(cb)` is now `withProviders(cb)`, and `withProviders([...])` is `withProviders(() => [...])`; `craft-migrate-components --write` rewrites both.
 
 `craft-migrate-components` rewrites the first row, and the second when
 `providers` is the only option, written as `providers: ...` rather than as a
@@ -191,6 +193,106 @@ shorthand. It reports any other configuration object as
 Context requirements are also directional: only an ancestor element satisfies a
 `requires(...)`. A provider on a sibling or in another branch that used to
 answer it must move up to a common ancestor.
+
+### Providers via pipe
+
+Providers are attached with one operator, `.pipe(withProviders(() => [...]))`
+(import it from `@craft-ts/core`), on components, primitives and the app, and
+with the route builder's `.withProviders(...)` on routes. The
+`providers` config key is gone from `state`, `query`, `mutation`,
+`asyncProcess`, `craftMethod`, `craftAppConfig` and route definitions;
+`loadCraftComponent(loader)` no longer takes a providers list. `craftService`
+keeps its own `providers`.
+
+```ts
+// Primitive — Before
+query('userQuery', {
+  providers: [provideUserApiService()],
+  params: () => true,
+  loader: function* () {
+    return yield* UserApiService.get();
+  },
+});
+
+// Primitive — After (created lazily when `yield*` runs it)
+query('userQuery', {
+  params: () => true,
+  loader: function* () {
+    return yield* UserApiService.get();
+  },
+}).pipe(withProviders(() => [provideUserApiService()]));
+
+// craftMethod — Before / After
+craftMethod({ name: 'save', providers: [provideLogger()] }, fn);
+craftMethod('save', fn).pipe(withProviders(() => [provideLogger()]));
+
+// App — Before
+export const appConfig = craftAppConfig({
+  appStart: { Log },
+  providers: [provideX()],
+});
+
+// App — After
+export const appConfig = craftAppConfig({ appStart: { Log } }).pipe(
+  withProviders(() => [provideX()]),
+);
+
+// Route — Before
+{
+  path: 'admin',
+  ...loadCraftComponent(() => import('./admin'), [provideAdmin()] as const),
+  handleExceptions,
+}
+
+// Route — After
+craftRoute(
+  'admin',
+  { ...loadCraftComponent(() => import('./admin')) },
+  handleExceptions,
+).withProviders(() => [provideAdmin()]);
+```
+
+The services that piped providers satisfy are removed from the host service's
+dependencies. The ESLint rule `craft-ts/prefer-inline-route-providers` is
+removed. Run the codemod to rewrite all three forms:
+
+```shell
+npx craft-migrate-providers --write
+```
+
+It accepts `--root`, `--check`, `--fail-on-manual` and `--core-module`. It reports
+as manual diagnostics a spread in `craftAppConfig`, a route with providers in
+several places, a `withProviders` imported from another module, and a
+`loadCraftComponent` outside a route list.
+
+#### `withProviders` is one operator, imported from `@craft-ts/core`
+
+`withProviders` now lives in `@craft-ts/core` and is shared by components,
+primitives and applications. What changes for code written against the former
+component operator:
+
+- **Import.** `import { withProviders } from '@craft-ts/core'`. The
+  `@craft-ts/component` export remains as a compatibility alias of the same
+  function, marked `@deprecated`. `craft-migrate-components` rewrites
+  `withComponentProviders` to the core import; a `withProviders` that is already
+  imported from `@craft-ts/component` is not moved by any codemod, so change
+  those imports with a search and replace.
+- **No function form.** `withProviders(cb)` no longer returns a function
+  applied to a component, so `withProviders(cb)(Component)` is a type error.
+  Write `Component.pipe(withProviders(cb))`; the result is accepted by
+  `.pipe(...)` on a component, a primitive or an application config only.
+- **Generic arity.** The type parameters were `<Factory, Providers>`; they are
+  now `<Providers, Input = unknown>`, both usually inferred. The list type can
+  still be given alone, `withProviders<readonly [X]>(() => [x()])`; an explicit
+  input goes second, `withProviders<readonly [X], { id: Input<string> }>(...)`.
+  Code that passed a component factory as the first argument must drop it: the
+  callback parameter is typed from the component it is piped on.
+- **Stricter proof.** A service counts as provided only by a fixed list, a
+  literal, a tuple or an `as const` constant. A conditional list
+  (`flag ? [provideX()] : []`), a widened array, `.filter(...)` or a
+  conditional spread proves nothing, on components, applications and routes
+  alike: the service stays in `missingProvider`, and the route or app check
+  reports it. Use `withDynamicProviders` to choose providers per component.
 
 ### AI tooling lives in `@craft-ts/ai`
 

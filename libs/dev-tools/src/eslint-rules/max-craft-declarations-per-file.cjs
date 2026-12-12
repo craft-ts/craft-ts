@@ -1,3 +1,7 @@
+const {
+  collectProvidedServices,
+} = require('./component-provider-operators.cjs');
+
 const CORE_MODULE = '@craft-ts/core';
 const COMPONENT_MODULE = '@craft-ts/component';
 const MAX_DECLARATIONS_PER_KIND = 2;
@@ -28,7 +32,7 @@ module.exports = {
         }
 
         if (kind === 'craft components') {
-          collectProvidedServices(node, componentProvided);
+          collectProvidedServices(node, componentProvided, sourceCode);
         }
 
         const kindDeclarations = declarations.get(kind) ?? [];
@@ -73,57 +77,6 @@ function serviceName(node) {
       candidate.value.type === 'Literal',
   );
   return property?.value.value;
-}
-
-const PROVIDER_OPERATORS = new Set(['withProviders', 'withComponentProviders']);
-
-/**
- * Service names a craftComponent(...) provides itself, through the
- * `.pipe(withProviders([...]))` chained on the call.
- */
-function collectProvidedServices(node, names) {
-  let current = node;
-  for (;;) {
-    const access = current.parent;
-    if (
-      access?.type !== 'MemberExpression' ||
-      access.object !== current ||
-      access.computed ||
-      access.property.type !== 'Identifier' ||
-      access.property.name !== 'pipe'
-    ) {
-      return;
-    }
-    const pipeCall = access.parent;
-    if (pipeCall?.type !== 'CallExpression' || pipeCall.callee !== access) {
-      return;
-    }
-    for (const operator of pipeCall.arguments) {
-      if (
-        operator.type === 'CallExpression' &&
-        operator.callee.type === 'Identifier' &&
-        PROVIDER_OPERATORS.has(operator.callee.name)
-      ) {
-        collectProviderList(operator.arguments[0], names);
-      }
-    }
-    current = pipeCall;
-  }
-}
-
-function collectProviderList(list, names) {
-  if (list?.type !== 'ArrayExpression') return;
-  for (const element of list.elements) {
-    if (
-      element?.type === 'CallExpression' &&
-      element.callee.type === 'Identifier' &&
-      element.callee.name.startsWith('provide')
-    ) {
-      const provided = element.callee.name.slice('provide'.length);
-      names.add(provided.charAt(0).toLowerCase() + provided.slice(1));
-      names.add(provided);
-    }
-  }
 }
 
 function getCraftDeclarationKind(callee, sourceCode) {

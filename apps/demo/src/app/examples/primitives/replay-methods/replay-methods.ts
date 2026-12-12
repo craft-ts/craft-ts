@@ -191,6 +191,6 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
       ]),
     ]),
   ]),
-).pipe(withProviders([provideReplayMethodsView()]));
+).pipe(withProviders(() => [provideReplayMethodsView()]));
 
 export default ReplayMethods;

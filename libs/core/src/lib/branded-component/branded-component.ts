@@ -5,8 +5,8 @@ import type {
   ExtractServiceHelperDependencyMap,
   SERVICE_HELPER_DEPENDENCIES,
 } from '../craft-service';
+import type { ProvidedServiceNames } from '../provided-service-names';
 import type {
-  CRAFT_SERVICE_PROVIDER_BRAND,
   MergeObjectUnion,
   RequirementScope,
   Simplify,
@@ -233,19 +233,12 @@ type NormalizeExtractedDeps<Value> = [
 
 export type ExtractDeps<Value> = Simplify<NormalizeExtractedDeps<Value>>;
 
-type ComponentProviderNames<Providers> =
-  Providers extends readonly (infer Provider)[]
-    ? ComponentProviderNames<Provider>
-    : Providers extends {
-          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
-        }
-      ? Metadata extends { name: infer Name extends string }
-        ? Name
-        : never
-      : never;
-
+/**
+ * The services a component's provider list proves. A conditional or widened
+ * list proves none (see {@link ProvidedServiceNames}).
+ */
 export type ComponentProvidedMap<Providers> = {
-  [Name in ComponentProviderNames<Providers>]: true;
+  [Name in ProvidedServiceNames<Providers>]: true;
 };
 
 type ComponentTrackedContextValue<Context extends object> = {

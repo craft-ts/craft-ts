@@ -27,7 +27,8 @@ Keep the definition plain, and seal the component where it is composed:
 
 ```ts
 // workspace-browser.ts
-import { craftComponent, withProviders } from '@craft-ts/component';
+import { craftComponent } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 
 export const WorkspaceBrowser = craftComponent(
   'WorkspaceBrowser',
@@ -35,7 +36,7 @@ export const WorkspaceBrowser = craftComponent(
     const workspace = yield* Workspace();
     return div([Toolbar(), FileTree(), Preview()]);
   },
-).pipe(withProviders([provideWorkspace()]));
+).pipe(withProviders(() => [provideWorkspace()]));
 ```
 
 ```ts

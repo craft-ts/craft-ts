@@ -7,7 +7,10 @@ export * from './lib/after-recomputation';
 export * from './lib/app-checked-di';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';
-export type { ResourceAttemptEvent, ResourceAttemptEvents } from './lib/resource-attempt-events';
+export type {
+  ResourceAttemptEvent,
+  ResourceAttemptEvents,
+} from './lib/resource-attempt-events';
 export {
   type CookieSameSite,
   type CookieSetOptions,
@@ -483,6 +486,8 @@ export {
   stripExposeRequest,
   isCraftExposeRequest,
   createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
+  type PrimitiveProvidersOperator,
   craftExpose,
   createPrimitiveGen,
   isCraftPrimitiveGen,
@@ -494,6 +499,7 @@ export {
   type NamedPrimitive,
   type CraftExposeRequest,
   type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
   type WithoutExposeRequests,
   SHORTCUT_MEMBER,
   type ShortcutMemberCarrier,
@@ -502,6 +508,7 @@ export {
   type UntypedExposure,
 } from './lib/craft-primitive-gen';
 export * from './lib/craft-use';
+export { withProviders, type ProvidersOperator } from './lib/with-providers';
 export {
   markCraftMethod,
   isCraftMethod,
@@ -881,11 +888,8 @@ export {
   type AnyCraftRouteDefinition,
   assertChildRouteMounts,
   type AssertChildRouteMounts,
-  CRAFT_ROUTE_ADDITIONAL_PROVIDERS,
   type CraftLazyRouteDefinition,
   craftRoute,
-  type CraftRouteAdditionalProvidersCarrier,
-  type CraftRouteAdditionalProvidersOf,
   type CraftRouteDefinition,
   type CraftRouteInjectHelper,
   craftRoutes,
@@ -1054,6 +1058,7 @@ export {
   type CraftSettledReadObserver,
   type SettleableResource,
 } from './lib/craft-settled';
+export * from './lib/craft-contract';
 export * from './lib/craft-control-flow';
 export { CRAFT_SERVICE_PROVIDER_BRAND } from './lib/craft-service.shared';
 export type { FlattenDependencyTree } from './lib/craft-service.shared';

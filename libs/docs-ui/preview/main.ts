@@ -1,6 +1,6 @@
 import 'virtual:craft-style.css';
 import { bootstrapCraft, provideCraftRootComponent } from '@craft-ts/component';
-import { craftAppConfig } from '@craft-ts/core';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { Preview } from './preview.ts';
 
 /**
@@ -9,6 +9,8 @@ import { Preview } from './preview.ts';
  * in dark. `?page=guide|home|404|gallery` picks the page.
  */
 bootstrapCraft({
-  config: craftAppConfig({ providers: [provideCraftRootComponent(Preview)] }),
+  config: craftAppConfig().pipe(
+    withProviders(() => [provideCraftRootComponent(Preview)]),
+  ),
   mode: 'development',
 });

@@ -29,7 +29,10 @@ import {
   isGeneratorFunction,
   runCraftGenerator,
 } from './craft-generator-runtime';
-import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
+import {
+  executeGeneratorCompatibleFactoryAsync,
+  ɵexecuteReturningShortCircuit,
+} from './craft-program-runtime';
 import {
   attachCraftSettledValue,
   createYieldableSettledValue,
@@ -37,6 +40,10 @@ import {
   type CraftSettledSignal,
 } from './craft-settled';
 import type { ExtractCraftGenExceptions } from './craft-gen';
+import type {
+  GeneratorCompatibleLoader,
+  RejectGeneratorLoaderState,
+} from './generator-loader-types';
 import { ReadonlySource } from './util/source.type';
 import {
   CraftResourceStatus,
@@ -65,10 +72,10 @@ import {
   ɵcurrentCorrelationId,
 } from './correlation-id';
 import {
-  createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -96,7 +103,7 @@ import {
   enrichResourceException,
 } from './resource-exception';
 import type {
-  BrandedServiceProvider,
+  ProvidedServiceNames,
   ServiceHelperDependencies,
   CompleteServiceDependencyMapFromYielded,
   MergeServiceDependencyMaps,
@@ -140,11 +147,7 @@ import {
 } from './resource-method-stream';
 
 type AsyncProcessConfigProviderNames<Providers> =
-  Providers extends readonly (infer P)[]
-    ? P extends BrandedServiceProvider<infer Name, any, any>
-      ? Name
-      : never
-    : never;
+  ProvidedServiceNames<Providers>;
 
 type SatisfyDependencies<Deps, SatisfiedNames extends string> = {
   [K in keyof Deps as K extends SatisfiedNames ? never : K]: Deps[K];
@@ -310,7 +313,32 @@ export type AsyncProcessRef<
   ]
 >;
 
+/** `providers` moved to `.pipe(withProviders(...))`: a stray key is an error. */
 type AsyncProcessConfig<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  ParamsYielded = never,
+  MethodYielded = never,
+  LoaderYielded = never,
+  StreamYielded = never,
+> = AsyncProcessConfigBase<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  ParamsYielded,
+  MethodYielded,
+  LoaderYielded,
+  StreamYielded
+> & {
+  readonly providers?: never;
+};
+
+type AsyncProcessConfigBase<
   ResourceState,
   Params,
   ParamsArgs,
@@ -345,16 +373,15 @@ type AsyncProcessConfig<
         identifier?: (
           params: NoInfer<NonNullable<StripCraftException<Params>>>,
         ) => GroupIdentifier;
-        loader: GeneratorCompatibleFactory<
-          (
-            param: ResourceLoaderParams<
-              NonNullable<
-                [unknown] extends [Params]
-                  ? NoInfer<StripCraftException<SourceParams>>
-                  : NoInfer<StripCraftException<Params>>
-              >
-            >,
-          ) => Promise<ResourceState>,
+        loader: GeneratorCompatibleLoader<
+          ResourceLoaderParams<
+            NonNullable<
+              [unknown] extends [Params]
+                ? NoInfer<StripCraftException<SourceParams>>
+                : NoInfer<StripCraftException<Params>>
+            >
+          >,
+          ResourceState,
           LoaderYielded
         >;
         params?: never;
@@ -406,12 +433,11 @@ type AsyncProcessConfig<
         identifier?: (
           params: NoInfer<NonNullable<StripCraftException<Params>>>,
         ) => GroupIdentifier;
-        loader: GeneratorCompatibleFactory<
-          (
-            param: ResourceLoaderParams<
-              NonNullable<NoInfer<StripCraftException<Params>>>
-            >,
-          ) => Promise<ResourceState>,
+        loader: GeneratorCompatibleLoader<
+          ResourceLoaderParams<
+            NonNullable<NoInfer<StripCraftException<Params>>>
+          >,
+          ResourceState,
           LoaderYielded
         >;
         method?: never;
@@ -571,6 +597,7 @@ type SchemaAsyncProcessConfig<
   loader: (
     param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
   ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+  providers?: never;
   [key: string]: unknown;
 };
 
@@ -581,7 +608,6 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   GroupIdentifier extends string = string,
-  Providers extends readonly Provider[] = never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -597,23 +623,22 @@ export function asyncProcess<
     'params' | 'loader' | 'method'
   > & {
     method: CraftResourceMethodStream<Params, MethodYielded>;
-    loader: GeneratorCompatibleFactory<
-      (
-        param: ResourceLoaderParams<NonNullable<StripCraftException<Params>>>,
-      ) => Promise<State> | State,
+    loader: GeneratorCompatibleLoader<
+      ResourceLoaderParams<NonNullable<StripCraftException<Params>>>,
+      State,
       LoaderYielded
     >;
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     params?: never;
     stream?: never;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<Awaited<State>>,
@@ -629,7 +654,7 @@ export function asyncProcess<
       LoaderYielded,
       never,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -645,7 +670,6 @@ export function asyncProcess<
   LoaderYielded = never,
   GroupIdentifier extends string = string,
   InsertionYielded = never,
-  Providers extends readonly Provider[] = never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -661,20 +685,19 @@ export function asyncProcess<
     'params' | 'loader' | 'method'
   > & {
     method: CraftResourceMethodStream<Params, MethodYielded>;
-    loader: GeneratorCompatibleFactory<
-      (
-        param: ResourceLoaderParams<NonNullable<StripCraftException<Params>>>,
-      ) => Promise<State> | State,
+    loader: GeneratorCompatibleLoader<
+      ResourceLoaderParams<NonNullable<StripCraftException<Params>>>,
+      State,
       LoaderYielded
     >;
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     params?: never;
     stream?: never;
+    providers?: never;
     [key: string]: unknown;
   },
   insertion: InsertionsResourcesFactory<
@@ -687,7 +710,7 @@ export function asyncProcess<
     InsertionYielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<Awaited<State>>,
@@ -703,11 +726,59 @@ export function asyncProcess<
       LoaderYielded,
       never,
       InsertionYielded,
-      Providers,
+      never,
       InsertionOutputs<InsertionYielded>
     >,
     false,
     MethodYielded,
+    Name
+  >
+>;
+
+/**
+ * The schema forms below come in pairs: a generator loader, then a loader
+ * that returns its state. A loader that returns a promise or a value does not
+ * match the first and reaches the second.
+ */
+export function asyncProcess<
+  Name extends string,
+  MethodSchema extends CraftSchema,
+  ParamsSchema extends CraftSchema,
+  LoaderSchema extends CraftSchema,
+  LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
+  LoaderYielded = never,
+>(
+  name: Name,
+  config: {
+    methodSchema: MethodSchema;
+    paramsSchema: ParamsSchema;
+    loaderSchema: LoaderSchema;
+    method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
+    loader: (
+      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  AsyncProcessOutput<
+    SchemaOutput<LoaderSchema>,
+    SchemaOutput<ParamsSchema>,
+    SchemaInput<MethodSchema>,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    {},
+    {
+      params: never;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    AsyncProcessTrackedDependencies<never, never, LoaderYielded>,
+    true,
+    never,
     Name
   >
 >;
@@ -720,7 +791,7 @@ export function asyncProcess<
 >(
   name: Name,
   config: SchemaAsyncProcessConfig<MethodSchema, ParamsSchema, LoaderSchema>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     SchemaOutput<LoaderSchema>,
@@ -741,6 +812,46 @@ export function asyncProcess<
   Name extends string,
   MethodSchema extends CraftSchema,
   Params,
+  LoaderState extends object | undefined,
+  LoaderYielded = never,
+>(
+  name: Name,
+  config: {
+    methodSchema: MethodSchema;
+    method: (args: SchemaOutput<MethodSchema>) => Params;
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<Params>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  AsyncProcessOutput<
+    StripCraftException<LoaderState>,
+    StripCraftException<Params>,
+    SchemaInput<MethodSchema>,
+    StripCraftException<Params>,
+    unknown,
+    {},
+    {
+      params: ExtractCraftException<Params>;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    AsyncProcessTrackedDependencies<never, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function asyncProcess<
+  Name extends string,
+  MethodSchema extends CraftSchema,
+  Params,
   State extends object | undefined,
 >(
   name: Name,
@@ -748,9 +859,10 @@ export function asyncProcess<
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
     loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    providers?: never;
     [key: string]: unknown;
-  },
-): NamedCraftPrimitiveGen<
+  } & RejectGeneratorLoaderState<NoInfer<State>>,
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     State,
@@ -770,6 +882,51 @@ export function asyncProcess<
 export function asyncProcess<
   Name extends string,
   ParamsSchema extends CraftSchema,
+  LoaderState extends object | undefined,
+  ParamsYielded = never,
+  LoaderYielded = never,
+>(
+  name: Name,
+  config: {
+    paramsSchema: ParamsSchema;
+    params:
+      | (() => SchemaInput<ParamsSchema>)
+      | (() => Generator<ParamsYielded, SchemaInput<ParamsSchema>, unknown>);
+    loader: (
+      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  AsyncProcessOutput<
+    StripCraftException<LoaderState>,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    {},
+    {
+      params: Extract<
+        ExtractCraftGenExceptions<ParamsYielded>,
+        AnyCraftException
+      >;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    AsyncProcessTrackedDependencies<ParamsYielded, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function asyncProcess<
+  Name extends string,
+  ParamsSchema extends CraftSchema,
   ParamsState extends object | undefined,
 >(
   name: Name,
@@ -779,9 +936,10 @@ export function asyncProcess<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
+    providers?: never;
     [key: string]: unknown;
-  },
-): NamedCraftPrimitiveGen<
+  } & RejectGeneratorLoaderState<NoInfer<ParamsState>>,
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     ParamsState,
@@ -802,6 +960,51 @@ export function asyncProcess<
   Name extends string,
   LoaderSchema extends CraftSchema,
   LoaderParams,
+  LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
+  ParamsYielded = never,
+  LoaderYielded = never,
+>(
+  name: Name,
+  config: {
+    loaderSchema: LoaderSchema;
+    params:
+      | (() => LoaderParams)
+      | (() => Generator<ParamsYielded, LoaderParams, unknown>);
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  AsyncProcessOutput<
+    SchemaOutput<LoaderSchema>,
+    StripCraftException<LoaderParams>,
+    unknown,
+    StripCraftException<LoaderParams>,
+    unknown,
+    {},
+    {
+      params:
+        | ExtractCraftException<LoaderParams>
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    AsyncProcessTrackedDependencies<ParamsYielded, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function asyncProcess<
+  Name extends string,
+  LoaderSchema extends CraftSchema,
+  LoaderParams,
 >(
   name: Name,
   config: {
@@ -810,9 +1013,10 @@ export function asyncProcess<
     loader: (
       param: ResourceLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     SchemaOutput<LoaderSchema>,
@@ -1031,14 +1235,11 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
-    params: ExtractCraftException<AsyncProcessParams>;
+    params:
+      | ExtractCraftException<AsyncProcessParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
     loader:
       | ExtractCraftException<AsyncProcesstate>
       | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1055,9 +1256,8 @@ export function asyncProcess<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > &
-    Config,
-): NamedCraftPrimitiveGen<
+  >,
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<AsyncProcesstate>,
@@ -1073,7 +1273,7 @@ export function asyncProcess<
       LoaderYielded,
       StreamYielded,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -1092,14 +1292,11 @@ export function asyncProcess<
   LoaderYielded = never,
   StreamYielded = never,
   Insertion1Yielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
-    params: ExtractCraftException<AsyncProcessParams>;
+    params:
+      | ExtractCraftException<AsyncProcessParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
     loader:
       | ExtractCraftException<AsyncProcesstate>
       | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1116,8 +1313,7 @@ export function asyncProcess<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > &
-    Config,
+  >,
   insertion1: InsertionsResourcesFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<AsyncProcesstate>>,
@@ -1128,7 +1324,7 @@ export function asyncProcess<
     Insertion1Yielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
     StripCraftException<AsyncProcesstate>,
@@ -1144,7 +1340,7 @@ export function asyncProcess<
       LoaderYielded,
       StreamYielded,
       Insertion1Yielded,
-      Providers,
+      never,
       InsertionOutputs<Insertion1Yielded>
     >,
     false,
@@ -1161,9 +1357,13 @@ export function asyncProcess(
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-  return createNamedPrimitiveGen(
-    name,
-    createAsyncProcessRef(name, AsyncProcessConfig, ...insertions),
+  return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+    createAsyncProcessRef(
+      name,
+      AsyncProcessConfig,
+      scopeProviders,
+      ...insertions,
+    ),
   );
 }
 
@@ -1177,14 +1377,11 @@ function createAsyncProcessRef<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
-  Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends AsyncProcessExceptionConstraints = {
-    params: ExtractCraftException<AsyncProcessParams>;
+    params:
+      | ExtractCraftException<AsyncProcessParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
     loader:
       | ExtractCraftException<AsyncProcesstate>
       | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1201,7 +1398,8 @@ function createAsyncProcessRef<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > & { providers?: readonly Provider[] },
+  >,
+  scopeProviders: readonly Provider[],
   ...insertions: any[]
 ): AsyncProcessOutput<
   AsyncProcesstate,
@@ -1218,7 +1416,7 @@ function createAsyncProcessRef<
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
   const asyncExtraProviders = [
     provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
-    ...(AsyncProcessConfig.providers ?? []),
+    ...scopeProviders,
   ];
   let injector: CraftInjector | undefined;
   if (
@@ -1374,7 +1572,7 @@ function createAsyncProcessRef<
 
     if (hasParamsFn) {
       const paramsValue = ɵoutsideBehaviorProof(() =>
-        executeGeneratorCompatibleFactory({
+        ɵexecuteReturningShortCircuit({
           factory: (AsyncProcessConfig as { params: () => AsyncProcessParams })
             .params,
           thisArg: undefined,
@@ -1442,7 +1640,7 @@ function createAsyncProcessRef<
   const wrappedParamsFn = hasParamsFn
     ? ((() => {
         const value = ɵoutsideBehaviorProof(() =>
-          executeGeneratorCompatibleFactory({
+          ɵexecuteReturningShortCircuit({
             factory: (
               AsyncProcessConfig as {
                 params: () => AsyncProcessParams;
@@ -1899,7 +2097,7 @@ function createAsyncProcessRef<
                     methodArg = parsedMethod.value;
                   }
                   const result = ɵoutsideBehaviorProof(() =>
-                    executeGeneratorCompatibleFactory({
+                    ɵexecuteReturningShortCircuit({
                       factory: (
                         AsyncProcessConfig as {
                           method: (

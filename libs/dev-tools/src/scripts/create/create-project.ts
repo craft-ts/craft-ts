@@ -1297,6 +1297,7 @@ export default tseslint.config(
     plugins: { 'craft-ts': craftRules },
     rules: {
       ...craftRules.configs.security.rules,
+      'no-nested-ternary': 'error',
     },
   },
   {
@@ -2518,7 +2519,7 @@ function plainAppConfig(context: TemplateContext): string {
 import {
   craftAppConfig,
   provideCraftRouter,
-${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}
+${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}  withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { App } from './app';
@@ -2526,13 +2527,13 @@ import { appRoutes } from './app.routes';
 
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(appRoutes.toRoutes()),
-${serverTransport}  ],
-});
+${serverTransport}  ]),
+);
 `;
 }
 
@@ -3565,10 +3566,9 @@ export default HomePage;
   ifNode,
   p,
   span,
-  withProviders,
 } from '@craft-ts/component';
 import { queryEffect } from '@craft-ts/effect';
-import { craftComputed, craftService } from '@craft-ts/core';
+import { craftComputed, craftService, withProviders } from '@craft-ts/core';
 ${effectImport}
 ${i18nImports}${surfaceImport}
 import { loadWelcome } from './api';
@@ -3644,7 +3644,7 @@ export const HomePage = craftComponent(
       })),
     ),
   ])
-).pipe(withProviders([provideHomePageViewModel()]));
+).pipe(withProviders(() => [provideHomePageViewModel()]));
 
 export type HomePageError = unknown;
 
@@ -3667,7 +3667,7 @@ import {
   craftAppConfig,
   provideAppStart,
   provideCraftRouter,
-${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}
+${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}  withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import {
@@ -3683,16 +3683,16 @@ ${hasLocalEffectRepository ? "import { WelcomeRepositoryLive } from './domain';"
 const effectProviders = ${effectLayer ? `provideLayer(${effectLayer})` : 'undefined'};
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(appRoutes.toRoutes()),
 ${context.config.backendRuntime !== 'none' ? '    provideDefaultServerFunctionTransport(),\n' : ''}
     ...(effectProviders ? [effectProviders] : []),
     provideAppStart(() => installCraftEffectBridge()),
-  ],
-});
+  ]),
+);
 
 // Keep all application layers inside one provider: provideLayer replaces the
 // level when registered twice, so separate providers would drop one layer.

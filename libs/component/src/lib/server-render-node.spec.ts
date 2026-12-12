@@ -45,7 +45,7 @@ describe('Craft server renderer without browser globals', () => {
           return String(yield* resolved());
         }),
       ]).pipe(pendingNode({ ssr: 'block', fallback: () => p('pending') }));
-    }).pipe(withProviders([provideNodeSsrAppView()]));
+    }).pipe(withProviders(() => [provideNodeSsrAppView()]));
 
     expect(globalThis.document).toBeUndefined();
     const rendered = await renderCraft({

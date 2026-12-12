@@ -37,7 +37,7 @@ export const Tasks = craftComponent('Tasks', () => [
         }),
     ),
   ),
-]).pipe(withProviders([provideTasksView()]));
+]).pipe(withProviders(() => [provideTasksView()]));
 // #endregion tasks
 
 beforeAll(() => {});

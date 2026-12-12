@@ -74,4 +74,4 @@ export const DocCopyButton = craftComponent(
       ],
     );
   },
-).pipe(withProviders([provideDocCopyView()]));
+).pipe(withProviders(() => [provideDocCopyView()]));

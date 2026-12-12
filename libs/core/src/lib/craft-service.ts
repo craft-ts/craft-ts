@@ -31,6 +31,7 @@ export type {
   CraftServiceProvider,
   BrandedServiceProvider,
   NamedBrandedServiceProvider,
+  ProvidedServiceNames,
   ServiceMetaData,
   ServiceRuntimeMetaCarrier,
   FactoryYields,

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Bilan — harmonie de l'attache des providers</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: var(--dsh-font, system-ui, sans-serif); background: var(--dsh-bg, #fff); color: var(--dsh-fg, #111); margin: 0; padding: 28px 32px 60px; line-height: 1.5; max-width: 1040px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-top: 10px; border-top: 1px solid var(--dsh-border, #ddd); }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p, li { font-size: 14px; }
+  .muted { color: var(--dsh-muted, #666); }
+  code, pre { font-family: var(--dsh-mono-font, ui-monospace, monospace); font-size: 12.5px; }
+  code { background: color-mix(in srgb, var(--dsh-fg, #111) 8%, transparent); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--dsh-surface, #f5f5f5); border: 1px solid var(--dsh-border, #ddd); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border: 1px solid var(--dsh-border, #ddd); }
+  th { background: var(--dsh-surface, #f5f5f5); }
+  .verdict { background: var(--dsh-surface, #f5f5f5); border: 1px solid var(--dsh-border, #ddd); border-left: 5px solid var(--dsh-warning, #c80); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .card { border: 1px solid var(--dsh-border, #ddd); border-radius: 10px; padding: 12px 16px; margin: 12px 0; background: var(--dsh-surface, #f8f8f8); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 99px; margin-right: 6px; color: #fff; }
+  .high { background: var(--dsh-danger, #c33); }
+  .mid { background: var(--dsh-warning, #c80); }
+  .low { background: var(--dsh-muted, #777); }
+  .ok { background: var(--dsh-success, #2a7); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .bad { color: var(--dsh-danger, #c33); font-weight: 600; }
+  .good { color: var(--dsh-success, #2a7); font-weight: 600; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1>Attacher des providers après la migration <code>craftComponent(name, t).pipe(withProviders(list))</code></h1>
+<p class="muted">Bilan d'harmonie avec le reste de l'API (primitives, insertions, services, routes, app). Analyse du 2026-12-09, code lu sur la branche courante, deux sondes jetables exécutées puis supprimées.</p>
+
+<div class="verdict">
+  <h3>Verdict : la forme est cohérente, la sémantique ne l'est pas</h3>
+  <p><b>Ce qui est harmonieux.</b> Tous les hôtes consomment les mêmes <code>provideX(...)</code>, avec le même suivi de dépendances typé. Le hôte composant est le seul à n'avoir plus de configuration, donc l'attache passe par un opérateur <code>.pipe(...)</code> : c'est défendable.</p>
+  <p><b>Ce qui ne l'est pas.</b> (1) <code>withProviders</code> désigne deux formes opposées selon l'hôte (liste côté composant, callback côté route). (2) Sur un composant, le cycle de vie de <code>withProviders</code> dépend de sa <b>position dans le pipe</b>, contrairement à ce que dit la doc. (3) Trois outils (lint, graphe) ne connaissent pas les trois opérateurs de la même façon : faux positifs mesurés.</p>
+  <p>Aucun défaut ne bloque un usage correct aujourd'hui. Mais les points 1 et 2 sont exactement ceux qu'un agent écrivant du CraftTS va rater.</p>
+</div>
+
+<h2>1. Où se déclarent les providers, hôte par hôte</h2>
+<table>
+  <tr><th>Hôte</th><th>Liste fixe</th><th>Dérivé du contexte de l'hôte</th><th>Conditionnel</th><th>Cycle de vie</th></tr>
+  <tr><td><b>craftComponent</b></td><td><code>.pipe(withProviders([…]))</code></td><td><code>.pipe(withComponentProviders(inputs =&gt; […]))</code></td><td><code>.pipe(withDynamicProviders(inputs =&gt; ({ when, then, else })))</code></td><td class="bad">dépend de la position (voir §3)</td></tr>
+  <tr><td><b>craftRoute</b></td><td><code>{ providers: […] }</code></td><td><code>craftRoute(…).withProviders(helpers =&gt; […])</code> (méthode du builder)</td><td>—</td><td>stable, par navigation</td></tr>
+  <tr><td><b>craftService</b></td><td><code>craftService({ providers: […] }, …)</code></td><td><code>$provided</code> via <code>provideX({ … })</code></td><td>—</td><td>stable, un scope par provideur</td></tr>
+  <tr><td><b>state / query / mutation / asyncProcess / craftMethod</b></td><td><code>{ providers: […] }</code> dans la config</td><td>— (le loader / params <code>yield*</code> les services)</td><td>—</td><td>stable</td></tr>
+  <tr><td><b>insertions</b> (<code>insertSelect</code>, <code>craftPipe</code>, …)</td><td colspan="3">aucun point d'attache propre : l'insertion hérite du scope de la primitive qui la porte et peut <code>yield*</code> ce qu'il fournit</td><td>hérité</td></tr>
+  <tr><td><b>app</b></td><td><code>craftAppConfig({ providers: […] })</code></td><td>—</td><td>—</td><td>global</td></tr>
+</table>
+<p>Quatre hôtes sur cinq utilisent la clé <code>providers</code> d'une configuration, stable. Le composant est le seul à passer par un opérateur de pipe, parce que la migration lui a retiré son argument de configuration (<code>libs/dev-tools/src/scripts/components/migrate-components.ts:258-282</code> réécrit <code>{ providers }</code> en <code>.pipe(withProviders(providers))</code>). Ce n'est pas un défaut en soi.</p>
+<p>Volumétrie du dépôt hors worktrees : <b>409</b> appels <code>withProviders(</code>, <b>78</b> <code>withComponentProviders(</code>, <b>18</b> <code>withDynamicProviders(</code>, 13 <code>.withProviders(</code> de route.</p>
+
+<h2>2. Constats classés</h2>
+
+<div class="card">
+  <span class="tag high">Élevé</span><b>F1 — Même nom, deux formes opposées</b>
+  <p><code>withProviders</code> sur un composant prend une <b>liste</b> (<code>libs/component/src/lib/composition.ts:123</code>). <code>.withProviders</code> sur une route prend un <b>callback</b> qui reçoit les helpers typés de la route (<code>libs/core/src/lib/craft-routes.ts:2118</code>). Le callback de la route est l'équivalent exact de <code>withComponentProviders</code> sur un composant.</p>
+  <p>La décision déjà notée (<code>memory: n:19</code>) est que <code>withProviders</code> reprenne le callback typé stable de <code>withComponentProviders</code>. Elle n'est pas appliquée dans le code : <code>composition.ts</code> expose toujours les deux.</p>
+</div>
+
+<div class="card">
+  <span class="tag high">Élevé</span><b>F2 — Le cycle de vie de <code>withProviders</code> dépend de sa position, et la doc dit autre chose</b>
+  <p>Un premier <code>withProviders</code> statique est absorbé dans <code>meta.providers</code>, donc dans le scope propre du composant (<code>component.ts:238-242</code>, <code>staticProvidersOf</code> à la ligne 301). Tout opérateur suivant passe par la composition, avec un scope réactif. La doc écrit pourtant qu'un provider qui lit un signal recrée le rendu composé (<code>apps/docs/guide/components/customization.md:162-164</code> et <code>214-217</code>).</p>
+  <p><b>Sonde runtime</b> : un service abstrait <code>Data</code> fourni par <code>() =&gt; dep()</code>, un service stable <code>Stable</code>, puis <code>dep.set('b')</code>.</p>
+  <table>
+    <tr><th>Cas</th><th>Texte rendu après <code>dep.set('b')</code></th><th>Factory de <code>Stable</code></th></tr>
+    <tr><td>A. <code>withProviders([stable, data(dep)])</code></td><td>reste <code>v=a</code></td><td>1</td></tr>
+    <tr><td>B. <code>withProviders([stable])</code> puis <code>withProviders([data(dep)])</code></td><td class="good">passe à <code>v=b</code></td><td class="bad">2 : le service « stable » est recréé</td></tr>
+    <tr><td>C. <code>withProviders([stable])</code> puis <code>withComponentProviders(data(dep))</code></td><td>reste <code>v=a</code></td><td>1</td></tr>
+    <tr><td>D. <code>withComponentProviders([stable, data(dep)])</code></td><td>reste <code>v=a</code></td><td>1</td></tr>
+  </table>
+  <p>La même expression de provider donne deux comportements selon qu'elle suit ou non un autre <code>withProviders</code>. Seul le cas B est réactif, et il recrée aussi le scope du premier. Le test <code>composition.spec.ts:60</code> (« reactively recreates providers… ») encode ce comportement, y compris <code>factoryCalls</code> qui passe de 1 à 2.</p>
+  <p>Les primitives, services et routes ont tous un scope stable. Le cas B est donc la seule exception de l'ensemble de l'API.</p>
+</div>
+
+<div class="card">
+  <span class="tag mid">Moyen</span><b>F3 — L'outillage ne connaît pas les trois opérateurs de la même façon</b>
+  <p><b>Sonde lint</b> sur <code>no-craft-service-component-same-file</code>, avec un service déclaré dans le même fichier que le composant qui le fournit :</p>
+  <table>
+    <tr><th>Opérateur</th><th>Messages « separateFiles » produits</th><th>Attendu</th></tr>
+    <tr><td><code>withProviders([provideV()])</code></td><td>0</td><td>0</td></tr>
+    <tr><td><code>withComponentProviders(() =&gt; [provideV()])</code></td><td class="bad">2</td><td>0</td></tr>
+    <tr><td><code>withDynamicProviders(…then: () =&gt; [provideV()])</code></td><td class="bad">2</td><td>0</td></tr>
+  </table>
+  <p>La règle ne lit que <code>withProviders</code> avec un tableau littéral (<code>no-craft-service-component-same-file.cjs:74-90</code>). Les deux autres formes sont des faux positifs, alors que le service voyage bien avec le chunk lazy.</p>
+  <ul>
+    <li><code>max-craft-declarations-per-file.cjs:78</code> : l'ensemble <code>PROVIDER_OPERATORS</code> ignore <code>withDynamicProviders</code>.</li>
+    <li><code>dependency-graph.ts:2055</code> (<code>linkComponentProviders</code>) ignore <code>withDynamicProviders</code>, alors que <code>collectComponentProviders</code> à la ligne 4567 l'inclut. Deux listes d'opérateurs dans un même fichier, deux résultats.</li>
+    <li><code>require-fixed-component-provider-list</code> ne vise que <code>withComponentProviders</code> : rien n'empêche un provider conditionnel dans un <code>withProviders([…])</code>.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <span class="tag mid">Moyen</span><b>F4 — Trois noms, trois modèles mentaux</b>
+  <p><code>withProviders</code> (liste), <code>withComponentProviders</code> (callback des inputs), <code>withDynamicProviders</code> (callback avec <code>when</code>). Le nom ne dit pas que le deuxième est « stable à partir des inputs » ni que le troisième est le seul à pouvoir varier. La route, elle, a un seul nom.</p>
+</div>
+
+<div class="card">
+  <span class="tag low">Faible</span><b>F5 — Les insertions n'ont pas de point d'attache, et c'est cohérent</b>
+  <p>Une insertion s'exécute dans l'injecteur de sa primitive. Fournir un service à une seule insertion se fait donc avec <code>providers</code> sur la primitive (<code>apps/docs/guide/concepts/primitive-anatomy.md:90-102</code>). C'est stable comme pour un service. Rien à changer, mais la doc des composants n'y renvoie pas.</p>
+</div>
+
+<h2>3. Ce qui est déjà harmonieux</h2>
+<ul>
+  <li><b>Un seul vocabulaire de provider</b> : <code>provideX()</code>, <code>provideX({ … })</code> pour <code>$provided</code>, <code>provideX(factory)</code> pour les services abstraits, partout.</li>
+  <li><b>Suivi de dépendances typé</b> : les obligations DI et les codes d'exception des providers remontent dans le type du composant, comme pour la route (<code>RouteCheckedDI</code>).</li>
+  <li><b><code>withDynamicProviders</code></b> a une sémantique nette : scope enfant, ancien enfant détruit avant le nouveau, parent stable. C'est le bon modèle pour tout ce qui varie.</li>
+  <li><b>Ordre de déclaration conservé</b> quand listes et callbacks sont mélangés (<code>mergeComponentComposition</code>, <code>component.ts:325-368</code>).</li>
+</ul>
+
+<h2>4. Recommandations</h2>
+
+<div class="card">
+  <span class="tag high">R1</span><b>Un seul opérateur : <code>withProviders(callback)</code>, stable, aligné sur la route</b>
+  <div class="grid">
+    <div><p class="muted">Avant</p>
+<pre>.pipe(withProviders([provideCart()]))
+.pipe(withComponentProviders(({ user }) =&gt;
+  [provideCard({ user })]))</pre></div>
+    <div><p class="muted">Après</p>
+<pre>.pipe(withProviders(() =&gt; [provideCart()]))
+.pipe(withProviders(({ user }) =&gt;
+  [provideCard({ user })]))</pre></div>
+  </div>
+  <p>Même forme que <code>craftRoute(…).withProviders(helpers =&gt; […])</code> : un callback qui reçoit les lecteurs typés de l'hôte. <code>withComponentProviders</code> disparaît ou devient un alias déprécié. Le coût est le <code>() =&gt;</code> sur les 409 appels de liste, déjà couvert par le codemod <code>migrate-components.ts</code> à étendre. La règle <code>require-fixed-component-provider-list</code> cible alors <code>withProviders</code>.</p>
+  <p class="muted">Variante moins coûteuse : accepter <code>withProviders(list | callback)</code>. Je la déconseille, car deux formes pour la même chose est ce que la décision <code>n:19</code> cherche à éviter.</p>
+</div>
+
+<div class="card">
+  <span class="tag high">R2</span><b>Rendre le cycle de vie indépendant de la position</b>
+  <p>Fusionner tous les <code>withProviders</code> d'un pipe dans un seul scope stable, dans l'ordre. Ce qui doit varier passe par <code>withDynamicProviders</code>, ou par un lecteur passé dans <code>$provided</code>. Le cas B disparaît ; le test <code>composition.spec.ts:60</code> est à réécrire avec <code>withDynamicProviders</code>.</p>
+  <p><b>Question ouverte</b> : ce test enchaîne succès, exception puis succès. Je n'ai pas vérifié que <code>withDynamicProviders</code> restitue l'exception d'un provider de la branche active vers <code>catchTag</code> ; la doc dit que oui (<code>forwardChildExceptions</code>), à confirmer par un test avant de migrer.</p>
+</div>
+
+<div class="card">
+  <span class="tag mid">R3</span><b>Une seule liste d'opérateurs pour tout l'outillage</b>
+  <p>Exporter une constante unique (<code>withProviders</code>, <code>withDynamicProviders</code>, plus <code>withComponentProviders</code> tant qu'il existe) depuis <code>libs/dev-tools</code> et la faire lire par <code>dependency-graph.ts</code>, <code>max-craft-declarations-per-file</code> et <code>no-craft-service-component-same-file</code>. Corriger la règle same-file pour lire aussi les callbacks. Une matrice « 3 opérateurs × 3 outils » vérifie que le tableau du §F3 devient entièrement à 0.</p>
+</div>
+
+<div class="card">
+  <span class="tag low">R4</span><b>Documentation</b>
+  <ul>
+    <li>Corriger <code>customization.md:162-164</code> et <code>214-217</code> : « recrée le rendu » n'est vrai que dans le cas B.</li>
+    <li>Ajouter à <code>service-scopes.md</code> le tableau du §1 « où déclarer mes providers », avec renvoi depuis <code>primitive-anatomy.md</code> et <code>route-providers.md</code>.</li>
+  </ul>
+</div>
+
+<h2>5. Ordre proposé</h2>
+<ol>
+  <li>R3 en premier : correctif sans risque d'API, supprime les faux positifs actuels.</li>
+  <li>R2 ensuite, après confirmation de la question ouverte.</li>
+  <li>R1 enfin, avec codemod et alias déprécié, une fois R2 en place pour que <code>withProviders(cb)</code> n'ait qu'une sémantique.</li>
+  <li>R4 avec chaque étape.</li>
+</ol>
+
+<h2>6. Limites de l'analyse</h2>
+<ul>
+  <li>Les sondes (un spec runtime dans <code>libs/component</code>, un spec lint dans <code>libs/dev-tools</code>) étaient jetables : supprimées, aucun fichier du dépôt modifié. Je n'ai lancé aucune suite complète.</li>
+  <li>Je n'ai pas mesuré le coût de typage TypeScript de R1 (inférence de <code>TemplateInput</code> dans un callback unique, hors cas du pipe variadique permissif noté dans la doc).</li>
+  <li>Les worktrees <code>.claude/worktrees/*</code> ont été exclus ; ils contiennent d'anciennes copies de ces fichiers.</li>
+</ul>
+
+
+<h2>7. Ce que la PR a fait de ces recommandations</h2>
+<table>
+  <tr><th>Reco</th><th>Réalisé</th><th>Écart avec le bilan</th></tr>
+  <tr><td>R3</td><td>Module unique <code>libs/dev-tools/src/eslint-rules/component-provider-operators.cjs</code> (liste des opérateurs et lecture des providers), lu par le graphe et les règles <code>no-craft-service-component-same-file</code> et <code>max-craft-declarations-per-file</code>. Les faux positifs du §F3 passent à 0, avec une matrice de tests.</td><td>Aucun.</td></tr>
+  <tr><td>R2</td><td>Un <code>withProviders</code> construit un scope stable, quelle que soit sa position. Les tests réactifs (<code>composition.spec.ts</code>, <code>catch-node.spec.ts</code>, la démo « Reactive composition with providers ») passent par <code>withDynamicProviders</code>.</td><td>Un service stable qui dépend d'un provider d'une branche dynamique doit être déclaré dans la branche : le parent ne voit pas l'enfant. La règle <code>prefer-stable-dynamic-providers</code> peut alors avertir à tort.</td></tr>
+  <tr><td>R1</td><td><code>withProviders(callback)</code> seul. <code>withComponentProviders</code> et la forme liste sont supprimés, sans alias. environ 480 appels migrés, et <code>craft-migrate-components --write</code> réécrit les deux formes chez les utilisateurs.</td><td>Un callback sans paramètre est lu une fois à l'application de l'opérateur : le scope du composant reste préparé comme avant, sans surcoût de montage.</td></tr>
+  <tr><td>R4</td><td>Section « Where to declare providers » dans <code>service-scopes.md</code>, pages composants et routes réécrites, skills de migration, CHANGELOG.</td><td>Aucun.</td></tr>
+</table>
+<p><b>Constats de mise en œuvre.</b> Faire passer tous les <code>withProviders</code> par la composition coûtait environ 2,3 fois plus au montage de 1500 instances et cassait l'hydratation SSR d'une route lazy (le routeur lui-même est un composant avec providers). Le scope est donc resté un scope de composant ordinaire tant qu'aucun gestionnaire d'exception n'est piped. Les services abstraits qui renvoient une exception sont résolus dès la construction du scope ; les autres services restent créés à la première lecture.</p>
+<p><b>Limite connue, hors PR.</b> <code>withDynamicProviders</code> avec un <code>catchNode</code> posé sur le nœud appelant (<code>source({}).pipe(catchNode…)</code>) ne rend ni fallback ni source ; seul un <code>catchNode</code> ou <code>catchTag</code> piped sur le composant est couvert.</p>
+
+</body>
+</html>

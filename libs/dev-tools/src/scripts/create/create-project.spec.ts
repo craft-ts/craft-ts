@@ -509,9 +509,13 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'vite.config.ts'), 'utf8'),
     ).toContain('forwardConsole: true');
-    expect(
-      await readFile(join(result.directory, 'src/app/app.config.ts'), 'utf8'),
-    ).toContain('provideCraftDevTools');
+    const appConfig = await readFile(
+      join(result.directory, 'src/app/app.config.ts'),
+      'utf8',
+    );
+    expect(appConfig).toContain('provideCraftDevTools');
+    expect(appConfig).toContain("  withProviders,\n} from '@craft-ts/core';");
+    expect(appConfig).not.toContain('provideCraftRootComponent, withProviders');
     expect(
       await readFile(join(result.directory, '.mcp.json'), 'utf8'),
     ).toContain('craft-ts-logs');
@@ -596,7 +600,9 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
     ).not.toContain('craftRules.configs.declarative');
-    expect(await readFile(join(result.directory, 'README.md'), 'utf8')).toContain(
+    expect(
+      await readFile(join(result.directory, 'README.md'), 'utf8'),
+    ).toContain(
       'Review new and changed reactive code with the [declarative ESLint preset]',
     );
     expect(
@@ -990,9 +996,15 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'tsconfig.effect.json'), 'utf8'),
     ).toContain('@effect/language-service');
-    expect(
-      await readFile(join(result.directory, 'src/app/app.config.ts'), 'utf8'),
-    ).toContain('Layer.mergeAll(WelcomeRepositoryLive, i18nLayer)');
+    const appConfig = await readFile(
+      join(result.directory, 'src/app/app.config.ts'),
+      'utf8',
+    );
+    expect(appConfig).toContain(
+      'Layer.mergeAll(WelcomeRepositoryLive, i18nLayer)',
+    );
+    expect(appConfig).toContain("  withProviders,\n} from '@craft-ts/core';");
+    expect(appConfig).not.toContain('provideCraftRootComponent, withProviders');
     expect(
       await readFile(join(result.directory, 'src/i18n/effect.ts'), 'utf8'),
     ).toContain('translateEffectRaw<AppLocales, Key>');
@@ -1004,6 +1016,9 @@ describe('createCraftProject', () => {
       'utf8',
     );
     expect(homePage).toContain('readWelcomeField');
+    expect(homePage).toContain(
+      "import { craftComputed, craftService, withProviders } from '@craft-ts/core';",
+    );
     expect(homePage).toContain('welcomeQuery.errorText');
     expect(homePage).not.toContain('welcomeQuery.errorMessage()');
     expect(homePage).not.toContain('const welcome =');
@@ -1794,5 +1809,50 @@ it.each(['plain', 'effect'] as const)(
     expect(
       rules.configs[preset].rules['craft-ts/no-implicit-craft-state'],
     ).toBe('error');
+  },
+);
+
+it.each(['plain', 'effect'] as const)(
+  'reports nested ternaries but accepts guards and a single ternary in generated %s apps',
+  async (mode) => {
+    const result = await createFixture(mode);
+    const lint = await localEslint(result.directory);
+    const starterReports = await lint.lintFiles(['src/**/*.ts']);
+    expect(starterReports.length).toBeGreaterThan(0);
+    expect(
+      starterReports.flatMap(({ messages }) =>
+        messages.filter(
+          ({ fatal, ruleId }) => fatal || ruleId === 'no-nested-ternary',
+        ),
+      ),
+    ).toEqual([]);
+    const sourcePath = 'src/app/label-example.ts';
+    const fixture = join(result.directory, sourcePath);
+    async function diagnostics(source: string) {
+      await writeFile(fixture, source);
+      const [report] = await lint.lintFiles([sourcePath]);
+      expect(report.messages.filter((message) => message.fatal)).toEqual([]);
+      return report.messages.filter(
+        ({ ruleId }) => ruleId === 'no-nested-ternary',
+      );
+    }
+    expect(
+      await diagnostics(`
+      export const label = (loading: boolean, failed: boolean) =>
+        loading ? 'loading' : failed ? 'failed' : 'ready';
+    `),
+    ).toEqual([expect.objectContaining({ severity: 2 })]);
+    expect(
+      await diagnostics(`
+      export function label(loading: boolean, failed: boolean) {
+        if (loading) return 'loading';
+        return failed ? 'failed' : 'ready';
+      }
+    `),
+    ).toEqual([]);
+    const effective = await lint.calculateConfigForFile(
+      'src/app/label-example.spec.ts',
+    );
+    expect(effective.rules?.['no-nested-ternary']).toBeUndefined();
   },
 );

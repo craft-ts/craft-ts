@@ -58,6 +58,7 @@ import { getServiceMetaData, ɵcraftValueService } from './craft-service';
 import type {
   SERVICE_HELPER_DEPENDENCIES,
   BrandedServiceProvider,
+  ProvidedServiceNames,
   NamedBrandedServiceProvider,
   CraftServiceApi,
   GetServiceDependencies,
@@ -92,19 +93,6 @@ import {
 
 type MaybeAsync<T> = T | Promise<T> | Subscribable<T>;
 
-/** Type-only carrier for providers passed to loadCraftComponent(...). */
-export const CRAFT_ROUTE_ADDITIONAL_PROVIDERS = Symbol(
-  'CRAFT_ROUTE_ADDITIONAL_PROVIDERS',
-);
-
-export type CraftRouteAdditionalProvidersCarrier<Providers> = {
-  readonly [CRAFT_ROUTE_ADDITIONAL_PROVIDERS]?: Providers;
-};
-
-export type CraftRouteAdditionalProvidersOf<Route> =
-  Route extends CraftRouteAdditionalProvidersCarrier<infer Providers>
-    ? Providers
-    : never;
 type CraftHostRouteBase = Omit<
   CraftRouteConfig,
   | 'canActivate'
@@ -685,15 +673,6 @@ type MapRoutePublicPropertiesToErrors<
       };
     };
 
-type RouteProvidedServiceNamesFromEntry<Entry> =
-  Entry extends readonly unknown[]
-    ? RouteProvidedServiceNames<Entry>
-    : typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
-      ? Entry extends BrandedServiceProvider<infer Name, any, any, any>
-        ? Name
-        : never
-      : never;
-
 // Resolves the providers array for both the plain-array form and the callback
 // form `(helpers) => Providers[]`.
 type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
@@ -702,12 +681,12 @@ type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
     ? Result
     : never;
 
-type RouteProvidedServiceNames<Providers> =
-  RouteProvidersArray<Providers> extends infer Resolved
-    ? Resolved extends readonly unknown[]
-      ? RouteProvidedServiceNamesFromEntry<Resolved[number]>
-      : never
-    : never;
+// Only the names a provider proves count (see `ProvidedServiceNames`): an
+// unbranded provider, or one whose name widened to `string`, takes nothing off
+// the providers a route is still missing.
+type RouteProvidedServiceNames<Providers> = ProvidedServiceNames<
+  RouteProvidersArray<Providers>
+>;
 
 // The services yielded inside callback-form providers (read off each branded
 // provider's tracked `Yielded`), surfaced as a dependency map for the cascade.
@@ -1205,7 +1184,10 @@ type CraftRouteSharedFields<
       canActivate?: CraftRouteCanActivateGuard;
       canMatch?: CraftRouteCanMatchGuard;
       path: Path;
-      providers?: Providers;
+      /** Moved: `craftRoute(path, def).withProviders(helpers => [...])`. */
+      providers?: never;
+      /** @internal The wiring of the route target (see `loadCraftComponent`). */
+      ɵrouteTargetProviders?: CraftHostRouteProviders;
       providersFn?: (helpers: any) => Providers;
       data?: RouteData;
       ssr?: CraftSsrPolicy;
@@ -1224,7 +1206,8 @@ type AnyCraftRouteSharedFields = Simplify<
       canActivate?: CraftRouteCanActivateGuard;
       canMatch?: CraftRouteCanMatchGuard;
       path: string;
-      providers?: CraftHostRouteProviders;
+      providers?: never;
+      ɵrouteTargetProviders?: CraftHostRouteProviders;
       providersFn?: (helpers: any) => CraftHostRouteProviders;
       data?: Data;
       ssr?: CraftSsrPolicy;
@@ -2622,6 +2605,43 @@ function executeRoutePathParamsPrimitive<Output>(
   });
 }
 
+/**
+ * A route written inline under `children` is not part of the collection: it is
+ * not compiled with the collection's route services, but its provider wiring
+ * is the same as everywhere else. The wiring of its lazy target and what its
+ * `.withProviders(...)` lists become the host route's `providers`; a callback
+ * written for a nested route reads no collection helper.
+ */
+function compileInlineChild(child: unknown): unknown {
+  if (typeof child !== 'object' || child === null) return child;
+  const {
+    providers: compiledProviders,
+    ɵrouteTargetProviders: routeTargetProviders,
+    providersFn,
+    children,
+    ...rest
+  } = child as {
+    providers?: readonly unknown[];
+    ɵrouteTargetProviders?: readonly unknown[];
+    providersFn?: (helpers: Record<string, unknown>) => readonly unknown[];
+    children?: unknown;
+  } & Record<string, unknown>;
+  // A route that is already compiled (`childRoutes.toRoutes()`) carries its
+  // real `providers`: they are kept as they are, then what a builder adds.
+  const providers = [
+    ...(Array.isArray(compiledProviders) ? compiledProviders : []),
+    ...(routeTargetProviders ?? []),
+    ...(providersFn ? providersFn({}) : []),
+  ];
+  return {
+    ...rest,
+    ...(Array.isArray(children)
+      ? { children: children.map(compileInlineChild) }
+      : {}),
+    ...(providers.length > 0 ? { providers } : {}),
+  };
+}
+
 function toCraftRouteStepFactory(
   routePath: string,
   guardName: 'canActivate' | 'canMatch',
@@ -2730,7 +2750,7 @@ function createLoadChildren(
       }
 
       if (Array.isArray(childRoutes)) {
-        return childRoutes as CraftCompiledRoute[];
+        return childRoutes.map(compileInlineChild) as CraftCompiledRoute[];
       }
 
       throw new Error(
@@ -3172,7 +3192,8 @@ export function craftRoutes<
       loadChildren,
       loadComponent,
       paramsProvider: _paramsProvider,
-      providers: routeProviders,
+      providers: _providers,
+      ɵrouteTargetProviders: routeTargetProviders,
       providersFn,
       queryParams: _queryParams,
       pathParams: _pathParams,
@@ -3193,7 +3214,7 @@ export function craftRoutes<
       : [];
     const resolvedRouteProviders = [
       ...(route.ssr ? [provideCraftSsrPolicy(route.ssr)] : []),
-      ...(routeProviders ?? []),
+      ...(routeTargetProviders ?? []),
       ...factoryProviders,
     ];
     const wrappedLoadChildren =
@@ -3251,8 +3272,12 @@ export function craftRoutes<
         ? { ...(routeData ?? {}), [CRAFT_ROUTE_META]: craftMeta }
         : routeData;
 
+    const inlineChildren = (hostRoute as { children?: unknown }).children;
     return {
       ...hostRoute,
+      ...(Array.isArray(inlineChildren)
+        ? { children: inlineChildren.map(compileInlineChild) }
+        : {}),
       collection: routeCollectionName,
       ...(mergedData !== undefined ? { data: mergedData } : {}),
       ...(redirectTo !== undefined ? { redirectTo } : {}),

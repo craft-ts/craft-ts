@@ -75,6 +75,16 @@ describe(name, () => {
     expect(result.messages).toEqual([]);
   });
 
+  it('does not recognise withDynamicProviders from Core', async () => {
+    const result = await lint(`
+      import { withDynamicProviders as bind } from '@craft-ts/core';
+      import * as core from '@craft-ts/core';
+      bind(() => ({ then: () => [provideShared()], else: () => [provideShared()] }));
+      core.withDynamicProviders(() => ({ then: () => [provideShared()], else: () => [provideShared()] }));
+    `);
+    expect(result.messages).toEqual([]);
+  });
+
   it('recognises a namespace import', async () => {
     const result = await lint(`import * as component from '@craft-ts/component';
       component.withDynamicProviders(() => ({

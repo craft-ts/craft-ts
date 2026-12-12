@@ -10,7 +10,9 @@ import {
   Project,
   PropertyAccessExpression,
   SourceFile,
+  Symbol as TsMorphSymbol,
   SyntaxKind,
+  ts,
   Type,
   VariableDeclaration,
   type FileSystemHost,
@@ -26,7 +28,9 @@ import {
   collectEffectServices,
   collectEffectServiceUsage,
 } from './effect-dependency-graph.js';
+import providerOperators from '../eslint-rules/component-provider-operators.cjs';
 import { collectDataFlowGraph } from './data-flow-graph.js';
+import { collectClientStorageGraph } from './client-storage-graph.js';
 import {
   attachNodeMetrics,
   cyclomaticDecisionPoints,
@@ -442,7 +446,7 @@ type CraftTemporalUsage = DependencyGraphTemporalOperation;
 type AppConfigInfo = {
   node: DependencyGraphNode;
   sourceFile: SourceFile;
-  object: ObjectLiteralExpression;
+  call: CallExpression;
 };
 
 type GraphBuilder = {
@@ -491,15 +495,23 @@ export function prepareDependencyGraph(
 }
 
 export function dependencyGraphSourceFiles(
-  { project, rootDir, tsConfigFilePath }: ReturnType<typeof prepareDependencyGraph>,
+  {
+    project,
+    rootDir,
+    tsConfigFilePath,
+  }: ReturnType<typeof prepareDependencyGraph>,
   { include, sourcePaths }: AnalyzeDependencyGraphOptions,
 ): SourceFile[] {
-  const sourceFiles = project.getSourceFiles().filter(
-    (sourceFile) =>
-      !sourceFile.isDeclarationFile() &&
-      (!include?.length ||
-        include.some((pattern) => sourceFile.getFilePath().includes(pattern))),
-  );
+  const sourceFiles = project
+    .getSourceFiles()
+    .filter(
+      (sourceFile) =>
+        !sourceFile.isDeclarationFile() &&
+        (!include?.length ||
+          include.some((pattern) =>
+            sourceFile.getFilePath().includes(pattern),
+          )),
+    );
 
   if (sourcePaths?.length) {
     const selected = new Set<SourceFile>();
@@ -508,9 +520,7 @@ export function dependencyGraphSourceFiles(
       const matches = sourceFiles.filter((file) => {
         const local = relative(scope, file.getFilePath());
         return (
-          local !== '..' &&
-          !local.startsWith(`..${sep}`) &&
-          !isAbsolute(local)
+          local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local)
         );
       });
       if (matches.length === 0) {
@@ -589,6 +599,12 @@ export function analyzeDependencyGraph(
   collectRouteChecks(builder);
   collectEffectGraph(builder, sourceFiles);
   linkEffectLoaderRequirements(builder);
+
+  mergeCollectorContribution(
+    builder,
+    'client-storage',
+    collectClientStorageGraph(rootDir, sourceFiles),
+  );
 
   builder.graph.nodes = [...builder.nodes.values()];
   builder.graph.edges = [...builder.edges.values()];
@@ -1928,12 +1944,12 @@ function isServiceBindingSite(
  * `analyzeComponents` and `analyzeServiceBodies` link a service when they meet
  * a *call* to it that they can bind. A template that reads
  * `StatusView.statusEmoji`, a service that reads `yield* ClientUnits()` through
- * an import, or `.pipe(withComponentProviders(...))` leaves no such call, and
+ * an import, or `.pipe(withProviders(...))` leaves no such call, and
  * the graph would call the service unused. Every reference the access scan
  * counted is therefore given its owner here, and an edge when none exists:
  *
  * - a read: `owner depends-on service`, and `uses-property` on the member read;
- * - a provision in `withComponentProviders` / `withProviders`:
+ * - a provision in `withProviders` / `withDynamicProviders`:
  *   `component provides service`.
  *
  * An edge already drawn is left alone — it carries more than this pass knows
@@ -1953,7 +1969,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
     for (const route of routes) routeByObject.set(route.object, route.node);
   }
   for (const config of builder.appConfigs) {
-    routeByObject.set(config.object, config.node);
+    ownerByCall.set(config.call, config.node);
   }
 
   const ownerOf = (node: Node): DependencyGraphNode | undefined => {
@@ -1962,7 +1978,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
       if (byCall) return byCall;
       const byRoute = routeByObject.get(ancestor);
       if (byRoute) return byRoute;
-      // `craftComponent(...).pipe(withComponentProviders(...))`: the pipe is
+      // `craftComponent(...).pipe(withProviders(...))`: the pipe is
       // the parent of the component call's value, not an ancestor of its call.
       if (Node.isCallExpression(ancestor)) {
         const expression = ancestor.getExpression();
@@ -1970,10 +1986,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
           Node.isPropertyAccessExpression(expression) &&
           expression.getName() === 'pipe'
         ) {
-          const receiver = expression.getExpression();
-          const piped = Node.isCallExpression(receiver)
-            ? ownerByCall.get(receiver)
-            : undefined;
+          const piped = ownerByCall.get(pipeChainRoot(ancestor));
           if (piped) return piped;
         }
       }
@@ -2054,7 +2067,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
     service.node.details['unownedAccessCount'] = sites.length;
     service.node.details['unownedAccessSites'] = sites.slice(0, 5);
   }
-  linkComponentProviders(builder, ownerOf);
+  linkPipedProviders(builder);
 }
 
 /**
@@ -2097,58 +2110,231 @@ function readMemberPath(identifier: import('ts-morph').Identifier): string[] {
   }
 }
 
-const PROVIDER_OPERATORS = new Set(['withComponentProviders', 'withProviders']);
-
 /**
- * `component provides service` for a provider listed in a component operator.
- *
- * `collectProvides` reads only the `providers:` key of the meta object, so
- * the operator form — now the usual one — drew no edge, and the catalog's
- * `componentProviders` came out empty for those components.
+ * Resolve the import binding, not the spelling of a provider operator. The
+ * binding is followed through relative re-exports (`export { withProviders }
+ * from '@craft-ts/core'` in a barrel, `export *`, a renamed hop) up to the
+ * module that declares it: what counts is the file of origin.
  */
-function linkComponentProviders(
-  builder: GraphBuilder,
-  ownerOf: (node: Node) => DependencyGraphNode | undefined,
-): void {
+function pipedProviderOperatorName(callee: Node) {
+  const expression = unwrapValueExpression(callee);
+  if (Node.isIdentifier(expression)) {
+    return providerOperatorOfSymbol(expression.getSymbol());
+  }
+  const receiver =
+    Node.isPropertyAccessExpression(expression) ||
+    Node.isElementAccessExpression(expression)
+      ? expression.getExpression()
+      : undefined;
+  if (!Node.isIdentifier(receiver)) return undefined;
+  const declaration = receiver
+    .getSymbol()
+    ?.getDeclarations()
+    .find(Node.isNamespaceImport)
+    ?.getFirstAncestorByKind(SyntaxKind.ImportDeclaration);
+  if (!declaration) return undefined;
+  const name = Node.isPropertyAccessExpression(expression)
+    ? expression.getName()
+    : expression
+        ?.asKind(SyntaxKind.ElementAccessExpression)
+        ?.getArgumentExpression()
+        ?.asKind(SyntaxKind.StringLiteral)
+        ?.getLiteralText();
+  const direct = providerOperators.providerOperatorName(
+    name,
+    declaration.getModuleSpecifierValue(),
+  );
+  if (direct) return direct;
+  // A namespace over a local module: follow the member it re-exports.
+  const member = declaration
+    .getModuleSpecifierSourceFile()
+    ?.getExportSymbols()
+    .find((exported) => exported.getName() === name);
+  return providerOperatorOfSymbol(member);
+}
+
+/** The operator an imported or re-exported binding ends up designating. */
+function providerOperatorOfSymbol(symbol: TsMorphSymbol | undefined) {
+  const seen = new Set<TsMorphSymbol>();
+  let current = symbol;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    for (const declaration of current.getDeclarations()) {
+      const specifier = Node.isImportSpecifier(declaration)
+        ? {
+            name: declaration.getName(),
+            module: declaration
+              .getImportDeclaration()
+              .getModuleSpecifierValue(),
+          }
+        : Node.isExportSpecifier(declaration)
+          ? {
+              name: declaration.getName(),
+              module: declaration
+                .getExportDeclaration()
+                .getModuleSpecifierValue(),
+            }
+          : undefined;
+      const operator =
+        specifier?.module !== undefined
+          ? providerOperators.providerOperatorName(
+              specifier.name,
+              specifier.module,
+            )
+          : undefined;
+      if (operator) return operator;
+    }
+    const next = current.hasFlags(ts.SymbolFlags.Alias)
+      ? current.getImmediatelyAliasedSymbol()
+      : undefined;
+    // `export *` has no specifier to read: the hop resolves straight to the
+    // declaration, which is then tested through the file it lives in.
+    if (!next) return operatorDeclaredInCraftPackage(current);
+    current = next;
+  }
+  return undefined;
+}
+
+const CRAFT_OPERATOR_ORIGINS: Readonly<Record<string, RegExp>> = {
+  withProviders:
+    /(^|\/)(libs\/core\/src\/lib\/with-providers\.ts|node_modules\/@craft-ts\/core\/.*\.d\.ts)$/,
+  withDynamicProviders:
+    /(^|\/)(libs\/component\/src\/lib\/composition\.ts|node_modules\/@craft-ts\/component\/.*\.d\.ts)$/,
+};
+
+/** The operator a symbol declares, when its file is the Craft package's own. */
+function operatorDeclaredInCraftPackage(symbol: TsMorphSymbol) {
+  for (const [name, origin] of Object.entries(CRAFT_OPERATOR_ORIGINS)) {
+    if (symbol.getName() !== name) continue;
+    if (
+      symbol
+        .getDeclarations()
+        .some((declaration) =>
+          origin.test(declaration.getSourceFile().getFilePath()),
+        )
+    ) {
+      return name;
+    }
+  }
+  return undefined;
+}
+
+function pipedProviderOperators(pipe: CallExpression) {
+  return pipe.getArguments().flatMap((argument) => {
+    const operator = unwrapValueExpression(argument);
+    if (!Node.isCallExpression(operator)) return [];
+    const name = pipedProviderOperatorName(operator.getExpression());
+    return name ? [{ operator, name }] : [];
+  });
+}
+
+/** Providers belong to the receiver of `.pipe`, not the enclosing template. */
+function linkPipedProviders(builder: GraphBuilder): void {
+  const hosts = new Map<Node, DependencyGraphNode>([
+    ...builder.components.map(({ call, node }) => [call, node] as const),
+    ...builder.appConfigs.map(({ call, node }) => [call, node] as const),
+  ]);
   for (const sourceFile of builder.project.getSourceFiles()) {
     if (sourceFile.isDeclarationFile()) continue;
-    for (const operator of sourceFile.getDescendantsOfKind(
+    for (const pipe of sourceFile.getDescendantsOfKind(
       SyntaxKind.CallExpression,
     )) {
-      const name = operator.getExpression().getText();
-      if (!PROVIDER_OPERATORS.has(name)) continue;
-      let owner = ownerOf(operator);
-      if (!owner && name === 'withProviders') {
-        const receiver = operator
-          .getExpression()
-          .asKind(SyntaxKind.PropertyAccessExpression)
-          ?.getExpression()
-          .asKind(SyntaxKind.CallExpression);
-        if (receiver) {
-          for (const routes of builder.routeFiles.values()) {
-            const route = routes.find(
-              (candidate) => candidate.builderCall === receiver,
-            );
-            if (route) {
-              owner = route.node;
-              break;
-            }
-          }
-        }
-      }
-      if (owner?.kind !== 'component' && owner?.kind !== 'route') continue;
-      for (const call of operator.getDescendantsOfKind(
-        SyntaxKind.CallExpression,
-      )) {
-        const helper = findServiceForCall(builder, call);
-        if (!helper) continue;
-        addEdge(builder, owner.id, helper.node.id, 'provides', 'type', {
-          helper: call.getExpression().getText(),
-          via: name,
-        });
+      const access = pipe.getExpression();
+      if (
+        !Node.isPropertyAccessExpression(access) ||
+        access.getName() !== 'pipe'
+      )
+        continue;
+      const operators = pipedProviderOperators(pipe);
+      if (operators.length === 0) continue;
+      const owner = pipedProviderOwner(builder, hosts, pipe);
+      if (!owner) continue;
+      for (const { operator, name } of operators) {
+        if (name === 'withDynamicProviders' && owner.kind !== 'component')
+          continue;
+        collectProviderCalls(builder, owner.id, operator, name);
       }
     }
   }
+}
+
+function pipedProviderOwner(
+  builder: GraphBuilder,
+  hosts: ReadonlyMap<Node, DependencyGraphNode>,
+  pipe: CallExpression,
+): DependencyGraphNode | undefined {
+  let root = pipeChainRoot(pipe);
+  const seen = new Set<Node>();
+  while (Node.isIdentifier(root) && !seen.has(root)) {
+    seen.add(root);
+    const symbol = root.getSymbol();
+    const initializer = (symbol?.getAliasedSymbol() ?? symbol)
+      ?.getDeclarations()
+      .find(Node.isVariableDeclaration)
+      ?.getInitializer();
+    if (!initializer) return undefined;
+    root = pipeChainRoot(initializer);
+  }
+  if (!Node.isCallExpression(root)) return undefined;
+  const host = hosts.get(root);
+  if (host) return host;
+  const primitive = primitiveFactoryName(root);
+  return primitive
+    ? builder.nodes.get(stablePrimitiveId(root, primitive))
+    : undefined;
+}
+
+/** Service accessors can run inside a provider callback without providing anything. */
+function findProvidedService(
+  builder: GraphBuilder,
+  call: CallExpression,
+): ServiceInfo | undefined {
+  const symbol = call.getExpression().getSymbol();
+  const key = symbolKey(symbol);
+  const service = key ? builder.serviceByHelperKey.get(key) : undefined;
+  if (!service) return undefined;
+  const binding = (symbol?.getAliasedSymbol() ?? symbol)
+    ?.getDeclarations()
+    .find(Node.isBindingElement);
+  const name = (
+    binding?.getPropertyNameNode() ?? binding?.getNameNode()
+  )?.getText();
+  const label = service.node.label;
+  return name === `provide${label.charAt(0).toUpperCase()}${label.slice(1)}`
+    ? service
+    : undefined;
+}
+
+/** `a.pipe(x).pipe(y)` → `a`, for a component or a `craftComponent(...)` call. */
+function pipeChainRoot(expression: Node): Node {
+  let current = expression;
+  for (;;) {
+    current = unwrapValueExpression(current) ?? current;
+    const access = Node.isCallExpression(current)
+      ? current.getExpression()
+      : undefined;
+    if (
+      !access ||
+      !Node.isPropertyAccessExpression(access) ||
+      access.getName() !== 'pipe'
+    ) {
+      return current;
+    }
+    current = access.getExpression();
+  }
+}
+
+function isInsideWhenPredicate(call: Node, operator: Node): boolean {
+  const property = call.getFirstAncestor(
+    (ancestor) =>
+      (Node.isPropertyAssignment(ancestor) ||
+        Node.isMethodDeclaration(ancestor)) &&
+      ancestor.getName() === 'when',
+  );
+  return (
+    property !== undefined &&
+    operator.containsRange(property.getPos(), property.getEnd())
+  );
 }
 
 function collectSources(
@@ -2231,7 +2417,6 @@ function collectComponents(
         bindings: new Map(),
       };
       builder.components.push(component);
-      collectComponentProviders(builder, component.node.id, call);
       const declaration = call.getFirstAncestorByKind(
         SyntaxKind.VariableDeclaration,
       );
@@ -2327,6 +2512,20 @@ function collectRoutes(
         };
         routeInfos.push(route);
         analyzeRouteObject(builder, route);
+        let entry = element.asKind(SyntaxKind.CallExpression);
+        while (entry && entry !== builderCall) {
+          collectProviderCalls(
+            builder,
+            route.node.id,
+            entry.getArguments()[0],
+            'withProviders',
+          );
+          entry = entry
+            .getExpression()
+            .asKind(SyntaxKind.PropertyAccessExpression)
+            ?.getExpression()
+            .asKind(SyntaxKind.CallExpression);
+        }
       }
       const existing = builder.routeFiles.get(sourceFile.getFilePath()) ?? [];
       builder.routeFiles.set(sourceFile.getFilePath(), [
@@ -2349,7 +2548,6 @@ function collectAppConfigs(
       const object = call
         .getArguments()[0]
         ?.asKind(SyntaxKind.ObjectLiteralExpression);
-      if (!object) continue;
       const declaration = call.getFirstAncestorByKind(
         SyntaxKind.VariableDeclaration,
       );
@@ -2358,7 +2556,30 @@ function collectAppConfigs(
         nameNode && Node.isIdentifier(nameNode)
           ? nameNode.getText()
           : 'appConfig';
-      const calls = object.getDescendantsOfKind(SyntaxKind.CallExpression);
+      const calls =
+        object?.getDescendantsOfKind(SyntaxKind.CallExpression) ?? [];
+      let receiver = call;
+      for (;;) {
+        const access = receiver.getParentIfKind(
+          SyntaxKind.PropertyAccessExpression,
+        );
+        const pipe = access?.getParentIfKind(SyntaxKind.CallExpression);
+        if (
+          !access ||
+          access.getName() !== 'pipe' ||
+          access.getExpression() !== receiver ||
+          pipe?.getExpression() !== access
+        )
+          break;
+        for (const { operator, name } of pipedProviderOperators(pipe)) {
+          if (name === 'withProviders') {
+            calls.push(
+              ...operator.getDescendantsOfKind(SyntaxKind.CallExpression),
+            );
+          }
+        }
+        receiver = pipe;
+      }
       const globalErrorCall = calls.find(
         (item) =>
           item.getExpression().getText() ===
@@ -2382,7 +2603,7 @@ function collectAppConfigs(
           kind: 'app-config',
           label,
           filePath: sourceFile.getFilePath(),
-          line: object.getStartLineNumber(),
+          line: (object ?? call).getStartLineNumber(),
           details: {
             hasGlobalError: Boolean(globalErrorCall),
             hasRouteLoadError: Boolean(routeLoadErrorCall),
@@ -2391,9 +2612,10 @@ function collectAppConfigs(
             rootComponent: appConfigComponentName(rootComponentCall),
           },
         },
-        object,
+        object ?? call,
       );
-      builder.appConfigs.push({ node, sourceFile, object });
+      builder.appConfigs.push({ node, sourceFile, call });
+      collectProvides(builder, node.id, object);
       // The app config renders its root and fallback screens: they are the
       // application shell, whatever their file is called.
       for (const [role, componentCall] of [
@@ -4628,50 +4850,23 @@ function collectProvides(
 function collectProviderCalls(
   builder: GraphBuilder,
   ownerId: string,
-  container: Node,
+  container: Node | undefined,
+  via?: string,
 ): void {
+  if (!container) return;
   for (const call of container.getDescendantsOfKind(
     SyntaxKind.CallExpression,
   )) {
-    const helper = findServiceForCall(builder, call);
+    if (via !== 'withProviders' && isInsideWhenPredicate(call, container))
+      continue;
+    const helper = via
+      ? findProvidedService(builder, call)
+      : findServiceForCall(builder, call);
     if (!helper) continue;
     addEdge(builder, ownerId, helper.node.id, 'provides', 'type', {
       helper: call.getExpression().getText(),
+      ...(via ? { via } : {}),
     });
-  }
-}
-
-const COMPONENT_PROVIDER_OPERATORS = new Set([
-  'withProviders',
-  'withComponentProviders',
-  'withDynamicProviders',
-]);
-
-/**
- * A component declares its own providers with `.pipe(withProviders([...]))`
- * chained on the `craftComponent(...)` call, so they are read from that chain.
- */
-function collectComponentProviders(
-  builder: GraphBuilder,
-  ownerId: string,
-  componentCall: CallExpression,
-): void {
-  let current: Node = componentCall;
-  for (;;) {
-    const access = current.getParentIfKind(SyntaxKind.PropertyAccessExpression);
-    if (!access || access.getExpression() !== current) return;
-    if (access.getName() !== 'pipe') return;
-    const pipeCall = access.getParentIfKind(SyntaxKind.CallExpression);
-    if (!pipeCall || pipeCall.getExpression() !== access) return;
-    for (const operator of pipeCall.getArguments()) {
-      if (
-        Node.isCallExpression(operator) &&
-        COMPONENT_PROVIDER_OPERATORS.has(operator.getExpression().getText())
-      ) {
-        collectProviderCalls(builder, ownerId, operator);
-      }
-    }
-    current = pipeCall;
   }
 }
 

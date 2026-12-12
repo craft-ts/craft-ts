@@ -37,11 +37,7 @@ import {
 } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { craftComponent } from '../component';
-import {
-  withComponentProviders,
-  withHostProps,
-  withProviders,
-} from '../composition';
+import { withHostProps, withProviders } from '../composition';
 import { craftDirective } from '../directive';
 import {
   computed,
@@ -308,7 +304,7 @@ describe('functional component interpreter', () => {
     const component = craftComponent('coalescedBinding', function* () {
       yield* CoalescedBindingView();
       return p(binding);
-    }).pipe(withProviders([provideCoalescedBindingView()]));
+    }).pipe(withProviders(() => [provideCoalescedBindingView()]));
     const {
       nativeElement: element,
       flush,
@@ -372,7 +368,7 @@ describe('functional component interpreter', () => {
     const component = craftComponent('stableIfBranch', function* () {
       yield* StableIfBranchView();
       return ifNode(condition, () => p('stable'));
-    }).pipe(withProviders([provideStableIfBranchView()]));
+    }).pipe(withProviders(() => [provideStableIfBranchView()]));
     const {
       nativeElement: element,
       flush,
@@ -463,7 +459,7 @@ describe('functional component interpreter', () => {
     const component = craftComponent('granularEachCollection', function* () {
       const { items } = yield* GranularEachCollectionView();
       return ul(forNode(items, { track: (item) => item.id }, itemTemplate));
-    }).pipe(withProviders([provideGranularEachCollectionView()]));
+    }).pipe(withProviders(() => [provideGranularEachCollectionView()]));
     const {
       nativeElement: element,
       flush,
@@ -514,7 +510,7 @@ describe('functional component interpreter', () => {
           ),
         ),
       );
-    }).pipe(withProviders([provideStableEachDomView()]));
+    }).pipe(withProviders(() => [provideStableEachDomView()]));
     const {
       nativeElement: element,
       flush,
@@ -573,7 +569,7 @@ describe('functional component interpreter', () => {
         ),
       );
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideGranularEachTraceView(),
         provideTemplateTrace((context, next) => {
           traces.push({ ...context });
@@ -618,7 +614,7 @@ describe('functional component interpreter', () => {
         p({ class: { value: true } }, `Count: ${count()}`),
         button({ click: () => count.update((value) => value + 1) }, '+'),
       ]);
-    }).pipe(withProviders([provideCounterView()]));
+    }).pipe(withProviders(() => [provideCounterView()]));
     const {
       nativeElement: element,
       flush,
@@ -729,7 +725,7 @@ describe('functional component interpreter', () => {
           () => `clicks:${clicks()} r:${revision()}`,
         ),
       ]);
-    }).pipe(withProviders([provideInlineClickSurvivesRendersView()]));
+    }).pipe(withProviders(() => [provideInlineClickSurvivesRendersView()]));
     const {
       nativeElement: element,
       flush,
@@ -770,7 +766,7 @@ describe('functional component interpreter', () => {
       const { count } = yield* TemplateTraceCounterView();
       return p(String(count()));
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideTemplateTraceCounterView(),
         provideTemplateTrace((context, next) => {
           traces.push({ ...context });
@@ -848,7 +844,7 @@ describe('functional component interpreter', () => {
         p(() => String(clicked())),
       ]);
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideInteractionHookView(),
         { provide: marker, useValue: 'component-scope' },
         provideCraftDomEventHook(interactionHook),
@@ -880,7 +876,7 @@ describe('functional component interpreter', () => {
     const counter = craftComponent('AutomaticHostTag', function* () {
       const { hostTags } = yield* AutomaticHostTagView();
       return p(hostTags.join('|'));
-    }).pipe(withProviders([provideAutomaticHostTagView()]));
+    }).pipe(withProviders(() => [provideAutomaticHostTagView()]));
     const {
       nativeElement: element,
       flush,
@@ -904,7 +900,7 @@ describe('functional component interpreter', () => {
     const row = craftComponent('TaggedRow', function* () {
       const { hostTags } = yield* RowHostTags();
       return li(hostTags.join('|'));
-    }).pipe(withProviders([provideRowHostTags()]));
+    }).pipe(withProviders(() => [provideRowHostTags()]));
     const list = craftComponent('TaggedList', () => ul([row(), row(), row()]));
     const { nativeElement: element, destroy } =
       await renderCraftComponent(list);
@@ -939,7 +935,7 @@ describe('functional component interpreter', () => {
           section(renderContent('body', body)),
         ]);
       },
-    ).pipe(withProviders([{ provide: label, useValue: 'consumer' }]));
+    ).pipe(withProviders(() => [{ provide: label, useValue: 'consumer' }]));
     const { RuntimeProjectionParentView, provideRuntimeProjectionParentView } =
       craftService(
         { name: 'runtimeProjectionParentView', providedIn: 'toProvide' },
@@ -955,7 +951,7 @@ describe('functional component interpreter', () => {
         body: () => [p('before'), p(inject(label)), p('after')],
       });
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideRuntimeProjectionParentView(),
         { provide: label, useValue: 'declarer' },
       ]),
@@ -991,7 +987,7 @@ describe('functional component interpreter', () => {
     const component = craftComponent('stableProjection', function* () {
       yield* StableProjectionView();
       return ifNode(condition, () => section(renderContent('body', projected)));
-    }).pipe(withProviders([provideStableProjectionView()]));
+    }).pipe(withProviders(() => [provideStableProjectionView()]));
     const {
       nativeElement: element,
       flush,
@@ -1052,7 +1048,7 @@ describe('functional component interpreter', () => {
         return button({ click: contract.trigger }, renderContent(label));
       },
     ).pipe(
-      withComponentProviders(({ content, trigger }) => [
+      withProviders(({ content, trigger }) => [
         provideRuntimeToolbarActionView({ content, trigger }),
       ]),
     );
@@ -1085,7 +1081,7 @@ describe('functional component interpreter', () => {
     const root = craftComponent('runtimeToolbarRoot', function* () {
       yield* RuntimeToolbarRootView();
       return toolbar({ actions: reversed() ? [close, save] : [save, close] });
-    }).pipe(withProviders([provideRuntimeToolbarRootView()]));
+    }).pipe(withProviders(() => [provideRuntimeToolbarRootView()]));
     const {
       nativeElement: element,
       flush,
@@ -1125,14 +1121,14 @@ describe('functional component interpreter', () => {
         const { label: value } = yield* RuntimeProjectedChildView();
         return p(value);
       },
-    ).pipe(withProviders([provideRuntimeProjectedChildView()]));
+    ).pipe(withProviders(() => [provideRuntimeProjectedChildView()]));
     const card = craftComponent(
       'runtimeProjectedChildCard',
       function* (input: { readonly body: ContentSlot }) {
         const { body } = input;
         return section(renderContent('body', body));
       },
-    ).pipe(withProviders([{ provide: label, useValue: 'consumer' }]));
+    ).pipe(withProviders(() => [{ provide: label, useValue: 'consumer' }]));
     const {
       RuntimeProjectedChildParentView,
       provideRuntimeProjectedChildParentView,
@@ -1147,7 +1143,7 @@ describe('functional component interpreter', () => {
       yield* RuntimeProjectedChildParentView();
       return card({ body: () => projectedChild({}) });
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideRuntimeProjectedChildParentView(),
         { provide: label, useValue: 'declarer' },
       ]),
@@ -1186,7 +1182,7 @@ describe('functional component interpreter', () => {
           renderTemplate(row, { $implicit: value, index }),
         ),
       );
-    }).pipe(withProviders([provideRuntimeTemplateFragmentView()]));
+    }).pipe(withProviders(() => [provideRuntimeTemplateFragmentView()]));
     expect(renders).toBe(0);
     const {
       nativeElement: element,
@@ -1218,7 +1214,7 @@ describe('functional component interpreter', () => {
       return ifNode(condition, () =>
         renderTemplate(row, { label: `revision-${revision()}` }),
       );
-    }).pipe(withProviders([provideStableTemplateFragmentView()]));
+    }).pipe(withProviders(() => [provideStableTemplateFragmentView()]));
     const {
       nativeElement: element,
       flush,
@@ -1260,7 +1256,7 @@ describe('functional component interpreter', () => {
       return p(function* () {
         return (yield* value.value())?.status ?? 'loading';
       });
-    }).pipe(withProviders([provideQueryChildView()]));
+    }).pipe(withProviders(() => [provideQueryChildView()]));
     const { QueryParentView, provideQueryParentView } = craftService(
       { name: 'queryParentView', providedIn: 'toProvide' },
       function* () {
@@ -1271,7 +1267,7 @@ describe('functional component interpreter', () => {
     const parent = craftComponent('queryParent', function* () {
       yield* QueryParentView();
       return div([child()]);
-    }).pipe(withProviders([provideQueryParentView()]));
+    }).pipe(withProviders(() => [provideQueryParentView()]));
     await expect(renderCraftComponent(parent)).resolves.toBeDefined();
   });
 
@@ -1314,7 +1310,7 @@ describe('functional component interpreter', () => {
         button({ click: () => add.mutate('new todo') }, 'Add'),
       ]);
     })
-      .pipe(withProviders([provideComposedQueryView()]))
+      .pipe(withProviders(() => [provideComposedQueryView()]))
       .pipe(
         catchNode.exhaustive({
           FAILED_TO_LOAD: {
@@ -1366,7 +1362,7 @@ describe('functional component interpreter', () => {
           '+',
         ),
       ]);
-    }).pipe(withProviders([provideYieldableCounterView()]));
+    }).pipe(withProviders(() => [provideYieldableCounterView()]));
     const {
       nativeElement: element,
       flush,
@@ -1400,7 +1396,7 @@ describe('functional component interpreter', () => {
         },
         '+',
       );
-    }).pipe(withProviders([provideYieldablePropertyView()]));
+    }).pipe(withProviders(() => [provideYieldablePropertyView()]));
     const {
       nativeElement: element,
       flush,
@@ -1431,7 +1427,7 @@ describe('functional component interpreter', () => {
     const component = craftComponent('ordinaryBrandedCallback', function* () {
       const { increment } = yield* OrdinaryBrandedCallbackView();
       return button({ click: () => void increment() }, String(count()));
-    }).pipe(withProviders([provideOrdinaryBrandedCallbackView()]));
+    }).pipe(withProviders(() => [provideOrdinaryBrandedCallbackView()]));
     const {
       nativeElement: element,
       flush,
@@ -1469,7 +1465,7 @@ describe('functional component interpreter', () => {
         },
         '+',
       );
-    }).pipe(withProviders([provideYieldableComputedPropertyView()]));
+    }).pipe(withProviders(() => [provideYieldableComputedPropertyView()]));
     const {
       nativeElement: element,
       flush,
@@ -1522,7 +1518,7 @@ describe('functional component interpreter', () => {
           '+',
         ),
       ]);
-    }).pipe(withProviders([provideYieldableReactiveTemplateView()]));
+    }).pipe(withProviders(() => [provideYieldableReactiveTemplateView()]));
     const {
       nativeElement: element,
       flush,
@@ -1596,7 +1592,7 @@ describe('functional component interpreter', () => {
         }),
       ]);
     }).pipe(
-      withProviders([
+      withProviders(() => [
         provideRawStateInputView(),
         provideCorrelationIdTracking(),
       ]),
@@ -1650,7 +1646,7 @@ describe('functional component interpreter', () => {
           ),
         ]);
       },
-    ).pipe(withProviders([provideYieldableStateSelectMethodView()]));
+    ).pipe(withProviders(() => [provideYieldableStateSelectMethodView()]));
     const {
       nativeElement: element,
       flush,
@@ -1691,7 +1687,7 @@ describe('functional component interpreter', () => {
           ),
         () => p('hidden'),
       );
-    }).pipe(withProviders([provideNamedConditionalView()]));
+    }).pipe(withProviders(() => [provideNamedConditionalView()]));
     const {
       nativeElement: element,
       flush,
@@ -1721,7 +1717,7 @@ describe('functional component interpreter', () => {
     const component = craftComponent('cyclicTemplateContext', function* () {
       yield* CyclicTemplateContextView();
       return p('ready');
-    }).pipe(withProviders([provideCyclicTemplateContextView()]));
+    }).pipe(withProviders(() => [provideCyclicTemplateContextView()]));
     const {
       nativeElement: element,
       flush,
@@ -1743,7 +1739,7 @@ describe('functional component interpreter', () => {
     const scopedChild = craftComponent('scopedChild', function* () {
       yield* ScopedChildView();
       return div({ class: 'child' }, [span({ class: 'child-inner' }, 'child')]);
-    }).pipe(withProviders([provideScopedChildView()]));
+    }).pipe(withProviders(() => [provideScopedChildView()]));
     const { ScopedParentView, provideScopedParentView } = craftService(
       { name: 'scopedParentView', providedIn: 'toProvide' },
       function* () {
@@ -1754,7 +1750,7 @@ describe('functional component interpreter', () => {
     const scopedParent = craftComponent('scopedParent', function* () {
       yield* ScopedParentView();
       return div({ class: 'parent' }, [scopedChild()]);
-    }).pipe(withProviders([provideScopedParentView()]));
+    }).pipe(withProviders(() => [provideScopedParentView()]));
     const {
       nativeElement: element,
       flush,
@@ -1798,7 +1794,7 @@ describe('functional component interpreter', () => {
           return yield* text();
         });
       },
-    ).pipe(withComponentProviders(({ text }) => [provideLabelView({ text })]));
+    ).pipe(withProviders(({ text }) => [provideLabelView({ text })]));
     const {
       nativeElement: element,
       flush,
@@ -1871,9 +1867,7 @@ describe('functional component interpreter', () => {
         });
       },
     ).pipe(
-      withComponentProviders(({ status }) => [
-        provideEditableStatusView({ status }),
-      ]),
+      withProviders(({ status }) => [provideEditableStatusView({ status })]),
     );
     const { DirectivePageView, provideDirectivePageView } = craftService(
       { name: 'directivePageView', providedIn: 'toProvide' },
@@ -1893,7 +1887,7 @@ describe('functional component interpreter', () => {
           class: 'newClassAdded',
         }),
       ]);
-    }).pipe(withProviders([provideDirectivePageView()]));
+    }).pipe(withProviders(() => [provideDirectivePageView()]));
     const {
       nativeElement: element,
       flush,
@@ -1934,7 +1928,7 @@ describe('functional component interpreter', () => {
         return span({ class: 'status-base' }, 'ready');
       },
     )
-      .pipe(withProviders([provideReactiveStatusView()]))
+      .pipe(withProviders(() => [provideReactiveStatusView()]))
       .pipe(onlyEditable);
     const { ReactiveDirectivePageView, provideReactiveDirectivePageView } =
       craftService(
@@ -1950,7 +1944,7 @@ describe('functional component interpreter', () => {
         yield* ReactiveDirectivePageView();
         return reactiveStatusComponent({ class: 'caller-class' });
       },
-    ).pipe(withProviders([provideReactiveDirectivePageView()]));
+    ).pipe(withProviders(() => [provideReactiveDirectivePageView()]));
     const {
       nativeElement: element,
       flush,
@@ -2000,9 +1994,7 @@ describe('functional component interpreter', () => {
         });
       },
     )
-      .pipe(
-        withComponentProviders(({ user }) => [provideGuardedView({ user })]),
-      )
+      .pipe(withProviders(({ user }) => [provideGuardedView({ user })]))
       .pipe(guard);
     const {
       nativeElement: element,
@@ -2055,7 +2047,7 @@ describe('functional component interpreter', () => {
         return p(label);
       },
     )
-      .pipe(withComponentProviders(({ user }) => [provideCardView({ user })]))
+      .pipe(withProviders(({ user }) => [provideCardView({ user })]))
       .pipe(withPermission);
     const { nativeElement: element, destroy } = await renderCraftComponent(
       card,
@@ -2100,9 +2092,7 @@ describe('functional component interpreter', () => {
         yield* PanelView();
         return p('conditional').pipe(when);
       },
-    ).pipe(
-      withComponentProviders(({ visible }) => [providePanelView({ visible })]),
-    );
+    ).pipe(withProviders(({ visible }) => [providePanelView({ visible })]));
     const {
       nativeElement: element,
       flush,
@@ -2164,7 +2154,7 @@ describe('functional component interpreter', () => {
           ? [span({ marker: `second-${label()}` }, 'two').pipe(marker)]
           : []),
       ]);
-    }).pipe(withProviders([provideNodeDirectiveLifecycleView()]));
+    }).pipe(withProviders(() => [provideNodeDirectiveLifecycleView()]));
     const {
       nativeElement: element,
       flush,
@@ -2241,7 +2231,7 @@ describe('functional component interpreter', () => {
           () => [],
         ),
       ]);
-    }).pipe(withProviders([provideIfNodeRecoversAfterThrowView()]));
+    }).pipe(withProviders(() => [provideIfNodeRecoversAfterThrowView()]));
     const {
       nativeElement: element,
       flush,
@@ -2312,10 +2302,8 @@ describe('functional component interpreter', () => {
         });
       },
     )
-      .pipe(withProviders([{ provide: PREFIX, useValue: 'Bonjour' }]))
-      .pipe(
-        withComponentProviders(({ name }) => [provideGreetingView({ name })]),
-      );
+      .pipe(withProviders(() => [{ provide: PREFIX, useValue: 'Bonjour' }]))
+      .pipe(withProviders(({ name }) => [provideGreetingView({ name })]));
 
     const {
       nativeElement: element,
@@ -2344,7 +2332,7 @@ describe('functional component interpreter', () => {
     const injectorRouted = craftComponent('injectorRouted', function* () {
       const { routeMarker } = yield* InjectorRoutedView();
       return p(routeMarker);
-    }).pipe(withProviders([provideInjectorRoutedView()]));
+    }).pipe(withProviders(() => [provideInjectorRoutedView()]));
     const {
       nativeElement: element,
       flush,
@@ -2391,7 +2379,7 @@ describe('functional component interpreter', () => {
         );
       },
     ).pipe(
-      withComponentProviders(({ name, onPick }) => [
+      withProviders(({ name, onPick }) => [
         provideUserCardView({ name, onPick }),
       ]),
     );
@@ -2413,7 +2401,7 @@ describe('functional component interpreter', () => {
           onPick: picked,
         }),
       ]);
-    }).pipe(withProviders([provideParentView()]));
+    }).pipe(withProviders(() => [provideParentView()]));
 
     const {
       nativeElement: element,
@@ -2460,7 +2448,7 @@ describe('functional component interpreter', () => {
             ),
         ),
       );
-    }).pipe(withProviders([provideListView()]));
+    }).pipe(withProviders(() => [provideListView()]));
     const {
       nativeElement: element,
       flush,
@@ -2517,7 +2505,7 @@ describe('functional component interpreter', () => {
           ),
         ).pipe(scheduleFor({ enabled: true, strategy: 'frame' })),
       );
-    }).pipe(withProviders([provideScheduledlistView()]));
+    }).pipe(withProviders(() => [provideScheduledlistView()]));
     const {
       nativeElement: element,
       flush,
@@ -2578,7 +2566,7 @@ describe('functional component interpreter', () => {
           (product) => li([span(product.category), span(product.name)]),
         ),
       );
-    }).pipe(withProviders([provideDeepYieldableForItemsView()]));
+    }).pipe(withProviders(() => [provideDeepYieldableForItemsView()]));
     const { nativeElement: element, destroy } =
       await renderCraftComponent(component);
 
@@ -2604,7 +2592,7 @@ describe('functional component interpreter', () => {
           }),
         ).pipe(scheduleFor({ enabled: false, strategy: 'frame' })),
       );
-    }).pipe(withProviders([provideDisabledscheduledlistView()]));
+    }).pipe(withProviders(() => [provideDisabledscheduledlistView()]));
     const { nativeElement: element, destroy } =
       await renderCraftComponent(list);
 
@@ -2639,7 +2627,7 @@ describe('functional component interpreter', () => {
           ),
         ).pipe(scheduleFor({ strategy: 'frame' })),
       );
-    }).pipe(withProviders([provideCancelledscheduledlistView()]));
+    }).pipe(withProviders(() => [provideCancelledscheduledlistView()]));
     const {
       nativeElement: element,
       flush,
@@ -2697,7 +2685,7 @@ describe('functional component interpreter', () => {
             ),
         ),
       );
-    }).pipe(withProviders([provideNullablelistView()]));
+    }).pipe(withProviders(() => [provideNullablelistView()]));
     const {
       nativeElement: element,
       flush,
@@ -2740,7 +2728,7 @@ describe('functional component interpreter', () => {
         placeholder: () => p('Placeholder'),
         loading: () => p({ class: 'loading' }, 'Loading'),
       });
-    }).pipe(withProviders([provideSuccessView()]));
+    }).pipe(withProviders(() => [provideSuccessView()]));
     const {
       nativeElement: successHost,
       flush: flushSuccess,
@@ -2768,7 +2756,7 @@ describe('functional component interpreter', () => {
         error: (error) =>
           p({ class: 'error' }, (error as { _tag?: string })._tag ?? 'unknown'),
       });
-    }).pipe(withProviders([provideFailureView()]));
+    }).pipe(withProviders(() => [provideFailureView()]));
     const { nativeElement: failureHost, destroy: destroyFailure } =
       await renderCraftComponent(failure);
 
@@ -2804,7 +2792,7 @@ describe('functional component interpreter', () => {
           resolve: (value) => p({ class: 'loaded' }, value),
         },
       );
-    }).pipe(withProviders([provideDeferRetryView()]));
+    }).pipe(withProviders(() => [provideDeferRetryView()]));
     const { nativeElement: element, destroy } = await renderCraftComponent(
       component,
       {
@@ -2898,7 +2886,7 @@ describe('functional component interpreter', () => {
         resolve: (value) => p({ class: 'interaction-loaded' }, value),
         placeholder: () => button({ class: 'interaction-trigger' }, 'Start'),
       });
-    }).pipe(withProviders([provideInteractionView()]));
+    }).pipe(withProviders(() => [provideInteractionView()]));
     const {
       nativeElement: element,
       flush,
@@ -2935,7 +2923,7 @@ describe('functional component interpreter', () => {
         resolve: (value) => p({ class: 'interaction-loaded' }, value),
         placeholder: () => button('loadDeferred', { type: 'button' }, 'Start'),
       });
-    }).pipe(withProviders([provideTrackedInteractionView()]));
+    }).pipe(withProviders(() => [provideTrackedInteractionView()]));
     const { nativeElement: element, destroy } = await renderCraftComponent(
       interaction,
       {
@@ -3166,7 +3154,7 @@ describe('functional component interpreter', () => {
         trigger: 'interaction',
         resolve: (value) => p({ class: 'detached-loaded' }, value),
       });
-    }).pipe(withProviders([provideDetachedInteractionView()]));
+    }).pipe(withProviders(() => [provideDetachedInteractionView()]));
     const fragment = document.createDocumentFragment();
     const parent = createCraftChildInjector(
       [{ provide: ɵCRAFT_INJECTOR_SCOPE, useValue: 'root' }],
@@ -3240,7 +3228,7 @@ describe('binding isolation under the application provider set', () => {
         yield* CorrelationBindingIsolationView();
         return div([p(firstBinding), p(secondBinding), p(constantBinding)]);
       },
-    ).pipe(withProviders([provideCorrelationBindingIsolationView()]));
+    ).pipe(withProviders(() => [provideCorrelationBindingIsolationView()]));
 
     const { flush, destroy, injector } = await renderCraftComponent(component, {
       providers: [provideCorrelationIdTracking()] as never,

@@ -192,7 +192,7 @@ describe('channels through the render tree', () => {
     const scroller = craftComponent('scrollerNeedingPort', function* () {
       yield* ScrollerNeedingPortView();
       return div([span({ class: needsPort })]);
-    }).pipe(withProviders([provideScrollerNeedingPortView()]));
+    }).pipe(withProviders(() => [provideScrollerNeedingPortView()]));
     const shell = div({ class: providesPort }, [scroller({})]);
 
     type _ = Expect<Equal<ChannelsOf<typeof shell>['obligations'], never>>;
@@ -210,7 +210,7 @@ describe('channels through the render tree', () => {
     const plain = craftComponent('plain', function* () {
       yield* PlainView();
       return div([span('text')]);
-    }).pipe(withProviders([providePlainView()]));
+    }).pipe(withProviders(() => [providePlainView()]));
     const call = plain({});
 
     type _obligations = Expect<

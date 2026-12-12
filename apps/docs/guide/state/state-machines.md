@@ -307,13 +307,11 @@ route scope:
 
 ```typescript
 const routes = craftRoutes('checkout', [
-  {
-    path: '',
-    ...loadCraftComponent(
-      () => import('./checkout').then(({ default: component }) => component),
-      [provideLayer(CheckoutPolicyLive)] as const,
+  craftRoute('', {
+    ...loadCraftComponent(() =>
+      import('./checkout').then(({ default: component }) => component),
     ),
-  },
+  }).withProviders(() => [provideLayer(CheckoutPolicyLive)]),
 ]);
 ```
 

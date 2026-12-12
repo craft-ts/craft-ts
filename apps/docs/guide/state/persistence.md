@@ -23,18 +23,22 @@ selection remains `localStorage`; a child route, feature or test can select
 import {
   LocalStoragePersister,
   SessionStoragePersister,
+  craftAppConfig,
   provideLocalStoragePersister,
   provideSessionStoragePersister,
   provideStoragePersister,
+  withProviders,
 } from '@craft-ts/core';
 
-providers: [
-  provideLocalStoragePersister(),
-  provideSessionStoragePersister(),
-  provideStoragePersister(function* () {
-    return yield* LocalStoragePersister();
-  }),
-];
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideLocalStoragePersister(),
+    provideSessionStoragePersister(),
+    provideStoragePersister(function* () {
+      return yield* LocalStoragePersister();
+    }),
+  ]),
+);
 ```
 
 The `StoragePersister` provider is required by `craftAppConfig` and follows
@@ -42,11 +46,13 @@ the normal Craft DI hierarchy. A child route, feature or test can override
 the active backend:
 
 ```typescript
-providers: [
-  provideStoragePersister(function* () {
-    return yield* SessionStoragePersister();
-  }),
-];
+Page.pipe(
+  withProviders(() => [
+    provideStoragePersister(function* () {
+      return yield* SessionStoragePersister();
+    }),
+  ]),
+);
 ```
 
 ## The common case
@@ -76,23 +82,31 @@ const { myQuery } = query(
 );
 ```
 
+## Give each client entry one write owner
+
+When several actions change the same stored collection, have them apply changes
+through one persisted state or storage service. Don't let each action read its
+own snapshot and write a replacement later. The
+[client storage ownership warning](/guide/testing/architecture/client-storage-write-ownership)
+can find independent read–modify–write paths, including outside Web Storage.
+
 ## Options
 
 The identity (`storeName` + `key`) is the first argument, wrapped in `craftUnique` so the static graph can guarantee it appears only once. Options are the second argument.
 
 | Option                                     | Type                          | Default     | Description                                                                                                                                                                                    |
 | ------------------------------------------ | ----------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cacheTime`                                | `number`                      | `300000`    | Time in ms after which cached data is deleted from the configured storage backend (garbage collection). Set to `0` to disable expiration.                                                       |
+| `cacheTime`                                | `number`                      | `300000`    | Time in ms after which cached data is deleted from the configured storage backend (garbage collection). Set to `0` to disable expiration.                                                      |
 | `staleTime`                                | `number`                      | `undefined` | Time in ms after which cached data is considered stale. The cached value is still restored immediately, but a background `reload()` is triggered (SWR pattern). Must be less than `cacheTime`. |
 | `validate`                                 | `(value: unknown) => boolean` | `undefined` | Called on the deserialized value before restoring it. Return `false` to discard the entry and load fresh. Useful when the data model has changed.                                              |
 | `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`      | If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Not applicable to `state()`.                                  |
 
 ## cacheTime vs staleTime
 
-|                          | Data deleted?                         | Reload triggered?              |
-| ------------------------ | ------------------------------------- | ------------------------------ |
+|                          | Data deleted?                                   | Reload triggered?              |
+| ------------------------ | ----------------------------------------------- | ------------------------------ |
 | **`cacheTime`** exceeded | Yes — entry removed from the configured backend | No                             |
-| **`staleTime`** exceeded | No — data is still restored                    | Yes — `reload()` in background |
+| **`staleTime`** exceeded | No — data is still restored                     | Yes — `reload()` in background |
 
 `cacheTime` always takes priority: if `cacheTime` is exceeded, the entry is discarded entirely, regardless of `staleTime`.
 

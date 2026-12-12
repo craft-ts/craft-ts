@@ -1,9 +1,11 @@
 import { CraftInjector } from './host/craft-compat';
 import { describe, expect, it, vi } from 'vitest';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
+import { craftUse } from './craft-use';
 import { FN_WRAP_OBSERVER, FN_WRAPPER } from './fn-wrapper';
 import {
   craftSleep,
+  CraftTemporalRuntime,
   activateCraftTemporalRuntime,
   CRAFT_TEMPORAL_RUNTIME,
   exponentialTemporalSchedule,
@@ -66,6 +68,17 @@ describe('VirtualCraftTemporalRuntime', () => {
     await replayClock.advanceBy(1);
     expect(ran).toBe(true);
     restore();
+  });
+
+  it('samples civil and monotonic time through generator helpers', async () => {
+    const clock = new VirtualCraftTemporalRuntime(250, { dateOrigin: 1_000 });
+    const restore = activateCraftTemporalRuntime(clock);
+    try {
+      expect(craftUse(CraftTemporalRuntime.dateNow())).toBe(1_000);
+      expect(craftUse(CraftTemporalRuntime.now())).toBe(250);
+    } finally {
+      restore();
+    }
   });
 
   it('reads civil time from a date origin, apart from the virtual time it advances', async () => {

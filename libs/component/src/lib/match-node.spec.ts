@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { craftComputed, craftService, craftSignal } from '@craft-ts/core';
 import { craftComponent } from './component';
-import { withComponentProviders } from './composition';
+import { withProviders } from './composition';
 import { p } from './hyperscript';
 import { matchNode } from './match-node';
 import { craftTestText } from './render/test-host';
@@ -20,7 +20,7 @@ it('re-renders a scalar service member in its component injector (#26)', async (
   );
   const Root = craftComponent('Root', () =>
     matchNode.exhaustive(View.mode, { a: () => p('A'), b: () => p('B') }),
-  ).pipe(withComponentProviders(() => [provideView()]));
+  ).pipe(withProviders(() => [provideView()]));
   const view = await renderCraftComponentOnTestHost(Root, { props: {} });
   try {
     expect(craftTestText(view.root)).toBe('A');

@@ -126,7 +126,6 @@ module.exports = {
   'craft-ts/no-authored-craft-token': 'error',
   'craft-ts/no-manual-route-provider-list': 'error',
   'craft-ts/no-widened-route-provider-context': 'error',
-  'craft-ts/prefer-inline-route-providers': 'error',
   'craft-ts/no-async-await': 'error',
   'craft-ts/require-loop-sleep-or-stop': 'error',
   'craft-ts/require-generator-resource-loader': 'error',

@@ -188,8 +188,41 @@ export type BrandedServiceProvider<
     providedIn: Scope;
     output: Output;
     yielded: Yielded;
+    /** The provider implements an abstract service's contract. */
+    implementsRequirement?: boolean;
   };
 };
+
+/**
+ * The names of the Craft services a list of providers is proven to provide.
+ *
+ * Only a provider whose brand carries a literal name counts. A provider with
+ * no brand names nothing, and neither does one whose name widened to `string`
+ * (`const provider: BrandedServiceProvider = provideX()`): read as a name,
+ * `string` would stand for every service at once, and whoever subtracts these
+ * names from a list of requirements would be left with none.
+ *
+ * `Provider` has an `any[]` member, so the brand is looked for before the
+ * array, one union member at a time, and an `any` entry names nothing.
+ */
+export type ProvidedServiceNames<Providers> =
+  Providers extends readonly (infer Entry)[]
+    ? ProvidedServiceNameOfEntry<Entry>
+    : never;
+
+type ProvidedServiceNameOfEntry<Entry> = 0 extends 1 & Entry
+  ? never
+  : Entry extends unknown
+    ? typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
+      ? Entry extends BrandedServiceProvider<infer Name, any, any, any>
+        ? string extends Name
+          ? never
+          : Name
+        : never
+      : Entry extends readonly unknown[]
+        ? ProvidedServiceNames<Entry>
+        : never
+    : never;
 
 /** Provider type returned by Craft service factories. */
 export type NamedBrandedServiceProvider<

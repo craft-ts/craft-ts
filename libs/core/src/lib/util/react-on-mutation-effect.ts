@@ -1,307 +1,199 @@
 import {
-  ResourceRef,
   CraftInjector,
-  effect,
-  untracked,
-  Signal,
+  DestroyRef,
   inject,
-  computed,
+  runInCraftContext,
 } from '../host/craft-compat';
-import { craftLinkedSignal as linkedSignal } from '../host/craft-linked-signal';
+import type { ResourceByIdRef } from '../resource-by-id';
 import {
-  ResourceLikeMutationRef,
-  ResourceByIdLikeMutationRef,
-} from '../mutation';
+  ɵsubscribeToResourceAttempts,
+  type ResourceAttemptEvents,
+  type ResourceAttemptWithParams,
+} from '../resource-attempt-events';
+import type { CraftResourceRef } from './craft-resource-ref';
+import { unwrapMethodParams } from './method-trigger-nonce';
 import {
-  QueryDeclarativeEffect,
-  setAllUpdatesFromMutationOnQueryValue,
-  triggerQueryReloadOnMutationStatusChange,
-  setAllPatchFromMutationOnQueryValue,
-  ResourceExceptionConstraints,
-} from '../query.core';
-import { ResourceByIdRef } from '../resource-by-id';
-import { explicitNestedEffect } from './types/util';
-import { InternalType } from './types/util.type';
-import { ResourceByIdLikeQueryRef, ResourceLikeQueryRef } from '../query';
-import { CraftResourceRef } from './craft-resource-ref';
+  createNestedStateUpdate,
+  getNestedStateValue,
+} from './update-state.util';
 
-// todo improve internal function types
-export function reactOnMutationEffect<
-  QueryResourceState,
-  QueryResourceParams,
-  QueryResourceArgsParams,
-  QueryIsMethod extends boolean,
-  QuerySourceParams,
-  QueryGroupIdentifier,
-  QueryInsertions,
-  MutationResourceState,
-  MutationResourceParams,
-  MutationResourceArgsParams,
-  MutationIsMethod,
-  MutationSourceParams,
-  MutationGroupIdentifier,
-  MutationInsertions,
-  MutationExceptions extends ResourceExceptionConstraints,
-  QueryExceptions extends ResourceExceptionConstraints,
->(
-  {
-    queryTargeted,
-    mutationTargeted,
-  }: {
-    queryTargeted:
-      | ResourceLikeQueryRef<
-          QueryResourceState,
-          QueryResourceParams,
-          QueryIsMethod,
-          QueryResourceArgsParams,
-          QuerySourceParams,
-          QueryInsertions,
-          QueryExceptions
-        >
-      | ResourceByIdLikeQueryRef<
-          QueryResourceState,
-          QueryResourceParams,
-          QueryIsMethod,
-          QueryResourceArgsParams,
-          QuerySourceParams,
-          QueryInsertions,
-          QueryGroupIdentifier,
-          QueryExceptions
-        >;
-    mutationTargeted:
-      | ResourceLikeMutationRef<
-          MutationResourceState,
-          MutationResourceParams,
-          MutationIsMethod,
-          MutationResourceArgsParams,
-          MutationSourceParams,
-          MutationInsertions,
-          MutationExceptions
-        >
-      | ResourceByIdLikeMutationRef<
-          MutationResourceState,
-          MutationResourceParams,
-          MutationIsMethod,
-          MutationResourceArgsParams,
-          MutationSourceParams,
-          MutationInsertions,
-          MutationGroupIdentifier,
-          MutationExceptions
-        >;
+// The public insertion has already matched each producer/consumer type. The
+// heterogeneous indexed map and dotted patches are erased at this boundary.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Resource = CraftResourceRef<any, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ResourceMap = ResourceByIdRef<string, any, any>;
+type Mutation = { events$: ResourceAttemptEvents } & (
+  | ({ type: 'resourceLike' } & Resource)
+  | { type: 'resourceByGroupLike'; _resourceById: ResourceMap }
+);
+type Context = {
+  queryResource: Resource;
+  mutationResource: Resource;
+  mutationParams: unknown;
+  queryIdentifier: string | undefined;
+  queryResources: ResourceMap | undefined;
+  mutationIdentifier: string | undefined;
+  mutationResources: ResourceMap | undefined;
+};
+type Options = {
+  filter?: (context: Context) => boolean;
+  optimisticUpdate?: (context: Context) => unknown;
+  update?: (context: Context & { mutationValue: unknown }) => unknown;
+  optimisticPatch?: Record<
+    string,
+    (context: Context & { targetedState: unknown }) => unknown
+  >;
+  patch?: Record<
+    string,
+    (
+      context: Context & { targetedState: unknown; mutationValue: unknown },
+    ) => unknown
+  >;
+  reload?:
+    | false
+    | {
+        onMutationLoading?: boolean | ((context: Context) => boolean);
+        onMutationResolved?:
+          | boolean
+          | ((context: Context & { mutationValue: unknown }) => boolean);
+        onMutationException?:
+          | boolean
+          | ((context: Context & { mutationError: unknown }) => boolean);
+      };
+};
+
+export function reactOnMutationEffect(
+  targets: {
+    queryTargeted: Resource | ResourceMap;
+    mutationTargeted: Mutation;
   },
-  mutationEffectOptions: QueryDeclarativeEffect<{
-    query: InternalType<
-      NoInfer<QueryResourceState>,
-      NoInfer<QueryResourceParams>,
-      NoInfer<QueryResourceArgsParams>,
-      [unknown] extends [NoInfer<QueryGroupIdentifier>] ? false : true,
-      NoInfer<QueryIsMethod>,
-      NoInfer<QueryInsertions>,
-      NoInfer<QueryGroupIdentifier>,
-      NoInfer<QuerySourceParams>,
-      NoInfer<QueryExceptions>
-    >;
-    mutation: InternalType<
-      NoInfer<MutationResourceState>,
-      NoInfer<MutationResourceParams>,
-      NoInfer<MutationResourceArgsParams>,
-      [unknown] extends [MutationGroupIdentifier] ? false : true,
-      NoInfer<MutationIsMethod>,
-      NoInfer<MutationInsertions>,
-      NoInfer<MutationGroupIdentifier>,
-      NoInfer<MutationSourceParams>,
-      NoInfer<MutationExceptions>
-    >;
-  }>,
-) {
-  const _injector = inject(CraftInjector);
-  if (mutationTargeted.type === 'resourceLike') {
-    const mutationResource = mutationTargeted;
-    return effect(() => {
-      const mutationStatus = mutationResource.status();
-      const mutationParamsSrc = mutationTargeted.resourceParamsSrc;
-      // use to track the value of the mutation
-      const _mutationValueChanged = mutationResource.hasValue()
-        ? mutationResource.value()
-        : undefined;
+  options: Options,
+): void {
+  const { queryTargeted, mutationTargeted } = targets;
+  const injector = inject(CraftInjector);
+  const mutationResources =
+    mutationTargeted.type === 'resourceByGroupLike'
+      ? mutationTargeted._resourceById
+      : undefined;
+  const queryResources =
+    'hasValue' in queryTargeted ? undefined : queryTargeted;
+  let destroyed = false;
 
-      if (
-        mutationEffectOptions?.optimisticUpdate ||
-        mutationEffectOptions.update
-      ) {
-        untracked(() => {
-          setAllUpdatesFromMutationOnQueryValue({
-            mutationStatus,
-            queryResourceTarget: queryTargeted,
-            mutationEffectOptions: mutationEffectOptions,
-            mutationResource: mutationResource as any,
-            mutationParamsSrc,
-            mutationIdentifier: undefined,
-            mutationResources: undefined,
-          } as any);
-        });
-      }
-      const reloadCConfig = mutationEffectOptions.reload;
-      if (reloadCConfig) {
-        untracked(() => {
-          triggerQueryReloadOnMutationStatusChange({
-            mutationStatus,
-            queryResourceTarget: queryTargeted,
-            mutationEffectOptions: mutationEffectOptions as any,
-            mutationResource: mutationResource as unknown as ResourceRef<any>,
-            mutationParamsSrc,
-            reloadCConfig,
-            mutationIdentifier: undefined,
-            mutationResources: undefined,
-          } as any);
-        });
-      }
-      if (
-        mutationEffectOptions.optimisticPatch ||
-        mutationEffectOptions.patch
-      ) {
-        untracked(() => {
-          setAllPatchFromMutationOnQueryValue({
-            mutationStatus,
-            //@ts-expect-error not understand from where the error come from
-            queryResourceTarget: queryTargeted,
-            mutationEffectOptions: mutationEffectOptions as any,
-            mutationResource: mutationResource as unknown as CraftResourceRef<
-              any,
-              any
-            >,
-            mutationParamsSrc,
-            mutationIdentifier: undefined,
-            mutationResources: undefined,
-          });
-        });
-      }
-    });
-  }
-  const mutationResources = mutationTargeted._resourceById;
+  const lookup = (identifier: string | undefined) =>
+    mutationTargeted.type === 'resourceLike'
+      ? mutationTargeted
+      : identifier === undefined
+        ? undefined
+        : mutationResources?.()[identifier];
 
-  const newMutationResourceRefForNestedEffect = linkedSignal<
-    ResourceByIdRef<
-      MutationGroupIdentifier & string,
-      MutationResourceState,
-      MutationResourceParams
-    >,
-    { newKeys: QueryGroupIdentifier[] } | undefined
-  >({
-    //@ts-expect-error I do not understand why it is not satisfies
-    source: mutationResources,
-    injector: _injector,
-    computation: (currentSource, previous) => {
-      if (!currentSource || !Object.keys(currentSource).length) {
-        return undefined;
-      }
-
-      const currentKeys = Object.keys(currentSource) as QueryGroupIdentifier[];
-      const previousKeys = Object.keys(
-        previous?.source || {},
-      ) as QueryGroupIdentifier[];
-
-      // Find keys that exist in current but not in previous
-      const newKeys = currentKeys.filter((key) => !previousKeys.includes(key));
-
-      return newKeys.length > 0 ? { newKeys } : previous?.value;
-    },
-  }) as unknown as Signal<{ newKeys: MutationGroupIdentifier[] } | undefined>;
-
-  return effect(() => {
-    if (!newMutationResourceRefForNestedEffect()?.newKeys) {
+  function react(
+    { event, params }: ResourceAttemptWithParams,
+    mutationResource: Resource,
+  ) {
+    const reload = options.reload || undefined;
+    if (
+      event.type === 'started' &&
+      !options.optimisticUpdate &&
+      !options.optimisticPatch &&
+      !reload?.onMutationLoading
+    )
       return;
-    }
-    newMutationResourceRefForNestedEffect()?.newKeys.forEach(
-      (mutationIdentifier) => {
-        const mutationResource =
-          mutationResources()[
-            mutationIdentifier as MutationGroupIdentifier & string
-          ];
-        if (!mutationResource) {
-          return;
+    if (
+      event.type === 'resolved' &&
+      !options.update &&
+      !options.patch &&
+      !reload?.onMutationResolved
+    )
+      return;
+    if (event.type === 'failed' && !reload?.onMutationException) return;
+    const selected = queryResources
+      ? Object.entries(queryResources())
+      : [[undefined, queryTargeted as Resource] as const];
+    for (const [queryIdentifier, queryResource] of selected) {
+      if (!queryResource) continue;
+      const context: Context = {
+        queryResource,
+        mutationResource,
+        mutationParams: unwrapMethodParams(params),
+        queryIdentifier,
+        queryResources,
+        mutationIdentifier: event.identifier,
+        mutationResources,
+      };
+      if (options.filter && !options.filter(context)) continue;
+      switch (event.type) {
+        case 'started':
+          if (options.optimisticUpdate)
+            queryResource.set(options.optimisticUpdate(context));
+          reloadWhen(reload?.onMutationLoading, context);
+          patchQuery(options.optimisticPatch, context);
+          break;
+        case 'resolved': {
+          const resolved = { ...context, mutationValue: event.value };
+          if (options.update) queryResource.set(options.update(resolved));
+          reloadWhen(reload?.onMutationResolved, resolved);
+          patchQuery(options.patch, resolved);
+          break;
         }
-        const safeMutationResourceValue = computed(() =>
-          mutationResource.hasValue()
-            ? mutationResource.value()
-            : (undefined as unknown as MutationResourceState),
-        );
-        explicitNestedEffect(
-          _injector,
-          [
-            mutationResource.status,
-            safeMutationResourceValue,
-            mutationResource.paramSrc,
-          ],
-          ([mutationStatus, _value]) => {
-            const mutationParamsSrc = mutationResource.paramSrc;
-            if (
-              typeof mutationParamsSrc === 'function' &&
-              mutationParamsSrc()
-            ) {
-              // ! keep this check, it is used to track mutationParamsSrc, otherwise it does not works
-            }
-            if (
-              mutationEffectOptions?.optimisticUpdate ||
-              mutationEffectOptions.update
-            ) {
-              untracked(() => {
-                setAllUpdatesFromMutationOnQueryValue({
-                  mutationStatus,
-                  queryResourceTarget: queryTargeted as any,
-                  mutationEffectOptions: mutationEffectOptions as any,
-                  mutationResource,
-                  mutationParamsSrc,
-                  mutationIdentifier,
-                  mutationResources:
-                    mutationResources as unknown as ResourceByIdRef<
-                      string,
-                      any,
-                      any
-                    >,
-                });
-              });
-            }
-            const reloadCConfig = mutationEffectOptions.reload;
-            if (reloadCConfig) {
-              untracked(() => {
-                triggerQueryReloadOnMutationStatusChange({
-                  mutationStatus,
-                  queryResourceTarget: queryTargeted,
-                  mutationEffectOptions: mutationEffectOptions as any,
-                  mutationResource,
-                  mutationParamsSrc,
-                  reloadCConfig,
-                  mutationIdentifier,
-                  mutationResources:
-                    mutationResources as unknown as ResourceByIdRef<
-                      string,
-                      any,
-                      any
-                    >,
-                } as any);
-              });
-            }
-            if (
-              mutationEffectOptions.optimisticPatch ||
-              mutationEffectOptions.patch
-            ) {
-              untracked(() => {
-                setAllPatchFromMutationOnQueryValue({
-                  mutationStatus,
-                  queryResourceTarget: queryTargeted as any,
-                  mutationEffectOptions: mutationEffectOptions as any,
-                  mutationResource:
-                    mutationResource as unknown as CraftResourceRef<any, any>,
-                  mutationParamsSrc,
-                  mutationIdentifier: mutationIdentifier,
-                  mutationResources: mutationTargeted as any,
-                });
-              });
-            }
-          },
-        );
-      },
-    );
+        case 'failed':
+          reloadWhen(reload?.onMutationException, {
+            ...context,
+            mutationError: event.error,
+          });
+          break;
+      }
+    }
+  }
+
+  const subscription = ɵsubscribeToResourceAttempts(
+    mutationTargeted.events$,
+    (details) => {
+      const deliver = () => {
+        if (destroyed) return;
+        const resource = lookup(details.event.identifier);
+        if (resource)
+          runInCraftContext(injector, () => react(details, resource));
+      };
+      if (lookup(details.event.identifier)) deliver();
+      // The first attempt of an indexed resource starts during its creation,
+      // before the register exposes its ref. Preserve event order, even if a
+      // synchronous loader failure also arrives before the entry is installed.
+      else queueMicrotask(deliver);
+    },
+  );
+  inject(DestroyRef).onDestroy(() => {
+    destroyed = true;
+    subscription.unsubscribe();
   });
+}
+
+function reloadWhen<C extends Context>(
+  predicate: boolean | ((context: C) => boolean) | undefined,
+  context: C,
+) {
+  if (typeof predicate === 'function' ? predicate(context) : predicate)
+    context.queryResource.reload();
+}
+
+function patchQuery<C extends Context>(
+  patch:
+    | Record<string, (context: C & { targetedState: unknown }) => unknown>
+    | undefined,
+  context: C,
+) {
+  if (!patch) return;
+  for (const [path, compute] of Object.entries(patch)) {
+    const state = context.queryResource.hasValue()
+      ? context.queryResource.value()
+      : undefined;
+    const keysPath = path.split('.');
+    const value = compute({
+      ...context,
+      targetedState: getNestedStateValue({ state, keysPath }),
+    });
+    context.queryResource.set(
+      createNestedStateUpdate({ state, keysPath, value }),
+    );
+  }
 }

@@ -49,7 +49,7 @@ typed hyperscript. `craftComponent` takes two arguments:
 | `function*` | yield the dependencies, return the nodes  |
 
 Providers and other behaviour are not arguments: they are added with
-`.pipe(...)`, as in `.pipe(withProviders([...]))`.
+`.pipe(...)`, as in `.pipe(withProviders(() => [...]))`.
 
 `tasks` is a Craft reader. Yield it when a generator reads it; pass it directly
 to a template binding. The renderer tracks the exact binding that reads it.
@@ -62,12 +62,12 @@ The root component is provided in the app config and mounted by
 ```typescript
 // app.config.ts
 import { provideCraftRootComponent } from '@craft-ts/component';
-import { craftAppConfig } from '@craft-ts/core';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { App } from './app';
 
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRootComponent(App)],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 ```
 
 ```typescript

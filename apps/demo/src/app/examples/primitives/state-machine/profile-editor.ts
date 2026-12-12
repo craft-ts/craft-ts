@@ -510,6 +510,6 @@ const ProfileEditorStateMachine = craftComponent(
         ),
       ]),
     ]),
-).pipe(withProviders([provideProfileEditorStateMachineView()]));
+).pipe(withProviders(() => [provideProfileEditorStateMachineView()]));
 
 export default ProfileEditorStateMachine;

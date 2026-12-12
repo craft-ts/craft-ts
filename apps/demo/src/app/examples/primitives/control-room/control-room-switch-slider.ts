@@ -7,7 +7,6 @@ import {
   input,
   label,
   small,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
 import {
@@ -62,7 +61,7 @@ export const Switch = craftComponent(
         [inputs.name, ': ', ControlRoomSwitchView.on.stateLabel],
       ),
     ]),
-).pipe(withProviders([provideControlRoomSwitchView()]));
+).pipe(withProviders(() => [provideControlRoomSwitchView()]));
 
 // -- Slider -----------------------------------------------------------------
 
@@ -126,8 +125,4 @@ export const Slider = craftComponent(
         ),
       ),
     ]),
-).pipe(
-  withComponentProviders(({ start }) => [
-    provideControlRoomSliderView({ start }),
-  ]),
-);
+).pipe(withProviders(({ start }) => [provideControlRoomSliderView({ start })]));

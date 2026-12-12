@@ -22,7 +22,7 @@ import {
   ul,
   type Input,
   type Output,
-  withComponentProviders,
+  withProviders,
 } from '@craft-ts/component';
 import { craftService, craftPrivate, craftComputed } from '@craft-ts/core';
 import type { ReviewApiQueue } from '@craft-ts/style-testing/review';
@@ -588,6 +588,4 @@ export const TemplateReviewGroupView = craftComponent(
         ),
       ]),
     ]),
-).pipe(
-  withComponentProviders((inputs) => [provideTemplateReviewGroupState(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideTemplateReviewGroupState(inputs)]));

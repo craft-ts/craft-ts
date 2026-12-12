@@ -162,6 +162,6 @@ const CraftServiceUserDetailComponent = craftComponent(
         ),
       ]),
     ]),
-).pipe(withProviders([provideCraftServiceUserDetailView()]));
+).pipe(withProviders(() => [provideCraftServiceUserDetailView()]));
 
 export default CraftServiceUserDetailComponent;

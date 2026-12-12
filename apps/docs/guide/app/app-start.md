@@ -102,10 +102,11 @@ export const appConfig = craftAppConfig({
   appStart: {
     AppStartLog,
   },
-  providers: [
+}).pipe(
+  withProviders(() => [
     /* … */
-  ],
-});
+  ]),
+);
 ```
 
 `craftAppConfig` runs every registered app-start service during the application's
@@ -134,15 +135,15 @@ the app-start services: the application renders once every start function and
 every `onAppStart` callback has settled.
 
 ```typescript
-import { craftAppConfig, provideAppStart } from '@craft-ts/core';
+import { craftAppConfig, provideAppStart, withProviders } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideAppStart(() => {
       // runs before the first render; a returned Promise or Observable is awaited
     }),
-  ],
-});
+  ]),
+);
 ```
 
 Prefer `onAppStart` when the work belongs to a service: its dependencies are

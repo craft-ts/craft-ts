@@ -65,4 +65,4 @@ export const OtherComponent = craftComponent('OtherComponent', () =>
       return `Query status: ${yield* users.query.status()}`;
     }),
   ]),
-).pipe(withProviders([provideOtherView(), provideOtherService()]));
+).pipe(withProviders(() => [provideOtherView(), provideOtherService()]));

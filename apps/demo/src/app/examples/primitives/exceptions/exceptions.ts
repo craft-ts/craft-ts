@@ -196,7 +196,7 @@ const ExceptionsComponent = craftComponent('ExceptionsComponent', () =>
     ),
   ]),
 )
-  .pipe(withProviders([provideExceptionsView()]))
+  .pipe(withProviders(() => [provideExceptionsView()]))
   .pipe(
     catchTag.exhaustive({
       // matchNode renders the details; record that each exception reached the

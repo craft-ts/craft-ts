@@ -15,7 +15,7 @@ import {
   strong,
   ul,
   type Input,
-  withComponentProviders,
+  withProviders,
   type Output,
 } from '@craft-ts/component';
 import {
@@ -506,8 +506,4 @@ export const ReviewTemplateEvidence = craftComponent(
       ],
     );
   },
-).pipe(
-  withComponentProviders((inputs) => [
-    provideReviewTemplateEvidenceView(inputs),
-  ]),
-);
+).pipe(withProviders((inputs) => [provideReviewTemplateEvidenceView(inputs)]));

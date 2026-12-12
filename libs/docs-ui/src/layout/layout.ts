@@ -353,7 +353,7 @@ export const DocLayout = sealComponent(
     );
   }),
 ).pipe(
-  withProviders([
+  withProviders(() => [
     provideDocLayoutView(),
     provideDocModeView(),
     provideDocSeasonView(),

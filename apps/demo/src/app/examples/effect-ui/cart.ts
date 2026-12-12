@@ -61,6 +61,6 @@ const EffectCart = craftComponent('EffectCart', () =>
       ),
     ),
   ]),
-).pipe(withProviders([provideEffectCartView()]));
+).pipe(withProviders(() => [provideEffectCartView()]));
 
 export default EffectCart;

@@ -24,7 +24,7 @@ const Shortcut = craftComponent('Shortcut', () =>
     span({ title: ShortcutView.counter }, 'titre'),
     button('inc', { click: ShortcutView.counter.increment }, '+'),
   ]),
-).pipe(withProviders([provideShortcutView()]));
+).pipe(withProviders(() => [provideShortcutView()]));
 
 describe('un raccourci de service lié au point d usage', () => {
   it('rend la valeur du membre, pas sa référence', async () => {
@@ -94,7 +94,7 @@ const Deep = craftComponent('Deep', () =>
       '0',
     ),
   ]),
-).pipe(withProviders([provideDeepView(), provideChildStore()]));
+).pipe(withProviders(() => [provideDeepView(), provideChildStore()]));
 
 describe('un raccourci de service plus profond que deux niveaux', () => {
   it('rend la valeur, la passe en input et exécute les méthodes', async () => {

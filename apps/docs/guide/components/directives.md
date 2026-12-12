@@ -171,7 +171,7 @@ const Card = craftComponent(
     const { user } = yield* UserPanelView(inputs);
     return div(user.name);
   },
-).pipe(withProviders([provideUserPanelView()])).pipe(InteractivePermissions);
+).pipe(withProviders(() => [provideUserPanelView()])).pipe(InteractivePermissions);
 ```
 
 What the component reads is resolved in the scope the directive installed:
@@ -211,7 +211,7 @@ const Card = craftComponent(
     const { user } = yield* UserPanelView(inputs);
     return div(user.name);
   },
-).pipe(withProviders([provideUserPanelView()])).pipe(hasPermission('edit'));
+).pipe(withProviders(() => [provideUserPanelView()])).pipe(hasPermission('edit'));
 ```
 
 `edit` is internal configuration. The caller of `Card` does not provide it.
@@ -274,7 +274,7 @@ const EditableCard = craftComponent(
     const { user } = yield* UserPanelView(inputs);
     return div(user.name);
   },
-).pipe(withProviders([provideUserPanelView()])).pipe(InteractivePermissions, onlyEditable);
+).pipe(withProviders(() => [provideUserPanelView()])).pipe(InteractivePermissions, onlyEditable);
 ```
 
 Transformations apply from left to right:
@@ -326,7 +326,7 @@ input({ type: 'email' }).pipe(
   scope; `.pipe(...)` on a node limits it to that subtree.
 - A directive placed after another sees the already transformed service and
   template, so it can consume what the previous one added.
-- `withProviders(...)` and the exception handlers travel through the same
+- `withProviders(callback)` and the exception handlers travel through the same
   `.pipe(...)`, as environment operators rather than service transforms.
 - Generator functions continue to be executed by the Craft runtime.
   Dependencies from the component and from its directives remain part of the

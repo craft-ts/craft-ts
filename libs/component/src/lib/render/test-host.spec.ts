@@ -234,7 +234,7 @@ describe('test host', () => {
           ),
         ]),
       ]),
-    ).pipe(withProviders([provideCounterView()]));
+    ).pipe(withProviders(() => [provideCounterView()]));
     const { root, host, flush, destroy } =
       await renderCraftComponentOnTestHost(counter);
     const [add, lock] = craftTestFindAll(root, 'button');

@@ -39,6 +39,10 @@ function* resolveCraftRandomRuntime(): Generator<
 /** Resolves the active Craft random source or draws a UUID at the call site. */
 export const CraftRandomRuntime = Object.assign(resolveCraftRandomRuntime, {
   /** Draws from the injected runtime (or the active replay override). */
+  *next(): Generator<never, number, unknown> {
+    return (yield* resolveCraftRandomRuntime()).next();
+  },
+  /** Draws from the injected runtime (or the active replay override). */
   *uuid(): Generator<never, string, unknown> {
     return (yield* resolveCraftRandomRuntime()).uuid();
   },

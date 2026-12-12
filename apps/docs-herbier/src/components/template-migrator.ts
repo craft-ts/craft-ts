@@ -157,4 +157,4 @@ export const TemplateMigrator = craftComponent(
       ),
     ]);
   },
-).pipe(withProviders([provideMigratorView()]));
+).pipe(withProviders(() => [provideMigratorView()]));

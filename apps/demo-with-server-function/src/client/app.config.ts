@@ -4,6 +4,7 @@ import {
   provideAppStart,
   provideCraftRouter,
   provideDefaultServerFunctionTransport,
+  withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
@@ -17,8 +18,8 @@ import {
 
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(AppShell),
     provideCraftRouter(appRoutes.toRoutes()),
@@ -30,5 +31,5 @@ export const appConfig = craftAppConfig({
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ],
-});
+  ]),
+);

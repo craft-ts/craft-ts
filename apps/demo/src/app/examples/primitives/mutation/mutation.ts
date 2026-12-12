@@ -7,7 +7,7 @@ import {
   input,
   p,
   pre,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 import {
@@ -200,8 +200,6 @@ const MutationDemoComponent = craftComponent(
         ),
       ]),
     ]),
-).pipe(
-  withComponentProviders(({ userId }) => [provideMutationDemoView({ userId })]),
-);
+).pipe(withProviders(({ userId }) => [provideMutationDemoView({ userId })]));
 
 export default MutationDemoComponent;

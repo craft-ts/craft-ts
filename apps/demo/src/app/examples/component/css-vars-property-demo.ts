@@ -51,6 +51,6 @@ export const CssVarsPropertyDemo = craftComponent('CssVarsPropertyDemo', () =>
       'Move the second meter',
     ),
   ]),
-).pipe(withProviders([provideCssVarsPropertyDemoView()]));
+).pipe(withProviders(() => [provideCssVarsPropertyDemoView()]));
 
 export default CssVarsPropertyDemo;

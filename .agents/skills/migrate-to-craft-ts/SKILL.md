@@ -106,7 +106,7 @@ cannot be inferred safely. Preserve unrelated user changes.
 - Use `CraftRouter` directly instead of wrapping Angular Router.
 - Use `providedIn: 'toProvide'` for state or context owned by a component,
   feature, or route—even if only one component uses it. Pass component inputs
-  once through `withComponentProviders`; consumers call `X()` without them.
+  once through `withProviders(inputs => [...])`; consumers call `X()` without them.
 - Use `providedIn: 'function'` for reusable logic composed by other services
   when each invocation needs its own inputs and service context. Every helper
   call creates a fresh context; do not use it as a cached component store.
@@ -122,11 +122,50 @@ cannot be inferred safely. Preserve unrelated user changes.
 - Use `query` for reads and `mutation` for writes. Keep mutations with the
   lifecycle owner when moving subscription callbacks would alter semantics.
 
+Component providers, before and after (`withComponentProviders` is removed;
+`withProviders` takes a callback and builds one stable scope per instance):
+
+```ts
+// Before
+craftComponent('Profile', t).pipe(withProviders([provideStore()]));
+craftComponent('Profile', t).pipe(withComponentProviders(({ id }) => [provideCard({ id })]));
+// After
+craftComponent('Profile', t).pipe(withProviders(() => [provideStore()]));
+craftComponent('Profile', t).pipe(withProviders(({ id }) => [provideCard({ id })]));
+```
+
+Primitive, app and route providers, before and after (the `providers` key is gone
+from `state`, `query`, `mutation`, `asyncProcess`, `craftMethod`, `craftAppConfig`
+and route definitions; `craftService({ providers })` is unchanged). Run
+`craft-migrate-providers [files] --write` to rewrite them; it reports uncertain
+cases (spread in `craftAppConfig`, route with providers in several places,
+`withProviders` from another module, `loadCraftComponent` outside a route list)
+as manual diagnostics:
+
+```ts
+// Primitive — Before
+query('userQuery', { providers: [provideUserApi()], params: () => true, loader });
+craftMethod({ name: 'save', providers: [provideLogger()] }, fn);
+// Primitive — After (created lazily when `yield*` runs it)
+query('userQuery', { params: () => true, loader }).pipe(withProviders(() => [provideUserApi()]));
+craftMethod('save', fn).pipe(withProviders(() => [provideLogger()]));
+
+// App — Before
+craftAppConfig({ appStart: { Log }, providers: [provideX()] });
+// App — After
+craftAppConfig({ appStart: { Log } }).pipe(withProviders(() => [provideX()]));
+
+// Route — Before
+{ path: 'admin', ...loadCraftComponent(loader, [provideAdmin()] as const), handleExceptions }
+// Route — After
+craftRoute('admin', { ...loadCraftComponent(loader) }, handleExceptions).withProviders(() => [provideAdmin()]);
+```
+
 ### Routes
 
 - Complete unresolved guards, redirects, lazy collections, inherited
   providers, and dynamic route diagnostics manually.
-- Mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
+- Mount Craft components with the unary `loadCraftComponent(loader)`; route providers go only through `craftRoute(...).withProviders(...)`. Keep per-route `RouteCheckedDI` checks.
 - Prefer provider names and `ProvidedValues = never` after direct Angular DI is
   removed.
 - Use `ComponentDepsOf` and `loadCraftComponent` so route checks derive their contract from the component.

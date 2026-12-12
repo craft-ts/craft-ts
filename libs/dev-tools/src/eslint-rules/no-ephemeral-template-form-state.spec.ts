@@ -163,7 +163,7 @@ describe('no-ephemeral-template-form-state', () => {
 
       craftComponent('Demo', () =>
         div([]).pipe(
-          withProviders([
+          withProviders(() => [
             provideRestrictedData(function* () {
               const restriction = yield* View.restriction();
               return yield* restriction();

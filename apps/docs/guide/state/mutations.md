@@ -157,8 +157,8 @@ deleteUser.select('5')?.value();
 :::
 
 ::: details Advanced — yielding dependencies
-`method`, `loader` and the insertion can all be generators, and `providers`
-scopes dependencies to this mutation alone. Prefer generator loaders and
+`method`, `loader` and the insertion can all be generators, and
+`.pipe(withProviders(...))` scopes dependencies to this mutation alone. Prefer generator loaders and
 `yield*` for asynchronous Craft operations. For a Promise-based SDK, use
 [`craftAwait`](/guide/state/server-state#promise-based-sdks) to keep rejections in the typed
 exception channel:
@@ -166,7 +166,6 @@ exception channel:
 ```typescript
 const { saveUser } =
   yield* mutation('saveUser', {
-    providers: [provideMutationLogger(), provideUserApiService()],
     method: function* (user: { id: string; name: string }) {
       yield* MutationLogger.log(`mutate:${user.id}`);
       return user;
@@ -174,7 +173,9 @@ const { saveUser } =
     loader: function* ({ params }) {
       return yield* UserApiService.save(params);
     },
-  });
+  }).pipe(
+    withProviders(() => [provideMutationLogger(), provideUserApiService()]),
+  );
 ```
 
 :::

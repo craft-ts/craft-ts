@@ -66,4 +66,4 @@ export const MyRouteLoadErrorScreen = craftComponent(
         ),
       ]),
     ]),
-).pipe(withProviders([provideMyRouteLoadErrorScreenView()]));
+).pipe(withProviders(() => [provideMyRouteLoadErrorScreenView()]));

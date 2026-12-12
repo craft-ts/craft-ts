@@ -1,10 +1,26 @@
-import { isSignal, type CraftInjector, type Signal } from './host/craft-compat';
+import {
+  CraftInjector,
+  inject,
+  isSignal,
+  runInCraftContext,
+  type Provider,
+  type Signal,
+} from './host/craft-compat';
 import {
   CRAFT_EXPOSE_MARKER,
   SERVICE_TRACKED_DEPS_REQUEST_MARKER,
 } from './craft-generator-runtime';
 import type { ConcreteServiceScope } from './craft-service.shared';
-import type { SERVICE_HELPER_DEPENDENCIES } from './craft-service';
+import type {
+  ProviderMetadata,
+  ProvidedServiceNames,
+} from './provided-service-names';
+import type {
+  CompleteServiceDependencyMapFromYielded,
+  MergeServiceDependencyMaps,
+  SERVICE_HELPER_DEPENDENCIES,
+  ServiceHelperDependencies,
+} from './craft-service';
 import type { CraftGenExceptionMarker } from './craft-gen';
 import {
   markNamedReactiveProperties,
@@ -13,6 +29,9 @@ import {
 } from './yieldable';
 import { DEEP_YIELDABLE, type YieldableReactiveValue } from './reactive-read';
 import type { CraftInsertionMarkerRequest } from './insertion-marker';
+import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
+
+export type { ProvidedServiceNames } from './provided-service-names';
 
 export {
   CRAFT_INSERTION_MARKER,
@@ -161,18 +180,107 @@ export type NamedCraftPrimitiveGen<
   Name extends string,
   Ref,
   ExceptionRef = Ref,
+  Satisfied extends string = never,
 > = Generator<
   // Like the exposure, retain the literal name on the dependency carrier.
   // Otherwise an inferred union can collapse a state listening to a source
   // into the source's smaller dependency map and lose the listener's services.
   | (ServiceTrackedDepsRequest<
-      EmptyDepMapToNever<HelperDependencyMap<NamedPrimitive<Name, Ref>>>
+      EmptyDepMapToNever<
+        SatisfyDependencies<
+          HelperDependencyMap<NamedPrimitive<Name, Ref>>,
+          Satisfied
+        >
+      >
     > & { readonly __craftNamedPrimitiveDeps?: Name })
   | PrimitiveExceptionMarker<ExceptionRef>
   | CraftExposeRequest<Name, NamedPrimitive<Name, Ref>>,
   NamedPrimitive<Name, Ref>,
   unknown
 >;
+
+/**
+ * A named primitive created when `yield*` drives it, so that providers can be
+ * added before it exists:
+ * `query('users', {...}).pipe(withProviders(() => [provideUserApi()]))`.
+ * The services a provider satisfies leave the primitive's dependencies.
+ * `state`, `query`, `mutation`, `asyncProcess` and `craftMethod` return it; the
+ * other named primitives are created eagerly and have no `.pipe`.
+ */
+export type PipeableNamedCraftPrimitiveGen<
+  Name extends string,
+  Ref,
+  ExceptionRef = Ref,
+  Satisfied extends string = never,
+> = NamedCraftPrimitiveGen<Name, Ref, ExceptionRef, Satisfied> & {
+  pipe<const Providers extends readonly Provider[]>(
+    operator: PrimitiveProvidersOperator<Providers>,
+  ): PipeableNamedCraftPrimitiveGen<
+    Name,
+    ScopedPrimitiveRef<
+      Ref,
+      Providers,
+      Satisfied | ProvidedServiceNames<Providers>
+    >,
+    ExceptionRef,
+    Satisfied | ProvidedServiceNames<Providers>
+  >;
+};
+
+/**
+ * The primitive reference once a scope provides some of its services: the
+ * dependencies it carries lose them too, so that an insertion exposing it to
+ * its parent does not hand the parent a dependency the primitive satisfied.
+ * A callable ref (a `craftMethod`) keeps its signature.
+ */
+type ScopedPrimitiveRef<Ref, Providers, Provided extends string> = [
+  Provided | PrimitiveProviderYields<Providers>,
+] extends [never]
+  ? Ref
+  : (Ref extends (this: infer This, ...args: infer Args) => infer Result
+      ? (this: This, ...args: Args) => Result
+      : unknown) &
+      Pick<Ref, Exclude<keyof Ref, typeof SERVICE_HELPER_DEPENDENCIES>> &
+      ServiceHelperDependencies<
+        SatisfyDependencies<
+          PrimitiveDependenciesWithProviders<Ref, Providers>,
+          Provided
+        >
+      >;
+
+/** A service provided locally may itself need services from the parent. */
+type PrimitiveDependenciesWithProviders<Ref, Providers> = [
+  PrimitiveProviderYields<Providers>,
+] extends [never]
+  ? HelperDependencyMap<Ref>
+  : MergeServiceDependencyMaps<
+      HelperDependencyMap<Ref>,
+      CompleteServiceDependencyMapFromYielded<
+        PrimitiveProviderYields<Providers>
+      >
+    >;
+
+/** The dependencies of a primitive minus the services a scope provides. */
+export type SatisfyDependencies<Deps, Satisfied extends string> = [
+  Satisfied,
+] extends [never]
+  ? Deps
+  : { [K in keyof Deps as K extends Satisfied ? never : K]: Deps[K] };
+
+type PrimitiveProviderYields<Providers> =
+  ProviderMetadata<Providers> extends infer Meta
+    ? Meta extends { yielded: infer Yielded }
+      ? Yielded
+      : never
+    : never;
+
+/**
+ * An operator that declares the providers of a primitive's own scope. Built by
+ * `withProviders(() => [...])`; its list is read when the primitive is created.
+ */
+export type PrimitiveProvidersOperator<
+  Providers extends readonly Provider[] = readonly Provider[],
+> = ProvidersOperator<undefined, Providers>;
 
 /** A generator's `Yielded` union without its exposure requests. */
 export type WithoutExposeRequests<Yielded> =
@@ -279,6 +387,62 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
   return Object.assign(gen, {
     [CRAFT_PRIMITIVE_GEN_MARKER]: true,
   }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
+}
+
+/**
+ * A named primitive whose ref is created when `yield*` drives it, not when it
+ * is called: what `.pipe(withProviders(...))` adds is in the scope before the
+ * ref exists. `build` receives the providers the pipe declared.
+ */
+export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
+  name: Name,
+  build: (providers: readonly Provider[]) => Ref,
+  options?: Parameters<typeof createNamedPrimitiveGen>[2],
+  declared: readonly (() => readonly Provider[])[] = [],
+  ...owner: [declarationInjector?: CraftInjector | undefined]
+): PipeableNamedCraftPrimitiveGen<Name, Ref> {
+  // Only an omitted owner captures the ambient injector. Recursing from pipe
+  // forwards the original owner, including an explicit absence.
+  const declarationInjector = owner.length ? owner[0] : ambientInjector();
+  const gen = (function* () {
+    // The primitive belongs to the injector it was declared in, as when it was
+    // created at the call; one declared with none takes the ambient one of
+    // whoever drives it. The provider lists are read in that same context, so a
+    // list may `inject(...)` what the declaration could.
+    const create = (): Ref => build(declared.flatMap((list) => list()));
+    const ref = declarationInjector
+      ? runInCraftContext(declarationInjector, create)
+      : create();
+    return yield* createNamedPrimitiveGen(name, ref, options);
+  })();
+
+  return Object.assign(gen, {
+    [CRAFT_PRIMITIVE_GEN_MARKER]: true,
+    pipe: (operator: PrimitiveProvidersOperator) => {
+      const readProviders = operator?.[PROVIDERS_CALLBACK];
+      if (typeof readProviders !== 'function') {
+        throw new Error(
+          'A primitive can only be piped through withProviders(...).',
+        );
+      }
+      return createLazyNamedPrimitiveGen(
+        name,
+        build,
+        options,
+        [...declared, () => readProviders(undefined)],
+        declarationInjector,
+      );
+    },
+  }) as PipeableNamedCraftPrimitiveGen<Name, Ref>;
+}
+
+/** The injector a primitive is declared in, when there is one. */
+function ambientInjector(): CraftInjector | undefined {
+  try {
+    return inject(CraftInjector);
+  } catch {
+    return undefined;
+  }
 }
 
 /**

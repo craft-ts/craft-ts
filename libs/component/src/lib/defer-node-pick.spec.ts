@@ -31,7 +31,7 @@ const ProvidingParent = craftComponent(
       ).pick('DeferPickPanel', { trigger: 'immediate' }),
     ]);
   },
-).pipe(withProviders([provideDeferPickCounter()]));
+).pipe(withProviders(() => [provideDeferPickCounter()]));
 
 describe('deferNode(loader).pick(name, options)', () => {
   it("carries the picked component's contract into an inline template", () => {

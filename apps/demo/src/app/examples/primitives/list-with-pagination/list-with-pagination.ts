@@ -193,6 +193,6 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
       ),
     ]),
   ]),
-).pipe(withProviders([provideListWithPaginationView()]));
+).pipe(withProviders(() => [provideListWithPaginationView()]));
 
 export default ListWithPagination;
