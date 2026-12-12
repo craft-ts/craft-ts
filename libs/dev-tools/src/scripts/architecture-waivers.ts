@@ -32,6 +32,7 @@ export const ARCHITECTURE_RULE_NAMES = [
   'server-function-architecture',
   'input-action-forms',
   'mutation-react-on',
+  'client-storage-write-ownership',
   'style-only-design-system',
   'style-local-axis-bound',
   'style-obligations-discharged',
@@ -61,6 +62,7 @@ export type ArchitectureWaiverTarget<
 > =
   | C['components'][number]
   | `file:${string}`
+  | `client-storage-entry:${string}`
   | `obligation:${string}`
   | `css-var:${string}`
   | `service:${C['services'][number]}`
