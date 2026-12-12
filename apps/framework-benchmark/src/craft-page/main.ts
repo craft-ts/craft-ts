@@ -3,7 +3,12 @@ import {
   provideCraftRootComponent,
   type CraftAppRef,
 } from '@craft-ts/component';
-import { craftAppConfig, craftUse, runInCraftContext } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  craftUse,
+  runInCraftContext,
+  withProviders,
+} from '@craft-ts/core';
 import { begin, installHandlers } from '../page-common.js';
 import { App, page } from './app.js';
 import { Page } from './store.js';
@@ -14,7 +19,9 @@ function mountApp() {
   app = bootstrapCraft({
     host: document.getElementById('mount')!,
     mode: 'production',
-    config: craftAppConfig({ providers: [provideCraftRootComponent(App)] }),
+    config: craftAppConfig().pipe(
+      withProviders(() => [provideCraftRootComponent(App)]),
+    ),
   });
 }
 

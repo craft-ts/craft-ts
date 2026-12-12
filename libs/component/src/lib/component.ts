@@ -29,6 +29,8 @@ import type { ComponentNode, CraftNodeChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import { currentCraftRenderContext, ɵComponentVNode } from './render/vnode';
 import { ɵasGeneratorTemplate } from './factory-runtime';
+import { ɵPRIMITIVE_PROVIDERS } from '@craft-ts/core/internal';
+import { providersOperator } from './provider-operator';
 
 type ProvidersFromMeta<Meta extends ComponentMeta> = Meta extends {
   readonly providers: infer Providers;
@@ -231,7 +233,11 @@ function createCraftComponent<
       directives.reduce<unknown>((current, directive) => {
         const currentComponent = current as CraftComponent<any>;
         const resolvedDirective = (
-          CRAFT_DIRECTIVE in directive ? directive : directive(currentComponent)
+          CRAFT_DIRECTIVE in directive
+            ? directive
+            : typeof directive === 'function'
+              ? directive(currentComponent)
+              : sharedProvidersOperator(directive)
         ) as { readonly [CRAFT_DIRECTIVE]: DirectiveDefinition };
         const applied = resolvedDirective[CRAFT_DIRECTIVE];
         const currentDefinition = currentComponent[CRAFT_COMPONENT];
@@ -320,6 +326,22 @@ function stableProvidersOf(
   }
   const { providers, ...rest } = operator;
   return { ...rest, componentProviders: () => providers };
+}
+
+/**
+ * `withProviders(...)` of `@craft-ts/core`, which a primitive and an app config
+ * also take: a list read where the operator is applied.
+ */
+function sharedProvidersOperator(operator: object): object {
+  const providers = (
+    operator as { readonly [ɵPRIMITIVE_PROVIDERS]?: () => readonly never[] }
+  )[ɵPRIMITIVE_PROVIDERS];
+  if (typeof providers !== 'function') {
+    throw new Error(
+      'A component can only be piped through a directive, an operator, or withProviders(...).',
+    );
+  }
+  return providersOperator({ providers: providers() });
 }
 
 type DirectiveDefinition = {

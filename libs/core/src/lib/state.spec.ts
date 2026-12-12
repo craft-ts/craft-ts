@@ -1,4 +1,5 @@
 import { computed, linkedSignal, Signal, signal } from './host/craft-compat';
+import { withProviders } from './with-providers';
 import { state, StateOutput } from './state';
 import { signalSource } from './signal-source';
 import { afterRecomputation } from './after-recomputation';
@@ -6,7 +7,11 @@ import { Source$, source$ } from './source$';
 import { on$ } from './on$';
 import type { InsertionStateFactoryContext } from './query.core';
 import { craftPipe } from './craft-pipe';
-import { craftService, type CraftServiceProvider } from './craft-service';
+import {
+  craftService,
+  type CraftServiceProvider,
+  type GetServiceDependencies,
+} from './craft-service';
 import type { ExtractDeps } from './branded-component/branded-component';
 import {
   provideFnWrapObserver,
@@ -137,15 +142,11 @@ describe('state', () => {
 
     runInCraftContext(() => {
       craftUse(
-        state(
-          'counter',
-          { $self: 0, providers: [observer] },
-          function* ({ update }) {
-            yield* craftMethod('increment', () =>
-              update((current) => current + 1),
-            );
-          },
-        ),
+        state('counter', { $self: 0 }, function* ({ update }) {
+          yield* craftMethod('increment', () =>
+            update((current) => current + 1),
+          );
+        }).pipe(withProviders(() => [observer])),
       );
     });
 
@@ -587,13 +588,14 @@ describe('state — $self config with providers', () => {
           $self: function* () {
             return 0;
           },
-          providers: [
+        }).pipe(
+          withProviders(() => [
             provideFnWrapper(
               'Warning: dependency injection here is not type-safe and may fail at runtime',
               trackingWrapper,
             ),
-          ],
-        }),
+          ]),
+        ),
       );
 
       expect(callLog).toEqual(['state-factory']);
@@ -615,16 +617,17 @@ describe('state — $self config with providers', () => {
           'myState',
           {
             $self: 0,
-            providers: [
-              provideFnWrapper(
-                'Warning: dependency injection here is not type-safe and may fail at runtime',
-                trackingWrapper,
-              ),
-            ],
           },
           function* ({ update }) {
             yield* craftMethod('increment', () => update((v) => v + 1));
           },
+        ).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
         ),
       );
 
@@ -651,16 +654,17 @@ describe('state — $self config with providers', () => {
           'withProvider',
           {
             $self: 0,
-            providers: [
-              provideFnWrapper(
-                'Warning: dependency injection here is not type-safe and may fail at runtime',
-                trackingWrapper,
-              ),
-            ],
           },
           function* ({ update }) {
             yield* craftMethod('increment', () => update((v) => v + 1));
           },
+        ).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
         ),
       );
       const withoutProvider = craftUse(
@@ -687,39 +691,36 @@ describe('state — $self config with providers', () => {
     });
   });
 
-  it('typing: satisfied BrandedServiceProvider deps are removed from ExtractDeps', async () => {
+  it('typing: a piped provider removes the service it satisfies from the host', async () => {
     const { LocalCounter, provideLocalCounter } = craftService(
       { name: 'LocalCounter', providedIn: 'toProvide' },
       function* () {
         yield* craftExpose('value', () => 1);
       },
     );
-
-    if (false) {
-      const withoutProviders = craftUse(
-        state('withoutProviders', function* () {
+    const { Bare } = craftService(
+      { name: 'Bare', providedIn: 'global' },
+      function* () {
+        yield* state('bare', function* () {
           const counter = yield* LocalCounter();
           return counter.value();
-        }),
-      );
-      type WithoutDeps = ExtractDeps<typeof withoutProviders>;
-      expectTypeOf<
-        'LocalCounter' extends keyof WithoutDeps ? true : false
-      >().toEqualTypeOf<true>();
-
-      const withProviders = craftUse(
-        state('withProviders', {
-          $self: function* () {
-            const counter = yield* LocalCounter();
-            return counter.value();
-          },
-          providers: [provideLocalCounter()],
-        }),
-      );
-      type WithDeps = ExtractDeps<typeof withProviders>;
-      expectTypeOf<
-        'LocalCounter' extends keyof WithDeps ? true : false
-      >().toEqualTypeOf<false>();
-    }
+        });
+      },
+    );
+    const { Scoped } = craftService(
+      { name: 'Scoped', providedIn: 'global' },
+      function* () {
+        yield* state('scoped', function* () {
+          const counter = yield* LocalCounter();
+          return counter.value();
+        }).pipe(withProviders(() => [provideLocalCounter()]));
+      },
+    );
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof Bare>['dependencies']
+    >().toEqualTypeOf<'LocalCounter'>();
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof Scoped>['dependencies']
+    >().toEqualTypeOf<never>();
   });
 });

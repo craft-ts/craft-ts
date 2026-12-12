@@ -1,4 +1,4 @@
-import { provideCraftRootComponent } from '@craft-ts/component';
+import { provideCraftRootComponent, withProviders } from '@craft-ts/component';
 import {
   craftAppConfig,
   provideDefaultServerFunctionTransport,
@@ -12,13 +12,13 @@ import { ssrRoutes } from './app.routes';
 
 const developmentProviders = import.meta.env.DEV ? provideCraftDevTools() : [];
 
-const commonAppConfigDefinition = {
-  providers: [
+const commonAppConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(ssrRoutes.toRoutes()),
-  ],
-};
+  ]),
+);
 
 /**
  * Creates an isolated SSR configuration for one request.
@@ -27,22 +27,16 @@ const commonAppConfigDefinition = {
  * direct registry invocation while renderCraft is running on the server.
  */
 export function createSsrAppConfig(application: Pick<Server, 'invoke'>) {
-  return craftAppConfig({
-    ...commonAppConfigDefinition,
-    providers: [
-      ...commonAppConfigDefinition.providers,
+  return commonAppConfig.pipe(
+    withProviders(() => [
       provideServerFunctionTransport((request) =>
         application.invoke(request.id, request.input, request.context),
       ),
-    ],
-  });
+    ]),
+  );
 }
 
 /** Browser entry point: server functions use their normal HTTP transport. */
-export const appConfig = craftAppConfig({
-  ...commonAppConfigDefinition,
-  providers: [
-    ...commonAppConfigDefinition.providers,
-    provideDefaultServerFunctionTransport(),
-  ],
-});
+export const appConfig = commonAppConfig.pipe(
+  withProviders(() => [provideDefaultServerFunctionTransport()]),
+);

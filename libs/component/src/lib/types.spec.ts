@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { craftExpose, type CraftServiceInput } from '@craft-ts/core';
+import {
+  craftExpose,
+  type CraftServiceInput,
+  craftRoute,
+} from '@craft-ts/core';
 import { ɵcomputed as computed } from '@craft-ts/core/internal';
 import { Context, Effect, Layer } from 'effect';
 import { expectTypeOf, it } from 'vitest';
@@ -947,12 +951,9 @@ it('propagates an Effect service used by transitionGuardEffect into the route DI
   type _MissingCanRun = CanRun<MissingRouteCheck>;
 
   const providedRoutes = craftRoutes('effectGuardProvided', [
-    {
-      path: 'checkout',
-      ...loadCraftComponent(async () => component, [
-        provideLayer(policyLayer),
-      ] as const),
-    },
+    craftRoute('checkout', {
+      ...loadCraftComponent(async () => component),
+    }).withProviders(() => [provideLayer(policyLayer)] as const),
   ]);
   type ProvidedEffectServices = ProvidedEffectServicesOfRoute<
     typeof providedRoutes.effectGuardProvidedRoutes._routes,

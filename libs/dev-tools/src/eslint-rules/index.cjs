@@ -151,7 +151,6 @@ const noExplicitCraftInsertionType = require('./no-explicit-craft-insertion-type
 const noCraftPrimitiveTypeAssertion = require('./no-craft-primitive-type-assertion.cjs');
 const preferInsertDeepYieldable = require('./prefer-insert-deep-yieldable.cjs');
 const preferInlineEffectInsertion = require('./prefer-inline-effect-insertion.cjs');
-const preferInlineRouteProviders = require('./prefer-inline-route-providers.cjs');
 const preferQueryMethodOverStateTrigger = require('./prefer-query-method-over-state-trigger.cjs');
 const noInjectionToken = require('./no-injection-token.cjs');
 const noAuthoredCraftToken = require('./no-authored-craft-token.cjs');
@@ -239,7 +238,8 @@ const plugin = {
     'prefer-craft-route-over-page-state': preferCraftRouteOverPageState,
     'no-type-assertions-in-template': noTypeAssertionsInTemplate,
     'no-raw-for-index': noRawForIndex,
-    'no-positional-form-binding-in-keyed-row': noPositionalFormBindingInKeyedRow,
+    'no-positional-form-binding-in-keyed-row':
+      noPositionalFormBindingInKeyedRow,
     'no-craft-computed-in-component': noCraftComputedInComponent,
     'no-component-service-binding': noComponentServiceBinding,
     'no-explicit-craft-template-return-type': noExplicitCraftTemplateReturnType,
@@ -251,7 +251,8 @@ const plugin = {
     'no-type-assertions-in-craft-code': noTypeAssertionsInCraftCode,
     'no-ephemeral-template-form-state': noEphemeralTemplateFormState,
     'require-form-for-input-action': requireFormForInputAction,
-    'require-craft-fields-in-submitted-forms': requireCraftFieldsInSubmittedForms,
+    'require-craft-fields-in-submitted-forms':
+      requireCraftFieldsInSubmittedForms,
     'require-assert-exhaustive-route-exceptions':
       requireAssertExhaustiveRouteExceptions,
     'require-pending-component-di-check': requirePendingComponentDiCheck,
@@ -333,7 +334,6 @@ const plugin = {
     'no-craft-primitive-type-assertion': noCraftPrimitiveTypeAssertion,
     'prefer-insert-deep-yieldable': preferInsertDeepYieldable,
     'prefer-inline-effect-insertion': preferInlineEffectInsertion,
-    'prefer-inline-route-providers': preferInlineRouteProviders,
     // Backwards-compatible alias; use no-effect-outside-loaders in new configs.
     'no-effect-in-params': noEffectOutsideLoaders,
     'prefer-query-method-over-state-trigger': preferQueryMethodOverStateTrigger,

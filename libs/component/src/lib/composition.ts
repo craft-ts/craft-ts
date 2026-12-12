@@ -1,8 +1,14 @@
-import type { AnyCraftException, CraftServiceProvider } from '@craft-ts/core';
+import type {
+  AnyCraftException,
+  CraftServiceProvider,
+  PrimitiveProvidersOperator,
+} from '@craft-ts/core';
+import { ɵPRIMITIVE_PROVIDERS } from '@craft-ts/core/internal';
 import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import { craftDirective } from './directive';
+import { providersOperator } from './provider-operator';
 import { craftComponent } from './component';
 import {
   COMPONENT_OPERATOR,
@@ -15,29 +21,6 @@ import {
   type CraftComponent,
   type TemplateInput,
 } from './types';
-
-/**
- * The operator of a provider scope: a list known where the operator is applied
- * (`providers`), or one built once per rendered instance (`componentProviders`).
- */
-function providersOperator<Providers extends readonly CraftServiceProvider[]>(
-  definition:
-    | { readonly providers: Providers }
-    | { readonly componentProviders: (inputs: object) => Providers },
-): ComponentOperator<Providers> {
-  const operator = craftDirective(
-    'withProviders',
-    {},
-    {},
-    definition,
-  ) as unknown as ComponentOperator<Providers>;
-
-  Object.defineProperty(operator, COMPONENT_OPERATOR, {
-    value: { kind: 'providers', ...definition },
-    enumerable: false,
-  });
-  return operator;
-}
 
 /**
  * Declares the providers of a component's own scope.
@@ -53,22 +36,42 @@ function providersOperator<Providers extends readonly CraftServiceProvider[]>(
  * A callback that declares no parameter reads nothing from the instance: it is
  * read once, where the operator is applied, and the component's scope is
  * prepared from that list.
+ *
+ * The same operator pipes onto a primitive (`query(...).pipe(withProviders(…))`)
+ * or an application config (`craftAppConfig().pipe(withProviders(…))`): one
+ * name for every host that takes providers. There it has no inputs to read.
  */
 export function withProviders<
   Factory extends ComponentFactory,
   const Providers extends readonly CraftServiceProvider[],
 >(
   providers: (inputs: TemplateInput<Factory>) => Providers,
-): (component: {
+): ((component: {
   readonly [CRAFT_COMPONENT]: { readonly template: Factory };
-}) => ComponentOperator<Providers> {
-  return () =>
+}) => ComponentOperator<Providers>) &
+  PrimitiveProvidersOperator<Providers> {
+  const forComponent = () =>
     providers.length === 0
       ? providersOperator({ providers: (providers as () => Providers)() })
       : providersOperator({
           componentProviders: providers as (inputs: object) => Providers,
         });
+  return Object.assign(forComponent, {
+    [ɵPRIMITIVE_PROVIDERS]: () => providers(noInputs as TemplateInput<Factory>),
+  });
 }
+
+/** What a callback written for a component reads when it is piped elsewhere. */
+const noInputs = new Proxy(
+  {},
+  {
+    get(_target, property) {
+      throw new Error(
+        `withProviders: input '${String(property)}' only exists on a component; a primitive or an application config has none.`,
+      );
+    },
+  },
+);
 
 /**
  * The providers of a conditional scope. `when` reads the component's inputs the

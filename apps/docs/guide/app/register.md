@@ -68,11 +68,10 @@ Then add the providers returned by `provideRegisterForCounter()` to the scope
 that should observe the instances:
 
 ```ts
-export const RegisterForDemo = craftComponent({
-  name: 'RegisterForDemo',
-  providers: [provideRegisterForCounter()],
+export const RegisterForDemo = craftComponent(
+  'RegisterForDemo',
   // ...
-});
+).pipe(withProviders(() => [provideRegisterForCounter()]));
 ```
 
 By default the registry also includes `global` services resolved under that

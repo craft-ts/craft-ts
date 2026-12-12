@@ -196,7 +196,9 @@ const App = craftComponent('PerformanceSmoke', () =>
 
 const started = performance.now();
 bootstrapCraft({
-  config: craftAppConfig({ providers: [provideCraftRootComponent(App)] }),
+  config: craftAppConfig().pipe(
+    withProviders(() => [provideCraftRootComponent(App)]),
+  ),
   mode:
     parameters.get('runtime') === 'development' || import.meta.env.DEV
       ? 'development'

@@ -194,6 +194,77 @@ Context requirements are also directional: only an ancestor element satisfies a
 `requires(...)`. A provider on a sibling or in another branch that used to
 answer it must move up to a common ancestor.
 
+### Providers via pipe
+
+Providers are attached with one operator, `.pipe(withProviders(() => [...]))`
+(exported by `@craft-ts/component` and `@craft-ts/core`), on primitives and the
+app, and with the route builder's `.withProviders(...)` on routes. The
+`providers` config key is gone from `state`, `query`, `mutation`,
+`asyncProcess`, `craftMethod`, `craftAppConfig` and route definitions;
+`loadCraftComponent(loader)` no longer takes a providers list. `craftService`
+keeps its own `providers`.
+
+```ts
+// Primitive — Before
+query('userQuery', {
+  providers: [provideUserApiService()],
+  params: () => true,
+  loader: function* () {
+    return yield* UserApiService.get();
+  },
+});
+
+// Primitive — After (created lazily when `yield*` runs it)
+query('userQuery', {
+  params: () => true,
+  loader: function* () {
+    return yield* UserApiService.get();
+  },
+}).pipe(withProviders(() => [provideUserApiService()]));
+
+// craftMethod — Before / After
+craftMethod({ name: 'save', providers: [provideLogger()] }, fn);
+craftMethod('save', fn).pipe(withProviders(() => [provideLogger()]));
+
+// App — Before
+export const appConfig = craftAppConfig({
+  appStart: { Log },
+  providers: [provideX()],
+});
+
+// App — After
+export const appConfig = craftAppConfig({ appStart: { Log } }).pipe(
+  withProviders(() => [provideX()]),
+);
+
+// Route — Before
+{
+  path: 'admin',
+  ...loadCraftComponent(() => import('./admin'), [provideAdmin()] as const),
+  handleExceptions,
+}
+
+// Route — After
+craftRoute(
+  'admin',
+  { ...loadCraftComponent(() => import('./admin')) },
+  handleExceptions,
+).withProviders(() => [provideAdmin()]);
+```
+
+The services that piped providers satisfy are removed from the host service's
+dependencies. The ESLint rule `craft-ts/prefer-inline-route-providers` is
+removed. Run the codemod to rewrite all three forms:
+
+```shell
+npx craft-migrate-providers --write
+```
+
+It accepts `--root`, `--check`, `--fail-on-manual` and `--core-module`. It reports
+as manual diagnostics a spread in `craftAppConfig`, a route with providers in
+several places, a `withProviders` imported from another module, and a
+`loadCraftComponent` outside a route list.
+
 ### AI tooling lives in `@craft-ts/ai`
 
 `@craft-ts/core` and `@craft-ts/component` no longer export any AI symbol.

@@ -91,10 +91,12 @@ Order matters — a wrapper that modifies the `hostName` a registry consumes mus
 be declared **before** that registry's wrapper:
 
 ```ts
-providers: [
-  provideTagBasedTargetRegistration,
-  provideRegisterForCounter(),
-],
+.pipe(
+  withProviders(() => [
+    provideTagBasedTargetRegistration,
+    provideRegisterForCounter(),
+  ]),
+)
 ```
 
 Wrappers chain in declaration order; the first is the outermost, exactly like

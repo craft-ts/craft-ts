@@ -22,7 +22,10 @@ import type {
   YieldableReactiveValue,
 } from '@craft-ts/core';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from '@craft-ts/core';
-import type { CraftServiceTransform } from '@craft-ts/core';
+import type {
+  CraftServiceTransform,
+  PrimitiveProvidersOperator,
+} from '@craft-ts/core';
 import type {
   CraftChannels,
   EmptyChannels,
@@ -1520,6 +1523,21 @@ export interface CraftComponent<
       Factory,
       Meta,
       Directive,
+      RootFactory,
+      ComponentDeps,
+      InitializationExceptions,
+      FieldExceptions,
+      TemplateDependencies,
+      Template,
+      Name
+    >;
+    /** `withProviders(...)` of `@craft-ts/core`, shared with primitives and apps. */
+    <const Providers extends readonly ComponentProvider[]>(
+      operator: PrimitiveProvidersOperator<Providers>,
+    ): PipedComponent<
+      Factory,
+      Meta,
+      ComponentOperator<Providers>,
       RootFactory,
       ComponentDeps,
       InitializationExceptions,

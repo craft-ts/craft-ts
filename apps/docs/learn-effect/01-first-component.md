@@ -62,12 +62,12 @@ The root component is provided in the app config and mounted by
 ```typescript
 // app.config.ts
 import { provideCraftRootComponent } from '@craft-ts/component';
-import { craftAppConfig } from '@craft-ts/core';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { App } from './app';
 
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRootComponent(App)],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 ```
 
 ```typescript

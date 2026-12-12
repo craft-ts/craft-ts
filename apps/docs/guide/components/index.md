@@ -181,9 +181,9 @@ The app root is a Craft component too:
 
 ```typescript
 // app.config.ts
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRootComponent(App)],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 ```
 
 ```typescript

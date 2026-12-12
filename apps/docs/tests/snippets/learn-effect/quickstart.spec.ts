@@ -66,15 +66,15 @@ export const Profile = craftComponent('EffectQuickstartProfile', function* () {
 import { provideCraftRootComponent, bootstrapCraft } from '@craft-ts/component';
 import { craftAppConfig, provideAppStart } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideCraftRootComponent(Profile),
     provideLayer(UserRepositoryLive),
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ],
-});
+  ]),
+);
 
 export const start = () => bootstrapCraft({ config: appConfig });
 // #endregion bootstrap

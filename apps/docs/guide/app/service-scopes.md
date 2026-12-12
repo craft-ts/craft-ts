@@ -71,7 +71,7 @@ resolved. `appStart: true` makes the service eager during app initialization.
 
 - Use `toProvide` for state that belongs to a component or route, even if the
   owning component is its only consumer. Put `provideX()` in that component's
-  or route's providers. If configuration comes from component inputs, pass it
+  `withProviders(...)` or that route's `.withProviders(...)`. If configuration comes from component inputs, pass it
   once with `withProviders(callback)`; consumers then call `X()` without
   repeating those values.
 - Use `function` for reusable per-call work composed by other services. Each
@@ -92,11 +92,22 @@ resolved. `appStart: true` makes the service eager during app initialization.
 | Owner                       | Where                                                                                                            |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Component                   | `.pipe(withProviders(inputs => [...]))`; `.pipe(withDynamicProviders(...))` when a condition picks the providers |
-| Route                       | `{ providers: [...] }`, or `craftRoute(...).withProviders(helpers => [...])`                                     |
+| Route                       | `craftRoute(...).withProviders(helpers => [...])`                                                                |
 | Service                     | `providers` in the `craftService` config; its `$provided` values are passed through `provideX({ ... })`          |
-| Primitive and `craftMethod` | `providers` in their config (`state`, `query`, `mutation`, `asyncProcess`, `craftMethod`)                        |
+| Primitive and `craftMethod` | `.pipe(withProviders(() => [...]))` on `state`, `query`, `mutation`, `asyncProcess`, `craftMethod`               |
 | Insertion                   | no attachment point of its own: it inherits the scope of its primitive                                           |
-| App                         | `craftAppConfig({ providers: [...] })`                                                                           |
+| App                         | `craftAppConfig().pipe(withProviders(() => [...]))`                                                              |
+
+A single `withProviders(...)` serves the component, the primitive, the route
+(through the builder's `.withProviders`) and the app. It is exported by
+`@craft-ts/component` and by `@craft-ts/core`, the callback is read once, and
+you can pipe it several times (for instance from a shared `craftAppConfig()`
+base).
+
+**Services.** A service is not piped: `craftService` returns a destructured
+object of helpers, so `providers` stays in its config. One alternative would be
+a composable definition written before the helpers, so that a service would
+also take `.pipe(withProviders(...))`; it is not implemented.
 
 The component's `withProviders` and the route's `.withProviders` have the same
 shape: a callback that receives the typed readers of the host (the component's
@@ -123,7 +134,7 @@ const same = runInCraftContext(injector, () => injector.get(CraftInjector));
 ```
 
 A `provide…` helper that returns several providers at once returns
-`CraftProviders`; spread it into any `providers` array.
+`CraftProviders`; spread it into any `withProviders(() => [...])` list.
 
 ## See Also
 

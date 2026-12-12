@@ -519,7 +519,7 @@ function hasPrimitiveName(call: CallExpression): boolean {
  * The name a call already carries, if any.
  *
  * `acceptObjectForm` is only true for `craftComputed` / `craftMethod`, whose
- * name may be given as `{ name: 'foo', providers: [...] }`. For the five
+ * name may be given as `{ name: 'foo' }`. For the five
  * primitives the first argument is the *config*, and `state({ name: 'romain',
  * password: 'x' })` would otherwise look deceptively like a named call.
  */
