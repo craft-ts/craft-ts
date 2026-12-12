@@ -19,7 +19,7 @@ function declaredAppRoutes(): string[] {
     new URL('../client/app.routes.ts', import.meta.url),
     'utf8',
   );
-  const union = /type EcommerceRoutePath = ([^;]+);/.exec(source)?.[1] ?? '';
+  const union = /type EcommerceRoutePath =\s*([^;]+);/.exec(source)?.[1] ?? '';
   return [...union.matchAll(/'([^']*)'/g)].map(([, path]) => `/${path}`);
 }
 
