@@ -10,6 +10,9 @@ import {
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import type { DependencyGraph } from '@craft-ts/dev-tools';
+// The slice helpers are internal to dev-tools: this architecture script runs on
+// the workspace sources, as the vitest configs do.
+// eslint-disable-next-line @nx/enforce-module-boundaries
 import {
   createSliceIndex,
   impactOf,
