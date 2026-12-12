@@ -114,20 +114,17 @@ wrapper.
 
 ## Composing providers and exception handlers
 
-`withProviders` configures the provider scope of a component before it is
-invoked. `catchTag.exhaustive` is a logic boundary: each handler is a
+`withProviders(callback)` from `@craft-ts/core` configures the provider scope of a
+component before it is invoked. The scope is built once per rendered instance and stays stable;
+see [Providers configured by component inputs](#providers-configured-by-component-inputs).
+`catchTag.exhaustive` is a logic boundary: each handler is a
 generator that can call a service or perform another logic operation. It must
 not return template children. Use `catchNode.exhaustive` or
 `matchNode.exhaustive` when the exception should produce DOM.
 
 ```ts
-import { abstract, craftException, craftService } from '@craft-ts/core';
-import {
-  catchTag,
-  craftComponent,
-  p,
-  withProviders,
-} from '@craft-ts/component';
+import { abstract, craftException, craftService, withProviders } from '@craft-ts/core';
+import { catchTag, craftComponent, p } from '@craft-ts/component';
 
 const noAccess = craftException({ _tag: 'NO_ACCESS' });
 const { RestrictedData, provideRestrictedData } = craftService(
@@ -144,7 +141,7 @@ const MyRestrictedCraftComponent = craftComponent(
 );
 
 const Restricted = MyRestrictedCraftComponent.pipe(
-  withProviders([
+  withProviders(() => [
     provideRestrictedData(() =>
       currentUserCanRead() ? 'available' : noAccess,
     ),
@@ -159,37 +156,41 @@ const Restricted = MyRestrictedCraftComponent.pipe(
 Restricted();
 ```
 
-Providers are evaluated before the component template. If a provider reads a
-signal, changing that signal recreates the composed rendering, including the
-provider scope. The handler generator runs for the exception state. Since
-`catchTag` does not render a template, use `catchNode` or `matchNode` for a
-visual fallback.
+Providers are evaluated once, before the component template; their scope is not
+recreated when a signal changes. The handler generator runs for the exception
+state. Since `catchTag` does not render a template, use `catchNode` or
+`matchNode` for a visual fallback.
 
 The component adapter reuses the exhaustive `catchTag` rules from the core and
 the composed component carries the exception codes produced by its initializer
 and providers. The providers also participate in the normal Craft DI graph, so
-they can satisfy dependencies used by the component and its children. The
-variadic component `.pipe(...)` overload is currently kept permissive to avoid
-excessive TypeScript instantiation depth; runtime dispatch still rejects an
-unhandled exception code.
+they can satisfy dependencies used by the component and its children. A
+`.pipe(...)` pairing `withProviders` with another provider declaration or an
+exception handler keeps the component's type contract. The legacy two-directive
+form without `withProviders` remains permissive; runtime dispatch still rejects
+an unhandled exception code.
 
 ## Providers configured by component inputs
 
-Use `withComponentProviders` when a component-local service needs the component's
-inputs. Its callback receives the template's typed `Input<T>` readers and runs
-once per rendered instance. Each instance owns its provider configuration and DI
-scope. Updating an input, the template, or a host prop keeps that scope and its
-services alive.
+Use `withProviders(callback)` from `@craft-ts/core` for component-local providers.
+Its input-bound callback receives the template's typed `Input<T>` readers, like
+`craftRoute(...).withProviders(helpers => [...])` on a route, and runs once per
+rendered instance. Each instance owns a stable provider scope: the list and its
+order are fixed, and the services stay alive when an input, the template, or a
+host prop changes. The position in `.pipe(...)` does not matter, and several
+`withProviders` in one pipe keep their declaration order. A callback with no
+parameters is read when applied to a component and can also be reused on a
+primitive or `craftAppConfig()`; those hosts cannot supply component inputs.
 
-Before, a static `withProviders` list can only refer to values available
-outside the component instance:
+Before, a provider could only refer to values available outside the component
+instance, such as a global signal:
 
 ```ts
 const Profile = craftComponent(
   'Profile',
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.label),
 ).pipe(
-  withProviders([provideProfileContext({ profileId: selectedProfileId })]),
+  withProviders(() => [provideProfileContext({ profileId: selectedProfileId })]),
 );
 ```
 
@@ -202,22 +203,19 @@ The providers satisfy local dependencies and contribute their own dependencies
 and exception codes to the component's type contract. Chain another `.pipe(...)`
 to add an exception handler while preserving type inference.
 
-The list and its order must stay fixed. Put reactive variation in the values
-passed to services, such as the reader used by a `craftComputed` or query's
-`params`. Do not conditionally add, remove, or reorder providers. The recommended
+The list and its order are fixed. Variation goes through a reader (`Input<T>`)
+passed in the service's `$provided` and consumed by a `craftComputed` or a
+query's `params`, or through [`withDynamicProviders`](#providers-that-depend-on-a-condition).
+A provider that reads a signal directly in its factory does not make the scope
+reactive. Do not conditionally add, remove, or reorder providers. The recommended
 ESLint preset enforces this with
 [`craft-ts/require-fixed-component-provider-list`](/guide/routing/eslint-rules#fixed-component-provider-lists).
 The callback must be a concise arrow returning an array literal, without spreads
 or provider-selection branches. Helpers may contain their own implementation
 logic; the rule checks the declared list only.
 
-`withProviders` remains available with its existing reactive provider lifecycle
-described above. `withComponentProviders` selects a stable component scope; when
-combining provider operators, their entries retain declaration order and readers
-carry subsequent value changes.
-
 Use a `toProvide` service for state or context owned by this component, even if
-this component is its only consumer. `withComponentProviders` passes its inputs
+this component is its only consumer. `withProviders` passes its inputs
 once into that service's `$provided` configuration; the component and its
 children then resolve the same `X()` instance without repeating those inputs.
 Use a `function` service for reusable per-call logic composed by other services,
@@ -228,7 +226,7 @@ where each `X(inputs)` call should get a fresh context. See
 
 `withDynamicProviders` chooses the providers of a **child scope** from the
 component's inputs. Its callback receives the same input readers as
-`withComponentProviders`:
+`withProviders`:
 
 ```typescript
 const Page = craftComponent('Page', function* (inputs: {
@@ -239,7 +237,7 @@ const Page = craftComponent('Page', function* (inputs: {
   return p(`${stable.label}: ${service.label}`);
 });
 
-const Profile = Page.pipe(withProviders([provideStableView()])).pipe(
+const Profile = Page.pipe(withProviders(() => [provideStableView()])).pipe(
   withDynamicProviders((input) => ({
     when: function* () {
       return (yield* input.userId()) === '1';
@@ -280,7 +278,7 @@ children. A DOM fallback belongs to `catchNode` or `matchNode`.
 
 ```ts
 const SafeComponent = MyRestrictedCraftComponent.pipe(
-  withProviders([
+  withProviders(() => [
     provideRestrictedData(() =>
       currentUserCanRead() ? 'available' : noAccess,
     ),

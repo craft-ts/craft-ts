@@ -253,6 +253,6 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
       'Add row',
     ),
   ]),
-).pipe(withProviders([providePixelArtMatrixView()]));
+).pipe(withProviders(() => [providePixelArtMatrixView()]));
 
 export default PixelArtMatrix;

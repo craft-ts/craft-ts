@@ -288,11 +288,9 @@ describe('contract readers', () => {
     ]);
     const { parentRoutes } = craftRoutes('parent', [
       { path: 'team/:teamId', loadChildren: async () => childRoutes },
-      {
-        path: 'admin',
-        providers: [provideSession()],
+      craftRoute('admin', {
         loadChildren: async () => childRoutes,
-      },
+      }).withProviders(() => [provideSession()]),
     ]);
     type Route<Path extends string> = CraftRouteOf<typeof parentRoutes, Path>;
 

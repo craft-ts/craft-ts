@@ -54,7 +54,7 @@ describe('a parent that gives a child new inputs', () => {
           },
         }),
       ]);
-    }).pipe(withProviders([provideBatchCounter()]));
+    }).pipe(withProviders(() => [provideBatchCounter()]));
 
     const rendered = await renderCraftComponentOnTestHost(Parent as never);
     expect(seen).toEqual(['1-1-1']);

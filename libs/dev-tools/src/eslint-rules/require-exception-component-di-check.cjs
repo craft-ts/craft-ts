@@ -97,23 +97,32 @@ function collectRouteChecks(call, source, cascade, checks) {
       });
     }
 
+    // The providers of a route come from `.withProviders(...)`, or a plain
+    // route object's own `providers` array.
+    const providerCalls = [];
     const providers = propertyValue(def, 'providers');
     if (providers?.type === 'ArrayExpression') {
-      for (const provider of providers.elements) {
-        if (!isCall(provider, 'provideRouteLoadErrorComponent')) continue;
-        const deps = readComponentDeps(provider.arguments[0], source);
-        if (!deps) continue;
-        checks.push({
-          deps,
-          names: joinNames(cascade.names, [
-            ...baseNames,
-            'CraftRouteLoadError',
-            'CraftRouteLoadRecovery',
-          ]),
-          values: cascade.values,
-          label: `route load error component: ${path}`,
-        });
-      }
+      providerCalls.push(...providers.elements);
+    }
+    if (routeCall && routeCall !== entry) {
+      walk(entry.arguments[0], (node) => {
+        if (node?.type === 'CallExpression') providerCalls.push(node);
+      });
+    }
+    for (const provider of providerCalls) {
+      if (!isCall(provider, 'provideRouteLoadErrorComponent')) continue;
+      const deps = readComponentDeps(provider.arguments[0], source);
+      if (!deps) continue;
+      checks.push({
+        deps,
+        names: joinNames(cascade.names, [
+          ...baseNames,
+          'CraftRouteLoadError',
+          'CraftRouteLoadRecovery',
+        ]),
+        values: cascade.values,
+        label: `route load error component: ${path}`,
+      });
     }
 
     const handlers = routeCall

@@ -93,7 +93,7 @@ export const Counter = craftComponent(
       'Increment',
     ),
   ],
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 ```
 
 An app-wide service is `providedIn: 'global'`; another service consumes it by
@@ -255,7 +255,7 @@ execution mode:
 import { bootstrapCraft } from '@craft-ts/component';
 import { craftAppConfig } from '@craft-ts/core';
 
-const appConfig = craftAppConfig({ providers: [] }); // usually app/app.config.ts
+const appConfig = craftAppConfig(); // usually app/app.config.ts
 
 bootstrapCraft({
   config: appConfig,

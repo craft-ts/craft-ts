@@ -12,7 +12,7 @@ import {
   small,
   summary,
   textarea,
-  withComponentProviders,
+  withProviders,
   ul,
   type Input,
   type Output,
@@ -545,6 +545,4 @@ export const ReviewActionDialogs = craftComponent(
       ),
     ];
   },
-).pipe(
-  withComponentProviders((inputs) => [provideReviewActionDialogsView(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideReviewActionDialogsView(inputs)]));

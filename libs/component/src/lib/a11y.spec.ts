@@ -44,7 +44,7 @@ describe('heading outline', () => {
     const root = craftComponent('headingPageTitle', function* () {
       yield* HeadingPageTitleView();
       return heading('Liste des tâches');
-    }).pipe(withProviders([provideHeadingPageTitleView()]));
+    }).pipe(withProviders(() => [provideHeadingPageTitleView()]));
     const {
       nativeElement: element,
       flush,
@@ -68,7 +68,7 @@ describe('heading outline', () => {
         heading('Page'),
         headingSection([heading('Section')]),
       ]);
-    }).pipe(withProviders([provideHeadingNestedSectionsView()]));
+    }).pipe(withProviders(() => [provideHeadingNestedSectionsView()]));
     const {
       nativeElement: element,
       flush,
@@ -95,7 +95,7 @@ describe('heading outline', () => {
           ),
         ),
       );
-    }).pipe(withProviders([provideDeepView()]));
+    }).pipe(withProviders(() => [provideDeepView()]));
     const {
       nativeElement: element,
       flush,
@@ -134,7 +134,7 @@ describe('heading outline', () => {
         heading('Page'),
         headingRoot([heading('Dialog-like root')]),
       ]);
-    }).pipe(withProviders([provideHeadingRootPageView()]));
+    }).pipe(withProviders(() => [provideHeadingRootPageView()]));
     const {
       nativeElement: element,
       flush,
@@ -155,7 +155,7 @@ describe('heading outline', () => {
     const card = craftComponent('headingNeedCard', function* () {
       yield* HeadingNeedCardView();
       return heading('Card');
-    }).pipe(withProviders([provideHeadingNeedCardView()]));
+    }).pipe(withProviders(() => [provideHeadingNeedCardView()]));
     const exposed = card();
     expectTypeOf<
       CraftNodeChildrenHeadingNeed<typeof exposed>
@@ -175,7 +175,7 @@ describe('heading outline', () => {
     craftComponent('headingNeedParentOk', function* () {
       yield* HeadingNeedParentOkView();
       return headingSection([card()]);
-    }).pipe(withProviders([provideHeadingNeedParentOkView()]));
+    }).pipe(withProviders(() => [provideHeadingNeedParentOkView()]));
 
     craftComponent(
       'headingNeedParentBad',
@@ -197,7 +197,7 @@ describe('liveRegion', () => {
     const root = craftComponent('toast', function* () {
       yield* ToastView();
       return liveRegion('Copied');
-    }).pipe(withProviders([provideToastView()]));
+    }).pipe(withProviders(() => [provideToastView()]));
     const {
       nativeElement: element,
       flush,
@@ -222,7 +222,7 @@ describe('liveRegion persistence', () => {
     const root = craftComponent('liveRegionEmpty', function* () {
       yield* LiveRegionEmptyView();
       return liveRegion({ label: 'Notifications' }, '');
-    }).pipe(withProviders([provideLiveRegionEmptyView()]));
+    }).pipe(withProviders(() => [provideLiveRegionEmptyView()]));
     const {
       nativeElement: element,
       flush,
@@ -248,7 +248,7 @@ describe('skipLink', () => {
     const root = craftComponent('skipLinkShell', function* () {
       yield* SkipLinkShellView();
       return skipLink('main', 'Aller au contenu');
-    }).pipe(withProviders([provideSkipLinkShellView()]));
+    }).pipe(withProviders(() => [provideSkipLinkShellView()]));
     const {
       nativeElement: element,
       flush,

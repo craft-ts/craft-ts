@@ -43,7 +43,7 @@ describe('no-craft-component-return-type', () => {
     const source = `
       import { craftComponent, sealComponent, withProviders } from '@craft-ts/component';
 
-      const Piped: unknown = craftComponent('Piped', () => null).pipe(withProviders([]));
+      const Piped: unknown = craftComponent('Piped', () => null).pipe(withProviders(() => []));
       const Sealed: unknown = sealComponent(craftComponent('Sealed', () => null));
     `;
     const result = await lintText(source);

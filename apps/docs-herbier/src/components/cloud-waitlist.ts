@@ -294,4 +294,4 @@ export const CloudWaitlist = craftComponent('CloudWaitlist', function* () {
         ),
     ),
   ]);
-}).pipe(withProviders([provideCloudWaitlistView()]));
+}).pipe(withProviders(() => [provideCloudWaitlistView()]));

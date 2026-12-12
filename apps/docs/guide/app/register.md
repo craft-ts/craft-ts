@@ -68,11 +68,10 @@ Then add the providers returned by `provideRegisterForCounter()` to the scope
 that should observe the instances:
 
 ```ts
-export const RegisterForDemo = craftComponent({
-  name: 'RegisterForDemo',
-  providers: [provideRegisterForCounter()],
+export const RegisterForDemo = craftComponent(
+  'RegisterForDemo',
   // ...
-});
+).pipe(withProviders(() => [provideRegisterForCounter()]));
 ```
 
 By default the registry also includes `global` services resolved under that
@@ -108,7 +107,7 @@ const CounterChild = craftComponent(
     // The shortcut is bound as is: the renderer reads it and stays reactive.
     return div(Counter.counter);
   },
-).pipe(withProviders([provideCounter()]));
+).pipe(withProviders(() => [provideCounter()]));
 
 const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
@@ -138,7 +137,7 @@ const CounterBoard = craftComponent(
       forNode([1, 2, 3], () => CounterChild({})),
     ]);
   },
-).pipe(withProviders([provideRegisterForCounter()]));
+).pipe(withProviders(() => [provideRegisterForCounter()]));
 ```
 
 When a child is added, its `Counter` appears in the group. When it leaves the

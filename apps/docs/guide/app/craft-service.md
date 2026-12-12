@@ -121,19 +121,20 @@ contexts. Pass all per-call values as ordinary inputs, such as
 
 Provider-scoped services have no call-site bindings. Put their values under
 `$provided` and pass them when registering the service. When values come from a
-component's own inputs, use `withComponentProviders` so each rendered component
-instance gets one configured service scope:
+component's own inputs, use `withProviders(callback)`: the callback receives the
+inputs and each rendered component instance gets one stable configured service
+scope:
 
 ```typescript
 import {
   craftComponent,
   p,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
 import {
   craftComputed,
   craftService,
+  withProviders,
   type CraftServiceInput,
 } from '@craft-ts/core';
 
@@ -152,7 +153,7 @@ const Profile = craftComponent(
   'Profile',
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.profileId),
 ).pipe(
-  withComponentProviders(({ profileId }) => [
+  withProviders(({ profileId }) => [
     provideProfileContext({ profileId }),
   ]),
 );

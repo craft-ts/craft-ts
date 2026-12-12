@@ -15,7 +15,7 @@ import {
   strong,
   ul,
   type Input,
-  withComponentProviders,
+  withProviders,
   type Output,
 } from '@craft-ts/component';
 import type {
@@ -522,6 +522,4 @@ export const ReviewQueuePanel = craftComponent(
       ],
     );
   },
-).pipe(
-  withComponentProviders((inputs) => [provideReviewQueuePanelView(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideReviewQueuePanelView(inputs)]));

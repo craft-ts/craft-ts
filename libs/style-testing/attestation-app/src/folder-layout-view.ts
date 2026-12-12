@@ -10,7 +10,7 @@ import {
   span,
   strong,
   ul,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 import {
@@ -279,9 +279,7 @@ export const FolderLayoutView = craftComponent(
         return `Graph ${yield* inputs.sourceGraphHash()} · configuration ${yield* inputs.configHash()}`;
       }),
     ]),
-).pipe(
-  withComponentProviders((inputs) => [provideFolderLayoutViewState(inputs)]),
-);
+).pipe(withProviders((inputs) => [provideFolderLayoutViewState(inputs)]));
 
 type TemplateRead<T> = () => Generator<unknown, T, unknown>;
 

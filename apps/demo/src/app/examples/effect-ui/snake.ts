@@ -119,6 +119,6 @@ const EffectSnake = craftComponent('EffectSnake', () =>
       ),
     ),
   ]),
-).pipe(withProviders([provideEffectSnakeView()]));
+).pipe(withProviders(() => [provideEffectSnakeView()]));
 
 export default EffectSnake;

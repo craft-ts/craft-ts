@@ -23,7 +23,7 @@ Use this skill when a task touches dependency injection, service architecture, o
 2. Choose the right primitive:
    - State or context owned by a component, feature, or route ->
      `craftService({ name, providedIn: 'toProvide' }, function* () { ... })`.
-     Mount `provideX()` at that owner; use `withComponentProviders` when the
+     Mount `provideX()` at that owner; use `withProviders(inputs => [...])` when the
      configuration comes from component inputs. Consumers resolve `X()` without
      repeating those inputs.
    - Reusable logic composed by other services, where each invocation should
@@ -54,14 +54,53 @@ Use this skill when a task touches dependency injection, service architecture, o
 
 5. Update DI registration:
    - Add `provideX(...)` where the selected scope requires it.
-   - For component-owned inputs, use `withComponentProviders` to pass them once
+   - For component-owned inputs, use `withProviders(inputs => [...])` to pass them once
      into a `toProvide` service.
    - Keep route-level providers close to the route that owns the instance.
    - Re-export cumulative route provider names only when child route files need them.
 
+Component providers, before and after (`withComponentProviders` is removed;
+`withProviders` takes a callback and builds one stable scope per instance):
+
+```ts
+// Before
+craftComponent('Profile', t).pipe(withProviders([provideStore()]));
+craftComponent('Profile', t).pipe(withComponentProviders(({ id }) => [provideCard({ id })]));
+// After
+craftComponent('Profile', t).pipe(withProviders(() => [provideStore()]));
+craftComponent('Profile', t).pipe(withProviders(({ id }) => [provideCard({ id })]));
+```
+
+Primitive, app and route providers, before and after (the `providers` key is gone
+from `state`, `query`, `mutation`, `asyncProcess`, `craftMethod`, `craftAppConfig`
+and route definitions; `craftService({ providers })` is unchanged). Run
+`craft-migrate-providers [files] --write` to rewrite them; it reports uncertain
+cases (spread in `craftAppConfig`, route with providers in several places,
+`withProviders` from another module, `loadCraftComponent` outside a route list)
+as manual diagnostics:
+
+```ts
+// Primitive — Before
+query('userQuery', { providers: [provideUserApi()], params: () => true, loader });
+craftMethod({ name: 'save', providers: [provideLogger()] }, fn);
+// Primitive — After (created lazily when `yield*` runs it)
+query('userQuery', { params: () => true, loader }).pipe(withProviders(() => [provideUserApi()]));
+craftMethod('save', fn).pipe(withProviders(() => [provideLogger()]));
+
+// App — Before
+craftAppConfig({ appStart: { Log }, providers: [provideX()] });
+// App — After
+craftAppConfig({ appStart: { Log } }).pipe(withProviders(() => [provideX()]));
+
+// Route — Before
+{ path: 'admin', ...loadCraftComponent(loader, [provideAdmin()] as const), handleExceptions }
+// Route — After
+craftRoute('admin', { ...loadCraftComponent(loader) }, handleExceptions).withProviders(() => [provideAdmin()]);
+```
+
 6. Refresh generated artifacts:
    - Keep route DI checks tied to the migrated Craft component with `ComponentDepsOf`.
-   - Check route files mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
+   - Check route files mount Craft components with the unary `loadCraftComponent(loader)` (providers go through `craftRoute(...).withProviders(...)`) and keep per-route `RouteCheckedDI` checks.
    - If direct Angular tokens disappeared, remove them from `ProvidedValues`; prefer `never`.
 
 ## Route DI Rule

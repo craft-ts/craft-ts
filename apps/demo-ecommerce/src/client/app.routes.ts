@@ -6,28 +6,22 @@ import { provideCartLogsPageState } from './cart-logs-state';
 export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
   craftRoute('', { ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.HomePage)) }),
   craftRoute('catalogue', { ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.CataloguePage)) }),
-  {
-    path: 'produit/:productId',
-    ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.ProductPage)),
-    pathParams: { productId: productIdPathParam },
-    providersFn: ({ ProductIdPathParams }) => [provideProductIdPathParams(function* () { return yield* ProductIdPathParams(); })],
-  },
-  {
-    path: 'formule/:productId',
-    ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.FormulaPage)),
-    pathParams: { productId: productIdPathParam },
-    providersFn: ({ ProductIdPathParams }) => [provideProductIdPathParams(function* () { return yield* ProductIdPathParams(); })],
-  },
+  craftRoute('produit/:productId', {
+      ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.ProductPage)),
+      pathParams: { productId: productIdPathParam }
+    }).withProviders(({ ProductIdPathParams }) => [provideProductIdPathParams(function* () { return yield* ProductIdPathParams(); })]),
+  craftRoute('formule/:productId', {
+      ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.FormulaPage)),
+      pathParams: { productId: productIdPathParam }
+    }).withProviders(({ ProductIdPathParams }) => [provideProductIdPathParams(function* () { return yield* ProductIdPathParams(); })]),
   craftRoute('panier', { ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.CartPage)) }),
-  {
-    path: 'panier-logs',
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./cart-logs-page')).then(
-        (module) => module.CartLogsPage,
-      ),
-    ),
-    providersFn: () => [provideCartLogsPageState()],
-  },
+  craftRoute('panier-logs', {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./cart-logs-page')).then(
+          (module) => module.CartLogsPage,
+        ),
+      )
+    }).withProviders(() => [provideCartLogsPageState()]),
   craftRoute('paiement', { ...loadCraftComponent(({ withRetry }) => withRetry(import('./store-pages')).then((module) => module.CheckoutPage)) }),
   craftRoute('connexion', { ...loadCraftComponent(({ withRetry }) => withRetry(import('./account-pages')).then((module) => module.LoginPage)) }),
   craftRoute('admin', { ...loadCraftComponent(({ withRetry }) => withRetry(import('./admin-page')).then((module) => module.AdminPage)) }),

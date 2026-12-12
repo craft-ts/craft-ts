@@ -209,4 +209,4 @@ export const InteractionReplayDemo = craftComponent(
         ]),
       ]),
     ]),
-).pipe(withProviders([provideInteractionReplayDemoView()]));
+).pipe(withProviders(() => [provideInteractionReplayDemoView()]));

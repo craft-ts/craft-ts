@@ -20,13 +20,7 @@ import type {
   RequirementsOf,
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import {
-  catchNode,
-  craftComponent,
-  p,
-  withComponentProviders,
-  withProviders,
-} from '../index';
+import { catchNode, craftComponent, p, withProviders } from '../index';
 import { loadCraftComponent } from './bridge';
 import type { ComponentInitializationExceptionsOf } from './types';
 
@@ -53,9 +47,9 @@ const Todos = craftComponent('Todos', function* () {
   yield* TodoView();
   return p('Todos');
 });
-const TodosWithView = Todos.pipe(withProviders([provideTodoView()]));
+const TodosWithView = Todos.pipe(withProviders(() => [provideTodoView()]));
 const TodosWithAll = Todos.pipe(
-  withProviders([provideTodoView(), provideTodoStore()]),
+  withProviders(() => [provideTodoView(), provideTodoStore()]),
 );
 
 describe('contract readers on components', () => {
@@ -85,7 +79,7 @@ describe('contract readers on components', () => {
       abstract<string | typeof denied>(),
     );
     const Profile = craftComponent('Profile', () => p('profile')).pipe(
-      withComponentProviders(() => [provideAccess(() => denied)]),
+      withProviders(() => [provideAccess(() => denied)]),
     );
     const Caught = Profile.pipe(
       catchNode.exhaustive({ PROFILE_DENIED: () => p('denied') }),

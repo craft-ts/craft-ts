@@ -1003,8 +1003,7 @@ export const { routeProviderRoutes } = craftRoutes('routeProvider', [
   craftRoute('provided', {
     loadComponent: ({ withRetry }: import('@craft-ts/core').CraftRouteLazyLoadHelpers) => withRetry(import('./support')).then(({ VerifyComponent }) => VerifyComponent),
     ...({} as import('@craft-ts/core').ComponentDepsCarrier<MissingDeps>),
-    providers: [provideVerifyMissingService()],
-  }),
+  }).withProviders(() => [provideVerifyMissingService()]),
 ]);
 
 type _CheckRouteProviderDI = RouteCheckedDI<

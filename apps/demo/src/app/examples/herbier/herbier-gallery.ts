@@ -273,4 +273,4 @@ export const HerbierGallery = craftComponent('HerbierGallery', function* () {
     ),
     DocToastRegion({}),
   ]);
-}).pipe(withProviders([provideDocToastQueue()]));
+}).pipe(withProviders(() => [provideDocToastQueue()]));

@@ -30,7 +30,7 @@ export const Tasks = craftComponent(
       /* unchanged */
     ];
   },
-).pipe(withProviders([provideTaskList()]));
+).pipe(withProviders(() => [provideTaskList()]));
 ```
 
 `craftService` returns a helper named after the service — here `TaskList`. There
@@ -70,7 +70,7 @@ export const Tasks = craftComponent(
       /* … */
     ];
   },
-).pipe(withProviders([provideTaskList()]));
+).pipe(withProviders(() => [provideTaskList()]));
 ```
 
 ::: warning `toProvide` needs an explicit provider
@@ -106,7 +106,7 @@ const { taskId } = yield* TaskDetails({ taskId: 'task-42' });
 Use this shape when each service call needs its own parameters. When values
 configure state owned by a component or route, put them under `$provided` on a
 `toProvide` service and register them once. For component inputs, use
-`withComponentProviders`; [Service inputs](/guide/app/craft-service#service-inputs)
+`withProviders(({ ... }) => [...])`; [Service inputs](/guide/app/craft-service#service-inputs)
 shows the complete example.
 
 ## Giving the service its own providers

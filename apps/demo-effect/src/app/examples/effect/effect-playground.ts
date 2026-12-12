@@ -269,6 +269,6 @@ const EffectPlaygroundComponent = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideEffectPlaygroundView()]));
+).pipe(withProviders(() => [provideEffectPlaygroundView()]));
 
 export default EffectPlaygroundComponent;

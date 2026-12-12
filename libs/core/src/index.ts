@@ -486,6 +486,8 @@ export {
   stripExposeRequest,
   isCraftExposeRequest,
   createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
+  type PrimitiveProvidersOperator,
   craftExpose,
   createPrimitiveGen,
   isCraftPrimitiveGen,
@@ -497,6 +499,7 @@ export {
   type NamedPrimitive,
   type CraftExposeRequest,
   type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
   type WithoutExposeRequests,
   SHORTCUT_MEMBER,
   type ShortcutMemberCarrier,
@@ -505,6 +508,7 @@ export {
   type UntypedExposure,
 } from './lib/craft-primitive-gen';
 export * from './lib/craft-use';
+export { withProviders, type ProvidersOperator } from './lib/with-providers';
 export {
   markCraftMethod,
   isCraftMethod,
@@ -884,11 +888,8 @@ export {
   type AnyCraftRouteDefinition,
   assertChildRouteMounts,
   type AssertChildRouteMounts,
-  CRAFT_ROUTE_ADDITIONAL_PROVIDERS,
   type CraftLazyRouteDefinition,
   craftRoute,
-  type CraftRouteAdditionalProvidersCarrier,
-  type CraftRouteAdditionalProvidersOf,
   type CraftRouteDefinition,
   type CraftRouteInjectHelper,
   craftRoutes,

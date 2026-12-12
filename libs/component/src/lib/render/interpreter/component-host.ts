@@ -22,11 +22,9 @@ import {
   type CraftServiceProvider,
   type AnyCraftException,
   type CraftRenderIdentity,
-  runInCraftContext,
   craftUse,
 } from '@craft-ts/core';
 import {
-  computed,
   HostElementRef,
   CraftInjector,
   inject,
@@ -52,79 +50,65 @@ export function traceComponentLifecycle(
   );
 }
 
+/**
+ * Resolves the providers of abstract services through the scope's injector: the
+ * value an implementation returns may be an exception, which has to reach the
+ * component's handlers even when the template never reads the service. Every
+ * other service is created when it is first read.
+ */
 export function eagerlyResolveBrandedProviders(
   providers: readonly CraftServiceProvider[],
   injector: CraftInjector,
-  branded = false,
+  abstract = false,
   serviceName?: string,
-  stable = false,
-): {
-  readonly exception?: AnyCraftException;
-  readonly overrides: readonly Provider[];
-  readonly trackers: readonly (() => unknown)[];
-} {
-  const overrides: Provider[] = [];
-  const trackers: (() => unknown)[] = [];
-
+): AnyCraftException | undefined {
   for (const provider of providers) {
     if (Array.isArray(provider)) {
       const providerMetadata = Reflect.get(
         provider,
         CRAFT_SERVICE_PROVIDER_BRAND,
-      ) as { readonly name?: string } | undefined;
-      const result = eagerlyResolveBrandedProviders(
+      ) as
+        | {
+            readonly name?: string;
+            readonly implementsRequirement?: boolean;
+          }
+        | undefined;
+      const exception = eagerlyResolveBrandedProviders(
         provider,
         injector,
-        branded || providerMetadata !== undefined,
+        abstract || providerMetadata?.implementsRequirement === true,
         serviceName ?? providerMetadata?.name,
-        stable,
       );
-      overrides.push(...result.overrides);
-      trackers.push(...result.trackers);
-      if (result.exception) {
-        return { exception: result.exception, overrides, trackers };
+      if (exception) {
+        return exception;
       }
       continue;
     }
 
-    if (!branded || typeof provider !== 'object' || provider === null) {
+    if (!abstract || typeof provider !== 'object' || provider === null) {
       continue;
     }
 
     const token = Reflect.get(provider, 'provide');
     const useFactory = Reflect.get(provider, 'useFactory');
-    if (token !== undefined && branded && typeof useFactory === 'function') {
-      if (
-        typeof serviceName === 'string' &&
-        injector.get(SERVICE_RUNTIME_OVERRIDES).get(serviceName)?.kind ===
-          'notReached'
-      ) {
-        continue;
-      }
-      if (stable) {
-        // Use the injector cache: sibling services must share this instance,
-        // and input reads must not turn into scope-recreation dependencies.
-        const value = injector.get(token);
-        if (isCraftException(value)) {
-          return { exception: value, overrides, trackers };
-        }
-        continue;
-      }
-      // Resolve Craft providers through a computed so signals read by their
-      // factories remain dependencies of the component render effect.
-      const resolved = computed(() =>
-        runInCraftContext(injector, useFactory as () => unknown),
-      );
-      trackers.push(resolved);
-      const value = resolved();
-      if (isCraftException(value)) {
-        return { exception: value, overrides, trackers };
-      }
-      overrides.push({ provide: token, useValue: value });
+    if (token === undefined || typeof useFactory !== 'function') {
+      continue;
+    }
+    if (
+      typeof serviceName === 'string' &&
+      injector.get(SERVICE_RUNTIME_OVERRIDES).get(serviceName)?.kind ===
+        'notReached'
+    ) {
+      continue;
+    }
+    // The injector cache: sibling services share this instance, and input
+    // reads do not become scope-recreation dependencies.
+    const value = injector.get(token);
+    if (isCraftException(value)) {
+      return value;
     }
   }
-
-  return { overrides, trackers };
+  return undefined;
 }
 
 export function findResourceException(

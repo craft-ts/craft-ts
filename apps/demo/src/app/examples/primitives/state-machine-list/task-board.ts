@@ -10,7 +10,7 @@ import {
   section,
   span,
   ul,
-  withComponentProviders,
+  withProviders,
   type Input,
 } from '@craft-ts/component';
 import { eventValue } from '../../../event-value';
@@ -281,7 +281,7 @@ const TaskRow = craftComponent(
         }),
       ]),
     ]),
-).pipe(withComponentProviders(({ task }) => [provideTaskRowView({ task })]));
+).pipe(withProviders(({ task }) => [provideTaskRowView({ task })]));
 
 const TaskBoardStateMachineList = craftComponent(
   'TaskBoardStateMachineList',

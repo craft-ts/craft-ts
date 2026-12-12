@@ -21,17 +21,17 @@ It records DOM events, HTTP calls, navigations and primitive states, then lets
 the developer copy the context or post it to a webhook.
 
 ```ts
-import { craftAppConfig } from '@craft-ts/core';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { provideSendContextToAi } from '@craft-ts/ai';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...provideSendContextToAi({
       recording: true,
       endpoint: '/internal/ai/context',
     }),
-  ],
-});
+  ]),
+);
 ```
 
 ## Record, replay and resume debug sessions

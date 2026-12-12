@@ -118,7 +118,6 @@ The component can inject both the active technical exception and the recovery AP
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   h2,
   p,
@@ -127,6 +126,7 @@ import {
   CraftRouteLoadError,
   CraftRouteLoadRecovery,
   provideHostName,
+  withProviders,
 } from '@craft-ts/core';
 // A sheet beside the screen: its frame, and the row of actions.
 import { loadError } from './route-load-error.style';
@@ -149,7 +149,7 @@ export const MyRouteLoadErrorScreen = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([provideHostName('component:MyRouteLoadErrorScreen')]));
+).pipe(withProviders(() => [provideHostName('component:MyRouteLoadErrorScreen')]));
 ```
 
 `CraftRouteLoadError()` yields a signal of the reserved `craftException`. Its payload includes:
@@ -234,18 +234,17 @@ import {
 } from '@craft-ts/core';
 
 craftRoute('admin', {
-  providers: [
-    provideRouteLoadRetry({
-      attempts: 3,
-      delayMs: 1_000,
-    }),
-    provideRouteLoadErrorComponent({
-      component: AdminRouteLoadErrorScreen,
-    }),
-  ],
   loadChildren: ({ withRetry }) =>
     withRetry(import('./admin.routes')).then((m) => m.adminRoutes),
-});
+}).withProviders(() => [
+  provideRouteLoadRetry({
+    attempts: 3,
+    delayMs: 1_000,
+  }),
+  provideRouteLoadErrorComponent({
+    component: AdminRouteLoadErrorScreen,
+  }),
+]);
 ```
 
 The local component receives the same `injectCraftRouteLoadError()` and

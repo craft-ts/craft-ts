@@ -36,7 +36,7 @@ type StillMissing<Component> =
 
 describe('withProviders and the name of a provider', () => {
   it('takes off the service a provider names', () => {
-    const Provided = Panel.pipe(withProviders([provideCounter()]));
+    const Provided = Panel.pipe(withProviders(() => [provideCounter()]));
 
     expectTypeOf<StillMissing<typeof Panel>>().toEqualTypeOf<
       'Counter' | 'Audit'
@@ -47,7 +47,7 @@ describe('withProviders and the name of a provider', () => {
 
   it('takes nothing off for a provider whose name widened to string', () => {
     const widened: BrandedServiceProvider = provideCounter();
-    const Widened = Panel.pipe(withProviders([widened]));
+    const Widened = Panel.pipe(withProviders(() => [widened]));
 
     expectTypeOf<StillMissing<typeof Widened>>().toEqualTypeOf<
       'Counter' | 'Audit'

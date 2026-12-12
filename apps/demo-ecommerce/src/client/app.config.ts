@@ -18,6 +18,7 @@ import {
   provideStorageService,
   LocalStoragePersister,
   SessionStorageService,
+  withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { AppShell } from './app-shell';
@@ -32,8 +33,8 @@ const localReplayDashboardOrigin =
   'http://localhost:4210';
 const localSessionCaptureEnabled = isLoopbackUrl(localLogServerUrl);
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...(import.meta.env.DEV
       ? [
           ...provideCraftDevTools({
@@ -87,8 +88,8 @@ export const appConfig = craftAppConfig({
     provideCraftRootComponent(AppShell),
     provideCraftRouter(appRoutes.toRoutes()),
     provideDefaultServerFunctionTransport(),
-  ],
-});
+  ]),
+);
 
 function isLoopbackUrl(value: string): boolean {
   try {

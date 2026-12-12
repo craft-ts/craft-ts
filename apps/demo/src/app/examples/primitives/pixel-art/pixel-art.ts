@@ -199,6 +199,6 @@ const PixelArt = craftComponent('PixelArt', () =>
       ),
     ),
   ]),
-).pipe(withProviders([providePixelArtView()]));
+).pipe(withProviders(() => [providePixelArtView()]));
 
 export default PixelArt;

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { craftService, provideCraftRouter, query } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { craftComponent } from '@craft-ts/component';
-import { withComponentProviders } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/component';
 import { CraftRouterOutlet } from '@craft-ts/component';
 import { div, p } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component';
@@ -55,7 +55,7 @@ async function mountSessionsPage(
   const Page = craftComponent(`SessionsPage${id}`, function* () {
     yield* service();
     return div([p('sessions')]);
-  }).pipe(withComponentProviders(() => [provideService()] as never));
+  }).pipe(withProviders(() => [provideService()] as never));
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
       ...provideCraftRouter([{ path: '', component: Page as never }]),

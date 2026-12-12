@@ -30,7 +30,7 @@ const Counter = craftComponent('Counter', () =>
     },
     '+',
   ),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 // #endregion counter-derived
 
 describe('guide/testing/type-level.md #counter-derived', () => {

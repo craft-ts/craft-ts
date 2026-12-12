@@ -1,3 +1,20 @@
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **Components:** `withComponentProviders` is removed and `withProviders` now takes a callback, like `craftRoute(...).withProviders(helpers => [...])`: `withProviders(() => [provideCart()])` or `withProviders(({ profileId }) => [provideProfileContext({ profileId })])`. The list form `withProviders([...])` no longer exists.
+  - Wherever it sits in `.pipe(...)`, `withProviders` builds one stable scope per rendered instance: the list and its order are fixed, and the services stay alive when an input, the template or a host prop changes. Several `withProviders` in a pipe keep their declaration order. A provider that reads a signal in its factory no longer makes the scope reactive: pass a reader (`Input<T>`) in the service's `$provided`, or choose providers with `withDynamicProviders`.
+  - Migrate: run `craft-migrate-components --write`, which rewrites `withComponentProviders(` to `withProviders(` and `withProviders([` to `withProviders(() => [`. A list held in a variable becomes `withProviders(() => list)`; route `.withProviders(` calls are unchanged.
+  - An abstract service implemented with an exception raises it as soon as the scope is built, whether the provider list was static or built from inputs; the template no longer has to read the service for the handlers to run.
+  - ESLint: `craft-ts/require-fixed-component-provider-list` now targets `withProviders`.
+- **Providers via pipe:** one way to attach providers, `.pipe(withProviders(() => [...]))`, exported by `@craft-ts/component` (components, primitives, app) and by `@craft-ts/core` (primitives, app). The callback is read once.
+  - Primitives: `state`, `query`, `mutation`, `asyncProcess` and `craftMethod` lose the `providers: [...]` config key. They are now created lazily, when `yield*` runs them, so the pipe can add providers before creation: `query('users', { ... }).pipe(withProviders(() => [provideUserApi()]))` and `craftMethod('x', fn).pipe(withProviders(() => [...]))`. The services those piped providers satisfy are removed from the host service's dependencies (DI proof at the `yield*`). `providePrimitiveResourceRuntimeObserver(...)` and `provideFnWrapper(...)` go through the same pipe.
+  - App: `craftAppConfig({ providers: [...] })` becomes `craftAppConfig().pipe(withProviders(() => [...]))`, or `craftAppConfig({ appStart: { Log } }).pipe(...)`. It can be piped several times from a shared base.
+  - Routes: the `providers: [...]` key, the raw `providersFn` key and the second argument of `loadCraftComponent(loader, [providers])` are removed. `loadCraftComponent(loader)` is unary; `craftRoute(path, def, handlers?).withProviders(helpers => [...])` is the only way left.
+  - Unchanged: `craftService({ providers: [...] }, ...)` and `provideX({ ... })` for `$provided`.
+  - ESLint: the `craft-ts/prefer-inline-route-providers` rule is removed.
+  - Migrate: run `craft-migrate-providers [files] --write` (options `--root`, `--check`, `--fail-on-manual`, `--core-module`). Uncertain cases (a spread in `craftAppConfig`, a route with providers in several places, `withProviders` imported from another module, `loadCraftComponent` outside a route list) are reported as manual diagnostics.
+
 ## 0.13.0 (2026-12-09)
 
 ### ⚠️ Breaking changes
@@ -5,7 +22,7 @@
 Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.13" in the documentation (`resources/migration`).
 
 - **Insertions** are generators that yield what they expose; returning an object throws. Run `craft-migrate-insertions --write`.
-- **Components:** `craftComponent(name, template)` takes no configuration. Use `.pipe(withProviders([...]))`; `craft-migrate-components` handles the simple cases.
+- **Components:** `craftComponent(name, template)` takes no configuration. Use `.pipe(withProviders(() => [...]))`; `craft-migrate-components` handles the simple cases.
 - **`seals` / `seal()`** → `assertContextSatisfied(node)`. Only an ancestor now satisfies `requires(...)`.
 - **`projection<Contract>()`** is removed → `RequiredContent` / `KeyedComponentNode`.
 - **AI tooling** moved to `@craft-ts/ai` (`craftAiLauncherPosition` from `@craft-ts/ai/style`); the other AI exports are removed.

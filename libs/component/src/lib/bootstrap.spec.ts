@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { craftAppConfig, SERVICE_RUNTIME_OVERRIDES } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  SERVICE_RUNTIME_OVERRIDES,
+  withProviders,
+} from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootstrapCraft, type CraftAppRef } from './bootstrap';
@@ -35,14 +39,14 @@ describe('bootstrapCraft', () => {
     const App = craftComponent('BootstrapDevToolsApp', () => p('ready'));
 
     app = bootstrapCraft({
-      config: craftAppConfig({
-        providers: [
+      config: craftAppConfig().pipe(
+        withProviders(() => [
           ...provideCraftDevTools({
             logServerUrl: 'http://127.0.0.1:9999/logs',
           }),
           provideCraftRootComponent(App),
-        ],
-      }),
+        ]),
+      ),
     });
 
     expect(document.body.textContent).toContain('ready');
@@ -60,14 +64,14 @@ describe('bootstrapCraft', () => {
     const App = craftComponent('BootstrapInsecureContextApp', () => p('ready'));
 
     app = bootstrapCraft({
-      config: craftAppConfig({
-        providers: [
+      config: craftAppConfig().pipe(
+        withProviders(() => [
           ...provideCraftDevTools({
             logServerUrl: 'http://127.0.0.1:9999/logs',
           }),
           provideCraftRootComponent(App),
-        ],
-      }),
+        ]),
+      ),
     });
 
     expect(document.body.textContent).toContain('ready');
@@ -80,14 +84,14 @@ describe('bootstrapCraft', () => {
       vi.spyOn(console, 'log').mockImplementation(() => undefined);
       const App = craftComponent('BootstrapLogForwardingApp', () => p('ready'));
       app = bootstrapCraft({
-        config: craftAppConfig({
-          providers: [
+        config: craftAppConfig().pipe(
+          withProviders(() => [
             ...provideCraftDevTools({
               logServerUrl: 'http://127.0.0.1:9999/logs',
             }),
             provideCraftRootComponent(App),
-          ],
-        }),
+          ]),
+        ),
       });
       const overrides = app.injector.get(
         SERVICE_RUNTIME_OVERRIDES,
@@ -111,13 +115,13 @@ describe('bootstrapCraft', () => {
     let thrown: unknown;
     try {
       app = bootstrapCraft({
-        config: craftAppConfig({
-          providers: [
+        config: craftAppConfig().pipe(
+          withProviders(() => [
             provideCraftRootComponent(() => {
               throw failure;
             }),
-          ],
-        }),
+          ]),
+        ),
       });
     } catch (error) {
       thrown = error;
@@ -132,7 +136,9 @@ describe('bootstrapCraft', () => {
 
   it('still says so when no root component is provided', () => {
     expect(() =>
-      bootstrapCraft({ config: craftAppConfig({ providers: [] }) }),
+      bootstrapCraft({
+        config: craftAppConfig().pipe(withProviders(() => [])),
+      }),
     ).toThrow(/found no root component/);
   });
 });

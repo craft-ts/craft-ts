@@ -94,10 +94,10 @@ import {
   ɵcurrentCorrelationId,
 } from './correlation-id';
 import {
-  createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
   type CraftPrimitiveGen,
   type InsertionOutputs,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -205,7 +205,38 @@ const MUTATION_INVALID_YIELD_ERROR_MESSAGE =
 const MUTATION_APP_START_ERROR_MESSAGE =
   'mutation generators do not support onAppStart(...).';
 
+/** `providers` moved to `.pipe(withProviders(...))`: a stray key is an error. */
 type MutationConfig<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  FromObjectGroupIdentifier extends string,
+  FromObjectState,
+  FromObjectResourceParams,
+  ParamsYielded = never,
+  MethodYielded = never,
+  LoaderYielded = never,
+  StreamYielded = never,
+> = MutationConfigBase<
+  ResourceState,
+  Params,
+  ParamsArgs,
+  SourceParams,
+  GroupIdentifier,
+  FromObjectGroupIdentifier,
+  FromObjectState,
+  FromObjectResourceParams,
+  ParamsYielded,
+  MethodYielded,
+  LoaderYielded,
+  StreamYielded
+> & {
+  readonly providers?: never;
+};
+
+type MutationConfigBase<
   ResourceState,
   Params,
   ParamsArgs,
@@ -841,7 +872,6 @@ export function mutation<
   MethodYielded = never,
   LoaderYielded = never,
   GroupIdentifier = unknown,
-  Providers extends readonly Provider[] = never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -865,15 +895,15 @@ export function mutation<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     params?: never;
     stream?: never;
     fromResourceById?: never;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<Awaited<State>>,
@@ -889,7 +919,7 @@ export function mutation<
       LoaderYielded,
       never,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -906,7 +936,6 @@ export function mutation<
   LoaderYielded = never,
   GroupIdentifier = unknown,
   InsertionYielded = never,
-  Providers extends readonly Provider[] = never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -930,12 +959,12 @@ export function mutation<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
-    providers?: Providers;
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     params?: never;
     stream?: never;
     fromResourceById?: never;
+    providers?: never;
     [key: string]: unknown;
   },
   insertion: InsertionsResourcesFactory<
@@ -948,7 +977,7 @@ export function mutation<
     InsertionYielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<Awaited<State>>,
@@ -964,7 +993,7 @@ export function mutation<
       LoaderYielded,
       never,
       InsertionYielded,
-      Providers,
+      never,
       InsertionOutputs<InsertionYielded>
     >,
     false,
@@ -986,7 +1015,6 @@ export function mutation<
   LoaderSchema extends CraftSchema,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   mutationConfig: {
@@ -997,10 +1025,10 @@ export function mutation<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     SchemaOutput<LoaderSchema>,
@@ -1016,14 +1044,7 @@ export function mutation<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    MutationTrackedDependencies<
-      never,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    MutationTrackedDependencies<never, never, LoaderYielded>,
     true,
     never,
     undefined,
@@ -1043,7 +1064,7 @@ export function mutation<
     ParamsSchema,
     LoaderSchema
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     SchemaOutput<LoaderSchema>,
@@ -1067,7 +1088,6 @@ export function mutation<
   LoaderState,
   ParamsYielded = never,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   mutationConfig: {
@@ -1078,10 +1098,10 @@ export function mutation<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<LoaderState>,
@@ -1100,14 +1120,7 @@ export function mutation<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    MutationTrackedDependencies<
-      ParamsYielded,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    MutationTrackedDependencies<ParamsYielded, never, LoaderYielded>,
     true,
     never,
     undefined,
@@ -1127,9 +1140,10 @@ export function mutation<
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
+    providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<ParamsState>>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     ParamsState,
@@ -1154,7 +1168,6 @@ export function mutation<
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   ParamsYielded = never,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   mutationConfig: {
@@ -1165,10 +1178,10 @@ export function mutation<
     loader: (
       param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     SchemaOutput<LoaderSchema>,
@@ -1186,14 +1199,7 @@ export function mutation<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    MutationTrackedDependencies<
-      ParamsYielded,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    MutationTrackedDependencies<ParamsYielded, never, LoaderYielded>,
     true,
     never,
     undefined,
@@ -1213,9 +1219,10 @@ export function mutation<
     loader: (
       param: ResourceLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     SchemaOutput<LoaderSchema>,
@@ -1239,7 +1246,6 @@ export function mutation<
   Params,
   LoaderState,
   LoaderYielded = never,
-  Providers extends readonly Provider[] = never[],
 >(
   name: Name,
   mutationConfig: {
@@ -1248,10 +1254,10 @@ export function mutation<
     loader: (
       param: ResourceLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
-    providers?: Providers;
+    providers?: never;
     [key: string]: unknown;
   },
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<LoaderState>,
@@ -1267,14 +1273,7 @@ export function mutation<
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
       parse: SchemaParseExceptions;
     },
-    MutationTrackedDependencies<
-      never,
-      never,
-      LoaderYielded,
-      never,
-      never,
-      Providers
-    >,
+    MutationTrackedDependencies<never, never, LoaderYielded>,
     true,
     never,
     undefined,
@@ -1293,9 +1292,10 @@ export function mutation<
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
     loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<State>>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     State,
@@ -1328,11 +1328,6 @@ export function mutation<
   LoaderYielded = never,
   StreamYielded = never,
   Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<MutationParams>
@@ -1359,7 +1354,7 @@ export function mutation<
     StreamYielded
   > &
     Config,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<MutationState>,
@@ -1375,7 +1370,7 @@ export function mutation<
       LoaderYielded,
       StreamYielded,
       never,
-      Providers
+      never
     >,
     false,
     MethodYielded,
@@ -1399,11 +1394,6 @@ export function mutation<
   StreamYielded = never,
   Insertion1Yielded = never,
   Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<MutationParams>
@@ -1440,7 +1430,7 @@ export function mutation<
     Insertion1Yielded,
     Name
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
     StripCraftException<MutationState>,
@@ -1456,7 +1446,7 @@ export function mutation<
       LoaderYielded,
       StreamYielded,
       Insertion1Yielded,
-      Providers,
+      never,
       InsertionOutputs<Insertion1Yielded>
     >,
     false,
@@ -1696,9 +1686,8 @@ export function mutation(
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-  return createNamedPrimitiveGen(
-    name,
-    createMutationRef(name, mutationConfig, ...insertions),
+  return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+    createMutationRef(name, mutationConfig, scopeProviders, ...insertions),
   );
 }
 
@@ -1716,11 +1705,6 @@ function createMutationRef<
   LoaderYielded = never,
   StreamYielded = never,
   Config = {},
-  Providers extends readonly Provider[] = Config extends {
-    readonly providers: infer P extends readonly Provider[];
-  }
-    ? P
-    : never[],
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<MutationParams>
@@ -1745,7 +1729,8 @@ function createMutationRef<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > & { providers?: readonly Provider[] },
+  >,
+  scopeProviders: readonly Provider[],
   ...insertions: any[]
 ): MutationOutput<
   MutationState,
@@ -1763,7 +1748,7 @@ function createMutationRef<
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
   const mutationExtraProviders = [
     provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
-    ...(mutationConfig.providers ?? []),
+    ...scopeProviders,
   ];
 
   let injector: CraftInjector | undefined;

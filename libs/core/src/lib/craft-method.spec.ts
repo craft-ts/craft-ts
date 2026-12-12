@@ -1,4 +1,5 @@
 import { signal } from './host/craft-compat';
+import { withProviders } from './with-providers';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   beforeAll,
@@ -241,19 +242,15 @@ describe('craftMethod — object config with providers', () => {
 
     CraftTestBed.runInCraftContext(() => {
       const increment = craftUse(
-        craftMethod(
-          {
-            name: 'increment',
-            providers: [
-              provideFnWrapper(
-                'Warning: dependency injection here is not type-safe and may fail at runtime',
-                trackingWrapper,
-              ),
-            ],
-          },
-          function* (step: number) {
-            return step + 1;
-          },
+        craftMethod('increment', function* (step: number) {
+          return step + 1;
+        }).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
         ),
       );
 
@@ -276,19 +273,15 @@ describe('craftMethod — object config with providers', () => {
 
     CraftTestBed.runInCraftContext(() => {
       const withProvider = craftUse(
-        craftMethod(
-          {
-            name: 'withProvider',
-            providers: [
-              provideFnWrapper(
-                'Warning: dependency injection here is not type-safe and may fail at runtime',
-                trackingWrapper,
-              ),
-            ],
-          },
-          function* (x: number) {
-            return x;
-          },
+        craftMethod('withProvider', function* (x: number) {
+          return x;
+        }).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
         ),
       );
       const withoutProvider = craftUse(
@@ -305,39 +298,36 @@ describe('craftMethod — object config with providers', () => {
     });
   });
 
-  it('typing: satisfied BrandedServiceProvider deps are removed from ExtractDeps', () => {
+  it('typing: a piped provider removes the service it satisfies from the host', () => {
     const { MethodWorker, provideMethodWorker } = craftService(
       { name: 'MethodWorker', providedIn: 'toProvide' },
       function* () {
         yield* craftExpose('compute', (x: number) => x * 2);
       },
     );
-
-    CraftTestBed.runInCraftContext(() => {
-      const withoutProviders = craftUse(
-        craftMethod('compute', function* (x: number) {
-          const worker = yield* MethodWorker();
-          return worker.compute(x);
-        }),
-      );
-      type WithoutDeps = ExtractDeps<typeof withoutProviders>;
-      expectTypeOf<
-        'MethodWorker' extends keyof WithoutDeps ? true : false
-      >().toEqualTypeOf<true>();
-
-      const withProviders = craftUse(
-        craftMethod(
-          { name: 'compute', providers: [provideMethodWorker()] },
-          function* (x: number) {
-            const worker = yield* MethodWorker();
-            return worker.compute(x);
-          },
-        ),
-      );
-      type WithDeps = ExtractDeps<typeof withProviders>;
-      expectTypeOf<
-        'MethodWorker' extends keyof WithDeps ? true : false
-      >().toEqualTypeOf<false>();
-    });
+    const compute = function* (x: number) {
+      const worker = yield* MethodWorker();
+      return worker.compute(x);
+    };
+    const { Bare } = craftService(
+      { name: 'Bare', providedIn: 'global' },
+      function* () {
+        yield* craftMethod('compute', compute);
+      },
+    );
+    const { Scoped } = craftService(
+      { name: 'Scoped', providedIn: 'global' },
+      function* () {
+        yield* craftMethod('compute', compute).pipe(
+          withProviders(() => [provideMethodWorker()]),
+        );
+      },
+    );
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof Bare>['dependencies']
+    >().toEqualTypeOf<'MethodWorker'>();
+    expectTypeOf<
+      keyof GetServiceDependencies<typeof Scoped>['dependencies']
+    >().toEqualTypeOf<never>();
   });
 });

@@ -285,3 +285,4 @@ export type {
   YieldableInsertionMethodOf as ɵYieldableInsertionMethodOf,
   YieldableInsertionMethodsOf as ɵYieldableInsertionMethodsOf,
 } from './lib/yieldable';
+export { PROVIDERS_CALLBACK as ɵPROVIDERS_CALLBACK } from './lib/with-providers';

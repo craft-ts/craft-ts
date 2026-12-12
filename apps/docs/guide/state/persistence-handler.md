@@ -16,10 +16,14 @@ goes.
 ```typescript
 import {
   GlobalPersisterHandlerService,
+  craftAppConfig,
   provideGlobalPersisterHandlerService,
+  withProviders,
 } from '@craft-ts/core';
 
-providers: [provideGlobalPersisterHandlerService()];
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideGlobalPersisterHandlerService()]),
+);
 ```
 
 ## How it works
@@ -38,7 +42,6 @@ complete cleanup of all data cached by `@craft-ts`, including:
 
 <<< @/tests/snippets/guide/state/persistence-handler/example-2.spec.ts#example-2
 
-
 ## Force refresh all data
 
 ```typescript
@@ -54,7 +57,6 @@ const { CacheActions } = craftService(
 ## Clear cache when switching accounts
 
 <<< @/tests/snippets/guide/state/persistence-handler/example-3.spec.ts#example-3
-
 
 ::: details Other situations where this comes up
 

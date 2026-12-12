@@ -491,7 +491,7 @@ craftService(
 
 Use `function` when each call has its own inputs. Use a provider scope when
 consumers should resolve one configured instance; in a component, pass its
-inputs through `withComponentProviders`:
+inputs through `withProviders(callback)`:
 
 ```ts
 craftService(
@@ -502,7 +502,7 @@ craftService(
 );
 
 Profile.pipe(
-  withComponentProviders(({ profileId }) => [
+  withProviders(({ profileId }) => [
     provideProfileContext({ profileId }),
   ]),
 );
@@ -546,7 +546,7 @@ Page.pipe(
 After — declare it once, in the stable parent scope:
 
 ```ts
-Page.pipe(withProviders([provideShared()])).pipe(
+Page.pipe(withProviders(() => [provideShared()])).pipe(
   withDynamicProviders((input) => ({
     when: function* () {
       return (yield* input.userId()) === '1';
@@ -565,14 +565,14 @@ from `@craft-ts/component` are recognized.
 
 `craft-ts/require-fixed-component-provider-list` is enabled at `error` in the
 recommended preset, inherited by the Effect preset and newly generated apps.
-It requires `withComponentProviders` to receive a concise arrow returning a
+It requires `withProviders` to receive a concise arrow returning a
 literal array with fixed entries and order.
 
 Before — rejected because the component's provider set can change:
 
 ```ts
 Profile.pipe(
-  withComponentProviders(({ profileId }) =>
+  withProviders(({ profileId }) =>
     enabled ? [provideProfileContext({ profileId })] : [],
   ),
 );
@@ -582,7 +582,7 @@ After — keep the provider present and let its service consume reactive values:
 
 ```ts
 Profile.pipe(
-  withComponentProviders(({ profileId }) => [
+  withProviders(({ profileId }) => [
     provideProfileContext({ profileId, enabled }),
   ]),
 );
@@ -683,7 +683,7 @@ global DOM properties (`id`, `title`, `slot`, `hidden`, `lang`, `dir`, `class`,
 `input`, `change`, `load`, `submit`, `focus`, …) along with their `onXxx` form.
 An input declared with one of these names type-checks, but its value becomes an
 attribute or an event listener of the root element and never reaches the
-component — a provider configured from it by `withComponentProviders` receives
+component — a provider configured from it by `withProviders` receives
 nothing either.
 
 Before — rejected because `title` and `error` never reach `Field`:
@@ -1238,7 +1238,7 @@ checks exported arrow functions.
         div({ class: pixel.grid, role: 'grid' }, renderedPixelGrid),
       ]);
     },
-  ).pipe(withProviders([providePixelArtView()]));
+  ).pipe(withProviders(() => [providePixelArtView()]));
   ```
 
   After — return the `section(...)` directly and read each value where it is
@@ -1256,7 +1256,7 @@ checks exported arrow functions.
           PixelArtView.renderedPixelGrid,
         ),
       ]),
-  ).pipe(withProviders([providePixelArtView()]));
+  ).pipe(withProviders(() => [providePixelArtView()]));
   ```
 
 - `craft-ts/no-ephemeral-template-form-state`: forbids `let` / `const` / `var` in a `craftComponent(...)` or `craftDirective(...)` template. Component templates now return their node tree directly, so state and derived values belong in a view service; directive generator templates must also avoid render-local state because they can rerun.
@@ -1268,7 +1268,6 @@ checks exported arrow functions.
 - `craft-ts/sync-effect-body`: keeps a body declared synchronous (`SyncOp` in its requirements) free of anything that may suspend — async constructors such as `Effect.sleep`/`Effect.promise`, and members nothing declares synchronous. Type-aware: the ESLint parser must use `projectService: true` or a TypeScript `project`
 - `craft-ts/no-explicit-effect-type`: lets `Effect.gen` infer its complete type instead of repeating an explicit Effect annotation; contracts declared in interfaces and type aliases remain allowed
 - `craft-ts/prefer-inline-effect-insertion`: keeps the `queryEffect` insertion factory inline so its resource and exception types are inferred without a separate `InsertionParams` context alias
-- `craft-ts/prefer-inline-route-providers`: inlines a route provider tuple used only once by `loadCraftComponent(...)`, preserving the route-level type proof
 - `craft-ts/prefer-craft-reactivity`: rejects authored signal/computed/effect/resource APIs, explicit `.subscribe()` calls, and RxJS `Subject`/`BehaviorSubject`/`ReplaySubject`; use `state`, `craftComputed`, `craftEffect`, `query`, and named `source$`/`on$` flows
 - `craft-ts/prefer-craft-service`: keeps services in the `craftService(...)` model
 - `craft-ts/no-craft-service-component-same-file`: forbids declaring `craftService(...)` and `craftComponent(...)` in the same file; a route-level service provider combined with a lazy-loaded component can break lazy loading, so keep them in separate files
@@ -1328,7 +1327,7 @@ checks exported arrow functions.
         forNode(filtered, (subject) => SubjectDiffViewport({ subject })),
       );
     },
-  ).pipe(withProviders([provideReviewAppView()]));
+  ).pipe(withProviders(() => [provideReviewAppView()]));
   ```
 
   Set a project-specific threshold with `['warn', { max: 600 }]` if 700 lines is
@@ -1488,6 +1487,28 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/prefer-defer-node-pick`: requires a `deferNode` loader to return the module and name the component export with `.pick(name, options)`, so the loaded component keeps its dependency contract. See [lazily loaded components in `deferNode`](#lazily-loaded-components-in-defernode)
 - `craft-ts/no-reserved-component-input-name`: rejects `craftComponent(...)` inputs named like a DOM property (`title`, `id`, `slot`, …), a `data-*`/`aria-*` attribute or a DOM event (`error`, `input`, `onClick`, …); a component call sends those keys to its root element, so the input would never reach the component. See [component inputs with reserved names](#component-inputs-with-reserved-names)
 
+## Avoid nested ternaries in application code
+
+New plain and Effect apps generated by `craft create` enable ESLint's built-in
+[`no-nested-ternary`](https://eslint.org/docs/latest/rules/no-nested-ternary)
+at `error` for TypeScript application sources (not tests). Existing apps and
+users of the Craft plugin presets alone are unaffected. A single ternary is
+fine in ordinary code; templates still follow `prefer-craft-template-blocks`.
+Rewrite multi-way expressions as named decisions, guard clauses, or an
+exhaustive match. There is no `eslint --fix` for this rule.
+
+```ts
+// Before: rejected in generated app code.
+const label = loading ? 'Loading' : failed ? 'Unavailable' : 'Ready';
+
+// After: the order of the checks is explicit.
+function statusLabel(loading: boolean, failed: boolean) {
+  if (loading) return 'Loading';
+  if (failed) return 'Unavailable';
+  return 'Ready';
+}
+```
+
 ## Let the framework do the step (`declarative` preset)
 
 Use `craftRules.configs.declarative` to review new code, refactors and migrations,
@@ -1522,18 +1543,18 @@ without `--fix`, adapt the paths to the review scope, and remove the temporary
 config afterwards. A zero exit code only means there are no blocking errors;
 read the warnings before finishing the review.
 
-| Rule | Hand-written step | What does it instead |
-| --- | --- | --- |
-| `craft-ts/no-reactive-navigation` | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions` |
-| `craft-ts/prefer-resource-reload` | a number only incremented and read by a resource's `params` (attempt, refresh key) | the resource's `reload()`, published from its insertion |
-| `craft-ts/no-delay-relay-primitive` | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce) | the wait at the start of the consumer's loader: a query drops its running load when its params change |
-| `craft-ts/prefer-resource-default-value` | a `craftComputed` returning only `resource.value() ?? fallback` | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole |
-| `craft-ts/prefer-resource-status-flags` | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined` | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained) |
-| `craft-ts/no-mirrored-resource-value` | a `state` that directly copies a query or process value | read the resource value where it is needed |
-| `craft-ts/actions-only-from-gestures` | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
-| `craft-ts/no-untracked-input-read` | a reactive service input frozen at service creation and used later | pass the reader as params or read it inside the consumer |
-| `craft-ts/no-sequential-primitive-actions` | multiple primitive actions in one generator block | check for derived values or a reaction that belongs to the target primitive |
-| `craft-ts/prefer-insert-state-react-on-mutation` | a state insertion writing when a loader-backed mutation's value changes | declare the successful-result reaction with `insertStateReactOnMutation` |
+| Rule                                             | Hand-written step                                                                                                                                                                                         | What does it instead                                                                                                                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `craft-ts/no-reactive-navigation`                | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state                                                                           | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions`                                                                                 |
+| `craft-ts/prefer-resource-reload`                | a number only incremented and read by a resource's `params` (attempt, refresh key)                                                                                                                        | the resource's `reload()`, published from its insertion                                                                                                                                                 |
+| `craft-ts/no-delay-relay-primitive`              | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce)                                                                                             | the wait at the start of the consumer's loader: a query drops its running load when its params change                                                                                                   |
+| `craft-ts/prefer-resource-default-value`         | a `craftComputed` returning only `resource.value() ?? fallback`                                                                                                                                           | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole                                                                                                                  |
+| `craft-ts/prefer-resource-status-flags`          | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined`                                                                                                       | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained)                                        |
+| `craft-ts/no-mirrored-resource-value`            | a `state` that directly copies a query or process value                                                                                                                                                   | read the resource value where it is needed                                                                                                                                                              |
+| `craft-ts/actions-only-from-gestures`            | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
+| `craft-ts/no-untracked-input-read`               | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                                                |
+| `craft-ts/no-sequential-primitive-actions`       | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                                             |
+| `craft-ts/prefer-insert-state-react-on-mutation` | a state insertion writing when a loader-backed mutation's value changes                                                                                                                                   | declare the successful-result reaction with `insertStateReactOnMutation`                                                                                                                                |
 
 ### Reactive input reads
 

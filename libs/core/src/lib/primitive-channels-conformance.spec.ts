@@ -23,6 +23,7 @@ import {
   mutation,
   query,
   state,
+  withProviders,
 } from '../index';
 import type {
   BrandedServiceProvider,
@@ -832,31 +833,28 @@ describe('resource primitives: the providers of the primitive itself', () => {
       { name: 'QueryParams', providedIn: 'toProvide' },
       function* () {
         yield* query('resource', {
-          providers: [provideSession()],
           params: () => '1',
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [provideSession()]));
       },
     );
     const { QueryMethod } = craftService(
       { name: 'QueryMethod', providedIn: 'toProvide' },
       function* () {
         yield* query('resource', {
-          providers: [provideSession()],
           method: (id: string) => id,
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [provideSession()]));
       },
     );
     const { QueryGeneratorParams } = craftService(
       { name: 'QueryGeneratorParams', providedIn: 'toProvide' },
       function* () {
         yield* query('resource', {
-          providers: [provideSession()],
           params: function* () {
             const session = yield* Session();
             yield* Clock();
@@ -865,31 +863,29 @@ describe('resource primitives: the providers of the primitive itself', () => {
           loader: function* ({ params }) {
             return { id: params };
           },
-        });
+        }).pipe(withProviders(() => [provideSession()]));
       },
     );
     const { Mutation } = craftService(
       { name: 'Mutation', providedIn: 'toProvide' },
       function* () {
         yield* mutation('resource', {
-          providers: [provideSession()],
           method: (id: string) => id,
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [provideSession()]));
       },
     );
     const { AsyncProcess } = craftService(
       { name: 'AsyncProcess', providedIn: 'toProvide' },
       function* () {
         yield* asyncProcess('resource', {
-          providers: [provideSession()],
           method: (id: string) => id,
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [provideSession()]));
       },
     );
 
@@ -923,49 +919,45 @@ describe('resource primitives: the providers of the primitive itself', () => {
       { name: 'QueryWidened', providedIn: 'toProvide' },
       function* () {
         yield* query('resource', {
-          providers: [widened],
           params: () => '1',
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [widened]));
       },
     );
     const { QueryUnbranded } = craftService(
       { name: 'QueryUnbranded', providedIn: 'toProvide' },
       function* () {
         yield* query('resource', {
-          providers: [unbranded],
           method: function* (id: string) {
             yield* Session();
             return id;
           },
           loader: async ({ params }) => ({ id: params }),
-        });
+        }).pipe(withProviders(() => [unbranded]));
       },
     );
     const { MutationUnbranded } = craftService(
       { name: 'MutationUnbranded', providedIn: 'toProvide' },
       function* () {
         yield* mutation('resource', {
-          providers: [unbranded],
           method: (id: string) => id,
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [unbranded]));
       },
     );
     const { AsyncProcessWidened } = craftService(
       { name: 'AsyncProcessWidened', providedIn: 'toProvide' },
       function* () {
         yield* asyncProcess('resource', {
-          providers: [widened],
           method: (id: string) => id,
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [widened]));
       },
     );
     // A known name beside an unknown one still counts.
@@ -973,12 +965,11 @@ describe('resource primitives: the providers of the primitive itself', () => {
       { name: 'QueryMixed', providedIn: 'toProvide' },
       function* () {
         yield* query('resource', {
-          providers: [unbranded, provideSession()],
           params: () => '1',
           loader: function* ({ params }) {
             return yield* loadStamped(params);
           },
-        });
+        }).pipe(withProviders(() => [unbranded, provideSession()]));
       },
     );
 

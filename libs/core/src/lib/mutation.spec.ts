@@ -31,6 +31,7 @@ import type {
 } from './reactive-read';
 import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
+import { withProviders } from './with-providers';
 import { craftMethod } from './craft-method';
 
 const runInCraftContext = <T>(fn: () => T): T =>
@@ -1461,20 +1462,20 @@ describe('mutation — providers', () => {
         mutation(
           'mutationRef',
           {
-            providers: [
-              runtimeContextWrapper,
-              provideFnWrapObserver(() => {
-                observedRuntimeContext =
-                  injectMutationMethodRuntimeContext() ??
-                  observedRuntimeContext;
-              }),
-            ],
             method: (id: string) => id,
             loader: async () => ({ count: 0 }),
           },
           function* ({ set }) {
             yield* craftMethod('initialize', () => set({ count: 1 }));
           },
+        ).pipe(
+          withProviders(() => [
+            runtimeContextWrapper,
+            provideFnWrapObserver(() => {
+              observedRuntimeContext =
+                injectMutationMethodRuntimeContext() ?? observedRuntimeContext;
+            }),
+          ]),
         ),
       );
 
@@ -1495,14 +1496,15 @@ describe('mutation — providers', () => {
     runInCraftContext(() => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
-          providers: [
+          method: (id: string) => id,
+          loader: async () => ({ count: 0 }),
+        }).pipe(
+          withProviders(() => [
             providePrimitiveResourceRuntimeObserver((context) => {
               resourceContext = context;
             }),
-          ],
-          method: (id: string) => id,
-          loader: async () => ({ count: 0 }),
-        }),
+          ]),
+        ),
       );
 
       expect(resourceContext?.kind).toBe('mutation');
@@ -1526,17 +1528,18 @@ describe('mutation — providers', () => {
     await runInCraftContext(async () => {
       const mutationRef = craftUse(
         mutation('mutationRef', {
-          providers: [
-            provideFnWrapper(
-              'Warning: dependency injection here is not type-safe and may fail at runtime',
-              trackingWrapper,
-            ),
-          ],
           method: function* (id: string) {
             return id;
           },
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
+        ),
       );
 
       expect(callLog).toEqual([]);
@@ -1558,17 +1561,18 @@ describe('mutation — providers', () => {
     await runInCraftContext(async () => {
       const withProvider = craftUse(
         mutation('withProvider', {
-          providers: [
-            provideFnWrapper(
-              'Warning: dependency injection here is not type-safe and may fail at runtime',
-              trackingWrapper,
-            ),
-          ],
           method: function* (id: string) {
             return id;
           },
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(
+          withProviders(() => [
+            provideFnWrapper(
+              'Warning: dependency injection here is not type-safe and may fail at runtime',
+              trackingWrapper,
+            ),
+          ]),
+        ),
       );
       const withoutProvider = craftUse(
         mutation('withoutProvider', {
@@ -1619,14 +1623,13 @@ describe('mutation — providers', () => {
       >().toEqualTypeOf<true>();
 
       // Verify mutation accepts providers without type errors
-      const withProviders = craftUse(
+      const scoped = craftUse(
         mutation('withProviders', {
-          providers: [provideMethodService()],
           params: () => 'user-1',
           loader: async ({ params }) => ({ id: params }),
-        }),
+        }).pipe(withProviders(() => [provideMethodService()])),
       );
-      expectTypeOf(withProviders.hasValue).toBeFunction();
+      expectTypeOf(scoped.hasValue).toBeFunction();
     });
   });
 

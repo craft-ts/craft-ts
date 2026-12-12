@@ -1,11 +1,5 @@
-import type {
-  CraftRouteAdditionalProvidersOf,
-  NamedBrandedServiceProvider,
-} from '@craft-ts/core';
-import type {
-  MissingRequirements,
-  RealRequirements,
-} from './requirements';
+import type { NamedBrandedServiceProvider } from '@craft-ts/core';
+import type { MissingRequirements, RealRequirements } from './requirements';
 
 // ---------------------------------------------------------------------------
 // `assertNoRequirements`/`runEffect` (requirements.ts) check `R` at the yield
@@ -46,12 +40,13 @@ import type {
  * >;
  * type _CanRun = CanRun<_Check>;
  */
-export type EffectRequirementsCheckedDI<Requirements, AvailableValues> =
-  [Exclude<RealRequirements<Requirements>, AvailableValues>] extends [never]
-    ? true
-    : MissingRequirements<
-        Exclude<RealRequirements<Requirements>, AvailableValues>
-      >;
+export type EffectRequirementsCheckedDI<Requirements, AvailableValues> = [
+  Exclude<RealRequirements<Requirements>, AvailableValues>,
+] extends [never]
+  ? true
+  : MissingRequirements<
+      Exclude<RealRequirements<Requirements>, AvailableValues>
+    >;
 
 type IsAny<Input> = 0 extends 1 & Input ? true : false;
 
@@ -66,7 +61,7 @@ type ProvidedEffectServicesFromEntry<Entry> =
 
 /**
  * Extracts the union of typed provider outputs — `provideLayer(...)`'s
- * `ROut`s among them — from a route-scoped `providers` array, the way
+ * `ROut`s among them — from the `.withProviders(...)` of a route, the way
  * `AppProvidedDependencyValuesOf` does for a whole `craftAppConfig()`.
  *
  * A route's own `provideLayer(...)` doesn't appear in `AppProvidedEffectServices`
@@ -92,6 +87,10 @@ export type ProvidedEffectServicesOfRoute<
   Path extends string,
 > = Routes extends readonly unknown[]
   ? Extract<Routes[number], { readonly path: Path }> extends infer Route
-    ? ProvidedEffectServicesOf<CraftRouteAdditionalProvidersOf<Route>>
+    ? Route extends {
+        readonly providersFn: (...args: never[]) => infer Providers;
+      }
+      ? ProvidedEffectServicesOf<Providers>
+      : never
     : never
   : never;

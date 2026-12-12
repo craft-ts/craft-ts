@@ -25,9 +25,10 @@ import {
 } from './query.core';
 import {
   createNamedPrimitiveGen,
+  createLazyNamedPrimitiveGen,
   createPrimitiveGen,
   type CraftPrimitiveGen,
-  type NamedCraftPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
@@ -225,7 +226,6 @@ export type StateSchemaConfig<Schema extends CraftSchema> = {
     | StandardSchemaV1InferInput<Schema>
     | Signal<StandardSchemaV1InferInput<Schema>>;
   readonly schema: Schema;
-  readonly providers?: readonly Provider[];
   readonly schemaValidationPolicy?: SchemaValidationPolicy;
 };
 
@@ -257,37 +257,16 @@ type StateConfigYielded<StateInput> = StateInput extends {
       ) => Generator<infer Yielded, any, unknown>
     ? Yielded
     : never;
-type StateInputProviderNames<StateInput> = StateInput extends {
-  readonly $self: any;
-  readonly providers: readonly (infer P)[];
-}
-  ? P extends BrandedServiceProvider<infer Name, any, any>
-    ? Name
-    : never
-  : never;
-type SatisfyDependencies<Deps, SatisfiedNames extends string> = {
-  [K in keyof Deps as K extends SatisfiedNames ? never : K]: Deps[K];
-};
 type StateTrackedDependencies<
   StateInput = never,
   InsertionsYielded = never,
   Insertions = never,
-> = [StateInputProviderNames<StateInput>] extends [never]
-  ? MergeServiceDependencyMaps<
-      CompleteServiceDependencyMapFromYielded<
-        StateConfigYielded<StateInput> | InsertionsYielded
-      >,
-      ServiceDependencyMapFromValues<Insertions>
-    >
-  : SatisfyDependencies<
-      MergeServiceDependencyMaps<
-        CompleteServiceDependencyMapFromYielded<
-          StateConfigYielded<StateInput> | InsertionsYielded
-        >,
-        ServiceDependencyMapFromValues<Insertions>
-      >,
-      StateInputProviderNames<StateInput>
-    >;
+> = MergeServiceDependencyMaps<
+  CompleteServiceDependencyMapFromYielded<
+    StateConfigYielded<StateInput> | InsertionsYielded
+  >,
+  ServiceDependencyMapFromValues<Insertions>
+>;
 
 const STATE_INVALID_YIELD_ERROR_MESSAGE =
   'state generators can only yield craftService dependencies or exposed dependency helpers.';
@@ -441,6 +420,29 @@ function executeStateFactory<This, Args extends unknown[], Result>(
  * reset.emit();
  * console.log(myState()); // 0
  */
+/**
+ * `providers` moved to `.pipe(withProviders(...))`: a `$self` config that still
+ * carries them is rejected here, instead of silently ignoring them.
+ */
+export function state<
+  Name extends string,
+  StateInput extends {
+    readonly $self: unknown;
+    readonly providers: unknown;
+  },
+>(
+  name: Name,
+  stateConfig: StateInput,
+  ...insertions: unknown[]
+): 'ERROR: state({ $self, providers }) — pass the providers with .pipe(withProviders(() => [...]))';
+export function state<
+  StateInput extends {
+    readonly $self: unknown;
+    readonly providers: unknown;
+  },
+>(
+  stateConfig: StateInput,
+): 'ERROR: state({ $self, providers }) — pass the providers with .pipe(withProviders(() => [...]))';
 export function state<StateInput>(
   stateConfig: StateInput,
 ): CraftPrimitiveGen<
@@ -453,14 +455,14 @@ export function state<StateInput>(
 export function state<Name extends string, Schema extends CraftSchema>(
   name: Name,
   stateConfig: StateSchemaConfig<Schema>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<StandardSchemaV1InferOutput<Schema>, {}, {}, true, false, Name>
 >;
 export function state<Name extends string, StateInput>(
   name: Name,
   stateConfig: StateInput,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<
     ResolvedStateType<StateInput>,
@@ -484,7 +486,7 @@ export function state<
     {},
     Insertion1Yielded
   >,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<
     ResolvedStateType<StateInput>,
@@ -511,14 +513,18 @@ export function state(
     typeof nameOrStateConfig === 'string' && arguments.length >= 2;
   const name = isNamed ? nameOrStateConfig : 'state';
   const config = isNamed ? stateConfig : nameOrStateConfig;
-  const ref = createStateRef(name, config, ...(isNamed ? insertions : []));
-  return isNamed ? createNamedPrimitiveGen(name, ref) : createPrimitiveGen(ref);
+  return isNamed
+    ? createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+        createStateRef(name, config, scopeProviders, ...insertions),
+      )
+    : createPrimitiveGen(createStateRef(name, config, [], ...[]));
 }
 
 function createStateRef<StateType>(
   name: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   stateConfig: any,
+  scopeProviders: readonly Provider[],
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -528,7 +534,7 @@ function createStateRef<StateType>(
     typeof stateConfig === 'object' &&
     stateConfig !== null &&
     '$self' in stateConfig;
-  const extraProviders = hasSelfConfig ? (stateConfig.providers ?? []) : [];
+  const extraProviders = scopeProviders;
   const rawConfig = hasSelfConfig ? stateConfig.$self : stateConfig;
   const schema: CraftSchema | undefined = hasSelfConfig
     ? stateConfig.schema

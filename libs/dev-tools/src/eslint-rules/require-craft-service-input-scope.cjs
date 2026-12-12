@@ -15,7 +15,7 @@ module.exports = {
       function:
         'A function craftService has no provider. Declare every value as a call-site input and pass it to `X(...)`; `$provided` is only for provider-scoped services.',
       provider:
-        'A {{scope}} craftService can only declare `$provided` factory inputs. Pass instance configuration through its generated provider, using withComponentProviders when it comes from component inputs.',
+        'A {{scope}} craftService can only declare `$provided` factory inputs. Pass instance configuration through its generated provider, using withProviders when it comes from component inputs.',
     },
   },
   create(context) {

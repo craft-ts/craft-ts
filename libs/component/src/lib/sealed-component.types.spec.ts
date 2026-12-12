@@ -19,7 +19,6 @@ import {
   p,
   section,
   sealComponent,
-  withComponentProviders,
   type ComponentInitializationExceptionsOf,
   type Input,
   type PropsOf,
@@ -74,7 +73,7 @@ describe('sealComponent', () => {
 
     const _Provided = craftComponent('Provided', () =>
       div([SealedLeaf()]),
-    ).pipe(withProviders([provideCounter()]));
+    ).pipe(withProviders(() => [provideCounter()]));
     expectTypeOf<
       RouteCheckedDI<ComponentDepsOf<typeof _Provided>, 'Other'>
     >().toEqualTypeOf<true>();
@@ -103,7 +102,7 @@ describe('sealComponent', () => {
     );
     const Profile = sealComponent(
       craftComponent('Profile', () => p('profile')).pipe(
-        withComponentProviders(() => [provideAccess(() => denied)]),
+        withProviders(() => [provideAccess(() => denied)]),
       ),
     );
     expectTypeOf<

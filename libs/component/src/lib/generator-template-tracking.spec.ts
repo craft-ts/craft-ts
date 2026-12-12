@@ -50,7 +50,7 @@ async function renderWith(name: string, read: (store: Store) => unknown) {
       span(read(store) as never),
       button('remove', { type: 'button', click: () => store.remove('a') }, 'x'),
     ]);
-  }).pipe(withProviders([providePeopleStore()]));
+  }).pipe(withProviders(() => [providePeopleStore()]));
   const rendered = await renderCraftComponent(Viewer as never);
   return { rendered, counter };
 }
@@ -93,7 +93,7 @@ describe('un gabarit générateur qui atteint son service par yield*', () => {
       runs++;
       store = (yield* PeopleStore()) as unknown as Store;
       return div('bare');
-    }).pipe(withProviders([providePeopleStore()]));
+    }).pipe(withProviders(() => [providePeopleStore()]));
     const rendered = await renderCraftComponent(Bare as never);
 
     store!.remove('a');
@@ -111,7 +111,7 @@ describe('un gabarit générateur qui atteint son service par yield*', () => {
         span(PeopleStore.people),
         button('remove', { type: 'button', click: PeopleStore.remove }, 'x'),
       ]);
-    }).pipe(withProviders([providePeopleStore()]));
+    }).pipe(withProviders(() => [providePeopleStore()]));
 
     const rendered = await renderCraftComponent(Viewer as never);
     expect(rendered.element.querySelector('span')?.textContent).toBe('a,b');

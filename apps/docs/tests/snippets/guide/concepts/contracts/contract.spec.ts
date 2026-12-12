@@ -121,7 +121,7 @@ type Bare = RequirementsOf<typeof ProfileCard>;
 // 'Profile' | 'Session'
 
 const ProvidedProfileCard = ProfileCard.pipe(
-  withProviders([provideProfile(), provideSession()]),
+  withProviders(() => [provideProfile(), provideSession()]),
 );
 
 type Provided = RequirementsOf<typeof ProvidedProfileCard>;

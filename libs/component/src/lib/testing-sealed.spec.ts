@@ -40,7 +40,7 @@ const { SealedTestChildView, provideSealedTestChildView } = craftService(
 const Child = craftComponent('SealedTestChild', function* () {
   const { dependency } = yield* SealedTestChildView();
   return span(dependency.label);
-}).pipe(withProviders([provideSealedTestChildView()]));
+}).pipe(withProviders(() => [provideSealedTestChildView()]));
 const SealedChild = sealComponent(Child);
 
 const { SealedTestParentView, provideSealedTestParentView } = craftService(
@@ -52,14 +52,14 @@ const { SealedTestParentView, provideSealedTestParentView } = craftService(
 const WithChild = craftComponent('SealedTestWithChild', function* () {
   const { label } = yield* SealedTestParentView();
   return div([button({ class: 'save' }, label), Child()]);
-}).pipe(withProviders([provideSealedTestParentView()]));
+}).pipe(withProviders(() => [provideSealedTestParentView()]));
 const WithSealedChild = craftComponent(
   'SealedTestWithSealedChild',
   function* () {
     const { label } = yield* SealedTestParentView();
     return div([button({ class: 'save' }, label), SealedChild()]);
   },
-).pipe(withProviders([provideSealedTestParentView()]));
+).pipe(withProviders(() => [provideSealedTestParentView()]));
 
 type RegisterNames<Component> =
   keyof CraftComponentTemplateDepsOf<Component>['deps'];
@@ -115,7 +115,7 @@ describe('template tests and sealed components', () => {
     const Status = craftComponent('SealedTestStatus', function* () {
       const { sealedStatus } = yield* SealedStatusView();
       return div([span(sealedStatus)]);
-    }).pipe(withProviders([provideSealedStatusView()]));
+    }).pipe(withProviders(() => [provideSealedStatusView()]));
     const SealedStatus = sealComponent(Status);
 
     expectTypeOf<
@@ -147,7 +147,7 @@ describe('template tests and sealed components', () => {
         const { label } = yield* SealedTestParentView();
         return div([button({ class: 'save' }, label), Erased()]);
       },
-    ).pipe(withProviders([provideSealedTestParentView()]));
+    ).pipe(withProviders(() => [provideSealedTestParentView()]));
 
     // The child's services can no longer be named: they used to vanish from
     // the register, and the test compiled without deciding about them.

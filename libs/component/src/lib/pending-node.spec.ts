@@ -124,7 +124,7 @@ describe('pendingNode', () => {
           pendingNode({ fallback: () => p('chargement') }),
         ),
       ]);
-    }).pipe(withProviders([providePendingRootView()]));
+    }).pipe(withProviders(() => [providePendingRootView()]));
 
     const {
       nativeElement: element,
@@ -197,7 +197,7 @@ describe('pendingNode', () => {
       return div([span(text)]).pipe(
         pendingNode({ fallback: () => p('attente') }),
       );
-    }).pipe(withProviders([providePendingDirectView()]));
+    }).pipe(withProviders(() => [providePendingDirectView()]));
 
     const {
       nativeElement: element,
@@ -253,7 +253,7 @@ describe('pendingNode', () => {
           }),
         ),
       ]);
-    }).pipe(withProviders([providePendingReloadingView()]));
+    }).pipe(withProviders(() => [providePendingReloadingView()]));
 
     const {
       nativeElement: element,
@@ -340,7 +340,7 @@ describe('pendingNode', () => {
             }),
           ),
       ]);
-    }).pipe(withProviders([providePendingWithExceptionView()]));
+    }).pipe(withProviders(() => [providePendingWithExceptionView()]));
 
     const {
       nativeElement: element,
@@ -393,7 +393,7 @@ describe('pendingNode', () => {
       return div([span(firstName)]).pipe(
         pendingNode.exhaustive({ users: () => p('squelette utilisateurs') }),
       );
-    }).pipe(withProviders([providePendingExhaustiveView()]));
+    }).pipe(withProviders(() => [providePendingExhaustiveView()]));
 
     const {
       nativeElement: element,
@@ -497,7 +497,7 @@ describe('pendingNode type-level contract', () => {
       return div([span(users.count)]).pipe(
         pendingNode.exhaustive({ users: () => p('…') }),
       );
-    }).pipe(withProviders([providePendingInsertionResourceView()]));
+    }).pipe(withProviders(() => [providePendingInsertionResourceView()]));
 
     expect(root).toBeDefined();
   });

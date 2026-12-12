@@ -53,7 +53,7 @@ const _M1 = craftComponent('M1', () => div([p('title'), section([M2()])]));
 // every ancestor above it.
 const Provided4 = craftComponent('Provided4', () =>
   div([p('title'), section([L5()])]),
-).pipe(withProviders([provideCounter()]));
+).pipe(withProviders(() => [provideCounter()]));
 const Provided3 = craftComponent('Provided3', () =>
   div([p('title'), section([Provided4()])]),
 );

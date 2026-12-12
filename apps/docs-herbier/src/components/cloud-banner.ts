@@ -98,4 +98,4 @@ export const CloudBanner = craftComponent(
       ],
     );
   },
-).pipe(withProviders([provideCloudBannerView()]));
+).pipe(withProviders(() => [provideCloudBannerView()]));

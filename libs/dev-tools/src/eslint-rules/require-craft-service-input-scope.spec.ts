@@ -66,7 +66,7 @@ describe(name, () => {
       'provider',
       'provider',
     ]);
-    expect(result.messages[2].message).toContain('withComponentProviders');
+    expect(result.messages[2].message).toContain('withProviders');
   });
 
   it('rejects $provided on a function service', async () => {

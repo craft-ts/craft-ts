@@ -13,7 +13,7 @@ import { type SendContextPayload } from './send-context-session';
 import { craftService } from '@craft-ts/core';
 import { liveRegion } from '@craft-ts/component';
 import { craftComponent } from '@craft-ts/component';
-import { withComponentProviders } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/component';
 import {
   button,
   dialog,
@@ -546,7 +546,7 @@ export const AiSendDialog = craftComponent(
     );
   },
 ).pipe(
-  withComponentProviders(({ payload, onClose }) => [
+  withProviders(({ payload, onClose }) => [
     provideAiSendDialogState({ payload, onClose }),
   ]),
 ) as unknown as CraftComponent<

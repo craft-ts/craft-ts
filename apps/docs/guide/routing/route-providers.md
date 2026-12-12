@@ -173,25 +173,24 @@ route's dependency graph used by [`RouteCheckedDI`](/guide/routing/setup):
 This means the pattern is safe by construction: you cannot wire a route provider against data the
 route does not actually expose.
 
-## Plain providers still work
+## One way to attach providers
 
-`.withProviders(...)` is additive. A route can still declare a plain `providers` array, and
-both are merged (auto-provisioned services first, then `providers`, then the `withProviders`
-factory output):
+`.withProviders(callback)` is the only way to attach providers to a route, and
+`loadCraftComponent(loader)` takes the loader only. Providers that need no route helper are written
+the same way, ignoring the argument:
 
 ```ts
 craftRoute('admin', {
   ...loadCraftComponent(({ withRetry }) =>
     withRetry(import('./admin')).then((m) => m.Admin),
   ),
-  providers: [SomeCraftProvider], // plain array, untyped helpers
-}).withProviders(({ Data }) => [
-  /* factory-built providers with tracking */
-]);
+}).withProviders(() => [provideSomething()]);
 ```
 
-Under the hood the builder stores the factory on a dedicated `providersFn` field, kept separate from
-the route's `providers` array.
+Run `craft-migrate-providers --write` to rewrite older route declarations into this form.
+
+A component, a primitive and the app use the same operator, `.pipe(withProviders(() => [...]))`: see
+[where to declare providers](/guide/app/service-scopes#where-to-declare-providers).
 
 ## See Also
 

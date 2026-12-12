@@ -894,6 +894,7 @@ function createProviders(
       providedIn: definition.providedIn,
       output: undefined,
       yielded: undefined,
+      ...(definition.requirement ? { implementsRequirement: true } : {}),
     },
     enumerable: false,
     configurable: false,

@@ -47,7 +47,7 @@ export const Tasks = craftComponent(
       ),
     ];
   },
-).pipe(withProviders([provideTasksView()]));
+).pipe(withProviders(() => [provideTasksView()]));
 // #endregion tasks-component
 
 beforeAll(() => {});

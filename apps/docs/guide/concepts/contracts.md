@@ -39,11 +39,11 @@ each boundary takes.
 
 ## One boundary per obligation
 
-| Obligation     | Raised by                                                             | Taken by                                                                                                           | Checked                                                                                               |
-| -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| exception      | returning a `craftException`, delegating to a program that can fail   | `catchTag` on a program or a stream; `catchNode` in a template; `handleExceptions` on a route                      | by `craftComponent` for a template; by `craftRoute` and `assertExhaustiveRouteExceptions` for a route |
-| requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `withProviders` on a component; `providers` or `.withProviders(...)` on a route; the providers of `craftAppConfig` | where you ask: `RouteCheckedDI` with `CanRun`, next to the route                                      |
-| pending source | reading `settledValue`, or `settled(resource)` in a `craftComputed`   | `pendingNode` around the template that renders it                                                                  | by `craftComponent`                                                                                   |
+| Obligation     | Raised by                                                             | Taken by                                                                                                      | Checked                                                                                               |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| exception      | returning a `craftException`, delegating to a program that can fail   | `catchTag` on a program or a stream; `catchNode` in a template; `handleExceptions` on a route                 | by `craftComponent` for a template; by `craftRoute` and `assertExhaustiveRouteExceptions` for a route |
+| requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `.pipe(withProviders(...))` on a component, a primitive or `craftAppConfig`; `.withProviders(...)` on a route | where you ask: `RouteCheckedDI` with `CanRun`, next to the route                                      |
+| pending source | reading `settledValue`, or `settled(resource)` in a `craftComputed`   | `pendingNode` around the template that renders it                                                             | by `craftComponent`                                                                                   |
 
 A service that is `providedIn: 'global'` is nobody's to provide: yielding it
 adds a dependency, not a requirement.

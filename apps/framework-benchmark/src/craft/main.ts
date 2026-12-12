@@ -78,10 +78,12 @@ const App = craftComponent('FrameworkBenchApp', () => {
       Row({ row, position: index }),
     ),
   );
-}).pipe(withProviders([provideBench()]));
+}).pipe(withProviders(() => [provideBench()]));
 begin();
 bootstrapCraft({
   host: document.getElementById('mount')!,
   mode: 'production',
-  config: craftAppConfig({ providers: [provideCraftRootComponent(App)] }),
+  config: craftAppConfig().pipe(
+    withProviders(() => [provideCraftRootComponent(App)]),
+  ),
 });

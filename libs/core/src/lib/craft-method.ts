@@ -24,8 +24,8 @@ import {
 } from './yieldable';
 import { YIELDABLE_VALUE } from './reactive-read';
 import {
-  createNamedPrimitiveGen,
-  type NamedCraftPrimitiveGen,
+  createLazyNamedPrimitiveGen,
+  type PipeableNamedCraftPrimitiveGen,
 } from './craft-primitive-gen';
 
 type CraftMethodNameOf<Config> = Config extends string
@@ -48,9 +48,7 @@ export type CraftMethodWithoutReceiver<Args extends unknown[], Result> = (
   ...args: Args
 ) => Result;
 
-type CraftMethodNameConfig<Name extends string> =
-  | Name
-  | { name: Name; providers?: readonly Provider[] };
+type CraftMethodNameConfig<Name extends string> = Name;
 
 type CraftMethodConfigName<Config> = Config extends string
   ? Config
@@ -107,18 +105,6 @@ export interface YieldableMethodYields<Yielded> {
   readonly yielded?: Yielded;
 }
 
-function resolveCraftMethodName<Name extends string>(
-  nameOrConfig: CraftMethodNameConfig<Name>,
-): Name {
-  return typeof nameOrConfig === 'string' ? nameOrConfig : nameOrConfig.name;
-}
-
-function resolveCraftMethodProviders(
-  nameOrConfig: CraftMethodNameConfig<string>,
-): readonly Provider[] {
-  return typeof nameOrConfig === 'string' ? [] : (nameOrConfig.providers ?? []);
-}
-
 export function craftMethod<
   Name extends string,
   This,
@@ -129,7 +115,7 @@ export function craftMethod<
 >(
   name: Config,
   factory: CraftMethodGenerator<This, Args, Yielded, Result>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<
     CraftMethodWithReceiver<This, Args, Result>,
@@ -148,7 +134,7 @@ export function craftMethod<
   name: Config,
   self: This,
   factory: CraftMethodGenerator<This, Args, Yielded, Result>,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, Yielded, Config>
 >;
@@ -165,7 +151,7 @@ export function craftMethod<
 >(
   name: Config,
   method: (...args: Args) => Result,
-): NamedCraftPrimitiveGen<
+): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, never, Config>
 >;
@@ -174,9 +160,28 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
   selfOrFactory: This | CraftMethodGenerator<This, Args, Yielded, Result>,
   maybeFactory?: CraftMethodGenerator<This, Args, Yielded, Result>,
 ): Generator<unknown, unknown, unknown> {
+  const resolvedName = nameOrConfig;
+  return createLazyNamedPrimitiveGen(
+    resolvedName,
+    (scopeProviders) =>
+      createCraftMethodRef(
+        resolvedName,
+        scopeProviders,
+        selfOrFactory,
+        maybeFactory,
+      ),
+    { markMembers: false },
+  );
+}
+
+function createCraftMethodRef<This, Args extends unknown[], Yielded, Result>(
+  resolvedName: string,
+  scopeProviders: readonly Provider[],
+  selfOrFactory: This | CraftMethodGenerator<This, Args, Yielded, Result>,
+  maybeFactory?: CraftMethodGenerator<This, Args, Yielded, Result>,
+): unknown {
   assertInCraftContext(craftMethod);
   const injector = inject(CraftInjector);
-  const resolvedName = resolveCraftMethodName(nameOrConfig);
   // Created in an insertion: the method carries its primitive's runtime
   // context (`injectStateMethodRuntimeContext()`, …) on its own injector.
   const insertionRuntimeContext = injector.get(
@@ -191,7 +196,7 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
           ),
         ]
       : []),
-    ...resolveCraftMethodProviders(nameOrConfig),
+    ...scopeProviders,
   ];
   const methodInjector = ɵcreateHostTaggedInjector(
     injector,
@@ -214,18 +219,14 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
       callable(...(args as Args)),
     );
 
-    return createNamedPrimitiveGen(
-      resolvedName,
-      markYieldableValue(
-        markYieldableMethod(
-          markCraftMethod(callable) as TrackedCraftMethod<
-            CraftMethodWithoutReceiver<Args, Result>,
-            Yielded
-          >,
-        ),
-        resolvedName,
+    return markYieldableValue(
+      markYieldableMethod(
+        markCraftMethod(callable) as TrackedCraftMethod<
+          CraftMethodWithoutReceiver<Args, Result>,
+          Yielded
+        >,
       ),
-      { markMembers: false },
+      resolvedName,
     );
   }
 
@@ -239,18 +240,14 @@ export function craftMethod<This, Args extends unknown[], Yielded, Result>(
     callable.apply(receiver as This, args as Args),
   );
 
-  return createNamedPrimitiveGen(
-    resolvedName,
-    markYieldableValue(
-      markYieldableMethod(
-        markCraftMethod(callable) as TrackedCraftMethod<
-          CraftMethodWithReceiver<This, Args, Result>,
-          Yielded
-        >,
-      ),
-      resolvedName,
+  return markYieldableValue(
+    markYieldableMethod(
+      markCraftMethod(callable) as TrackedCraftMethod<
+        CraftMethodWithReceiver<This, Args, Result>,
+        Yielded
+      >,
     ),
-    { markMembers: false },
+    resolvedName,
   );
 }
 

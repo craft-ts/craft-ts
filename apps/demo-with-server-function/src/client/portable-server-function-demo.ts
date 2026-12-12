@@ -305,6 +305,6 @@ const PortableServerFunctionDemo = craftComponent(
       ]),
     ]);
   },
-).pipe(withProviders([providePortableServerFunctionDemoView()]));
+).pipe(withProviders(() => [providePortableServerFunctionDemoView()]));
 
 export { PortableServerFunctionDemo };
