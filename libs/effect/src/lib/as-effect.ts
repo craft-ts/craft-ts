@@ -1,4 +1,9 @@
-import type { AnyCraftException } from '@craft-ts/core';
+import type {
+  AnyCraftException,
+  ExtractCraftException,
+  ExtractCraftGenExceptions,
+  StripCraftException,
+} from '@craft-ts/core';
 import type { Effect } from 'effect';
 
 // ---------------------------------------------------------------------------
@@ -11,23 +16,43 @@ import type { Effect } from 'effect';
 // and `Effect<User, UserNotFound>` is not.
 // ---------------------------------------------------------------------------
 
-/** The exceptions a craft generator advertises through its yielded markers. */
-export type CraftProgramExceptions<Program> = Program extends (
+type ProgramYielded<Program> = Program extends (
   ...args: never[]
 ) => Generator<infer Yielded, unknown, unknown>
-  ? Extract<Yielded, AnyCraftException>
+  ? Yielded
   : Program extends Generator<infer Yielded, unknown, unknown>
-    ? Extract<Yielded, AnyCraftException>
+    ? Yielded
     : never;
 
-/** What a craft generator returns. */
-export type CraftProgramSuccess<Program> = Program extends (
+type ProgramReturn<Program> = Program extends (
   ...args: never[]
 ) => Generator<unknown, infer Return, unknown>
   ? Return
   : Program extends Generator<unknown, infer Return, unknown>
     ? Return
     : never;
+
+/**
+ * The exceptions a craft generator may fail with.
+ *
+ * A program never yields an exception: it advertises it. A `craftGen`
+ * invocation, a settled read or `runEffect` put a `CraftGenExceptionMarker` in
+ * the generator's `Yielded`, and that marker is where the union is read from.
+ * A generator handed as is to a host (a loader, a guard) has not been through
+ * `craftGen` yet, so the exceptions it returns are still in its return type:
+ * they count too.
+ */
+export type CraftProgramExceptions<Program> =
+  | Extract<
+      ExtractCraftGenExceptions<ProgramYielded<Program>>,
+      AnyCraftException
+    >
+  | ExtractCraftException<ProgramReturn<Program>>;
+
+/** What a craft generator resolves to once its exceptions are set aside. */
+export type CraftProgramSuccess<Program> = StripCraftException<
+  ProgramReturn<Program>
+>;
 
 /**
  * Projects a craft program onto `Effect<A, E>`.

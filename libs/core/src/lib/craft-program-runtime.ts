@@ -4,6 +4,7 @@ import { waitUntilTrue } from './stream-kernel';
 import type { AnyCraftException } from './craft-exception';
 import { CraftGenShortCircuit, isCraftGenShortCircuit } from './craft-gen';
 import {
+  executeGeneratorCompatibleFactory,
   GUARD_AWAIT_REQUEST_MARKER,
   isGenerator,
   isGuardAwaitRequest,
@@ -11,6 +12,7 @@ import {
   isServiceAppStartRequest,
   resolveCraftGeneratorYield,
   type GuardAwaitResourceLike,
+  type ResolveGeneratorResult,
   type RuntimeAwaitRequest,
 } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
@@ -410,4 +412,35 @@ export async function executeGeneratorCompatibleFactoryAsync<
   return settled.kind === 'done'
     ? { kind: 'done', value: await settled.value }
     : settled;
+}
+
+/**
+ * Runs the `params` or the `method` of a resource primitive (`query`,
+ * `mutation`, `asyncProcess`).
+ *
+ * Both hand an exception back as a value: `return craftException(...)`. A
+ * program they delegate to fails another way — a `craftGen` invocation that
+ * produces an exception throws {@link CraftGenShortCircuit} through every
+ * generator above it. Left alone, that throw would leave the primitive and
+ * reach whoever read the params or called the method, where a loader's ends on
+ * the resource. It is turned back into the exception the factory would have
+ * returned, so both ways of failing end on the resource's `exception`.
+ */
+export function ɵexecuteReturningShortCircuit<
+  This,
+  Args extends unknown[],
+  Result,
+>(
+  options: Parameters<
+    typeof executeGeneratorCompatibleFactory<This, Args, Result>
+  >[0],
+): ResolveGeneratorResult<Result> | AnyCraftException {
+  try {
+    return executeGeneratorCompatibleFactory(options);
+  } catch (error) {
+    if (isCraftGenShortCircuit(error)) {
+      return error.exception;
+    }
+    throw error;
+  }
 }

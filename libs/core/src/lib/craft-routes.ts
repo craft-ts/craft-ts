@@ -58,6 +58,7 @@ import { getServiceMetaData, ɵcraftValueService } from './craft-service';
 import type {
   SERVICE_HELPER_DEPENDENCIES,
   BrandedServiceProvider,
+  ProvidedServiceNames,
   NamedBrandedServiceProvider,
   CraftServiceApi,
   GetServiceDependencies,
@@ -672,15 +673,6 @@ type MapRoutePublicPropertiesToErrors<
       };
     };
 
-type RouteProvidedServiceNamesFromEntry<Entry> =
-  Entry extends readonly unknown[]
-    ? RouteProvidedServiceNames<Entry>
-    : typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
-      ? Entry extends BrandedServiceProvider<infer Name, any, any, any>
-        ? Name
-        : never
-      : never;
-
 // Resolves the providers array for both the plain-array form and the callback
 // form `(helpers) => Providers[]`.
 type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
@@ -689,12 +681,12 @@ type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
     ? Result
     : never;
 
-type RouteProvidedServiceNames<Providers> =
-  RouteProvidersArray<Providers> extends infer Resolved
-    ? Resolved extends readonly unknown[]
-      ? RouteProvidedServiceNamesFromEntry<Resolved[number]>
-      : never
-    : never;
+// Only the names a provider proves count (see `ProvidedServiceNames`): an
+// unbranded provider, or one whose name widened to `string`, takes nothing off
+// the providers a route is still missing.
+type RouteProvidedServiceNames<Providers> = ProvidedServiceNames<
+  RouteProvidersArray<Providers>
+>;
 
 // The services yielded inside callback-form providers (read off each branded
 // provider's tracked `Yielded`), surfaced as a dependency map for the cascade.
