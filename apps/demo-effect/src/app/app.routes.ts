@@ -6,7 +6,9 @@ import {
   type CanRun,
   type ComponentDepsOf,
   type CraftRouteExceptionType,
-  type RouteCheckedDI, craftRoute } from '@craft-ts/core';
+  type RouteCheckedDI,
+  craftRoute,
+} from '@craft-ts/core';
 import {
   provideLayer,
   type EffectRequirementsCheckedDI,
@@ -60,67 +62,69 @@ export const { demoEffectRoutes } = craftRoutes('demo-effect', [
     },
   },
   craftRoute('team', {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(
-            import('./examples/effect/effect-team-overview-layer-scope'),
-          ).then(({ default: component }) => component)
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(
+        import('./examples/effect/effect-team-overview-layer-scope'),
+      ).then(({ default: component }) => component),
+    ),
+  }).withProviders(() => [provideLayer(SupportTeamLive)]),
+  craftRoute(
+    'playground',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./examples/effect/effect-playground')).then(
+          ({ default: component }) => component,
+        ),
       ),
-    }).withProviders(() => [provideLayer(SupportTeamLive)]),
-  craftRoute('playground', {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(import('./examples/effect/effect-playground')).then(
-            ({ default: component }) => component,
-          )
-      )
-    }, {
-        TodoNotFound: craftExceptionHandler(function* ({ globalError }) {
-          return globalError();
-        }),
-      }).withProviders(() => [provideLayer(TodoStoreLive)]),
+    },
+    {
+      TodoNotFound: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ).withProviders(() => [provideLayer(TodoStoreLive)]),
   craftRoute('sync-members', {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(import('./examples/effect/effect-sync-members')).then(
-            ({ default: component }) => component,
-          )
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/effect/effect-sync-members')).then(
+        ({ default: component }) => component,
       ),
-    }).withProviders(() => [provideLayer(CartPricingLive)]),
+    ),
+  }).withProviders(() => [provideLayer(CartPricingLive)]),
   craftRoute('i18n', {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(import('./examples/effect/effect-i18n')).then(
-            ({ default: component }) => component,
-          )
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/effect/effect-i18n')).then(
+        ({ default: component }) => component,
       ),
-    }).withProviders(() => [provideLayer(I18nLive)]),
+    ),
+  }).withProviders(() => [provideLayer(I18nLive)]),
   craftRoute('stream-interop', {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(import('./examples/effect/effect-stream-interop')).then(
-            ({ default: component }) => component,
-          )
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/effect/effect-stream-interop')).then(
+        ({ default: component }) => component,
       ),
-    }).withProviders(() => [
-          provideLayer(
-            Layer.provideMerge(StreamInteropClockLive, craftTemporalClock()),
-          ),
-        ]),
-  craftRoute('effect-function', {
-      ...loadCraftComponent(
-        ({ withRetry }) =>
-          withRetry(import('./examples/effect/effect-function')).then(
-            ({ default: component }) => component,
-          )
-      )
-    }, {
-        DatabaseConnectionError: craftExceptionHandler(function* ({
-          globalError,
-        }) {
-          return globalError();
-        }),
-      }).withProviders(() => [provideLayer(InMemoryDatabaseLive)]),
+    ),
+  }).withProviders(() => [
+    provideLayer(
+      Layer.provideMerge(StreamInteropClockLive, craftTemporalClock()),
+    ),
+  ]),
+  craftRoute(
+    'effect-function',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./examples/effect/effect-function')).then(
+          ({ default: component }) => component,
+        ),
+      ),
+    },
+    {
+      DatabaseConnectionError: craftExceptionHandler(function* ({
+        globalError,
+      }) {
+        return globalError();
+      }),
+    },
+  ).withProviders(() => [provideLayer(InMemoryDatabaseLive)]),
 ]);
 
 assertExhaustiveRouteExceptions(demoEffectRoutes);
@@ -256,9 +260,8 @@ type _CheckTodoPlaygroundRequirements = EffectRequirementsCheckedDI<
   | AppProvidedEffectServices
   | ProvidedEffectServicesOfRoute<typeof demoEffectRoutes._routes, 'playground'>
 >;
-type _CanRunTodoPlaygroundRequirements = CanRun<
-  _CheckTodoPlaygroundRequirements
->;
+type _CanRunTodoPlaygroundRequirements =
+  CanRun<_CheckTodoPlaygroundRequirements>;
 
 // `/effect-function` resolves Database from its own route-scoped in-memory
 // Layer. The operation itself remains a standalone Effect program, so its
@@ -271,7 +274,8 @@ type _CheckEffectFunctionRequirements = EffectRequirementsCheckedDI<
       'effect-function'
     >
 >;
-type _CanRunEffectFunctionRequirements = CanRun<_CheckEffectFunctionRequirements>;
+type _CanRunEffectFunctionRequirements =
+  CanRun<_CheckEffectFunctionRequirements>;
 
 // `/sync-members` runs `cartTotalLabel` from a craftComputed through
 // `syncEffect(...)`. Its `SyncOp` requirement is a phantom — nothing provides
