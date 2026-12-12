@@ -27,35 +27,39 @@ import {
 export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
   /* demo-route: query */
   craftRoute('query/:userId', {
-      ...loadCraftComponent(({ withRetry }) =>
-        withRetry(import('./examples/primitives/query/query')).then(
-          ({ default: component }) => component,
-        ),
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/primitives/query/query')).then(
+        ({ default: component }) => component,
       ),
-      pathParams: { userId: userIdPathParam }
-    }).withProviders(({ UserIdPathParams }) => [
-        provideUserIdPathParams(function* () {
-          return yield* UserIdPathParams();
-        }),
-      ]),
+    ),
+    pathParams: { userId: userIdPathParam },
+  }).withProviders(({ UserIdPathParams }) => [
+    provideUserIdPathParams(function* () {
+      return yield* UserIdPathParams();
+    }),
+  ]),
 
   /* demo-route-end */ /* demo-route: mutation */
-  craftRoute('mutation/:userId', {
+  craftRoute(
+    'mutation/:userId',
+    {
       ...loadCraftComponent(({ withRetry }) =>
         withRetry(import('./examples/primitives/mutation/mutation')).then(
           ({ default: component }) => component,
         ),
       ),
-      pathParams: { userId: userIdPathParam }
-    }, {
-        UNEXPECTED_ERROR: craftExceptionHandler(function* ({ globalError }) {
-          return globalError();
-        }),
-      }).withProviders(({ UserIdPathParams }) => [
-        provideUserIdPathParams(function* () {
-          return yield* UserIdPathParams();
-        }),
-      ]),
+      pathParams: { userId: userIdPathParam },
+    },
+    {
+      UNEXPECTED_ERROR: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ).withProviders(({ UserIdPathParams }) => [
+    provideUserIdPathParams(function* () {
+      return yield* UserIdPathParams();
+    }),
+  ]),
 
   /* demo-route: debounced-web-search */
   {
@@ -299,9 +303,9 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
   {
     path: 'control-room',
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(
-        import('./examples/primitives/control-room/control-room'),
-      ).then(({ default: component }) => component),
+      withRetry(import('./examples/primitives/control-room/control-room')).then(
+        ({ default: component }) => component,
+      ),
     ),
   },
 

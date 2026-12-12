@@ -238,7 +238,8 @@ const plugin = {
     'prefer-craft-route-over-page-state': preferCraftRouteOverPageState,
     'no-type-assertions-in-template': noTypeAssertionsInTemplate,
     'no-raw-for-index': noRawForIndex,
-    'no-positional-form-binding-in-keyed-row': noPositionalFormBindingInKeyedRow,
+    'no-positional-form-binding-in-keyed-row':
+      noPositionalFormBindingInKeyedRow,
     'no-craft-computed-in-component': noCraftComputedInComponent,
     'no-component-service-binding': noComponentServiceBinding,
     'no-explicit-craft-template-return-type': noExplicitCraftTemplateReturnType,
@@ -250,7 +251,8 @@ const plugin = {
     'no-type-assertions-in-craft-code': noTypeAssertionsInCraftCode,
     'no-ephemeral-template-form-state': noEphemeralTemplateFormState,
     'require-form-for-input-action': requireFormForInputAction,
-    'require-craft-fields-in-submitted-forms': requireCraftFieldsInSubmittedForms,
+    'require-craft-fields-in-submitted-forms':
+      requireCraftFieldsInSubmittedForms,
     'require-assert-exhaustive-route-exceptions':
       requireAssertExhaustiveRouteExceptions,
     'require-pending-component-di-check': requirePendingComponentDiCheck,
