@@ -11,8 +11,13 @@ import {
   SERVICE_TRACKED_DEPS_REQUEST_MARKER,
 } from './craft-generator-runtime';
 import type { ConcreteServiceScope } from './craft-service.shared';
-import type { BrandedServiceProvider } from './craft-service/service-types';
 import type {
+  ProviderMetadata,
+  ProvidedServiceNames,
+} from './provided-service-names';
+import type {
+  CompleteServiceDependencyMapFromYielded,
+  MergeServiceDependencyMaps,
   SERVICE_HELPER_DEPENDENCIES,
   ServiceHelperDependencies,
 } from './craft-service';
@@ -24,6 +29,9 @@ import {
 } from './yieldable';
 import { DEEP_YIELDABLE, type YieldableReactiveValue } from './reactive-read';
 import type { CraftInsertionMarkerRequest } from './insertion-marker';
+import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
+
+export type { ProvidedServiceNames } from './provided-service-names';
 
 export {
   CRAFT_INSERTION_MARKER,
@@ -209,7 +217,11 @@ export type PipeableNamedCraftPrimitiveGen<
     operator: PrimitiveProvidersOperator<Providers>,
   ): PipeableNamedCraftPrimitiveGen<
     Name,
-    SatisfiedRef<Ref, ProvidedServiceNames<Providers>>,
+    ScopedPrimitiveRef<
+      Ref,
+      Providers,
+      Satisfied | ProvidedServiceNames<Providers>
+    >,
     ExceptionRef,
     Satisfied | ProvidedServiceNames<Providers>
   >;
@@ -221,17 +233,32 @@ export type PipeableNamedCraftPrimitiveGen<
  * its parent does not hand the parent a dependency the primitive satisfied.
  * A callable ref (a `craftMethod`) keeps its signature.
  */
-export type SatisfiedRef<Ref, Provided extends string> = [Provided] extends [
-  never,
-]
+type ScopedPrimitiveRef<Ref, Providers, Provided extends string> = [
+  Provided | PrimitiveProviderYields<Providers>,
+] extends [never]
   ? Ref
   : (Ref extends (this: infer This, ...args: infer Args) => infer Result
       ? (this: This, ...args: Args) => Result
       : unknown) &
       Pick<Ref, Exclude<keyof Ref, typeof SERVICE_HELPER_DEPENDENCIES>> &
       ServiceHelperDependencies<
-        SatisfyDependencies<HelperDependencyMap<Ref>, Provided>
+        SatisfyDependencies<
+          PrimitiveDependenciesWithProviders<Ref, Providers>,
+          Provided
+        >
       >;
+
+/** A service provided locally may itself need services from the parent. */
+type PrimitiveDependenciesWithProviders<Ref, Providers> = [
+  PrimitiveProviderYields<Providers>,
+] extends [never]
+  ? HelperDependencyMap<Ref>
+  : MergeServiceDependencyMaps<
+      HelperDependencyMap<Ref>,
+      CompleteServiceDependencyMapFromYielded<
+        PrimitiveProviderYields<Providers>
+      >
+    >;
 
 /** The dependencies of a primitive minus the services a scope provides. */
 export type SatisfyDependencies<Deps, Satisfied extends string> = [
@@ -240,11 +267,10 @@ export type SatisfyDependencies<Deps, Satisfied extends string> = [
   ? Deps
   : { [K in keyof Deps as K extends Satisfied ? never : K]: Deps[K] };
 
-/** The service names a provider list provides. */
-export type ProvidedServiceNames<Providers> =
-  Providers extends readonly (infer P)[]
-    ? P extends BrandedServiceProvider<infer Name, any, any>
-      ? Name
+type PrimitiveProviderYields<Providers> =
+  ProviderMetadata<Providers> extends infer Meta
+    ? Meta extends { yielded: infer Yielded }
+      ? Yielded
       : never
     : never;
 
@@ -254,9 +280,7 @@ export type ProvidedServiceNames<Providers> =
  */
 export type PrimitiveProvidersOperator<
   Providers extends readonly Provider[] = readonly Provider[],
-> = {
-  readonly [PRIMITIVE_PROVIDERS]: () => Providers;
-};
+> = ProvidersOperator<undefined, Providers>;
 
 /** A generator's `Yielded` union without its exposure requests. */
 export type WithoutExposeRequests<Yielded> =
@@ -365,9 +389,6 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
   }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
 }
 
-/** Carried by the operator of `withProviders(...)` applied to a primitive. */
-export const PRIMITIVE_PROVIDERS = Symbol('craft-primitive-providers');
-
 /**
  * A named primitive whose ref is created when `yield*` drives it, not when it
  * is called: what `.pipe(withProviders(...))` adds is in the scope before the
@@ -378,8 +399,11 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
   build: (providers: readonly Provider[]) => Ref,
   options?: Parameters<typeof createNamedPrimitiveGen>[2],
   declared: readonly (() => readonly Provider[])[] = [],
-  declarationInjector: CraftInjector | undefined = ambientInjector(),
+  ...owner: [declarationInjector?: CraftInjector | undefined]
 ): PipeableNamedCraftPrimitiveGen<Name, Ref> {
+  // Only an omitted owner captures the ambient injector. Recursing from pipe
+  // forwards the original owner, including an explicit absence.
+  const declarationInjector = owner.length ? owner[0] : ambientInjector();
   const gen = (function* () {
     // The primitive belongs to the injector it was declared in, as when it was
     // created at the call; one declared with none takes the ambient one of
@@ -395,7 +419,8 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
   return Object.assign(gen, {
     [CRAFT_PRIMITIVE_GEN_MARKER]: true,
     pipe: (operator: PrimitiveProvidersOperator) => {
-      if (typeof operator?.[PRIMITIVE_PROVIDERS] !== 'function') {
+      const readProviders = operator?.[PROVIDERS_CALLBACK];
+      if (typeof readProviders !== 'function') {
         throw new Error(
           'A primitive can only be piped through withProviders(...).',
         );
@@ -404,7 +429,7 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
         name,
         build,
         options,
-        [...declared, operator[PRIMITIVE_PROVIDERS]],
+        [...declared, () => readProviders(undefined)],
         declarationInjector,
       );
     },
@@ -418,16 +443,6 @@ function ambientInjector(): CraftInjector | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * The `withProviders(...)` operator of a primitive, built from the callback
- * that lists its providers.
- */
-export function ɵprimitiveProvidersOperator<
-  const Providers extends readonly Provider[],
->(providers: () => Providers): PrimitiveProvidersOperator<Providers> {
-  return { [PRIMITIVE_PROVIDERS]: providers };
 }
 
 /**

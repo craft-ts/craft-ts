@@ -17,6 +17,7 @@ import {
   craftPrivate,
   type CraftServiceInput,
   craftMethod,
+  withProviders,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -25,7 +26,6 @@ import {
   content,
   CraftRouterOutlet,
   craftComponent,
-  withProviders,
   div,
   forNode,
   hydrateCraft,

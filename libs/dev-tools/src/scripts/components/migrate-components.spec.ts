@@ -83,8 +83,9 @@ describe('components migration', () => {
     expect(card).toContain('withProviders(({ id }) => [provideCard({ id })])');
     expect(card).not.toContain('withComponentProviders');
     expect(badge).toContain(
-      "import { craftComponent, withProviders } from '@craft-ts/component'",
+      "import { craftComponent } from '@craft-ts/component'",
     );
+    expect(badge).toContain("import { withProviders } from '@craft-ts/core'");
     expect(badge).toContain('withProviders(() => [provideBadge()])');
     expect((await run()).changedFiles).toEqual([]);
   });
@@ -127,7 +128,10 @@ describe('components migration', () => {
       name: 'an alias keeps naming the operator',
       source: `import { craftComponent, withComponentProviders as scope } from '@craft-ts/component';
         export const A = craftComponent('A', () => []).pipe(scope(() => [provideA()]));`,
-      contains: ['withProviders as scope', 'scope(() => [provideA()])'],
+      contains: [
+        "import { withProviders as scope } from '@craft-ts/core'",
+        'scope(() => [provideA()])',
+      ],
       excludes: ['withComponentProviders'],
     },
     {
@@ -155,6 +159,84 @@ describe('components migration', () => {
         export const A = C.craftComponent('A', () => []).pipe(C.withComponentProviders(() => [provideA()]));`,
       contains: ['C.withProviders(() => [provideA()])'],
       excludes: ['withComponentProviders'],
+    },
+    {
+      name: 'the canonical binding wins when both compatible entrypoints exist',
+      source: `import { withProviders as scope } from '@craft-ts/core';
+        import { withComponentProviders, withProviders as compat } from '@craft-ts/component';
+        export const migrated = withComponentProviders(() => []);
+        export const untouched = compat(() => []);`,
+      contains: [
+        'migrated = scope(() => [])',
+        'untouched = compat(() => [])',
+        "import { withProviders as scope } from '@craft-ts/core'",
+      ],
+      excludes: ['withComponentProviders', 'scope, withProviders'],
+    },
+    {
+      name: 'a shadowed canonical alias is not captured',
+      source: `import { withProviders as scope } from '@craft-ts/core';
+        import { withComponentProviders } from '@craft-ts/component';
+        export function wrap(scope: () => void) {
+          scope();
+           return withComponentProviders(() => []);
+        }`,
+      contains: ['return withProviders(() => [])', 'scope();'],
+      excludes: ['return scope(() => [])', 'withComponentProviders'],
+    },
+    {
+      name: 'the import declaration goes away with its last specifier',
+      source: `import { withComponentProviders } from '@craft-ts/component';
+        export const migrated = withComponentProviders(() => []);`,
+      contains: [
+        "import { withProviders } from '@craft-ts/core'",
+        'migrated = withProviders(() => [])',
+      ],
+      excludes: ["'@craft-ts/component'", 'import {  }', 'import { }'],
+    },
+    {
+      name: 'an import keeping a default or namespace binding stays',
+      source: `import Legacy, { withComponentProviders } from '@craft-ts/component';
+        export const migrated = withComponentProviders(() => []);
+        export const other = Legacy;`,
+      contains: [
+        "import Legacy from '@craft-ts/component'",
+        'migrated = withProviders(() => [])',
+      ],
+      excludes: ['withComponentProviders'],
+    },
+    {
+      name: 'legacy calls can reuse a canonical namespace without a new import',
+      source: `import * as core from '@craft-ts/core';
+        import { withComponentProviders } from '@craft-ts/component';
+        export const migrated = withComponentProviders(() => []);`,
+      contains: ['migrated = core.withProviders(() => [])'],
+      excludes: ['withComponentProviders', 'import { withProviders }'],
+    },
+    {
+      name: 'a canonical imported callback with unresolved type is left alone',
+      source: `import { withProviders } from '@craft-ts/core';
+        import { factory } from './somewhere';
+        export const op = withProviders(factory);`,
+      contains: ['withProviders(factory)'],
+      unchanged: true,
+    },
+    {
+      name: 'new component provider options import the canonical operator',
+      source: `import { craftComponent } from '@craft-ts/component';
+        export const A = craftComponent('A', { providers: [] }, () => []);`,
+      contains: [
+        "import { withProviders } from '@craft-ts/core'",
+        '.pipe(withProviders(() => []))',
+      ],
+      excludes: ['providers:'],
+    },
+    {
+      name: 'new component provider options can reuse a compatibility alias',
+      source: `import { craftComponent, withProviders as scope } from '@craft-ts/component';
+        export const A = craftComponent('A', { providers: [] }, () => []);`,
+      contains: ['.pipe(scope(() => []))'],
+      excludes: ['providers:', '@craft-ts/core'],
     },
     {
       name: 'a homonym that is not the operator is left alone',

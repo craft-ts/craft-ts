@@ -2515,11 +2515,11 @@ function plainAppConfig(context: TemplateContext): string {
     context.config.backendRuntime !== 'none'
       ? '  provideDefaultServerFunctionTransport(),\n'
       : '';
-  return `import { provideCraftRootComponent, withProviders } from '@craft-ts/component';
+  return `import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   craftAppConfig,
   provideCraftRouter,
-${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}
+${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}  withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { App } from './app';
@@ -3566,10 +3566,9 @@ export default HomePage;
   ifNode,
   p,
   span,
-  withProviders,
 } from '@craft-ts/component';
 import { queryEffect } from '@craft-ts/effect';
-import { craftComputed, craftService } from '@craft-ts/core';
+import { craftComputed, craftService, withProviders } from '@craft-ts/core';
 ${effectImport}
 ${i18nImports}${surfaceImport}
 import { loadWelcome } from './api';
@@ -3663,12 +3662,12 @@ function effectAppConfig(context: TemplateContext): string {
     : i18n
       ? 'i18nLayer'
       : undefined;
-  return `import { provideCraftRootComponent, withProviders } from '@craft-ts/component';
+  return `import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   craftAppConfig,
   provideAppStart,
   provideCraftRouter,
-${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}
+${context.config.backendRuntime !== 'none' ? '  provideDefaultServerFunctionTransport,\n' : ''}  withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import {

@@ -1,12 +1,18 @@
 'use strict';
 
-/**
- * The operators a component pipes to declare its providers. Every tool that
- * reads a component's providers — the graph, the lint rules — starts from this
- * list, so that a new operator is known to all of them at once.
- */
-const COMPONENT_PROVIDER_OPERATORS = ['withProviders', 'withDynamicProviders'];
-const MODULE = '@craft-ts/component';
+/** The import policy shared by lint and the graph. */
+function providerOperatorName(name, moduleName) {
+  if (
+    name === 'withProviders' &&
+    (moduleName === '@craft-ts/core' || moduleName === '@craft-ts/component')
+  ) {
+    return name;
+  }
+  if (name === 'withDynamicProviders' && moduleName === '@craft-ts/component') {
+    return name;
+  }
+  return undefined;
+}
 
 const TYPE_WRAPPERS = new Set([
   'TSAsExpression',
@@ -35,46 +41,45 @@ function returnedBy(fn) {
     : undefined;
 }
 
-/**
- * The operator a callee names, resolved through its import: an alias still
- * names the operator, and a local function of the same name does not.
- */
-function providerOperatorOf(callee, sourceCode) {
-  if (callee.type === 'Identifier') {
-    const definition = importDefinition(callee, sourceCode);
-    return definition?.node.type === 'ImportSpecifier'
-      ? knownOperator(definition.node.imported)
-      : undefined;
+/** Resolve an aliased or namespaced import without accepting local homonyms. */
+function importedCallee(callee, sourceCode) {
+  const node = unwrap(callee);
+  if (node?.type === 'Identifier') {
+    const definition = bindingOf(node, sourceCode);
+    if (definition?.node.type === 'ImportSpecifier') {
+      return {
+        name: definition.node.imported.name ?? definition.node.imported.value,
+        moduleName: definition.parent?.source?.value,
+      };
+    }
   }
   if (
-    callee.type === 'MemberExpression' &&
-    callee.object.type === 'Identifier' &&
-    importDefinition(callee.object, sourceCode)?.node.type ===
-      'ImportNamespaceSpecifier'
+    node?.type === 'MemberExpression' &&
+    node.object.type === 'Identifier' &&
+    (!node.computed || node.property.type === 'Literal')
   ) {
-    return knownOperator(callee.property, callee.computed);
+    const definition = bindingOf(node.object, sourceCode);
+    if (definition?.node.type === 'ImportNamespaceSpecifier') {
+      return {
+        name: node.property.name ?? node.property.value,
+        moduleName: definition.parent?.source?.value,
+      };
+    }
   }
   return undefined;
 }
 
-function knownOperator(node, computed = false) {
-  const name = node.type === 'Literal' ? node.value : node.name;
-  return !computed || node.type === 'Literal'
-    ? COMPONENT_PROVIDER_OPERATORS.find((operator) => operator === name)
-    : undefined;
+function providerOperatorOf(callee, sourceCode) {
+  const binding = importedCallee(callee, sourceCode);
+  return binding && providerOperatorName(binding.name, binding.moduleName);
 }
 
-function importDefinition(identifier, sourceCode) {
+function bindingOf(identifier, sourceCode) {
   let scope = sourceCode.getScope(identifier);
   while (scope) {
     const variable = scope.set.get(identifier.name);
-    if (variable) {
-      return variable.defs.find(
-        (definition) =>
-          definition.type === 'ImportBinding' &&
-          definition.parent?.source?.value === MODULE,
-      );
-    }
+    if (variable)
+      return variable.defs.length === 1 ? variable.defs[0] : undefined;
     scope = scope.upper;
   }
   return undefined;
@@ -149,7 +154,9 @@ function collectProvidedServices(componentCall, names, sourceCode) {
 }
 
 module.exports = {
-  COMPONENT_PROVIDER_OPERATORS,
+  bindingOf,
   collectProvidedServices,
+  importedCallee,
+  providerOperatorName,
   providerOperatorOf,
 };

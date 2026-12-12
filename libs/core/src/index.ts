@@ -508,7 +508,7 @@ export {
   type UntypedExposure,
 } from './lib/craft-primitive-gen';
 export * from './lib/craft-use';
-export { withProviders } from './lib/with-providers';
+export { withProviders, type ProvidersOperator } from './lib/with-providers';
 export {
   markCraftMethod,
   isCraftMethod,

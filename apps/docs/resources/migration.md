@@ -197,8 +197,8 @@ answer it must move up to a common ancestor.
 ### Providers via pipe
 
 Providers are attached with one operator, `.pipe(withProviders(() => [...]))`
-(exported by `@craft-ts/component` and `@craft-ts/core`), on primitives and the
-app, and with the route builder's `.withProviders(...)` on routes. The
+(import it from `@craft-ts/core`), on components, primitives and the app, and
+with the route builder's `.withProviders(...)` on routes. The
 `providers` config key is gone from `state`, `query`, `mutation`,
 `asyncProcess`, `craftMethod`, `craftAppConfig` and route definitions;
 `loadCraftComponent(loader)` no longer takes a providers list. `craftService`
@@ -264,6 +264,35 @@ It accepts `--root`, `--check`, `--fail-on-manual` and `--core-module`. It repor
 as manual diagnostics a spread in `craftAppConfig`, a route with providers in
 several places, a `withProviders` imported from another module, and a
 `loadCraftComponent` outside a route list.
+
+#### `withProviders` is one operator, imported from `@craft-ts/core`
+
+`withProviders` now lives in `@craft-ts/core` and is shared by components,
+primitives and applications. What changes for code written against the former
+component operator:
+
+- **Import.** `import { withProviders } from '@craft-ts/core'`. The
+  `@craft-ts/component` export remains as a compatibility alias of the same
+  function, marked `@deprecated`. `craft-migrate-components` rewrites
+  `withComponentProviders` to the core import; a `withProviders` that is already
+  imported from `@craft-ts/component` is not moved by any codemod, so change
+  those imports with a search and replace.
+- **No function form.** `withProviders(cb)` no longer returns a function
+  applied to a component, so `withProviders(cb)(Component)` is a type error.
+  Write `Component.pipe(withProviders(cb))`; the result is accepted by
+  `.pipe(...)` on a component, a primitive or an application config only.
+- **Generic arity.** The type parameters were `<Factory, Providers>`; they are
+  now `<Providers, Input = unknown>`, both usually inferred. The list type can
+  still be given alone, `withProviders<readonly [X]>(() => [x()])`; an explicit
+  input goes second, `withProviders<readonly [X], { id: Input<string> }>(...)`.
+  Code that passed a component factory as the first argument must drop it: the
+  callback parameter is typed from the component it is piped on.
+- **Stricter proof.** A service counts as provided only by a fixed list, a
+  literal, a tuple or an `as const` constant. A conditional list
+  (`flag ? [provideX()] : []`), a widened array, `.filter(...)` or a
+  conditional spread proves nothing, on components, applications and routes
+  alike: the service stays in `missingProvider`, and the route or app check
+  reports it. Use `withDynamicProviders` to choose providers per component.
 
 ### AI tooling lives in `@craft-ts/ai`
 

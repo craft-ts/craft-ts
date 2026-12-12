@@ -98,20 +98,21 @@ resolved. `appStart: true` makes the service eager during app initialization.
 | Insertion                   | no attachment point of its own: it inherits the scope of its primitive                                           |
 | App                         | `craftAppConfig().pipe(withProviders(() => [...]))`                                                              |
 
-A single `withProviders(...)` serves the component, the primitive, the route
-(through the builder's `.withProviders`) and the app. It is exported by
-`@craft-ts/component` and by `@craft-ts/core`, the callback is read once, and
-you can pipe it several times (for instance from a shared `craftAppConfig()`
-base).
+Import `withProviders` from `@craft-ts/core`. The same operator serves the
+component, the primitive and the app. A callback with no parameters can be
+reused across these hosts; only a component supplies input readers. Routes
+keep their builder's separate `.withProviders(...)` method and route helpers.
+Use fixed lists for providers that satisfy a dependency. On a primitive, a
+conditional or widened list does not prove that a service will be present.
 
 **Services.** A service is not piped: `craftService` returns a destructured
 object of helpers, so `providers` stays in its config. One alternative would be
 a composable definition written before the helpers, so that a service would
 also take `.pipe(withProviders(...))`; it is not implemented.
 
-The component's `withProviders` and the route's `.withProviders` have the same
-shape: a callback that receives the typed readers of the host (the component's
-`Input<T>` readers, the route's helpers) and returns the provider list. On a
+A component's `withProviders` callback receives its typed `Input<T>` readers;
+a route's `.withProviders` callback instead receives the route's helpers.
+Both callbacks return a provider list. On a
 component the scope is built once per rendered instance, whatever the position
 of the operator in `.pipe(...)`: the list and its order are fixed, and the
 services stay alive when an input, the template or a host prop changes. To vary

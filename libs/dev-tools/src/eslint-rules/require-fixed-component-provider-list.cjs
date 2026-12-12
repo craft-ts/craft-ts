@@ -1,4 +1,24 @@
-const { providerOperatorOf } = require('./component-provider-operators.cjs');
+const {
+  bindingOf,
+  importedCallee,
+  providerOperatorName,
+} = require('./component-provider-operators.cjs');
+
+const COMPONENT_MODULE = '@craft-ts/component';
+const CORE_MODULE = '@craft-ts/core';
+
+/** The symbol key every component carries (see `CRAFT_COMPONENT`). */
+const COMPONENT_BRAND = /^__@CRAFT_COMPONENT@\d+$/;
+
+/** What the core `withProviders` can be piped onto besides a component. */
+const HOST_ROOTS = new Set([
+  'craftAppConfig',
+  'state',
+  'query',
+  'mutation',
+  'asyncProcess',
+  'craftMethod',
+]);
 
 const LIST_METHODS = new Set([
   'map',
@@ -32,7 +52,27 @@ module.exports = {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        if (providerOperatorOf(node.callee, sourceCode) !== 'withProviders') {
+        const binding = importedCallee(node.callee, sourceCode);
+        if (
+          !binding ||
+          providerOperatorName(binding.name, binding.moduleName) !==
+            'withProviders'
+        ) {
+          return;
+        }
+        const receiver = operatorReceiver(node);
+        // Core shares this operator across hosts, and only a component needs
+        // the stricter fixed list. Unless the receiver is proven to be a
+        // primitive or an application — by its creation here or, when type
+        // information is available, by its type — the list is checked: an
+        // imported or returned component cannot be told from the syntax.
+        const kind = receiver ? receiverKind(receiver, sourceCode) : 'unknown';
+        if (
+          kind === 'host' ||
+          (kind === 'unknown' &&
+            receiver &&
+            typedReceiverKind(receiver, sourceCode) === 'host')
+        ) {
           return;
         }
         const factory = node.arguments[0];
@@ -62,6 +102,96 @@ function unwrap(node) {
     node = node.expression;
   }
   return node;
+}
+
+function pipeReceiver(node) {
+  if (node?.type !== 'CallExpression') return undefined;
+  const callee = unwrap(node.callee);
+  if (
+    callee?.type === 'MemberExpression' &&
+    (callee.computed ? callee.property.value : callee.property.name) === 'pipe'
+  ) {
+    return callee.object;
+  }
+  return undefined;
+}
+
+function operatorReceiver(operator) {
+  let argument = operator;
+  while (unwrap(argument.parent) === operator) argument = argument.parent;
+  const pipe = argument.parent;
+  return pipe?.type === 'CallExpression' && pipe.arguments.includes(argument)
+    ? pipeReceiver(pipe)
+    : undefined;
+}
+
+/**
+ * Follow a pipe chain and unambiguous local const aliases to the call that
+ * created the receiver: `component` or `host` (primitive, application) when it
+ * is a known factory, `unknown` otherwise.
+ */
+function receiverKind(receiver, sourceCode) {
+  const seen = new Set();
+  let node = unwrap(receiver);
+  while (node && !seen.has(node)) {
+    seen.add(node);
+    if (node.type === 'CallExpression') {
+      const previous = pipeReceiver(node);
+      if (!previous) {
+        const binding = importedCallee(node.callee, sourceCode);
+        if (
+          binding?.moduleName === COMPONENT_MODULE &&
+          binding.name === 'craftComponent'
+        ) {
+          return 'component';
+        }
+        return binding?.moduleName === CORE_MODULE &&
+          HOST_ROOTS.has(binding.name)
+          ? 'host'
+          : 'unknown';
+      }
+      node = unwrap(previous);
+    } else if (node.type === 'Identifier') {
+      const binding = bindingOf(node, sourceCode);
+      if (
+        binding?.type !== 'Variable' ||
+        binding.parent?.kind !== 'const' ||
+        binding.node.id !== binding.name
+      ) {
+        return 'unknown';
+      }
+      node = unwrap(binding.node.init);
+    } else {
+      return 'unknown';
+    }
+  }
+  return 'unknown';
+}
+
+/**
+ * The kind of an unresolved receiver, read from its type when the parser has
+ * type information: `host` for a resolved type that is not a component,
+ * `component` for one that is, `undefined` when nothing can be proven.
+ */
+function typedReceiverKind(receiver, sourceCode) {
+  const services = sourceCode.parserServices;
+  const program = services?.program;
+  const toTs = services?.esTreeNodeToTSNodeMap;
+  if (!program || !toTs?.has(receiver)) return undefined;
+  try {
+    const checker = program.getTypeChecker();
+    const type = checker.getTypeAtLocation(toTs.get(receiver));
+    const members = type.isUnion() ? type.types : [type];
+    // `any`, `unknown` and error types prove nothing.
+    if (members.some((member) => member.flags & (1 | 2))) return undefined;
+    const isComponent = (member) =>
+      checker
+        .getPropertiesOfType(member)
+        .some((property) => COMPONENT_BRAND.test(property.escapedName));
+    return members.some(isComponent) ? 'component' : 'host';
+  } catch {
+    return undefined;
+  }
 }
 
 // Inspect the declared list and provider selection only. Provider arguments

@@ -1,9 +1,8 @@
-import type {
-  AnyCraftException,
-  CraftServiceProvider,
-  PrimitiveProvidersOperator,
+import {
+  withProviders as coreWithProviders,
+  type AnyCraftException,
+  type CraftServiceProvider,
 } from '@craft-ts/core';
-import { ɵPRIMITIVE_PROVIDERS } from '@craft-ts/core/internal';
 import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
@@ -23,55 +22,13 @@ import {
 } from './types';
 
 /**
- * Declares the providers of a component's own scope.
+ * The same operator as `withProviders` from `@craft-ts/core`, re-exported so
+ * existing imports keep compiling.
  *
- * The callback receives the typed `Input<T>` readers of the template, like a
- * route's `.withProviders(...)` receives its helpers, and runs once per rendered
- * instance. Where it sits in the pipe does not matter: the list and its order
- * stay fixed, and the services it provides stay alive across input, template
- * and host updates. Put what varies in the values passed to a service (a reader
- * consumed by a `craftComputed` or a query's `params`), or choose the providers
- * with `withDynamicProviders`.
- *
- * A callback that declares no parameter reads nothing from the instance: it is
- * read once, where the operator is applied, and the component's scope is
- * prepared from that list.
- *
- * The same operator pipes onto a primitive (`query(...).pipe(withProviders(…))`)
- * or an application config (`craftAppConfig().pipe(withProviders(…))`): one
- * name for every host that takes providers. There it has no inputs to read.
+ * @deprecated Import `withProviders` from `@craft-ts/core`; the
+ * `craft-migrate` components codemod rewrites the import.
  */
-export function withProviders<
-  Factory extends ComponentFactory,
-  const Providers extends readonly CraftServiceProvider[],
->(
-  providers: (inputs: TemplateInput<Factory>) => Providers,
-): ((component: {
-  readonly [CRAFT_COMPONENT]: { readonly template: Factory };
-}) => ComponentOperator<Providers>) &
-  PrimitiveProvidersOperator<Providers> {
-  const forComponent = () =>
-    providers.length === 0
-      ? providersOperator({ providers: (providers as () => Providers)() })
-      : providersOperator({
-          componentProviders: providers as (inputs: object) => Providers,
-        });
-  return Object.assign(forComponent, {
-    [ɵPRIMITIVE_PROVIDERS]: () => providers(noInputs as TemplateInput<Factory>),
-  });
-}
-
-/** What a callback written for a component reads when it is piped elsewhere. */
-const noInputs = new Proxy(
-  {},
-  {
-    get(_target, property) {
-      throw new Error(
-        `withProviders: input '${String(property)}' only exists on a component; a primitive or an application config has none.`,
-      );
-    },
-  },
-);
+export const withProviders: typeof coreWithProviders = coreWithProviders;
 
 /**
  * The providers of a conditional scope. `when` reads the component's inputs the

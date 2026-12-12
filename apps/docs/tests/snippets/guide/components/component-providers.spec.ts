@@ -6,14 +6,10 @@ import { renderCraftComponent } from '@craft-ts/component/testing';
 import {
   craftComputed,
   craftService,
+  withProviders,
   type CraftServiceInput,
 } from '@craft-ts/core';
-import {
-  craftComponent,
-  p,
-  withProviders,
-  type Input,
-} from '@craft-ts/component';
+import { craftComponent, p, type Input } from '@craft-ts/component';
 
 const { ProfileContext, provideProfileContext } = craftService(
   { name: 'ProfileContext', providedIn: 'toProvide' },

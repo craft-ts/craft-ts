@@ -64,15 +64,15 @@ describe('no-craft-service-component-same-file', () => {
 
   it.each([
     [
-      'an aliased operator',
-      "import { craftComponent, withProviders as bind } from '@craft-ts/component';",
+      'an aliased Core operator',
+      "import { craftComponent } from '@craft-ts/component'; import { withProviders as bind } from '@craft-ts/core';",
       'bind(() => [provideDemoView()])',
       0,
     ],
     [
-      'a namespace operator',
-      "import { craftComponent } from '@craft-ts/component'; import * as craft from '@craft-ts/component';",
-      'craft.withProviders(() => [provideDemoView()])',
+      'a Core namespace operator',
+      "import { craftComponent } from '@craft-ts/component'; import * as core from '@craft-ts/core';",
+      "core['withProviders'](() => [provideDemoView()])",
       0,
     ],
     [

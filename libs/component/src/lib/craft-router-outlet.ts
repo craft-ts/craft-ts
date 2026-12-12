@@ -3,10 +3,10 @@ import {
   craftService,
   craftUse,
   createCraftRouterOutletController,
+  withProviders,
   type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import type { CraftComponent } from './types';
 import type { ComponentNode } from './render/vnode';
 

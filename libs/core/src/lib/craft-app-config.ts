@@ -12,10 +12,8 @@ import {
   type ServiceReference,
 } from './craft-service';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
-import {
-  PRIMITIVE_PROVIDERS,
-  type PrimitiveProvidersOperator,
-} from './craft-primitive-gen';
+import type { ProvidedServiceNames } from './provided-service-names';
+import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
 
 type CraftApplicationProvider = CraftApplicationConfig['providers'][number];
 type CraftApplicationProviders = readonly CraftApplicationProvider[];
@@ -27,15 +25,6 @@ export type AppConfigProvidedDependencyValuesKey =
 export interface CraftAppStartRegistry {}
 
 type IsAny<Input> = 0 extends 1 & Input ? true : false;
-
-type AppProvidedServiceNamesFromEntry<Entry> =
-  IsAny<Entry> extends true
-    ? never
-    : Entry extends NamedBrandedServiceProvider<infer Name, any, any>
-      ? Name
-      : Entry extends readonly unknown[]
-        ? AppProvidedServiceNames<Entry>
-        : never;
 
 type KnownProvidedDependencyValue<Value> = [unknown] extends [Value]
   ? never
@@ -50,9 +39,8 @@ type AppProvidedDependencyValuesFromEntry<Entry> =
         ? AppProvidedDependencyValues<Entry>
         : never;
 
-type AppProvidedServiceNames<Providers> = Providers extends readonly unknown[]
-  ? AppProvidedServiceNamesFromEntry<Providers[number]>
-  : never;
+/** Only a fixed list proves a service (see {@link ProvidedServiceNames}). */
+type AppProvidedServiceNames<Providers> = ProvidedServiceNames<Providers>;
 
 type AppProvidedDependencyValues<Providers> =
   Providers extends readonly unknown[]
@@ -116,7 +104,7 @@ export type CraftAppConfigResult<
    * config exactly where they were when they were listed in it.
    */
   pipe<const Added extends CraftApplicationProviders>(
-    operator: PrimitiveProvidersOperator<Added>,
+    operator: ProvidersOperator<undefined, Added>,
   ): CraftAppConfigResult<readonly [...Providers, ...Added]>;
 };
 
@@ -190,11 +178,11 @@ function buildCraftAppConfig<Providers extends CraftApplicationProviders>(
   return {
     providers,
     pipe: <const Added extends CraftApplicationProviders>(
-      operator: PrimitiveProvidersOperator<Added>,
+      operator: ProvidersOperator<undefined, Added>,
     ) =>
       buildCraftAppConfig<readonly [...Providers, ...Added]>([
         ...declared,
-        ...operator[PRIMITIVE_PROVIDERS](),
+        ...operator[PROVIDERS_CALLBACK](undefined),
       ]),
   };
 }

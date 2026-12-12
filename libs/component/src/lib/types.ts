@@ -22,10 +22,7 @@ import type {
   YieldableReactiveValue,
 } from '@craft-ts/core';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from '@craft-ts/core';
-import type {
-  CraftServiceTransform,
-  PrimitiveProvidersOperator,
-} from '@craft-ts/core';
+import type { CraftServiceTransform, ProvidersOperator } from '@craft-ts/core';
 import type {
   CraftChannels,
   EmptyChannels,
@@ -893,6 +890,17 @@ export type ComponentInitializationExceptionCodesForTemplate<
   >
 >;
 
+/**
+ * The providers of one operator added to the component's own: both scopes are
+ * provided, so the lists are concatenated; a union stays a set of alternatives
+ * that must each prove a service.
+ */
+type ConcatProviders<Base, Added> = Base extends readonly unknown[]
+  ? Added extends readonly unknown[]
+    ? readonly [...Base, ...Added]
+    : never
+  : never;
+
 type ComponentOperatorProviders<Operator> = Operator extends {
   readonly [COMPONENT_OPERATOR_PROVIDERS]: infer Providers;
 }
@@ -1334,6 +1342,55 @@ type ComponentFieldExceptionFallbackExceptionCodes<Directive> =
       >
     : never;
 
+type ComponentDependenciesAfterPipe<
+  NextFactory extends ComponentFactory,
+  Meta extends ComponentMeta,
+  Directive extends CraftDirective,
+  RootFactory extends ComponentFactory,
+  ExistingComponentDeps extends object,
+  TemplateDependencies extends object,
+> = SealedPipedComponentDependencies<
+  ExistingComponentDeps,
+  Directive extends {
+    readonly [COMPONENT_OPERATOR_BRANCHES]: readonly [
+      infer Then extends readonly ComponentProvider[],
+      infer Else extends readonly ComponentProvider[],
+    ];
+  }
+    ? BranchedComponentDependencies<
+        CraftComponentDependencies<
+          | FactoryYielded<RootFactory>
+          | FactoryYielded<NextFactory>
+          | ProviderYielded<Then>,
+          unknown,
+          ConcatProviders<ProvidersFromMeta<Meta>, Then>,
+          PropsFromFactory<NextFactory>,
+          TemplateDependencies
+        >,
+        CraftComponentDependencies<
+          | FactoryYielded<RootFactory>
+          | FactoryYielded<NextFactory>
+          | ProviderYielded<Else>,
+          unknown,
+          ConcatProviders<ProvidersFromMeta<Meta>, Else>,
+          PropsFromFactory<NextFactory>,
+          TemplateDependencies
+        >
+      >
+    : CraftComponentDependencies<
+        | FactoryYielded<RootFactory>
+        | FactoryYielded<NextFactory>
+        | ProviderYielded<ComponentOperatorProviders<Directive>>,
+        unknown,
+        ConcatProviders<
+          ProvidersFromMeta<Meta>,
+          ComponentOperatorProviders<Directive>
+        >,
+        PropsFromFactory<NextFactory>,
+        TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
+      >
+>;
+
 type PipedComponent<
   Factory extends ComponentFactory,
   Meta extends ComponentMeta,
@@ -1348,44 +1405,13 @@ type PipedComponent<
 > = Factory extends infer NextFactory extends ComponentFactory
   ? CraftComponent<
       PropsFromFactory<NextFactory>,
-      SealedPipedComponentDependencies<
+      ComponentDependenciesAfterPipe<
+        NextFactory,
+        Meta,
+        Directive,
+        RootFactory,
         ExistingComponentDeps,
-        Directive extends {
-          readonly [COMPONENT_OPERATOR_BRANCHES]: readonly [
-            infer Then extends readonly ComponentProvider[],
-            infer Else extends readonly ComponentProvider[],
-          ];
-        }
-          ? BranchedComponentDependencies<
-              CraftComponentDependencies<
-                | FactoryYielded<RootFactory>
-                | FactoryYielded<NextFactory>
-                | ProviderYielded<Then>,
-                unknown,
-                ProvidersFromMeta<Meta> | Then,
-                PropsFromFactory<NextFactory>,
-                TemplateDependencies
-              >,
-              CraftComponentDependencies<
-                | FactoryYielded<RootFactory>
-                | FactoryYielded<NextFactory>
-                | ProviderYielded<Else>,
-                unknown,
-                ProvidersFromMeta<Meta> | Else,
-                PropsFromFactory<NextFactory>,
-                TemplateDependencies
-              >
-            >
-          : CraftComponentDependencies<
-              | FactoryYielded<RootFactory>
-              | FactoryYielded<NextFactory>
-              | ProviderYielded<ComponentOperatorProviders<Directive>>,
-              unknown,
-              ProvidersFromMeta<Meta> | ComponentOperatorProviders<Directive>,
-              PropsFromFactory<NextFactory>,
-              | TemplateDependencies
-              | CraftDirectiveTemplateDependencies<Directive>
-            >
+        TemplateDependencies
       >,
       NextFactory,
       Meta,
@@ -1415,10 +1441,84 @@ type PipedComponent<
     >
   : never;
 
-/** What `.pipe(...)` takes: a directive, or an operator built from the component. */
+/** Directive arguments without the shared provider protocol. */
 type PipeableDirective =
   | CraftDirective
   | ((component: never) => CraftDirective);
+
+/** A contextual shape in the first overload, not an accepted operator. */
+declare const CONTEXT_ONLY: unique symbol;
+type ContextualProviders<Input> = ProvidersOperator<Input, never> & {
+  readonly [CONTEXT_ONLY]: never;
+};
+
+type ResolvePipeDirective<Operator extends PipeableDirective> =
+  Operator extends CraftDirective
+    ? Operator
+    : Operator extends ((
+          component: never,
+        ) => infer Directive extends CraftDirective)
+      ? Directive
+      : never;
+
+type ComponentWithProviderPair<
+  Factory extends ComponentFactory,
+  Meta extends ComponentMeta,
+  Directive extends CraftDirective,
+  RootFactory extends ComponentFactory,
+  ExistingComponentDeps extends object,
+  ExistingExceptions extends string,
+  ExistingFieldExceptions,
+  TemplateDependencies extends object,
+  Template extends ComponentTemplate,
+  Name extends string,
+  Providers extends readonly CraftServiceProvider[],
+> = PipedComponent<
+  Factory,
+  Meta,
+  Directive,
+  RootFactory,
+  ComponentDependenciesAfterPipe<
+    Factory,
+    Meta,
+    ComponentOperator<Providers>,
+    RootFactory,
+    ExistingComponentDeps,
+    TemplateDependencies
+  >,
+  ComponentExceptionsAfterOperator<
+    Factory,
+    Meta,
+    ComponentOperator<Providers>,
+    ExistingExceptions
+  >,
+  ExistingFieldExceptions,
+  TemplateDependencies,
+  Template,
+  Name
+>;
+
+type ProviderPairCheck<
+  Factory extends ComponentFactory,
+  Meta extends ComponentMeta,
+  Directive extends CraftDirective,
+  ExistingExceptions extends string,
+  ExistingFieldExceptions,
+  Template extends ComponentTemplate,
+  Providers extends readonly CraftServiceProvider[],
+> = ComponentOperatorExhaustiveCheck<
+  Factory,
+  Meta,
+  Directive,
+  ComponentExceptionsAfterOperator<
+    Factory,
+    Meta,
+    ComponentOperator<Providers>,
+    ExistingExceptions
+  >,
+  ComponentTemplateHandledExceptionCodes<Template>
+> &
+  ComponentFieldExceptionOperatorCheck<ExistingFieldExceptions, Directive>;
 
 export interface CraftComponent<
   Props extends object = Record<never, never>,
@@ -1474,29 +1574,33 @@ export interface CraftComponent<
   readonly [COMPONENT_FIELD_EXCEPTIONS]: FieldExceptions;
   readonly pipe: {
     <Directive extends CraftDirective>(
-      directiveFactory: (
-        component: CraftComponent<
-          Props,
-          ComponentDeps,
-          Factory,
-          Meta,
-          RootFactory,
-          TemplateDependencies,
-          Template,
-          Name,
-          InitializationExceptions,
-          ContentRequirements,
-          FieldExceptions
-        >,
-      ) => Directive &
-        ComponentOperatorExhaustiveCheck<
-          Factory,
-          Meta,
-          Directive,
-          InitializationExceptions,
-          ComponentTemplateHandledExceptionCodes<Template>
-        > &
-        ComponentFieldExceptionOperatorCheck<FieldExceptions, Directive>,
+      operator: // TS takes contextual types for nested calls from the first overload.
+      // Supply the provider callback's inputs here, but let the provider
+      // overload below infer its list and calculate the DI contract.
+      | ContextualProviders<TemplateInput<Factory>>
+        | ((
+            component: CraftComponent<
+              Props,
+              ComponentDeps,
+              Factory,
+              Meta,
+              RootFactory,
+              TemplateDependencies,
+              Template,
+              Name,
+              InitializationExceptions,
+              ContentRequirements,
+              FieldExceptions
+            >,
+          ) => Directive &
+            ComponentOperatorExhaustiveCheck<
+              Factory,
+              Meta,
+              Directive,
+              InitializationExceptions,
+              ComponentTemplateHandledExceptionCodes<Template>
+            > &
+            ComponentFieldExceptionOperatorCheck<FieldExceptions, Directive>),
     ): PipedComponent<
       Factory,
       Meta,
@@ -1531,9 +1635,9 @@ export interface CraftComponent<
       Template,
       Name
     >;
-    /** `withProviders(...)` of `@craft-ts/core`, shared with primitives and apps. */
-    <const Providers extends readonly ComponentProvider[]>(
-      operator: PrimitiveProvidersOperator<Providers>,
+    /** `withProviders(...)` shares the provider protocol with primitives and apps. */
+    <const Providers extends readonly CraftServiceProvider[]>(
+      operator: ProvidersOperator<TemplateInput<Factory>, Providers>,
     ): PipedComponent<
       Factory,
       Meta,
@@ -1546,9 +1650,88 @@ export interface CraftComponent<
       Template,
       Name
     >;
+    // Preserve the established directive-only overload. The contextual arms
+    // do not accept a concrete provider list; the typed overloads do that.
     (
-      ...directives: readonly [PipeableDirective, PipeableDirective]
+      ...directives: readonly [
+        PipeableDirective | ContextualProviders<TemplateInput<Factory>>,
+        PipeableDirective | ContextualProviders<TemplateInput<Factory>>,
+      ]
     ): CraftComponent<any, any>;
+    <
+      const First extends readonly CraftServiceProvider[],
+      const Second extends readonly CraftServiceProvider[],
+    >(
+      first: ProvidersOperator<TemplateInput<Factory>, First>,
+      second: ProvidersOperator<TemplateInput<Factory>, Second>,
+    ): PipedComponent<
+      Factory,
+      Meta,
+      ComponentOperator<readonly [...First, ...Second]>,
+      RootFactory,
+      ComponentDeps,
+      InitializationExceptions,
+      FieldExceptions,
+      TemplateDependencies,
+      Template,
+      Name
+    >;
+    <
+      const Providers extends readonly CraftServiceProvider[],
+      Operator extends PipeableDirective,
+    >(
+      providers: ProvidersOperator<TemplateInput<Factory>, Providers>,
+      operator: Operator &
+        ProviderPairCheck<
+          Factory,
+          Meta,
+          ResolvePipeDirective<Operator>,
+          InitializationExceptions,
+          FieldExceptions,
+          Template,
+          Providers
+        >,
+    ): ComponentWithProviderPair<
+      Factory,
+      Meta,
+      ResolvePipeDirective<Operator>,
+      RootFactory,
+      ComponentDeps,
+      InitializationExceptions,
+      FieldExceptions,
+      TemplateDependencies,
+      Template,
+      Name,
+      Providers
+    >;
+    <
+      Operator extends PipeableDirective,
+      const Providers extends readonly CraftServiceProvider[],
+    >(
+      operator: Operator &
+        ProviderPairCheck<
+          Factory,
+          Meta,
+          ResolvePipeDirective<Operator>,
+          InitializationExceptions,
+          FieldExceptions,
+          Template,
+          Providers
+        >,
+      providers: ProvidersOperator<TemplateInput<Factory>, Providers>,
+    ): ComponentWithProviderPair<
+      Factory,
+      Meta,
+      ResolvePipeDirective<Operator>,
+      RootFactory,
+      ComponentDeps,
+      InitializationExceptions,
+      FieldExceptions,
+      TemplateDependencies,
+      Template,
+      Name,
+      Providers
+    >;
   };
 }
 
