@@ -268,6 +268,9 @@ type StateTrackedDependencies<
   ServiceDependencyMapFromValues<Insertions>
 >;
 
+/** `never` for `any`, so that an overload taking `T & NotAny<T>` refuses it. */
+type NotAny<T> = 0 extends 1 & T ? never : unknown;
+
 const STATE_INVALID_YIELD_ERROR_MESSAGE =
   'state generators can only yield craftService dependencies or exposed dependency helpers.';
 const STATE_APP_START_ERROR_MESSAGE =
@@ -423,6 +426,9 @@ function executeStateFactory<This, Args extends unknown[], Result>(
 /**
  * `providers` moved to `.pipe(withProviders(...))`: a `$self` config that still
  * carries them is rejected here, instead of silently ignoring them.
+ *
+ * An `any` config (`import.meta.env['X'] ?? 'default'`) matches every shape:
+ * it must reach the regular overloads, not this one.
  */
 export function state<
   Name extends string,
@@ -432,7 +438,7 @@ export function state<
   },
 >(
   name: Name,
-  stateConfig: StateInput,
+  stateConfig: StateInput & NotAny<StateInput>,
   ...insertions: unknown[]
 ): 'ERROR: state({ $self, providers }) — pass the providers with .pipe(withProviders(() => [...]))';
 export function state<
@@ -441,7 +447,7 @@ export function state<
     readonly providers: unknown;
   },
 >(
-  stateConfig: StateInput,
+  stateConfig: StateInput & NotAny<StateInput>,
 ): 'ERROR: state({ $self, providers }) — pass the providers with .pipe(withProviders(() => [...]))';
 export function state<StateInput>(
   stateConfig: StateInput,
