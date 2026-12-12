@@ -308,6 +308,10 @@ const guideSidebar: readonly SidebarEntry[] = [
             link: '/guide/testing/architecture/persisted-identities',
           },
           {
+            text: 'Client storage write ownership',
+            link: '/guide/testing/architecture/client-storage-write-ownership',
+          },
+          {
             text: 'insertSelect keys',
             link: '/guide/testing/architecture/insert-select-keys',
           },

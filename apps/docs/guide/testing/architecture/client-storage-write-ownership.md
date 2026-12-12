@@ -76,6 +76,13 @@ const history = yield* state(
 
 If a failed save must leave the visible state unchanged, save successfully **before** publishing the new value. When a storage service owns the data, put the entire read–modify–write operation in one serialized operation; for IndexedDB use one `readwrite` transaction on the relevant store. A persisted state alone does not coordinate writes across tabs.
 
+## In an architecture test
+
+The rule runs with the standard report. To list its findings on their own, read
+them from the graph:
+
+<<< @/tests/snippets/guide/testing/architecture/client-storage-write-ownership.spec.ts#example
+
 ## What the graph can see
 
 - Native `localStorage` and `sessionStorage` and their Craft boundaries; Craft `Cookies` with default options; CacheStorage opened with a static cache name; `idb.openDB` with explicit string keys and statically named database and object store. Storage backend and namespace are part of the identity.
