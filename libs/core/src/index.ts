@@ -1058,6 +1058,7 @@ export {
   type CraftSettledReadObserver,
   type SettleableResource,
 } from './lib/craft-settled';
+export * from './lib/craft-contract';
 export * from './lib/craft-control-flow';
 export { CRAFT_SERVICE_PROVIDER_BRAND } from './lib/craft-service.shared';
 export type { FlattenDependencyTree } from './lib/craft-service.shared';
