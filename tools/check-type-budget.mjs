@@ -17,8 +17,9 @@
  * Beyond component chains, it also budgets the other type-heavy shapes of the
  * API: a `query` whose typed pipe stacks five insertions, a `craftService`
  * with thirty members, and `craftRoutes` nested four levels deep with a
- * provider and a guard at each level. Their budgets are the measured cost plus
- * about 15 %.
+ * provider and a guard at each level, and one route file with two hundred
+ * sibling routes proven by a single `ValidateCascadeRoutesFile`. Their budgets
+ * are the measured cost plus about 15 %.
  *
  * Usage:
  *   node tools/check-type-budget.mjs            # check every scenario
@@ -196,6 +197,46 @@ export const innermostParams = level${depth}.Level${depth}Id${depth}Params;`);
   return lines.join('\n');
 }
 
+/**
+ * One route collection with `count` sibling routes, the shape of a real
+ * application route file: each route has a path param, a provided service, a
+ * generator guard that yields it and a lazy component whose DI proof depends
+ * on the provider of its route. The collection is checked once, in the file,
+ * with `ValidateCascadeRoutesFile`.
+ */
+function flatRoutes(count) {
+  const lines = [
+    `import { craftExpose, craftRoute, craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
+import { loadCraftComponent } from '../../libs/component/src/index';`,
+  ];
+  const routes = [];
+  for (let index = 1; index <= count; index += 1) {
+    lines.push(`const { Guard${index}, provideGuard${index} } = craftService({ name: 'Guard${index}', providedIn: 'toProvide' }, function* () {
+  yield* craftExpose('allowed', () => true);
+});
+const Page${index} = craftComponent('Page${index}', function* () {
+  const guard = yield* Guard${index}();
+  return section([p(guard.allowed() ? 'ok' : 'no')]);
+});`);
+    routes.push(`  craftRoute('r${index}/:id${index}', {
+    canActivate: function* () {
+      const guard = yield* Guard${index}();
+      return guard.allowed();
+    },
+    ...loadCraftComponent(async () => Page${index}),
+  }).withProviders(() => [provideGuard${index}()]),`);
+  }
+  lines.push(`export const { flatRoutes } = craftRoutes('flat', [
+${routes.join('\n')}
+]);
+type _Checked = CanRun<ValidateCascadeRoutesFile<never, never, typeof flatRoutes, ${Array.from(
+    { length: count },
+    (_, index) => `'id${index + 1}'`,
+  ).join(' | ')}>>;
+export const root = flatRoutes.toRoutes();`);
+  return lines.join('\n');
+}
+
 /** Typed constants that only compile while the DI proof is exact. */
 function proof(component) {
   return `
@@ -273,6 +314,14 @@ ${proof('Exported')}`,
     depths: [4],
     totalBudget: 3_115_000,
     source: (depth) => nestedRoutes(depth),
+  },
+  {
+    name: 'flat-routes',
+    description:
+      'two hundred sibling routes proven by one ValidateCascadeRoutesFile (TS2589 before)',
+    depths: [200],
+    totalBudget: 7_700_000,
+    source: (depth) => flatRoutes(depth),
   },
 ];
 

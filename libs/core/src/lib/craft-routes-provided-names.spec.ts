@@ -191,4 +191,65 @@ describe('the DI proof of a route file', () => {
     type _CanRun = CanRun<Check>;
     expect(unprovenRoutes.name).toBe('unproven');
   });
+
+  // A `craftComponent` input reads through a generator (`InputValue<T>`). The
+  // route params and data must satisfy it by the value the generator returns:
+  // compared with the generator itself, no route could ever provide one.
+  const readsUserId = {} as ComponentDepsCarrier<{
+    deps: Record<never, never>;
+    provided: Record<never, never>;
+    publicProperties: {
+      userId: () => Generator<unknown, string, unknown>;
+    };
+  }>;
+  const readsNumericUserId = {} as ComponentDepsCarrier<{
+    deps: Record<never, never>;
+    provided: Record<never, never>;
+    publicProperties: {
+      userId: () => Generator<unknown, number, unknown>;
+    };
+  }>;
+
+  it('accepts a yieldable input that a path param of its route provides', () => {
+    const { paramRoutes } = craftRoutes('param', [
+      { path: 'users/:userId', loadComponent: load, ...readsUserId },
+    ]);
+
+    expectTypeOf<
+      CanRun<ValidateCascadeRoutesFile<never, never, typeof paramRoutes>>
+    >().toEqualTypeOf<true>();
+    expect(paramRoutes.name).toBe('param');
+  });
+
+  it('accepts a yieldable input that the data of its route provides', () => {
+    const { dataRoutes } = craftRoutes('data', [
+      {
+        path: 'users',
+        loadComponent: load,
+        data: { userId: 'a' },
+        ...readsUserId,
+      },
+    ]);
+
+    expectTypeOf<
+      CanRun<ValidateCascadeRoutesFile<never, never, typeof dataRoutes>>
+    >().toEqualTypeOf<true>();
+    expect(dataRoutes.name).toBe('data');
+  });
+
+  it('refuses a yieldable input with no param, or a param of another type', () => {
+    const { inputRoutes } = craftRoutes('input', [
+      { path: 'users', loadComponent: load, ...readsUserId },
+      { path: 'numbers/:userId', loadComponent: load, ...readsNumericUserId },
+    ]);
+    type Check = ValidateCascadeRoutesFile<never, never, typeof inputRoutes>;
+
+    expectTypeOf<Check>().toEqualTypeOf<
+      [
+        'Input "userId" is not provided in path: "users"',
+        'Input "userId" is not provided in path: "numbers/:userId"',
+      ]
+    >();
+    expect(inputRoutes.name).toBe('input');
+  });
 });

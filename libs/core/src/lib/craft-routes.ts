@@ -151,10 +151,17 @@ type PublicPropertiesMap<ComponentDeps> = ComponentDeps extends {
 }
   ? PublicProperties
   : {};
+// The value a component input reads. A `craftComponent` input is a yieldable
+// reader (`InputValue<T>`, a function returning a generator that returns `T`),
+// a signal-style input is a plain getter: both read as `T`. Without the
+// generator case no route param or data entry could ever match a
+// `craftComponent` input, and every such input was reported as unprovided.
 type PublicPropertyValue<Property> = Property extends (
   ...args: any[]
 ) => infer Value
-  ? Value
+  ? [Value] extends [Generator<any, infer Result, any>]
+    ? Result
+    : Value
   : Property;
 
 type RemoveOptionalMarker<Value extends string> = Value extends `${infer Name}?`

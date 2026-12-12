@@ -9,6 +9,39 @@ Use `loadChildren` when a feature deserves its own lazy boundary or team
 ownership. Every route file remains independently checked.
 :::
 
+## One proof per route file
+
+`ValidateCascadeRoutesFile` checks every route of a collection in one alias.
+Each route is compared with what its mount point provides (the names and values
+you pass) and with what the route itself provides: its `.withProviders(...)`,
+its path params and its data. Nothing has to be listed by hand:
+
+```ts
+import { type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
+
+export const { appRoutes } = craftRoutes('app', [ … ]);
+
+type _CanRunAppRoutes = CanRun<
+  ValidateCascadeRoutesFile<
+    AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute',
+    AppProvidedValues,
+    typeof appRoutes
+  >
+>;
+```
+
+The error names the broken route:
+
+```
+The craftServiceUserDetailView service is not provided in path: "craft-service/user-detail"
+Input "userId" is not provided in path: "users"
+```
+
+The demo proves its 41 routes with one such alias. The type budget
+(`npm run type-budget`) checks a file of 200 sibling routes. Beyond about 300
+routes in one collection, the proof exceeds TypeScript's instantiation limit:
+split the collection with `loadChildren`, or prove each route separately.
+
 ## Large route files
 
 The per-route check does not recursively instantiate the complete route tuple.

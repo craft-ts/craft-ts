@@ -21,6 +21,7 @@
 - **Global exception registry:** `CraftGlobalHandledException` and `injectCraftGlobalError` take the registry as a type parameter, defaulting to `CraftGlobalExceptionRegistry`. Declaring them no longer reads the registry entries, each of which names `typeof <routes>`: checking the library file used to infer the application's whole `craftRoutes(...)` call. Code that consumes the union is unchanged.
 - **Route lists:** the routing guide recommends exporting the compiled list with an explicit type (`export const appRouteList: readonly CraftCompiledRoute[] = appRoutes.toRoutes()`) and mounting it in the app config, so the config does not infer the route collection a second time. The demo does it.
 - On the demo, the two changes take the type check from 27.8 to 17.8 million instantiations (TypeScript 7.0.2), and the slowest file from 9.2 to 4.0 s.
+- **One DI proof per route file:** `ValidateCascadeRoutesFile` matches a `craftComponent` input (a yieldable reader) with the path params and data of its route by the value it reads. It used to compare the generator itself, so every such input was reported as unprovided and the proof could not be used on Craft components. It also visits the routes with a mapped type instead of a recursion that hit TS2589 around 200 routes; `npm run type-budget` now checks a file of 200 routes. The demo proves `app.routes.ts` and `effect-ui.routes.ts` with one alias each instead of 57 hand-written `CanRun<RouteCheckedDI<…>>`, which also listed route providers by hand.
 
 ## 0.13.0 (2026-12-09)
 
