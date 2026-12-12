@@ -15,6 +15,7 @@ import {
   ts,
   Type,
   VariableDeclaration,
+  type FileSystemHost,
 } from 'ts-morph';
 import {
   architectureCatalogToTypeScript,
@@ -474,15 +475,72 @@ type GraphBuilder = {
   docSources: Map<string, NodeDocSource>;
 };
 
-export function analyzeDependencyGraph(
+export function prepareDependencyGraph(
   options: AnalyzeDependencyGraphOptions = {},
-): DependencyGraph {
+  fileSystem?: FileSystemHost,
+) {
   const rootDir = resolve(options.rootDir ?? process.cwd());
   const tsConfigFilePath = resolve(
     rootDir,
     options.tsConfigFilePath ?? detectTsConfig(rootDir),
   );
-  const project = new Project({ tsConfigFilePath });
+  return {
+    rootDir,
+    tsConfigFilePath,
+    project: new Project({
+      tsConfigFilePath,
+      ...(fileSystem ? { fileSystem } : {}),
+    }),
+  };
+}
+
+export function dependencyGraphSourceFiles(
+  {
+    project,
+    rootDir,
+    tsConfigFilePath,
+  }: ReturnType<typeof prepareDependencyGraph>,
+  { include, sourcePaths }: AnalyzeDependencyGraphOptions,
+): SourceFile[] {
+  const sourceFiles = project
+    .getSourceFiles()
+    .filter(
+      (sourceFile) =>
+        !sourceFile.isDeclarationFile() &&
+        (!include?.length ||
+          include.some((pattern) =>
+            sourceFile.getFilePath().includes(pattern),
+          )),
+    );
+
+  if (sourcePaths?.length) {
+    const selected = new Set<SourceFile>();
+    for (const path of sourcePaths) {
+      const scope = resolve(rootDir, path);
+      const matches = sourceFiles.filter((file) => {
+        const local = relative(scope, file.getFilePath());
+        return (
+          local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local)
+        );
+      });
+      if (matches.length === 0) {
+        throw new Error(
+          `Source path ${JSON.stringify(path)} did not match any non-declaration source file in ${tsConfigFilePath}.`,
+        );
+      }
+      for (const file of matches) selected.add(file);
+    }
+    return sourceFiles.filter((file) => selected.has(file));
+  }
+
+  return sourceFiles;
+}
+
+export function analyzeDependencyGraph(
+  options: AnalyzeDependencyGraphOptions = {},
+  prepared = prepareDependencyGraph(options),
+): DependencyGraph {
+  const { rootDir, tsConfigFilePath, project } = prepared;
   const builder: GraphBuilder = {
     project,
     rootDir,
@@ -513,36 +571,7 @@ export function analyzeDependencyGraph(
     docSources: new Map(),
   };
 
-  let sourceFiles = project
-    .getSourceFiles()
-    .filter((sourceFile) => !sourceFile.isDeclarationFile())
-    .filter((sourceFile) =>
-      options.include?.length
-        ? options.include.some((pattern) =>
-            sourceFile.getFilePath().includes(pattern),
-          )
-        : true,
-    );
-
-  if (options.sourcePaths?.length) {
-    const selected = new Set<SourceFile>();
-    for (const path of options.sourcePaths) {
-      const scope = resolve(rootDir, path);
-      const matches = sourceFiles.filter((file) => {
-        const local = relative(scope, file.getFilePath());
-        return (
-          local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local)
-        );
-      });
-      if (matches.length === 0) {
-        throw new Error(
-          `Source path ${JSON.stringify(path)} did not match any non-declaration source file in ${tsConfigFilePath}.`,
-        );
-      }
-      for (const file of matches) selected.add(file);
-    }
-    sourceFiles = sourceFiles.filter((file) => selected.has(file));
-  }
+  const sourceFiles = dependencyGraphSourceFiles(prepared, options);
 
   collectServices(builder, sourceFiles);
   collectFnWrappers(builder, sourceFiles);
@@ -617,8 +646,8 @@ export function analyzeDependencyGraph(
 
 export async function writeDependencyGraph(
   options: WriteDependencyGraphOptions,
+  analysed = analyzeDependencyGraph(options),
 ): Promise<DependencyGraph> {
-  const analysed = analyzeDependencyGraph(options);
   const graph = options.coverage
     ? applyCoverage(analysed, options.coverage)
     : analysed;

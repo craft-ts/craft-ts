@@ -24,111 +24,126 @@ declare module './dependency-graph.js' {
   }
 }
 
+export function findRouteNavigationCalls(
+  sourceFile: SourceFile,
+  routerNames = craftRouterImportNames(sourceFile),
+): readonly CallExpression[] {
+  if (routerNames.size === 0) return [];
+  const routerBindings = craftRouterBindings(sourceFile, routerNames);
+  if (routerBindings.size === 0) return [];
+
+  return sourceFile
+    .getDescendantsOfKind(SyntaxKind.CallExpression)
+    .filter((call) => {
+      const access = call.getExpression();
+      return (
+        Node.isPropertyAccessExpression(access) &&
+        access.getName() === 'navigate' &&
+        Node.isIdentifier(access.getExpression()) &&
+        routerBindings.has(access.getExpression().getText())
+      );
+    });
+}
+
 /**
  * Adds static CraftRouter navigation sites to the dependency graph so
  * architecture rules can compare their target route with their DI owner.
  */
-export const collectRouteNavigations: DependencyGraphCollector = {
-  name: 'craft-router-navigations',
-  collect({ sourceFiles, graph }) {
-    const routeNodes = graph.nodes.filter((node) => node.kind === 'route');
-    const nodes: DependencyGraphNode[] = [];
+export function createRouteNavigationCollector(
+  callsForFile: (sourceFile: SourceFile) => readonly CallExpression[],
+): DependencyGraphCollector {
+  return {
+    name: 'craft-router-navigations',
+    collect({ sourceFiles, graph }) {
+      const routeNodes = graph.nodes.filter((node) => node.kind === 'route');
+      const nodes: DependencyGraphNode[] = [];
 
-    for (const sourceFile of sourceFiles) {
-      const routerNames = craftRouterImportNames(sourceFile);
-      if (routerNames.size === 0) continue;
-      const routerBindings = craftRouterBindings(sourceFile, routerNames);
-      if (routerBindings.size === 0) continue;
+      for (const sourceFile of sourceFiles) {
+        for (const call of callsForFile(sourceFile)) {
+          const input = call.getArguments()[0];
+          if (!input || !Node.isObjectLiteralExpression(input)) continue;
+          const targetPath = staticStringProperty(input, 'to');
+          const paramsInitializer = objectProperty(
+            input,
+            'params',
+          )?.getInitializer();
+          if (
+            !targetPath ||
+            !paramsInitializer ||
+            !Node.isObjectLiteralExpression(paramsInitializer)
+          ) {
+            continue;
+          }
 
-      for (const call of sourceFile.getDescendantsOfKind(
-        SyntaxKind.CallExpression,
-      )) {
-        const access = call.getExpression();
-        if (
-          !Node.isPropertyAccessExpression(access) ||
-          access.getName() !== 'navigate' ||
-          !Node.isIdentifier(access.getExpression()) ||
-          !routerBindings.has(access.getExpression().getText())
-        ) {
-          continue;
-        }
+          const params = parameterProperties(paramsInitializer);
+          const routeParamNames = pathParamNames(targetPath);
+          const currentParamNames = params
+            .filter(
+              ({ name, property }) =>
+                routeParamNames.has(name) &&
+                expressionReadsPathParam(property.getInitializer(), name),
+            )
+            .map(({ name }) => name);
+          if (currentParamNames.length === 0) continue;
 
-        const input = call.getArguments()[0];
-        if (!input || !Node.isObjectLiteralExpression(input)) continue;
-        const targetPath = staticStringProperty(input, 'to');
-        const paramsInitializer = objectProperty(input, 'params')?.getInitializer();
-        if (
-          !targetPath ||
-          !paramsInitializer ||
-          !Node.isObjectLiteralExpression(paramsInitializer)
-        ) {
-          continue;
-        }
+          const navigationOptions = input
+            .getProperties()
+            .map((property) => propertyName(property))
+            .filter((name): name is string => name !== undefined);
+          if (
+            navigationOptions.some(
+              (name) =>
+                ![
+                  'to',
+                  'params',
+                  'replaceUrl',
+                  'skipLocationChange',
+                  'state',
+                  'viewTransition',
+                ].includes(name),
+            )
+          ) {
+            continue;
+          }
 
-        const params = parameterProperties(paramsInitializer);
-        const routeParamNames = pathParamNames(targetPath);
-        const currentParamNames = params
-          .filter(
-            ({ name, property }) =>
-              routeParamNames.has(name) &&
-              expressionReadsPathParam(property.getInitializer(), name),
-          )
-          .map(({ name }) => name);
-        if (currentParamNames.length === 0) continue;
-
-        const navigationOptions = input
-          .getProperties()
-          .map((property) => propertyName(property))
-          .filter((name): name is string => name !== undefined);
-        if (
-          navigationOptions.some(
-            (name) =>
-              ![
-                'to',
-                'params',
-                'replaceUrl',
-                'skipLocationChange',
-                'state',
-                'viewTransition',
-              ].includes(name),
-          )
-        ) {
-          continue;
-        }
-
-        const owner = ownerServiceForCall(graph.nodes, sourceFile, call);
-        const ownership = routeScopeForService(
-          graph.nodes,
-          graph.edges,
-          owner,
-          routeNodes,
-          targetPath,
-        );
-        nodes.push({
-          id: `route-navigation:${sourceFile.getFilePath()}:${call.getStart()}`,
-          kind: 'route-navigation',
-          label: `${targetPath} (${currentParamNames.join(', ')})`,
-          filePath: sourceFile.getFilePath(),
-          line: call.getStartLineNumber(),
-          endLine: call.getEndLineNumber(),
-          details: {
+          const owner = ownerServiceForCall(graph.nodes, sourceFile, call);
+          const ownership = routeScopeForService(
+            graph.nodes,
+            graph.edges,
+            owner,
+            routeNodes,
             targetPath,
-            ownerServiceId: owner?.id,
-            scope: ownership,
-            currentParamNames,
-            params: params.map(({ name, property }) => ({
-              name,
-              expression: property.getInitializer()?.getText() ?? '',
-            })),
-            navigationOptions,
-          },
-        });
+          );
+          nodes.push({
+            id: `route-navigation:${sourceFile.getFilePath()}:${call.getStart()}`,
+            kind: 'route-navigation',
+            label: `${targetPath} (${currentParamNames.join(', ')})`,
+            filePath: sourceFile.getFilePath(),
+            line: call.getStartLineNumber(),
+            endLine: call.getEndLineNumber(),
+            details: {
+              targetPath,
+              ownerServiceId: owner?.id,
+              scope: ownership,
+              currentParamNames,
+              params: params.map(({ name, property }) => ({
+                name,
+                expression: property.getInitializer()?.getText() ?? '',
+              })),
+              navigationOptions,
+            },
+          });
+        }
       }
-    }
 
-    return { nodes };
-  },
-};
+      return { nodes };
+    },
+  };
+}
+
+export const collectRouteNavigations = createRouteNavigationCollector(
+  findRouteNavigationCalls,
+);
 
 export function routePathParamNavigationFindings(
   graph: DependencyGraph,
@@ -198,7 +213,7 @@ function expressionReadsPathParam(
     .some((child) => expressionReadsPathParam(child, name, visited));
 }
 
-function craftRouterImportNames(sourceFile: SourceFile): Set<string> {
+export function craftRouterImportNames(sourceFile: SourceFile): Set<string> {
   const names = new Set<string>();
   for (const declaration of sourceFile.getImportDeclarations()) {
     if (declaration.getModuleSpecifierValue() !== '@craft-ts/core') continue;
@@ -376,6 +391,8 @@ function routeScopeForService(
   if (providedRouteIds.size !== 1) {
     return providedRouteIds.size === 0 ? 'outside' : 'ambiguous';
   }
-  const ownerRoute = routes.find((route) => route.id === [...providedRouteIds][0]);
+  const ownerRoute = routes.find(
+    (route) => route.id === [...providedRouteIds][0],
+  );
   return ownerRoute?.details?.['path'] === targetPath ? 'route' : 'outside';
 }

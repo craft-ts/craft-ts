@@ -1,4 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+  affectedDemoGraph,
+  affectedReportPath,
+  createAffectedRuleChecks,
+  type GraphRuleScope,
+} from './affected';
 import {
   assertCraftComputedPure,
   assertCraftEffectNoImperativeSync,
@@ -43,18 +50,54 @@ import { behaviorWaiverList } from './behavior-waivers';
  */
 describe('demo architecture', () => {
   let graph: Awaited<ReturnType<typeof loadDemoArchitectureGraph>>;
+  let affected: ReturnType<typeof affectedDemoGraph> | undefined;
+  let scopedRules: ReturnType<typeof createAffectedRuleChecks> | undefined;
+  const request = affectedReportPath
+    ? (JSON.parse(readFileSync(affectedReportPath, 'utf8')) as {
+        changedFiles: string[];
+        planOnly: boolean;
+        scopedOnly: boolean;
+      })
+    : undefined;
+
+  const it = test.runIf(!request?.scopedOnly);
+
+  function checkScope(
+    scope: GraphRuleScope,
+    assertion: (input: typeof graph.graph) => void,
+  ) {
+    if (scopedRules) scopedRules.check(scope, graph.graph, assertion);
+    else assertion(graph.graph);
+  }
 
   beforeAll(async () => {
     graph = await loadDemoArchitectureGraph();
+    if (request) {
+      affected = affectedDemoGraph(graph.graph, request.changedFiles);
+      if (!request.planOnly && process.env['NX_SKIP_NX_CACHE'] !== 'true') {
+        scopedRules = createAffectedRuleChecks(graph.graph.rootDir);
+      }
+    }
   }, 360_000);
+
+  if (request) {
+    test('reports the affected graph', () => {
+      expect(affected).toBeDefined();
+    });
+
+    afterAll(() => {
+      if (affected && affectedReportPath) {
+        writeFileSync(
+          affectedReportPath,
+          JSON.stringify({ ...affected, rules: scopedRules?.results ?? {} }),
+        );
+      }
+    });
+  }
 
   it('indexes current demo routes', () => {
     expect(
-      graph.route(
-        'query/:userId',
-        'apps/demo/src/app/app.routes.ts',
-      )
-        .kind,
+      graph.route('query/:userId', 'apps/demo/src/app/app.routes.ts').kind,
     ).toBe('route');
     expect(
       graph.route(
@@ -81,20 +124,20 @@ describe('demo architecture', () => {
     ).toBe('unique');
   });
 
-  it('requires craftUnique identities to appear once', () => {
-    assertCraftUnique(graph.graph);
+  test('requires craftUnique identities to appear once', () => {
+    checkScope('craft-unique', assertCraftUnique);
   });
 
-  it('owns each HTTP endpoint once', () => {
-    assertHttpEndpointUnique(graph.graph);
+  test('owns each HTTP endpoint once', () => {
+    checkScope('http-endpoint', assertHttpEndpointUnique);
   });
 
   it('keeps craftComputed free of methods and source$ writes', () => {
     assertCraftComputedPure(graph.graph);
   });
 
-  it('forbids depends-on cycles', () => {
-    assertNoDependencyCycles(graph.graph);
+  test('forbids depends-on cycles', () => {
+    checkScope('dependency-cycles', assertNoDependencyCycles);
   });
 
   it('requires a DI proof on every routed component and app-config error screen', () => {
@@ -215,8 +258,8 @@ describe('demo architecture', () => {
     });
   });
 
-  it('requires craftUnique on every persisted primitive', () => {
-    assertPersistedPrimitiveHasUnique(graph.graph);
+  test('requires craftUnique on every persisted primitive', () => {
+    checkScope('persisted-primitive', assertPersistedPrimitiveHasUnique);
   });
 
   it('can opt in to review injection helpers inside function wrappers', () => {
@@ -300,35 +343,38 @@ describe('demo architecture', () => {
     noExclusiveLink(userList, userMutation);
   });
 
-  it('lists what a user can trigger, and lets no new behaviour arrive without its test', async () => {
-    const rootDir = graph.graph.rootDir;
-    const appDir = `${rootDir}/apps/demo`;
-    const report = behaviorObligationsReport(graph.graph, {
-      sourceRoots: ['apps/demo/src'],
-      base: readBehaviorCatalogAtBase({
-        rootDir,
-        catalogPath: 'apps/demo/architecture/behaviors.catalog.ts',
-      }),
-      waivers: behaviorWaiverList,
-      testFiles: findBehaviorTestFiles(rootDir, ['apps/demo/src']),
-      // The unit tests leave their proofs in an index out of git (`nx test`
-      // runs first); at the base, the index main's last CI run published.
-      traces: readBehaviorProofIndex(appDir),
-      baseTraces: readBehaviorProofIndexAtBase(appDir),
-    });
-    // Read by the log server for the dashboard's coverage page.
-    writeBehaviorCoverage(
-      appDir,
-      behaviorCoverage(report, {
-        app: 'demo',
+  test.skipIf(request !== undefined)(
+    'lists what a user can trigger, and lets no new behaviour arrive without its test',
+    async () => {
+      const rootDir = graph.graph.rootDir;
+      const appDir = `${rootDir}/apps/demo`;
+      const report = behaviorObligationsReport(graph.graph, {
+        sourceRoots: ['apps/demo/src'],
+        base: readBehaviorCatalogAtBase({
+          rootDir,
+          catalogPath: 'apps/demo/architecture/behaviors.catalog.ts',
+        }),
         waivers: behaviorWaiverList,
-        mutants: readBehaviorMutantOutcomes(appDir),
-      }),
-    );
-    // Rewritten with `vitest -u`; in CI a stale catalog fails here.
-    await expect
-      .soft(behaviorCatalogToTypeScript(report.catalog))
-      .toMatchFileSnapshot('./behaviors.catalog.ts');
-    expect(report.violations).toEqual([]);
-  });
+        testFiles: findBehaviorTestFiles(rootDir, ['apps/demo/src']),
+        // The unit tests leave their proofs in an index out of git (`nx test`
+        // runs first); at the base, the index main's last CI run published.
+        traces: readBehaviorProofIndex(appDir),
+        baseTraces: readBehaviorProofIndexAtBase(appDir),
+      });
+      // Read by the log server for the dashboard's coverage page.
+      writeBehaviorCoverage(
+        appDir,
+        behaviorCoverage(report, {
+          app: 'demo',
+          waivers: behaviorWaiverList,
+          mutants: readBehaviorMutantOutcomes(appDir),
+        }),
+      );
+      // Rewritten with `vitest -u`; in CI a stale catalog fails here.
+      await expect
+        .soft(behaviorCatalogToTypeScript(report.catalog))
+        .toMatchFileSnapshot('./behaviors.catalog.ts');
+      expect(report.violations).toEqual([]);
+    },
+  );
 });
