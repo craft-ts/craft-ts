@@ -24,11 +24,7 @@ export function noticeOfResource(
   if (typeof settled !== 'function') return undefined;
   const notice = untracked(() =>
     ɵsettledNoticeOf(() =>
-      executeTemplateCallback(
-        settled as (...args: any[]) => unknown,
-        [],
-        context,
-      ),
+      executeTemplateCallback(settled as () => unknown, [], context),
     ),
   );
   notices.set(resource, notice ?? null);
@@ -43,9 +39,20 @@ export interface AsyncStateRegistration {
 }
 
 /** The registration an `asyncStateNode` vnode carries until it is mounted. */
-export const ɵASYNC_STATE_REGISTRATION = Symbol(
-  'craft-async-state-registration',
-);
+const carriedRegistrations = new WeakMap<object, AsyncStateRegistration>();
+
+export function carryAsyncStateRegistration(
+  node: object,
+  registration: AsyncStateRegistration,
+): void {
+  carriedRegistrations.set(node, registration);
+}
+
+export function carriedAsyncStateRegistration(
+  node: object,
+): AsyncStateRegistration | undefined {
+  return carriedRegistrations.get(node);
+}
 
 export function registerAsyncStateTargets(
   scope: AsyncStateScope,

@@ -8,7 +8,7 @@ import type {
 import type { HandledState } from './pending-node';
 import {
   registerAsyncStateTargets,
-  ɵASYNC_STATE_REGISTRATION,
+  carryAsyncStateRegistration,
 } from './render/interpreter/async-state-notice';
 import type { RenderContext } from './render/interpreter/render-context';
 import {
@@ -89,7 +89,7 @@ export type AsyncStateObserveHandlers<Codes extends string> = {
 };
 
 type HandlerFunctionChildren<Handler> = Handler extends (
-  ...args: any[]
+  ...args: never[]
 ) => infer Children
   ? Children
   : Handler extends object
@@ -300,10 +300,10 @@ function createAsyncStateNode(
   // anything it reports on has been mounted: a read that suspends earlier in
   // the template still finds its answer. Observing answers nothing.
   if (mode === 'component' && context?.asyncStates) {
-    Object.defineProperty(node, ɵASYNC_STATE_REGISTRATION, {
-      value: registerAsyncStateTargets(context.asyncStates, context, targets),
-      enumerable: false,
-    });
+    carryAsyncStateRegistration(
+      node,
+      registerAsyncStateTargets(context.asyncStates, context, targets),
+    );
   }
   return node;
 }

@@ -550,8 +550,8 @@ export type TemplatePendingSources<Template> = Template extends (
  * and the boundaries of the same template (what each answers, and twice).
  */
 export type TemplateAsyncSources<Template> = Template extends (
-  ...args: any[]
-) => any
+  ...args: never[]
+) => unknown
   ?
       | CraftNodeChildrenAsyncSources<TemplateChildren<Template>>
       | DuplicateHandledAmong<TemplateChildren<Template>>
