@@ -62,7 +62,7 @@ div([span(teams), span(total)]).pipe(
 ```
 
 One boundary covers every async source in its subtree — the same shape as
-`Suspense`. When each zone deserves its own skeleton, name the sources instead;
+`Suspense`. To choose the skeleton by the source that suspended, name the sources instead;
 the list is checked exhaustively, so a source with no fallback (and a fallback
 for a source that never suspends here) is a compile error:
 
@@ -76,7 +76,34 @@ div([...]).pipe(
 ```
 
 The handler keys are the **query names**, even when the template only ever sees
-a computed derived from them.
+a computed derived from them. This is still **one boundary**: it displays the
+first suspended source's handler until that source settles, then the next if
+needed. It reveals the whole block only when no binding remains suspended.
+
+### Two queries, one indicator or independent sections
+
+Use `pendingNode.shared` to supply a single callback for both phases. It
+covers both loading obligations for all sources below it, not exceptions.
+The indicator replaces the block on first load but appears **alongside** the
+existing content during a refresh with retained data.
+
+```typescript
+div([span(userName), span(orderCount)]).pipe(
+  pendingNode.shared(() => Spinner(), { position: 'after' }),
+);
+```
+
+To show the first result as soon as it arrives, use one boundary per section:
+
+```typescript
+div([
+  span(userName).pipe(pendingNode.shared(() => Spinner())),
+  span(orderCount).pipe(pendingNode.shared(() => Spinner())),
+]);
+```
+
+A status binding or `ifNode` condition does not discharge a settled read's
+loading requirements. Use `catchNode` separately for typed exceptions.
 
 ## What the compiler enforces
 
