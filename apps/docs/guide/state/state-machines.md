@@ -11,6 +11,32 @@ states and the transitions are **100% declarative**: the machine describes
 which events can enter each state, and Craft derives the current state from
 those declarations at runtime.
 
+## Generated checks and replay
+
+Test transition logic with a deterministic command generator, an initial model,
+a transition function, and an invariant. `checkCraftMachine` uses an explicit
+seed, checks the invariant after every command, and reports a minimized command
+sequence when an invariant throws. No runtime dependency is added to production.
+
+```ts
+checkCraftMachine({
+  seed: 42,
+  runs: 100,
+  steps: 30,
+  initial: () => ({ count: 0 }),
+  generate: random => random.integer(3),
+  transition: (state, command) => ({ count: state.count + command }),
+  invariant: state => {
+    if (state.count < 0) throw new Error('count must remain non-negative');
+  },
+});
+```
+
+A failure exposes `error.failure.replay`; run that exact case with
+`replayCraftMachine(options, error.failure.replay)` while debugging. The random
+stream is stable for the same seed and run index. Generators are plain explicit
+functions, so command domains remain typed and need no schema library.
+
 ## A different perspective on transitions
 
 Many state-machine APIs describe a transition from the current state:
