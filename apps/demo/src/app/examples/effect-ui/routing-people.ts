@@ -181,10 +181,7 @@ const EffectPeople = craftComponent('EffectPeople', () =>
         ),
       ),
     ]).pipe(
-      pendingNode({
-        fallback: () => p({ class: example.hint }, 'Loading people…'),
-        reloading: () => p({ class: example.hint }, 'Updating results…'),
-      }),
+      pendingNode.shared(() => p({ class: example.hint }, 'Loading people…')),
     ),
   ]),
 ).pipe(withProviders(() => [provideEffectPeopleView()]));

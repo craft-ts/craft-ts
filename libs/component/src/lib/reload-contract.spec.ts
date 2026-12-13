@@ -190,6 +190,73 @@ describe('reload obligations', () => {
     });
   });
 
+  it('shares one indicator across two queries and retains their DOM on refresh', async () => {
+    vi.useFakeTimers();
+    try {
+      const root = craftComponent('sharedQueryIndicator', function* () {
+        const { label, save } = yield* ReloadContract();
+        const orders = yield* query('orders', {
+          params: () => true,
+          loader: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return { total: 7 };
+          },
+        });
+        const total = yield* craftComputed('total', function* () {
+          return (yield* settled(orders)).total;
+        });
+        return div([
+          button(
+            {
+              click: function* () {
+                yield* save.mutate(1);
+              },
+            },
+            'save',
+          ),
+          div([span(label), p(total)]).pipe(
+            pendingNode.shared(() => span('busy'), { position: 'after' }),
+          ),
+        ]);
+      }).pipe(withProviders(() => [provideReloadContract()]));
+      const { nativeElement, flush, destroy } =
+        await renderCraftComponent(root);
+      try {
+        expect(nativeElement.textContent).toBe('savebusy');
+        await vi.advanceTimersByTimeAsync(110);
+        await flush();
+        expect(nativeElement.textContent).toBe('savebusy');
+        await vi.runAllTimersAsync();
+        await flush();
+        expect(nativeElement.textContent).toBe('saverevision 17');
+        const row = nativeElement.querySelector('p');
+        nativeElement.querySelector('button')!.click();
+        await vi.advanceTimersByTimeAsync(1);
+        await flush();
+        expect(nativeElement.textContent).toBe('saverevision 17busy');
+        expect(nativeElement.querySelector('p')).toBe(row);
+        await vi.runAllTimersAsync();
+        await flush();
+        expect(nativeElement.textContent).toBe('saverevision 27');
+      } finally {
+        destroy();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not discharge obligations of the shared indicator itself', () => {
+    craftComponent(
+      'asyncSharedIndicator',
+      // @ts-expect-error the indicator reads users outside its own boundary
+      function* () {
+        const { label } = yield* ReloadContract();
+        return div('content').pipe(pendingNode.shared(() => span(label)));
+      },
+    );
+  });
+
   it.each(['inner', 'outer'] as const)(
     'keeps stale data visible with an %s refresh slot after mutation',
     async (owner) => {

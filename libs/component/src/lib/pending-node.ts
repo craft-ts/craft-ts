@@ -244,6 +244,16 @@ interface PendingFactory {
         : 'none')
   >;
 
+  /** Use one indicator for both phases. Only the initial load hides the subtree. */
+  shared<Indicator extends PendingFallback>(
+    indicator: Indicator,
+    options?: Omit<PendingOptions, 'fallback' | 'reloading'>,
+  ): PendingDirective<
+    undefined,
+    ReturnType<Indicator>,
+    'pending' | 'reloading'
+  >;
+
   /**
    * A boundary with one fallback per async source, checked exhaustively against
    * the sources actually read below it — an unlisted source is a compile error,
@@ -282,6 +292,17 @@ export const pendingNode: PendingFactory = Object.assign(
       options.ssr,
     ),
   {
+    shared: (
+      indicator: PendingFallback,
+      options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
+    ) =>
+      createPendingDirective(
+        undefined,
+        indicator,
+        indicator,
+        options.position ?? 'before',
+        options.ssr,
+      ),
     exhaustive: (
       handlers: PendingHandlers,
       options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
