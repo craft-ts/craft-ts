@@ -1,4 +1,4 @@
-import { renderCraftComponent, type RenderArgs } from './testing';
+import { renderCraftComponent, type RenderOptions } from './testing';
 import type { CraftComponent } from './types';
 import type { CraftServiceProvider } from '@craft-ts/core';
 
@@ -11,13 +11,10 @@ export type CraftSceneOptions = Readonly<{
 
 /** Render and drive a component using its data-craft-name controls. */
 export async function craftScene<
-  Component extends CraftComponent<any>,
+  Component extends CraftComponent<object>,
   const Providers extends readonly CraftServiceProvider[] = [],
->(component: Component, ...args: [...RenderArgs<Component, Providers>, CraftSceneOptions?]) {
-  const maybeOptions = args[1] as CraftSceneOptions | undefined;
-  const renderArgs = args[0] as RenderArgs<Component, Providers>[0];
-  const rendered = await renderCraftComponent(component, renderArgs as never);
-  const options = maybeOptions ?? {};
+>(component: Component, renderOptions: RenderOptions<Component, Providers> = {}, options: CraftSceneOptions = {}) {
+  const rendered = await renderCraftComponent(component, renderOptions);
   let disposed = false;
   const assertOpen = () => { if (disposed) throw new Error('craftScene has been disposed.'); };
   const control = (name: string): HTMLElement => {
@@ -36,10 +33,10 @@ export async function craftScene<
     for (let pass = 0; pass < limit; pass += 1) {
       await rendered.flush();
       const current = rendered.nativeElement.innerHTML;
-      if (current === previous && !(options.pending?.().length)) return;
+      const pending = options.pending?.() ?? [];
+      if (current === previous && pending.length === 0) return;
       previous = current;
-      if (options.pending?.().length) continue;
-      if (options.advanceTimersByTimeAsync && advanced < maxAdvance) {
+      if (pending.length > 0 && options.advanceTimersByTimeAsync && advanced < maxAdvance) {
         const step = Math.min(50, maxAdvance - advanced);
         await options.advanceTimersByTimeAsync(step);
         advanced += step;
@@ -51,6 +48,7 @@ export async function craftScene<
   return {
     ...rendered,
     control,
+    stabilize,
     async click(name: string) { control(name).click(); await stabilize(); },
     async type(name: string, value: string) {
       const element = control(name);
