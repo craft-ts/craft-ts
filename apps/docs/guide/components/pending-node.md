@@ -181,6 +181,38 @@ coverage **outside** that boundary. Conversely, a refresh-only boundary lets
 an outer skeleton handle the first load. An empty `pendingNode()` satisfies
 neither obligation.
 
+### Showing the refresh indicator somewhere else
+
+A boundary renders its slots before or after its own subtree. To show the
+indicator in a neighbouring area, such as a toolbar or page header, keep the
+`reloading` slot on a common ancestor and render a
+[portal](./portals.md) from it:
+
+```typescript
+div([
+  Toolbar({}),
+  div([span(teams)]).pipe(pendingNode({ fallback: () => Skeleton() })),
+]).pipe(
+  pendingNode({
+    reloading: () => portalNode(() => toolbarStatus(), RefreshIndicator()),
+  }),
+);
+```
+
+`toolbarStatus()` returns the target element, for example from a service that
+owns the layout. The data stays visible in place, the indicator appears in the
+toolbar while `teams` refetches, and the compiler still checks that the reload
+has an owner. A status binding rendered by hand next to the data
+(`span(users.status)`) does not discharge the requirement.
+
+::: warning Do not silence the check with an empty slot
+`reloading: () => []` compiles, because the compiler checks that a slot exists,
+not what it displays. The user then gets no feedback while stale data is
+shown. If the refresh really needs no indicator, remove the reload trigger, or
+render the indicator elsewhere with a portal as above.
+A declarative sibling slot is tracked in [#85](https://github.com/craft-ts/craft-ts/issues/85).
+:::
+
 ### When is a refresh indicator required?
 
 A settled read from a `query`, `mutation` or `asyncProcess` carries a separate
@@ -277,7 +309,10 @@ payload itself.
   its observation. Handler keys are still names: two `users` instances in
   one boundary share the same indicator. Use separate boundaries for separate UI.
 - A component cannot yet delegate its boundaries to its caller: all three checks
-  are enforced on each `craftComponent` template.
+  are enforced on each `craftComponent` template. A child that renders a
+  settled read needs its own `fallback` and, for a reloadable source, its own
+  `reloading` slot. Use a portal to show that indicator outside the child.
+  Delegation to the caller is tracked in [#84](https://github.com/craft-ts/craft-ts/issues/84).
 - Hiding a settled read inside a plain lambda can erase its brand. Suspension
   and exceptions still have runtime backstops; a missing refresh slot does not.
 

@@ -21,6 +21,7 @@ import {
   ifNode,
   p,
   pendingNode,
+  portalNode,
   span,
 } from '../index';
 import { renderCraftComponent } from './testing';
@@ -242,6 +243,59 @@ describe('reload obligations', () => {
         destroy();
       }
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('renders an ancestor refresh indicator in a sibling area through a portal', async () => {
+    vi.useFakeTimers();
+    const toolbar = document.createElement('header');
+    document.body.append(toolbar);
+    try {
+      const root = craftComponent('portalRefreshIndicator', function* () {
+        const { label, save } = yield* ReloadContract();
+        return div([
+          button(
+            {
+              click: function* () {
+                yield* save.mutate(1);
+              },
+            },
+            'save',
+          ),
+          div([span({ class: 'label' }, label)]).pipe(
+            pendingNode({ fallback: skeleton }),
+          ),
+        ]).pipe(
+          pendingNode({
+            reloading: () => portalNode(toolbar, span('refreshing users')),
+          }),
+        );
+      }).pipe(withProviders(() => [provideReloadContract()]));
+      const { nativeElement, flush, destroy } =
+        await renderCraftComponent(root);
+      try {
+        expect(nativeElement.textContent).toBe('saveloading');
+        await vi.runAllTimersAsync();
+        await flush();
+        expect(nativeElement.textContent).toBe('saverevision 1');
+        const label = nativeElement.querySelector('.label');
+        expect(label?.textContent).toBe('revision 1');
+        nativeElement.querySelector('button')!.click();
+        await vi.advanceTimersByTimeAsync(1);
+        await flush();
+        expect(toolbar.textContent).toBe('refreshing users');
+        expect(nativeElement.textContent).toBe('saverevision 1');
+        expect(nativeElement.querySelector('.label')).toBe(label);
+        await vi.runAllTimersAsync();
+        await flush();
+        expect(toolbar.textContent).toBe('');
+        expect(nativeElement.textContent).toBe('saverevision 2');
+      } finally {
+        destroy();
+      }
+    } finally {
+      toolbar.remove();
       vi.useRealTimers();
     }
   });
