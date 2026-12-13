@@ -45,13 +45,15 @@ export type CraftMachineCheckOptions<State, Command> = Readonly<{
 }>;
 
 class CraftMachineCheckPhaseError extends Error {
-  constructor(
-    readonly phase: 'transition' | 'invariant',
-    readonly original: unknown,
-  ) {
+  readonly phase: 'transition' | 'invariant';
+  readonly original: unknown;
+
+  constructor(phase: 'transition' | 'invariant', original: unknown) {
     super(original instanceof Error ? original.message : String(original), {
       cause: original,
     });
+    this.phase = phase;
+    this.original = original;
     this.name = original instanceof Error ? original.name : 'Error';
   }
 }
