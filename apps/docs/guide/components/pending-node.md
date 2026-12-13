@@ -327,6 +327,21 @@ A `catchNode` handler receives the exception as `AnyCraftException`: its `code`
 is known, its payload is not. Reach for `matchNode` when the fallback needs the
 payload itself.
 
+## Answering states at the component level
+
+`pendingNode` and `catchNode` wrap the content they replace. When the indicator
+belongs elsewhere — a spinner in the header, an error banner above the list —
+answer the states with [`asyncStateNode`](/guide/components/async-state-node)
+instead.
+
+A source that has not started (a query whose `params` may be `undefined`, a
+mutation never triggered, an `asyncProcess` not started) is **idle**, a fourth
+obligation next to the three above. Lift it with an `idle` slot on the
+`pendingNode` — the catch-all (`pendingNode({ fallback, idle })`) or the handler
+object of `exhaustive` and `only` — or with an `asyncStateNode` `idle` handler.
+`idle: () => []` is legitimate: nothing to show until the user acts. Without an
+`idle` slot, an idle source still shows the loading fallback at runtime.
+
 ## Current limits
 
 - A parameter change or arbitrary side effect can trigger another load without

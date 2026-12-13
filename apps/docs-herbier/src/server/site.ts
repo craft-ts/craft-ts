@@ -219,6 +219,7 @@ const guideSidebar: readonly SidebarEntry[] = [
         text: 'settledValue & pendingNode',
         link: '/guide/components/pending-node',
       },
+      { text: 'asyncStateNode', link: '/guide/components/async-state-node' },
       { text: 'Accessibility', link: '/guide/components/accessibility' },
       { text: 'Customization', link: '/guide/components/customization' },
       {

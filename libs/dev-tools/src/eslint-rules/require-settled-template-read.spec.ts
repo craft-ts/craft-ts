@@ -27,7 +27,7 @@ const lint = (body: string, cwd?: string) =>
   );
 
 const fixture = (view: string) => `
-  import { craftComponent as component, p, button, ifNode, forNode, pendingNode } from '@craft-ts/component';
+  import { craftComponent as component, p, button, ifNode, forNode, pendingNode, asyncStateNode } from '@craft-ts/component';
   import { query as load, mutation, asyncProcess } from '@craft-ts/core';
   import * as effect from '@craft-ts/effect';
   component('Example', function* () {
@@ -67,6 +67,12 @@ describe('require-settled-template-read', () => {
     ],
     ['[p(save.status), p(users.value)]', 'users'],
     ['[button({ click: () => users.status() }), p(users.value)]', 'users'],
+    // An asyncStateNode answers the states of a settled read; it does not make
+    // a raw read safe.
+    [
+      '[asyncStateNode(users, { loading: () => p("loading") }), p(users.value)]',
+      'users',
+    ],
   ])('reports %s and gives the actual reader to bind', (view, resource) => {
     const messages = lint(fixture(view));
     expect(messages).toEqual([

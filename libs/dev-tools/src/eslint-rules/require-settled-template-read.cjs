@@ -41,7 +41,7 @@ module.exports = {
       hiddenSettledRead:
         'Calling `{{resource}}.settledValue()` inside a plain template lambda can lose the source and exception markers. Bind `{{resource}}.settledValue` by reference or use `yield* settled({{resource}})` in a craftComputed.',
       rawResult:
-        'Rendering `{{resource}}.value` bypasses loading and exception checks. Bind `{{resource}}.settledValue` by reference or derive with `yield* settled({{resource}})` in a craftComputed. Cover the result with pendingNode and its exceptions with catchNode, or render the resource state explicitly.',
+        'Rendering `{{resource}}.value` bypasses loading and exception checks. Bind `{{resource}}.settledValue` by reference or derive with `yield* settled({{resource}})` in a craftComputed. Cover the result with pendingNode and its exceptions with catchNode, answer its states with asyncStateNode, or render the resource state explicitly.',
     },
   },
   create(context) {
