@@ -5,7 +5,10 @@ import { button, input, p } from './hyperscript';
 import { craftScene } from './craft-scene';
 
 describe('craftScene', () => {
-  afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
 
   it('finds and clicks uniquely named controls, and cleans up', async () => {
     const clicked = vi.fn();
@@ -13,7 +16,9 @@ describe('craftScene', () => {
       return button({ type: 'button', click: clicked }, 'Add');
     });
     const scene = await craftScene(Counter);
-    scene.nativeElement.querySelector('button')!.setAttribute('data-craft-name', 'increment');
+    scene.nativeElement
+      .querySelector('button')!
+      .setAttribute('data-craft-name', 'increment');
     await scene.click('increment');
     expect(clicked).toHaveBeenCalledOnce();
     await scene.dispose();
@@ -23,7 +28,11 @@ describe('craftScene', () => {
 
   it('types into named controls and diagnoses missing or ambiguous names', async () => {
     const Form = craftComponent('sceneForm', function* () {
-      return [input({ type: 'text' }), input({ type: 'text' }), input({ type: 'text' })];
+      return [
+        input({ type: 'text' }),
+        input({ type: 'text' }),
+        input({ type: 'text' }),
+      ];
     });
     const scene = await craftScene(Form);
     const controls = scene.nativeElement.querySelectorAll('input');
@@ -41,17 +50,27 @@ describe('craftScene', () => {
     vi.useFakeTimers();
     const advance = vi.fn(vi.advanceTimersByTimeAsync);
     let pending = ['delay'];
-    setTimeout(() => { pending = []; }, 1_000);
-    const scene = await craftScene(craftComponent('clockScene', function* () { return p('clock'); }), {}, {
-      advanceTimersByTimeAsync: advance,
-      maxAutoAdvanceMs: 1_200,
-      stablePasses: 30,
-      pending: () => pending,
-    });
+    setTimeout(() => {
+      pending = [];
+    }, 1_000);
+    const scene = await craftScene(
+      craftComponent('clockScene', function* () {
+        return p('clock');
+      }),
+      {},
+      {
+        advanceTimersByTimeAsync: advance,
+        maxAutoAdvanceMs: 1_200,
+
+        pending: () => pending,
+      },
+    );
     await scene.stabilize();
     expect(vi.getTimerCount()).toBe(0);
     expect(advance).toHaveBeenCalled();
-    expect(advance.mock.calls.reduce((sum, [ms]) => sum + ms, 0)).toBeGreaterThanOrEqual(1_000);
+    expect(
+      advance.mock.calls.reduce((sum, [ms]) => sum + ms, 0),
+    ).toBeGreaterThanOrEqual(1_000);
     pending = [];
     advance.mockClear();
     await scene.stabilize();
@@ -61,19 +80,32 @@ describe('craftScene', () => {
 
   it('returns a stable intermediate state with named pending work and reports pending on instability', async () => {
     let pending = ['save'];
-    const scene = await craftScene(craftComponent('pendingScene', function* () { return p('Saving'); }), {}, {
-      pending: () => pending,
-      stablePasses: 3,
-    });
+    const scene = await craftScene(
+      craftComponent('pendingScene', function* () {
+        return p('Saving');
+      }),
+      {},
+      {
+        pending: () => pending,
+        stablePasses: 3,
+      },
+    );
+    await scene.stabilize({ running: ['save'] });
     expect(scene.pending()).toEqual(['save']);
     pending = [];
     await scene.stabilize();
     pending = ['never-finishes'];
     // Force instability without changing application code through the configured bound.
-    const unstable = await craftScene(craftComponent('unstableScene', function* () { return p('steady'); }), {}, {
-      stablePasses: 0,
-      pending: () => pending,
-    });
+    const unstable = await craftScene(
+      craftComponent('unstableScene', function* () {
+        return p('steady');
+      }),
+      {},
+      {
+        stablePasses: 3,
+        pending: () => pending,
+      },
+    );
     await expect(unstable.stabilize()).rejects.toThrow('never-finishes');
     await scene.dispose();
     await unstable.dispose();

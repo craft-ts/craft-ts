@@ -13,59 +13,111 @@ export type CraftSceneOptions = Readonly<{
 export async function craftScene<
   Component extends CraftComponent<object>,
   const Providers extends readonly CraftServiceProvider[] = [],
->(component: Component, renderOptions: RenderOptions<Component, Providers> = {}, options: CraftSceneOptions = {}) {
+>(
+  component: Component,
+  renderOptions: RenderOptions<Component, Providers> = {},
+  options: CraftSceneOptions = {},
+) {
   const rendered = await renderCraftComponent(component, renderOptions);
   let disposed = false;
-  const assertOpen = () => { if (disposed) throw new Error('craftScene has been disposed.'); };
+  const assertOpen = () => {
+    if (disposed) throw new Error('craftScene has been disposed.');
+  };
   const control = (name: string): HTMLElement => {
     assertOpen();
     const escaped = name.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-    const matches = rendered.nativeElement.querySelectorAll<HTMLElement>(`[data-craft-name="${escaped}"]`);
-    if (matches.length !== 1) throw new Error(`Expected one control named "${name}", found ${matches.length}.`);
+    const matches = rendered.nativeElement.querySelectorAll<HTMLElement>(
+      `[data-craft-name="${escaped}"]`,
+    );
+    if (matches.length !== 1)
+      throw new Error(
+        `Expected one control named "${name}", found ${matches.length}.`,
+      );
     return matches[0]!;
   };
-  const stabilize = async () => {
+  const stabilize = async ({
+    running = [],
+  }: { running?: readonly string[] } = {}) => {
     assertOpen();
-    const limit = options.stablePasses ?? 10;
     const maxAdvance = options.maxAutoAdvanceMs ?? 5_000;
+    const limit = options.stablePasses ?? 10 + Math.ceil(maxAdvance / 50);
+    if (
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      !Number.isSafeInteger(maxAdvance) ||
+      maxAdvance < 0
+    )
+      throw new RangeError('Invalid craftScene stabilization budget');
     let advanced = 0;
     let previous = '';
     for (let pass = 0; pass < limit; pass += 1) {
       await rendered.flush();
       const current = rendered.nativeElement.innerHTML;
-      const pending = options.pending?.() ?? [];
+      const pending = (options.pending?.() ?? []).filter(
+        (name) => !running.includes(name),
+      );
       if (current === previous && pending.length === 0) return;
       previous = current;
-      if (pending.length > 0 && options.advanceTimersByTimeAsync && advanced < maxAdvance) {
+      if (
+        pending.length > 0 &&
+        options.advanceTimersByTimeAsync &&
+        advanced < maxAdvance
+      ) {
         const step = Math.min(50, maxAdvance - advanced);
         await options.advanceTimersByTimeAsync(step);
         advanced += step;
       }
     }
     const pending = options.pending?.() ?? [];
-    throw new Error(`craftScene did not stabilize after ${limit} passes${pending.length ? `; pending: ${pending.join(', ')}` : `; virtual time advanced ${advanced}ms`}.`);
+    throw new Error(
+      `craftScene did not stabilize after ${limit} passes${pending.length ? `; pending: ${pending.join(', ')}` : `; virtual time advanced ${advanced}ms`}.`,
+    );
   };
   return {
     ...rendered,
     control,
     stabilize,
-    async click(name: string) { control(name).click(); await stabilize(); },
-    async type(name: string, value: string) {
+    async click(name: string, wait?: Parameters<typeof stabilize>[0]) {
+      control(name).click();
+      await stabilize(wait);
+    },
+    async type(
+      name: string,
+      value: string,
+      wait?: Parameters<typeof stabilize>[0],
+    ) {
       const element = control(name);
-      if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw new Error(`Control "${name}" is not a text input.`);
+      if (
+        !(
+          element instanceof HTMLInputElement ||
+          element instanceof HTMLTextAreaElement
+        )
+      )
+        throw new Error(`Control "${name}" is not a text input.`);
       element.value = value;
       element.dispatchEvent(new Event('input', { bubbles: true }));
       element.dispatchEvent(new Event('change', { bubbles: true }));
-      await stabilize();
+      await stabilize(wait);
     },
     async advanceTime(milliseconds: number) {
       assertOpen();
-      if (!options.advanceTimersByTimeAsync) throw new Error('Pass vi.advanceTimersByTimeAsync to enable virtual time.');
-      if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new RangeError('milliseconds must be non-negative.');
+      if (!options.advanceTimersByTimeAsync)
+        throw new Error(
+          'Pass vi.advanceTimersByTimeAsync to enable virtual time.',
+        );
+      if (!Number.isFinite(milliseconds) || milliseconds < 0)
+        throw new RangeError('milliseconds must be non-negative.');
       await options.advanceTimersByTimeAsync(milliseconds);
       await rendered.flush();
     },
-    pending() { return options.pending?.() ?? []; },
-    async dispose() { if (!disposed) { disposed = true; await rendered.destroy(); } },
+    pending() {
+      return options.pending?.() ?? [];
+    },
+    async dispose() {
+      if (!disposed) {
+        disposed = true;
+        await rendered.destroy();
+      }
+    },
   };
 }
