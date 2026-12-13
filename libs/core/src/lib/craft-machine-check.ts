@@ -44,6 +44,18 @@ export type CraftMachineCheckOptions<State, Command> = Readonly<{
   failureSignature?: (error: unknown) => unknown;
 }>;
 
+class CraftMachineCheckPhaseError extends Error {
+  constructor(
+    readonly phase: 'transition' | 'invariant',
+    readonly original: unknown,
+  ) {
+    super(original instanceof Error ? original.message : String(original), {
+      cause: original,
+    });
+    this.name = original instanceof Error ? original.name : 'Error';
+  }
+}
+
 export type CraftMachineCheckFailure<Command> = Readonly<{
   seed: number;
   run: number;
@@ -106,15 +118,31 @@ export function replayCraftMachine<State, Command>(
 ): State {
   let state = options.initial();
   commands.forEach((command, index) => {
-    const next = options.transition(state, command);
+    let next: State | void;
+    try {
+      next = options.transition(state, command);
+    } catch (error) {
+      throw new CraftMachineCheckPhaseError('transition', error);
+    }
     if (next !== undefined) state = next;
-    const result = options.invariant(state, command, index);
-    if (result === false)
-      throw new Error(
-        `craft machine invariant returned false at command ${index}`,
+    let result: InvariantResult;
+    try {
+      result = options.invariant(state, command, index);
+    } catch (error) {
+      throw new CraftMachineCheckPhaseError('invariant', error);
+    }
+    if (result === false) {
+      throw new CraftMachineCheckPhaseError(
+        'invariant',
+        new Error('invariant returned false'),
       );
-    if (isThenable(result))
-      throw new TypeError('craft machine invariants must be synchronous');
+    }
+    if (isThenable(result)) {
+      throw new CraftMachineCheckPhaseError(
+        'invariant',
+        new TypeError('invariants must be synchronous'),
+      );
+    }
   });
   return state;
 }
@@ -124,6 +152,9 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 }
 
 function defaultFailureSignature(error: unknown): string {
+  if (error instanceof CraftMachineCheckPhaseError) {
+    return `${error.phase}:${defaultFailureSignature(error.original)}`;
+  }
   if (error instanceof Error) return `${error.name}:${error.message}`;
   return `${typeof error}:${String(error)}`;
 }
