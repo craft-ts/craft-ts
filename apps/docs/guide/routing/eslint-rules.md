@@ -2503,7 +2503,12 @@ For derived data, use `yield* settled(users)` in a `craftComputed` and bind
 that computed by reference. A plain lambda such as `p(() => users.settledValue().name)`
 is also flagged because it can hide the source from TypeScript. Pick the actual
 exception codes and UI for the resource. If the query declares a reload trigger,
-add `reloading: () => RefreshIndicator()` to the boundary or an ancestor. There is no `eslint --fix`: automatically switching to a suspending
+add `reloading: () => RefreshIndicator()` to the boundary or an ancestor. When
+the indicator belongs somewhere else than around the data, answer the states of
+the settled read with [`asyncStateNode`](../components/async-state-node.md) —
+the read stays `settledValue`, and the rule has nothing to say about it. A raw
+`value` stays flagged even when an `asyncStateNode` names the same resource.
+There is no `eslint --fix`: automatically switching to a suspending
 read would change what the user sees.
 
 The rule checks references and calls such as `users.value` and

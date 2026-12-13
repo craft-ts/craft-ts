@@ -187,6 +187,16 @@ route gives, fails with, needs and waits for.
 | `ExtractCraftReloadSources` (`@craft-ts/core`)   | Extracts those names from the yielded type of a generator. Returns `never` when no reload source is declared.                                 | [Pending and reloading](/guide/components/pending-node#when-is-a-refresh-indicator-required) |
 | `PendingOnlyCheck` (`@craft-ts/component`)       | Compile-time check of `pendingNode.only`: rejects a key for a source that is never read below.                                                | [Pending and reloading](/guide/components/pending-node#handling-only-some-sources-here)      |
 
+### Async state types
+
+| Symbol                                                                    | What it does                                                                                                                                                   | Page                                                                                            |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `asyncStateNode` (`@craft-ts/component`)                                  | Answers the idle, loading, reloading and exception states of one source, several sources, `.each` source or `.observe` without obligation, away from the data. | [asyncStateNode](/guide/components/async-state-node)                                            |
+| `AsyncStateSource` (`@craft-ts/component`)                                | Anything exposing a `settledValue`: a `query`, a `mutation` or an `asyncProcess`.                                                                              | [asyncStateNode](/guide/components/async-state-node#forms)                                      |
+| `AsyncStateHandlers`, `AsyncStateObserveHandlers` (`@craft-ts/component`) | The handler set of `asyncStateNode`, and the one of `.observe` where exception codes are optional.                                                             | [asyncStateNode](/guide/components/async-state-node#a-state-a-handler)                          |
+| `CraftSettledIdleSourcesOf` (`@craft-ts/core`)                            | Reads the source names that can be idle from a settled reader or computed.                                                                                     | [Pending and reloading](/guide/components/pending-node#answering-states-at-the-component-level) |
+| `ExtractCraftIdleSources` (`@craft-ts/core`)                              | Extracts those names from the yielded type of a generator. Returns `never` when no source can be idle.                                                         | [Pending and reloading](/guide/components/pending-node#answering-states-at-the-component-level) |
+
 ## Exceptions
 
 | Symbol                             | What it does                             | Page                                                            |
