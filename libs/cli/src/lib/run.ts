@@ -1,4 +1,5 @@
 import { runAttestCommand } from './commands/attest.js';
+import { CRAFT_DIAGNOSTICS } from './diagnostics-catalog.js';
 import { runCheckCommand } from './commands/check.js';
 import { runDeployCommand } from './commands/deploy.js';
 import { runManifestCommand } from './commands/manifest.js';
@@ -13,6 +14,7 @@ can still change between minor versions. Pin the version in a pipeline.
 Usage: craft-ts <command> [options]
 
 Commands:
+  diagnostics           Look up actionable Craft diagnostics by stable code
   attest               Record and query human judgements that survive a refactor
   check                Validate a deployment manifest before building
   manifest             Resolve the manifest to its provider-neutral artefact form
@@ -42,6 +44,18 @@ export async function runCraftCli(
     return command === undefined ? 1 : 0;
   }
 
+  if (command === 'diagnostics') {
+    const code = rest[0];
+    const matches = code
+      ? CRAFT_DIAGNOSTICS.filter((item) => item.code === code)
+      : CRAFT_DIAGNOSTICS;
+    if (matches.length === 0) {
+      io.writeError(`Unknown diagnostic code: ${code}`);
+      return 1;
+    }
+    io.write(JSON.stringify(matches, null, 2));
+    return 0;
+  }
   if (command === 'attest') return await runAttestCommand(rest, io);
   if (command === 'check') return await runCheckCommand(rest, io);
   if (command === 'manifest') return await runManifestCommand(rest, io);
