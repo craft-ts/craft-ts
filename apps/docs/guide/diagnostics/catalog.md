@@ -2,7 +2,7 @@
 
 # CraftTS diagnostic catalogue
 
-Use `craft-ts diagnostics <CODE>` for one entry; omit CODE to list all.
+Use `craft-ts diagnostics <CODE>` with the thrown error's `code` property; omit CODE to list all.
 
 ## CRAFT-DI-001: Craft dependency has no provider
 
@@ -10,28 +10,28 @@ Use `craft-ts diagnostics <CODE>` for one entry; omit CODE to list all.
 
 **Solution:** Register a provider for the token at the application, route, or service scope that owns the consumer. Use optional injection only when absence is expected.
 
-**Example:** `providers: [provide(MyService, () => new MyService())]`
+**Example:** `createCraftInjector([{ token, useValue: value }])`
 
-## CRAFT-DI-002: Route dependency is not provided
+## CRAFT-DI-002: Circular provider dependency
 
-**Cause:** A route declares a service dependency that is not available from its route or parent providers.
+**Cause:** A provider requested itself directly or through another factory.
 
-**Solution:** Add the service to the route providers or to an ancestor route provider list.
+**Solution:** Inspect error.dependencyPath and move shared state into a separate provider that does not depend on either consumer.
 
-**Example:** `{ path: 'users', providers: [provide(UserService, () => new UserService())] }`
+**Example:** `[{ token: sharedToken, useValue: sharedState }]`
 
-## CRAFT-IN-001: Required service input is missing
+## CRAFT-DI-003: Missing injection context
 
-**Cause:** A required input was read before its owner supplied a value.
+**Cause:** The current injector was requested outside an active context.
 
-**Solution:** Bind the input at the component boundary or declare it optional only if the service can operate without it.
+**Solution:** Run the synchronous lookup inside the owning injector context.
 
-**Example:** `<user-card [userId]="selectedUserId" />`
+**Example:** `injector.run(() => getCurrentCraftInjector())`
 
-## CRAFT-GEN-001: Unsupported yield in Craft generator
+## CRAFT-DI-004: Destroyed parent injector
 
-**Cause:** The generator yielded a value that is not a supported Craft instruction.
+**Cause:** A new child scope was requested after its parent had been destroyed.
 
-**Solution:** Yield a Craft primitive/instruction, or move ordinary asynchronous work into a supported task primitive.
+**Solution:** Cancel late callbacks on cleanup and create children only while their parent is alive.
 
-**Example:** `const data = yield* query(loadData);`
+**Example:** `if (!parent.destroyed) parent.createChild([]);`

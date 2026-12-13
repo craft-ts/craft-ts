@@ -18,3 +18,29 @@ describe('Craft diagnostics catalogue', () => {
     expect(getCraftDiagnostic('CRAFT-NOPE')).toBeUndefined();
   });
 });
+import {
+  createCraftInjector,
+  getCurrentCraftInjector,
+} from './host/craft-injector';
+it('exposes stable codes on actual injector failures', () => {
+  const token = {};
+  const root = createCraftInjector([
+    { token, useFactory: (injector) => injector.get(token) },
+  ]);
+  try {
+    expect(() => root.get({})).toThrow(
+      expect.objectContaining({ code: 'CRAFT-DI-001' }),
+    );
+    expect(() => root.get(token)).toThrow(
+      expect.objectContaining({ code: 'CRAFT-DI-002' }),
+    );
+    expect(getCurrentCraftInjector).toThrow(
+      expect.objectContaining({ code: 'CRAFT-DI-003' }),
+    );
+  } finally {
+    root.destroy();
+  }
+  expect(() => root.createChild([])).toThrow(
+    expect.objectContaining({ code: 'CRAFT-DI-004' }),
+  );
+});
