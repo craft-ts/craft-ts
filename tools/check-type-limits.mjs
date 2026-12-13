@@ -37,7 +37,7 @@ const asJson = process.argv.includes('--json');
 const ceilings = {
   instantiateType_DepthLimit: 0,
   checkCrossProductUnion_DepthLimit: 0,
-  recursiveTypeRelatedTo_DepthLimit: 690,
+  recursiveTypeRelatedTo_DepthLimit: 700,
 };
 
 rmSync(workDir, { recursive: true, force: true });

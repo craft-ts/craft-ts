@@ -3,7 +3,6 @@ import { type EffectRef } from '../../host-runtime';
 import { ɵdestroyCraftOwner } from '@craft-ts/core/internal';
 import type {
   AsyncStateHandlerSet,
-  AsyncStateNode,
   AsyncStateTarget,
   CraftNode,
   CraftNodeChildren,
@@ -21,10 +20,16 @@ import type { AsyncStateScope } from './async-state-scope';
 import {
   noticeOfResource,
   registerAsyncStateTargets,
-  ɵASYNC_STATE_REGISTRATION,
+  carriedAsyncStateRegistration,
   type AsyncStateRegistration,
 } from './async-state-notice';
 import { announceStatus, alertStatus } from './boundary-rendered-nodes';
+
+/** Whatever `asyncStateNode` produced: the member of `CraftNode`. */
+type MountedAsyncStateNode = Extract<
+  CraftNode,
+  { readonly kind: 'async-state' }
+>;
 
 type StateView =
   | { readonly kind: 'none' }
@@ -94,7 +99,7 @@ function childrenFor(
  * indicator; separate handler sets (`.each`) each show their own.
  *
  * What it answers was registered with the component when the node was created
- * (see {@link ɵASYNC_STATE_REGISTRATION}); mounting adopts that registration, so
+ * (see {@link carryAsyncStateRegistration}); mounting adopts that registration, so
  * a read mounted before this node still finds its answer.
  */
 export class AsyncStateRenderedNode implements RenderedNode {
@@ -107,7 +112,7 @@ export class AsyncStateRenderedNode implements RenderedNode {
   private readonly effect: EffectRef;
 
   constructor(
-    node: AsyncStateNode<any, any, any, any>,
+    node: MountedAsyncStateNode,
     parent: NativeParent,
     before: NativeNode | null,
     context: RenderContext,
@@ -131,12 +136,10 @@ export class AsyncStateRenderedNode implements RenderedNode {
 
   /** Takes over what the vnode registered at creation, or registers now. */
   private adopt(
-    node: AsyncStateNode<any, any, any, any>,
+    node: MountedAsyncStateNode,
   ): AsyncStateRegistration | undefined {
     if (node.mode !== 'component' || !this.scope) return undefined;
-    const carried = (node as unknown as Record<PropertyKey, unknown>)[
-      ɵASYNC_STATE_REGISTRATION
-    ] as AsyncStateRegistration | undefined;
+    const carried = carriedAsyncStateRegistration(node);
     const registration =
       carried?.scope === this.scope
         ? carried
@@ -186,7 +189,7 @@ export class AsyncStateRenderedNode implements RenderedNode {
 
   patch(node: CraftNode): boolean {
     if (node.kind !== 'async-state') return false;
-    const next = node as AsyncStateNode<any, any, any, any>;
+    const next: MountedAsyncStateNode = node;
     if (next.mode !== this.descriptor().mode) return false;
     const previous = this.registration;
     this.registration = this.adopt(next);

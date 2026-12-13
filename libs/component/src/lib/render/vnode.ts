@@ -1256,7 +1256,7 @@ export type CraftNode =
   | DeferNode<any, any, any>
   | CatchNode<any, any>
   | PendingNode<any, any, any, any>
-  | AsyncStateNode<any, any, any, any>
+  | AsyncStateNode<object, string, unknown, string>
   | FieldErrorNode<any, any, any>
   | MatchNode<any, any>
   | ProjectionNode<any, any>
