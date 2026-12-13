@@ -63,6 +63,7 @@ export interface CraftSettledBrand<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = string,
+  IdleSources extends string = string,
 > {
   // Required (never present at runtime) so that extraction is exact: an
   // unbranded signal simply does not match, instead of matching with the
@@ -71,6 +72,8 @@ export interface CraftSettledBrand<
     readonly source: Source;
     readonly exceptions: Exceptions;
     readonly reloading: ReloadSources;
+    /** Sources whose read may suspend because they have not started (idle). */
+    readonly idle: IdleSources;
   };
 }
 
@@ -85,15 +88,18 @@ export type CraftSettledSignal<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = never,
-> = Signal<Value> & CraftSettledBrand<Source, Exceptions, ReloadSources>;
+  IdleSources extends string = never,
+> = Signal<Value> &
+  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
 
 /** Type-only yields carried by a direct settled reader in a generator. */
 export type CraftSettledReadMarkers<
   Source extends string,
   Exceptions,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
 > =
-  | CraftPendingMarker<Source, ReloadSources>
+  | CraftPendingMarker<Source, ReloadSources, IdleSources>
   | CraftGenExceptionMarker<Exceptions>;
 
 /** A settled reader that can be consumed directly with `yield* reader()`. */
@@ -102,16 +108,25 @@ export type CraftSettledYieldableValue<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
 > = YieldableReactiveValue<
   Value,
   'settledState',
-  CraftSettledReadMarkers<Source, Exceptions, ReloadSources>
+  CraftSettledReadMarkers<Source, Exceptions, ReloadSources, IdleSources>
 > &
-  CraftSettledBrand<Source, Exceptions, ReloadSources>;
+  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
 
 /** Subset of pending sources that declare a background refresh trigger. */
 export type CraftSettledReloadSourcesOf<Value> =
   Value extends CraftSettledBrand<string, unknown, infer Sources>
+    ? string extends Sources
+      ? never
+      : Sources
+    : never;
+
+/** Subset of pending sources that may be idle: they have not started yet. */
+export type CraftSettledIdleSourcesOf<Value> =
+  Value extends CraftSettledBrand<string, unknown, string, infer Sources>
     ? string extends Sources
       ? never
       : Sources
@@ -156,13 +171,22 @@ export type CraftSettledCodesOf<Value> = Extract<
 export interface CraftPendingMarker<
   Source extends string,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
 > {
   readonly __craftPendingSource__: Source;
   readonly __craftReloadSources__: ReloadSources;
+  readonly __craftIdleSources__: IdleSources;
 }
 
 export type ExtractCraftReloadSources<Yielded> =
-  Yielded extends CraftPendingMarker<string, infer Sources>
+  Yielded extends CraftPendingMarker<string, infer Sources, any>
+    ? string extends Sources
+      ? never
+      : Sources
+    : never;
+
+export type ExtractCraftIdleSources<Yielded> =
+  Yielded extends CraftPendingMarker<string, any, infer Sources>
     ? string extends Sources
       ? never
       : Sources
@@ -170,13 +194,13 @@ export type ExtractCraftReloadSources<Yielded> =
 
 /** Extracts the union of async source names advertised by the markers in `Yielded`. */
 export type ExtractCraftPendingSources<Yielded> = [
-  Extract<Yielded, CraftPendingMarker<any, any>>,
+  Extract<Yielded, CraftPendingMarker<any, any, any>>,
 ] extends [never]
   ? never
-  : Extract<Yielded, CraftPendingMarker<any, any>> extends CraftPendingMarker<
-        infer Source,
-        any
-      >
+  : Extract<
+        Yielded,
+        CraftPendingMarker<any, any, any>
+      > extends CraftPendingMarker<infer Source, any, any>
     ? Source
     : never;
 
@@ -302,10 +326,15 @@ export function craftSettledValue<Value>(
 
 type SettledReaderOf<Ref> = Ref extends {
   settledValue: YieldableReactiveValue<infer Value, any, any> &
-    CraftSettledBrand<infer Source, infer Exceptions, infer ReloadSources>;
+    CraftSettledBrand<
+      infer Source,
+      infer Exceptions,
+      infer ReloadSources,
+      infer IdleSources
+    >;
 }
   ? YieldableReactiveValue<Value> &
-      CraftSettledBrand<Source, Exceptions, ReloadSources>
+      CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>
   : never;
 
 /**
@@ -340,7 +369,8 @@ export function* settled<
       SettledReaderOf<Ref> extends CraftSettledBrand<infer Source, any>
         ? Source
         : never,
-      CraftSettledReloadSourcesOf<SettledReaderOf<Ref>>
+      CraftSettledReloadSourcesOf<SettledReaderOf<Ref>>,
+      CraftSettledIdleSourcesOf<SettledReaderOf<Ref>>
     >
   | CraftGenExceptionMarker<CraftSettledExceptionsOf<SettledReaderOf<Ref>>>
   | ReactiveReadRequest,

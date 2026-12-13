@@ -15,6 +15,7 @@ import type {
   CraftSettledExceptionsOf,
   CraftSettledSourcesOf,
   CraftSettledReloadSourcesOf,
+  CraftSettledIdleSourcesOf,
 } from '../craft-settled';
 import type {
   REACTIVE_VALUE_TYPE,
@@ -732,7 +733,8 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
   : CraftSettledBrand<
       CraftSettledSourcesOf<Value>,
       CraftSettledExceptionsOf<Value>,
-      CraftSettledReloadSourcesOf<Value>
+      CraftSettledReloadSourcesOf<Value>,
+      CraftSettledIdleSourcesOf<Value>
     >) &
   // A form field reached through a shortcut keeps the validation metadata its
   // insertions gave it, which `fieldErrorNode` checks its cases against. The

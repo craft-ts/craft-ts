@@ -28,6 +28,7 @@ import {
   type PublicResourceInsertions,
   type MutationInsertionMethods,
   type ResourceReloadSources,
+  type ResourceIdleSources,
   ResourceExceptionConstraints,
 } from './query.core';
 import {
@@ -662,7 +663,8 @@ export type ResourceLikeMutationRef<
           Exclude<Value, undefined>,
           Name,
           ResourceLikeMutationExceptionUnion<MutationException>,
-          ResourceReloadSources<Name, Insertions>
+          ResourceReloadSources<Name, Insertions>,
+          ResourceIdleSources<Name, Params, 'trigger'>
         >;
       },
       {
@@ -723,7 +725,8 @@ export type ResourceByIdLikeMutationRef<
           Exclude<Value, undefined>,
           Name,
           ResourceLikeMutationExceptionUnion<MutationException>,
-          ResourceReloadSources<Name, Insertions>
+          ResourceReloadSources<Name, Insertions>,
+          ResourceIdleSources<Name, Params, 'trigger'>
         >;
       } & ResourceLikeMutationExceptions<MutationException, GroupIdentifier>)
     | undefined;
@@ -740,7 +743,8 @@ export type ResourceByIdLikeMutationRef<
       Exclude<Value, undefined>,
       Name,
       ResourceLikeMutationExceptionUnion<MutationException>,
-      ResourceReloadSources<Name, Insertions>
+      ResourceReloadSources<Name, Insertions>,
+      ResourceIdleSources<Name, Params, 'trigger'>
     >;
   } & ResourceLikeMutationExceptions<MutationException, GroupIdentifier>;
 } & MergeObjects<

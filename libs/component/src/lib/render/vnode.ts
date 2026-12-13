@@ -15,7 +15,9 @@ import type {
   CraftSettledCodesOf,
   CraftSettledSourcesOf,
   CraftSettledReloadSourcesOf,
+  CraftSettledIdleSourcesOf,
   ExtractCraftReloadSources,
+  ExtractCraftIdleSources,
   ExtractCraftGenExceptions,
   ExtractCraftPendingSources,
   FieldValidationCasesOf,
@@ -64,6 +66,11 @@ import {
   type PendingResidualSources,
   type PendingSlot,
   type ReloadDemand,
+  type IdleDemand,
+  type DischargedCode,
+  type HandledStateToken,
+  type HandledTwiceOf,
+  type DemandsOf,
 } from '../pending-node';
 import {
   FIELD_ERROR_NODE_DIRECTIVE,
@@ -386,8 +393,9 @@ type ElementNodePendingSources<
   PendingSources extends string,
 > =
   | PendingSources
-  | CraftNodeChildrenPendingSources<Children>
-  | CraftNodeChildrenPendingSources<Props[keyof Props]>;
+  | CraftNodeChildrenAsyncSources<Children>
+  | CraftNodeChildrenAsyncSources<Props[keyof Props]>
+  | DuplicateHandledAmong<Children>;
 
 type ElementNodeSettledExceptions<
   Props extends object,
@@ -506,7 +514,7 @@ type PipedNode<
         FieldExceptions | CraftNodeChildrenRawFieldExceptions<FallbackChildren>,
         | PendingResidualSources<PendingSources, Handlers, Slots>
         // A fallback that suspends in turn needs a boundary of its own.
-        | CraftNodeChildrenPendingSources<FallbackChildren>,
+        | CraftNodeChildrenAsyncSources<FallbackChildren>,
         // A pending boundary is not an exception boundary: settled exceptions
         // pass straight through it.
         | SettledExceptions
@@ -557,7 +565,7 @@ type PipedNodeWithoutPending<
           >,
         FieldHandlers,
         | PendingSources
-        | CraftNodeChildrenPendingSources<
+        | CraftNodeChildrenAsyncSources<
             FieldExceptionHandlerChildren<FieldHandlers[keyof FieldHandlers]>
           >,
         | SettledExceptions
@@ -583,8 +591,13 @@ type PipedNodeWithoutPending<
           Directive[typeof CATCH_NODE_DIRECTIVE]['position'],
           FieldExceptions,
           | PendingSources
-          | CraftNodeChildrenPendingSources<
+          | CraftNodeChildrenAsyncSources<
               CatchHandlerChildren<Handlers[keyof Handlers]>
+            >
+          // Which codes the boundary answered, so that a component-level
+          // handler for the same code is told apart from a lone one.
+          | DischargedCode<
+              Extract<SettledExceptions, Extract<keyof Handlers, string>>
             >,
           // The boundary clears the settled codes it handles, and inherits any
           // its own handlers reach.
@@ -935,7 +948,7 @@ export interface MatchNode<
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftNodeHandledExceptionsCarrier<HandledExceptions>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Children>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Children>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Children>
     > {
@@ -963,8 +976,8 @@ export interface ForNode<
     >,
     CraftNodePendingCarrier<
       | SourcePending
-      | CraftNodeChildrenPendingSources<ItemChildren>
-      | CraftNodeChildrenPendingSources<EmptyChildren>
+      | CraftNodeChildrenAsyncSources<ItemChildren>
+      | CraftNodeChildrenAsyncSources<EmptyChildren>
     >,
     CraftNodeSettledExceptionsCarrier<
       | SourceCodes
@@ -999,8 +1012,8 @@ export interface ForNode<
     CraftNodeChildrenExceptions<ItemChildren | EmptyChildren>,
     CraftNodeChildrenRawFieldExceptions<ItemChildren | EmptyChildren>,
     | SourcePending
-    | CraftNodeChildrenPendingSources<ItemChildren>
-    | CraftNodeChildrenPendingSources<EmptyChildren>,
+    | CraftNodeChildrenAsyncSources<ItemChildren>
+    | CraftNodeChildrenAsyncSources<EmptyChildren>,
     | SourceCodes
     | CraftNodeChildrenSettledExceptions<ItemChildren | EmptyChildren>,
     Item,
@@ -1031,8 +1044,8 @@ export interface IfNode<
     >,
     CraftNodePendingCarrier<
       | ConditionPending
-      | CraftNodeChildrenPendingSources<TrueChildren>
-      | CraftNodeChildrenPendingSources<FalseChildren>
+      | CraftNodeChildrenAsyncSources<TrueChildren>
+      | CraftNodeChildrenAsyncSources<FalseChildren>
     >,
     CraftNodeSettledExceptionsCarrier<
       | ConditionCodes
@@ -1065,7 +1078,7 @@ export interface HeadingNode<
   Need extends string = never,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Children>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Children>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Children>
     >,
@@ -1080,7 +1093,7 @@ export interface HeadingNode<
     Dependencies,
     CraftNodeChildrenExceptions<Children>,
     CraftNodeChildrenRawFieldExceptions<Children>,
-    CraftNodeChildrenPendingSources<Children>,
+    CraftNodeChildrenAsyncSources<Children>,
     CraftNodeChildrenSettledExceptions<Children>,
     CraftNodeChildrenChannels<Children>
   >;
@@ -1097,7 +1110,7 @@ export interface HeadingSectionNode<
   Children extends CraftNodeChildren = CraftNodeChildren,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Children>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Children>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Children>
     >,
@@ -1118,7 +1131,7 @@ export interface DeferNode<
   Children extends CraftNodeChildren = CraftNodeChildren,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Children>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Children>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Children>
     >,
@@ -1158,6 +1171,7 @@ export interface PendingNode<
   readonly handlers: PendingHandlers | undefined;
   readonly fallback: PendingFallback | undefined;
   readonly reloading: PendingFallback | undefined;
+  readonly idle: PendingFallback | undefined;
   readonly position: PendingPosition;
   readonly ssr: SsrMode | undefined;
   readonly pipe: CraftNodePipe<
@@ -1168,6 +1182,63 @@ export interface PendingNode<
     SettledExceptions,
     Channels
   >;
+}
+
+/**
+ * Reports the states of async sources at the node's own position, without
+ * hiding anything. Its handlers are the component's answer to the demands of
+ * the sources it names, wherever those are rendered (`mode: 'component'`), or a
+ * plain status display that answers nothing (`mode: 'observe'`).
+ */
+export interface AsyncStateNode<
+  Dependencies extends object = {},
+  Exceptions extends string = string,
+  FieldExceptions = unknown,
+  PendingSources extends string = never,
+  SettledExceptions extends string = never,
+  Channels extends CraftChannels = EmptyChannels,
+> extends CraftNodeDepsCarrier<Dependencies>,
+    CraftNodeExceptionsCarrier<Exceptions>,
+    CraftChannelsCarrier<Channels>,
+    CraftNodePendingCarrier<PendingSources>,
+    CraftNodeSettledExceptionsCarrier<SettledExceptions>,
+    CraftNodeFieldExceptionsCarrier<FieldExceptions> {
+  readonly [CRAFT_NODE_EXCEPTIONS]: Exceptions;
+  readonly kind: 'async-state';
+  readonly mode: 'component' | 'observe';
+  /**
+   * What the node listens to: resources it was given, or source names resolved
+   * against what the component renders (`asyncStateNode.each`).
+   */
+  readonly targets: readonly AsyncStateTarget[];
+}
+
+export interface AsyncStateTarget {
+  /** Declared source name, when known without a resource. */
+  readonly name: string | undefined;
+  readonly resource: AsyncStateResource | undefined;
+  readonly handlers: AsyncStateHandlerSet;
+}
+
+/** The members of a craft resource an `asyncStateNode` reads at runtime. */
+export interface AsyncStateResource {
+  readonly status: () => unknown;
+  readonly value: () => unknown;
+  readonly hasException?: () => boolean;
+  readonly exceptions?: () => { readonly list: readonly AnyCraftException[] };
+}
+
+export type AsyncStateFallback = () => CraftNodeChildren;
+export type AsyncExceptionHandler = (
+  exception: AnyCraftException,
+) => CraftNodeChildren;
+
+export interface AsyncStateHandlerSet {
+  readonly idle?: AsyncStateFallback;
+  readonly loading?: AsyncStateFallback;
+  readonly reloading?: AsyncStateFallback;
+  readonly exception?: Readonly<Record<string, AsyncExceptionHandler>>;
+  readonly reloadException?: Readonly<Record<string, AsyncExceptionHandler>>;
 }
 
 export type CraftNode =
@@ -1184,6 +1255,7 @@ export type CraftNode =
   | DeferNode<any, any, any>
   | CatchNode<any, any>
   | PendingNode<any, any, any, any>
+  | AsyncStateNode<any, any, any, any>
   | FieldErrorNode<any, any, any>
   | MatchNode<any, any>
   | ProjectionNode<any, any>
@@ -1227,7 +1299,7 @@ export type ContentFieldExceptionsFromProps<Props extends object> =
  * the boundary belongs there too.
  */
 export type ContentPendingSourcesFromProps<Props extends object> =
-  CraftNodeChildrenPendingSources<ContentChildrenFromProps<Props>>;
+  CraftNodeChildrenAsyncSources<ContentChildrenFromProps<Props>>;
 
 /** Settled exceptions reachable through content a caller projects in. */
 export type ContentSettledExceptionsFromProps<Props extends object> =
@@ -1331,7 +1403,7 @@ export interface ProjectionNode<
   Output extends CraftNodeChildren = CraftNodeChildren,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Output>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Output>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Output>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Output>
     >,
@@ -1351,7 +1423,7 @@ export interface PortalNode<
   Output extends CraftNodeChildren = CraftNodeChildren,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Output>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Output>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Output>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Output>
     >,
@@ -1370,7 +1442,7 @@ export interface TemplateNode<
   Dependencies extends object = CraftNodeChildrenDependencies<Output>,
 > extends CraftNodeDepsCarrier<Dependencies>,
     CraftChannelsCarrier<CraftNodeChildrenChannels<Output>>,
-    CraftNodePendingCarrier<CraftNodeChildrenPendingSources<Output>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Output>>,
     CraftNodeSettledExceptionsCarrier<
       CraftNodeChildrenSettledExceptions<Output>
     > {
@@ -1421,17 +1493,60 @@ type CraftNodeDirectPendingSources<Value> =
             | CraftSettledReloadSourcesOf<Value>
             | ExtractCraftReloadSources<ChildBindingYielded<Value>>
           >
+        | IdleDemand<
+            | CraftSettledIdleSourcesOf<Value>
+            | ExtractCraftIdleSources<ChildBindingYielded<Value>>
+          >
         | (Value extends CraftNodePendingCarrier<infer Sources>
             ? string extends Sources
               ? never
               : Sources
             : never);
 
-export type CraftNodeChildrenPendingSources<Value> = Value extends unknown
+export type CraftNodeChildrenAsyncSources<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
     ? CraftNodeDirectPendingSources<Child>
     : CraftNodeDirectPendingSources<Value>
   : never;
+
+/**
+ * The demands a subtree still asks a `pendingNode` for: bare source names,
+ * refresh and idle demands. The component-level bookkeeping that rides the same
+ * channel ({@link CraftNodeChildrenAsyncSources}) is left out.
+ */
+type HandledTokensOfChild<Value> = Extract<
+  CraftNodeChildrenAsyncSources<Value>,
+  HandledStateToken
+>;
+
+type DuplicateHandledScan<Rest, Seen> = Rest extends readonly [
+  infer Head,
+  ...infer Tail,
+]
+  ?
+      | HandledTwiceOf<Extract<HandledTokensOfChild<Head>, Seen>>
+      | DuplicateHandledAmong<Head>
+      | DuplicateHandledScan<Tail, Seen | HandledTokensOfChild<Head>>
+  : never;
+
+/**
+ * The state answered by two of the siblings of a tuple of children — the one
+ * place where two `asyncStateNode`s can be told apart, since a union of
+ * carriers collapses equal entries. A plain array (`readonly Child[]`) carries
+ * no positions, so a repeat inside one goes unnoticed.
+ */
+export type DuplicateHandledAmong<Children> = Children extends readonly [
+  infer Head,
+  ...infer Tail,
+]
+  ?
+      | DuplicateHandledScan<Tail, HandledTokensOfChild<Head>>
+      | DuplicateHandledAmong<Head>
+  : never;
+
+export type CraftNodeChildrenPendingSources<Value> = DemandsOf<
+  CraftNodeChildrenAsyncSources<Value>
+>;
 
 type CraftNodeDirectSettledExceptions<Value> =
   IsAny<Value> extends true
@@ -1569,6 +1684,7 @@ export function isCraftNode(value: unknown): value is CraftNode {
     value.kind === 'defer' ||
     value.kind === 'catch' ||
     value.kind === 'pending' ||
+    value.kind === 'async-state' ||
     value.kind === 'field-error' ||
     value.kind === 'match' ||
     value.kind === 'projection' ||
@@ -1708,6 +1824,7 @@ export function pipeCraftNode(
       readonly handlers: PendingHandlers | undefined;
       readonly fallback: PendingFallback | undefined;
       readonly reloading: PendingFallback | undefined;
+      readonly idle: PendingFallback | undefined;
       readonly position: PendingPosition;
       readonly ssr: SsrMode | undefined;
     };
@@ -1717,6 +1834,7 @@ export function pipeCraftNode(
       handlers: definition.handlers,
       fallback: definition.fallback,
       reloading: definition.reloading,
+      idle: definition.idle,
       position: definition.position,
       ssr: definition.ssr,
     } as PendingNode);

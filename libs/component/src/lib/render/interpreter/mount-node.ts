@@ -42,6 +42,7 @@ import {
   CatchRenderedNode,
   PendingRenderedNode,
 } from './boundary-rendered-nodes';
+import { AsyncStateRenderedNode } from './async-state-rendered-node';
 import { FieldErrorRenderedNode } from './field-error-rendered-node';
 import { ComponentRenderedNode } from './component-rendered-node';
 import { DeferRenderedNode } from './defer-rendered-node';
@@ -177,6 +178,9 @@ export function mountNode(
     }
     case 'pending': {
       return new PendingRenderedNode(node, parent, before, context);
+    }
+    case 'async-state': {
+      return new AsyncStateRenderedNode(node, parent, before, context);
     }
     case 'catch': {
       return new CatchRenderedNode(node, parent, before, context);

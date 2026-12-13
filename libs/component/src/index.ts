@@ -86,6 +86,12 @@ export {
   type PendingPosition,
   type PendingResidualSources,
 } from './lib/pending-node';
+export {
+  asyncStateNode,
+  type AsyncStateHandlers,
+  type AsyncStateObserveHandlers,
+  type AsyncStateSource,
+} from './lib/async-state-node';
 export * from './lib/field-error-node';
 export * from './lib/match-node';
 export * from './lib/directive';
