@@ -92,7 +92,22 @@ export type {
 } from './lib/security';
 export * from './lib/composition';
 export * from './lib/catch-node';
-export * from './lib/pending-node';
+export {
+  CraftUnhandledPendingError,
+  PENDING_NODE_DIRECTIVE,
+  isPendingDirective,
+  pendingNode,
+  resolvePendingHandler,
+  type PendingDirective,
+  type PendingExhaustiveCheck,
+  type PendingFallback,
+  type PendingHandler,
+  type PendingHandlerChildren,
+  type PendingHandlers,
+  type PendingOptions,
+  type PendingPosition,
+  type PendingResidualSources,
+} from './lib/pending-node';
 export * from './lib/field-error-node';
 export * from './lib/match-node';
 export * from './lib/directive';

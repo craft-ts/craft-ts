@@ -45,6 +45,14 @@ describe('require-settled-template-read', () => {
 
   it.each([
     ['p(users.value)', 'users'],
+    ['p(function*(){return String(yield* users.value())})', 'users'],
+    ['p(() => Boolean(Number(users.value())))', 'users'],
+    ['ifNode(showStatus,()=>p(users.status),()=>p(users.value))', 'users'],
+    [
+      'ifNode("show", showStatus, () => p(users.value), () => p(users.status))',
+      'users',
+    ],
+    ['showStatus ? p(users.status) : p(users.value)', 'users'],
     ['p(function* () { return (yield* save.value())?.id; })', 'save'],
     ['p({title: () => sync.value() ?? "-"})', 'sync'],
     ['forNode(users.value, { track: row => row.id }, row => p(row))', 'users'],
@@ -79,6 +87,10 @@ describe('require-settled-template-read', () => {
 
   it.each([
     'p(users.settledValue)',
+    'p(function*(){return String(yield* users.settledValue())})',
+    'p((String) => String(users.value()))',
+    'ifNode(showStatus, () => [p(users.status), p(users.value)], () => p("off"))',
+    '[p(users.status), ifNode(showStatus, () => p(users.value))]',
     'p(function* () { return yield* users.settledValue(); })',
     'button({ click: function* () { return yield* users.value(); }, onSave: () => save.value() })',
     'ifNode(users.isLoading, () => p("loading"), () => p(users.value))',

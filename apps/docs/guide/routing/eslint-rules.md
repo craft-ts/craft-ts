@@ -2511,11 +2511,16 @@ The rule checks references and calls such as `users.value` and
 and `forNode` of a `craftComponent`. It follows imports of local `query`,
 `mutation`, `asyncProcess` and their Effect variants. With typed linting it
 also recognises service resources by the Craft brand of `settledValue`.
-It skips events, outputs and unrelated `.value` APIs. It does not follow
-arbitrary helper calls or data copied into locals before the template.
+It follows simple built-in conversions such as `String(yield* users.value())`,
+but skips events, outputs and unrelated `.value` APIs. It does not follow
+shadowed conversions, arbitrary helpers or data copied into locals before the template.
 
 A view that reads `status`, `isLoading`, `hasValue` or `hasException` for
-the same resource in the same returned tree may handle partial data manually.
+the same resource in the same branch or an enclosing view may handle partial
+data manually. A status shown only in the opposite `ifNode` or ternary branch
+cannot cover the result. For example, `ifNode(showStatus, () => p(users.status),
+() => p(users.value))` is rejected; move the status outside the conditional
+or use a settled binding with its boundaries.
 The rule leaves that decision to the developer: this exemption is **not**
 proof that every state is handled. Prefer [settled reads and typed
 boundaries](../components/pending-node.md) for that guarantee.

@@ -27,6 +27,7 @@ import {
   toYieldable,
   YIELDABLE_VALUE,
   type TemplateTraceContext,
+  type CraftSettledReadNotice,
   runInCraftContext,
 } from '@craft-ts/core';
 import {
@@ -138,6 +139,7 @@ class RenderBindingEffect implements EffectRef {
   private readonly effect: ɵCraftRenderEffect;
   private readonly context: RenderContext;
   private readonly effectFn: () => void;
+  private subscriptions?: Map<CraftSettledReadNotice, () => void>;
 
   constructor(context: RenderContext, name: string, effectFn: () => void) {
     this.context = context;
@@ -153,8 +155,7 @@ class RenderBindingEffect implements EffectRef {
     const failure = this.initialFailure;
     if (failure === undefined) return;
     this.initialFailure = undefined;
-    this.destroyed = true;
-    this.effect.destroy();
+    this.destroy();
     throw failure.error;
   }
 
@@ -170,13 +171,40 @@ class RenderBindingEffect implements EffectRef {
     }
   }
 
+  // Reconcile rather than unsubscribe/re-subscribe on every evaluation: a
+  // shared source must not lose its indicator between two cached reads.
+  private evaluateBinding(): void {
+    const subscribe = this.context.settledReadObserver;
+    if (!subscribe) return ɵwithSettledReadObserver(undefined, this.effectFn);
+    let seen: Set<CraftSettledReadNotice> | undefined;
+    try {
+      ɵwithSettledReadObserver((notice) => {
+        (seen ??= new Set()).add(notice);
+        if (this.destroyed || this.subscriptions?.has(notice)) return;
+        const release = subscribe(notice);
+        if (release) (this.subscriptions ??= new Map()).set(notice, release);
+      }, this.effectFn);
+    } finally {
+      this.releaseUnused(seen);
+    }
+  }
+
+  private releaseUnused(seen?: Set<CraftSettledReadNotice>): void {
+    if (!this.subscriptions) return;
+    for (const [notice, release] of this.subscriptions) {
+      if (seen?.has(notice)) continue;
+      this.subscriptions.delete(notice);
+      release();
+    }
+  }
+
   private evaluate(): void {
     const context = this.context;
     try {
       // A settled read reports its source while it evaluates — that is how the
       // boundary learns about a source that is refetching rather than
       // suspending, since a refetch throws nothing.
-      ɵwithSettledReadObserver(context.settledReadObserver, this.effectFn);
+      this.evaluateBinding();
     } catch (error) {
       if (isCraftNotSettled(error)) {
         if (!context.pendingBoundary) {
@@ -232,6 +260,7 @@ class RenderBindingEffect implements EffectRef {
       return;
     }
     ɵrunCraftCleanups([
+      () => this.releaseUnused(),
       () => context.ssr?.resume(this),
       () => context.pendingBoundary?.resume(this),
       () => {
