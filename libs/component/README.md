@@ -2,6 +2,31 @@
 
 Functional components rendered from typed hyperscript descriptors.
 
+## In-process application scenes
+
+`craftScene` renders a component and drives uniquely named controls in jsdom. Add `data-craft-name` to interactive elements:
+
+```ts
+import { craftScene } from '@craft-ts/component';
+import { vi } from 'vitest';
+
+const scene = await craftScene(Counter, {}, {
+  advanceTimersByTimeAsync: vi.advanceTimersByTimeAsync,
+  pending: () => saving ? ['save'] : [],
+});
+try {
+  await scene.click('save');
+  // Intermediate loading state remains observable while `save` is pending.
+  expect(scene.pending()).toEqual(['save']);
+  await vi.advanceTimersByTimeAsync(500);
+  await scene.stabilize();
+} finally {
+  await scene.dispose();
+}
+```
+
+Stabilization flushes Craft effects, can auto-advance fake timers in bounded 50ms steps, and reports named pending work at its pass limit. `advanceTime` advances time explicitly. Pass component `props` and `providers` as the second argument to `craftScene`; the final argument configures the scene. The helper does not install fake timers itself.
+
 ## Installation
 
 ```bash
