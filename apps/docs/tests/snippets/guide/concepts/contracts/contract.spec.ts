@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 // #region program
 import {
+  withProviders,
   craftException,
   craftGen,
   craftService,
@@ -102,7 +103,6 @@ import {
   p,
   pendingNode,
   span,
-  withProviders,
 } from '@craft-ts/component';
 import type { ExceptionCodesOf, RequirementsOf } from '@craft-ts/core';
 

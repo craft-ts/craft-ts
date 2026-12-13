@@ -1,5 +1,5 @@
-import { craftComponent, withProviders, div, main } from '@craft-ts/component';
-import { CraftInjector } from '@craft-ts/core';
+import { craftComponent, div, main } from '@craft-ts/component';
+import { withProviders, CraftInjector } from '@craft-ts/core';
 import { ɵinject } from '@craft-ts/core/internal';
 import { cx } from '../page-common.js';
 import { ActivityFeed } from './feed.js';

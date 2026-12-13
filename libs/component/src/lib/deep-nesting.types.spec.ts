@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { describe, expectTypeOf, it } from 'vitest';
 import {
+  withProviders,
   craftComputed,
   craftService,
   state,
   type ComponentDepsOf,
   type RouteCheckedDI,
 } from '@craft-ts/core';
-import { craftComponent, withProviders, div, p, section } from '../index';
+import { craftComponent, div, p, section } from '../index';
 
 // Issue #40: each component used to carry, as type arguments, the whole tree
 // its template returned. A parent re-expanded that tree every time it

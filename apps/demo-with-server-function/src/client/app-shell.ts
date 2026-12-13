@@ -1,13 +1,12 @@
 import {
   a,
   craftComponent,
-  withProviders,
   CraftRouterOutlet,
   div,
   main,
   nav,
 } from '@craft-ts/component';
-import { craftService, CraftRouterLink } from '@craft-ts/core';
+import { withProviders, craftService, CraftRouterLink } from '@craft-ts/core';
 import { demoNav } from './demo.style';
 
 export const { AppShellView, provideAppShellView } = craftService(

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { withProviders } from '@craft-ts/core';
 import type { ComponentDepsOf, RouteCheckedDI } from '@craft-ts/core';
-import { craftComponent, withProviders, deferNode, div, p } from '../index';
+import { craftComponent, deferNode, div, p } from '../index';
 import { provideDeferPickCounter } from './defer-node-pick.fixture.test';
 import { renderCraftComponent } from './testing';
 

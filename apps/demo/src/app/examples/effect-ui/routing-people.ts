@@ -13,7 +13,6 @@ import {
   a,
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   form,
@@ -28,6 +27,7 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
+  withProviders,
   afterRecomputation,
   craftComputed,
   craftService,

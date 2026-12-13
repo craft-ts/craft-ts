@@ -2,7 +2,6 @@ import {
   article,
   button,
   craftComponent,
-  withProviders,
   div,
   h2,
   li,
@@ -11,7 +10,12 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
-import { craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { page } from './page-layout';
 import { page as pageStyle } from '../ssr-lab.style';
 

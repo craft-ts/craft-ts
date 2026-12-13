@@ -1,6 +1,5 @@
 import {
   craftComponent,
-  withProviders,
   div,
   h,
   ifNode,
@@ -10,6 +9,7 @@ import {
   heading,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftGen,
   craftService,

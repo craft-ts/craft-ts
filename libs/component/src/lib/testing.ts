@@ -1,5 +1,9 @@
 import type { HostShowsComponent } from './template-contract';
-import { provideCraftHost, type CraftHostVocabularyOf } from '@craft-ts/core';
+import {
+  withProviders,
+  provideCraftHost,
+  type CraftHostVocabularyOf,
+} from '@craft-ts/core';
 import {
   ɵcreateCraftCleanup,
   ɵcraftTestProviders,
@@ -37,7 +41,6 @@ import {
   type CraftTestHost,
 } from './render/test-host';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import { executeCraftComponentFactory } from './factory-runtime';
 import {
   CRAFT_COMPONENT,

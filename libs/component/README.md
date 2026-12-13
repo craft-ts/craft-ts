@@ -64,8 +64,8 @@ instructions or private runtime APIs.
 Pass a reader to the binding that should update granularly:
 
 ```ts
-import { button, craftComponent, p, withProviders } from '@craft-ts/component';
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { button, craftComponent, p } from '@craft-ts/component';
+import { withProviders, craftComputed, craftService, state } from '@craft-ts/core';
 
 const { CartView, provideCartView } = craftService(
   { name: 'cartView', providedIn: 'toProvide' },

@@ -1,12 +1,10 @@
+import { craftComponent, div, ifNode, p, heading } from '@craft-ts/component';
 import {
-  craftComponent,
   withProviders,
-  div,
-  ifNode,
-  p,
-  heading,
-} from '@craft-ts/component';
-import { craftService, craftComputed, CraftGlobalError } from '@craft-ts/core';
+  craftService,
+  craftComputed,
+  CraftGlobalError,
+} from '@craft-ts/core';
 import { example } from './examples/shared/example.style';
 
 function isDisabledError(value: unknown): boolean {

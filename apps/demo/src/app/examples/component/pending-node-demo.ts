@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   li,
   p,
@@ -11,7 +10,13 @@ import {
   ul,
   heading,
 } from '@craft-ts/component';
-import { craftService, craftComputed, craftSleep, query } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  craftComputed,
+  craftSleep,
+  query,
+} from '@craft-ts/core';
 import { pendingDemo } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
 

@@ -5,12 +5,11 @@
 import {
   button,
   craftComponent,
-  withProviders,
   heading,
   p,
   section,
 } from '@craft-ts/component';
-import { craftComputed, craftService } from '@craft-ts/core';
+import { withProviders, craftComputed, craftService } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 import { EffectAuthSession } from './auth-session';

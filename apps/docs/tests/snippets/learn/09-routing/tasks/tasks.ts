@@ -1,5 +1,5 @@
-import { craftService } from '@craft-ts/core';
-import { craftComponent, withProviders, p } from '@craft-ts/component';
+import { withProviders, craftService } from '@craft-ts/core';
+import { craftComponent, p } from '@craft-ts/component';
 
 export const { TasksView, provideTasksView } = craftService(
   { name: 'tasksView', providedIn: 'toProvide' },

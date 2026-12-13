@@ -4,7 +4,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   heading,
   ifNode,
@@ -12,7 +11,7 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import { craftComputed, craftService } from '@craft-ts/core';
+import { withProviders, craftComputed, craftService } from '@craft-ts/core';
 import { effectService, queryEffect } from '@craft-ts/effect';
 import { interval, map, streamSignal, take } from '@craft-ts/stream';
 import { fromStream, toStream } from '@craft-ts/stream-effect';

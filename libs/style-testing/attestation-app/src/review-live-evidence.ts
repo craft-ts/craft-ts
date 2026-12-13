@@ -20,9 +20,9 @@ import {
   span,
   strong,
   summary,
-  withProviders,
   ul,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { annotation } from './annotation.style';
 import { BypassCardEvidence } from './bypasses-view';

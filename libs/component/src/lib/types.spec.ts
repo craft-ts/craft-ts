@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  withProviders,
   craftExpose,
   type CraftServiceInput,
   craftRoute,
@@ -37,7 +38,6 @@ import {
 import { loadCraftComponent } from './bridge';
 import { overrideService } from '@craft-ts/core';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import { craftDirective } from './directive';
 import { deferNode } from './defer-node';
 import { ifNode } from './if-node';

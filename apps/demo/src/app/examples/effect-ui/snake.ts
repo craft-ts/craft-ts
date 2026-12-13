@@ -12,7 +12,6 @@
  */
 import {
   craftComponent,
-  withProviders,
   div,
   forNode,
   heading,
@@ -21,6 +20,7 @@ import {
   span,
 } from '@craft-ts/component';
 import {
+  withProviders,
   BrowserWindow,
   craftComputed,
   CraftRandomRuntime,

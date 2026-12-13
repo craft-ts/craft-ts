@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   ifNode,
@@ -11,6 +10,7 @@ import {
   heading,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftGen,
   craftMethod,

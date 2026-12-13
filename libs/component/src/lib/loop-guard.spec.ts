@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { craftService, query } from '@craft-ts/core';
+import { withProviders, craftService, query } from '@craft-ts/core';
 import { ɵloopGuardOf } from '@craft-ts/core/internal';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import { div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
 import {

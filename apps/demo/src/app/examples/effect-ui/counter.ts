@@ -18,7 +18,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   heading,
   ifNode,
@@ -26,6 +25,7 @@ import {
   section,
 } from '@craft-ts/component';
 import {
+  withProviders,
   afterRecomputation,
   asyncProcess,
   craftService,

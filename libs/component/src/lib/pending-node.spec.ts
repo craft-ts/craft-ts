@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  withProviders,
   craftService,
   craftSignal as signal,
   craftPrivate,
@@ -34,7 +35,6 @@ import {
   button,
   catchNode,
   craftComponent,
-  withProviders,
   div,
   p,
   pendingNode,

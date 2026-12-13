@@ -1,11 +1,11 @@
+import { button, craftComponent, span, type Input } from '@craft-ts/component';
 import {
-  button,
-  craftComponent,
   withProviders,
-  span,
-  type Input,
-} from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { DocIcon } from '../icon/icon.ts';
 import { codeUi } from './code.style.ts';
 

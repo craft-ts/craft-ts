@@ -13,11 +13,11 @@ import {
   small,
   strong,
   textarea,
-  withProviders,
   type Input,
   type Output,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftMethod,
   state,

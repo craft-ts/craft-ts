@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  withProviders,
   craftMethod,
   craftService,
   injectCorrelationIdService,
@@ -10,7 +11,6 @@ import {
   button,
   craftComponent,
   renderCraftComponent,
-  withProviders,
 } from '@craft-ts/component';
 import {
   provideSendContextSession,

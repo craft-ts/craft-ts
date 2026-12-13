@@ -7,9 +7,9 @@ import {
   span,
   type CraftNodeChild,
   type Input,
-  withProviders,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftExpose,
   craftService,
   fromEventToSource$,

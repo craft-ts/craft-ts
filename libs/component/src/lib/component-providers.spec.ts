@@ -25,7 +25,6 @@ import {
   craftComponent,
   loadCraftComponent,
   p,
-  withProviders as compatibilityWithProviders,
   type ComponentInitializationExceptionsOf,
   type Input,
   type PropsOf,
@@ -259,8 +258,7 @@ describe('withProviders', () => {
     );
   });
 
-  it('re-exports the same value and reuses a static declaration on every host', async () => {
-    expect(compatibilityWithProviders).toBe(withProviders);
+  it('reuses a static declaration on every host', async () => {
     const { CoreLabel, provideCoreLabel } = craftService(
       { name: 'CoreLabel', providedIn: 'abstract' },
       abstract<string>(),

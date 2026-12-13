@@ -1,6 +1,7 @@
 // The contract readers of the core, asked about components and about the
 // routes that mount them: what is still to provide, what is still to catch.
 import {
+  withProviders,
   abstract,
   craftException,
   craftExceptionHandler,
@@ -20,7 +21,7 @@ import type {
   RequirementsOf,
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { catchNode, craftComponent, p, withProviders } from '../index';
+import { catchNode, craftComponent, p } from '../index';
 import { loadCraftComponent } from './bridge';
 import type { ComponentInitializationExceptionsOf } from './types';
 

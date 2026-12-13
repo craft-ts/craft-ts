@@ -2,13 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
 import type { ChannelsOf, CraftChannelsCarrier } from '@craft-ts/core';
-import { craftService, YIELDABLE_VALUE } from '@craft-ts/core';
+import { withProviders, craftService, YIELDABLE_VALUE } from '@craft-ts/core';
 import { div, span } from './hyperscript';
 import { forNode } from './for-node';
 import { ifNode } from './if-node';
 import { craftTemplate, renderTemplate } from './template';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import type { ComponentTemplateChannels } from './render/vnode';
 
 // `@craft-ts/style` does not exist yet, so the specs stand in for it with the

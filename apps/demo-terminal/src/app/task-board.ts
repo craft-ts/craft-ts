@@ -4,12 +4,8 @@
  * terminal (`main.ts`), the text host in the specs, or one you write. A host
  * that cannot show these tags refuses it at compile time.
  */
-import {
-  craftComponent,
-  withProviders,
-  forNode,
-  textUi,
-} from '@craft-ts/component';
+import { craftComponent, forNode, textUi } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import { provideTasks, Tasks } from './tasks';
 
 const { box, row, text } = textUi;

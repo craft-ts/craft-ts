@@ -1,13 +1,11 @@
 /** Effect UI "Auth", the dashboard: reachable only with a session. */
+import { a, craftComponent, heading, p, section } from '@craft-ts/component';
 import {
-  a,
-  craftComponent,
   withProviders,
-  heading,
-  p,
-  section,
-} from '@craft-ts/component';
-import { craftComputed, craftService, CraftRouterLink } from '@craft-ts/core';
+  craftComputed,
+  craftService,
+  CraftRouterLink,
+} from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { EffectAuthSession } from './auth-session';
 

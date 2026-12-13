@@ -64,8 +64,8 @@ A component's state lives in a named service that the component provides;
 the template reads it and calls its methods directly:
 
 ```ts
-import { button, craftComponent, p, withProviders } from '@craft-ts/component';
-import { craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
+import { button, craftComponent, p } from '@craft-ts/component';
+import { withProviders, craftComputed, craftMethod, craftService, state } from '@craft-ts/core';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },

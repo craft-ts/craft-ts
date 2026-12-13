@@ -2,13 +2,13 @@ import {
   button,
   content,
   craftComponent,
-  withProviders,
   div,
   h,
   p,
   section,
   span,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import {
   DocHome,
   DocKbd,

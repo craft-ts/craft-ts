@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  withProviders,
   asyncProcess,
   craftComputed,
   craftException,
@@ -37,7 +38,7 @@ import {
 } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { craftComponent } from '../component';
-import { withHostProps, withProviders } from '../composition';
+import { withHostProps } from '../composition';
 import { craftDirective } from '../directive';
 import {
   computed,

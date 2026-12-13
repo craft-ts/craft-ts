@@ -12,9 +12,9 @@ import {
   span,
   strong,
   ul,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import type {
   BypassInventoryItem,
   StyleAdoption,

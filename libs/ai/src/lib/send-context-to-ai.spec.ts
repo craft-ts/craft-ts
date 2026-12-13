@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { craftComponent, withProviders } from '@craft-ts/component';
+import { craftComponent } from '@craft-ts/component';
 import { mountCraftComponent } from '@craft-ts/component';
 import { button, div, input, span } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component';
@@ -10,6 +10,7 @@ import {
   runInCraftContext,
 } from './host-runtime';
 import {
+  withProviders,
   craftException,
   craftMethod,
   craftService,

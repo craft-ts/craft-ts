@@ -1,13 +1,12 @@
 // eslint-disable-next-line @nx/enforce-module-boundaries -- this fixture stands for a library built on Craft, so it imports the package, not its sources.
+import { craftComponent, li, p, sealComponent, ul } from '@craft-ts/component';
 import {
-  craftComponent,
-  li,
-  p,
-  sealComponent,
-  ul,
   withProviders,
-} from '@craft-ts/component';
-import { craftComputed, craftService, mutation, query } from '@craft-ts/core';
+  craftComputed,
+  craftService,
+  mutation,
+  query,
+} from '@craft-ts/core';
 
 export interface Todo {
   readonly id: number;

@@ -1,14 +1,19 @@
 import {
   a,
   craftComponent,
-  withProviders,
   div,
   p,
   span,
   strong,
   type Input,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { DocIconButton } from '@craft-ts/ui';
 import { CLOUD_BANNER_STORAGE_KEY } from '../cloud.ts';
 import { cloudBannerUi } from './cloud.style.ts';

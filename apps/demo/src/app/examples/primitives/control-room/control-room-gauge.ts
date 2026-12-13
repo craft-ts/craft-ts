@@ -5,10 +5,10 @@ import {
   small,
   span,
   strong,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftMethod,
   craftService,

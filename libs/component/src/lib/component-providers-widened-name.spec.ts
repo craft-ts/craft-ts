@@ -2,13 +2,14 @@
 // provider whose name widened to `string` names none: read as a key, `string`
 // would discharge every requirement of the component at once.
 import {
+  withProviders,
   craftExpose,
   craftService,
   type BrandedServiceProvider,
   type ComponentDepsOf,
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { craftComponent, p, withProviders } from '../index';
+import { craftComponent, p } from '../index';
 
 const { Counter, provideCounter } = craftService(
   { name: 'Counter', providedIn: 'toProvide' },

@@ -1,5 +1,6 @@
-import { craftComponent, withProviders, div, p } from '@craft-ts/component';
+import { craftComponent, div, p } from '@craft-ts/component';
 import {
+  withProviders,
   craftException,
   CraftHttpClient,
   craftService,

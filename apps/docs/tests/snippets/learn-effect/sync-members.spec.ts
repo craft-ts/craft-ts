@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftInjector } from '@craft-ts/core';
+import { withProviders, CraftInjector } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -73,7 +73,7 @@ export const cartWeight = Effect.fnUntraced(function* (
 // #endregion standalone
 
 // #region component
-import { craftComponent, withProviders, p } from '@craft-ts/component';
+import { craftComponent, p } from '@craft-ts/component';
 import { craftExpose, craftService, state } from '@craft-ts/core';
 import { computedEffect } from '@craft-ts/effect';
 

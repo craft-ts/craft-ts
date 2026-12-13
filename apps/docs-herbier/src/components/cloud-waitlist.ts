@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   fieldset,
   form,
@@ -16,7 +15,13 @@ import {
   span,
   textarea,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { buttonUi, fieldUi } from '@craft-ts/ui/style';
 import { CLOUD_WAITLIST_ENDPOINT } from '../cloud.ts';
 import { cloudWaitlistUi } from './cloud.style.ts';

@@ -16,7 +16,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   heading,
   input,
@@ -27,6 +26,7 @@ import {
   section,
 } from '@craft-ts/component';
 import {
+  withProviders,
   asyncProcess,
   catchTag,
   CRAFT_PROMISE_REJECTED_CODE,

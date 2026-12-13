@@ -1,10 +1,5 @@
-import {
-  craftComponent,
-  span,
-  withProviders,
-  type Input,
-} from '@craft-ts/component';
-import { type CraftResourceStatus } from '@craft-ts/core';
+import { craftComponent, span, type Input } from '@craft-ts/component';
+import { withProviders, type CraftResourceStatus } from '@craft-ts/core';
 import { status as styles } from './status.style';
 import { StatusView, provideStatusView } from './status-view';
 

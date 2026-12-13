@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  withProviders,
   craftExpose,
   craftService,
   craftSignal as signal,
@@ -10,7 +11,6 @@ import {
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   sealComponent,
   span,

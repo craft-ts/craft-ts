@@ -2,9 +2,9 @@
 // A component test provides what the component does not provide itself, like
 // an application or a route. A missing service is a compile error naming it,
 // not a mount failure at runtime.
-import { craftExpose, craftService } from '@craft-ts/core';
+import { withProviders, craftExpose, craftService } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { craftComponent, p, withProviders } from '../index';
+import { craftComponent, p } from '../index';
 import {
   renderCraftComponent,
   type CraftComponentMissingProviders,

@@ -2,7 +2,6 @@ import {
   a,
   article,
   craftComponent,
-  withProviders,
   h2,
   li,
   p,
@@ -11,7 +10,12 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
-import { craftService, CraftRouterLink, craftPrivate } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  CraftRouterLink,
+  craftPrivate,
+} from '@craft-ts/core';
 import { craftComputed, query, settled } from '@craft-ts/core';
 import { page } from './page-layout';
 import { Pipeline } from './pipeline';

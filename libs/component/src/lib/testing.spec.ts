@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  withProviders,
   craftSignal as signal,
   craftExpose,
   type CraftServiceInput,
@@ -8,7 +9,6 @@ import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { craftService, craftUse, overrideService } from '@craft-ts/core';
 import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import { craftDirective } from './directive';
 import { div, button, input, label, p, span } from './hyperscript';
 import { ifNode } from './if-node';

@@ -6,11 +6,11 @@ import {
   ifNode,
   p,
   pre,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
 import { isCraftDebugReplayLaunch } from '@craft-ts/ai';
 import {
+  withProviders,
   craftService,
   craftMethod,
   insertQueryPipe,

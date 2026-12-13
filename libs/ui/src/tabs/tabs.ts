@@ -1,12 +1,17 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   type CraftNodeChild,
   type Input,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { tabsUi } from './tabs.style.ts';
 
 export interface TabItem {

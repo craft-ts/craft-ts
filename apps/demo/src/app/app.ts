@@ -2,7 +2,6 @@ import {
   a,
   button,
   craftComponent,
-  withProviders,
   CraftRouterOutlet,
   div,
   eventAction,
@@ -16,6 +15,7 @@ import {
   strong,
 } from '@craft-ts/component';
 import {
+  withProviders,
   BrowserLocationService,
   BrowserWindow,
   craftComputed,

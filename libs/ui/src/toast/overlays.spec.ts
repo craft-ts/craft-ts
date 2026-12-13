@@ -3,11 +3,11 @@ import {
   button,
   content,
   craftComponent,
-  withProviders,
   div,
   p,
   renderCraftComponent,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import {
   registeredAtoms,
   registeredFonts,

@@ -3,7 +3,6 @@ import {
   bootstrapCraft,
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   heading,
@@ -14,6 +13,7 @@ import {
   type Input,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftAppConfig,
   craftComputed,
   craftService,

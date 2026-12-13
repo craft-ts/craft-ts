@@ -8,14 +8,18 @@
 import {
   a,
   craftComponent,
-  withProviders,
   h,
   heading,
   matchNode,
   p,
   section,
 } from '@craft-ts/component';
-import { craftComputed, craftService, CraftRouterLink } from '@craft-ts/core';
+import {
+  withProviders,
+  craftComputed,
+  craftService,
+  CraftRouterLink,
+} from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { findPerson } from './routing-domain';
 import { EffectPersonIdPathParams } from './routing-people.route';

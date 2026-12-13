@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  withProviders,
   craftService,
   CraftFieldDirective,
   cEmail,
@@ -19,7 +20,6 @@ import {
 import { setupCraftServiceTest } from '@craft-ts/core/testing';
 import {
   craftComponent,
-  withProviders,
   div,
   fieldErrorNode,
   input,

@@ -1,14 +1,13 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   heading,
   ifNode,
   p,
   span,
 } from '@craft-ts/component';
-import { craftService, craftComputed } from '@craft-ts/core';
+import { withProviders, craftService, craftComputed } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 import { loadTask } from './task-domain';
 import { taskPage } from './foundation.style';

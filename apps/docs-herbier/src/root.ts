@@ -1,11 +1,11 @@
 import {
   content,
   craftComponent,
-  withProviders,
   div,
   type CraftNodeChild,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftExpose,
   craftService,
   fromEventToSource$,

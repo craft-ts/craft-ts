@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  withProviders,
   craftComputed,
   CraftFieldDirective,
   craftPrivate,
@@ -25,7 +26,6 @@ import {
   renderCraft,
   span,
   type CraftComponent,
-  withProviders,
 } from '../index';
 
 /**

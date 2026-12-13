@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  withProviders,
   craftComputed,
   craftService,
   CraftHostElementError,
@@ -10,7 +11,6 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ɵcreateCraftApplicationInjector } from '../bootstrap';
 import { mountCraftComponentOnHost } from '../bridge';
 import { craftComponent } from '../component';
-import { withProviders } from '../composition';
 import { forNode } from '../for-node';
 import { div } from '../hyperscript';
 import type { ComponentTags } from '../template-contract';

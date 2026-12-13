@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { craftService, provideCraftRouter, query } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  provideCraftRouter,
+  query,
+} from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { craftComponent } from '@craft-ts/component';
-import { withProviders } from '@craft-ts/component';
 import { CraftRouterOutlet } from '@craft-ts/component';
 import { div, p } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component';

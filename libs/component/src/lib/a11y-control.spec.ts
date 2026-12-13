@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { craftService, craftSignal as signal } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  craftSignal as signal,
+} from '@craft-ts/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   button,
   buttonControl,
   clickFocus,
   craftComponent,
-  withProviders,
   disclosureControl,
   div,
   fieldControl,

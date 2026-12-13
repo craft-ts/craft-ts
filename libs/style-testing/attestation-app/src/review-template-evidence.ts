@@ -15,10 +15,10 @@ import {
   strong,
   ul,
   type Input,
-  withProviders,
   type Output,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   deepYieldable,
   craftService,

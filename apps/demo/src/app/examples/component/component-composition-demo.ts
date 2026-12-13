@@ -1,4 +1,5 @@
 import {
+  withProviders,
   abstract,
   craftException,
   craftService,
@@ -13,7 +14,6 @@ import {
   p,
   section,
   withDynamicProviders,
-  withProviders,
   heading,
   headingSection,
 } from '@craft-ts/component';

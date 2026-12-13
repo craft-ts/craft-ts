@@ -10,11 +10,11 @@ import {
   section,
   span,
   ul,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
 import { eventValue } from '../../../event-value';
 import {
+  withProviders,
   craftService,
   craftComputed,
   craftStateMachine,

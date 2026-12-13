@@ -1,5 +1,4 @@
 import {
-  withProviders as coreWithProviders,
   type AnyCraftException,
   type CraftServiceProvider,
 } from '@craft-ts/core';
@@ -20,15 +19,6 @@ import {
   type CraftComponent,
   type TemplateInput,
 } from './types';
-
-/**
- * The same operator as `withProviders` from `@craft-ts/core`, re-exported so
- * existing imports keep compiling.
- *
- * @deprecated Import `withProviders` from `@craft-ts/core`; the
- * `craft-migrate` components codemod rewrites the import.
- */
-export const withProviders: typeof coreWithProviders = coreWithProviders;
 
 /**
  * The providers of a conditional scope. `when` reads the component's inputs the

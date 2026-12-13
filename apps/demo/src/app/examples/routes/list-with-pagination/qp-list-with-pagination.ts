@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   option,
@@ -15,6 +14,7 @@ import {
   tbody,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftService,
   craftMethod,
   craftExpose,

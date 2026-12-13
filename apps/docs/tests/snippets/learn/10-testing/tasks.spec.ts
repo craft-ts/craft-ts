@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { setupCraftComponentTemplateTest } from '@craft-ts/component/testing';
 import {
+  withProviders,
   craftService,
   craftUse,
   markYieldableValue,
@@ -28,14 +29,7 @@ const { TaskList, provideTaskList } = craftService(
 );
 
 // #region tasks-component
-import {
-  craftComponent,
-  withProviders,
-  forNode,
-  h1,
-  li,
-  ul,
-} from '@craft-ts/component';
+import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
 
 export const Tasks = craftComponent('Tasks', () => [
   h1(function* () {

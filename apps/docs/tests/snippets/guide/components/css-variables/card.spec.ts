@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CraftInjector } from '@craft-ts/core';
+import { withProviders, CraftInjector } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
@@ -8,13 +8,7 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region card
-import {
-  article,
-  craftComponent,
-  withProviders,
-  div,
-  type Input,
-} from '@craft-ts/component';
+import { article, craftComponent, div, type Input } from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { card, meter, meterVars, panel } from './card.style';

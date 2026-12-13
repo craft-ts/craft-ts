@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  withProviders,
   CraftHostElementError,
   craftComputed,
   craftService,
@@ -16,7 +17,6 @@ import {
 } from '../bootstrap';
 import { mountCraftComponentOnHost } from '../bridge';
 import { craftComponent } from '../component';
-import { withProviders } from '../composition';
 import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
 import { div } from '../hyperscript';

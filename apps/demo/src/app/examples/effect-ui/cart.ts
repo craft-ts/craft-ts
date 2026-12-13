@@ -10,7 +10,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   heading,
@@ -19,6 +18,7 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import { buttonUi, badgeUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 import { EffectCartProduct } from './cart-product';

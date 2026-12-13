@@ -6,10 +6,10 @@ import {
   ifNode,
   safeResourceUrl,
   span,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftService,
   injectCraftViewTransition,

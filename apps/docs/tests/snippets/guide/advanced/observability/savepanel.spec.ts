@@ -5,8 +5,8 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region savepanel
-import { craftComponent, withProviders, button } from '@craft-ts/component';
-import { provideCraftDomEventHook } from '@craft-ts/core';
+import { craftComponent, button } from '@craft-ts/component';
+import { withProviders, provideCraftDomEventHook } from '@craft-ts/core';
 
 const save = () => console.debug('saved');
 

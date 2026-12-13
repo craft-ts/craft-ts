@@ -22,9 +22,13 @@ import {
   ul,
   type Input,
   type Output,
-  withProviders,
 } from '@craft-ts/component';
-import { craftService, craftPrivate, craftComputed } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  craftPrivate,
+  craftComputed,
+} from '@craft-ts/core';
 import type { ReviewApiQueue } from '@craft-ts/style-testing/review';
 import type { Messages } from './messages';
 import { eventValue } from './annotation-text';

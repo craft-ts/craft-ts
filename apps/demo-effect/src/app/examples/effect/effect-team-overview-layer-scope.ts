@@ -1,6 +1,5 @@
 import {
   craftComponent,
-  withProviders,
   div,
   heading,
   ifNode,
@@ -8,7 +7,7 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import { craftService, craftComputed } from '@craft-ts/core';
+import { withProviders, craftService, craftComputed } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 import { loadTeamOverview } from '../../shared/access-domain';
 import { example } from '../../effect-demo.style';

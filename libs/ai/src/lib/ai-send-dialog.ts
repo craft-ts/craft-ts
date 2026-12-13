@@ -1,4 +1,5 @@
 import {
+  withProviders,
   CraftTemporalRuntime,
   craftMethod,
   craftUse,
@@ -13,7 +14,6 @@ import { type SendContextPayload } from './send-context-session';
 import { craftService } from '@craft-ts/core';
 import { liveRegion } from '@craft-ts/component';
 import { craftComponent } from '@craft-ts/component';
-import { withProviders } from '@craft-ts/component';
 import {
   button,
   dialog,

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  withProviders,
   craftService,
   craftComputed,
   query,
@@ -10,7 +11,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   craftComponent,
-  withProviders,
   div,
   p,
   pendingNode,

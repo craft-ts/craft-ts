@@ -1,6 +1,10 @@
-import { craftService, craftUse, fromEventToSource$ } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  craftUse,
+  fromEventToSource$,
+} from '@craft-ts/core';
 import { craftComponent } from '@craft-ts/component';
-import { withProviders } from '@craft-ts/component';
 import { button, div, span } from '@craft-ts/component';
 import type {
   CraftComponent,

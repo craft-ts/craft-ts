@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   heading,
   p,
@@ -10,6 +9,7 @@ import {
   strong,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftService,
   craftComputed,
   settled,

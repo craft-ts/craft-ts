@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  withProviders,
   craftService,
   craftSignal as signal,
   craftExpose,
@@ -11,7 +12,6 @@ import {
   catchNode,
   catchInput,
   craftComponent,
-  withProviders,
   CraftUnhandledExceptionError,
   section,
   span,

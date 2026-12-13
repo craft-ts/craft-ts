@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { craftSignal as signal, craftExpose } from '@craft-ts/core';
+import {
+  withProviders,
+  craftSignal as signal,
+  craftExpose,
+} from '@craft-ts/core';
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   abstract,
@@ -15,7 +19,6 @@ import {
   p,
   resolveCatchHandler,
   section,
-  withProviders,
 } from '../index';
 import type { CraftNodeChildrenExceptions } from './render/vnode';
 import { renderCraftComponent } from './testing';

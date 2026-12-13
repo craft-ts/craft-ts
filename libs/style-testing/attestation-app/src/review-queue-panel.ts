@@ -15,7 +15,6 @@ import {
   strong,
   ul,
   type Input,
-  withProviders,
   type Output,
 } from '@craft-ts/component';
 import type {
@@ -23,6 +22,7 @@ import type {
   ReviewSessionDecision,
 } from '@craft-ts/style-testing/review';
 import {
+  withProviders,
   craftComputed,
   deepYieldable,
   craftService,

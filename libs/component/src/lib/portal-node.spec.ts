@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  withProviders,
   craftComputed,
   craftNodeDirective,
   craftService,
@@ -12,7 +13,6 @@ import {
   a,
   button,
   craftComponent,
-  withProviders,
   div,
   hydrateCraft,
   ifNode,

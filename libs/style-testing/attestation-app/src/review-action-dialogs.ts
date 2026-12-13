@@ -12,12 +12,12 @@ import {
   small,
   summary,
   textarea,
-  withProviders,
   ul,
   type Input,
   type Output,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftService,
   craftPrivate,

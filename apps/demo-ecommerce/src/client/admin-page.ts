@@ -3,7 +3,6 @@ import {
   aside,
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   form,
@@ -22,6 +21,7 @@ import {
   textarea,
 } from '@craft-ts/component';
 import {
+  withProviders,
   CraftRouterLink,
   CraftTemporalRuntime,
   craftComputed,

@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { button, div, p, span } from './hyperscript';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import type { Input } from './types';
 import { renderCraftComponent } from './testing';
 

@@ -11,7 +11,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   fieldControl,
   fieldErrorNode,
@@ -23,6 +22,7 @@ import {
   p,
 } from '@craft-ts/component';
 import {
+  withProviders,
   CraftFieldDirective,
   cEmail,
   craftService,

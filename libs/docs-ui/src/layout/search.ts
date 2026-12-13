@@ -2,7 +2,6 @@ import {
   a,
   content,
   craftComponent,
-  withProviders,
   div,
   li,
   p,
@@ -12,7 +11,13 @@ import {
   type Input,
   type Output,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { DocDialog } from '@craft-ts/ui';
 import { DocField } from '@craft-ts/ui';
 import { searchEntries, type SearchEntry } from '../site/search.ts';

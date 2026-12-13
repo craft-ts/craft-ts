@@ -1,12 +1,5 @@
-import {
-  craftComponent,
-  li,
-  span,
-  ul,
-  withProviders,
-  type Input,
-} from '@craft-ts/component';
-import { craftComputed, craftService } from '@craft-ts/core';
+import { craftComponent, li, span, ul, type Input } from '@craft-ts/component';
+import { withProviders, craftComputed, craftService } from '@craft-ts/core';
 import { TIERS } from '@craft-ts/style-testing/review/frame';
 import type { Messages } from './messages';
 import { tierLegend } from './tier-legend.style';

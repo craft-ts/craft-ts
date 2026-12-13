@@ -5,15 +5,9 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region submitdemo
+import { button, craftComponent, form, input, p } from '@craft-ts/component';
 import {
-  button,
-  craftComponent,
   withProviders,
-  form,
-  input,
-  p,
-} from '@craft-ts/component';
-import {
   craftComputed,
   craftService,
   fromEventToSource$,

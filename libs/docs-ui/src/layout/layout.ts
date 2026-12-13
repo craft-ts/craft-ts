@@ -1,7 +1,6 @@
 import {
   aside,
   craftComponent,
-  withProviders,
   div,
   main,
   renderContent,
@@ -12,6 +11,7 @@ import {
   sealComponent,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftExpose,
   craftService,
   fromEventToSource$,

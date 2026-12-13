@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   header,
   heading,
@@ -9,6 +8,7 @@ import {
   p,
   sealComponent,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
 import { buttonUi } from '@craft-ts/ui/style';

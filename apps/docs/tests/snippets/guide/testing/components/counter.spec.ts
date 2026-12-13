@@ -8,6 +8,7 @@ useSnippetHarness();
 import { setupCraftComponentTemplateTest } from '@craft-ts/component';
 
 import {
+  withProviders,
   craftComputed,
   craftService,
   craftUse,
@@ -15,7 +16,7 @@ import {
   craftMethod,
 } from '@craft-ts/core';
 import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
-import { craftComponent, withProviders, button } from '@craft-ts/component';
+import { craftComponent, button } from '@craft-ts/component';
 import type {
   ComponentTemplateOf,
   TemplateChildren,

@@ -17,9 +17,9 @@ import {
   span,
   strong,
   ul,
-  withProviders,
 } from '@craft-ts/component';
 import {
+  withProviders,
   CraftRouter,
   CraftRouterLink,
   craftComputed,

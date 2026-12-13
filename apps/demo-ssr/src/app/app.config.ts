@@ -1,5 +1,6 @@
-import { provideCraftRootComponent, withProviders } from '@craft-ts/component';
+import { provideCraftRootComponent } from '@craft-ts/component';
 import {
+  withProviders,
   craftAppConfig,
   provideDefaultServerFunctionTransport,
   provideCraftRouter,

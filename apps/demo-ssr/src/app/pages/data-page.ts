@@ -1,7 +1,6 @@
 import {
   article,
   craftComponent,
-  withProviders,
   div,
   h2,
   p,
@@ -11,6 +10,7 @@ import {
 } from '@craft-ts/component';
 import { pendingNode } from '@craft-ts/component';
 import {
+  withProviders,
   craftService,
   craftComputed,
   craftSleep,

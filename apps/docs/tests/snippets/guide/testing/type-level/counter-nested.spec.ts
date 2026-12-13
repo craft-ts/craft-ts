@@ -6,17 +6,13 @@ useSnippetHarness();
 
 // #region counter-nested
 import {
+  withProviders,
   craftComputed,
   craftService,
   state,
   craftMethod,
 } from '@craft-ts/core';
-import {
-  button,
-  craftComponent,
-  withProviders,
-  div,
-} from '@craft-ts/component';
+import { button, craftComponent, div } from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },

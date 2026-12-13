@@ -1,8 +1,12 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { craftComputed, craftService, craftSignal } from '@craft-ts/core';
+import {
+  withProviders,
+  craftComputed,
+  craftService,
+  craftSignal,
+} from '@craft-ts/core';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import { p } from './hyperscript';
 import { matchNode } from './match-node';
 import { craftTestText } from './render/test-host';

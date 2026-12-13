@@ -1,12 +1,10 @@
+import { button, craftComponent, div, heading, p } from '@craft-ts/component';
 import {
-  button,
-  craftComponent,
   withProviders,
-  div,
-  heading,
-  p,
-} from '@craft-ts/component';
-import { craftService, state, craftMethod } from '@craft-ts/core';
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { CssVarsPageNav } from './css-vars-demo.shared';
 import { AssignedMeter, RegisteredMeter } from './css-vars-property.shared';
 import { cssVarsDemo } from './css-vars.style';

@@ -11,7 +11,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   heading,
@@ -20,7 +19,12 @@ import {
   span,
   type Input,
 } from '@craft-ts/component';
-import { craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 

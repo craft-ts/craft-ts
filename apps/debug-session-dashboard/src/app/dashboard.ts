@@ -2,13 +2,12 @@ import { i18n } from '../shared/util/catalog';
 import {
   button,
   craftComponent,
-  withProviders,
   CraftRouterOutlet,
   div,
   nav,
   span,
 } from '@craft-ts/component';
-import { CraftRouter } from '@craft-ts/core';
+import { withProviders, CraftRouter } from '@craft-ts/core';
 import {
   DocBadge,
   DocLogo,

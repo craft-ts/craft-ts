@@ -1,9 +1,8 @@
-import { craftService } from '@craft-ts/core';
+import { withProviders, craftService } from '@craft-ts/core';
 // @vitest-environment jsdom
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   craftComponent,
-  withProviders,
   div,
   heading,
   headingRoot,

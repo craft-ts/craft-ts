@@ -2,7 +2,6 @@ import {
   button,
   catchNode,
   craftComponent,
-  withProviders,
   div,
   li,
   p,
@@ -13,6 +12,7 @@ import {
   heading,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftService,
   craftComputed,
   craftException,

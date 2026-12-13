@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   heading,
   headingSection,
@@ -11,6 +10,7 @@ import {
   type Input,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftService,
   state,

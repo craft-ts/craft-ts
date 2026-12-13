@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  withProviders,
   craftService,
   markYieldableValue,
   provideCraftHost,
@@ -10,7 +11,6 @@ import {
 import { ɵcraftTestProviders } from '@craft-ts/core/internal';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftComponent } from '../component';
-import { withProviders } from '../composition';
 import { deferNode } from '../defer-node';
 import { forNode } from '../for-node';
 import {

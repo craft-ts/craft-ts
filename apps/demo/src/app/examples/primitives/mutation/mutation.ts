@@ -7,10 +7,10 @@ import {
   input,
   p,
   pre,
-  withProviders,
   type Input,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftService,
   insertStoragePersister,
   craftUnique,

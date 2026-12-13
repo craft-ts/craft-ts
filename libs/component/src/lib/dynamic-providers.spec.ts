@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  withProviders,
   craftExpose,
   craftService,
   craftSignal,
@@ -13,7 +14,6 @@ import {
   craftComponent,
   p,
   withDynamicProviders,
-  withProviders,
   type ComponentInitializationExceptionsOf,
   type Input,
 } from '../index';

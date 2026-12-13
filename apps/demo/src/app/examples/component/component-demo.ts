@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   deferNode,
   div,
   forNode,
@@ -12,7 +11,13 @@ import {
   type Output,
   heading,
 } from '@craft-ts/component';
-import { craftService, isGenerator, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  isGenerator,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { componentUi } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
 

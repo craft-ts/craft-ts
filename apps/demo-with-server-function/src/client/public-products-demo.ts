@@ -1,7 +1,6 @@
 import {
   article,
   craftComponent,
-  withProviders,
   div,
   forNode,
   footer,
@@ -16,7 +15,12 @@ import {
   strong,
   ul,
 } from '@craft-ts/component';
-import { craftService, craftComputed, query } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  craftComputed,
+  query,
+} from '@craft-ts/core';
 import { getPublicProducts } from '../products/public-products.fn-client';
 import { demoPage } from './demo.style';
 

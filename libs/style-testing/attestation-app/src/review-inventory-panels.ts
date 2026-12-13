@@ -20,11 +20,11 @@ import {
   strong,
   ul,
   type Input,
-  withProviders,
   type Output,
 } from '@craft-ts/component';
 import type { ReviewApiQueue } from '@craft-ts/style-testing/review';
 import {
+  withProviders,
   craftComputed,
   deepYieldable,
   craftService,

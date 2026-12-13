@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  withProviders,
   craftExpose,
   craftMethod,
   craftService,
@@ -9,7 +10,6 @@ import {
 } from '@craft-ts/core';
 import { button, div, span } from './hyperscript';
 import { craftComponent } from './component';
-import { withProviders } from './composition';
 import { renderCraftComponent } from './testing';
 
 const { PeopleStore, providePeopleStore } = craftService(

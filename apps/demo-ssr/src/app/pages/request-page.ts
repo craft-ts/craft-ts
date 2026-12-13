@@ -2,7 +2,6 @@ import {
   article,
   button,
   craftComponent,
-  withProviders,
   form,
   h2,
   input,
@@ -11,7 +10,12 @@ import {
   section,
   span,
 } from '@craft-ts/component';
-import { craftService, BrowserLocation, craftExpose } from '@craft-ts/core';
+import {
+  withProviders,
+  craftService,
+  BrowserLocation,
+  craftExpose,
+} from '@craft-ts/core';
 import { page } from './page-layout';
 import { page as pageStyle } from '../ssr-lab.style';
 

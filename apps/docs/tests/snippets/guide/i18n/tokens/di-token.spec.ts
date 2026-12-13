@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CraftInjector, craftMethod } from '@craft-ts/core';
+import { withProviders, CraftInjector, craftMethod } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { mountCraftComponent } from '@craft-ts/component';
 import { describe, expect, it } from 'vitest';
@@ -9,13 +9,7 @@ useSnippetHarness();
 
 // #region di-token
 import { craftExpose, craftService, state } from '@craft-ts/core';
-import {
-  button,
-  craftComponent,
-  withProviders,
-  div,
-  p,
-} from '@craft-ts/component';
+import { button, craftComponent, div, p } from '@craft-ts/component';
 import {
   createI18nRuntime,
   defineCatalog,

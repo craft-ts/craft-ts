@@ -4,15 +4,8 @@ import { setupCraftComponentTemplateTest } from '@craft-ts/component';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // #region tasks-component
-import {
-  craftComponent,
-  withProviders,
-  forNode,
-  h1,
-  li,
-  ul,
-} from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import { withProviders, craftService, state } from '@craft-ts/core';
 
 type Task = { id: string; title: string; done: boolean };
 

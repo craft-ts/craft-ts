@@ -6,11 +6,11 @@ import {
   ifNode,
   p,
   span,
-  withProviders,
   type Input,
   heading,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftService,
   CraftRouterLink,

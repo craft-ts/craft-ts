@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   input,
@@ -11,7 +10,13 @@ import {
   textarea,
   ul,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  withProviders,
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import { migrateTemplateToCraft } from '@craft-ts/dev-tools/template-migration';
 import { migratorUi } from './template-migrator.style.ts';
 

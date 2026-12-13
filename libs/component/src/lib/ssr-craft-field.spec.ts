@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  withProviders,
   CraftFieldDirective,
   craftService,
   cRequired,
@@ -14,7 +15,6 @@ import {
   input,
   provideCraftRootComponent,
   renderCraft,
-  withProviders,
 } from '../index';
 
 /** The attributes of the `<input>` named `name` in `html`. */

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
-import { CraftInjector } from '@craft-ts/core';
+import { withProviders, CraftInjector } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -37,7 +37,7 @@ export const loadUser = Effect.fnUntraced(function* (userId: string) {
 // #endregion domain
 
 // #region component
-import { craftComponent, p, withProviders } from '@craft-ts/component';
+import { craftComponent, p } from '@craft-ts/component';
 import { craftService } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 

@@ -1,7 +1,6 @@
-import { craftExpose, craftService } from '@craft-ts/core';
+import { withProviders, craftExpose, craftService } from '@craft-ts/core';
 import {
   craftComponent,
-  withProviders,
   div,
   heading,
   label,

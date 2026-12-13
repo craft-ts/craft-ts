@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  withProviders,
   abstract,
   craftComputed,
   craftException,
@@ -12,7 +13,6 @@ import {
 import {
   catchNode,
   craftComponent,
-  withProviders,
   div,
   heading,
   headingSection,

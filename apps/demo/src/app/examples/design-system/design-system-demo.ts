@@ -23,7 +23,6 @@
  */
 import {
   craftComponent,
-  withProviders,
   div,
   p,
   section,
@@ -31,6 +30,7 @@ import {
   heading,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftComputed,
   craftService,
   state,

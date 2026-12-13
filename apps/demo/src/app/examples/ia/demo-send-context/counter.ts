@@ -5,9 +5,9 @@ import {
   p,
   type Input,
   heading,
-  withProviders,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftExpose,
   craftService,
   state,

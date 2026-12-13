@@ -1,7 +1,6 @@
 import {
   button,
   craftComponent,
-  withProviders,
   div,
   forNode,
   main,
@@ -18,6 +17,7 @@ import {
   tbody,
 } from '@craft-ts/component';
 import {
+  withProviders,
   craftService,
   insertQueryPipe,
   insertStoragePersister,
