@@ -12,9 +12,13 @@ import { craftUse } from './craft-use';
 import { withProviders } from './with-providers';
 
 describe('craftAppConfig', () => {
-  it('should not accept route metadata through the app config', () => {
+  it('should not accept route metadata or inline providers through the app config', () => {
     // @ts-expect-error Route metadata belongs to the craftRoutes collection.
     craftAppConfig({ routingDeps: [] as const });
+    // @ts-expect-error Providers must be added with withProviders in pipe.
+    craftAppConfig({ appStart: requiredAppStart, providers: [] });
+    // @ts-expect-error The augmented registry still requires appStart.
+    craftAppConfig();
   });
 
   it('should ignore unregistered provider objects when extracting Craft provider names', () => {

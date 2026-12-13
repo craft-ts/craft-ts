@@ -109,7 +109,10 @@ export type CraftAppConfigResult<
 };
 
 type CraftAppConfigDefinition = AssertValidCraftAppStartRegistry &
-  RequireCraftAppStartConfig;
+  RequireCraftAppStartConfig & {
+    /** Providers must be declared through `.pipe(withProviders(...))`. */
+    providers?: never;
+  };
 
 /**
  * The root of an application's providers. It takes the app-start registry
@@ -122,7 +125,7 @@ type CraftAppConfigDefinition = AssertValidCraftAppStartRegistry &
  * ```
  */
 export function craftAppConfig(
-  ...definition: [keyof CraftAppConfigDefinition] extends [never]
+  ...definition: [CraftAppStartRegistryKeys] extends [never]
     ? [definition?: CraftAppConfigDefinition]
     : [definition: CraftAppConfigDefinition]
 ): CraftAppConfigResult<readonly []> {

@@ -7,7 +7,10 @@ const require = createRequire(import.meta.url);
 const plugin = require('./index.cjs');
 const rule = require('./require-interactive-local-name.cjs');
 
-async function lint(code: string) {
+async function lint(
+  code: string,
+  imports = `import { button, input, div, p, span } from '@craft-ts/component';`,
+) {
   const eslint = new ESLint({
     overrideConfigFile: true,
     overrideConfig: [
@@ -21,7 +24,7 @@ async function lint(code: string) {
       },
     ],
   });
-  return eslint.lintText(code, { filePath: 'fixture.ts' });
+  return eslint.lintText(`${imports}\n${code}`, { filePath: 'fixture.ts' });
 }
 
 function messages(result: ESLint.LintResult) {
@@ -89,6 +92,38 @@ describe('require-interactive-local-name', () => {
     expect(messages(result)).toEqual([
       "button() must take a string literal local name as its first argument: button('save', { type: 'button' }, 'Save').",
     ]);
+  });
+
+  it('ignores a domain function called select and a shadowed helper', async () => {
+    const [result] = await lint(
+      `
+      import { select } from './canvas';
+      import { button } from '@craft-ts/component';
+      select(canvas, id);
+      function local(button: (value: string) => void) { button('non-HTML'); }
+    `,
+      '',
+    );
+    expect(messages(result)).toEqual([]);
+  });
+
+  it('checks real select helpers imported with an alias or namespace', async () => {
+    const [result] = await lint(
+      `
+      import { select as renderSelect } from '@craft-ts/component';
+      import * as html from '@craft-ts/component';
+      renderSelect({}, []);
+      html.select({}, []);
+      renderSelect('country', {}, []);
+    `,
+      '',
+    );
+    expect(result.messages).toHaveLength(2);
+    expect(
+      messages(result).every((message) =>
+        message.includes('select() must take a string literal local name'),
+      ),
+    ).toBe(true);
   });
 
   it('is enabled as error on the a11y preset', () => {

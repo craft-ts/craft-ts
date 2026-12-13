@@ -6503,6 +6503,63 @@ describe("mode: 'interaction'", () => {
     ).toHaveLength(1);
   });
 
+  it('does not simulate the pointer movement of a recorded drag in interaction mode', async () => {
+    const target = document.createElement('button');
+    document.body.append(target);
+    const unregister = ɵregisterCraftReplayTarget(target, [
+      'Boxes',
+      'rotterdam',
+    ]);
+    const replayTarget = ɵcaptureCraftReplayTarget(target)!;
+    const onPointerMove = vi.fn();
+    target.addEventListener('pointermove', onPointerMove);
+    const warnings: string[] = [];
+    const replay = createReplayController(
+      {
+        format: 'craft-debug-session',
+        version: 8,
+        startUrl: 'http://localhost/',
+        exportedAt: 1,
+        truncated: false,
+        clips: [],
+        events: [
+          {
+            id: 'drop',
+            sequence: 1,
+            timestamp: 1,
+            kind: 'gesture',
+            phase: 'emitted',
+            correlationId: 'rotterdam-drop',
+            payload: {
+              trigger: 'drag:drop',
+              replayTarget,
+              detail: { deltaX: 120, deltaY: 60 },
+            },
+          },
+        ],
+      },
+      {
+        mode: 'interaction',
+        settleTimeoutMs: 50,
+        observedEvents: () => [],
+        invokeRecordedMethod: () => undefined,
+        onWarning: (message) => warnings.push(message),
+      },
+    );
+    try {
+      await replay.step();
+      expect(replay.index()).toBe(1);
+      expect(warnings).toContain(
+        '[Interaction non prouvée] Geste drag:drop rejoué par invocation, sans ses gestionnaires.',
+      );
+      expect(onPointerMove).not.toHaveBeenCalled();
+    } finally {
+      replay.stop();
+      unregister();
+      target.remove();
+    }
+  });
+
   it('replays each kind of gesture a person makes once, with what they typed or pressed', async () => {
     document.body.innerHTML = [
       '<input id="search">',

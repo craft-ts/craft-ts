@@ -1,8 +1,9 @@
 'use strict';
 
+const { importedCall } = require('./craft-resource-read-utils.cjs');
 const { NAMED_HTML_HELPER_SET } = require('./html-helpers.cjs');
 const {
-  parseHyperscriptCall,
+  parseHelperArgs,
   staticPropString,
   hasProp,
 } = require('./hyperscript-walk.cjs');
@@ -62,29 +63,28 @@ module.exports = {
     },
   },
   create(context) {
+    const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        const call = parseHyperscriptCall(node);
-        if (!call || call.via !== 'helper' || !call.tag) return;
-        if (
-          !NAMED_HTML_HELPER_SET.has(call.tag) ||
-          EXEMPT_HELPERS.has(call.tag)
-        ) {
-          return;
-        }
+        const binding = importedCall(node, sourceCode);
+        if (binding?.pkg !== '@craft-ts/component') return;
+        const tag = binding.name;
+        if (!NAMED_HTML_HELPER_SET.has(tag) || EXEMPT_HELPERS.has(tag)) return;
+
+        const call = parseHelperArgs(node.arguments);
         const second = node.arguments[1];
         const props =
           call.props ??
           (second?.type === 'ObjectExpression' ? second : undefined);
-        if (!isInteractiveCall(call.tag, props)) return;
-        if (typeof call.name === 'string') return;
+        if (!isInteractiveCall(tag, props) || typeof call.name === 'string')
+          return;
 
         context.report({
           node,
           messageId: 'missingLocalName',
           data: {
-            tag: call.tag,
-            example: namedFormExample(call.tag),
+            tag,
+            example: namedFormExample(tag),
           },
         });
       },

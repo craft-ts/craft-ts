@@ -6,5 +6,8 @@
     "types": ["vitest/globals", "node"],
     "skipLibCheck": true
   },
-  "files": ["src/lib/host/public-surface-types.spec.ts"]
+  "files": [
+    "src/lib/host/public-surface-types.spec.ts",
+    "type-tests/craft-app-config.no-registry.ts"
+  ]
 }

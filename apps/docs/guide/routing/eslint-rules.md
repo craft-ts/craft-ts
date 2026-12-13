@@ -2044,7 +2044,7 @@ Spread `craftRules.configs.a11y.rules` to enable the WCAG 2.2 AA preset as
 extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 
 - `prefer-named-html-helpers`: forbids `h('img')` / `h('button')` when a named helper exists
-- `require-interactive-local-name`: requires a string-literal first argument on interactive helpers; the local name is the third segment of `data-craft-name="${component}:${tag}:${localName}"`
+- `require-interactive-local-name`: requires a string-literal first argument on interactive helpers; the local name is the third segment of `data-craft-name="${component}:${tag}:${localName}"` It resolves the import from `@craft-ts/component` (including aliases and namespace imports), so a domain function called `select` is not treated as an HTML control.
 - `img-has-alt`, `iframe-has-title`, `button-has-type`, `anchor-has-href`
 - `control-has-accessible-name`, `label-has-associated-control`, `heading-has-content`
   — a label is associated with any HTML labelable element (`button`, `input`

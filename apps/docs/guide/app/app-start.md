@@ -109,6 +109,10 @@ export const appConfig = craftAppConfig({
 );
 ```
 
+Application providers belong in `withProviders` inside `.pipe(...)`; do not pass a
+`providers` property to `craftAppConfig`. This keeps provider registration explicit
+and preserves the typed provider registry.
+
 `craftAppConfig` runs every registered app-start service during the application's
 application initialization, and the app renders once they have settled.
 

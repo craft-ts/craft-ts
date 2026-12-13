@@ -40,11 +40,13 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
 
 - `yield*` every Craft reader. Use `craftUse` only at synchronous boundaries.
 - `state` / `query` / `mutation` / `queryParams` / `asyncProcess` — not `signal()`.
-- Read replayable randomness and clocks inside generator programs with
-  `yield* CraftRandomRuntime.next()`, `yield* CraftTemporalRuntime.dateNow()`
-  or `yield* CraftTemporalRuntime.now()`. For a synchronous callback that needs
-  multiple draws, resolve once (`const random = craftUse(CraftRandomRuntime)`)
-  and call `random.next()` per draw; do not call `craftUse` from each callback.
+- Read replayable randomness and clocks where the action needs them, with
+  `yield* CraftRandomRuntime.uuid()`, `yield* CraftRandomRuntime.next()`,
+  `yield* CraftTemporalRuntime.dateNow()` or `yield* CraftTemporalRuntime.now()`.
+  For a synchronous helper that needs several draws, resolve the instance once
+  inside the generator action (`const random = yield* CraftRandomRuntime()`)
+  and pass it to the helper. At a synchronous entry point, resolve it with
+  `craftUse` once instead. Do not draw values on paths that do not use them.
 - An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`); it never returns an object.
 - One insertion per primitive; compose with the primitive's typed pipe (`insertStatePipe`, `insertQueryPipe`, …) or `craftPipe`.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
