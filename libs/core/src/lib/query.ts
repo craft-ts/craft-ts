@@ -24,6 +24,7 @@ import {
   InsertionsResourcesFactory,
   InsertionByIdParams,
   GlobalQueryInsertionOutput,
+  type ResourceReloadSources,
   PerIdentifierQueryInsertionOutput,
   ɵIDENTIFIER_QUERY_INSERTION,
   ɵidentifierQueryFactoriesOf,
@@ -574,7 +575,8 @@ export type ResourceLikeQueryRef<
             Value,
             Params,
             Name,
-            ResourceLikeExceptionUnion<QueryException>
+            ResourceLikeExceptionUnion<QueryException>,
+            ResourceReloadSources<Name, Insertions>
           >,
           'reload'
         >;
@@ -592,7 +594,8 @@ export type ResourceLikeQueryRef<
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
           Name,
-          ResourceLikeExceptionUnion<QueryException>
+          ResourceLikeExceptionUnion<QueryException>,
+          ResourceReloadSources<Name, Insertions>
         >;
       },
       {
@@ -656,7 +659,8 @@ export type ResourceByIdLikeQueryRef<
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
           Name,
-          ResourceLikeExceptionUnion<QueryException, GroupIdentifier>
+          ResourceLikeExceptionUnion<QueryException, GroupIdentifier>,
+          ResourceReloadSources<Name, Insertions>
         >;
       } & ResourceLikeExceptions<QueryException, GroupIdentifier> &
         YieldableInsertionMethods<
@@ -677,7 +681,8 @@ export type ResourceByIdLikeQueryRef<
     readonly settledValue: CraftSettledSignal<
       Exclude<Value, undefined>,
       Name,
-      ResourceLikeExceptionUnion<QueryException, GroupIdentifier>
+      ResourceLikeExceptionUnion<QueryException, GroupIdentifier>,
+      ResourceReloadSources<Name, Insertions>
     >;
   } & ResourceLikeExceptions<QueryException, GroupIdentifier> &
     YieldableInsertionMethods<

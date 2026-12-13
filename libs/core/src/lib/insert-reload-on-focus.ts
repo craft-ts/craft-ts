@@ -9,6 +9,7 @@ import { BrowserWindow, BrowserWindowService } from './browser-boundaries';
 import type { GetServiceYields } from './craft-service';
 import type {
   InsertionParams,
+  ReloadInsertionRequest,
   ResourceExceptionConstraints,
 } from './query.core';
 
@@ -46,7 +47,11 @@ export function* insertReloadOnFocus<
   ResourceParams,
   Exceptions,
   PreviousInsertionsOutputs
->): Generator<GetServiceYields<typeof BrowserWindowService>, void, unknown> {
+>): Generator<
+  GetServiceYields<typeof BrowserWindowService> | ReloadInsertionRequest,
+  void,
+  unknown
+> {
   const injector = inject(CraftInjector);
   const removeFocusListener = yield* BrowserWindow.onFocus(() => {
     runInCraftContext(injector, () => craftUse(reload()));

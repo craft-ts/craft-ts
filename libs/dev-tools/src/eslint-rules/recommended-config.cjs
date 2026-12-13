@@ -40,6 +40,7 @@ module.exports = {
   'craft-ts/require-craft-computed-for-dynamic-template-lookup': 'error',
   'craft-ts/no-render-writes': 'error',
   'craft-ts/require-reactive-template-bindings': 'error',
+  'craft-ts/require-settled-template-read': 'error',
   'craft-ts/no-craft-computed-side-effects': 'error',
   'craft-ts/no-craft-component-return-type': 'error',
   // A deferNode loader that selects its export with `.then` loses the loaded

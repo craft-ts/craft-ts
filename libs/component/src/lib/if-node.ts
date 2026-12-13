@@ -7,6 +7,8 @@ import type { Yieldable } from '@craft-ts/core';
 import type {
   CraftNodeChildren,
   CraftNodeChildrenDependencies,
+  CraftNodeChildrenPendingSources,
+  CraftNodeChildrenSettledExceptions,
   IfNode,
 } from './render/vnode';
 
@@ -27,17 +29,20 @@ type ConditionDependencies<Condition> = Condition extends (
 /** Creates a conditionally rendered Craft template block. */
 export function ifNode<
   Name extends string,
+  ConditionFactory extends Condition<Name>,
   TrueBranch extends () => CraftNodeChildren,
   FalseBranch extends (() => CraftNodeChildren) | undefined = undefined,
 >(
-  condition: Condition<Name>,
+  condition: Condition<Name> & ConditionFactory,
   whenTrue: TrueBranch,
   whenFalse?: FalseBranch,
 ): IfNode<
   Name,
   BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>,
   ReturnType<TrueBranch>,
-  FalseBranch extends (...args: any[]) => infer False ? False : never
+  FalseBranch extends (...args: any[]) => infer False ? False : never,
+  CraftNodeChildrenPendingSources<ConditionFactory>,
+  CraftNodeChildrenSettledExceptions<ConditionFactory>
 >;
 
 export function ifNode<
@@ -55,14 +60,14 @@ export function ifNode<
   ConditionDependencies<ConditionFactory> &
     (BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>),
   ReturnType<TrueBranch>,
-  FalseBranch extends (...args: any[]) => infer False ? False : never
+  FalseBranch extends (...args: any[]) => infer False ? False : never,
+  CraftNodeChildrenPendingSources<ConditionFactory>,
+  CraftNodeChildrenSettledExceptions<ConditionFactory>
 >;
 
 export function ifNode(
   conditionOrName: Condition<string> | string,
-  conditionOrWhenTrue:
-    | Yieldable<[], unknown, any>
-    | (() => CraftNodeChildren),
+  conditionOrWhenTrue: Yieldable<[], unknown, any> | (() => CraftNodeChildren),
   whenTrueOrFalse:
     | (() => CraftNodeChildren)
     | (() => CraftNodeChildren)
@@ -70,12 +75,8 @@ export function ifNode(
   whenFalse?: (() => CraftNodeChildren) | undefined,
 ): IfNode<any, any, any, any> {
   const hasExplicitName = typeof conditionOrName === 'string';
-  const condition = hasExplicitName
-    ? conditionOrWhenTrue
-    : conditionOrName;
-  const whenTrue = hasExplicitName
-    ? whenTrueOrFalse
-    : conditionOrWhenTrue;
+  const condition = hasExplicitName ? conditionOrWhenTrue : conditionOrName;
+  const whenTrue = hasExplicitName ? whenTrueOrFalse : conditionOrWhenTrue;
   const falseBranch = hasExplicitName ? whenFalse : whenTrueOrFalse;
   const conditionName = hasExplicitName
     ? conditionOrName

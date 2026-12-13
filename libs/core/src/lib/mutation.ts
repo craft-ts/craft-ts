@@ -25,6 +25,9 @@ import {
 import { ɵoutsideBehaviorProof } from './behavior-proof-recorder';
 import {
   InsertionsResourcesFactory,
+  type PublicResourceInsertions,
+  type MutationInsertionMethods,
+  type ResourceReloadSources,
   ResourceExceptionConstraints,
 } from './query.core';
 import {
@@ -642,7 +645,8 @@ export type ResourceLikeMutationRef<
             Value,
             Params,
             Name,
-            ResourceLikeMutationExceptionUnion<MutationException>
+            ResourceLikeMutationExceptionUnion<MutationException>,
+            ResourceReloadSources<Name, Insertions>
           >,
           'reload'
         >;
@@ -657,7 +661,8 @@ export type ResourceLikeMutationRef<
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
           Name,
-          ResourceLikeMutationExceptionUnion<MutationException>
+          ResourceLikeMutationExceptionUnion<MutationException>,
+          ResourceReloadSources<Name, Insertions>
         >;
       },
       {
@@ -672,7 +677,7 @@ export type ResourceLikeMutationRef<
         : {
             source: ReadonlySource<SourceParams>;
           },
-      YieldableInsertionMethods<Insertions>,
+      YieldableInsertionMethods<PublicResourceInsertions<Insertions>>,
       ResourceLikeMutationExceptions<MutationException>,
       {
         [key in `~InternalType`]: 'Used to avoid TS type erasure';
@@ -717,7 +722,8 @@ export type ResourceByIdLikeMutationRef<
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
           Name,
-          ResourceLikeMutationExceptionUnion<MutationException>
+          ResourceLikeMutationExceptionUnion<MutationException>,
+          ResourceReloadSources<Name, Insertions>
         >;
       } & ResourceLikeMutationExceptions<MutationException, GroupIdentifier>)
     | undefined;
@@ -733,12 +739,13 @@ export type ResourceByIdLikeMutationRef<
     readonly settledValue: CraftSettledSignal<
       Exclude<Value, undefined>,
       Name,
-      ResourceLikeMutationExceptionUnion<MutationException>
+      ResourceLikeMutationExceptionUnion<MutationException>,
+      ResourceReloadSources<Name, Insertions>
     >;
   } & ResourceLikeMutationExceptions<MutationException, GroupIdentifier>;
 } & MergeObjects<
     [
-      YieldableInsertionMethods<Insertions>,
+      YieldableInsertionMethods<PublicResourceInsertions<Insertions>>,
       IsMethod extends true
         ? {
             mutate: (
@@ -834,7 +841,7 @@ export type MutationOutput<
     StripCraftException<State>,
     StripCraftException<Params>,
     ArgParams,
-    YieldableInsertionMethods<BrandReactiveProperties<Insertions>>,
+    MutationInsertionMethods<Name, BrandReactiveProperties<Insertions>>,
     IsMethod extends boolean
       ? IsMethod
       : [unknown] extends [ArgParams]

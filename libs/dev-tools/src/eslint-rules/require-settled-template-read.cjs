@@ -1,0 +1,195 @@
+const { HOST_EVENT_NAMES } = require('./component-host-properties.cjs');
+const { templateRegions } = require('./craft-template-region.cjs');
+const {
+  importedCall,
+  isResourceCreator,
+} = require('./craft-resource-read-utils.cjs');
+const {
+  declaratorOf,
+  delegatedCall,
+  findVariable,
+  memberChain,
+} = require('./craft-handle-utils.cjs');
+const {
+  findProperty,
+  propertyName,
+  walk,
+} = require('./declarative-pattern-utils.cjs');
+const { NAMED_HTML_HELPERS } = require('./html-helpers.cjs');
+
+const COMPONENT = '@craft-ts/component';
+const RENDER = new Set([
+  ...NAMED_HTML_HELPERS,
+  'customElement',
+  'h',
+  'heading',
+  'forNode',
+  'ifNode',
+]);
+const STATUS = new Set(['status', 'isLoading', 'hasValue', 'hasException']);
+
+module.exports = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Keep async loading and exception requirements visible when rendering Craft resource results.',
+    },
+    schema: [],
+    messages: {
+      hiddenSettledRead:
+        'Calling `{{resource}}.settledValue()` inside a plain template lambda can lose the source and exception markers. Bind `{{resource}}.settledValue` by reference or use `yield* settled({{resource}})` in a craftComputed.',
+      rawResult:
+        'Rendering `{{resource}}.value` bypasses loading and exception checks. Bind `{{resource}}.settledValue` by reference or derive with `yield* settled({{resource}})` in a craftComputed. Cover the result with pendingNode and its exceptions with catchNode, or render the resource state explicitly.',
+    },
+  },
+  create(context) {
+    const source = context.sourceCode ?? context.getSourceCode();
+    const services = source.parserServices ?? context.parserServices;
+    const checker = services?.program?.getTypeChecker();
+
+    function isComponentCall(call) {
+      const binding = importedCall(call, source);
+      return binding?.pkg === COMPONENT && binding.name === 'craftComponent';
+    }
+
+    // Service projections may be imported or destructured. Do not infer a
+    // resource from its name or even from the presence of a `value` signal.
+    function hasSettledBrand(receiver) {
+      const tsNode = services?.esTreeNodeToTSNodeMap?.get(receiver);
+      if (!checker || !tsNode) return false;
+      const type = checker.getNonNullableType(
+        checker.getTypeAtLocation(tsNode),
+      );
+      const settled = type.getProperty('settledValue');
+      if (!settled) return false;
+      return checker
+        .getTypeOfSymbolAtLocation(settled, tsNode)
+        .getProperties()
+        .some((property) =>
+          String(property.escapedName).startsWith('__@CRAFT_SETTLED_BRAND@'),
+        );
+    }
+
+    function isLocalResource(variable) {
+      const declaration = declaratorOf(variable);
+      if (
+        declaration?.parent.kind !== 'const' ||
+        declaration.id !== variable.identifiers[0]
+      )
+        return false;
+      const creator = delegatedCall(declaration.init);
+      return (
+        isResourceCreator(creator, source) &&
+        !findProperty(creator.arguments[1], 'identifier')
+      );
+    }
+
+    function inspect(region) {
+      const reads = [];
+      const managed = new Map();
+      walk(region, (node) => {
+        if (node.type === 'CallExpression' && isComponentCall(node))
+          return false;
+        if (node.type === 'Property') {
+          const key = propertyName(node.key);
+          if (HOST_EVENT_NAMES.has(key) || /^on[A-Z]/.test(key)) return false;
+        }
+        if (node.type !== 'MemberExpression') return;
+        const name = propertyName(node.property);
+        if (name !== 'value' && name !== 'settledValue' && !STATUS.has(name))
+          return;
+        const chain = memberChain(node);
+        if (!chain) return;
+        const variable = findVariable(chain.root, source);
+        if (!variable) return;
+        const path = JSON.stringify(chain.path.slice(0, -1));
+        if (STATUS.has(name)) {
+          // A manual status view might render a sibling indicator. Keep this
+          // exemption local to the same return, lexical binding and path.
+          if (!managed.has(variable)) managed.set(variable, new Set());
+          managed.get(variable).add(path);
+          return;
+        }
+        if (!isRendered(node, region)) return;
+        if (name === 'settledValue' && !inPlainLambda(node, region)) return;
+        if (
+          (chain.path.length === 1 && isLocalResource(variable)) ||
+          hasSettledBrand(node.object)
+        ) {
+          if (name === 'settledValue') {
+            context.report({
+              node,
+              messageId: 'hiddenSettledRead',
+              data: { resource: source.getText(node.object) },
+            });
+          } else reads.push({ node, variable, path });
+        }
+      });
+      for (const { node, variable, path } of reads) {
+        if (managed.get(variable)?.has(path)) continue;
+        context.report({
+          node,
+          messageId: 'rawResult',
+          data: { resource: source.getText(node.object) },
+        });
+      }
+    }
+
+    function inPlainLambda(node, region) {
+      if (node.parent?.type !== 'CallExpression' || node.parent.callee !== node)
+        return false;
+      for (
+        let current = node.parent;
+        current && current !== region;
+        current = current.parent
+      ) {
+        if (
+          current.type === 'ArrowFunctionExpression' ||
+          current.type === 'FunctionExpression'
+        )
+          return !current.generator;
+        if (
+          current.type === 'CallExpression' &&
+          importedCall(current, source)?.pkg === COMPONENT
+        )
+          return false;
+      }
+      return false;
+    }
+
+    // Require a known render site, not an arbitrary method taking a reader
+    // (for example, an action passed to a directive). Calls on the way out
+    // can consume the value without displaying it, so do not guess.
+    function isRendered(node, region) {
+      let current = node;
+      if (
+        current.parent?.type === 'CallExpression' &&
+        current.parent.callee === current
+      ) {
+        if (current.parent.arguments.length) return false;
+        current = current.parent;
+      }
+      while (current !== region && current.parent) {
+        const parent = current.parent;
+        if (parent.type === 'ExpressionStatement') return false;
+        if (parent.type === 'CallExpression') {
+          const binding = importedCall(parent, source);
+          if (binding?.pkg !== COMPONENT || !RENDER.has(binding.name))
+            return false;
+          return binding.name !== 'forNode' || parent.arguments[1] !== current;
+        }
+        current = parent;
+      }
+      return false;
+    }
+
+    return {
+      CallExpression(node) {
+        if (!isComponentCall(node)) return;
+        for (const region of templateRegions(node.arguments[1]))
+          inspect(region);
+      },
+    };
+  },
+};

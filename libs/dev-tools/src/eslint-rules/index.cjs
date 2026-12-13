@@ -116,6 +116,7 @@ const requirePrimitiveContext = require('./require-primitive-context.cjs');
 const noThrow = require('./no-throw.cjs');
 const noRenderWrites = require('./no-render-writes.cjs');
 const requireReactiveTemplateBindings = require('./require-reactive-template-bindings.cjs');
+const requireSettledTemplateRead = require('./require-settled-template-read.cjs');
 const preferNamedHtmlHelpers = require('./prefer-named-html-helpers.cjs');
 const imgHasAlt = require('./img-has-alt.cjs');
 const controlHasAccessibleName = require('./control-has-accessible-name.cjs');
@@ -301,6 +302,7 @@ const plugin = {
     'no-throw': noThrow,
     'no-render-writes': noRenderWrites,
     'require-reactive-template-bindings': requireReactiveTemplateBindings,
+    'require-settled-template-read': requireSettledTemplateRead,
     'prefer-named-html-helpers': preferNamedHtmlHelpers,
     'img-has-alt': imgHasAlt,
     'control-has-accessible-name': controlHasAccessibleName,

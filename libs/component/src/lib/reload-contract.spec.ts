@@ -1,0 +1,251 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, expectTypeOf } from 'vitest';
+import {
+  asyncProcess,
+  craftComputed,
+  craftMethod,
+  craftPrivate,
+  craftService,
+  insertReactOnMutation,
+  insertReloadOnFocus,
+  mutation,
+  query,
+  settled,
+  type CraftSettledReloadSourcesOf,
+} from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  div,
+  ifNode,
+  p,
+  pendingNode,
+  span,
+  withProviders,
+} from '../index';
+import { renderCraftComponent } from './testing';
+
+const { ReloadContract, provideReloadContract } = craftService(
+  { name: 'reloadContract', providedIn: 'toProvide' },
+  function* () {
+    const save = yield* mutation('save', {
+      method: (id: number) => id,
+      loader: async ({ params }) => ({ id: params }),
+    });
+    let revision = 0;
+    const users = yield* craftPrivate(
+      query(
+        'users',
+        {
+          params: () => true,
+          loader: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            return { label: `revision ${++revision}` };
+          },
+        },
+        insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
+      ),
+    );
+    yield* craftComputed('label', function* () {
+      return (yield* settled(users)).label;
+    });
+  },
+);
+
+const skeleton = () => p('loading');
+const refresh = () => span('refresh');
+
+describe('reload obligations', () => {
+  it('requires an explicit refresh slot through a computed and service', () => {
+    craftComponent(
+      'missingRefresh',
+      // @ts-expect-error a skeleton does not cover the users refresh
+      function* () {
+        const { label } = yield* ReloadContract();
+        return div([span(label)]).pipe(
+          pendingNode.exhaustive({ users: skeleton }),
+        );
+      },
+    );
+    expectTypeOf<
+      CraftSettledReloadSourcesOf<typeof ReloadContract.label>
+    >().toEqualTypeOf<'users'>();
+  });
+
+  it('requires a real pending slot for the initial read', () => {
+    craftComponent(
+      'missingInitial',
+      // @ts-expect-error reloading does not cover the first load
+      function* () {
+        const { label } = yield* ReloadContract();
+        return div([span(label)]).pipe(pendingNode({ reloading: refresh }));
+      },
+    );
+    craftComponent(
+      'emptyBoundary',
+      // @ts-expect-error an empty boundary cannot show the first load
+      function* () {
+        const { label } = yield* ReloadContract();
+        return div([span(label)]).pipe(pendingNode());
+      },
+    );
+  });
+
+  it('distinguishes reloadable sources within a shared subtree', () => {
+    craftComponent(
+      'wrongSlot',
+      // @ts-expect-error a refresh handler for orders cannot cover users
+      function* () {
+        const { label } = yield* ReloadContract();
+        const orders = yield* query('orders', {
+          params: () => true,
+          loader: async () => ({ total: 0 }),
+        });
+        const total = yield* craftComputed('total', function* () {
+          return (yield* settled(orders)).total;
+        });
+        return div([span(label), span(total)]).pipe(
+          pendingNode.exhaustive({
+            users: skeleton,
+            orders: { pending: skeleton, reloading: refresh },
+          }),
+        );
+      },
+    );
+    craftComponent(
+      'focusMissingRefresh',
+      // @ts-expect-error refetching on focus also requires refresh UI
+      function* () {
+        const orders = yield* query(
+          'orders',
+          { params: () => true, loader: async () => ({ total: 0 }) },
+          insertReloadOnFocus,
+        );
+        const total = yield* craftComputed('total', function* () {
+          return (yield* orders.settledValue()).total;
+        });
+        expectTypeOf<
+          CraftSettledReloadSourcesOf<typeof orders.settledValue>
+        >().toEqualTypeOf<'orders'>();
+        expectTypeOf<
+          CraftSettledReloadSourcesOf<typeof total>
+        >().toEqualTypeOf<'orders'>();
+        return div([span(total)]).pipe(pendingNode({ fallback: skeleton }));
+      },
+    );
+  });
+
+  it('keeps the refresh obligation through a second computed and an ifNode condition', () => {
+    craftComponent(
+      'conditionMissingRefresh',
+      // @ts-expect-error the condition, not the branch, depends on users
+      function* () {
+        const { label } = yield* ReloadContract();
+        const visible = yield* craftComputed('visible', function* () {
+          return (yield* label()).length > 0;
+        });
+        return div([ifNode(visible, () => p('shown'))]).pipe(
+          pendingNode({ fallback: skeleton }),
+        );
+      },
+    );
+  });
+
+  it('requires refresh UI for a published manual reload even under a different name', () => {
+    craftComponent(
+      'manualMissingRefresh',
+      // @ts-expect-error the async process publishes its own reload write
+      function* () {
+        const compute = yield* asyncProcess(
+          'compute',
+          { method: (id: number) => id, loader: async () => ({ total: 0 }) },
+          function* ({ reload }) {
+            yield* craftMethod('again', () => reload());
+          },
+        );
+        const total = yield* craftComputed('total', function* () {
+          return (yield* settled(compute)).total;
+        });
+        return div([span(total)]).pipe(pendingNode({ fallback: skeleton }));
+      },
+    );
+  });
+
+  it('allows ordinary sources to use only an initial skeleton alongside a reloadable one', () => {
+    craftComponent('perSourceReload', function* () {
+      const { label } = yield* ReloadContract();
+      const orders = yield* query('orders', {
+        params: () => true,
+        loader: async () => ({ total: 0 }),
+      });
+      const total = yield* craftComputed('total', function* () {
+        return (yield* settled(orders)).total;
+      });
+      return div([span(label), span(total)]).pipe(
+        pendingNode.exhaustive({
+          users: { pending: skeleton, reloading: refresh },
+          orders: skeleton,
+        }),
+      );
+    });
+  });
+
+  it.each(['inner', 'outer'] as const)(
+    'keeps stale data visible with an %s refresh slot after mutation',
+    async (owner) => {
+      vi.useFakeTimers();
+      try {
+        const root = craftComponent(`splitReload${owner}`, function* () {
+          const { label, save } = yield* ReloadContract();
+          const view = div([span(label)]);
+          return div([
+            button(
+              {
+                click: function* () {
+                  yield* save.mutate(1);
+                },
+              },
+              'save',
+            ),
+            view.pipe(
+              pendingNode.exhaustive({
+                users: {
+                  pending: () => p('first'),
+                  reloading: () => p('updating'),
+                },
+              }),
+            ),
+            owner === 'inner'
+              ? view
+                  .pipe(pendingNode({ reloading: refresh }))
+                  .pipe(pendingNode({ fallback: skeleton }))
+              : view
+                  .pipe(pendingNode({ fallback: skeleton }))
+                  .pipe(pendingNode({ reloading: refresh })),
+          ]);
+        }).pipe(withProviders(() => [provideReloadContract()]));
+        const { nativeElement, flush, destroy } =
+          await renderCraftComponent(root);
+        try {
+          expect(nativeElement.textContent).toBe('savefirstloading');
+          await vi.runAllTimersAsync();
+          await flush();
+          expect(nativeElement.textContent).toBe('saverevision 1revision 1');
+          nativeElement.querySelector('button')!.click();
+          await vi.advanceTimersByTimeAsync(1);
+          await flush();
+          expect(nativeElement.textContent).toBe(
+            'saveupdatingrevision 1refreshrevision 1',
+          );
+          await vi.runAllTimersAsync();
+          await flush();
+          expect(nativeElement.textContent).toBe('saverevision 2revision 2');
+        } finally {
+          destroy();
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+});

@@ -18,9 +18,12 @@ import {
   runCraftGenerator,
 } from './craft-generator-runtime';
 import type { ExtractCraftGenExceptions } from './craft-gen';
+import { ɵtrackSettledReads } from './craft-settled';
 import type {
   CraftSettledBrand,
+  CraftSettledReadMarkers,
   ExtractCraftPendingSources,
+  ExtractCraftReloadSources,
 } from './craft-settled';
 import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
 import {
@@ -59,14 +62,25 @@ type SettledBrandFromYielded<Yielded> = [
   ? {}
   : CraftSettledBrand<
       ExtractCraftPendingSources<Yielded>,
-      ExtractCraftGenExceptions<Yielded>
+      ExtractCraftGenExceptions<Yielded>,
+      ExtractCraftReloadSources<Yielded>
     >;
 
 export type TrackedCraftComputed<
   Name extends string,
   T,
   Yielded,
-> = YieldableReactiveValue<T, Name> &
+> = YieldableReactiveValue<
+  T,
+  Name,
+  [ExtractCraftPendingSources<Yielded>] extends [never]
+    ? never
+    : CraftSettledReadMarkers<
+        ExtractCraftPendingSources<Yielded>,
+        ExtractCraftGenExceptions<Yielded>,
+        ExtractCraftReloadSources<Yielded>
+      >
+> &
   ServiceHelperDependencies<ServiceDependencyMapFromYielded<Yielded>> &
   ([ReactiveDependencyMapFromYielded<Yielded>] extends [never]
     ? {}
@@ -171,10 +185,11 @@ export function craftComputed<T>(
       : (computation as () => T);
   }
 
-  // One computation, tracked natively. Craft signals ARE the reactive graph
-  // now, so a read inside `evaluate` subscribes this computed on its own —
-  // there is nothing to capture, mirror or re-publish.
-  const result = createComputedWithOptions(evaluate, options) as Signal<T>;
+  // Keep a single reactive computation. Only the settled read notices need
+  // replay when a second template binding consumes its cached result.
+  const result = ɵtrackSettledReads(evaluate, (compute) =>
+    createComputedWithOptions(compute, options),
+  );
 
   const registry = ɵinjectAppSnapshotRegistry();
   if (registry) {

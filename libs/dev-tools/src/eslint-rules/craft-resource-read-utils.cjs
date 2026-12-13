@@ -98,4 +98,4 @@ function isCraftValueRead(call, sourceCode, { resourcesOnly = false } = {}) {
   );
 }
 
-module.exports = { CORE, importedCall, isCraftValueRead };
+module.exports = { CORE, importedCall, isCraftValueRead, isResourceCreator };

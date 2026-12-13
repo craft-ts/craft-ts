@@ -14,6 +14,8 @@ import type {
   CatchTagExhaustiveCodesCheck,
   CraftSettledCodesOf,
   CraftSettledSourcesOf,
+  CraftSettledReloadSourcesOf,
+  ExtractCraftReloadSources,
   ExtractCraftGenExceptions,
   ExtractCraftPendingSources,
   FieldValidationCasesOf,
@@ -59,6 +61,8 @@ import {
   type PendingFallback,
   type PendingExhaustiveCheck,
   type PendingResidualSources,
+  type PendingSlot,
+  type ReloadDemand,
 } from '../pending-node';
 import {
   FIELD_ERROR_NODE_DIRECTIVE,
@@ -491,13 +495,14 @@ type PipedNode<
 > =
   Directive extends PendingDirective<
     infer Handlers extends PendingHandlers | undefined,
-    infer FallbackChildren extends CraftNodeChildren
+    infer FallbackChildren extends CraftNodeChildren,
+    infer Slots extends PendingSlot
   >
     ? PendingNode<
         Dependencies | CraftNodeChildrenDependencies<FallbackChildren>,
         Exceptions | CraftNodeChildrenExceptions<FallbackChildren>,
         FieldExceptions | CraftNodeChildrenRawFieldExceptions<FallbackChildren>,
-        | PendingResidualSources<PendingSources, Handlers>
+        | PendingResidualSources<PendingSources, Handlers, Slots>
         // A fallback that suspends in turn needs a boundary of its own.
         | CraftNodeChildrenPendingSources<FallbackChildren>,
         // A pending boundary is not an exception boundary: settled exceptions
@@ -1003,6 +1008,8 @@ export interface IfNode<
   Dependencies extends object = {},
   TrueChildren extends CraftNodeChildren = CraftNodeChildren,
   FalseChildren extends CraftNodeChildren = CraftNodeChildren,
+  ConditionPending extends string = string,
+  ConditionCodes extends string = string,
 > extends CraftNodeDepsCarrier<Dependencies>,
     // A union, not a product: what the two branches demand is the sum of what
     // each demands, and a discharge in either branch is not a discharge for
@@ -1012,10 +1019,12 @@ export interface IfNode<
       CraftNodeChildrenChannels<TrueChildren | FalseChildren>
     >,
     CraftNodePendingCarrier<
+      | ConditionPending
       | CraftNodeChildrenPendingSources<TrueChildren>
       | CraftNodeChildrenPendingSources<FalseChildren>
     >,
     CraftNodeSettledExceptionsCarrier<
+      | ConditionCodes
       | CraftNodeChildrenSettledExceptions<TrueChildren>
       | CraftNodeChildrenSettledExceptions<FalseChildren>
     >,
@@ -1397,6 +1406,10 @@ type CraftNodeDirectPendingSources<Value> =
       // or a child node that still carries uncovered sources of its own.
       | CraftSettledSourcesOf<Value>
         | ExtractCraftPendingSources<ChildBindingYielded<Value>>
+        | ReloadDemand<
+            | CraftSettledReloadSourcesOf<Value>
+            | ExtractCraftReloadSources<ChildBindingYielded<Value>>
+          >
         | (Value extends CraftNodePendingCarrier<infer Sources>
             ? string extends Sources
               ? never
