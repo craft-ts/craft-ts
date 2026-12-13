@@ -23,6 +23,7 @@ import {
   label,
   li,
   p,
+  pendingNode,
   section,
   span,
   ul,
@@ -34,6 +35,7 @@ import {
   craftSleep,
   CraftRouterLink,
   query,
+  settled,
   state,
   craftExpose,
   craftMethod,
@@ -42,14 +44,9 @@ import { buttonUi } from '@craft-ts/ui/style';
 import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
 import { EffectPeopleQueryParams } from './routing-people.route';
-import {
-  addSearchToHistory,
-  type Person,
-  searchPeople,
-} from './routing-domain';
+import { addSearchToHistory, searchPeople } from './routing-domain';
 
 const NO_SEARCHES: readonly string[] = [];
-const NO_PEOPLE: readonly Person[] = [];
 
 export const { EffectPeopleView, provideEffectPeopleView } = craftService(
   { name: 'effectPeopleView', providedIn: 'toProvide' },
@@ -86,13 +83,12 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
           yield* craftSleep(300, { owner: 'people-search' });
           return searchPeople(params.searchText);
         },
-        defaultValue: NO_PEOPLE,
         preservePreviousValue: () => true,
       },
       function* ({ resource }) {
         yield* craftComputed('statusText', function* () {
           const { searchText } = yield* searchParams();
-          const found = ((yield* resource.value()) ?? NO_PEOPLE).length;
+          const found = (yield* settled(resource)).length;
           return searchText === ''
             ? 'Click on any person to view their details:'
             : `${found} ${found === 1 ? 'result' : 'results'} for “${searchText}”`;
@@ -151,37 +147,44 @@ const EffectPeople = craftComponent('EffectPeople', () =>
         ),
       ]),
     ),
-    p({ class: example.text }, EffectPeopleView.people.statusText),
-    ul(
-      { class: example.list },
-      forNode(
-        EffectPeopleView.people.value,
-        { track: (person) => person.id },
-        (person) =>
-          li(
-            { class: example.item },
-            a(
-              'person',
-              { class: example.itemTitle, href: '/effect-ui/people' },
-              [
-                span(function* () {
-                  return (yield* person()).name;
+    div([
+      p({ class: example.text }, EffectPeopleView.people.statusText),
+      ul(
+        { class: example.list },
+        forNode(
+          EffectPeopleView.people.settledValue,
+          { track: (person) => person.id },
+          (person) =>
+            li(
+              { class: example.item },
+              a(
+                'person',
+                { class: example.itemTitle, href: '/effect-ui/people' },
+                [
+                  span(function* () {
+                    return (yield* person()).name;
+                  }),
+                  ' · ',
+                  span({ class: example.hint }, function* () {
+                    return (yield* person()).role;
+                  }),
+                ],
+              ).pipe(
+                CraftRouterLink(function* () {
+                  return {
+                    to: 'effect-ui/people/:personId',
+                    params: { personId: String((yield* person()).id) },
+                  };
                 }),
-                ' · ',
-                span({ class: example.hint }, function* () {
-                  return (yield* person()).role;
-                }),
-              ],
-            ).pipe(
-              CraftRouterLink(function* () {
-                return {
-                  to: 'effect-ui/people/:personId',
-                  params: { personId: String((yield* person()).id) },
-                };
-              }),
+              ),
             ),
-          ),
+        ),
       ),
+    ]).pipe(
+      pendingNode({
+        fallback: () => p({ class: example.hint }, 'Loading people…'),
+        reloading: () => p({ class: example.hint }, 'Updating results…'),
+      }),
     ),
   ]),
 ).pipe(withProviders(() => [provideEffectPeopleView()]));
