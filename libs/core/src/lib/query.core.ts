@@ -64,6 +64,25 @@ export type ResourceReloadSources<Name extends string, Outputs> = 0 extends 1 &
     ? Name
     : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
 
+/**
+ * The sources whose settled read may suspend because the resource has not
+ * started: a query whose `params` can resolve to `undefined`, or one that only
+ * runs when its method is called. A mutation or an async process is idle until
+ * it is triggered, whatever its params.
+ */
+export type ResourceIdleSources<
+  Name extends string,
+  Params,
+  Kind extends 'query' | 'trigger' = 'query',
+  IsMethod = false,
+> = Kind extends 'trigger'
+  ? Name
+  : IsMethod extends true
+    ? Name
+    : undefined extends Params
+      ? Name
+      : never;
+
 // Preserve the reload obligation before the mutation's method projection
 // strips the private invocation yields.
 export type MutationInsertionMethods<

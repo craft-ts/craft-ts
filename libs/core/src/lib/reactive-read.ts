@@ -389,9 +389,10 @@ export type YieldableReactiveSignal<
   Value extends CraftSettledBrand<
     infer Source,
     infer Exceptions,
-    infer ReloadSources
+    infer ReloadSources,
+    infer IdleSources
   >
-    ? CraftSettledReadMarkers<Source, Exceptions, ReloadSources>
+    ? CraftSettledReadMarkers<Source, Exceptions, ReloadSources, IdleSources>
     : never
 > &
   SignalExtraMembers<Value>;

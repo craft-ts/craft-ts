@@ -25,6 +25,7 @@ import {
   InsertionByIdParams,
   GlobalQueryInsertionOutput,
   type ResourceReloadSources,
+  type ResourceIdleSources,
   PerIdentifierQueryInsertionOutput,
   ɵIDENTIFIER_QUERY_INSERTION,
   ɵidentifierQueryFactoriesOf,
@@ -608,7 +609,8 @@ export type ResourceLikeQueryRef<
           Exclude<Value, undefined>,
           Name,
           ResourceLikeExceptionUnion<QueryException>,
-          ResourceReloadSources<Name, Insertions>
+          ResourceReloadSources<Name, Insertions>,
+          ResourceIdleSources<Name, Params, 'query', IsMethod>
         >;
       },
       {
@@ -673,7 +675,8 @@ export type ResourceByIdLikeQueryRef<
           Exclude<Value, undefined>,
           Name,
           ResourceLikeExceptionUnion<QueryException, GroupIdentifier>,
-          ResourceReloadSources<Name, Insertions>
+          ResourceReloadSources<Name, Insertions>,
+          ResourceIdleSources<Name, Params, 'query', IsMethod>
         >;
       } & ResourceLikeExceptions<QueryException, GroupIdentifier> &
         YieldableInsertionMethods<
@@ -695,7 +698,8 @@ export type ResourceByIdLikeQueryRef<
       Exclude<Value, undefined>,
       Name,
       ResourceLikeExceptionUnion<QueryException, GroupIdentifier>,
-      ResourceReloadSources<Name, Insertions>
+      ResourceReloadSources<Name, Insertions>,
+      ResourceIdleSources<Name, Params, 'query', IsMethod>
     >;
   } & ResourceLikeExceptions<QueryException, GroupIdentifier> &
     YieldableInsertionMethods<

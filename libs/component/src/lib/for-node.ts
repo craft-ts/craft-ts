@@ -1,6 +1,6 @@
 import type {
   CraftNodeChildrenDependencies,
-  CraftNodeChildrenPendingSources,
+  CraftNodeChildrenAsyncSources,
   CraftNodeChildrenSettledExceptions,
   CraftNodeChildren,
   ForNode,
@@ -95,7 +95,7 @@ type ForResult<
     ? Empty
     : never,
   undefined,
-  CraftNodeChildrenPendingSources<Exclude<Source, readonly unknown[]>>,
+  CraftNodeChildrenAsyncSources<Exclude<Source, readonly unknown[]>>,
   CraftNodeChildrenSettledExceptions<Exclude<Source, readonly unknown[]>>
 >;
 

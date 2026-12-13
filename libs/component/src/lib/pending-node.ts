@@ -25,6 +25,8 @@ export type PendingHandler =
   | {
       readonly pending: PendingFallback;
       readonly reloading?: PendingFallback;
+      /** Rendered while the source has not started (no params yet, never triggered). */
+      readonly idle?: PendingFallback;
     };
 
 /** One handler per async source name, for the `.exhaustive` form. */
@@ -32,19 +34,21 @@ export type PendingHandlers = Readonly<Record<string, PendingHandler>>;
 
 type HandlerChildrenOf<Handler> = Handler extends () => infer Children
   ? Children
-  : Handler extends {
-        readonly pending: () => infer Pending;
-        readonly reloading?: () => infer Reloading;
-      }
-    ? Pending | Reloading
+  : Handler extends { readonly pending: () => infer Pending }
+    ?
+        | Pending
+        | (Handler extends { readonly reloading: () => infer Reloading }
+            ? Reloading
+            : never)
+        | (Handler extends { readonly idle: () => infer Idle } ? Idle : never)
     : never;
 
 export type PendingHandlerChildren<Handler> = HandlerChildrenOf<Handler>;
 
-/** Resolves the children a handler renders for one of its two states. */
+/** Resolves the children a handler renders for one of its states. */
 export function resolvePendingHandler(
   handler: PendingHandler,
-  state: 'pending' | 'reloading',
+  state: 'pending' | 'reloading' | 'idle',
 ): CraftNodeChildren {
   if (typeof handler === 'function') {
     return state === 'pending' ? handler() : [];
@@ -52,7 +56,9 @@ export function resolvePendingHandler(
 
   return state === 'pending'
     ? handler.pending()
-    : (handler.reloading?.() ?? []);
+    : state === 'idle'
+      ? (handler.idle?.() ?? [])
+      : (handler.reloading?.() ?? []);
 }
 
 /**
@@ -72,7 +78,7 @@ export class CraftUnhandledPendingError extends Error {
   }
 }
 
-export type PendingSlot = 'pending' | 'reloading' | 'none';
+export type PendingSlot = 'pending' | 'reloading' | 'idle' | 'none';
 
 export type PendingDirective<
   Handlers extends PendingHandlers | undefined = undefined,
@@ -85,6 +91,7 @@ export type PendingDirective<
     readonly handlers: Handlers;
     readonly fallback: PendingFallback | undefined;
     readonly reloading: PendingFallback | undefined;
+    readonly idle: PendingFallback | undefined;
     readonly position: PendingPosition;
     readonly ssr: SsrMode | undefined;
     /** Phantom carrier — the fallback's own nodes, never read at runtime. */
@@ -95,18 +102,165 @@ export type PendingDirective<
   };
 };
 
-/** Opaque type-only entries share the pending carrier through all VNodes.
- * They are never source names, runtime keys or part of the public query name. */
+/**
+ * Opaque type-only entries share the pending carrier through all VNodes. They
+ * are never source names, runtime keys or part of the public query name.
+ *
+ * Two families live there:
+ *
+ * - **demands** — what a settled read still asks a handler for: a bare source
+ *   name (no value yet), {@link ReloadDemand} (refetching a stale value) and
+ *   {@link IdleDemand} (has not started). A boundary clears the ones it answers.
+ * - **state tokens** — bookkeeping that a boundary lets through untouched:
+ *   {@link HandledState} / {@link HandledCode} (answered at component level by
+ *   an `asyncStateNode`) and {@link DischargedState} / {@link DischargedCode}
+ *   (answered by a boundary below). `craftComponent` reads them to refuse a
+ *   state answered twice, or answered for a source the template never renders.
+ */
 declare const RELOAD_SOURCE: unique symbol;
+declare const IDLE_SOURCE: unique symbol;
+declare const HANDLED_STATE: unique symbol;
+declare const DISCHARGED_STATE: unique symbol;
+declare const DISCHARGED_CODE: unique symbol;
+declare const HANDLED_TWICE: unique symbol;
+
 export type ReloadDemand<Name extends string> = Name extends unknown
   ? string & { readonly [RELOAD_SOURCE]: Name }
   : never;
+export type IdleDemand<Name extends string> = Name extends unknown
+  ? string & { readonly [IDLE_SOURCE]: Name }
+  : never;
+
+/** The states a source can be in that need a visible answer. */
+export type AsyncStateName = 'loading' | 'reloading' | 'idle';
+
+/**
+ * What a node can answer: a state, or one exception code of the source. The
+ * code is part of the state so that two nodes answering the same code of the
+ * same source are told apart from two sources raising the same code.
+ */
+export type HandledStateName = AsyncStateName | `exception:${string}`;
+
+type StateEntry<
+  Name extends string,
+  State extends HandledStateName,
+> = Name extends unknown
+  ? State extends unknown
+    ? { readonly name: Name; readonly state: State }
+    : never
+  : never;
+
+export type HandledState<
+  Name extends string,
+  State extends HandledStateName,
+> = string & { readonly [HANDLED_STATE]: StateEntry<Name, State> };
+export type DischargedState<
+  Name extends string,
+  State extends AsyncStateName,
+> = string & { readonly [DISCHARGED_STATE]: StateEntry<Name, State> };
+export type DischargedCode<Code extends string> = Code extends unknown
+  ? string & { readonly [DISCHARGED_CODE]: Code }
+  : never;
+/** Poison: the same state of the same source is answered by two nodes. */
+export type HandledTwice<
+  Name extends string,
+  State extends HandledStateName,
+> = string & { readonly [HANDLED_TWICE]: StateEntry<Name, State> };
+
+/** The poison a node leaves when two of its children answer the same state. */
+export type HandledTwiceOf<Token> = Token extends {
+  readonly [HANDLED_STATE]: infer Entry;
+}
+  ? string & { readonly [HANDLED_TWICE]: Entry }
+  : never;
+
+export type HandledStateToken = HandledState<string, HandledStateName>;
+
+export type AsyncStateToken =
+  | HandledStateToken
+  | DischargedState<string, AsyncStateName>
+  | DischargedCode<string>
+  | HandledTwice<string, HandledStateName>;
+
+type EntryOf<Tokens, Key extends symbol> = Tokens extends {
+  readonly [K in Key]: infer Entry;
+}
+  ? Entry
+  : never;
+
+/** What a handled or discharged state entry stands for, as a demand. */
+type DemandOfEntry<Entry> = Entry extends {
+  readonly name: infer Name extends string;
+  readonly state: infer State;
+}
+  ? State extends 'loading'
+    ? Name
+    : State extends 'reloading'
+      ? ReloadDemand<Name>
+      : State extends 'idle'
+        ? IdleDemand<Name>
+        : never
+  : never;
+
+type CodeOfEntry<Entry> = Entry extends {
+  readonly state: `exception:${infer Code}`;
+}
+  ? Code
+  : never;
+
+/** The demands an `asyncStateNode` answers. */
+export type HandledDemands<Sources> = DemandOfEntry<
+  EntryOf<Extract<Sources, HandledStateToken>, typeof HANDLED_STATE>
+>;
+/** The demands a boundary answered below. */
+export type DischargedDemands<Sources> = DemandOfEntry<
+  EntryOf<
+    Extract<Sources, DischargedState<string, AsyncStateName>>,
+    typeof DISCHARGED_STATE
+  >
+>;
+/** The demands two `asyncStateNode`s both answer. */
+export type DoubleHandledDemands<Sources> = DemandOfEntry<
+  EntryOf<
+    Extract<Sources, HandledTwice<string, HandledStateName>>,
+    typeof HANDLED_TWICE
+  >
+>;
+/** The exception codes an `asyncStateNode` answers. */
+export type HandledCodes<Sources> = CodeOfEntry<
+  EntryOf<Extract<Sources, HandledStateToken>, typeof HANDLED_STATE>
+>;
+/** The exception codes answered twice by two `asyncStateNode`s. */
+export type DoubleHandledCodes<Sources> = CodeOfEntry<
+  EntryOf<
+    Extract<Sources, HandledTwice<string, HandledStateName>>,
+    typeof HANDLED_TWICE
+  >
+>;
+export type DischargedCodes<Sources> =
+  Extract<Sources, DischargedCode<string>> extends infer Token
+    ? Token extends { readonly [DISCHARGED_CODE]: infer Code }
+      ? Code
+      : never
+    : never;
+
 export type ReloadNames<Sources> = Sources extends {
   readonly [RELOAD_SOURCE]: infer Name extends string;
 }
   ? Name
   : never;
-export type InitialNames<Sources> = Exclude<Sources, ReloadDemand<string>>;
+export type IdleNames<Sources> = Sources extends {
+  readonly [IDLE_SOURCE]: infer Name extends string;
+}
+  ? Name
+  : never;
+/** Bare source names: demands for a first value, and nothing else. */
+export type InitialNames<Sources> = Exclude<
+  Sources,
+  ReloadDemand<string> | IdleDemand<string> | AsyncStateToken
+>;
+/** Every demand of a union, tokens left out. */
+export type DemandsOf<Sources> = Exclude<Sources, AsyncStateToken>;
 
 type ReloadHandlers<Handlers extends PendingHandlers> = {
   [Name in keyof Handlers]: Handlers[Name] extends {
@@ -116,8 +270,16 @@ type ReloadHandlers<Handlers extends PendingHandlers> = {
     : never;
 }[keyof Handlers];
 
+type IdleHandlers<Handlers extends PendingHandlers> = {
+  [Name in keyof Handlers]: Handlers[Name] extends {
+    readonly idle: PendingFallback;
+  }
+    ? Name
+    : never;
+}[keyof Handlers];
+
 /** A skeleton never discharges a refresh demand, or vice versa. */
-export type PendingResidualSources<
+type PendingResidualDemands<
   Sources extends string,
   Handlers extends PendingHandlers | undefined,
   Slots extends PendingSlot,
@@ -126,19 +288,51 @@ export type PendingResidualSources<
       Sources,
       | Extract<keyof Handlers, string>
       | ReloadDemand<Extract<ReloadHandlers<Handlers>, string>>
+      | IdleDemand<Extract<IdleHandlers<Handlers>, string>>
     >
   :
       | ('pending' extends Slots ? never : InitialNames<Sources>)
       | ('reloading' extends Slots
           ? never
-          : Extract<Sources, ReloadDemand<string>>);
+          : Extract<Sources, ReloadDemand<string>>)
+      | ('idle' extends Slots ? never : Extract<Sources, IdleDemand<string>>);
+
+/** Records which demand a boundary answered, for the component-level check. */
+type DischargedTokens<Demand> = Demand extends {
+  readonly [RELOAD_SOURCE]: infer Name extends string;
+}
+  ? DischargedState<Name, 'reloading'>
+  : Demand extends { readonly [IDLE_SOURCE]: infer Name extends string }
+    ? DischargedState<Name, 'idle'>
+    : Demand extends string
+      ? DischargedState<Demand, 'loading'>
+      : never;
+
+/**
+ * What a `pendingNode` boundary leaves of a subtree's pending channel: the
+ * demands it does not answer, the bookkeeping it lets through, and a record of
+ * the demands it did answer.
+ */
+export type PendingResidualSources<
+  Sources extends string,
+  Handlers extends PendingHandlers | undefined,
+  Slots extends PendingSlot,
+> =
+  | Extract<Sources, AsyncStateToken>
+  | PendingResidualDemands<DemandsOf<Sources>, Handlers, Slots>
+  | DischargedTokens<
+      Exclude<
+        DemandsOf<Sources>,
+        PendingResidualDemands<DemandsOf<Sources>, Handlers, Slots>
+      >
+    >;
 
 /** Exhaustiveness check for `pendingNode.exhaustive({...})`. */
 export type PendingExhaustiveCheck<
   Demands extends string,
   Handlers extends PendingHandlers,
   Sources extends string = InitialNames<Demands>,
-  Allowed extends string = Sources | ReloadNames<Demands>,
+  Allowed extends string = Sources | ReloadNames<Demands> | IdleNames<Demands>,
 > = [Exclude<Sources, Extract<keyof Handlers, string>>] extends [never]
   ? [Exclude<Extract<keyof Handlers, string>, Allowed>] extends [never]
     ? unknown
@@ -159,7 +353,10 @@ export type PendingExhaustiveCheck<
 export type PendingOnlyCheck<
   Demands extends string,
   Handlers extends PendingHandlers,
-  Allowed extends string = InitialNames<Demands> | ReloadNames<Demands>,
+  Allowed extends string =
+    | InitialNames<Demands>
+    | ReloadNames<Demands>
+    | IdleNames<Demands>,
 > = [Exclude<Extract<keyof Handlers, string>, Allowed>] extends [never]
   ? unknown
   : {
@@ -174,6 +371,7 @@ function createPendingDirective<Handlers extends PendingHandlers | undefined>(
   handlers: Handlers,
   fallback: PendingFallback | undefined,
   reloading: PendingFallback | undefined,
+  idle: PendingFallback | undefined,
   position: PendingPosition,
   ssr: SsrMode | undefined,
 ): PendingDirective<Handlers> {
@@ -189,7 +387,7 @@ function createPendingDirective<Handlers extends PendingHandlers | undefined>(
     enumerable: false,
   });
   Object.defineProperty(directive, PENDING_NODE_DIRECTIVE, {
-    value: { handlers, fallback, reloading, position, ssr },
+    value: { handlers, fallback, reloading, idle, position, ssr },
     enumerable: false,
   });
 
@@ -203,6 +401,13 @@ type PendingBaseOptions<Reloading extends PendingFallback> = Readonly<{
    * on screen — so this is how the boundary reports it.
    */
   readonly reloading?: Reloading;
+  /**
+   * Rendered when a source below has not started — a query whose `params` is
+   * `undefined`, a mutation nobody triggered. Not the same as `reloading`:
+   * there is no value to keep on screen, and an empty `idle` is a deliberate
+   * "show nothing until it starts".
+   */
+  readonly idle?: PendingFallback;
   /** Where the fallback goes relative to the (hidden) subtree. Defaults to `'before'`. */
   readonly position?: PendingPosition;
 }>;
@@ -250,7 +455,7 @@ interface PendingFactory {
     undefined,
     ReturnType<
       Extract<
-        Options[keyof Options & ('fallback' | 'reloading')],
+        Options[keyof Options & ('fallback' | 'reloading' | 'idle')],
         PendingFallback
       >
     >,
@@ -260,16 +465,22 @@ interface PendingFactory {
     | ([Options] extends [{ readonly reloading: PendingFallback }]
         ? 'reloading'
         : 'none')
+    | ([Options] extends [{ readonly idle: PendingFallback }] ? 'idle' : 'none')
   >;
 
   /** Use one indicator for both phases. Only the initial load hides the subtree. */
-  shared<Indicator extends PendingFallback>(
+  shared<
+    Indicator extends PendingFallback,
+    const Options extends Omit<PendingOptions, 'fallback' | 'reloading'> = {},
+  >(
     indicator: Indicator,
-    options?: Omit<PendingOptions, 'fallback' | 'reloading'>,
+    options?: Options,
   ): PendingDirective<
     undefined,
     ReturnType<Indicator>,
-    'pending' | 'reloading'
+    | 'pending'
+    | 'reloading'
+    | ([Options] extends [{ readonly idle: PendingFallback }] ? 'idle' : never)
   >;
 
   /**
@@ -291,7 +502,7 @@ interface PendingFactory {
    */
   exhaustive<const Handlers extends PendingHandlers>(
     handlers: Handlers,
-    options?: Omit<PendingOptions, 'fallback' | 'reloading'>,
+    options?: Omit<PendingOptions, 'fallback' | 'reloading' | 'idle'>,
   ): PendingDirective<
     Handlers,
     PendingHandlerChildren<Handlers[keyof Handlers]> extends CraftNodeChildren
@@ -311,7 +522,7 @@ interface PendingFactory {
    */
   only<const Handlers extends PendingHandlers>(
     handlers: Handlers,
-    options?: Omit<PendingOptions, 'fallback' | 'reloading'>,
+    options?: Omit<PendingOptions, 'fallback' | 'reloading' | 'idle'>,
   ): PendingDirective<
     Handlers,
     PendingHandlerChildren<Handlers[keyof Handlers]> extends CraftNodeChildren
@@ -329,6 +540,7 @@ export const pendingNode: PendingFactory = Object.assign(
       undefined,
       options.fallback,
       options.reloading,
+      options.idle,
       options.position ?? 'before',
       options.ssr,
     ),
@@ -342,16 +554,18 @@ export const pendingNode: PendingFactory = Object.assign(
         undefined,
         indicator,
         indicator,
+        options.idle,
         options.position ?? 'before',
         options.ssr,
       ),
     exhaustive: (
       handlers: PendingHandlers,
-      options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
+      options: Omit<PendingOptions, 'fallback' | 'reloading' | 'idle'> = {},
     ) =>
       createPendingDirective(
         'pendingNode.exhaustive',
         handlers,
+        undefined,
         undefined,
         undefined,
         options.position ?? 'before',
@@ -359,11 +573,12 @@ export const pendingNode: PendingFactory = Object.assign(
       ),
     only: (
       handlers: PendingHandlers,
-      options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
+      options: Omit<PendingOptions, 'fallback' | 'reloading' | 'idle'> = {},
     ) =>
       createPendingDirective(
         'pendingNode.only',
         handlers,
+        undefined,
         undefined,
         undefined,
         options.position ?? 'before',

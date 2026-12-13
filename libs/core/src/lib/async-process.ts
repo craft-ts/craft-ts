@@ -25,6 +25,7 @@ import {
   InsertionsResourcesFactory,
   type PublicResourceInsertions,
   type ResourceReloadSources,
+  type ResourceIdleSources,
 } from './query.core';
 import {
   executeGeneratorCompatibleFactory,
@@ -251,7 +252,8 @@ export type AsyncProcessRef<
             Exclude<Value, undefined>,
             Name,
             ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-            ResourceReloadSources<Name, Insertions>
+            ResourceReloadSources<Name, Insertions>,
+            ResourceIdleSources<Name, Params, 'trigger'>
           >;
         } & ResourceLikeAsyncProcessExceptions<AsyncProcessExceptions>
       : {},
@@ -294,7 +296,8 @@ export type AsyncProcessRef<
                   Exclude<Value, undefined>,
                   Name,
                   ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-                  ResourceReloadSources<Name, Insertions>
+                  ResourceReloadSources<Name, Insertions>,
+                  ResourceIdleSources<Name, Params, 'trigger'>
                 >;
               } & ResourceLikeAsyncProcessExceptions<
                 AsyncProcessExceptions,
@@ -310,7 +313,8 @@ export type AsyncProcessRef<
               Exclude<Value, undefined>,
               Name,
               ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-              ResourceReloadSources<Name, Insertions>
+              ResourceReloadSources<Name, Insertions>,
+              ResourceIdleSources<Name, Params, 'trigger'>
             >;
           } & ResourceLikeAsyncProcessExceptions<
             AsyncProcessExceptions,
