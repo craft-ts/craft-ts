@@ -78,6 +78,7 @@ export type PendingDirective<
   Handlers extends PendingHandlers | undefined = undefined,
   FallbackChildren extends CraftNodeChildren = CraftNodeChildren,
   Slots extends PendingSlot = PendingSlot,
+  IsPartial extends boolean = false,
 > = CraftDirective & {
   readonly [PENDING_NODE_DIRECTIVE]: {
     /** `undefined` for the catch-all form: every source below is covered. */
@@ -89,6 +90,8 @@ export type PendingDirective<
     /** Phantom carrier — the fallback's own nodes, never read at runtime. */
     readonly fallbackChildren?: FallbackChildren;
     readonly slots?: Slots;
+    /** Phantom: `pendingNode.only` lets unlisted sources reach an ancestor. */
+    readonly partial?: IsPartial;
   };
 };
 
@@ -152,7 +155,22 @@ export type PendingExhaustiveCheck<
       >;
     };
 
+/** `pendingNode.only` may omit sources, but cannot name one absent below it. */
+export type PendingOnlyCheck<
+  Demands extends string,
+  Handlers extends PendingHandlers,
+  Allowed extends string = InitialNames<Demands> | ReloadNames<Demands>,
+> = [Exclude<Extract<keyof Handlers, string>, Allowed>] extends [never]
+  ? unknown
+  : {
+      'pendingNode.only has fallbacks for sources that never suspend here': Exclude<
+        Extract<keyof Handlers, string>,
+        Allowed
+      >;
+    };
+
 function createPendingDirective<Handlers extends PendingHandlers | undefined>(
+  name: string,
   handlers: Handlers,
   fallback: PendingFallback | undefined,
   reloading: PendingFallback | undefined,
@@ -163,7 +181,7 @@ function createPendingDirective<Handlers extends PendingHandlers | undefined>(
 
   Object.defineProperty(directive, CRAFT_DIRECTIVE, {
     value: {
-      name: handlers ? 'pendingNode.exhaustive' : 'pendingNode',
+      name,
       meta: {},
       logic: (baseLogic: (...args: any[]) => any) => baseLogic,
       template: (baseTemplate: (context: any) => any) => baseTemplate,
@@ -280,11 +298,34 @@ interface PendingFactory {
       ? PendingHandlerChildren<Handlers[keyof Handlers]>
       : CraftNodeChildren
   >;
+
+  /**
+   * Like `exhaustive`, for the listed sources only. Every other source below
+   * keeps its obligations and is handled by an ancestor boundary.
+   *
+   * ```ts
+   * div([span(userName), span(orderCount)])
+   *   .pipe(pendingNode.only({ users: () => UsersSkeleton() }))
+   *   .pipe(pendingNode.shared(() => Spinner())); // orders
+   * ```
+   */
+  only<const Handlers extends PendingHandlers>(
+    handlers: Handlers,
+    options?: Omit<PendingOptions, 'fallback' | 'reloading'>,
+  ): PendingDirective<
+    Handlers,
+    PendingHandlerChildren<Handlers[keyof Handlers]> extends CraftNodeChildren
+      ? PendingHandlerChildren<Handlers[keyof Handlers]>
+      : CraftNodeChildren,
+    PendingSlot,
+    true
+  >;
 }
 
 export const pendingNode: PendingFactory = Object.assign(
   (options: PendingOptions = {}) =>
     createPendingDirective(
+      'pendingNode',
       undefined,
       options.fallback,
       options.reloading,
@@ -297,6 +338,7 @@ export const pendingNode: PendingFactory = Object.assign(
       options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
     ) =>
       createPendingDirective(
+        'pendingNode.shared',
         undefined,
         indicator,
         indicator,
@@ -308,6 +350,19 @@ export const pendingNode: PendingFactory = Object.assign(
       options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
     ) =>
       createPendingDirective(
+        'pendingNode.exhaustive',
+        handlers,
+        undefined,
+        undefined,
+        options.position ?? 'before',
+        options.ssr,
+      ),
+    only: (
+      handlers: PendingHandlers,
+      options: Omit<PendingOptions, 'fallback' | 'reloading'> = {},
+    ) =>
+      createPendingDirective(
+        'pendingNode.only',
         handlers,
         undefined,
         undefined,

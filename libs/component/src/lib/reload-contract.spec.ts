@@ -300,6 +300,137 @@ describe('reload obligations', () => {
     }
   });
 
+  describe('several sources in one block', () => {
+    function* usersAndOrders() {
+      const { label, save } = yield* ReloadContract();
+      const orders = yield* query(
+        'orders',
+        {
+          params: () => true,
+          loader: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return { total: 7 };
+          },
+        },
+        insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
+      );
+      const total = yield* craftComputed('total', function* () {
+        return `total ${(yield* settled(orders)).total}`;
+      });
+      return { label, total, save };
+    }
+
+    async function timeline(root: Parameters<typeof renderCraftComponent>[0]) {
+      vi.useFakeTimers();
+      const { nativeElement, flush, destroy } =
+        await renderCraftComponent(root);
+      const seen: string[] = [];
+      const at = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        await flush();
+        seen.push(nativeElement.textContent ?? '');
+      };
+      try {
+        await at(0);
+        await at(150);
+        await at(100);
+        nativeElement.querySelector('button')!.click();
+        await at(1);
+        await at(150);
+        await at(100);
+        return seen;
+      } finally {
+        destroy();
+        vi.useRealTimers();
+      }
+    }
+
+    it('switches the exhaustive skeleton to the next source still loading', async () => {
+      const root = craftComponent('exhaustiveSequence', function* () {
+        const { label, total, save } = yield* usersAndOrders();
+        return div([
+          button(
+            {
+              click: function* () {
+                yield* save.mutate(1);
+              },
+            },
+            'save',
+          ),
+          div([span(label), span(total)]).pipe(
+            pendingNode.exhaustive({
+              users: { pending: () => p('users…'), reloading: () => p('u↻') },
+              orders: { pending: () => p('orders…'), reloading: () => p('o↻') },
+            }),
+          ),
+        ]);
+      }).pipe(withProviders(() => [provideReloadContract()]));
+      expect(await timeline(root)).toEqual([
+        'saveusers…',
+        'saveorders…', // users arrived, orders still loading
+        'saverevision 1total 7',
+        'saveu↻revision 1total 7',
+        'saveo↻revision 2total 7',
+        'saverevision 2total 7',
+      ]);
+    });
+
+    it('lets pendingNode.only hand unlisted sources to an ancestor', async () => {
+      const root = craftComponent('onlyUsers', function* () {
+        const { label, total, save } = yield* usersAndOrders();
+        return div([
+          button(
+            {
+              click: function* () {
+                yield* save.mutate(1);
+              },
+            },
+            'save',
+          ),
+          div([span(label), span(total)])
+            .pipe(
+              pendingNode.only({
+                users: { pending: () => p('users…'), reloading: () => p('u↻') },
+              }),
+            )
+            .pipe(pendingNode.shared(() => p('global…'))),
+        ]);
+      }).pipe(withProviders(() => [provideReloadContract()]));
+      expect(await timeline(root)).toEqual([
+        'saveglobal…',
+        'saveglobal…',
+        'saverevision 1total 7',
+        'saveglobal…u↻revision 1total 7',
+        'saveglobal…revision 2total 7',
+        'saverevision 2total 7',
+      ]);
+    });
+
+    it('keeps unlisted obligations and rejects unknown keys in pendingNode.only', () => {
+      craftComponent(
+        'onlyWithoutAncestor',
+        // @ts-expect-error orders still needs a boundary above
+        function* () {
+          const { label, total } = yield* usersAndOrders();
+          return div([span(label), span(total)]).pipe(
+            pendingNode.only({
+              users: { pending: () => p('u'), reloading: () => p('u') },
+            }),
+          );
+        },
+      );
+      craftComponent('onlyUnknownSource', function* () {
+        const { label } = yield* ReloadContract();
+        return div([span(label)])
+          .pipe(
+            // @ts-expect-error stats is never read below
+            pendingNode.only({ stats: () => p('s') }),
+          )
+          .pipe(pendingNode.shared(() => p('…')));
+      });
+    });
+  });
+
   it('does not discharge obligations of the shared indicator itself', () => {
     craftComponent(
       'asyncSharedIndicator',

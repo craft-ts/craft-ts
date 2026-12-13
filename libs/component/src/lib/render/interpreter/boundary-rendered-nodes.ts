@@ -618,12 +618,17 @@ export class PendingRenderedNode implements RenderedNode {
   }
 
   private resume(token: object): void {
+    const [shown] = this.held.values();
     if (!this.held.delete(token)) {
       this.context.pendingBoundary?.resume(token);
       return;
     }
     this.context.ssr?.resume(token);
     if (this.held.size === 0) this.hideFallback();
+    // The shown source settled while another is still pending: switch to the
+    // handler of the next one instead of keeping a stale skeleton.
+    else if (this.node.handlers && this.held.values().next().value !== shown)
+      this.requestFallbackRender();
   }
 
   /** The catch-all form handles every source; `.exhaustive` only what it lists. */

@@ -60,6 +60,7 @@ import {
   type PendingPosition,
   type PendingFallback,
   type PendingExhaustiveCheck,
+  type PendingOnlyCheck,
   type PendingResidualSources,
   type PendingSlot,
   type ReloadDemand,
@@ -496,7 +497,8 @@ type PipedNode<
   Directive extends PendingDirective<
     infer Handlers extends PendingHandlers | undefined,
     infer FallbackChildren extends CraftNodeChildren,
-    infer Slots extends PendingSlot
+    infer Slots extends PendingSlot,
+    boolean
   >
     ? PendingNode<
         Dependencies | CraftNodeChildrenDependencies<FallbackChildren>,
@@ -651,10 +653,19 @@ export type CraftNodePipe<
     directive: (Directive extends ScheduleForDirective ? never : Directive) &
       (Directive extends PendingDirective<
         infer Handlers extends PendingHandlers | undefined,
-        CraftNodeChildren
+        CraftNodeChildren,
+        PendingSlot,
+        boolean
       >
         ? Handlers extends PendingHandlers
-          ? PendingExhaustiveCheck<PendingSources, Handlers>
+          ? Directive extends PendingDirective<
+              PendingHandlers,
+              CraftNodeChildren,
+              PendingSlot,
+              true
+            >
+            ? PendingOnlyCheck<PendingSources, Handlers>
+            : PendingExhaustiveCheck<PendingSources, Handlers>
           : unknown
         : Directive extends CatchDirective<infer Handlers extends CatchHandlers>
           ? CatchTagExhaustiveCodesCheck<
