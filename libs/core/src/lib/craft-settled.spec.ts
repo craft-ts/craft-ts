@@ -26,7 +26,9 @@ import {
   isCraftNotSettled,
   settled,
   type CraftSettledCodesOf,
+  type CraftSettledIdleSourcesOf,
   type CraftSettledSourcesOf,
+  ɵsettledNoticeOf,
   type SettleableResource,
 } from './craft-settled';
 
@@ -83,6 +85,38 @@ describe('craftSettledValue', () => {
       expect(isCraftNotSettled(error)).toBe(true);
       expect((error as CraftNotSettled).source).toBe('users');
     }
+  });
+
+  it('tells a source that has not started from one that is loading', () => {
+    const { resource, status } = makeResource();
+    const settledValue = craftSettledValue<User[]>('users', resource);
+    const reasonOf = () => {
+      try {
+        settledValue();
+      } catch (error) {
+        return (error as CraftNotSettled).reason;
+      }
+      return undefined;
+    };
+
+    status.set('loading');
+    expect(reasonOf()).toBe('loading');
+    status.set('idle');
+    expect(reasonOf()).toBe('idle');
+    status.set('loading');
+    expect(reasonOf()).toBe('loading');
+  });
+
+  it('hands back the notice of a reader whatever its outcome', () => {
+    const { resource, status, value } = makeResource();
+    const settledValue = craftSettledValue<User[]>('users', resource);
+
+    const notice = ɵsettledNoticeOf(settledValue);
+    expect(notice?.source).toBe('users');
+    expect(notice?.status).toBe(status);
+    expect(notice?.value).toBe(value);
+    expect(notice?.hasException).toBe(resource.hasException);
+    expect(ɵsettledNoticeOf(() => 1)).toBeUndefined();
   });
 
   it('returns the resolved value once the source settles', () => {
@@ -339,6 +373,69 @@ describe('settledValue on mutation and asyncProcess', () => {
     >().toEqualTypeOf<'save'>();
     expectTypeOf<
       CraftSettledSourcesOf<Refs['compute']['settledValue']>
+    >().toEqualTypeOf<'compute'>();
+  });
+
+  it('brands the sources that can be idle', () => {
+    const _refs = () => {
+      const always = craftUse(
+        query('always', {
+          params: () => true,
+          loader: async (): Promise<{ id: number }> => ({ id: 1 }),
+        }),
+      );
+      const optional = craftUse(
+        query('optional', {
+          params: (): string | undefined => undefined,
+          loader: async ({ params }): Promise<{ id: string }> => ({
+            id: params ?? '',
+          }),
+        }),
+      );
+      const manual = craftUse(
+        query('manual', {
+          method: (id: string) => id,
+          loader: async ({ params }): Promise<{ id: string }> => ({
+            id: params,
+          }),
+        }),
+      );
+      const save = craftUse(
+        mutation('save', {
+          method: (name: string) => name,
+          loader: async ({ params }): Promise<{ name: string }> => ({
+            name: params,
+          }),
+        }),
+      );
+      const compute = craftUse(
+        asyncProcess('compute', {
+          method: (value: number) => value,
+          loader: async ({ params }): Promise<{ doubled: number }> => ({
+            doubled: params,
+          }),
+        }),
+      );
+      return { always, optional, manual, save, compute };
+    };
+
+    type Refs = ReturnType<typeof _refs>;
+
+    // A query that always has params starts at once; the others can be idle.
+    expectTypeOf<
+      CraftSettledIdleSourcesOf<Refs['always']['settledValue']>
+    >().toBeNever();
+    expectTypeOf<
+      CraftSettledIdleSourcesOf<Refs['optional']['settledValue']>
+    >().toEqualTypeOf<'optional'>();
+    expectTypeOf<
+      CraftSettledIdleSourcesOf<Refs['manual']['settledValue']>
+    >().toEqualTypeOf<'manual'>();
+    expectTypeOf<
+      CraftSettledIdleSourcesOf<Refs['save']['settledValue']>
+    >().toEqualTypeOf<'save'>();
+    expectTypeOf<
+      CraftSettledIdleSourcesOf<Refs['compute']['settledValue']>
     >().toEqualTypeOf<'compute'>();
   });
 

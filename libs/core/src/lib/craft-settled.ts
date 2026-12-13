@@ -28,13 +28,19 @@ export class CraftNotSettled extends Error {
   readonly [CRAFT_NOT_SETTLED] = true;
   /** Name of the async source that is not settled yet (`query` name, …). */
   readonly source: string;
+  /**
+   * Why there is no value: the source is `loading` (it started and has nothing
+   * yet) or `idle` (it has not started — no params yet, never triggered).
+   */
+  readonly reason: 'loading' | 'idle';
 
-  constructor(source: string) {
+  constructor(source: string, reason: 'loading' | 'idle' = 'loading') {
     super(
       `Craft async source "${source}" is not settled yet. Wrap the reading template in a pendingNode(...).`,
     );
     this.name = 'CraftNotSettled';
     this.source = source;
+    this.reason = reason;
   }
 }
 
@@ -217,6 +223,9 @@ export interface CraftSettledReadNotice {
   readonly source: string;
   readonly status: Signal<CraftResourceStatus | string>;
   readonly value: Signal<unknown>;
+  /** Present when the read comes from a resource: lets a listener show its exception. */
+  readonly hasException?: Signal<boolean>;
+  readonly exceptions?: Signal<{ readonly list: readonly AnyCraftException[] }>;
 }
 
 export type CraftSettledReadObserver = (notice: CraftSettledReadNotice) => void;
@@ -239,6 +248,25 @@ export function ɵwithSettledReadObserver<T>(
   } finally {
     activeSettledReadObserver = previous;
   }
+}
+
+/**
+ * The notice a settled reader reports about its source, without evaluating
+ * anything the caller would see: the read runs, its outcome (a value, a
+ * suspension, an exception) is dropped, and only the notice is kept.
+ */
+export function ɵsettledNoticeOf(
+  read: () => unknown,
+): CraftSettledReadNotice | undefined {
+  let found: CraftSettledReadNotice | undefined;
+  try {
+    ɵwithSettledReadObserver((notice) => {
+      found ??= notice;
+    }, read);
+  } catch {
+    // A suspended or failed read still reported its source first.
+  }
+  return found;
 }
 
 /** A cached computation may be rendered in multiple boundaries. Record its
@@ -296,7 +324,13 @@ export function craftSettledValue<Value>(
   source: string,
   resource: SettleableResource,
 ): CraftSettledSignal<Value> {
-  const notice = { source, status: resource.status, value: resource.value };
+  const notice: CraftSettledReadNotice = {
+    source,
+    status: resource.status,
+    value: resource.value,
+    hasException: resource.hasException,
+    exceptions: resource.exceptions,
+  };
   const read = computed(() => {
     const status = resource.status();
 
@@ -313,7 +347,7 @@ export function craftSettledValue<Value>(
     const value = resource.value();
 
     if (value === undefined) {
-      throw new CraftNotSettled(source);
+      throw new CraftNotSettled(source, status === 'idle' ? 'idle' : 'loading');
     }
 
     return value as Value;

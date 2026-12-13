@@ -165,7 +165,10 @@ export {
   ɵinjectCraftLoadingText,
 } from './lib/craft-pending';
 export { ɵinjectCraftRouteActivationTracker } from './lib/craft-route-activation';
-export { ɵwithSettledReadObserver } from './lib/craft-settled';
+export {
+  ɵwithSettledReadObserver,
+  ɵsettledNoticeOf,
+} from './lib/craft-settled';
 export {
   ɵwasReplayDomEventCaptured,
   ɵmarkReplayDomEventCaptured,
