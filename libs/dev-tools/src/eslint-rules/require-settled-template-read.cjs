@@ -26,6 +26,7 @@ const RENDER = new Set([
   'forNode',
   'ifNode',
 ]);
+const CONVERSIONS = new Set(['String', 'Number', 'Boolean', 'BigInt']);
 const STATUS = new Set(['status', 'isLoading', 'hasValue', 'hasException']);
 
 module.exports = {
@@ -85,6 +86,29 @@ module.exports = {
       );
     }
 
+    // A status in an enclosing view can cover a nested read, but a status in
+    // a separate conditional arm cannot be visible alongside that read.
+    function branches(node, region) {
+      const arms = [];
+      for (
+        let child = node;
+        child !== region && child.parent;
+        child = child.parent
+      ) {
+        const parent = child.parent;
+        if (parent.type === 'ConditionalExpression' && parent.test !== child) {
+          arms.push(child);
+        } else if (parent.type === 'CallExpression') {
+          const binding = importedCall(parent, source);
+          if (binding?.pkg !== COMPONENT || binding.name !== 'ifNode') continue;
+          const args = parent.arguments;
+          const named = args.length === 4 || typeof args[0]?.value === 'string';
+          if (args.indexOf(child) >= (named ? 2 : 1)) arms.push(child);
+        }
+      }
+      return arms;
+    }
+
     function inspect(region) {
       const reads = [];
       const managed = new Map();
@@ -107,8 +131,8 @@ module.exports = {
         if (STATUS.has(name)) {
           // A manual status view might render a sibling indicator. Keep this
           // exemption local to the same return, lexical binding and path.
-          if (!managed.has(variable)) managed.set(variable, new Set());
-          managed.get(variable).add(path);
+          if (!managed.has(variable)) managed.set(variable, []);
+          managed.get(variable).push({ path, arms: branches(node, region) });
           return;
         }
         if (!isRendered(node, region)) return;
@@ -127,7 +151,17 @@ module.exports = {
         }
       });
       for (const { node, variable, path } of reads) {
-        if (managed.get(variable)?.has(path)) continue;
+        const active = branches(node, region);
+        if (
+          managed
+            .get(variable)
+            ?.some(
+              (guard) =>
+                guard.path === path &&
+                guard.arms.every((arm) => active.includes(arm)),
+            )
+        )
+          continue;
         context.report({
           node,
           messageId: 'rawResult',
@@ -174,6 +208,16 @@ module.exports = {
         const parent = current.parent;
         if (parent.type === 'ExpressionStatement') return false;
         if (parent.type === 'CallExpression') {
+          const callee = parent.callee;
+          if (
+            callee.type === 'Identifier' &&
+            CONVERSIONS.has(callee.name) &&
+            parent.arguments[0] === current &&
+            !findVariable(callee, source)?.defs.length
+          ) {
+            current = parent;
+            continue;
+          }
           const binding = importedCall(parent, source);
           if (binding?.pkg !== COMPONENT || !RENDER.has(binding.name))
             return false;

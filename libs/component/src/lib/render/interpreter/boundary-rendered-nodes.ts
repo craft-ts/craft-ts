@@ -345,8 +345,8 @@ export class PendingRenderedNode implements RenderedNode {
   private readonly position: PendingPosition;
   /** Held tokens, by the binding that suspended, in suspension order. */
   private readonly held = new Map<object, string>();
-  /** Sources seen below this boundary, by name — the reload watch reads them. */
-  private readonly watched = new Map<string, CraftSettledReadNotice>();
+  /** Each settled reader has a stable notice. Names only select the UI. */
+  private readonly watched = new Map<CraftSettledReadNotice, number>();
   private reloadWatch: EffectRef | undefined;
   private reloadingSource: string | undefined;
   private pendingOperation:
@@ -475,6 +475,7 @@ export class PendingRenderedNode implements RenderedNode {
   destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
+        this.watched.clear();
         this.reloadWatch?.destroy();
       },
       () => {
@@ -522,20 +523,37 @@ export class PendingRenderedNode implements RenderedNode {
    * source's own status instead, on its own effect, which keeps working even
    * when the binding that first reported it never re-runs.
    */
-  private watch(notice: CraftSettledReadNotice): void {
+  private watch(notice: CraftSettledReadNotice): (() => void) | undefined {
     // A boundary can own the initial skeleton without owning refetch UI.
     // Only the nearest explicit reload slot should render an indicator.
     if (
       !this.handles(notice.source) ||
       (!this.handlesReload(notice.source) && this.context.settledReadObserver)
     ) {
-      this.context.settledReadObserver?.(notice);
+      return this.context.settledReadObserver?.(notice);
+    }
+    const count = this.watched.get(notice) ?? 0;
+    this.watched.set(notice, count + 1);
+    if (!count) this.refreshWatch();
+    return () => {
+      const remaining = this.watched.get(notice);
+      if (!remaining) return; // The boundary was destroyed before its children.
+      if (remaining > 1) {
+        this.watched.set(notice, remaining - 1);
+        return;
+      }
+      this.watched.delete(notice);
+      this.refreshWatch();
+    };
+  }
+
+  private refreshWatch(): void {
+    this.reloadWatch?.destroy();
+    if (!this.watched.size) {
+      this.reloadWatch = undefined;
+      this.onReloadStateChange();
       return;
     }
-    if (this.watched.has(notice.source)) return;
-
-    this.watched.set(notice.source, notice);
-    this.reloadWatch?.destroy();
     this.reloadWatch = createEffectInInjector(
       this.context.injector,
       'pending-reload-watch',
@@ -545,7 +563,8 @@ export class PendingRenderedNode implements RenderedNode {
 
   private onReloadStateChange(): void {
     let reloading: string | undefined;
-    for (const [source, notice] of this.watched) {
+    for (const notice of this.watched.keys()) {
+      const { source } = notice;
       const status = notice.status();
       // Refetching with something already on screen — the settled read returns
       // the stale value, so the subtree stays visible.

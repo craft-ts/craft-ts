@@ -166,7 +166,7 @@ refresh requirement when its insertions declare a trigger:
   write, such as `yield* craftMethod('refresh', () => reload())`.
 
 An update-only reaction, `reload: false`, all flags disabled, or a method
-merely *named* `reload` does not add this requirement. The check is about a
+merely _named_ `reload` does not add this requirement. The check is about a
 possible refresh, not whether a callback will return true on this run.
 
 ```typescript
@@ -245,10 +245,10 @@ payload itself.
 - The compiler checks that a slot exists, not that it returns visible content.
   Raw `value` reads do not participate. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
   catches common unguarded bindings, not arbitrary data flow.
-- Selected query members (`select(...)` / `selectOrCreate(...)`) expose a
-  settled read, but the boundary tracks reloads by source name, not by member
-  ID. Two members of the same query do not get independent indicators in one
-  boundary.
+- The boundary observes each active resource instance separately, even when
+  two services use the same name. The last binding leaving a branch releases
+  its observation. Handler keys are still names: two `users` instances in
+  one boundary share the same indicator. Use separate boundaries for separate UI.
 - A component cannot yet delegate its boundaries to its caller: all three checks
   are enforced on each `craftComponent` template.
 - Hiding a settled read inside a plain lambda can erase its brand. Suspension

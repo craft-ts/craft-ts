@@ -3,6 +3,7 @@ import {
   effect,
   inject,
   runInCraftContext,
+  untracked,
   type CraftInjector,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
@@ -561,11 +562,13 @@ export function ɵregisterCraftPrimitive(
   let previous: Readonly<{ value: unknown; status?: string; error?: unknown }>;
   let hasPrevious = false;
   try {
-    previous = {
+    // Only changeWatch owns these dependencies. Subscribing the registering
+    // component here would recreate an inline query whenever it settles.
+    previous = untracked(() => ({
       value: options.read(),
       ...(options.status ? { status: options.status() } : {}),
       ...(options.error ? { error: options.error() } : {}),
-    };
+    }));
     hasPrevious = true;
   } catch {
     // An unsettled resource becomes observable once its value is readable.

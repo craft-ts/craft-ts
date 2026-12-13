@@ -1166,7 +1166,7 @@ export type CraftNode =
   | ServiceShortcutTextNode
   | ComponentNode<any, any, any, any, any, any>
   | CraftDirectiveNode<any>
-  | ForNode<any, any, any, any, any, any, any, any, any>
+  | ForNode<any, any, any, any, any, any>
   | IfNode<any, any, any, any>
   | HeadingNode<any, any, any>
   | HeadingSectionNode<any, any>
