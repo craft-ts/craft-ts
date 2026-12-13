@@ -263,7 +263,14 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => ({ id: params }),
       });
       return div([
-        button({ onclick: () => save.mutate(1) }, 'Save'),
+        button(
+          {
+            click: function* () {
+              yield* save.mutate(1);
+            },
+          },
+          'Save',
+        ),
         asyncStateNode.observe(save, { loading: () => span('Saving…') }),
       ]);
     };
@@ -343,7 +350,14 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        button({ onclick: () => save.mutate(1) }, 'Save'),
+        button(
+          {
+            click: function* () {
+              yield* save.mutate(1);
+            },
+          },
+          'Save',
+        ),
         forNode(save.settledValue, { track: (item) => item.id }, row),
         asyncStateNode(save, { loading: note }),
       ]);
@@ -357,7 +371,14 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        button({ onclick: () => save.mutate(1) }, 'Save'),
+        button(
+          {
+            click: function* () {
+              yield* save.mutate(1);
+            },
+          },
+          'Save',
+        ),
         forNode(save.settledValue, { track: (item) => item.id }, row),
         asyncStateNode(save, { loading: note, idle: () => [] }),
       ]);
@@ -367,7 +388,14 @@ describe('asyncStateNode type-level contract', () => {
         method: (id: number) => id,
         loader: async ({ params }) => [{ id: params }],
       });
-      return button({ onclick: () => save.mutate(1) }, 'Save');
+      return button(
+        {
+          click: function* () {
+            yield* save.mutate(1);
+          },
+        },
+        'Save',
+      );
     });
   });
 

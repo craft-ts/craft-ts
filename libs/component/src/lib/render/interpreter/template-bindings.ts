@@ -174,8 +174,21 @@ class RenderBindingEffect implements EffectRef {
   // Reconcile rather than unsubscribe/re-subscribe on every evaluation: a
   // shared source must not lose its indicator between two cached reads.
   private evaluateBinding(): void {
-    const subscribe = this.context.settledReadObserver;
-    if (!subscribe) return ɵwithSettledReadObserver(undefined, this.effectFn);
+    const boundary = this.context.settledReadObserver;
+    const scope = this.context.asyncStates;
+    if (!boundary && !scope)
+      return ɵwithSettledReadObserver(undefined, this.effectFn);
+    // The component relays every read to its `asyncStateNode`s as well.
+    const subscribe = scope
+      ? (notice: CraftSettledReadNotice) => {
+          const releaseScope = scope.observe(notice);
+          const releaseBoundary = boundary?.(notice);
+          return () => {
+            releaseScope();
+            releaseBoundary?.();
+          };
+        }
+      : boundary!;
     let seen: Set<CraftSettledReadNotice> | undefined;
     try {
       ɵwithSettledReadObserver((notice) => {
@@ -208,6 +221,9 @@ class RenderBindingEffect implements EffectRef {
     } catch (error) {
       if (isCraftNotSettled(error)) {
         if (!context.pendingBoundary) {
+          // An `asyncStateNode` of this component shows the state: the binding
+          // keeps what it had and waits for its source.
+          if (context.asyncStates?.answers(error.source, error.reason)) return;
           if (context.ssr) {
             const routePolicy = ɵinjectCraftSsrPolicy();
             if (routePolicy) {
@@ -221,7 +237,7 @@ class RenderBindingEffect implements EffectRef {
           }
           throw new CraftUnhandledPendingError(error.source);
         }
-        context.pendingBoundary.suspend(this, error.source);
+        context.pendingBoundary.suspend(this, error.source, error.reason);
         return;
       }
 
@@ -231,6 +247,9 @@ class RenderBindingEffect implements EffectRef {
       // the nearest catchNode, exactly like a component initialization one.
       context.pendingBoundary?.resume(this);
       if (!context.exceptionBoundary?.(error.exception, this)) {
+        // An `asyncStateNode` of this component shows the exception: whatever
+        // the binding displayed before stays on screen.
+        if (context.asyncStates?.answersException(error.exception._tag)) return;
         throw new CraftUnhandledExceptionError(error.exception);
       }
       this.shortCircuited = true;

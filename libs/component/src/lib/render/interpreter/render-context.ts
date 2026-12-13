@@ -34,6 +34,7 @@ import type { CraftNode } from '../vnode';
 import type { HydrationCursor } from '../hydration';
 import type { CraftSsrCoordinator } from '../ssr-coordinator';
 import type { Renderer } from './host-nodes';
+import type { AsyncStateScope } from './async-state-scope';
 
 // Each binding owns one subscription per distinct settled reader.
 type SubscribeSettledRead = (
@@ -62,6 +63,12 @@ export interface RenderContext {
   readonly pendingBoundary?: PendingBoundaryRegistration;
   /** Nearest `pendingNode` boundary, notified by every settled read below it. */
   readonly settledReadObserver?: SubscribeSettledRead;
+  /**
+   * What the component's `asyncStateNode`s answer. One per component, shared
+   * by every node of its template — an `asyncStateNode` has no ancestor
+   * relation to the data it reports on.
+   */
+  readonly asyncStates?: AsyncStateScope;
   readonly handledResourceExceptionCodes?: Set<string>;
   readonly fieldExceptionBoundary?: FieldExceptionBoundaryRegistration;
   /** Lexical context of content declared by the parent component. */
@@ -183,6 +190,7 @@ class RenderEnvironment {
   exceptionBoundaryResolved: RenderContext['exceptionBoundaryResolved'];
   pendingBoundary: PendingBoundaryRegistration | undefined;
   settledReadObserver: SubscribeSettledRead | undefined;
+  asyncStates: AsyncStateScope | undefined;
   handledResourceExceptionCodes: Set<string> | undefined;
   fieldExceptionBoundary: FieldExceptionBoundaryRegistration | undefined;
   declarationContext: RenderContext | undefined;
@@ -205,6 +213,7 @@ class RenderEnvironment {
     this.exceptionBoundaryResolved = source.exceptionBoundaryResolved;
     this.pendingBoundary = source.pendingBoundary;
     this.settledReadObserver = source.settledReadObserver;
+    this.asyncStates = source.asyncStates;
     this.handledResourceExceptionCodes = source.handledResourceExceptionCodes;
     this.fieldExceptionBoundary = source.fieldExceptionBoundary;
     this.declarationContext = source.declarationContext;
@@ -276,6 +285,9 @@ class RenderContextState implements RenderContext {
   }
   get settledReadObserver(): SubscribeSettledRead | undefined {
     return this.environment.settledReadObserver;
+  }
+  get asyncStates(): AsyncStateScope | undefined {
+    return this.environment.asyncStates;
   }
   get handledResourceExceptionCodes(): Set<string> | undefined {
     return this.environment.handledResourceExceptionCodes;
@@ -366,7 +378,7 @@ export function repeatedItemOf(
  * shows its fallback while at least one token is held.
  */
 interface PendingBoundaryRegistration {
-  suspend(token: object, source: string): void;
+  suspend(token: object, source: string, cause?: 'loading' | 'idle'): void;
   resume(token: object): void;
 }
 

@@ -7,6 +7,11 @@ import type {
 } from '@craft-ts/core';
 import type { HandledState } from './pending-node';
 import {
+  registerAsyncStateTargets,
+  ɵASYNC_STATE_REGISTRATION,
+} from './render/interpreter/async-state-notice';
+import type { RenderContext } from './render/interpreter/render-context';
+import {
   currentCraftRenderContext,
   type AsyncExceptionHandler,
   type AsyncStateFallback,
@@ -284,12 +289,23 @@ function createAsyncStateNode(
   mode: 'component' | 'observe',
   targets: readonly AsyncStateTarget[],
 ): unknown {
-  return {
+  const context = currentCraftRenderContext() as RenderContext | undefined;
+  const node: Record<PropertyKey, unknown> = {
     kind: 'async-state',
     mode,
     targets,
-    declarationContext: currentCraftRenderContext(),
+    declarationContext: context,
   };
+  // What the node answers is known as soon as it is created, which is before
+  // anything it reports on has been mounted: a read that suspends earlier in
+  // the template still finds its answer. Observing answers nothing.
+  if (mode === 'component' && context?.asyncStates) {
+    Object.defineProperty(node, ɵASYNC_STATE_REGISTRATION, {
+      value: registerAsyncStateTargets(context.asyncStates, context, targets),
+      enumerable: false,
+    });
+  }
+  return node;
 }
 
 function sourcesOf(

@@ -1211,6 +1211,7 @@ export interface AsyncStateNode<
    * against what the component renders (`asyncStateNode.each`).
    */
   readonly targets: readonly AsyncStateTarget[];
+  readonly declarationContext?: unknown;
 }
 
 export interface AsyncStateTarget {

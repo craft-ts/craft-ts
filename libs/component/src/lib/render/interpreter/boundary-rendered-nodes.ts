@@ -284,12 +284,44 @@ export class CatchRenderedNode implements RenderedNode {
 }
 const PENDING_BOUNDARY_IDS = ɵcraftAppSequence('CraftPendingBoundaryIds');
 
+/** What a suspended binding is waiting for, and why it has no value. */
+interface HeldSuspension {
+  readonly source: string;
+  readonly cause: 'loading' | 'idle';
+}
+
 function a11yElement(
   tag: string,
   props: Readonly<Record<string, unknown>>,
   children: CraftNodeChildren = [],
 ): ElementNodeBase {
   return { kind: 'element', tag, props, children };
+}
+
+/** A status indicator announced politely, `busy` while something is in flight. */
+export function announceStatus(
+  children: CraftNodeChildren,
+  busy: boolean,
+): CraftNodeChildren {
+  if (!children || (Array.isArray(children) && children.length === 0)) {
+    return [];
+  }
+  return a11yElement(
+    'span',
+    {
+      'aria-live': 'polite',
+      'aria-atomic': 'true',
+      'aria-busy': busy ? 'true' : 'false',
+    },
+    children,
+  );
+}
+
+/** An exception shown where it is reported: a live region, like a `catchNode`. */
+export function alertStatus(children: CraftNodeChildren): CraftNodeChildren {
+  return hasLiveRegion(children)
+    ? children
+    : a11yElement('div', { role: 'alert' }, children);
 }
 
 function firstElementChild(
@@ -344,7 +376,7 @@ export class PendingRenderedNode implements RenderedNode {
   private readonly fallbackView: FragmentRenderedNode;
   private readonly position: PendingPosition;
   /** Held tokens, by the binding that suspended, in suspension order. */
-  private readonly held = new Map<object, string>();
+  private readonly held = new Map<object, HeldSuspension>();
   /** Each settled reader has a stable notice. Names only select the UI. */
   private readonly watched = new Map<CraftSettledReadNotice, number>();
   private reloadWatch: EffectRef | undefined;
@@ -504,7 +536,7 @@ export class PendingRenderedNode implements RenderedNode {
   private boundaryContext(): RenderContext {
     return childContext(this.context, {
       pendingBoundary: {
-        suspend: (token, source) => this.suspend(token, source),
+        suspend: (token, source, cause) => this.suspend(token, source, cause),
         resume: (token) => this.resume(token),
       },
       settledReadObserver: (notice) => this.watch(notice),
@@ -588,8 +620,36 @@ export class PendingRenderedNode implements RenderedNode {
     if (this.held.size === 0) this.requestFallbackRender();
   }
 
-  private suspend(token: object, source: string): void {
-    if (this.node.handlers ? this.handles(source) : this.node.fallback) {
+  /** Does this boundary have a slot for a source that has not started? */
+  private answersIdle(source: string): boolean {
+    if (!this.node.handlers) return !!this.node.idle;
+    const handler = this.node.handlers[source];
+    return typeof handler === 'object' && !!handler.idle;
+  }
+
+  private suspend(
+    token: object,
+    source: string,
+    requested: 'loading' | 'idle' = 'loading',
+  ): void {
+    const answersIdle = requested === 'idle' && this.answersIdle(source);
+    // A source that has not started is the loading case for a boundary with no
+    // idle slot — unless the component answers idle itself, in which case this
+    // boundary leaves it alone.
+    const cause =
+      requested === 'idle' &&
+      (answersIdle || !this.context.asyncStates?.answers(source, 'idle'))
+        ? answersIdle
+          ? 'idle'
+          : 'loading'
+        : requested;
+    const answers =
+      cause === 'idle'
+        ? answersIdle
+        : this.node.handlers
+          ? this.handles(source)
+          : this.node.fallback;
+    if (answers) {
       const routePolicy = ɵinjectCraftSsrPolicy();
       this.context.ssr?.suspend(
         token,
@@ -601,20 +661,25 @@ export class PendingRenderedNode implements RenderedNode {
         },
       );
       const wasIdle = this.held.size === 0;
-      this.held.set(token, source);
+      const previous = this.held.get(token);
+      this.held.set(token, { source, cause });
       if (wasIdle) this.showFallback();
+      else if (previous && previous.cause !== cause)
+        this.requestFallbackRender();
       return;
     }
 
     // Not ours to handle (an `.exhaustive` boundary that does not list this
     // source): delegate outwards.
     if (!this.context.pendingBoundary) {
+      // The component answers it with an `asyncStateNode`: nothing to show here.
+      if (this.context.asyncStates?.answers(source, requested)) return;
       if (this.context.ssr) {
         this.context.ssr.unhandled(source, activeSsrRoute(this.context));
       }
       throw new CraftUnhandledPendingError(source);
     }
-    this.context.pendingBoundary.suspend(token, source);
+    this.context.pendingBoundary.suspend(token, source, requested);
   }
 
   private resume(token: object): void {
@@ -627,8 +692,11 @@ export class PendingRenderedNode implements RenderedNode {
     if (this.held.size === 0) this.hideFallback();
     // The shown source settled while another is still pending: switch to the
     // handler of the next one instead of keeping a stale skeleton.
-    else if (this.node.handlers && this.held.values().next().value !== shown)
-      this.requestFallbackRender();
+    else if (this.node.handlers) {
+      const next = this.held.values().next().value;
+      if (next?.source !== shown?.source || next?.cause !== shown?.cause)
+        this.requestFallbackRender();
+    }
   }
 
   /** The catch-all form handles every source; `.exhaustive` only what it lists. */
@@ -641,42 +709,37 @@ export class PendingRenderedNode implements RenderedNode {
     const suspended = this.held.size > 0;
     // Several listed sources may be pending at once — the first to suspend wins.
     const [firstSuspended] = this.held.values();
-    const source = suspended ? firstSuspended : this.reloadingSource;
+    const source = suspended ? firstSuspended?.source : this.reloadingSource;
+    const idle = suspended && firstSuspended?.cause === 'idle';
 
     if (!source) return [];
 
     if (!handlers) {
       return this.announceFallback(
-        suspended
-          ? (this.node.fallback?.() ?? [])
-          : (this.node.reloading?.() ?? []),
-        true,
+        idle
+          ? (this.node.idle?.() ?? [])
+          : suspended
+            ? (this.node.fallback?.() ?? [])
+            : (this.node.reloading?.() ?? []),
+        !idle,
       );
     }
 
     const handler: PendingHandler | undefined = handlers[source];
     const inner = handler
-      ? resolvePendingHandler(handler, suspended ? 'pending' : 'reloading')
+      ? resolvePendingHandler(
+          handler,
+          idle ? 'idle' : suspended ? 'pending' : 'reloading',
+        )
       : [];
-    return this.announceFallback(inner, true);
+    return this.announceFallback(inner, !idle);
   }
 
   private announceFallback(
     children: CraftNodeChildren,
     busy: boolean,
   ): CraftNodeChildren {
-    if (!children || (Array.isArray(children) && children.length === 0)) {
-      return [];
-    }
-    return a11yElement(
-      'span',
-      {
-        'aria-live': 'polite',
-        'aria-atomic': 'true',
-        'aria-busy': busy ? 'true' : 'false',
-      },
-      children,
-    );
+    return announceStatus(children, busy);
   }
 
   /** Renders whatever the current state calls for: a suspension, a reload, or nothing. */
@@ -697,7 +760,7 @@ export class PendingRenderedNode implements RenderedNode {
     const next =
       this.held.size > 0
         ? {
-            source: this.held.values().next().value as string,
+            source: this.held.values().next().value!.source,
             mode: 'suspended' as const,
           }
         : this.reloadingSource
