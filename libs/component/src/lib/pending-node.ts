@@ -72,9 +72,12 @@ export class CraftUnhandledPendingError extends Error {
   }
 }
 
+export type PendingSlot = 'pending' | 'reloading' | 'none';
+
 export type PendingDirective<
   Handlers extends PendingHandlers | undefined = undefined,
   FallbackChildren extends CraftNodeChildren = CraftNodeChildren,
+  Slots extends PendingSlot = PendingSlot,
 > = CraftDirective & {
   readonly [PENDING_NODE_DIRECTIVE]: {
     /** `undefined` for the catch-all form: every source below is covered. */
@@ -85,31 +88,61 @@ export type PendingDirective<
     readonly ssr: SsrMode | undefined;
     /** Phantom carrier — the fallback's own nodes, never read at runtime. */
     readonly fallbackChildren?: FallbackChildren;
+    readonly slots?: Slots;
   };
 };
 
-/**
- * The sources a `pendingNode` leaves uncovered. The catch-all form covers
- * everything below it; the `.exhaustive` form covers only the sources it names.
- */
+/** Opaque type-only entries share the pending carrier through all VNodes.
+ * They are never source names, runtime keys or part of the public query name. */
+declare const RELOAD_SOURCE: unique symbol;
+export type ReloadDemand<Name extends string> = Name extends unknown
+  ? string & { readonly [RELOAD_SOURCE]: Name }
+  : never;
+export type ReloadNames<Sources> = Sources extends {
+  readonly [RELOAD_SOURCE]: infer Name extends string;
+}
+  ? Name
+  : never;
+export type InitialNames<Sources> = Exclude<Sources, ReloadDemand<string>>;
+
+type ReloadHandlers<Handlers extends PendingHandlers> = {
+  [Name in keyof Handlers]: Handlers[Name] extends {
+    readonly reloading: PendingFallback;
+  }
+    ? Name
+    : never;
+}[keyof Handlers];
+
+/** A skeleton never discharges a refresh demand, or vice versa. */
 export type PendingResidualSources<
   Sources extends string,
   Handlers extends PendingHandlers | undefined,
+  Slots extends PendingSlot,
 > = Handlers extends PendingHandlers
-  ? Exclude<Sources, Extract<keyof Handlers, string>>
-  : never;
+  ? Exclude<
+      Sources,
+      | Extract<keyof Handlers, string>
+      | ReloadDemand<Extract<ReloadHandlers<Handlers>, string>>
+    >
+  :
+      | ('pending' extends Slots ? never : InitialNames<Sources>)
+      | ('reloading' extends Slots
+          ? never
+          : Extract<Sources, ReloadDemand<string>>);
 
 /** Exhaustiveness check for `pendingNode.exhaustive({...})`. */
 export type PendingExhaustiveCheck<
-  Sources extends string,
+  Demands extends string,
   Handlers extends PendingHandlers,
+  Sources extends string = InitialNames<Demands>,
+  Allowed extends string = Sources | ReloadNames<Demands>,
 > = [Exclude<Sources, Extract<keyof Handlers, string>>] extends [never]
-  ? [Exclude<Extract<keyof Handlers, string>, Sources>] extends [never]
+  ? [Exclude<Extract<keyof Handlers, string>, Allowed>] extends [never]
     ? unknown
     : {
         'pendingNode.exhaustive has fallbacks for sources that never suspend here': Exclude<
           Extract<keyof Handlers, string>,
-          Sources
+          Allowed
         >;
       }
   : {
@@ -192,12 +225,24 @@ interface PendingFactory {
    * CSS-hidden) so nothing below it is torn down and rebuilt when the data
    * arrives. The fallback is announced with `aria-live="polite"`.
    */
-  <
-    Fallback extends PendingFallback = never,
-    Reloading extends PendingFallback = never,
-  >(
-    options?: PendingOptions<Fallback, Reloading>,
-  ): PendingDirective<undefined, ReturnType<Fallback> | ReturnType<Reloading>>;
+  (): PendingDirective<undefined, readonly [], 'none'>;
+  <const Options extends PendingOptions>(
+    options: Options,
+  ): PendingDirective<
+    undefined,
+    ReturnType<
+      Extract<
+        Options[keyof Options & ('fallback' | 'reloading')],
+        PendingFallback
+      >
+    >,
+    | ([Options] extends [{ readonly fallback: PendingFallback }]
+        ? 'pending'
+        : 'none')
+    | ([Options] extends [{ readonly reloading: PendingFallback }]
+        ? 'reloading'
+        : 'none')
+  >;
 
   /**
    * A boundary with one fallback per async source, checked exhaustively against

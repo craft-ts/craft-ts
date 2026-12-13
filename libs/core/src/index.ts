@@ -1074,6 +1074,8 @@ export {
   type CraftSettledReadMarkers,
   type CraftSettledYieldableValue,
   type CraftSettledSourcesOf,
+  type CraftSettledReloadSourcesOf,
+  type ExtractCraftReloadSources,
   type CraftSettledExceptionsOf,
   type CraftSettledCodesOf,
   type CraftPendingMarker,

@@ -21,7 +21,11 @@ import {
   WritableSignal,
 } from './host/craft-compat';
 import { ɵoutsideBehaviorProof } from './behavior-proof-recorder';
-import { InsertionsResourcesFactory } from './query.core';
+import {
+  InsertionsResourcesFactory,
+  type PublicResourceInsertions,
+  type ResourceReloadSources,
+} from './query.core';
 import {
   executeGeneratorCompatibleFactory,
   GeneratorCompatibleFactory,
@@ -227,7 +231,13 @@ export type AsyncProcessRef<
     HasSchema extends true ? { readonly hasSchema: Signal<true> } : {},
     [unknown] extends [GroupIdentifier]
       ? {
-          readonly resource: CraftResourceRef<Value, Params>;
+          readonly resource: CraftResourceRef<
+            Value,
+            Params,
+            Name,
+            ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
+            ResourceReloadSources<Name, Insertions>
+          >;
           readonly value: Signal<Value | undefined>;
           readonly status: Signal<CraftResourceStatus>;
           readonly isLoading: Signal<boolean>;
@@ -240,11 +250,12 @@ export type AsyncProcessRef<
           readonly settledValue: CraftSettledSignal<
             Exclude<Value, undefined>,
             Name,
-            ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>
+            ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
+            ResourceReloadSources<Name, Insertions>
           >;
         } & ResourceLikeAsyncProcessExceptions<AsyncProcessExceptions>
       : {},
-    YieldableInsertionMethods<Insertions>,
+    YieldableInsertionMethods<PublicResourceInsertions<Insertions>>,
     IsMethod extends true
       ? {
           method: (
@@ -282,7 +293,8 @@ export type AsyncProcessRef<
                 readonly settledValue: CraftSettledSignal<
                   Exclude<Value, undefined>,
                   Name,
-                  ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>
+                  ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
+                  ResourceReloadSources<Name, Insertions>
                 >;
               } & ResourceLikeAsyncProcessExceptions<
                 AsyncProcessExceptions,
@@ -297,7 +309,8 @@ export type AsyncProcessRef<
             readonly settledValue: CraftSettledSignal<
               Exclude<Value, undefined>,
               Name,
-              ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>
+              ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
+              ResourceReloadSources<Name, Insertions>
             >;
           } & ResourceLikeAsyncProcessExceptions<
             AsyncProcessExceptions,

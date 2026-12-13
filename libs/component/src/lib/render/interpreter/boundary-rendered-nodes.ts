@@ -570,7 +570,7 @@ export class PendingRenderedNode implements RenderedNode {
   }
 
   private suspend(token: object, source: string): void {
-    if (this.handles(source)) {
+    if (this.node.handlers ? this.handles(source) : this.node.fallback) {
       const routePolicy = ɵinjectCraftSsrPolicy();
       this.context.ssr?.suspend(
         token,

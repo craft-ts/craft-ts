@@ -28,6 +28,7 @@ import {
 } from './types';
 import type { ComponentNode, CraftNodeChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
+import type { InitialNames, ReloadNames } from './pending-node';
 import { currentCraftRenderContext, ɵComponentVNode } from './render/vnode';
 import { ɵasGeneratorTemplate } from './factory-runtime';
 import { ɵPROVIDERS_CALLBACK } from '@craft-ts/core/internal';
@@ -64,11 +65,18 @@ type ValidPendingSources<Template> =
       // broadly typed template): there is no source to point at.
       string extends TemplatePendingSources<Template>
       ? unknown
-      : [TemplatePendingSources<Template>] extends [never]
-        ? unknown
-        : {
-            readonly ERROR_async_source_rendered_outside_a_pendingNode: TemplatePendingSources<Template>;
-          };
+      : ValidateAsyncSlots<TemplatePendingSources<Template>>;
+
+type ValidateAsyncSlots<Sources> = ([InitialNames<Sources>] extends [never]
+  ? unknown
+  : {
+      readonly ERROR_async_source_rendered_outside_a_pendingNode: InitialNames<Sources>;
+    }) &
+  ([ReloadNames<Sources>] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: ReloadNames<Sources>;
+      });
 
 /**
  * A template may only render a value whose settled read can raise an exception

@@ -852,6 +852,7 @@ export default [
       'craft-ts/prefer-craft-template-blocks': 'error',
       'craft-ts/no-render-writes': 'error',
       'craft-ts/require-reactive-template-bindings': 'error',
+      'craft-ts/require-settled-template-read': 'error',
       'craft-ts/no-craft-use': 'warn',
       'craft-ts/no-craft-service-return': 'error',
       'craft-ts/no-insertion-return': 'error',
@@ -925,6 +926,7 @@ What each rule does:
 - `craft-ts/no-imported-state-actions`: rejects mutable actions on imported bindings, including inside Craft callbacks. Resolve the owner through Craft DI and pass the needed capability as an explicit function input; the rule has no autofix.
 - `craft-ts/no-state-facade`: rejects custom callable state types that combine a synchronous mutation method with a reader. Expose state operations through a `state(...)` insertion and delegate writes with `yield*`.
 - `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls and data transformations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
+- `craft-ts/require-settled-template-read`: rejects raw Craft async results rendered without an explicit state read. Bind `settledValue` so TypeScript can check loading and exception boundaries.
 - `craft-ts/no-craft-use`: warns when `craftUse(...)` appears outside a test file. In business code, prefer a named Craft primitive and `yield*` in its generator. Keep `craftUse` for synchronous test boundaries, including focused tests of a generator.
 - `craft-ts/no-craft-service-return`: forbids returning a value from a `craftService` factory. Its API is assembled from the named values yielded by its generator; use `yield* craftPrivate(...)` for primitives that should stay internal, and `craftExpose(name, value)` for standalone values that belong in the API. The rule autofixes simple returned objects whose properties already match yielded primitive names.
 - `craft-ts/no-insertion-return`: requires every insertion — the insertion arguments of `state`, `query`, `mutation`, `asyncProcess`, `queryParams`, `insertSelect`, `insertByIdentifierQuery`, the form insertions and `craftStateMachine`, and the members of `insertStatePipe`, `insertQueryPipe`, `insertQueryParamsPipe`, `insertStateMachinePipe` and `craftPipe` — to be a generator function that never returns. Like a `craftService` factory, an insertion exposes the named primitives it yields (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`, `yield* craftExpose('name', value)`); `yield* on$(…)` listeners are never exposed. The rule autofixes a final `return { x, y }` whose properties already match yielded primitive names; the `craft-migrate-insertions` codemod converts insertions that return an object. See [Insertions expose what they yield](#insertions-expose-what-they-yield).
@@ -2479,6 +2481,44 @@ There is no autofix: ESLint cannot choose the owning insertion, computed name,
 or view-model shape. Craft primitive reads and calls used to construct render
 nodes remain allowed, as do message-catalog interpolation helpers and DOM
 event/output callbacks.
+
+### Keep async results visible to the template checker
+
+`craft-ts/require-settled-template-read` is an error in `recommended`
+and `plainFrontend`. A raw `value` read does not suspend or carry
+exception codes to the template checker. Even wrapping it in `pendingNode`
+would not make the fallback appear.
+
+```ts
+// Incorrect: a pending users query can look like an empty list.
+return forNode(users.value, { track: (user) => user.id }, renderRow);
+
+// Correct: the collection itself is covered before any row exists.
+return forNode(users.settledValue, { track: (user) => user.id }, renderRow)
+  .pipe(pendingNode({ fallback: () => UsersSkeleton() }))
+  .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() }));
+```
+
+For derived data, use `yield* settled(users)` in a `craftComputed` and bind
+that computed by reference. A plain lambda such as `p(() => users.settledValue().name)`
+is also flagged because it can hide the source from TypeScript. Pick the actual
+exception codes and UI for the resource. If the query declares a reload trigger,
+add `reloading: () => RefreshIndicator()` to the boundary or an ancestor. There is no `eslint --fix`: automatically switching to a suspending
+read would change what the user sees.
+
+The rule checks references and calls such as `users.value` and
+`yield* users.value()` in the returned HTML bindings, `heading`, `ifNode`
+and `forNode` of a `craftComponent`. It follows imports of local `query`,
+`mutation`, `asyncProcess` and their Effect variants. With typed linting it
+also recognises service resources by the Craft brand of `settledValue`.
+It skips events, outputs and unrelated `.value` APIs. It does not follow
+arbitrary helper calls or data copied into locals before the template.
+
+A view that reads `status`, `isLoading`, `hasValue` or `hasException` for
+the same resource in the same returned tree may handle partial data manually.
+The rule leaves that decision to the developer: this exemption is **not**
+proof that every state is handled. Prefer [settled reads and typed
+boundaries](../components/pending-node.md) for that guarantee.
 
 ### Pass simple yieldable callbacks directly
 

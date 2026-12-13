@@ -1544,6 +1544,7 @@ it('inherits the Craft reader fallback rule in generated apps', async () => {
   expect(config.rules?.['craft-ts/no-yield-star-nullish-fallback']).toEqual([
     2,
   ]);
+  expect(config.rules?.['craft-ts/require-settled-template-read']).toEqual([2]);
   expect(
     config.rules?.['craft-ts/prefer-settled-resource-read'],
   ).toBeUndefined();
