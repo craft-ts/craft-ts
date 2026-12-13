@@ -76,9 +76,41 @@ div([...]).pipe(
 ```
 
 The handler keys are the **query names**, even when the template only ever sees
-a computed derived from them. This is still **one boundary**: it displays the
-first suspended source's handler until that source settles, then the next if
-needed. It reveals the whole block only when no binding remains suspended.
+a computed derived from them. This is still **one boundary** with **one slot**:
+skeletons are never shown side by side. While any listed source loads, the
+whole block is replaced by the handler of the first one still loading. When it
+settles, the slot switches to the next one. The block appears once nothing
+below it is loading:
+
+| Moment                            | DOM                                                     |
+| --------------------------------- | ------------------------------------------------------- |
+| `users` and `orders` loading      | `UsersSkeleton`                                         |
+| `users` arrived, `orders` loading | `OrdersSkeleton`                                        |
+| both arrived                      | the block                                               |
+| `users` refetching, then `orders` | `UsersRefresh`, then `OrdersRefresh`, next to the block |
+
+To show one skeleton per section **at the same time**, put one boundary on
+each section instead.
+
+### Handling only some sources here
+
+`pendingNode.exhaustive` must list every source read below it. To handle a few
+sources locally and leave the others to an ancestor, use `pendingNode.only`:
+
+```typescript
+div([span(userName), span(orderCount)])
+  .pipe(
+    pendingNode.only({
+      users: { pending: () => UsersSkeleton(), reloading: () => UsersRefresh() },
+    }),
+  )
+  .pipe(pendingNode.shared(() => Spinner())); // orders, first load and refresh
+```
+
+Unlisted sources keep their obligations: without the outer boundary, the
+component fails with `ERROR_async_source_rendered_outside_a_pendingNode:
+"orders"`. A key that is never read below is still a compile error. A listed
+source without `reloading` sends its refresh to the nearest ancestor slot.
 
 ### Two queries, one indicator or independent sections
 

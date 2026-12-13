@@ -77,6 +77,7 @@ export {
   resolvePendingHandler,
   type PendingDirective,
   type PendingExhaustiveCheck,
+  type PendingOnlyCheck,
   type PendingFallback,
   type PendingHandler,
   type PendingHandlerChildren,
