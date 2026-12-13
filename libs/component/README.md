@@ -4,7 +4,7 @@ Functional components rendered from typed hyperscript descriptors.
 
 ## In-process application scenes
 
-`craftScene` renders a component and drives uniquely named controls in jsdom. Add `data-craft-name` to interactive elements:
+`craftScene` renders a component and drives uniquely named controls in jsdom. `data-craft-name` is reserved for the Craft dev-tools actor; for isolated tests, attach names to the rendered controls:
 
 ```ts
 import { craftScene } from '@craft-ts/component';
@@ -14,6 +14,7 @@ const scene = await craftScene(Counter, {}, {
   advanceTimersByTimeAsync: vi.advanceTimersByTimeAsync,
   pending: () => saving ? ['save'] : [],
 });
+scene.nativeElement.querySelector('button')!.setAttribute('data-craft-name', 'save');
 try {
   await scene.click('save');
   // Intermediate loading state remains observable while `save` is pending.

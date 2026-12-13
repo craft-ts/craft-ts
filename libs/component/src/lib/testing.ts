@@ -664,7 +664,7 @@ export type RenderOptions<Component, Providers> = {
  * needs nothing more, required and refused otherwise, with the services left
  * to provide named in the error.
  */
-export type RenderArgs<Component, Providers> = [
+type RenderArgs<Component, Providers> = [
   CraftComponentMissingProviders<Component, Providers>,
 ] extends [never]
   ? [options?: RenderOptions<Component, Providers>]
