@@ -99,6 +99,28 @@ describe('checkCraftMachine', () => {
       ]);
     }
   });
+  it('shrinks no-op prefixes while retaining the invariant failure', () => {
+    const commands: string[] = ['noop', 'noop', 'fail'];
+    try {
+      checkCraftMachine({
+        seed: 1,
+        runs: 1,
+        steps: commands.length,
+        initial: () => 0,
+        generate: (() => commands.shift()!) as (
+          random: CraftMachineRandom,
+        ) => string,
+        transition: (state, command) => state + (command === 'fail' ? 1 : 0),
+        invariant: (state) => {
+          if (state === 1) throw new Error('same failure');
+        },
+      });
+    } catch (error) {
+      expect((error as CraftMachineCheckError<string>).failure.replay).toEqual([
+        'fail',
+      ]);
+    }
+  });
   it('provides deterministic bounded random integers', () => {
     expect(new CraftMachineRandom(4).integer(20)).toBe(
       new CraftMachineRandom(4).integer(20),
