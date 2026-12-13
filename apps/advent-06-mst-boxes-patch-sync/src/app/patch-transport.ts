@@ -13,7 +13,9 @@
  */
 import { abstract, craftService } from '@craft-ts/core';
 import {
+  defer,
   filter,
+  finalize,
   fromEvent,
   ignoreElements,
   map,
@@ -40,20 +42,22 @@ export const { PatchTransport, providePatchTransport } = craftService(
   abstract<PatchTransportApi>(),
 );
 
-/** One channel per tab: it hears the other tabs, never itself. */
+/** The shared subscription owns the channel, not the service factory. */
 export function broadcastChannelTransport(name: string): PatchTransportApi {
-  const channel = new BroadcastChannel(name);
   return {
     link: (outgoing) =>
-      merge(
-        fromEvent<MessageEvent<unknown>>(channel, 'message').pipe(
-          map((event) => event.data),
-          filter(isJsonPatchList),
-        ),
-        outgoing.pipe(
-          tap((patches) => channel.postMessage(patches)),
-          ignoreElements(),
-        ),
-      ),
+      defer(() => {
+        const channel = new BroadcastChannel(name);
+        return merge(
+          fromEvent<MessageEvent<unknown>>(channel, 'message').pipe(
+            map((event) => event.data),
+            filter(isJsonPatchList),
+          ),
+          outgoing.pipe(
+            tap((patches) => channel.postMessage(patches)),
+            ignoreElements(),
+          ),
+        ).pipe(finalize(() => channel.close()));
+      }),
   };
 }

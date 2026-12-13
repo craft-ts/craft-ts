@@ -17,8 +17,8 @@ import {
   section,
   span,
   ul,
-  withProviders,
 } from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
 import { BoxesCanvas } from './boxes-canvas';
 import { boxes } from './boxes.style';
 import { BoxesStore, provideBoxesStore } from './boxes-store';

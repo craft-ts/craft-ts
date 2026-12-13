@@ -56,7 +56,7 @@ Extrait réel du portage — [`boxes-store.ts`](src/app/boxes-page/boxes-store.t
 const localPatches$ = yield* source$<PatchBatch, 'localPatches$'>('localPatches$');
 const changes$ = localPatches$.pipe(filter((batch) => batch.length > 0));
 // `onPatch(store, socketSend)` + `socket.onmessage`, as one shared link.
-const received$ = transport.link(changes$).pipe(share());
+const received$ = (yield* PatchTransport()).link(changes$).pipe(share());
 
 const canvas = yield* state('canvas', INITIAL_CANVAS, insertStatePipe(
   function* ({ update }) {
@@ -85,16 +85,21 @@ et le fil du navigateur, [`patch-transport.ts`](src/app/patch-transport.ts) :
 
 ```text
 export function broadcastChannelTransport(name: string): PatchTransportApi {
-  const channel = new BroadcastChannel(name);
   return {
     link: (outgoing) =>
-      merge(
-        fromEvent<MessageEvent<unknown>>(channel, 'message').pipe(
-          map((event) => event.data),
-          filter(isJsonPatchList),
-        ),
-        outgoing.pipe(tap((patches) => channel.postMessage(patches)), ignoreElements()),
-      ),
+      defer(() => {
+        const channel = new BroadcastChannel(name);
+        return merge(
+          fromEvent<MessageEvent<unknown>>(channel, 'message').pipe(
+            map((event) => event.data),
+            filter(isJsonPatchList),
+          ),
+          outgoing.pipe(
+            tap((patches) => channel.postMessage(patches)),
+            ignoreElements(),
+          ),
+        ).pipe(finalize(() => channel.close()));
+      }),
   };
 }
 ```
@@ -147,16 +152,16 @@ Tests unitaires (Vitest, jsdom) : 14 tests de `json-patch.ts` (diff, application
 - **Pas de patchs dans le cœur.** Rien d'équivalent à `onPatch` / `applyPatch` : il a fallu écrire `diffJson` / `applyJsonPatches` (~220 lignes avec la validation de ce qui arrive du fil, testées). Une insertion `insertStatePatches()` qui exposerait les patchs d'un `state` (et une méthode `applyPatches`) rendrait ce genre de synchronisation, de journalisation ou de persistance incrémentale presque gratuit.
 - **Rappels de `drag` / `swipe` inconnus de l'analyseur d'architecture.** `source-trigger-ownership` ne reconnaissait que `click`, `input`… : une source émise depuis `onDrop` était « sans propriétaire ». Correctif `fix(dev-tools): count drag and swipe drops as template event owners` (révision sous la démo, 2 tests) : `onDrop` / `onDragCancel` de `drag(...)` et `onSwipe` de `swipe(...)` comptent ; `onDragStart` / `onDragPreview` (présentation) non. Repérage par nom d'appel, pas par résolution d'import.
 - **`craftAppConfig({ providers })` est ignoré en silence.** Copié du jour 5 (bookmark antérieur à `main`), il compile mais l'app plante au démarrage : « bootstrapCraft found no root component ». La nouvelle forme est `craftAppConfig().pipe(withProviders(() => […]))`. Sans registre `appStart`, le type de la définition accepte n'importe quelle clé ; un `providers?: never` avec un message de migration éviterait le piège.
-- **Geste continu durable.** La doc de `drag` réserve `onDragPreview` à la présentation. Or l'amont diffuse chaque pas du glisser : il faut écrire l'état durable depuis l'aperçu. Le rejeu ne verra que `onDrop`, qui repose la boîte au même endroit (patch vide), et `grab.take` (appelé par `onDragStart`) n'est pas rejoué.
+- **Geste continu durable.** En direct, `onDragPreview` diffuse les déplacements au second onglet. Le test sur deux montages capture un seul marqueur `gesture:drop` pour trois lots diffusés. Rejoué seul avec le moteur Craft en mode interaction, ce marqueur ne relance pas les gestionnaires du pointeur et est signalé « Interaction non prouvée ». Ce test porte sur le marqueur de geste, pas sur la restauration d'un enregistrement complet contenant aussi des invocations ou des changements d'état.
 - **Pas de source `BroadcastChannel`.** `@craft-ts/stream` a `webSocket` (avec `next()` impératif) mais pas de canal entre onglets, ni de forme « duplex » (`link(sortants) → entrants`) ; écrite ici avec `fromEvent` + `merge` + `tap` + `ignoreElements`.
-- **`require-interactive-local-name` trop large** : toute fonction appelée `select` est prise pour l'aide HTML `<select>`, même importée d'un module de domaine.
+- **`require-interactive-local-name` trop large à l'origine.** Le correctif CraftTS séparé vérifie maintenant que `select` est bien le helper HTML importé de `@craft-ts/component`, y compris quand il est renommé.
 
 ## Points à discuter en review
 
 - **◆ REVIEW — Durable depuis `onDragPreview`.** Choisi pour reproduire la diffusion en direct (le cœur du comportement). Alternative « Craft » : aperçu local en CSS, un seul patch à `onDrop` — l'autre onglet verrait alors la boîte sauter au lâcher.
 - **◆ REVIEW — Sélection partagée.** Fidèle (la sélection fait partie du store MST, donc des patchs), mais dans un vrai éditeur collaboratif chaque client garderait la sienne. La sortir du `canvas` serait une ligne.
 - **◆ REVIEW — Patchs dérivés par diff** (`patchesOf(courant, action)`) plutôt qu'écrits à la main par action : chaque action reste une simple fonction `Canvas → Canvas`, au prix d'un diff (borné aux branches modifiées grâce à l'identité des objets inchangés).
-- **◆ REVIEW — Transport duplex + `share()`.** Le canvas s'abonne à `changes$` avant `received$` : l'application locale précède l'envoi. Le `BroadcastChannel` n'est jamais fermé (durée de vie de la page).
+- **◆ REVIEW — Transport duplex + `share()`.** Le canvas s'abonne à `changes$` avant `received$` : l'application locale précède l'envoi. Le `BroadcastChannel` est ouvert au premier abonnement et fermé au dernier désabonnement.
 - **◆ REVIEW — Lot refusé = silencieux.** Un message reçu invalide est compté « reçu » dans le journal mais n'a aucun effet ; faut-il l'afficher comme refusé ?
 - **◆ REVIEW — Correctif `dev-tools`** : repérage par nom (`drag` / `swipe`) ; faut-il résoudre l'import `@craft-ts/core` pour éviter un faux positif sur une fonction homonyme ?
 - **◆ REVIEW — Onglet tardif** : sans poignée de main (envoi d'un instantané au nouvel arrivant), les onglets peuvent diverger, comme en amont. Ajout possible mais hors du comportement d'origine.

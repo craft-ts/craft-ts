@@ -57,17 +57,15 @@ const patchesOf = (current: Canvas, change: (canvas: Canvas) => Canvas) =>
 export const { BoxesStore, provideBoxesStore } = craftService(
   { name: 'BoxesStore', providedIn: 'toProvide' },
   function* () {
-    const transport = yield* PatchTransport();
-    const random = yield* CraftRandomRuntime();
-
-    // MST `onPatch(store, …)`: what a local action changed, as JSON patches.
+    // Only local actions emit here. A generic canvas-change stream would also
+    // include remote writes and send them back to the peers.
     const localPatches$ = yield* source$<PatchBatch, 'localPatches$'>(
       'localPatches$',
     );
     // An action that changed nothing (selecting the selected box) sends nothing.
     const changes$ = localPatches$.pipe(filter((batch) => batch.length > 0));
     // `onPatch(store, socketSend)` + `socket.onmessage`, as one shared link.
-    const received$ = transport.link(changes$).pipe(share());
+    const received$ = (yield* PatchTransport()).link(changes$).pipe(share());
 
     // Upstream `Store`. Local and remote patches take the same path in.
     const canvas = yield* state(
@@ -167,23 +165,30 @@ export const { BoxesStore, provideBoxesStore } = craftService(
     // `Canvas.onCanvasClick`: Ctrl + click is
     // `store.createBox("Hi.", x, y, store.selection)`, a plain click deselects.
     yield* craftMethod('clickCanvas', function* (click: CanvasClick) {
-      const ids = { id: random.uuid(), arrowId: random.uuid() };
+      if (click.kind !== 'create') {
+        localPatches$.emit(
+          patchesOf(yield* canvas(), (current) => selectBox(current, null)),
+        );
+        return;
+      }
+      const id = yield* CraftRandomRuntime.uuid();
+      const arrowId = yield* CraftRandomRuntime.uuid();
       localPatches$.emit(
         patchesOf(yield* canvas(), (current) =>
-          click.kind === 'create'
-            ? createBox(current, {
-                ...ids,
-                name: 'Hi.',
-                x: click.x,
-                y: click.y,
-              })
-            : selectBox(current, null),
+          createBox(current, {
+            id,
+            arrowId,
+            name: 'Hi.',
+            x: click.x,
+            y: click.y,
+          }),
         ),
       );
     });
 
     // The `!` button: `generateStuff(20)` in one `runInAction`.
     yield* craftMethod('generate', function* () {
+      const random = yield* CraftRandomRuntime();
       localPatches$.emit(
         patchesOf(yield* canvas(), (current) =>
           generateStuff(current, GENERATED_COUNT, random),

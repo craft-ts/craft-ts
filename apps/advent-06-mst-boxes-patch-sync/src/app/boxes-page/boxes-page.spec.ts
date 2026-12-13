@@ -3,13 +3,21 @@ import {
   craftComponent,
   headingRoot,
   mountCraftComponent,
-  withProviders,
 } from '@craft-ts/component';
 import {
   CraftInjector,
+  createCorrelationIdService,
+  provideCorrelationIdService,
   provideCraftRandomRuntime,
   provideCraftRouter,
+  withProviders,
 } from '@craft-ts/core';
+import {
+  ɵsetDebugSessionRecorderLookup,
+  type ɵDebugSessionEventDetails,
+} from '@craft-ts/core/internal';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Test the real replay engine without exposing it through the public package.
+import { createReplayController } from '../../../../../libs/ai/src/lib/debug-session-replay';
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -171,6 +179,7 @@ beforeEach(() => {
   CraftTestBed.configureTestingModule({
     providers: [
       provideCraftRouter([]),
+      provideCorrelationIdService(createCorrelationIdService()),
       provideCraftRandomRuntime({
         next: () => (seed = (seed * 9301 + 49297) % 233280) / 233280,
         uuid: () => `uuid-${++ids}`,
@@ -192,6 +201,73 @@ describe('BoxesPage, two tabs on one relay', () => {
     expect(a.position('Rotterdam')).toEqual(['100px', '100px']);
     expect(a.arrows()).toBe(1);
     expect(a.summary()).toBe('0 envoyé(s) · 0 reçu(s)');
+  });
+
+  it('captures the drop but cannot prove the live patch sequence by replaying the recorded gesture', async () => {
+    const source = openTab('TabA');
+    const peer = openTab('TabB');
+    const gestures: ɵDebugSessionEventDetails[] = [];
+    ɵsetDebugSessionRecorderLookup(() => ({
+      activeClip: {},
+      elapsedTime: () => 0,
+      capture(kind, phase, details) {
+        if (kind === 'gesture' && phase === 'emitted' && details)
+          gestures.push(details);
+        return undefined;
+      },
+    }));
+    try {
+      source.drag('Rotterdam', [
+        [10, 0],
+        [30, 5],
+        [60, 40],
+      ]);
+      expect(peer.position('Rotterdam')).toEqual(['160px', '140px']);
+      expect(hub.relayed()).toHaveLength(3);
+    } finally {
+      ɵsetDebugSessionRecorderLookup(() => null);
+    }
+    expect(gestures.map(({ name }) => name)).toEqual(['gesture:drop']);
+
+    const [drop] = gestures;
+    const warnings: string[] = [];
+    const replay = createReplayController(
+      {
+        format: 'craft-debug-session',
+        version: 8,
+        startUrl: window.location.href,
+        exportedAt: 1,
+        truncated: false,
+        clips: [],
+        events: [
+          {
+            ...drop,
+            id: 'drop',
+            sequence: 1,
+            timestamp: 1,
+            kind: 'gesture',
+            phase: 'emitted',
+          },
+        ],
+      },
+      {
+        mode: 'interaction',
+        settleTimeoutMs: 50,
+        observedEvents: () => [],
+        invokeRecordedMethod: () => undefined,
+        onWarning: (message) => warnings.push(message),
+      },
+    );
+    try {
+      await replay.step();
+      expect(replay.index()).toBe(1);
+      expect(warnings).toContain(
+        '[Interaction non prouvée] Geste drop rejoué par invocation, sans ses gestionnaires.',
+      );
+      expect(hub.relayed()).toHaveLength(3); // Replay did not run the pointer handlers again.
+    } finally {
+      replay.stop();
+    }
   });
 
   it('streams every drag step to the other tab, which sends nothing back', () => {
