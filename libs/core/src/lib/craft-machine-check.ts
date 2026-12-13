@@ -1,10 +1,14 @@
 /** A reproducible command source for model-based state-machine tests. */
-export type CraftMachineCommandGenerator<Command> = (random: CraftMachineRandom) => Command;
+export type CraftMachineCommandGenerator<Command> = (
+  random: CraftMachineRandom,
+) => Command;
 
 /** Small deterministic PRNG; identical seeds produce identical command streams. */
 export class CraftMachineRandom {
   private state: number;
-  constructor(seed: number) { this.state = seed >>> 0 || 0x6d2b79f5; }
+  constructor(seed: number) {
+    this.state = seed >>> 0 || 0x6d2b79f5;
+  }
   next(): number {
     let value = this.state;
     value ^= value << 13;
@@ -14,10 +18,19 @@ export class CraftMachineRandom {
     return this.state / 0x1_0000_0000;
   }
   integer(maxExclusive: number): number {
-    if (!Number.isSafeInteger(maxExclusive) || maxExclusive < 1) throw new RangeError('maxExclusive must be a positive safe integer');
+    if (!Number.isSafeInteger(maxExclusive) || maxExclusive < 1) {
+      throw new RangeError('maxExclusive must be a positive safe integer');
+    }
     return Math.floor(this.next() * maxExclusive);
   }
 }
+
+type InvariantResult = void | boolean;
+type SyncInvariant<State, Command> = (
+  state: State,
+  command: Command,
+  index: number,
+) => InvariantResult;
 
 export type CraftMachineCheckOptions<State, Command> = Readonly<{
   seed: number;
@@ -26,7 +39,9 @@ export type CraftMachineCheckOptions<State, Command> = Readonly<{
   initial: () => State;
   generate: CraftMachineCommandGenerator<Command>;
   transition: (state: State, command: Command) => State | void;
-  invariant: (state: State, command: Command, index: number) => void;
+  invariant: SyncInvariant<State, Command>;
+  /** Customize which failures a minimized sequence must continue to reproduce. */
+  failureSignature?: (error: unknown) => unknown;
 }>;
 
 export type CraftMachineCheckFailure<Command> = Readonly<{
@@ -36,27 +51,35 @@ export type CraftMachineCheckFailure<Command> = Readonly<{
   error: unknown;
 }>;
 
-/**
- * Run deterministic generated command sequences and check invariants after every
- * transition. A failure includes a minimized replay that can be pasted back as
- * `replayCraftMachine(...)` input.
- */
+/** Run deterministic command sequences and check invariants after every transition. */
 export function checkCraftMachine<State, Command>(
   options: CraftMachineCheckOptions<State, Command>,
 ): void {
   const runs = options.runs ?? 100;
   const steps = options.steps ?? 50;
-  if (!Number.isSafeInteger(runs) || runs < 1 || !Number.isSafeInteger(steps) || steps < 1) {
+  if (
+    !Number.isSafeInteger(runs) ||
+    runs < 1 ||
+    !Number.isSafeInteger(steps) ||
+    steps < 1
+  ) {
     throw new RangeError('runs and steps must be positive safe integers');
   }
   for (let run = 0; run < runs; run++) {
     const random = new CraftMachineRandom((options.seed + run) >>> 0);
-    const commands = Array.from({ length: steps }, () => options.generate(random));
+    const commands = Array.from({ length: steps }, () =>
+      options.generate(random),
+    );
     try {
       replayCraftMachine(options, commands);
     } catch (error) {
-      const replay = minimizeFailure(options, commands);
-      throw new CraftMachineCheckError({ seed: options.seed, run, replay, error });
+      const replay = minimizeFailure(options, commands, error);
+      throw new CraftMachineCheckError({
+        seed: options.seed,
+        run,
+        replay,
+        error,
+      });
     }
   }
 }
@@ -64,7 +87,10 @@ export function checkCraftMachine<State, Command>(
 export class CraftMachineCheckError<Command = unknown> extends Error {
   readonly failure: CraftMachineCheckFailure<Command>;
   constructor(failure: CraftMachineCheckFailure<Command>) {
-    super(`craft machine check failed (seed ${failure.seed}, run ${failure.run}); minimized replay: ${JSON.stringify(failure.replay)}`, { cause: failure.error });
+    super(
+      `craft machine check failed (seed ${failure.seed}, run ${failure.run}); minimized replay: ${JSON.stringify(failure.replay)}`,
+      { cause: failure.error },
+    );
     this.name = 'CraftMachineCheckError';
     this.failure = failure;
   }
@@ -72,31 +98,72 @@ export class CraftMachineCheckError<Command = unknown> extends Error {
 
 /** Execute a concrete command sequence, checking the invariant after each step. */
 export function replayCraftMachine<State, Command>(
-  options: Pick<CraftMachineCheckOptions<State, Command>, 'initial' | 'transition' | 'invariant'>,
+  options: Pick<
+    CraftMachineCheckOptions<State, Command>,
+    'initial' | 'transition' | 'invariant'
+  >,
   commands: readonly Command[],
 ): State {
   let state = options.initial();
-  options.invariant(state, commands[0]!, -1);
   commands.forEach((command, index) => {
     const next = options.transition(state, command);
     if (next !== undefined) state = next;
-    options.invariant(state, command, index);
+    const result = options.invariant(state, command, index);
+    if (result === false)
+      throw new Error(
+        `craft machine invariant returned false at command ${index}`,
+      );
+    if (isThenable(result))
+      throw new TypeError('craft machine invariants must be synchronous');
   });
   return state;
 }
 
-function fails<State, Command>(options: CraftMachineCheckOptions<State, Command>, commands: readonly Command[]): boolean {
-  try { replayCraftMachine(options, commands); return false; } catch { return true; }
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return typeof value === 'object' && value !== null && 'then' in value;
 }
 
-function minimizeFailure<State, Command>(options: CraftMachineCheckOptions<State, Command>, original: readonly Command[]): readonly Command[] {
+function defaultFailureSignature(error: unknown): string {
+  if (error instanceof Error) return `${error.name}:${error.message}`;
+  return `${typeof error}:${String(error)}`;
+}
+
+function fails<State, Command>(
+  options: CraftMachineCheckOptions<State, Command>,
+  commands: readonly Command[],
+  signature: unknown,
+): boolean {
+  try {
+    replayCraftMachine(options, commands);
+    return false;
+  } catch (error) {
+    const actual =
+      options.failureSignature?.(error) ?? defaultFailureSignature(error);
+    return Object.is(actual, signature);
+  }
+}
+
+function minimizeFailure<State, Command>(
+  options: CraftMachineCheckOptions<State, Command>,
+  original: readonly Command[],
+  originalError: unknown,
+): readonly Command[] {
+  const signature =
+    options.failureSignature?.(originalError) ??
+    defaultFailureSignature(originalError);
   let current = [...original];
   let chunk = Math.max(1, Math.floor(current.length / 2));
   while (chunk > 0) {
     let reduced = false;
     for (let start = 0; start < current.length; start += chunk) {
-      const candidate = current.filter((_, index) => index < start || index >= start + chunk);
-      if (candidate.length && fails(options, candidate)) { current = candidate; reduced = true; break; }
+      const candidate = current.filter(
+        (_, index) => index < start || index >= start + chunk,
+      );
+      if (candidate.length && fails(options, candidate, signature)) {
+        current = candidate;
+        reduced = true;
+        break;
+      }
     }
     if (!reduced) chunk = Math.floor(chunk / 2);
   }
