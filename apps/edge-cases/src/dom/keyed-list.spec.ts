@@ -125,9 +125,9 @@ describe('[LIST] js-framework-benchmark : opérations sur 1 000 lignes', () => {
   });
 
   // Mesuré : 1 000 lignes ≈ 0,15 s, 10 000 lignes ≈ 12 s (×85 pour ×10 de données)
-  // alors que le DOM natif de jsdom reste linéaire (×8). Ici 1 000 → 4 000 pour
-  // garder la suite rapide : linéaire ≈ ×4, quadratique ≈ ×16. FRICTION: F-05
-  it.fails('[LIST-07] create 10 000 rows : coût linéaire (ici ≤ ×8 pour ×4 de données) — « 07_create10k »', async () => {
+  // alors que le DOM natif de jsdom reste linéaire (×8). Ici 1 000 → 5 000 pour
+  // garder la suite rapide : linéaire ≈ ×5, mesuré ≈ ×12. FRICTION: F-05
+  it.fails('[LIST-07] create 10 000 rows : coût linéaire (ici ≤ ×8 pour ×5 de données) — « 07_create10k »', async () => {
     const time = async (count: number) => {
       const started = performance.now();
       const { view } = await table(build(count));
@@ -137,7 +137,7 @@ describe('[LIST] js-framework-benchmark : opérations sur 1 000 lignes', () => {
       return elapsed;
     };
     const small = await time(1000);
-    const large = await time(4000);
+    const large = await time(5000);
     expect(large / small).toBeLessThan(8);
   }, 120_000);
 
