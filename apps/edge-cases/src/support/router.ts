@@ -1,0 +1,46 @@
+import {
+  CraftRouterOutlet,
+  craftComponent,
+  p,
+  renderCraftComponent,
+} from '@craft-ts/component';
+import { provideCraftRouter, runInCraftContext } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+
+/** Page minimale qui affiche son nom. */
+const pages = new Map<string, ReturnType<typeof craftComponent>>();
+export const page = (name: string) => {
+  let component = pages.get(name);
+  if (!component) {
+    component = craftComponent(name, () => p({ 'data-page': name }, name)) as never;
+    pages.set(name, component);
+  }
+  return component;
+};
+
+/** Laisse la chaîne guard/resolve/chargement asynchrone se terminer. */
+export async function settleRouter(flush: () => Promise<void>) {
+  for (let i = 0; i < 8; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flush();
+  }
+}
+
+/** Monte un routeur + outlet dans jsdom et rend la main sur la navigation. */
+export async function mountRouter(routes: unknown[], url = '/') {
+  window.history.replaceState(null, '', url);
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: provideCraftRouter(routes as never) as never,
+  });
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  );
+  const go = async (to: string) => {
+    const result = await router.navigateByUrl(to);
+    await settleRouter(rendered.flush);
+    return result;
+  };
+  const text = () => rendered.element.textContent ?? '';
+  return { rendered, router, go, text, location: () => window.location.pathname + window.location.search };
+}
