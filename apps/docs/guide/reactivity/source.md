@@ -193,6 +193,50 @@ emitter afterwards). When the source's owner is destroyed, subscribers receive
 `complete` and later emissions are ignored. See
 [source$ and @craft-ts/stream](/guide/reactivity/streams#source-and-craft-ts-stream).
 
+### One emission site per source: `sourceGroup$` {#one-emission-site-per-source-sourcegroup}
+
+A `source$` is emitted from a single place in the code. When several places
+produce the same kind of payload, `emit` only shows _what_ changed, not _why_.
+`sourceGroup$` keeps a single stream for the listeners and gives every
+emission site its own name:
+
+```typescript
+import { on$, sourceGroup$ } from '@craft-ts/core';
+
+const localPatches$ = sourceGroup$<PatchBatch>()('localPatches$', [
+  'boxSelected',
+  'boxRenamed',
+  'boxMoved',
+]);
+
+// Each emission site calls its own member.
+localPatches$.boxSelected(selectionPatches); // in select
+localPatches$.boxRenamed(renamePatches); // in rename
+localPatches$.boxMoved(movePatches); // in dragTo
+
+// Listeners are unchanged: they read one source and receive the payload as is.
+yield* on$(localPatches$, (patches) => applyPatches(patches));
+```
+
+- The type argument is written on the first call, so the name and the member
+  list are inferred on the second: `sourceGroup$<T>()('name', [...members])`.
+- A group has every reading face of a `source$` (`subscribe`, `pipe`, `value`,
+  `asReadonly()`, `on$`, resource `method`) and the same options (`replay`,
+  `initial`). It has no generic `emit`: an anonymous emitter would lose the
+  context again.
+- Give one member to each call site, even when two sites send the same
+  payload (`selectionClearedByCanvasClick`, `selectionClearedByEscape`): the
+  name records what happened.
+- `emit`, `subscribe`, `pipe`, `value`, `asReadonly` and other names of the
+  source itself are rejected as members, as are duplicates.
+- Recorded debug sessions keep the source name; an emission that is not a
+  native DOM event also records its member name.
+
+The ESLint rule
+[`craft-ts/no-multiple-source-emissions`](/guide/routing/eslint-rules#one-emission-site-per-source)
+reports a `source$` emitted, or a group member called, from more than one
+place.
+
 ## Common Patterns
 
 ### Event Broadcasting

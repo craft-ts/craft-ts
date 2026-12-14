@@ -1533,6 +1533,47 @@ function statusLabel(loading: boolean, failed: boolean) {
 }
 ```
 
+## One emission site per source
+
+`craft-ts/no-multiple-source-emissions` is an error in `recommended`. A
+`source$` emitted from several places hides why each emission happens: the
+call only shows the payload. Turn it into a
+[`sourceGroup$`](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)
+and give each call site its own member. Listeners are unchanged: they keep
+reading the group as one source.
+
+```ts
+// Before: three places call the same emit.
+const localPatches$ = source$<PatchBatch, 'localPatches$'>('localPatches$');
+localPatches$.emit(selectionPatches); // in select
+localPatches$.emit(renamePatches); // in rename — reported
+localPatches$.emit(movePatches); // in dragTo — reported
+
+// After: one named member per emission site.
+const localPatches$ = sourceGroup$<PatchBatch>()('localPatches$', [
+  'boxSelected',
+  'boxRenamed',
+  'boxMoved',
+]);
+localPatches$.boxSelected(selectionPatches);
+localPatches$.boxRenamed(renamePatches);
+localPatches$.boxMoved(movePatches);
+
+// Unchanged.
+yield* on$(localPatches$, (patches) => applyPatches(patches));
+```
+
+A group member called from two places is reported the same way: give the
+second site its own member, even when it sends the same payload. The rule
+counts call sites in the code, not emissions at runtime: one `boxMoved(...)`
+call that runs on every pointer move is a single site.
+
+The rule follows, within one file, `source$` and `sourceGroup$` declared in a
+variable or a class property (also behind `yield*`), simple aliases
+(`const moved = group$.boxMoved`), and `.emit(...)`, `['emit'](...)` and member
+calls. It does not follow a source passed to another function or file. Test
+files are skipped. There is no autofix: naming why a site emits is your choice.
+
 ## Review resource and listener lifetimes
 
 These three warnings ship in `recommended` (and therefore in `effect` and

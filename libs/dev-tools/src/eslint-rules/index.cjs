@@ -16,6 +16,7 @@ const preferCraftComputedForReactiveArrayLength = require('./prefer-craft-comput
 const preferComputedLocalDependency = require('./prefer-computed-local-dependency.cjs');
 const craftSourceNameMatch = require('./craft-source-name-match.cjs');
 const craftSignalSourceNameMatch = require('./craft-signal-source-name-match.cjs');
+const noMultipleSourceEmissions = require('./no-multiple-source-emissions.cjs');
 const noCraftComputedSideEffects = require('./no-craft-computed-side-effects.cjs');
 const provideHostNameMatchComponent = require('./provide-host-name-match-component.cjs');
 const preferCraftHttpTransport = require('./prefer-craft-http-transport.cjs');
@@ -204,6 +205,7 @@ const plugin = {
     'prefer-computed-local-dependency': preferComputedLocalDependency,
     'craft-source-name-match': craftSourceNameMatch,
     'craft-signal-source-name-match': craftSignalSourceNameMatch,
+    'no-multiple-source-emissions': noMultipleSourceEmissions,
     'no-craft-computed-side-effects': noCraftComputedSideEffects,
     'provide-host-name-match-component': provideHostNameMatchComponent,
     'prefer-craft-http-transport': preferCraftHttpTransport,

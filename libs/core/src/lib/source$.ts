@@ -239,6 +239,123 @@ export function source$<T, Name extends string>(
   options: SourceOptions<T> = {},
 ): Source$<T, Name> {
   assertInCraftContext(source$);
+  const { readonlySource, emit } = buildSource<T, Name>(name, options);
+  const source = {
+    ...readonlySource,
+    emit: (value: T) => emit(value),
+    asReadonly: () => readonlySource,
+  } satisfies SourceInstance<T, Name>;
+
+  return Object.assign(createNamedPrimitiveGen(name, source), source);
+}
+
+type SourceGroupInstance<
+  T,
+  Name extends string,
+  Member extends string,
+> = ReadonlySource$<T, Name> & {
+  readonly asReadonly: () => ReadonlySource$<T, Name>;
+} & { readonly [K in Member]: (value: T) => void };
+
+/** A single hot stream with one named emitter per point of origin. */
+export type SourceGroup$<
+  T,
+  Name extends string,
+  Member extends string,
+> = SourceGroupInstance<T, Name, Member> &
+  NamedCraftPrimitiveGen<Name, SourceGroupInstance<T, Name, Member>>;
+
+const RESERVED_GROUP_MEMBERS = [
+  '',
+  'emit',
+  'asReadonly',
+  'subscribe',
+  'pipe',
+  'value',
+  'then',
+  'next',
+  'return',
+  'throw',
+  'constructor',
+  '__proto__',
+  'prototype',
+  'toString',
+  'toLocaleString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
+  '__craftResourceMethodStream',
+] as const;
+
+type ReservedGroupMember = (typeof RESERVED_GROUP_MEMBERS)[number];
+
+/**
+ * A source whose emissions are named after why they happen. Each member is an
+ * emitter (`group$.boxMoved(patches)`); subscribers, `on$` and stream operators
+ * read the group as one source and receive the payload as is, without any
+ * envelope. The group has no generic `emit`.
+ *
+ * Pair it with the `craft-ts/no-multiple-source-emissions` ESLint rule: every
+ * `source$` and every group member is called from a single place in the code.
+ *
+ * @example
+ * ```typescript
+ * const localPatches$ = sourceGroup$<PatchBatch>()('localPatches$', [
+ *   'boxSelected',
+ *   'boxMoved',
+ * ]);
+ *
+ * localPatches$.boxSelected(selectionPatches); // in select
+ * localPatches$.boxMoved(movePatches); // in dragTo
+ *
+ * yield* on$(localPatches$, (patches) => applyPatches(patches));
+ * ```
+ */
+export function sourceGroup$<T = void>() {
+  return <
+    const Name extends string,
+    const Members extends readonly [string, ...string[]],
+  >(
+    name: Name,
+    members: Members &
+      (Extract<Members[number], ReservedGroupMember> extends never
+        ? unknown
+        : never),
+    options: SourceOptions<T> = {},
+  ): SourceGroup$<T, Name, Members[number]> => {
+    assertInCraftContext(sourceGroup$);
+    const seen = new Set<string>(RESERVED_GROUP_MEMBERS);
+    for (const member of members) {
+      if (seen.has(member))
+        throw new TypeError(
+          `Invalid or duplicate member '${member}' in source group '${name}'.`,
+        );
+      seen.add(member);
+    }
+    const { readonlySource, emit } = buildSource<T, Name>(name, options);
+    const writers = Object.fromEntries(
+      members.map((member) => [member, (value: T) => emit(value, member)]),
+    ) as unknown as {
+      readonly [K in Members[number]]: (value: T) => void;
+    };
+    const group = {
+      ...readonlySource,
+      asReadonly: () => readonlySource,
+      ...writers,
+    };
+    return Object.assign(createNamedPrimitiveGen(name, group), group);
+  };
+}
+
+function buildSource<T, Name extends string>(
+  name: Name,
+  options: SourceOptions<T>,
+) {
   const injector = inject(CraftInjector);
   const sourceInjector = ɵcreateHostTaggedInjector(injector, `source:${name}`);
 
@@ -299,7 +416,7 @@ export function source$<T, Name extends string>(
       complete: () => sink.complete(),
     });
 
-  const emit = (value: T) => {
+  const emit = (value: T, member?: string) => {
     if (hub.closed) return yieldableInvocation<never, void>(undefined);
     if (sendContextSession) {
       if (value instanceof Event && ɵwasReplayDomEventCaptured(value)) {
@@ -317,6 +434,7 @@ export function source$<T, Name extends string>(
         const correlationId = getCurrentStartCorrelationId();
         sendContextSession.capture('custom', 'emitted', {
           name,
+          ...(member === undefined ? {} : { member }),
           payload: value,
           source: 'source$',
           replayAddress,
@@ -330,7 +448,9 @@ export function source$<T, Name extends string>(
     return yieldableInvocation<never, void>(undefined);
   };
 
-  const readonlySource = {
+  const readonlySource: ReadonlySource$<T, Name> & {
+    readonly __craftResourceMethodStream: true;
+  } = {
     ...SourceBranded,
     __craftResourceMethodStream: true as const,
     [STREAM_RUN]: run,
@@ -340,19 +460,10 @@ export function source$<T, Name extends string>(
       pipeCraftStream(readonlySource as unknown as AnyCraftStream, operators),
   };
 
-  const source = {
-    ...readonlySource,
-    emit,
-    asReadonly: () => readonlySource,
-  } as unknown as SourceInstance<T, Name>;
-
   ɵregisterCraftReplayMethod(sourceInjector, (_receiver, args) =>
     emit(args[0] as T),
   );
-
-  const generator = createNamedPrimitiveGen(name, source);
-
-  return Object.assign(generator, source) as Source$<T, Name>;
+  return { readonlySource, emit };
 }
 
 function isReplayableNativeEvent(value: unknown): value is Event & {

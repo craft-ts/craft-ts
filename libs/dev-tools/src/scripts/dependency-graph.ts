@@ -325,6 +325,35 @@ const INSERTION_PIPES = new Set([
 ]);
 
 const SOURCE_CREATORS = new Set(['source$', 'signalSource']);
+
+/**
+ * The creator of a source call: `source$(...)`, `signalSource(...)`, or the
+ * curried `sourceGroup$<T>()('name', [...members])`.
+ */
+function sourceCreatorOf(call: CallExpression): string | undefined {
+  const expression = call.getExpression();
+  const text = expression.getText();
+  if (SOURCE_CREATORS.has(text)) return text;
+  if (
+    Node.isCallExpression(expression) &&
+    expression.getArguments().length === 0 &&
+    expression.getExpression().getText() === 'sourceGroup$'
+  )
+    return 'sourceGroup$';
+  return undefined;
+}
+
+/** The statically listed members of a `sourceGroup$` call. */
+function sourceGroupMembers(call: CallExpression): Set<string> | undefined {
+  const list = call.getArguments()[1];
+  if (!list || !Node.isArrayLiteralExpression(list)) return undefined;
+  const members = new Set<string>();
+  for (const element of list.getElements()) {
+    if (!Node.isStringLiteral(element)) return undefined;
+    members.add(element.getLiteralValue());
+  }
+  return members;
+}
 const CRAFT_HTTP_CLIENT_ROOTS = new Set([
   'CraftHttpClient',
   'CraftBinaryHttpClient',
@@ -438,6 +467,8 @@ type SourceInfo = {
   node: DependencyGraphNode;
   variableNames: Set<string>;
   call: CallExpression;
+  /** The named emitters of a `sourceGroup$`. */
+  members?: Set<string>;
 };
 
 type CraftHttpClientUsage = DependencyGraphHttpEndpoint;
@@ -2346,9 +2377,11 @@ function collectSources(
     for (const call of sourceFile.getDescendantsOfKind(
       SyntaxKind.CallExpression,
     )) {
-      const creator = call.getExpression().getText();
-      if (!SOURCE_CREATORS.has(creator)) continue;
+      const creator = sourceCreatorOf(call);
+      if (!creator) continue;
       const name = getStringArgument(call, 0) ?? creator;
+      const members =
+        creator === 'sourceGroup$' ? sourceGroupMembers(call) : undefined;
       const variableNames = new Set<string>();
       const declaration = call.getFirstAncestorByKind(
         SyntaxKind.VariableDeclaration,
@@ -2367,7 +2400,12 @@ function collectSources(
         },
         call,
       );
-      builder.sources.push({ node, variableNames, call });
+      builder.sources.push({
+        node,
+        variableNames,
+        call,
+        ...(members ? { members } : {}),
+      });
     }
   }
 }
@@ -4990,7 +5028,15 @@ function addSourceInteractions(
         );
         if (!directSourceAccess && !exposedMachineSourceAccess) continue;
         const owner = ownerNodeForAst(builder, access, ownerId);
-        if (text.endsWith('.emit') || text.endsWith('.set')) {
+        const groupMember =
+          directSourceAccess && source.members?.has(text.slice(name.length + 1))
+            ? text.slice(name.length + 1)
+            : undefined;
+        if (
+          groupMember !== undefined ||
+          text.endsWith('.emit') ||
+          text.endsWith('.set')
+        ) {
           const templateRole =
             usage === 'template' ? templateRoleOf(access) : undefined;
           const templateHandlerId =
@@ -5000,7 +5046,9 @@ function addSourceInteractions(
               ? templateEventHandlerIdOf(builder, access)
               : undefined;
           addEdge(builder, owner.id, source.node.id, 'writes', 'ast', {
-            operation: text.split('.').pop(),
+            operation:
+              groupMember === undefined ? text.split('.').pop() : 'emit',
+            ...(groupMember === undefined ? {} : { members: [groupMember] }),
             callSite: {
               filePath: access.getSourceFile().getFilePath(),
               line: access.getStartLineNumber(),
@@ -8080,8 +8128,9 @@ function stableFamilyKey(
       return `${owner}/${primitive}:${name}`;
     }
     case 'source': {
-      if (!SOURCE_CREATORS.has(callee)) return undefined;
-      return `${owner}/${callee}:${getStringArgument(call, 0) ?? callee}`;
+      const creator = sourceCreatorOf(call);
+      if (!creator) return undefined;
+      return `${owner}/${creator}:${getStringArgument(call, 0) ?? creator}`;
     }
     case 'component':
       return callee === 'craftComponent'
@@ -9971,7 +10020,15 @@ function addEdge(
               JSON.stringify(candidate) === JSON.stringify(context),
           ) === index,
       );
+      const previousMembers = Array.isArray(existing.details?.['members'])
+        ? (existing.details?.['members'] as unknown[])
+        : [];
       existing.details = { ...(existing.details ?? {}), ...details };
+      if (Array.isArray(details['members'])) {
+        existing.details['members'] = [
+          ...new Set([...previousMembers, ...details['members']]),
+        ];
+      }
       if (templateContexts.length > 0) {
         existing.details['templateContexts'] = templateContexts;
       }

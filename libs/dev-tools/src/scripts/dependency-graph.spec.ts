@@ -56,6 +56,7 @@ declare function craftStateMachine(...args: unknown[]): unknown;
 declare function transitionStep(...args: unknown[]): unknown;
 declare function initStateMachine(...args: unknown[]): unknown;
 declare function source$(...args: unknown[]): unknown;
+declare function sourceGroup$(): (...args: unknown[]) => any;
 declare function craftEffect(...args: unknown[]): unknown;
 declare function craftComputed(...args: unknown[]): unknown;
 declare function craftMethod(...args: unknown[]): unknown;
@@ -1405,6 +1406,52 @@ describe('analyzeDependencyGraph insertions', () => {
         (edge) =>
           graph.nodes.find((node) => node.id === edge.to)?.label ===
           'change$ (source$)',
+      ),
+    ).toBe(true);
+  });
+
+  it('graphs a sourceGroup$ as one source written by each named member', async () => {
+    const root = await fixture({
+      'boxes.ts': `
+        ${CRAFT_STUBS}
+
+        const Boxes = craftComponent('Boxes', function* () {
+            const patches$ = sourceGroup$<string[]>()('patches$', [
+              'boxSelected',
+              'boxMoved',
+            ]);
+            const boxes = yield* state('boxes', [], function* ({ set }) {
+              yield* on$(patches$, (patches) => set(patches));
+            });
+            return div([
+              button({ *click() { patches$.boxSelected(['select']); } }, ['select']),
+              button({ *click() { patches$.boxMoved(['move']); } }, ['move']),
+            ]);
+        });
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    const [group] = nodeByLabel(graph, 'patches$ (sourceGroup$)');
+    expect(group).toMatchObject({
+      kind: 'source',
+      details: { creator: 'sourceGroup$' },
+    });
+    const writes = edgesFrom(graph, 'Boxes', 'writes').filter(
+      (edge) => edge.to === group?.id,
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.details).toMatchObject({
+      operation: 'emit',
+      members: ['boxSelected', 'boxMoved'],
+    });
+    expect(
+      graph.edges.some(
+        (edge) => edge.from === group?.id && edge.kind === 'triggers',
       ),
     ).toBe(true);
   });

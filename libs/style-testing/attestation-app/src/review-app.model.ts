@@ -15,6 +15,7 @@ import {
   query,
   queryParams,
   source$,
+  sourceGroup$,
   state,
   craftPrivate,
   craftExpose,
@@ -162,11 +163,21 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
   { name: 'ReviewAppModel', providedIn: 'toProvide' },
   function* () {
     const { navigateToView } = yield* ReviewNavigation();
-    const navigation$ = source$<number, 'navigation$'>('navigation$');
-    const decisionSubmitted$ = source$<
-      ReviewDecisionRequest | readonly ReviewDecisionRequest[],
-      'decisionSubmitted$'
-    >('decisionSubmitted$');
+    const navigation$ = sourceGroup$<number>()('navigation$', [
+      'templateGroupNavigated',
+      'previousCardSelected',
+      'nextCardSelected',
+      'cardSelected',
+    ]);
+    const decisionSubmitted$ = sourceGroup$<
+      ReviewDecisionRequest | readonly ReviewDecisionRequest[]
+    >()('decisionSubmitted$', [
+      'applicationCapturesDecided',
+      'templateSelectionAccepted',
+      'templateSelectionRejected',
+      'cardDecided',
+      'cardRetired',
+    ]);
     const decisionReopened$ = source$<
       ReviewDecisionReopenRequest,
       'decisionReopened$'
@@ -203,13 +214,14 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       number,
       'folderLayoutApplyRequested$'
     >('folderLayoutApplyRequested$');
-    const mentionEdited$ = source$<
-      {
-        readonly mentions: readonly Mention[];
-        readonly note: string;
-      },
-      'mentionEdited$'
-    >('mentionEdited$');
+    const mentionEdited$ = sourceGroup$<{
+      readonly mentions: readonly Mention[];
+      readonly note: string;
+    }>()('mentionEdited$', [
+      'mentionAdded',
+      'mentionRetargeted',
+      'mentionRemoved',
+    ]);
 
     const navigationParams = yield* craftPrivate(
       queryParams(
@@ -1569,7 +1581,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               ]
             : [];
         });
-        if (requests.length) decisionSubmitted$.emit(requests);
+        if (requests.length)
+          decisionSubmitted$.applicationCapturesDecided(requests);
       },
     );
     yield* craftComputed('applicationCaptures', function* () {
@@ -1749,7 +1762,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
           revision: card.revision,
           verdict: 'ok',
         }));
-      if (requests.length) decisionSubmitted$.emit(requests);
+      if (requests.length)
+        decisionSubmitted$.templateSelectionAccepted(requests);
     });
     yield* craftMethod('cancelTemplateReject', function* () {
       yield* rejectionAttempted.clear();
@@ -1769,7 +1783,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
           verdict: 'rejected',
           note: writtenNote,
         }));
-      if (requests.length) decisionSubmitted$.emit(requests);
+      if (requests.length)
+        decisionSubmitted$.templateSelectionRejected(requests);
     });
     yield* craftMethod('navigateTemplateGroup', function* (offset: number) {
       const groups = yield* templateReviewGroups();
@@ -1780,7 +1795,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       );
       if (!card) return;
       clearReason();
-      navigation$.emit(index + offset);
+      navigation$.templateGroupNavigated(index + offset);
       yield* navigationParams.setScenarioForTemplateGroup(card.shape);
     });
     yield* craftMethod('delegateTemplateSelection', function* () {
@@ -1801,7 +1816,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       const card = (yield* cards())[nextIndex];
       if (!card) return;
       clearReason();
-      navigation$.emit(nextIndex);
+      navigation$.previousCardSelected(nextIndex);
       yield* navigationParams.setScenarioPrevious(card.shape);
     });
     yield* craftMethod('moveNext', function* () {
@@ -1811,14 +1826,14 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       const card = list[nextIndex];
       if (!card) return;
       clearReason();
-      navigation$.emit(nextIndex);
+      navigation$.nextCardSelected(nextIndex);
       yield* navigationParams.setScenarioNext(card.shape);
     });
     yield* craftMethod('selectCard', function* (index: number) {
       const card = (yield* cards())[index];
       if (!card) return;
       clearReason();
-      navigation$.emit(index);
+      navigation$.cardSelected(index);
       yield* navigationParams.setScenarioForCardSelection(card.shape);
     });
     yield* craftMethod(
@@ -1913,7 +1928,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
           const id = livePick;
           live.remove();
           livePick = undefined;
-          mentionEdited$.emit({
+          mentionEdited$.mentionRemoved({
             mentions: known.filter((one) => one.id !== id),
             note: textOf(field),
           });
@@ -1923,7 +1938,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         if (live && livePick !== undefined) {
           const id = livePick;
           relabelChip(live, paths);
-          mentionEdited$.emit({
+          mentionEdited$.mentionRetargeted({
             mentions: known.map((one) => (one.id === id ? { id, paths } : one)),
             note: textOf(field),
           });
@@ -1974,7 +1989,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         caret = after.cloneRange();
         livePick = id;
 
-        mentionEdited$.emit({
+        mentionEdited$.mentionAdded({
           mentions: [...known, { id, paths }],
           note: textOf(field),
         });
@@ -2051,7 +2066,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         return;
       }
       const pointed = yield* findings();
-      decisionSubmitted$.emit({
+      decisionSubmitted$.cardDecided({
         shape: card.shape,
         id: card.id,
         revision: card.revision,
@@ -2073,7 +2088,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         reviewDocument.getElementById(NOTE_ID)?.focus();
         return;
       }
-      decisionSubmitted$.emit({
+      decisionSubmitted$.cardRetired({
         shape: card.shape,
         id: card.id,
         revision: card.revision,

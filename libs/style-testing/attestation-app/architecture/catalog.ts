@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "3b5e598cbb3dab25",
+  "graphHash": "0823e3b95de3faeb",
   "routes": [
     "",
     "application",
@@ -450,13 +450,13 @@ export const architectureCatalog = {
     "clearFilters$ (source$)",
     "closeReviewRequested$ (source$)",
     "decisionReopened$ (source$)",
-    "decisionSubmitted$ (source$)",
+    "decisionSubmitted$ (sourceGroup$)",
     "folderLayoutApplyRequested$ (source$)",
     "iterationDialogClosed$ (source$)",
     "iterationDialogRequested$ (source$)",
     "iterationHandoffRequested$ (source$)",
-    "mentionEdited$ (source$)",
-    "navigation$ (source$)",
+    "mentionEdited$ (sourceGroup$)",
+    "navigation$ (sourceGroup$)",
     "regenerationConfirmed$ (source$)",
     "regenerationDialogClosed$ (source$)",
     "regenerationDialogRequested$ (source$)",

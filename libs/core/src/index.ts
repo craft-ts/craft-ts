@@ -774,7 +774,9 @@ export * from './lib/resource-method-stream';
 export {
   type ReadonlySource$,
   source$,
+  sourceGroup$,
   type Source$,
+  type SourceGroup$,
   type SourceDependency,
   type SourceInstance,
   type SourceOptions,
