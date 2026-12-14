@@ -32,12 +32,12 @@ function signupForm(loader: (value: Signup) => Promise<unknown>, withValidation 
     state(
       'signupForm',
       { name: 'Ada', email: 'ada@example.com' } satisfies Signup,
-      insertForm(
-        ...(withValidation
-          ? [insertFormAttributes(() => ({ validators: [cRequired()] }))]
-          : []),
-        insertFormSubmit(submit),
-      ) as never,
+      (withValidation
+        ? insertForm(
+            insertFormAttributes(() => ({ validators: [cRequired()] })),
+            insertFormSubmit(submit),
+          )
+        : insertForm(insertFormSubmit(submit))) as never,
     ),
   ) as any;
 }

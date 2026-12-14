@@ -32,7 +32,7 @@ describe('[COND] montage conditionnel', () => {
       inject(DestroyRef).onDestroy(released);
       return span({ id: 'child' }, 'enfant');
     });
-    const view = await mount(() => div([ifNode('shown', () => shown(), () => Child({}))]));
+    const view = await mount(() => div([ifNode('shown', function* () { return shown(); }, () => Child({}))]));
     expect(view.element.querySelector('#child')).not.toBeNull();
     shown.set(false);
     await view.flush();
@@ -48,7 +48,7 @@ describe('[COND] montage conditionnel', () => {
     const view = await mount(() =>
       div([
         p(() => String(noise())),
-        ifNode('shown', () => shown(), () => span({ id: 'stable' }, 'x')),
+        ifNode('shown', function* () { return shown(); }, () => span({ id: 'stable' }, 'x')),
       ]),
     );
     const node = view.element.querySelector('#stable');
@@ -65,7 +65,7 @@ describe('[COND] montage conditionnel', () => {
       const n = craftSignal(0);
       return button({ click: () => n.update((v) => v + 1) }, () => String(n()));
     });
-    const view = await mount(() => div([ifNode('shown', () => shown(), () => Counter({}))]));
+    const view = await mount(() => div([ifNode('shown', function* () { return shown(); }, () => Counter({}))]));
     view.element.querySelector('button')!.click();
     await view.flush();
     expect(view.element.querySelector('button')!.textContent).toBe('1');
@@ -81,7 +81,7 @@ describe('[COND] montage conditionnel', () => {
     const mid = craftSignal(false);
     const view = await mount(() => [
       span({ class: 'a' }, 'A'),
-      ifNode('mid', () => mid(), () => span({ class: 'm' }, 'M')),
+      ifNode('mid', function* () { return mid(); }, () => span({ class: 'm' }, 'M')),
       span({ class: 'c' }, 'C'),
     ]);
     expect(view.element.textContent).toBe('AC');
@@ -129,7 +129,7 @@ describe('[COND] montage conditionnel', () => {
         forNode(
           () => items(),
           { track: (n: number) => n },
-          () => li([ifNode('yes', () => true, () => Inner({}))]),
+          () => li([ifNode('yes', function* () { return true; }, () => Inner({}))]),
         ),
       ),
     );
@@ -161,7 +161,7 @@ describe('[PORTAL] portails', () => {
   it('[PORTAL-02] portail conditionnel : retiré et recréé sans doublon — solid <Portal> « toggle »', async () => {
     const open = craftSignal(true);
     const Root = craftComponent('PortalToggle', () =>
-      div(ifNode('open', () => open(), () => portalNode('body', div({ role: 'menu' }, 'M')))),
+      div(ifNode('open', function* () { return open(); }, () => portalNode('body', div({ role: 'menu' }, 'M')))),
     );
     const view = await renderCraftComponent(Root);
     for (const state of [false, true, false, true]) {

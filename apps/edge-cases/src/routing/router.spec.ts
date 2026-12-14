@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CraftRouterOutlet,
   craftComponent,
+  loadCraftComponent,
   deferNode,
   div,
   p,
@@ -29,7 +30,7 @@ import {
   queryParams,
   withProviders,
 } from '@craft-ts/core';
-import { mountRouter, page } from '../support/router';
+import { mountRouter, page, lazy } from '../support/router';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -110,12 +111,12 @@ describe('[GUARD] guards, redirections, routes authentifiées', () => {
   const buildApp = () => {
     const loggedIn = craftSignal(false);
     const { edgeGuardRoutes: appRoutes } = craftRoutes('edgeGuard', [
-      craftRoute('login', { component: page('Login') as never }),
-      craftRoute('public', { component: page('Public') as never }),
+      craftRoute('login', { ...lazy('Login') }),
+      craftRoute('public', { ...lazy('Public') }),
       craftRoute(
         'secret',
         {
-          component: page('Secret') as never,
+          ...lazy('Secret'),
           canActivate: function* () {
             return loggedIn() ? true : craftException({ _tag: 'NOT_AUTHENTICATED' });
           },
@@ -209,12 +210,12 @@ describe('[NAV] navigation : historique, redirections, liens, navigations concur
     });
     const { edgeRaceRoutes } = craftRoutes('edgeRace', [
       craftRoute('slow', {
-        component: page('Slow') as never,
+        ...lazy('Slow'),
         canActivate: function* () {
           return yield* slow();
         },
       }),
-      craftRoute('fast', { component: page('Fast') as never }),
+      craftRoute('fast', { ...lazy('Fast') }),
     ]);
     const r = await mountRouter(edgeRaceRoutes.toRoutes(), '/fast');
     const first = r.router.navigateByUrl('/slow');
@@ -229,6 +230,8 @@ describe('[NAV] navigation : historique, redirections, liens, navigations concur
   });
 });
 
+const parentShell = craftComponent('EdgeParentShell', () => div([p('ParentPage'), CraftRouterOutlet({})]));
+
 describe('[LOAD] loaders, pending UI, données différées', () => {
   const resolveAfter = (ms: number, value: string) =>
     craftResolve(function* () {
@@ -239,9 +242,9 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
   it('[LOAD-01] pending UI : la page quittée reste (stay), puis le pending apparaît, puis la cible — TanStack pendingMs/pendingMinMs « pending component »', async () => {
     vi.useFakeTimers();
     const { edgePendingRoutes } = craftRoutes('edgePending', [
-      craftRoute('home', { component: page('Home') as never }),
+      craftRoute('home', { ...lazy('Home') }),
       craftRoute('slow', {
-        component: page('Target') as never,
+        ...lazy('Target'),
         pendingComponent: craftRouteTarget(page('Pending') as never),
         stayMs: 100,
         blankMs: 100,
@@ -266,9 +269,9 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
   it('[LOAD-02] navigation rapide (sous stayMs) : jamais de pending ni de page blanche — TanStack « pendingMs avoids flash »', async () => {
     vi.useFakeTimers();
     const { edgeFastRoutes } = craftRoutes('edgeFast', [
-      craftRoute('home', { component: page('Home') as never }),
+      craftRoute('home', { ...lazy('Home') }),
       craftRoute('quick', {
-        component: page('QuickTarget') as never,
+        ...lazy('QuickTarget'),
         pendingComponent: craftRouteTarget(page('QuickPending') as never),
         stayMs: 300,
         blankMs: 100,
@@ -301,12 +304,12 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
         return ms;
       });
     const { edgeParallelRoutes } = craftRoutes('edgeParallel', [
-      craftRoute('home', { component: page('Home') as never }),
+      craftRoute('home', { ...lazy('Home') }),
       craftRoute('parent', {
-        component: craftComponent('EdgeParentShell', () => div([p('ParentPage'), CraftRouterOutlet({})])) as never,
+        ...loadCraftComponent(async () => parentShell),
         resolve: tracked(400),
         children: [
-          craftRoute('child', { component: page('ChildPage') as never, resolve: tracked(400) }),
+          craftRoute('child', { ...lazy('ChildPage'), resolve: tracked(400) }),
         ],
       } as never),
     ]);

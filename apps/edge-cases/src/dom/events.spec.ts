@@ -49,7 +49,7 @@ describe('[EVENT] événements', () => {
   it('[EVENT-04] un élément inséré après coup (ifNode) reçoit ses événements — solid delegation « dynamically inserted node »', async () => {
     const shown = craftSignal(false);
     const click = vi.fn();
-    const view = await mount(() => div([ifNode('shown', () => shown(), () => button({ click }, 'late'))]));
+    const view = await mount(() => div([ifNode('shown', function* () { return shown(); }, () => button({ click }, 'late'))]));
     shown.set(true);
     await view.flush();
     view.element.querySelector('button')!.click();
@@ -60,7 +60,7 @@ describe('[EVENT] événements', () => {
   it('[EVENT-05] après démontage, un clic sur le nœud détaché n’appelle plus le handler — vue runtime-dom modules/events.spec « should unmount listeners »', async () => {
     const shown = craftSignal(true);
     const click = vi.fn();
-    const view = await mount(() => div([ifNode('shown', () => shown(), () => button({ click }, 'x'))]));
+    const view = await mount(() => div([ifNode('shown', function* () { return shown(); }, () => button({ click }, 'x'))]));
     const detached = view.element.querySelector('button')!;
     shown.set(false);
     await view.flush();

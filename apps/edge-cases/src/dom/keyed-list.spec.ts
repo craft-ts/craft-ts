@@ -23,7 +23,7 @@ async function table(initial: Row[]) {
   const labelReads = vi.fn();
   const view = await mountView({ data, selected }, (m) =>
     ul(
-      forNode(m.data, { track: (row: Row) => row.id }, (row: any) =>
+      forNode(data, { track: (row: Row) => row.id }, (row: any) =>
         li(
           {
             'data-id': function* () {
@@ -125,8 +125,9 @@ describe('[LIST] js-framework-benchmark : opérations sur 1 000 lignes', () => {
   });
 
   // Mesuré : 1 000 lignes ≈ 0,15 s, 10 000 lignes ≈ 12 s (×85 pour ×10 de données)
-  // alors que le DOM natif de jsdom reste linéaire (×8). FRICTION: F-05
-  it.fails('[LIST-07] create 10 000 rows : coût linéaire (≤ ×25 pour ×10 de données) — « 07_create10k »', async () => {
+  // alors que le DOM natif de jsdom reste linéaire (×8). Ici 1 000 → 4 000 pour
+  // garder la suite rapide : linéaire ≈ ×4, quadratique ≈ ×16. FRICTION: F-05
+  it.fails('[LIST-07] create 10 000 rows : coût linéaire (ici ≤ ×8 pour ×4 de données) — « 07_create10k »', async () => {
     const time = async (count: number) => {
       const started = performance.now();
       const { view } = await table(build(count));
@@ -136,8 +137,8 @@ describe('[LIST] js-framework-benchmark : opérations sur 1 000 lignes', () => {
       return elapsed;
     };
     const small = await time(1000);
-    const large = await time(10_000);
-    expect(large / small).toBeLessThan(25);
+    const large = await time(4000);
+    expect(large / small).toBeLessThan(8);
   }, 120_000);
 
   it('[LIST-08] append 1 000 rows à 1 000 : les 1 000 premières lignes sont conservées — « 08_create1k-after1k_x2 »', async () => {
@@ -168,7 +169,7 @@ describe('[LIST] réordonnancement, clés, état local', () => {
     const data = craftSignal(ids.map((id) => ({ id })));
     const view = await mountView({ data }, (m) =>
       div(
-        forNode(m.data, { track: (row: { id: number }) => row.id }, (row: any) =>
+        forNode(data, { track: (row: { id: number }) => row.id }, (row: any) =>
           div({ 'data-id': function* () { return (yield* row()).id; } }, [
             input({ type: 'text', 'aria-label': 'champ' }),
             span('label'),
@@ -211,7 +212,7 @@ describe('[LIST] réordonnancement, clés, état local', () => {
     const view = await mountView({ data }, (m) =>
       ul(
         forNode(
-          m.data,
+          data,
           { track: (n: number) => n, empty: () => li({ class: 'empty' }, 'rien') },
           (n: any) => li({ class: 'item' }, function* () { return String(yield* n()); }),
         ),
@@ -235,7 +236,7 @@ describe('[LIST] réordonnancement, clés, état local', () => {
     try {
       const made = await mountView({ data }, (m) =>
         ul(
-          forNode(m.data, { track: (n: number) => n }, (n: any) =>
+          forNode(data, { track: (n: number) => n }, (n: any) =>
             li({ class: 'item' }, function* () { return String(yield* n()); }),
           ),
         ),

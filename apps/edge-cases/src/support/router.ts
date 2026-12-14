@@ -1,5 +1,6 @@
 import {
   CraftRouterOutlet,
+  loadCraftComponent,
   craftComponent,
   p,
   renderCraftComponent,
@@ -52,3 +53,6 @@ export async function mountRouter(
   const text = () => rendered.element.textContent ?? '';
   return { rendered, router, go, text, location: () => window.location.pathname + window.location.search };
 }
+
+/** Cible de route paresseuse, comme `craftRoute` l'attend. */
+export const lazy = (name: string) => loadCraftComponent(async () => page(name) as never);

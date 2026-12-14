@@ -101,8 +101,16 @@ describe('[ASYNC] query : courses, annulation, déduplication', () => {
   it('[ASYNC-05] `enabled: false` : des paramètres `undefined` ne chargent pas, puis chargent dès qu’ils existent — TanStack useQuery « enabled »', () =>
     inCraft(async () => {
       const id = craftSignal<string | undefined>(undefined);
-      const loader = vi.fn(async ({ params }: { params: string }) => params);
-      const q = craftUse(query('enabled', { params: () => id(), loader }));
+      const loader = vi.fn();
+      const q = craftUse(
+        query('enabled', {
+          params: () => id(),
+          loader: async ({ params }) => {
+            loader(params);
+            return params;
+          },
+        }),
+      );
       await settle();
       expect(loader).not.toHaveBeenCalled();
       expect(craftUse(q.status())).toBe('idle');

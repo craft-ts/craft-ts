@@ -184,11 +184,11 @@ describe('[MUT] mutations', () => {
       craftUse(
         query(
           'seen',
-          { params: () => 1, loader: async () => 'init' },
+          { params: () => 1, loader: async () => ({ text: 'init' }) },
           insertReactOnMutation(save, {
             update: ({ mutationValue }) => {
               seen(mutationValue);
-              return mutationValue;
+              return { text: mutationValue };
             },
           }),
         ),
