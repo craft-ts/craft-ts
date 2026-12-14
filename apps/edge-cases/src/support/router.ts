@@ -4,7 +4,7 @@ import {
   p,
   renderCraftComponent,
 } from '@craft-ts/component';
-import { provideCraftRouter, runInCraftContext } from '@craft-ts/core';
+import { provideCraftRouter, runInCraftContext, withHashLocation } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 
 /** Page minimale qui affiche son nom. */
@@ -27,10 +27,18 @@ export async function settleRouter(flush: () => Promise<void>) {
 }
 
 /** Monte un routeur + outlet dans jsdom et rend la main sur la navigation. */
-export async function mountRouter(routes: unknown[], url = '/') {
+export async function mountRouter(
+  routes: unknown[],
+  url = '/',
+  options: { providers?: unknown[]; hash?: boolean } = {},
+) {
   window.history.replaceState(null, '', url);
+  const features = options.hash ? [withHashLocation()] : [];
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
-    providers: provideCraftRouter(routes as never) as never,
+    providers: [
+      ...((provideCraftRouter as (...args: unknown[]) => unknown[])(routes, ...features)),
+      ...(options.providers ?? []),
+    ] as never,
   });
   const router = runInCraftContext(
     rendered.injector,
