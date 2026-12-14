@@ -167,7 +167,7 @@ describe('[LIST] js-framework-benchmark : opérations sur 1 000 lignes', () => {
 describe('[LIST] réordonnancement, clés, état local', () => {
   async function fields(ids: number[]) {
     const data = craftSignal(ids.map((id) => ({ id })));
-    const view = await mountView({ data }, (m) =>
+    const view = await mountView({ data }, (_m) =>
       div(
         forNode(data, { track: (row: { id: number }) => row.id }, (row: any) =>
           div({ 'data-id': function* () { return (yield* row()).id; } }, [
@@ -209,7 +209,7 @@ describe('[LIST] réordonnancement, clés, état local', () => {
 
   it('[LIST-12] bloc `empty` : affiché pour une liste vide, retiré dès qu’une ligne arrive — craft interpreter.spec « renders the empty block » / solid <For fallback>', async () => {
     const data = craftSignal<number[]>([]);
-    const view = await mountView({ data }, (m) =>
+    const view = await mountView({ data }, (_m) =>
       ul(
         forNode(
           data,
@@ -234,7 +234,7 @@ describe('[LIST] réordonnancement, clés, état local', () => {
     let failure: unknown;
     let view: Awaited<ReturnType<typeof table>>['view'] | undefined;
     try {
-      const made = await mountView({ data }, (m) =>
+      const made = await mountView({ data }, (_m) =>
         ul(
           forNode(data, { track: (n: number) => n }, (n: any) =>
             li({ class: 'item' }, function* () { return String(yield* n()); }),

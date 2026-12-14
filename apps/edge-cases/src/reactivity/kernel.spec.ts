@@ -382,7 +382,7 @@ describe('[REACT] cycle de vie des effets, nettoyage, ownership', () => {
   it('[REACT-26] un effet peut s’arrêter lui-même pendant son exécution — preact « should allow disposing a running effect »', () => {
     const s = craftSignal(0);
     const run = vi.fn();
-    let stop = () => {};
+    let stop = (): void => undefined;
     stop = effect(() => {
       run(s());
       if (s() === 1) stop();

@@ -4,7 +4,7 @@
  * solid-js dom-expressions (délégation), preact test/browser/events.test.js.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { button, div, form, input, span, ifNode, p } from '@craft-ts/component';
+import { button, div, form, input, ifNode, p } from '@craft-ts/component';
 import { craftSignal } from '@craft-ts/core';
 import { mount } from '../support/mount';
 
