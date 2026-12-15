@@ -1886,6 +1886,7 @@ it.each(['plain', 'effect'] as const)(
     expect(configs[preset].rules).toMatchObject({
       'craft-ts/server-function-client-match': 'error',
       'craft-ts/prefer-insert-state-react-on-mutation': 'error',
+      'craft-ts/no-attempt-params-replay': 'error',
       'craft-ts/require-listener-cleanup': 'warn',
       'craft-ts/no-mutation-bound-to-state': 'warn',
       'craft-ts/no-event-started-timer': 'warn',
