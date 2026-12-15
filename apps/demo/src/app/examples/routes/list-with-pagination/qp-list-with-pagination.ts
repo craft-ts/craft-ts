@@ -20,7 +20,7 @@ import {
   craftExpose,
   insertPaginationPlaceholderData,
   insertQueryPipe,
-  insertStoragePersister,
+  insertQueryCache,
   craftUnique,
   query,
 } from '@craft-ts/core';
@@ -48,7 +48,7 @@ export const { QpListWithPaginationView, provideQpListWithPaginationView } =
           },
         },
         insertQueryPipe(
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'demo-app',
               key: 'route-list-with-pagination',

@@ -15,6 +15,7 @@ import {
   insertReloadInterval,
   query,
   retry,
+  type QueryCacheOptions,
 } from '@craft-ts/core';
 import { deferred, inCraft, settle } from '../support/async';
 
@@ -297,14 +298,14 @@ describe('[ASYNC] query : erreurs, retry, reload', () => {
       expect(craftUse(q.value())).toBe(2);
     }));
 
-  const cached = (options: Parameters<typeof insertQueryCache>[0]) => {
+  const cached = (options: QueryCacheOptions) => {
     const id = craftSignal('a');
     const loader = vi.fn(async ({ params }: { params: string }) => params);
     craftUse(
       query(
         'cache',
         { params: () => id(), identifier: (p: string) => p, loader },
-        insertQueryCache<string>(options),
+        insertQueryCache(options),
       ),
     );
     return { id, loader };
