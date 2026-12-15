@@ -1,4 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from 'vitest';
+import { craftMethod } from './craft-method';
+import { rawReactiveFacade } from './reactive-read';
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { mutation } from './mutation';
@@ -278,5 +288,57 @@ describe('insertDeferWhenOffline', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     // Once it is really being sent, exhaust applies as usual.
     expect(craftUse(submit.deferredCount())).toBe(0);
+  });
+
+  it('types the params of what waits from the mutation', () => {
+    const { resource } = message();
+    expectTypeOf(craftUse(resource.deferred())).toEqualTypeOf<
+      readonly {
+        readonly identifier?: string;
+        readonly params: { text: string };
+      }[]
+    >();
+  });
+
+  it('drops an intention from the journal when its entry is destroyed', async () => {
+    const sent: string[] = [];
+    const resource = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        mutation(
+          'dropped',
+          {
+            method: (text: string) => ({ text }),
+            identifier: ({ text }: { text: string }) => text,
+            loader: async ({ params }) => {
+              sent.push(params.text);
+              return { text: params.text };
+            },
+          },
+          // One insertion that also lets the test destroy an entry on its own,
+          // as `resetResource` does for an indexed resource.
+          function* (context: any) {
+            yield* insertDeferWhenOffline()(context);
+            yield* craftMethod('drop', (id: string) =>
+              rawReactiveFacade(context.resourceById).resetResource(id),
+            );
+          },
+        ),
+      ),
+    ) as any;
+    goOffline();
+    resource.mutate('a');
+    resource.mutate('b');
+    expect(craftUse(resource.deferredCount())).toBe(2);
+    resource.drop('a');
+    expect(
+      craftUse(resource.deferred()).map(
+        (d: { identifier?: string }) => d.identifier,
+      ),
+    ).toEqual(['b']);
+    resource.drop('b');
+    expect(craftUse(resource.isDeferring())).toBe(false);
+    goOnline();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(sent).toEqual([]);
   });
 });

@@ -13,7 +13,8 @@ import {
 } from './browser-boundaries';
 import type { GetServiceYields } from './craft-service';
 import { craftUse } from './craft-use';
-import type { Signal } from './host/craft-compat';
+import type { Signal, WritableSignal } from './host/craft-compat';
+import type { YieldableReactiveSignal } from './reactive-read';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import {
   ɵexposeInsertionRecord,
@@ -73,11 +74,17 @@ export type DeferredIntent<Params = unknown> = {
  * sendMessage.isDeferring(); // true while an intention waits for the network
  * ```
  */
-export function insertDeferWhenOffline<ResourceParams = unknown>() {
-  return function* ({
+export function insertDeferWhenOffline() {
+  return function* <ResourceParams>({
     events$,
   }: {
     readonly events$: ResourceAttemptEvents;
+    // Both contexts (with and without `identifier`) carry the params source:
+    // it is what gives `deferred()` its typed `params`.
+    readonly resourceParamsSrc: YieldableReactiveSignal<
+      WritableSignal<ResourceParams | undefined>,
+      'resourceParamsSrc'
+    >;
   }): Generator<
     | ExposeRequestsOf<{
         deferredCount: Signal<number>;
@@ -135,17 +142,22 @@ export function insertDeferWhenOffline<ResourceParams = unknown>() {
         if (journal().length > 0) sendWaiting({ key: intent.identifier });
         return false;
       }
-      journal.set([
-        ...without(intent.identifier),
-        {
-          key: intent.identifier,
-          ...(intent.identifier === undefined
-            ? {}
-            : { identifier: intent.identifier }),
-          params: unwrapMethodParams(intent.params) as ResourceParams,
-          launch: intent.launch,
-        },
-      ]);
+      const entry: Held = {
+        key: intent.identifier,
+        ...(intent.identifier === undefined
+          ? {}
+          : { identifier: intent.identifier }),
+        params: unwrapMethodParams(intent.params) as ResourceParams,
+        launch: intent.launch,
+      };
+      journal.set([...without(intent.identifier), entry]);
+      // An entry destroyed on its own will never send: the journal must not
+      // announce a send that cannot happen.
+      intent.destroyed.addEventListener(
+        'abort',
+        () => journal.set(journal().filter((held) => held !== entry)),
+        { once: true },
+      );
       return true;
     };
     const holding = ɵholdResourceAttempts(events$, hold);
