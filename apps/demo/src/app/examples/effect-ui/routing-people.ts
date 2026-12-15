@@ -153,7 +153,10 @@ const EffectPeople = craftComponent('EffectPeople', () =>
         { class: example.list },
         forNode(
           EffectPeopleView.people.settledValue,
-          { track: (person) => person.id },
+          {
+            track: (person) => person.id,
+            empty: () => li('No matching people'),
+          },
           (person) =>
             li(
               { class: example.item },
