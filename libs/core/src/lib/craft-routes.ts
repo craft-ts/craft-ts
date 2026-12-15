@@ -2667,6 +2667,7 @@ function compileInlineChild(child: unknown): unknown {
   ];
   return {
     ...rest,
+    // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
     ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     ...(Array.isArray(children)
       ? { children: children.map(compileInlineChild) }
@@ -3347,6 +3348,7 @@ export function craftRoutes<
         autoProviders.length > 0 || resolvedRouteProviders.length
           ? [...autoProviders, ...resolvedRouteProviders]
           : undefined,
+      // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
       ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     } as CraftCompiledRoute;
   }
