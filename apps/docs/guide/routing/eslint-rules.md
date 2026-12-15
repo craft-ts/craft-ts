@@ -1503,6 +1503,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/prefer-direct-yieldable-callback`: replaces a template generator or generator method that only delegates `yield* callback()` with the callback reference itself (`callback` or `object.method`)
 - `craft-ts/prefer-dot-notation-in-event-binding`: requires a statically named event handler to be passed as a reference with dot notation (`click: CounterView.addOne`); reports bracket access and zero-argument calls in the template, and autofixes both to the reference form
 - `craft-ts/prefer-direct-yieldable-destructuring`: inlines a `yield*` result into its only object destructuring
+- `craft-ts/prefer-boundary-shortcut`: replaces a boundary handle resolved only to call one method on it (`const random = yield* CraftRandomRuntime(); random.next()`) with the boundary shortcut (`yield* CraftRandomRuntime.next()`). See [Yield the boundary shortcut](#yield-the-boundary-shortcut)
 - `craft-ts/prefer-deep-yieldable-for-item`: warns when a `forNode` item is read repeatedly through `yield* item()` property accesses; expose a named `insertDeepYieldable('property')` collection and use direct item property readers
 - `craft-ts/require-yieldable-reactive-read`: requires Craft reactive readers to be delegated with `yield*` inside generator functions; a named `ifNode` condition callback may return one reader invocation directly
 - `craft-ts/no-craft-computed-in-component`: forbids `craftComputed(...)` in a `craftComponent(...)` factory; expose the derived reader from a `craftService(...)` and keep the component focused on rendering.
@@ -2472,6 +2473,41 @@ declarations; when statements separate them, move the destructuring beside its
 `yield*` call manually because that preserves the evaluation order. Cases with
 type annotations or additional uses are left alone.
 
+### Yield the boundary shortcut
+
+Injectable boundaries expose a shortcut for each of their methods:
+`CraftRandomRuntime.next()`, `CraftTemporalRuntime.now()`,
+`LocalStorage.getItem(...)`, `BrowserLocation.reload()`, and so on.
+`prefer-boundary-shortcut` reports a handle that is resolved only to call one
+method on it, once:
+
+```ts
+// Before: `random` exists only to be called once.
+const random = yield* CraftRandomRuntime();
+yield* craftSleep(latency(random.next()));
+
+// After `eslint --fix`.
+yield* craftSleep(latency(yield* CraftRandomRuntime.next()));
+```
+
+The inline form `(yield* CraftTemporalRuntime()).dateNow()` becomes
+`(yield* CraftTemporalRuntime.dateNow())`. The fix removes the declaration,
+replaces the call in place (so argument evaluation order is unchanged), and
+adds parentheses where `yield*` would not parse bare, such as an operand of
+`2 * (yield* CraftRandomRuntime.next())`.
+
+The rule is enabled at `error` in the recommended and Effect presets, so
+generated apps receive it automatically. It stays silent when the handle is
+read more than once, passed to another function, captured by a closure or a
+nested generator, read in a loop, destructured, declared with `let`, or used
+for a member without a shortcut (`temporal.schedule(...)`): the named handle is
+then doing real work. For a service resolver such as `LocalStorageService()`,
+`eslint --fix` applies only when the matching boundary (`LocalStorage`) is
+already imported; otherwise the rule reports without a fix, so import the
+boundary and remove the unused service import by hand. `ConsoleService().log`
+is not covered: `Console.log` records call-site metadata that the service does
+not.
+
 ### Prefer deep-yieldable `forNode` items
 
 `prefer-deep-yieldable-for-item` detects when a component reads several
@@ -2533,7 +2569,7 @@ insertion wrapper consumes that result for them.
 
 ## What generates what
 
-Three rules do more than complain — they write code you would otherwise
+Several rules do more than complain — they write code you would otherwise
 maintain by hand:
 
 | Rule                                         | Generates                                                     |
@@ -2543,6 +2579,7 @@ maintain by hand:
 | `require-lazy-load-with-retry`               | the `withRetry(...)` wrapper on lazy route imports            |
 | `prefer-direct-yieldable-callback`           | replaces redundant generators with direct callback references |
 | `prefer-direct-yieldable-destructuring`      | inlines a `yield*` result into its only object destructuring  |
+| `prefer-boundary-shortcut`                   | the boundary shortcut call, and removes the single-use handle |
 
 ## Adopting them progressively
 
