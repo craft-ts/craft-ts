@@ -27,13 +27,36 @@ yield* on$(request.events$, (event) => {
 });
 ```
 
-The stream is live (no replay). `started` carries an `attemptId`, and an accepted
-loader result emits `resolved` with its value or `failed` with its error after
-publication. Consecutive identical errors have different attempt IDs. For an
-indexed resource, `identifier` also identifies the entry. A stream loader's
-first published item settles its attempt; later stream items continue to update
-the value reader. A superseded or cancelled attempt never publishes a stale
-outcome. Local `set`/`update` and cache restoration are not new attempts.
+The stream is live (no replay). Every attempt has an `attemptId` and a complete
+life cycle: `started`, then **exactly one** of `resolved`, `failed` or
+`cancelled`. Consecutive identical errors have different attempt IDs. For an
+indexed resource, `identifier` also identifies the entry.
+
+| Event       | Carries  | Meaning                                                   |
+| ----------- | -------- | --------------------------------------------------------- |
+| `started`   | —        | The loader is about to be called.                         |
+| `resolved`  | `value`  | The loader result was accepted and published.             |
+| `failed`    | `error`  | The loader failed and the error was published.            |
+| `cancelled` | `reason` | The attempt will never settle. `reason` says why (below). |
+
+| `reason`         | The attempt was cancelled because…                                         |
+| ---------------- | -------------------------------------------------------------------------- |
+| `params`         | a newer attempt replaced it: changed parameters, a new call, a `reload()`. |
+| `set`            | a value was written directly (`set`, `update`, cache restoration).         |
+| `cancelLoading`  | `cancelLoading()` was called.                                              |
+| `requestAborted` | the server request that owns the resource was aborted.                     |
+| `destroy`        | the primitive, its indexed entry or its injector was destroyed.            |
+
+`cancelled` only _describes_: it triggers nothing and offers no handle. A
+mutation called twice (`mutate('a')`, `mutate('b')`) emits `started a`,
+`cancelled a` (`params`), `started b`, `resolved b`. A stream loader's first
+published item settles its attempt; later stream items continue to update the
+value reader. A superseded or cancelled attempt never publishes a stale outcome.
+
+`events$` is live: a subscriber that arrives late sees only what happens next. It
+cannot tell whether an attempt is in flight, because the `started` it missed is
+not replayed. To know whether a load is running now, read `isLoading()` or
+`status()`; use `events$` to react to what happened.
 
 Use a derived reader or `toStream(phase)` instead for a UI phase derived from
 several values. Neither case needs a writable `source$` that mirrors status.
