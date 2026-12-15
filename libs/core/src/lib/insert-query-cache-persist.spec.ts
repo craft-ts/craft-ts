@@ -3,7 +3,9 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asyncProcess } from './async-process';
 import { craftUnique } from './craft-unique';
-import { insertStoragePersister } from './insert-storage-persister';
+import { insertQueryCache } from './insert-query-cache';
+import { insertCumulativePages } from './insert-cumulative-pages';
+import { insertQueryPipe } from './insert-typed-pipes';
 import { mutation } from './mutation';
 import { query } from './query';
 import { state } from './state';
@@ -34,7 +36,7 @@ const storagePersisterContractChecks: [
 ] = [true, true];
 void storagePersisterContractChecks;
 
-describe('insertStoragePersister', () => {
+describe('insertQueryCache', () => {
   beforeEach(() => {
     const store: Record<string, string> = {};
 
@@ -95,7 +97,7 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myTestQuery',
@@ -122,7 +124,7 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myTestQueryById',
@@ -166,7 +168,7 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myMutation',
@@ -186,7 +188,7 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myMutationById',
@@ -233,7 +235,7 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myAsyncProcess',
@@ -253,7 +255,7 @@ describe('insertStoragePersister', () => {
               return { data: params };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myAsyncProcessById',
@@ -312,14 +314,14 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myStaleQuery',
             }),
             {
               waitForParamsSrcToBeEqualToPreviousValue: false,
-              cacheTime: 60000,
+              keepStoredFor: 60000,
               staleTime: 5000,
             },
           ),
@@ -353,14 +355,14 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'mySWRQuery',
             }),
             {
               waitForParamsSrcToBeEqualToPreviousValue: false,
-              cacheTime: 60000,
+              keepStoredFor: 60000,
               staleTime: 5000,
             },
           ),
@@ -406,13 +408,13 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myStaleQueryById',
             }),
             {
-              cacheTime: 60000,
+              keepStoredFor: 60000,
               staleTime: 5000,
             },
           ),
@@ -461,13 +463,13 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}` };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myFreshQueryById',
             }),
             {
-              cacheTime: 60000,
+              keepStoredFor: 60000,
               staleTime: 5000,
             },
           ),
@@ -505,7 +507,7 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}`, version: 2 };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myValidatedQuery',
@@ -555,7 +557,7 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}`, version: 1 };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myValidatedQuery2',
@@ -603,7 +605,7 @@ describe('insertStoragePersister', () => {
               return { data: `server:${params}`, version: 2 };
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myValidatedQueryById',
@@ -637,7 +639,7 @@ describe('insertStoragePersister', () => {
             function* ({ set }) {
               yield* craftMethod('setValue', (value: number) => set(value));
             },
-            insertStoragePersister(
+            insertQueryCache(
               craftUnique({
                 storeName: 'myTestStore',
                 key: 'myState',
@@ -677,7 +679,7 @@ describe('insertStoragePersister', () => {
         state(
           'restoredState',
           0,
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myStateRestored',
@@ -689,6 +691,188 @@ describe('insertStoragePersister', () => {
       expect(restoredState.persister).toBeDefined();
       expect(craftUse(restoredState())).toBe(7);
     });
+  });
+
+  describe('keepStoredFor, enabled and freshness', () => {
+    const storedKey = 'craft-ts-myTestStore-resource-aged';
+    const aged = (ageMs: number) =>
+      localStorage.setItem(
+        storedKey,
+        JSON.stringify({
+          queryValue: { data: 'cached' },
+          timestamp: Date.now() - ageMs,
+        }),
+      );
+    const agedQuery = (
+      options: Parameters<typeof insertQueryCache<{ data: string }>>[1],
+    ) =>
+      craftUse(
+        query(
+          'aged',
+          {
+            params: signal<string | undefined>('p1'),
+            loader: async ({ params }) => {
+              await wait(100);
+              return { data: `server:${params}` };
+            },
+          },
+          insertQueryCache(
+            craftUnique({ storeName: 'myTestStore', key: 'aged' }),
+            {
+              waitForParamsSrcToBeEqualToPreviousValue: false,
+              ...options,
+            },
+          ),
+        ),
+      );
+
+    it('keepStoredFor: a stored value older than it is dropped, never restored', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(5000);
+        const q = agedQuery({ keepStoredFor: 1000 });
+        expect(craftUse(q.value())).toBeUndefined();
+        expect(localStorage.removeItem).toHaveBeenCalledWith(storedKey);
+        await vi.runAllTimersAsync();
+        expect(craftUse(q.value())).toEqual({ data: 'server:p1' });
+      });
+    });
+
+    it('keepStoredFor: a stored value younger than it is restored', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(500);
+        const q = agedQuery({ keepStoredFor: 1000 });
+        expect(craftUse(q.value())).toEqual({ data: 'cached' });
+      });
+    });
+
+    it('keepStoredFor defaults to 5 minutes', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(299_000);
+        expect(craftUse(agedQuery({}).value())).toEqual({ data: 'cached' });
+      });
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(301_000);
+        expect(craftUse(agedQuery({}).value())).toBeUndefined();
+      });
+    });
+
+    it('enabled: false neither restores nor persists, and still exposes persister and isFresh', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(10);
+        const q = agedQuery({ enabled: false, staleTime: 1000 });
+        expect(craftUse(q.value())).toBeUndefined();
+        expect(q.persister).toBeDefined();
+        await vi.runAllTimersAsync();
+        expect(craftUse(q.value())).toEqual({ data: 'server:p1' });
+        expect(q.isFresh()).toBe(true);
+        expect(
+          vi
+            .mocked(localStorage.setItem)
+            .mock.calls.filter(([key]) => key === storedKey),
+        ).toHaveLength(1); // the fixture write only
+      });
+    });
+
+    it('isFresh() of a restored value follows its stored age, with the same staleTime as memory', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(2000);
+        const q = agedQuery({ staleTime: 5000 });
+        expect(craftUse(q.status())).toBe('local');
+        expect(q.isFresh()).toBe(true);
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(q.isFresh()).toBe(false);
+      });
+    });
+
+    it('isFresh() is false for a stale restored value until its reload resolves', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        aged(6000);
+        const q = agedQuery({ staleTime: 5000 });
+        expect(craftUse(q.value())).toEqual({ data: 'cached' });
+        expect(q.isFresh()).toBe(false);
+        await vi.advanceTimersByTimeAsync(200);
+        expect(craftUse(q.value())).toEqual({ data: 'server:p1' });
+        expect(q.isFresh()).toBe(true);
+      });
+    });
+
+    it('isFresh(id) of a restored entry by identifier follows its stored age', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        localStorage.setItem(
+          'craft-ts-myTestStore-resourceById-agedById',
+          JSON.stringify({
+            queryByIdValue: {
+              'id-1': {
+                value: { data: 'cached' },
+                params: 'id-1',
+                timestamp: Date.now() - 2000,
+              },
+            },
+            timestamp: Date.now() - 2000,
+          }),
+        );
+        const q = craftUse(
+          query(
+            'agedById',
+            {
+              params: () => 'id-1',
+              identifier: (p: string) => p,
+              loader: async ({ params }) => {
+                await wait(100);
+                return { data: `server:${params}` };
+              },
+            },
+            insertQueryCache(
+              craftUnique({ storeName: 'myTestStore', key: 'agedById' }),
+              { staleTime: 5000, gcTime: 60_000 },
+            ),
+          ),
+        );
+        expect(q.isFresh('id-1')).toBe(true);
+        expect(q.isFresh()).toBe(true);
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(q.isFresh('id-1')).toBe(false);
+      });
+    });
+
+    it('refuses gcTime without identifier, persisted or not', () =>
+      CraftTestBed.runInCraftContext(() => {
+        expect(() => agedQuery({ gcTime: 1000 })).toThrow(
+          /`gcTime` needs a query with an `identifier`/,
+        );
+      }));
+
+    it('refuses a finite gcTime composed with insertCumulativePages', () =>
+      CraftTestBed.runInCraftContext(() => {
+        type Params = { cursor: number };
+        type Feed = { rows: { id: number }[]; nextCursor: number | undefined };
+        const config = {
+          params: signal<Params>({ cursor: 0 }),
+          identifier: ({ cursor }: Params) => String(cursor),
+          loader: async ({ params }: { params: Params }): Promise<Feed> => ({
+            rows: [{ id: params.cursor }],
+            nextCursor: undefined,
+          }),
+        };
+        expect(() =>
+          craftUse(
+            query(
+              'feed',
+              config,
+              insertQueryPipe(
+                insertQueryCache(
+                  craftUnique({ storeName: 'myTestStore', key: 'feed' }),
+                  { gcTime: 1000 },
+                ),
+                insertCumulativePages<Params, Feed, { id: number }>({
+                  next: () => undefined,
+                  items: (page: Feed) => page.rows,
+                }),
+              ),
+            ),
+          ),
+        ).toThrow(/Remove gcTime/);
+      }));
   });
 });
 

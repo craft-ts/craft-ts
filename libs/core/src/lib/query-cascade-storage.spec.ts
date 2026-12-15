@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { craftUnique } from './craft-unique';
 import { craftUse } from './craft-use';
 import { CraftTestBed } from './host/craft-test-bed';
-import { insertStoragePersister } from './insert-storage-persister';
+import { insertQueryCache } from './insert-query-cache';
 import { query } from './query';
 import type { ResourceAttemptEvent } from './resource-attempt-events';
 import {
@@ -61,11 +61,11 @@ it.each(['on mount', 'after attachment'])(
               return parentLoader(params);
             },
           },
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({ storeName: 'cascade', key: 'users' }),
             {
               staleTime: 60_000,
-              cacheTime: 120_000,
+              keepStoredFor: 120_000,
             },
           ),
         ),

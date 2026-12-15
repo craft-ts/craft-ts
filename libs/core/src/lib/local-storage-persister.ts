@@ -163,6 +163,9 @@ export function createStoragePersister(
             }
             if (isEqualParams) {
               queryResource.set(queryValue);
+              if (typeof timestamp === 'number') {
+                data.onRestored?.({ timestamp });
+              }
               snapshotRegistry?.recordRead({
                 backend: prefix,
                 storeName: data.persistedStoreName,
@@ -411,6 +414,7 @@ export function createStoragePersister(
             storage.removeItem(storageKey);
           } else {
             queryResource.set(queryValue);
+            if (typeof timestamp === 'number') data.onRestored?.({ timestamp });
             snapshotRegistry?.recordRead({
               backend: prefix,
               storeName: storeName ?? prefix,
@@ -443,6 +447,7 @@ export function createStoragePersister(
           cacheTime,
           staleTime,
           validate,
+          onRestored: data.onRestored,
           key,
         });
         return map;
@@ -495,6 +500,12 @@ export function createStoragePersister(
                 defaultValue: isValueValid ? resourceValue.value : undefined,
               });
               if (isValueValid && resourceValue.value !== undefined) {
+                if (typeof resourceValue.timestamp === 'number') {
+                  data.onRestored?.({
+                    resourceId: resourceKey,
+                    timestamp: resourceValue.timestamp,
+                  });
+                }
                 snapshotRegistry?.recordRead({
                   backend: prefix,
                   storeName: storeName ?? prefix,
@@ -529,6 +540,7 @@ export function createStoragePersister(
           cacheTime,
           staleTime,
           validate,
+          onRestored: data.onRestored,
           key,
         });
         return map;

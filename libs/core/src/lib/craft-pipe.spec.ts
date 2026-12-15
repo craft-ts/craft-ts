@@ -4,7 +4,7 @@ import { craftException, CraftExceptionResult } from './craft-exception';
 import { craftService, type CraftServiceProvider } from './craft-service';
 import { provideFnWrapObserver, provideFnWrapper } from './fn-wrapper';
 import { craftUnique } from './craft-unique';
-import { insertStoragePersister } from './insert-storage-persister';
+import { insertQueryCache } from './insert-query-cache';
 import { insertPaginationPlaceholderData } from './insert-pagination-placeholder-data';
 import { insertReactOnMutation } from './insert-react-on-mutation';
 import { insertSelect } from './insert-select';
@@ -561,7 +561,7 @@ describe('craftPipe with query', () => {
           function* (context) {
             yield* craftPipe(
               context,
-              insertStoragePersister(
+              insertQueryCache(
                 craftUnique({
                   storeName: 'probe',
                   key: 'probe',

@@ -182,7 +182,6 @@ export {
   SeededCraftRandomRuntime,
 } from './lib/craft-random-runtime';
 export * from './lib/craft-match';
-export * from './lib/insert-storage-persister';
 export * from './lib/craft-unique';
 export * from './lib/insert-noop-typing-anchor';
 export {
