@@ -366,6 +366,80 @@ describe('holdUntil on the outlet', () => {
     rendered.destroy();
   });
 
+  it('renders the component a handler answers with renderComponent(), once', async () => {
+    behavior.empty = true;
+    let handlerCalls = 0;
+    const EmptyReport = craftComponent('HoldUntilEmptyReport', () =>
+      p('empty report'),
+    );
+    const routes = craftRoutes('holdRender', [
+      craftRoute(
+        'report',
+        {
+          ...loadCraftComponent(async () => ReportPage),
+          holdUntil: function* () {
+            return (yield* HoldReport()).holdReport;
+          },
+        },
+        {
+          REPORT_EMPTY: craftExceptionHandler(function* ({ renderComponent }) {
+            handlerCalls++;
+            return renderComponent({ component: EmptyReport as never });
+          }),
+        },
+      ),
+    ]).holdRenderRoutes.toRoutes();
+    const { rendered, router } = await mount(routes);
+
+    const navigation = router.navigateByUrl('/report');
+    await vi.advanceTimersByTimeAsync(400);
+    await navigation;
+    await rendered.flush();
+    await vi.advanceTimersByTimeAsync(100);
+    await rendered.flush();
+
+    expect(mounted).toEqual([]);
+    expect(rendered.element.textContent).toBe('empty report');
+    expect(handlerCalls).toBe(1);
+    rendered.destroy();
+  }, 5_000);
+
+  it('renders the component a canActivate handler answers with renderComponent(), once', async () => {
+    let handlerCalls = 0;
+    const Forbidden = craftComponent('HoldUntilForbidden', () =>
+      p('forbidden'),
+    );
+    const routes = craftRoutes('guardRender', [
+      craftRoute(
+        'secret',
+        {
+          ...loadCraftComponent(async () => Leaf),
+          canActivate: function* () {
+            return craftException({ _tag: 'FORBIDDEN' });
+          },
+        },
+        {
+          FORBIDDEN: craftExceptionHandler(function* ({ renderComponent }) {
+            handlerCalls++;
+            return renderComponent({ component: Forbidden as never });
+          }),
+        },
+      ),
+    ]).guardRenderRoutes.toRoutes();
+    const { rendered, router } = await mount(routes);
+
+    const navigation = router.navigateByUrl('/secret');
+    await vi.advanceTimersByTimeAsync(100);
+    await navigation;
+    await rendered.flush();
+    await vi.advanceTimersByTimeAsync(100);
+    await rendered.flush();
+
+    expect(rendered.element.textContent).toBe('forbidden');
+    expect(handlerCalls).toBe(1);
+    rendered.destroy();
+  }, 5_000);
+
   const scopedRoutes = () =>
     craftRoutes('holdScoped', [
       craftRoute('scoped', {

@@ -66,6 +66,7 @@ import {
   craftBatch,
   craftSignal,
   craftWatch,
+  untracked,
   type CraftWritableSignal,
 } from './host/craft-signal';
 import {
@@ -299,11 +300,18 @@ export class CraftRouterOutletController {
     if (matchSignal) {
       this._matchWatch = craftWatch(() => {
         const match = matchSignal();
-        if (match) {
-          this.activateMatch(match, this.rootInjector);
-        } else if (this._match) {
-          this.deactivate();
-        }
+        // The watch depends on the match and on nothing else: an activation
+        // reads and writes the outlet's own signals (`state`, the displayed
+        // component...), and a read tracked here would re-run the activation
+        // each time the chain it starts settles — an error component rendered
+        // for an exception would be activated again, forever.
+        untracked(() => {
+          if (match) {
+            this.activateMatch(match, this.rootInjector);
+          } else if (this._match) {
+            this.deactivate();
+          }
+        });
       });
     }
     this.destroyRef.onDestroy(() => this.destroy());
