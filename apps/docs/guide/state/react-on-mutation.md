@@ -54,8 +54,29 @@ attempt, after the `method` mapping. The callback also keeps access to
 | `reload.onMutationException`                                      | `mutationError`: the loader's `craftException` or technical error, typed as `unknown` at this boundary. |
 
 Use `mutationValue` to consume the result, rather than
-`mutationResource.value()`. Its type is the loader's success type (which can
-itself include `undefined` if that is a valid result). Two identical outcomes
+`mutationResource.value()`. In `update`, `patch` and `reload.onMutationResolved`
+it is exactly the loader's success type: `update` runs only on success, so no
+`?? fallback` is needed (it contains `undefined` only if `undefined` is a valid
+result of the loader). `mutationResource.value()` stays `T | undefined`: it is a
+live reader that can change after the attempt published its result.
+`optimisticUpdate` and `reload.onMutationLoading` receive no `mutationValue`,
+and `reload.onMutationException` receives no success value.
+
+Two parts of the payload are still intentionally wide: `mutationError` is
+`unknown` (a `craftException` or a technical error), and in `patch` the
+`targetedState` is `T | undefined` because the patched path may not exist yet.
+
+```typescript
+// before
+update: ({ mutationResource, queryResource }) =>
+  mutationResource.value() ?? queryResource.value() ?? NO_PRODUCTS,
+// after
+update: ({ mutationValue }) => mutationValue,
+```
+
+A state reacting through `insertStateReactOnMutation` keeps its declared type:
+what `update` returns is checked against the state, and a literal such as
+`'done'` no longer narrows `state('phase', 'idle' as Phase, …)` to `'done'`. Two identical outcomes
 are two attempts; an aborted or superseded load cannot report a stale result.
 Local resource writes and previously completed attempts do not run the reaction.
 For a streaming loader, the first published item settles the attempt.
