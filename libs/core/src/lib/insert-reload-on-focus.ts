@@ -1,4 +1,5 @@
-import { BrowserWindow } from './browser-boundaries';
+import { BrowserWindow, BrowserWindowService } from './browser-boundaries';
+import type { GetServiceYields } from './craft-service';
 import type { ResourceExceptionConstraints } from './query.core';
 import {
   ɵreloadPolicyOnEvent,
@@ -44,7 +45,7 @@ export function* insertReloadOnFocus<
     Exceptions,
     PreviousInsertionsOutputs
   >,
-): Generator<unknown, void, unknown> {
+): Generator<GetServiceYields<typeof BrowserWindowService>, void, unknown> {
   yield* ɵreloadPolicyOnEvent(context, {
     target: () => BrowserWindow.eventTarget(),
     event: 'focus',

@@ -1,8 +1,12 @@
 import {
   BrowserDocument,
+  BrowserDocumentService,
   BrowserNavigator,
+  BrowserNavigatorService,
   BrowserWindow,
+  BrowserWindowService,
 } from './browser-boundaries';
+import type { GetServiceYields } from './craft-service';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import type { ResourceExceptionConstraints } from './query.core';
 import {
@@ -47,7 +51,12 @@ export function* insertReloadOnReconnect<
     Exceptions,
     PreviousInsertionsOutputs
   >,
-): Generator<unknown, void, unknown> {
+): Generator<
+  | GetServiceYields<typeof BrowserWindowService>
+  | GetServiceYields<typeof BrowserNavigatorService>,
+  void,
+  unknown
+> {
   yield* ɵreloadPolicyOnEvent(context, {
     target: () => BrowserWindow.eventTarget(),
     event: 'online',
@@ -88,7 +97,7 @@ export function* insertReloadOnVisible<
     Exceptions,
     PreviousInsertionsOutputs
   >,
-): Generator<unknown, void, unknown> {
+): Generator<GetServiceYields<typeof BrowserDocumentService>, void, unknown> {
   yield* ɵreloadPolicyOnEvent(context, {
     target: () => BrowserDocument.eventTarget(),
     event: 'visibilitychange',
@@ -128,7 +137,7 @@ export function insertReloadOn(source: SourceSubscribe<unknown>) {
       Exceptions,
       PreviousInsertionsOutputs
     >,
-  ): Generator<unknown, void, unknown> {
+  ): Generator<never, void, unknown> {
     if (ɵinjectCraftPlatform()?.kind === 'server') return;
     ɵrunReloadPolicy(context, (trigger) => {
       const subscription = source.subscribe(() => trigger());

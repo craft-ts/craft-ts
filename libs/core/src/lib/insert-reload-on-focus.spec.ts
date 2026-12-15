@@ -19,8 +19,10 @@ function setup() {
 }
 
 /**
- * Characterises the shipped behaviour of `insertReloadOnFocus`: it reloads on
- * every window `focus`, whatever the age of the data.
+ * Characterises `insertReloadOnFocus`. Without `insertQueryCache` (hence
+ * without a `staleTime`) it reloads on every window `focus`, whatever the age
+ * of the data; the `staleTime` behaviour is covered in
+ * `insert-reload-on.spec.ts`.
  */
 describe('insertReloadOnFocus', () => {
   beforeEach(() => {
@@ -52,7 +54,13 @@ describe('insertReloadOnFocus', () => {
       expect(loader).toHaveBeenCalledTimes(1);
     }));
 
-  it('reloads on focus even right after the load (no freshness check yet)', () =>
+  // Changed on purpose (F-21): this used to be "reloads on focus even right
+  // after the load (no freshness check yet)". `staleTime` now bounds every
+  // reload policy, so right after a load the data is fresh and focus does
+  // nothing — but only when a `staleTime` is declared (`insertQueryCache`).
+  // Without one, nothing says the data is fresh and the reload stays
+  // unconditional, which is what this test still asserts.
+  it('reloads on focus right after the load when no staleTime is declared', () =>
     CraftTestBed.runInCraftContext(async () => {
       const loader = setup();
       await vi.advanceTimersByTimeAsync(0);
