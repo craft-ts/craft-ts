@@ -63,10 +63,15 @@ l'échappement anti-`</script>` est conservé.
 - `safeUrl(value, options?)` — relatif, `http(s)`, `mailto:`, `tel:`.
   Refuse `javascript:`, `data:`, `vbscript:`, `file:`, `blob:` et les URLs
   protocol-relative (`//host`).
-- `safeResourceUrl(value, options?)` — pour `src`, `poster`, `data`,
-  `manifest` : relatif par défaut, cross-origin seulement contre
-  `dom.allowedResourceOrigins`.
-- `safeUrlList(value, resource, options?)` — `srcset`, `ping`.
+- `safeResourceUrl(value)` — pour `src`, `poster`, `data`, `manifest` :
+  relatif ou `http(s)`, jamais un autre schéma. Il ne déclare **aucune
+  origine** : la politique injectée est la seule source de vérité, et le
+  renderer y confronte chaque attribut de ressource (`src`, `srcset`,
+  `poster`, `url()` d'un style…). Une origine absente de
+  `dom.allowedResourceOrigins` est refusée au rendu avec
+  `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
+- `safeUrlList(value, resource, options?)` — `srcset`, `ping`. Comme
+  `safeResourceUrl`, une liste de ressources laisse la politique juger l'origine.
 - `sanitizedHtml(value, options?)` — fragment de présentation, allowlist fixe
   de balises et d'attributs. Le HTML est **tokenisé puis reconstruit** : rien
   n'est retiré d'une chaîne existante, parce que supprimer un motif peut
@@ -75,6 +80,37 @@ l'échappement anti-`</script>` est conservé.
   Pour du contenu riche, préférer un sanitizer approuvé par le projet
   (DOMPurify au navigateur, pipeline à parseur au serveur) derrière une
   exception `unsafeHtml` auditée.
+
+### Origines des ressources : une seule déclaration
+
+L'origine d'une ressource distante se déclare **une fois**, là où l'application
+se configure, jamais dans un template.
+
+Avant — la même liste, deux fois, et l'oubli de la seconde bloquait au rendu :
+
+```ts
+img({
+  src: safeResourceUrl(user.avatar, {
+    allowedOrigins: ['https://avatars.githubusercontent.com'],
+  }),
+});
+provideCraftSecurityPolicy({
+  dom: { allowedResourceOrigins: ['https://avatars.githubusercontent.com'] },
+});
+```
+
+Après — le helper valide la forme, la politique juge l'origine :
+
+```ts
+img({ src: safeResourceUrl(user.avatar) });
+provideCraftSecurityPolicy({
+  dom: { allowedResourceOrigins: ['https://avatars.githubusercontent.com'] },
+});
+```
+
+`allowedSchemes` de `safeUrl` (navigation) n'est pas concerné. `sanitizedHtml`
+garde `allowedOrigins` : son résultat est posé comme balisage et le renderer ne
+le relit pas, la liste ne peut donc pas vivre ailleurs.
 
 Le renderer refuse les attributs `on*`, `srcdoc`, les CSS exécutables, et les
 noms de balises ou d'attributs invalides — côté navigateur comme dans le HTML

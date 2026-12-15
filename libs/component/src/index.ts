@@ -66,7 +66,30 @@ import './lib/craft-defaults';
 export { craftComponent } from './lib/component';
 export { assertContextSatisfied } from './lib/context-obligations';
 export * from './lib/sealed-component';
-export * from './lib/security';
+// The `ɵ…Within` guards are the renderer's own: they hold a URL to the origins
+// of the injected policy and stay out of the public surface.
+export {
+  CraftDomSecurityError,
+  assertCraftAttributeName,
+  assertCraftTagName,
+  isCraftBlockedElement,
+  isCraftMultiUrlAttribute,
+  isCraftResourceUrlAttribute,
+  isCraftSafeHtml,
+  isCraftUnsafeHtml,
+  isCraftUrlAttribute,
+  safeResourceUrl,
+  safeUrl,
+  safeUrlList,
+  sanitizedHtml,
+  unsafeHtml,
+} from './lib/security';
+export type {
+  CraftSafeHtml,
+  CraftSanitizeHtmlOptions,
+  CraftUnsafeHtml,
+  CraftUrlOptions,
+} from './lib/security';
 export * from './lib/composition';
 export * from './lib/catch-node';
 export * from './lib/pending-node';

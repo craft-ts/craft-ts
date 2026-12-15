@@ -193,6 +193,27 @@ yield* queryParams('filters', {
 `'preserve'` still leaves the query string untouched. The router's own
 `navigate` is unchanged: it builds a URL from the query you give it.
 
+### Resource origins live in the security policy
+
+`safeResourceUrl` and `safeUrlList(…, true)` no longer take `allowedOrigins`.
+The renderer already holds every resource attribute to
+`provideCraftSecurityPolicy({ dom: { allowedResourceOrigins } })`, so the list
+in the template was a second copy of it. Delete it, and make sure the policy
+lists the origin:
+
+```typescript
+// Before
+img({ src: safeResourceUrl(avatar, { allowedOrigins: [AVATARS] }) });
+// After
+img({ src: safeResourceUrl(avatar) });
+provideCraftSecurityPolicy({ dom: { allowedResourceOrigins: [AVATARS] } });
+```
+
+An origin missing from the policy now fails at render time with
+`CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`, wherever the helper is called. `safeUrl`
+and its `allowedSchemes` are unchanged, and so is `sanitizedHtml`, whose output
+the renderer does not read back.
+
 ### Components
 
 `craftComponent(name, template)` takes no configuration.
