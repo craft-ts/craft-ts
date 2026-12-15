@@ -475,7 +475,6 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
       get(this: { __top?: number }) { return this.__top ?? 0; },
       set(this: { __top?: number }, value: number) { this.__top = value; },
     });
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
     // L’utilisateur scrolle la fenêtre (480) et le conteneur (120) sur /list.
     windowY = 480;
@@ -485,14 +484,12 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
 
     // Une navigation vers une autre page repart du haut.
     await r.go('/detail');
-    await settle();
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
     expect(r.text()).toBe('ScrollDetail');
 
     // Back : la page revient, la fenêtre et le conteneur retrouvent leur position.
     window.history.back();
     await settleRouter(r.rendered.flush);
-    await settle();
     expect(r.text()).toBe('list');
     expect(scrollTo).toHaveBeenLastCalledWith(0, 480);
     expect(panel().scrollTop).toBe(120);
