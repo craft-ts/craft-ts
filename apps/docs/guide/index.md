@@ -69,6 +69,7 @@ non-interactive starters, configuration options, and first checks
 [Pending UI](/guide/routing/pending-ui) ·
 [Route load errors](/guide/routing/route-load-errors) ·
 [Fixed URL routing with hashes](/guide/routing/hash-location) ·
+[Leaving a page, scroll and search params](/guide/routing/navigation-behaviour) ·
 [Scaling routes](/guide/routing/scaling)
 
 ### Components and templates
