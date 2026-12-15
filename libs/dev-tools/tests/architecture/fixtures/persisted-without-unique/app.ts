@@ -1,4 +1,4 @@
-import { craftService, insertStoragePersister, query } from '../craft-runtime';
+import { craftService, insertQueryCache, query } from '../craft-runtime';
 
 export const { Users } = craftService(
   { name: 'Users', providedIn: 'global' },
@@ -6,7 +6,7 @@ export const { Users } = craftService(
     yield* query(
       'leaked',
       {},
-      insertStoragePersister({ key: 'user', storeName: 'app' }),
+      insertQueryCache({ key: 'user', storeName: 'app' }),
     );
   },
 );

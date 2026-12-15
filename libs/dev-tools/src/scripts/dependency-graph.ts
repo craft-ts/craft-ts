@@ -312,10 +312,12 @@ const HOST_PRIMITIVES = new Set([
   'insertSelect',
   'craftStateMachine',
 ]);
-const STORAGE_PERSISTER_INSERTIONS = new Set([
-  'insertStoragePersister',
-  'insertLocalStoragePersister',
-]);
+/**
+ * `insertQueryCache` persists only when the call carries an identity
+ * (`insertQueryCache(craftUnique({ storeName, key }), options)`); without one
+ * it is an in-memory cache and persists nothing. See `persistedIdentityOf`.
+ */
+const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache']);
 const INSERTION_PIPES = new Set([
   'insertAsyncProcessPipe',
   'insertMutationPipe',
@@ -4318,8 +4320,8 @@ function analyzeInsertions(builder: GraphBuilder): void {
       if (name === 'insertReactOnMutation') {
         addReactOnMutation(builder, call, ownerId);
       }
-      if (STORAGE_PERSISTER_INSERTIONS.has(name)) {
-        addStoragePersister(builder, call, ownerId);
+      if (QUERY_CACHE_INSERTIONS.has(name)) {
+        addPersistedQueryCache(builder, call, ownerId);
       }
     }
   }
@@ -4657,24 +4659,83 @@ function serviceForBindingReference(
   return undefined;
 }
 
-function addStoragePersister(
+function addPersistedQueryCache(
   builder: GraphBuilder,
   call: CallExpression,
   ownerId: string,
 ): void {
+  const identity = persistedIdentityOf(call);
+  if (!identity) return;
   const host = nearestHostPrimitive(builder, call, ownerId);
   if (!host) return;
-  const uniqueArgument = unwrapExpression(call.getArguments()[0]);
-  const uniqueCall =
-    uniqueArgument?.isKind(SyntaxKind.CallExpression) &&
-    uniqueArgument.getExpression().getText() === 'craftUnique'
-      ? uniqueArgument
-      : undefined;
   host.details = {
     ...(host.details ?? {}),
     persisted: true,
-    persistedUnique: Boolean(uniqueCall),
+    persistedUnique: identity.unique,
   };
+}
+
+/**
+ * Whether an `insertQueryCache(...)` call persists, read from its arguments:
+ * the same insertion is an in-memory cache `insertQueryCache(options?)` or a
+ * persisted one `insertQueryCache(identity, options?)`, so the name alone says
+ * nothing.
+ *
+ * - `insertQueryCache()` and `insertQueryCache({ staleTime, ... })`: memory.
+ * - `insertQueryCache(craftUnique(...), ...)`: persisted, with a unique identity.
+ * - `insertQueryCache({ storeName, key }, ...)` (an identity-shaped object, or
+ *   any second argument): persisted, without `craftUnique` — the violation the
+ *   persisted-identity check reports.
+ * - a variable: followed to its static initializer, then read the same way; one
+ *   that cannot be resolved is treated as a memory cache (the type already
+ *   requires a `CraftUnique` identity to persist).
+ */
+function persistedIdentityOf(
+  call: CallExpression,
+): { unique: boolean } | undefined {
+  const args = call.getArguments();
+  if (args.length === 0) return undefined;
+  const first = resolveStaticArgument(args[0]);
+  if (isCraftUniqueCall(first)) return { unique: true };
+  if (
+    first?.isKind(SyntaxKind.ObjectLiteralExpression) &&
+    first.getProperties().some((property) => {
+      const name =
+        Node.isPropertyAssignment(property) ||
+        Node.isShorthandPropertyAssignment(property)
+          ? property.getName()
+          : undefined;
+      return name === 'storeName' || name === 'key';
+    })
+  ) {
+    return { unique: false };
+  }
+  if (args.length >= 2) return { unique: false };
+  return undefined;
+}
+
+function isCraftUniqueCall(node: Node | undefined): boolean {
+  return (
+    Boolean(node?.isKind(SyntaxKind.CallExpression)) &&
+    (node as CallExpression).getExpression().getText() === 'craftUnique'
+  );
+}
+
+/** The expression an argument statically stands for: itself, or a `const` initializer. */
+function resolveStaticArgument(node: Node | undefined): Node | undefined {
+  let current = unwrapExpression(node);
+  const visited = new Set<Node>();
+  while (current && Node.isIdentifier(current) && !visited.has(current)) {
+    visited.add(current);
+    const declaration = current
+      .getSymbol()
+      ?.getDeclarations()
+      .find(Node.isVariableDeclaration);
+    const initializer = declaration?.getInitializer();
+    if (!initializer) return current;
+    current = unwrapExpression(initializer);
+  }
+  return current;
 }
 
 function nearestHostPrimitive(

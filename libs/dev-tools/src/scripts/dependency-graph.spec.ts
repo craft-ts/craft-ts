@@ -48,7 +48,7 @@ declare function state(...args: unknown[]): unknown;
 declare function query(...args: unknown[]): unknown;
 declare function mutation(...args: unknown[]): unknown;
 declare function craftUnique<T>(value: T): T;
-declare function insertStoragePersister(...args: unknown[]): unknown;
+declare function insertQueryCache(...args: unknown[]): unknown;
 declare function insertReactOnMutation(...args: unknown[]): unknown;
 declare function insertQueryPipe(...args: unknown[]): unknown;
 declare function insertSelect(...args: unknown[]): unknown;
@@ -866,7 +866,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
             const cached = yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ key: 'user', storeName: 'app' })),
+              insertQueryCache(craftUnique({ key: 'user', storeName: 'app' })),
             );
             return { cached };
           },
@@ -878,7 +878,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
             const cached = yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ storeName: 'app', key: 'user' })),
+              insertQueryCache(craftUnique({ storeName: 'app', key: 'user' })),
             );
             return { cached };
           },
@@ -917,7 +917,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
             const cached = yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique(identity)),
+              insertQueryCache(craftUnique(identity)),
             );
             return { cached };
           },
@@ -966,7 +966,7 @@ describe('analyzeDependencyGraph architecture facts', () => {
             const list = yield* query(
               'userList',
               {},
-              insertStoragePersister(craftUnique({ key: 'user-list', storeName: 'shop' })),
+              insertQueryCache(craftUnique({ key: 'user-list', storeName: 'shop' })),
             );
             return { list };
           },
@@ -1171,12 +1171,12 @@ describe('analyzeDependencyGraph insertions', () => {
             const cached = yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ key: 'user', storeName: 'app' })),
+              insertQueryCache(craftUnique({ key: 'user', storeName: 'app' })),
             );
             const leaked = yield* query(
               'leaked',
               {},
-              insertStoragePersister({ key: 'leaked', storeName: 'app' }),
+              insertQueryCache({ key: 'leaked', storeName: 'app' }),
             );
             return { cached, leaked };
           },
@@ -1201,6 +1201,52 @@ describe('analyzeDependencyGraph insertions', () => {
     expect(
       nodeByLabel(graph, 'query:leaked')[0]?.details?.['persistedUnique'],
     ).toBe(false);
+  });
+
+  it('tells a persisted insertQueryCache from a memory one by the identity in the call', async () => {
+    const root = await fixture({
+      'users.ts': `
+        ${CRAFT_STUBS}
+
+        const identity = craftUnique({ key: 'held', storeName: 'app' });
+        const bareIdentity = { key: 'bare', storeName: 'app' };
+        const options = { staleTime: 1000 };
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            yield* query('memoryEmpty', {}, insertQueryCache());
+            yield* query('memoryOptions', {}, insertQueryCache({ staleTime: 1000, gcTime: 5000 }));
+            yield* query('memoryVariable', {}, insertQueryCache(options));
+            yield* query('persistedHeld', {}, insertQueryCache(identity, options));
+            yield* query('persistedInline', {}, insertQueryCache(craftUnique({ key: 'inline', storeName: 'app' }), { staleTime: 1 }));
+            yield* query('persistedBare', {}, insertQueryCache(bareIdentity, options));
+            yield* query('persistedBareLiteral', {}, insertQueryCache({ key: 'lit', storeName: 'app' }, options));
+            yield* query('inPipe', {}, insertQueryPipe(insertQueryCache(), insertQueryCache(craftUnique({ key: 'piped', storeName: 'app' }))));
+          },
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+    const detail = (label: string, key: string) =>
+      nodeByLabel(graph, `query:${label}`)[0]?.details?.[key];
+
+    for (const memory of ['memoryEmpty', 'memoryOptions', 'memoryVariable']) {
+      expect(detail(memory, 'persisted'), memory).toBeUndefined();
+      expect(detail(memory, 'persistedUnique'), memory).toBeUndefined();
+    }
+    for (const unique of ['persistedHeld', 'persistedInline', 'inPipe']) {
+      expect(detail(unique, 'persisted'), unique).toBe(true);
+      expect(detail(unique, 'persistedUnique'), unique).toBe(true);
+    }
+    for (const bare of ['persistedBare', 'persistedBareLiteral']) {
+      expect(detail(bare, 'persisted'), bare).toBe(true);
+      expect(detail(bare, 'persistedUnique'), bare).toBe(false);
+    }
   });
 
   it('attributes CraftHttpClient calls inside craftEffect to the effect node', async () => {
