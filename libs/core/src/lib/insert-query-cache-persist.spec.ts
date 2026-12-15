@@ -3,7 +3,10 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asyncProcess } from './async-process';
 import { craftUnique } from './craft-unique';
-import { insertQueryCache } from './insert-query-cache';
+import {
+  insertQueryCache,
+  type QueryCachePersistOptions,
+} from './insert-query-cache';
 import { insertCumulativePages } from './insert-cumulative-pages';
 import { insertQueryPipe } from './insert-typed-pipes';
 import { mutation } from './mutation';
@@ -703,8 +706,8 @@ describe('insertQueryCache', () => {
           timestamp: Date.now() - ageMs,
         }),
       );
-    const agedQuery = (
-      options: Parameters<typeof insertQueryCache<{ data: string }>>[1],
+    const agedQuery = <const StaleTime extends number | undefined = undefined>(
+      options: QueryCachePersistOptions<{ data: string }, StaleTime>,
     ) =>
       craftUse(
         query(

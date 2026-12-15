@@ -36,7 +36,9 @@ export type QueryCacheIdentity = {
 };
 
 /** The options of the in-memory policy, available with or without persistence. */
-export type QueryCacheOptions = {
+export type QueryCacheOptions<
+  StaleTime extends number | undefined = number | undefined,
+> = {
   /**
    * Time in ms during which the data is considered fresh. Past it, the data is
    * shown and reloaded (stale-while-revalidate). It applies to the in-memory
@@ -44,8 +46,11 @@ export type QueryCacheOptions = {
    * the storage. Without it the cache publishes no `isFresh`: it does not judge
    * freshness, entries are never reloaded on reselection and the reload policies
    * (`insertReloadOnFocus`, ...) always reload.
+   *
+   * The type parameter carries the literal choice: the insertion types
+   * `isFresh` only when `staleTime` is a `number` (see {@link QueryCacheInsertion}).
    */
-  readonly staleTime?: number;
+  readonly staleTime?: StaleTime;
   /**
    * Time in ms an entry may stay unselected before it is dropped from memory.
    * Defaults to `Infinity` (entries are kept). Needs a query with an
@@ -58,7 +63,8 @@ export type QueryCacheOptions = {
 /** The options available once the data is persisted (an identity is given). */
 export type QueryCachePersistOptions<
   ResourceState extends object | undefined = object | undefined,
-> = QueryCacheOptions & {
+  StaleTime extends number | undefined = number | undefined,
+> = QueryCacheOptions<StaleTime> & {
   /** Do not restore or persist values when false. Defaults to true. */
   readonly enabled?: boolean;
   readonly waitForParamsSrcToBeEqualToPreviousValue?: boolean;
@@ -93,18 +99,30 @@ type PersisterRequest<Persisted extends boolean> = Persisted extends true
   : never;
 
 /**
- * The insertion built by {@link insertQueryCache}: it publishes `isFresh` and,
- * when persisted, `persister`. Its context is untyped, as it is for every
+ * The insertion built by {@link insertQueryCache}: it publishes `isFresh` only
+ * when `staleTime` is given (`Fresh`) and, when persisted, `persister`. Its context is untyped, as it is for every
  * primitive it can be added to (query, mutation, async process, state).
  */
-export type QueryCacheInsertion<Persisted extends boolean> = (
+export type QueryCacheInsertion<
+  Persisted extends boolean,
+  Fresh extends boolean,
+> = (
   context: unknown,
 ) => Generator<
   | PersisterRequest<Persisted>
-  | CraftExposeRequest<'isFresh', QueryCacheIsFresh>,
+  | (Fresh extends true
+      ? CraftExposeRequest<'isFresh', QueryCacheIsFresh>
+      : never),
   void,
   unknown
 >;
+
+/** `true` only when `staleTime` is known to be a `number`: the one case where `isFresh` is published. */
+export type QueryCacheJudgesFreshness<StaleTime extends number | undefined> = [
+  StaleTime,
+] extends [number]
+  ? true
+  : false;
 
 /**
  * Cache policy of a query, a mutation, an async process or a state: one
@@ -154,15 +172,18 @@ export type QueryCacheInsertion<Persisted extends boolean> = (
  * );
  * ```
  */
-export function insertQueryCache(
-  options?: QueryCacheOptions,
-): QueryCacheInsertion<false>;
+export function insertQueryCache<
+  const StaleTime extends number | undefined = undefined,
+>(
+  options?: QueryCacheOptions<StaleTime>,
+): QueryCacheInsertion<false, QueryCacheJudgesFreshness<StaleTime>>;
 export function insertQueryCache<
   ResourceState extends object | undefined = object | undefined,
+  const StaleTime extends number | undefined = undefined,
 >(
   identity: CraftUnique<QueryCacheIdentity>,
-  options?: QueryCachePersistOptions<ResourceState>,
-): QueryCacheInsertion<true>;
+  options?: QueryCachePersistOptions<ResourceState, StaleTime>,
+): QueryCacheInsertion<true, QueryCacheJudgesFreshness<StaleTime>>;
 export function insertQueryCache(
   identityOrOptions?:
     | CraftUnique<QueryCacheIdentity>

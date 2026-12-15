@@ -1,7 +1,12 @@
+import { expectTypeOf } from 'vitest';
 import { craftUse } from './craft-use';
 import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
-import { insertQueryCache, type QueryCacheOptions } from './insert-query-cache';
+import {
+  insertQueryCache,
+  type QueryCacheInsertion,
+  type QueryCacheOptions,
+} from './insert-query-cache';
 import { craftPipe } from './craft-pipe';
 import { craftMethod } from './craft-method';
 import { mutation } from './mutation';
@@ -331,5 +336,53 @@ describe('insertQueryCache (memory)', () => {
         expect(craftUse(byId.freshOfA())).toBe(false);
         expect(craftUse(byId.freshOfSelected())).toBe(false);
       }));
+  });
+});
+
+describe('insertQueryCache isFresh typing', () => {
+  it('types isFresh only when staleTime is given', () => {
+    const withStaleTime = insertQueryCache({ staleTime: 1000 });
+    const withoutStaleTime = insertQueryCache({ gcTime: 1000 });
+    const widened = insertQueryCache({} as QueryCacheOptions);
+
+    expectTypeOf(withStaleTime).toEqualTypeOf<
+      QueryCacheInsertion<false, true>
+    >();
+    expectTypeOf(withoutStaleTime).toEqualTypeOf<
+      QueryCacheInsertion<false, false>
+    >();
+    expectTypeOf(widened).toEqualTypeOf<QueryCacheInsertion<false, false>>();
+  });
+
+  it('exposes isFresh on the query only with a staleTime', () => {
+    const fresh = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query(
+          'typedFresh',
+          {
+            params: () => 'a',
+            identifier: (p: string) => p,
+            loader: () => ({ v: 1 }),
+          },
+          insertQueryCache({ staleTime: 1000 }),
+        ),
+      ),
+    );
+    const plain = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query(
+          'typedPlain',
+          {
+            params: () => 'a',
+            identifier: (p: string) => p,
+            loader: () => ({ v: 1 }),
+          },
+          insertQueryCache({ gcTime: 1000 }),
+        ),
+      ),
+    );
+    expectTypeOf(fresh.isFresh).toBeFunction();
+    // @ts-expect-error without staleTime the cache publishes no isFresh
+    plain.isFresh;
   });
 });
