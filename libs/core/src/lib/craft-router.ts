@@ -50,6 +50,11 @@ import {
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
+import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
+import {
+  installCraftScrollRestoration,
+  isCraftScrollRestorationFeature,
+} from './craft-scroll-restoration';
 import type { runCraftRouteChainAsync } from './craft-guard-runtime';
 import { prepareRouteChains } from './craft-route-preload';
 import {
@@ -508,6 +513,7 @@ export function provideCraftRouter(
   const loadingFeatures: CraftLoadingFeature[] = [];
   const configuredRoutes = [...(routes as readonly CraftCompiledRoute[])];
   const useHashLocation = features.some(isCraftHashLocationFeature);
+  const scrollRestoration = features.some(isCraftScrollRestorationFeature);
 
   for (const feature of features) {
     if (isCraftLoadingFeature(feature)) {
@@ -521,7 +527,11 @@ export function provideCraftRouter(
   return [
     ...getCraftRootDefaultProviders(),
     routerService.provideCraftRouter() as unknown as Provider,
-    ...provideCraftRouterRuntime(configuredRoutes, useHashLocation),
+    ...provideCraftRouterRuntime(
+      configuredRoutes,
+      useHashLocation,
+      scrollRestoration,
+    ),
     ...ɵprovideCraftViewTransitionDefaults(),
     ...provideCraftLoading(...loadingFeatures),
   ];
@@ -900,7 +910,7 @@ function toAbsoluteRedirectUrl(url: string): string {
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
-  ..._features: unknown[]
+  scrollRestoration = false,
 ): Provider[] {
   const navigation: { current: CraftNavigation | null } = { current: null };
   // Chains started ahead of their outlet (nested resolves, `router.preload`).
@@ -1028,8 +1038,8 @@ function provideCraftRouterRuntime(
       };
     }),
     provideCraftPreparedRouteChains(preparedChains) as unknown as Provider,
-    provideCraftRouterRuntimeValue((() =>
-      createNativeCraftRouter(
+    provideCraftRouterRuntimeValue((() => {
+      const router = createNativeCraftRouter(
         injectCraftHistory(),
         injectCraftLocation(),
         navigation,
@@ -1038,7 +1048,17 @@ function provideCraftRouterRuntime(
         preparedChains,
         inject(CraftInjector),
         ɵinjectCraftRouteChainRunner(),
-      )) as unknown as CraftRouterNavigationApi) as unknown as Provider,
+      );
+      const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
+      if (scrollRestoration && win) {
+        const tracker = ɵinjectCraftRouteActivationTracker();
+        const stop = installCraftScrollRestoration(router, win, (listener) =>
+          tracker.subscribe(listener),
+        );
+        inject(DestroyRef).onDestroy(stop);
+      }
+      return router;
+    }) as unknown as CraftRouterNavigationApi) as unknown as Provider,
   ];
 }
 

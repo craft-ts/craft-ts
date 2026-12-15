@@ -251,7 +251,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 
 | Id | Cas limite | Source | Statut CraftTS |
 |---|---|---|---|
-| SCROLL-01 | restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) | [TanStack scroll-restoration](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.todo` — F-12 |
+| SCROLL-01 | restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) | [TanStack scroll-restoration](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — préchargement (`PRELOAD-*`)
 
@@ -383,7 +383,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Routage — navigation | 4 | 0 | 0 | 0 | 4 |
 | Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
 | Routage — blocage | 1 | 0 | 0 | 0 | 1 |
-| Routage — scroll | 0 | 0 | 1 | 0 | 1 |
+| Routage — scroll | 1 | 0 | 0 | 0 | 1 |
 | Routage — préchargement | 1 | 0 | 0 | 0 | 1 |
 | Port — kitchen-sink TanStack Router | 7 | 0 | 0 | 0 | 7 |
 | Formulaires | 7 | 0 | 1 | 0 | 8 |
@@ -392,4 +392,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 183 | 1 | 24 | 9 | 217 |
+| **Total** | 184 | 1 | 23 | 9 | 217 |

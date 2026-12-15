@@ -35,6 +35,7 @@ import {
   craftSignal,
   queryParams,
   withProviders,
+  withScrollRestoration,
 } from '@craft-ts/core';
 import { mountRouter, page, lazy, settleRouter } from '../support/router';
 
@@ -446,8 +447,58 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     expect(unload()).toBe(false); // le composant est détruit : son blocage est levé
     r.rendered.destroy();
   });
-  // Pas de restauration de scroll au Back, ni par élément. FRICTION: F-12
-  it.todo('[SCROLL-01] restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) — TanStack scroll-restoration');
+  it('[SCROLL-01] restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) — TanStack scroll-restoration', async () => {
+    // jsdom ne scrolle pas : une position de fenêtre simulée, et un conteneur dont on gère scrollTop.
+    let windowY = 0;
+    const scrollTo = vi.fn((_x: number, y: number) => {
+      windowY = y;
+    });
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => windowY });
+    Object.defineProperty(window, 'scrollTo', { configurable: true, value: scrollTo });
+    const List = craftComponent('EdgeScrollList', () =>
+      div({ 'data-scroll-restoration-id': 'panel' }, [p('list')]),
+    );
+    const r = await mountRouter(
+      [
+        { path: 'list', component: List as never },
+        { path: 'detail', component: page('ScrollDetail') as never },
+      ],
+      '/list',
+      { features: [withScrollRestoration()] },
+    );
+    await r.go('/list');
+    const panel = () => r.rendered.element.querySelector('[data-scroll-restoration-id=panel]') as HTMLElement;
+    // jsdom ne retient pas `scrollTop` : un stockage simple sur l'élément.
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      get(this: { __top?: number }) { return this.__top ?? 0; },
+      set(this: { __top?: number }, value: number) { this.__top = value; },
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+    // L’utilisateur scrolle la fenêtre (480) et le conteneur (120) sur /list.
+    windowY = 480;
+    window.dispatchEvent(new Event('scroll'));
+    panel().scrollTop = 120;
+    panel().dispatchEvent(new Event('scroll'));
+
+    // Une navigation vers une autre page repart du haut.
+    await r.go('/detail');
+    await settle();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(r.text()).toBe('ScrollDetail');
+
+    // Back : la page revient, la fenêtre et le conteneur retrouvent leur position.
+    window.history.back();
+    await settleRouter(r.rendered.flush);
+    await settle();
+    expect(r.text()).toBe('list');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 480);
+    expect(panel().scrollTop).toBe(120);
+    Object.defineProperty(Element.prototype, 'scrollTop', original);
+    r.rendered.destroy();
+  });
   it('[PRELOAD-01] précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation — TanStack Link preload="intent"', async () => {
     vi.useFakeTimers();
     let loads = 0;

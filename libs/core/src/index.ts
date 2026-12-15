@@ -885,6 +885,10 @@ export {
 } from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
 export * from './lib/craft-router';
+export {
+  withScrollRestoration,
+  type CraftScrollRestorationFeature,
+} from './lib/craft-scroll-restoration';
 export type {
   CraftNavigationBlocker,
   CraftNavigationBlockerOptions,
