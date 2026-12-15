@@ -167,7 +167,7 @@ A boundary inside a row cannot handle that read:
 
 ```typescript
 // Uncovered if returned directly from the component.
-const rows = forNode(users.settledValue, { track: user => user.id }, renderRow);
+const rows = forNode(users.settledValue, { track: user => user.id, empty: () => p('No users') }, renderRow);
 
 // Cover the collection, not just its rows (assuming this one exception code).
 return rows
@@ -242,7 +242,7 @@ has an owner. A status binding rendered by hand next to the data
 not what it displays. The user then gets no feedback while stale data is
 shown. If the refresh really needs no indicator, remove the reload trigger, or
 render the indicator elsewhere with a portal as above.
-A declarative sibling slot is tracked in [#85](https://github.com/craft-ts/craft-ts/issues/85).
+For a sibling in the same component, prefer [asyncStateNode](/guide/components/async-state-node) with the actual resource. Use a portal for a separate DOM target.
 :::
 
 ### When is a refresh indicator required?
@@ -256,6 +256,10 @@ refresh requirement when its insertions declare a trigger:
 - an exposed `craftMethod` returning or delegating the insertion's `reload()`
   write, such as `yield* craftMethod('refresh', () => reload())`.
 
+Method-based queries and queries whose parameter generators yield reactive
+reads also carry a refresh requirement. TypeScript cannot inspect arbitrary
+plain callbacks: supply `reloading` for a changing signal captured by one.
+
 An update-only reaction, `reload: false`, all flags disabled, or a method
 merely _named_ `reload` does not add this requirement. The check is about a
 possible refresh, not whether a callback will return true on this run.
@@ -263,11 +267,11 @@ possible refresh, not whether a callback will return true on this run.
 ```typescript
 // If users reloads after save, returning this from a component fails:
 // ERROR_async_source_reloaded_without_a_reloading_handler: 'users'
-const rows = forNode(users.settledValue, { track: user => user.id }, renderRow)
+const rows = forNode(users.settledValue, { track: user => user.id, empty: () => p('No users') }, renderRow)
   .pipe(pendingNode({ fallback: () => UsersSkeleton() }));
 
 // Keep the skeleton, and provide the missing indicator on an ancestor.
-return div([rows]).pipe(pendingNode({ reloading: () => p('Refreshing users…') }));
+return div([asyncStateNode(save, {loading: () => p('Saving…')}), rows]).pipe(pendingNode({ reloading: () => p('Refreshing users…') }));
 ```
 
 In `pendingNode.exhaustive`, only the sources with a declared trigger need

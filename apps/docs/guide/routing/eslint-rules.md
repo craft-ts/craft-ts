@@ -2257,8 +2257,11 @@ would not make the fallback appear.
 // Incorrect: a pending users query can look like an empty list.
 return forNode(users.value, { track: (user) => user.id }, renderRow);
 
-// Correct: the collection itself is covered before any row exists.
-return forNode(users.settledValue, { track: (user) => user.id }, renderRow)
+// Incorrect: no decision for a successful, empty list.
+return forNode(users.settledValue, { track: (user) => user.id }, renderRow);
+
+// Correct: both a pending request and a successful empty list are covered.
+return forNode(users.settledValue, { track: (user) => user.id, empty: () => p('No users') }, renderRow)
   .pipe(pendingNode({ fallback: () => UsersSkeleton() }))
   .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() }));
 ```
@@ -2273,7 +2276,10 @@ the settled read with [`asyncStateNode`](../components/async-state-node.md) —
 the read stays `settledValue`, and the rule has nothing to say about it. A raw
 `value` stays flagged even when an `asyncStateNode` names the same resource.
 There is no `eslint --fix`: automatically switching to a suspending
-read would change what the user sees.
+read would change what the user sees. A direct `forNode` over a recognized
+resource's `settledValue` with literal options needs `empty`. Use `empty: () => []`
+for an intentionally silent result. Ordinary loops, computed aliases and spread
+options are not inferred by this check.
 
 The rule checks references and calls such as `users.value` and
 `yield* users.value()` in the returned HTML bindings, `heading`, `ifNode`

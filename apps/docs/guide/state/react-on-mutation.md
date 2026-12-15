@@ -12,6 +12,14 @@ a hidden coupling.
 import { insertReactOnMutation } from '@craft-ts/core';
 ```
 
+A component displaying the affected query through a settled read must cover
+[mutation activity and typed failures](/guide/components/async-state-node#mutations)
+even without reading the mutation result. This includes optimistic updates,
+which can finish rendering before the write succeeds. A later query refresh
+is a separate state. For writes with no affected query, see the project-wide
+[reaction check](/guide/testing/architecture/mutation-reactions) and its explicit
+allowlist for fire-and-forget actions.
+
 ## The common case
 
 ```typescript
