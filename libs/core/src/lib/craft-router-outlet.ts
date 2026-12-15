@@ -14,7 +14,6 @@ import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
   evaluateCraftGuardSync,
-  runCraftRouteChainAsync,
   type RouteChainOutcome,
 } from './craft-guard-runtime';
 import {
@@ -34,10 +33,7 @@ import {
   isCraftRouteLoadError,
   setActiveCraftRouteLoadError,
 } from './craft-route-load-error';
-import {
-  getCraftRouteMeta,
-  type CraftRouteMeta,
-} from './craft-route-meta';
+import { type CraftRouteMeta } from './craft-route-meta';
 import {
   createRouteInjector,
   matchToSnapshot,
@@ -79,9 +75,6 @@ import {
   type CraftMatch,
 } from './host/craft-router-runtime';
 import {
-  provideCraftChildMatch,
-  provideCraftMatch,
-  provideCraftPreparedRouteChains,
   ɵinjectCraftPreparedRouteChains,
   type CraftPreparedRouteChains,
   ɵinjectCraftChildMatch,
