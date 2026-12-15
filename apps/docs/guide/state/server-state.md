@@ -32,12 +32,21 @@ life cycle: `started`, then **exactly one** of `resolved`, `failed` or
 `cancelled`. Consecutive identical errors have different attempt IDs. For an
 indexed resource, `identifier` also identifies the entry.
 
-| Event       | Carries  | Meaning                                                   |
-| ----------- | -------- | --------------------------------------------------------- |
-| `started`   | —        | The loader is about to be called.                         |
-| `resolved`  | `value`  | The loader result was accepted and published.             |
-| `failed`    | `error`  | The loader failed and the error was published.            |
-| `cancelled` | `reason` | The attempt will never settle. `reason` says why (below). |
+Every event also carries the `params` of its attempt: what the loader received
+(after `method`), typed with the business type of the primitive. A `resolved`
+says **what** it answered, a `failed` what it could not do, a `cancelled` what
+it left unsent. The subject of an attempt is part of the log, like its cause.
+
+| Event       | Always carries                        | Also carries | Meaning                                                   |
+| ----------- | ------------------------------------- | ------------ | --------------------------------------------------------- |
+| `started`   | `attemptId`, `params`, `identifier`\* | —            | The loader is about to be called.                         |
+| `resolved`  | `attemptId`, `params`, `identifier`\* | `value`      | The loader result was accepted and published.             |
+| `failed`    | `attemptId`, `params`, `identifier`\* | `error`      | The loader failed and the error was published.            |
+| `cancelled` | `attemptId`, `params`, `identifier`\* | `reason`     | The attempt will never settle. `reason` says why (below). |
+
+\* `identifier` only on an indexed resource. `params` is read-only and is never
+`unknown`: `mutation('send', { method: (order: Order) => order, … })` emits
+`params: Order`.
 
 | `reason`         | The attempt was cancelled because…                                         |
 | ---------------- | -------------------------------------------------------------------------- |
@@ -52,6 +61,42 @@ mutation called twice (`mutate('a')`, `mutate('b')`) emits `started a`,
 `cancelled a` (`params`), `started b`, `resolved b`. A stream loader's first
 published item settles its attempt; later stream items continue to update the
 value reader. A superseded or cancelled attempt never publishes a stale outcome.
+
+### Which request came back
+
+An application that files responses in an indexed cache must know **which**
+request resolved. Re-reading the current demand when the event arrives is wrong
+as soon as the demand moved while the request was in flight: the response is
+filed under the wrong key. Read the answer on the event:
+
+```typescript
+// Before: guesses the request from the state of now.
+yield* on$(details.events$, function* (event) {
+  if (event.type !== 'resolved') return;
+  const which = needsDetail(); // already changed? wrong key
+  yield* update(storeDetail(which, event.value));
+});
+
+// After: the event says what it answered.
+yield* on$(details.events$, function* (event) {
+  if (event.type !== 'resolved') return;
+  yield* update(storeDetail(event.params, event.value));
+});
+```
+
+The same goes for what is in flight: an optimistic update reads
+`event.params` of the `started` of its own mutation, with no extra `state` and
+no `source$` shared between the mutation and that state to remember what was
+sent.
+
+::: warning Params describe, they never trigger
+`event.params` is the past. Feeding it to `mutate`, `call`, `method` or an
+`emit`, or letting it decide a `reload()`, replays the attempt by hand. The
+`craft-ts/no-attempt-params-replay` rule reports it (see
+[ESLint rules](/guide/routing/eslint-rules#no-attempt-params-replay)). Types
+cannot forbid it: the params must stay usable as a key or a label. To run again,
+declare what the resource depends on, or retry with a new gesture.
+:::
 
 `events$` is live: a subscriber that arrives late sees only what happens next. It
 cannot tell whether an attempt is in flight, because the `started` it missed is
