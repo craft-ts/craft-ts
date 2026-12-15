@@ -2262,6 +2262,17 @@ function createQueryRef<
         }) as typeof queryConfig.params)
       : undefined;
 
+  // `resourceParamsSrc` is typed as the writable signal the query was given:
+  // when `params` is a writable signal, the wrapper keeps its writes, so an
+  // insertion can write the params (`insertCumulativePages`' `extend`).
+  const writableParams = (queryConfig as { params?: unknown }).params;
+  if (wrappedParamsFn && isWritableSignalLike(writableParams)) {
+    Object.assign(wrappedParamsFn, {
+      set: writableParams.set,
+      update: writableParams.update,
+    });
+  }
+
   const wrappedSourceParams =
     isConnectedToSource && queryConfig.method
       ? ((() =>
@@ -3377,4 +3388,17 @@ function createQueryRef<
     {},
     ResourceExceptionConstraints
   >;
+}
+
+function isWritableSignalLike(value: unknown): value is {
+  readonly set: (value: unknown) => void;
+  readonly update: (update: (value: unknown) => unknown) => void;
+} {
+  return (
+    typeof value === 'function' &&
+    'set' in value &&
+    typeof value.set === 'function' &&
+    'update' in value &&
+    typeof value.update === 'function'
+  );
 }
