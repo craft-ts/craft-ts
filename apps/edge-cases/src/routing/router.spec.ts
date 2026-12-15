@@ -347,8 +347,8 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
         yield* craftSleep(ms);
         return (yield* EdgeReady()).edgeReady;
       };
-    // Un enfant écrit en ligne dans `children: [craftRoute(…)]` perd ses guards/holdUntil :
-    // il doit être compilé par son propre `craftRoutes`.
+    // Un niveau de route est une collection : l'enfant a son propre `craftRoutes`
+    // (écrit en ligne dans `children`, il est refusé : F-25).
     const { edgeParallelChildRoutes } = craftRoutes('edgeParallelChild', [
       craftRoute('child', { ...lazy('ChildPage'), holdUntil: tracked('child', 400) }),
     ]);
@@ -358,7 +358,7 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
         ...loadCraftComponent(async () => parentShell),
         holdUntil: tracked('parent', 400),
         children: edgeParallelChildRoutes.toRoutes(),
-      } as never),
+      }),
     ]);
     const r = await mountRouter(edgeParallelRoutes.toRoutes(), '/home');
     await r.rendered.flush();

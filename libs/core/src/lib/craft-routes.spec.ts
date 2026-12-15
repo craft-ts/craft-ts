@@ -1158,6 +1158,53 @@ describe('craftRoutes', () => {
     expect(result).toEqual(plainRoutes);
   });
 
+  describe('a child route declared inline in `children`', () => {
+    const load = async () => null as unknown as Type<unknown>;
+
+    it('is refused when the routes are compiled, naming the route and what to write', () => {
+      const { parentRoutes } = craftRoutes('parent', [
+        // @ts-expect-error ERROR_inline_route_children_are_not_compiled
+        craftRoute('parent', {
+          loadComponent: load,
+          children: [craftRoute('child', { loadComponent: load })],
+        }),
+      ]);
+
+      expect(() => parentRoutes.toRoutes()).toThrowError(
+        /Route "parent" declares the child route "child" inline[\s\S]*children: childRoutes\.toRoutes\(\)/,
+      );
+    });
+
+    it('is refused in a plain route object as well', () => {
+      const { parentRoutes } = craftRoutes('parent', [
+        // @ts-expect-error ERROR_inline_route_children_are_not_compiled
+        {
+          path: 'parent',
+          loadComponent: load,
+          children: [{ path: 'child', loadComponent: load }],
+        },
+      ]);
+
+      expect(() => parentRoutes.toRoutes()).toThrowError(
+        /Route "parent" declares the child route "child" inline/,
+      );
+    });
+
+    it('accepts the routes a neighbouring craftRoutes compiled', () => {
+      const { childRoutes } = craftRoutes('child', [
+        craftRoute('child', { loadComponent: load }),
+      ]);
+      const { parentRoutes } = craftRoutes('parent', [
+        craftRoute('parent', {
+          loadComponent: load,
+          children: childRoutes.toRoutes(),
+        }),
+      ]);
+
+      expect(() => parentRoutes.toRoutes()).not.toThrow();
+    });
+  });
+
   describe('the providers of child routes', () => {
     const { provideChildMarker } = craftService(
       { name: 'ChildMarker', providedIn: 'toProvide' },
@@ -1183,7 +1230,7 @@ describe('craftRoutes', () => {
           path: 'parent',
           loadComponent: load,
           children: compiled,
-        } as never,
+        },
       ]);
       const [parent] = parentRoutes.toRoutes();
       const [nested] = (parent as { children: unknown[] }).children;

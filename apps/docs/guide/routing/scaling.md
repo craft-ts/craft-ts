@@ -218,6 +218,48 @@ Notes:
 - `craft-ts/require-child-route-mount-check` adds the missing
   `assertChildRouteMounts(...)` call and import on `--fix`.
 
+## A route level is a collection: no inline `children`
+
+The unit CraftTS checks is the **collection**, not the route.
+`require-cascade-route-di-check` asks for one cascade DI check per
+`craftRoutes`, and `require-child-route-mount-check` pins a child collection to
+its parent. A `craftRoute(...)` written inline in `children` is not a
+collection: compiling it would open a level of routes that escapes both
+invariants by construction. Worse, an inline child was never compiled at all,
+so its `canActivate`, `holdUntil`, `pathParams`, `pendingComponent`,
+`errorComponent`, `handleExceptions`, search middleware and `resolveAfterParent`
+were dropped without a word.
+
+So an inline child is refused, by the types and by the route compilation.
+
+Before — compiles in an older version, and the child's `holdUntil` and guard
+never run:
+
+```ts
+craftRoute('parent', {
+  children: [craftRoute('child', { holdUntil, canActivate: isAdmin })],
+});
+```
+
+After — a neighbouring `craftRoutes` owns the level:
+
+```ts
+const { childRoutes } = craftRoutes('child', [
+  craftRoute('child', { holdUntil, canActivate: isAdmin }),
+]);
+
+craftRoute('parent', { children: childRoutes.toRoutes() });
+```
+
+The type error names the fix (`ERROR_inline_route_children_are_not_compiled`),
+and building the routes throws
+`Route "parent" declares the child route "child" inline…` for a route written
+outside the typing.
+
+What allowing it inline would cost: a level with no cascade DI check, no
+parent/child mount pin, and a second way to declare a nested route next to
+`children: childRoutes.toRoutes()` and `loadChildren`.
+
 ## See Also
 
 - [Setup](/guide/routing/setup)
