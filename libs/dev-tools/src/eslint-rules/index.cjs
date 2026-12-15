@@ -33,6 +33,7 @@ const noForbiddenEslintDisable = require('./no-forbidden-eslint-disable.cjs');
 const preferHoverAxis = require('./prefer-hover-axis.cjs');
 const styleFileBoundary = require('./style-file-boundary.cjs');
 const preferBrowserBoundaries = require('./prefer-browser-boundaries.cjs');
+const preferBoundaryShortcut = require('./prefer-boundary-shortcut.cjs');
 const requireComponentMonitoring = require('./require-component-monitoring.cjs');
 const requirePrimitiveGeneratorUnwrap = require('./require-primitive-generator-unwrap.cjs');
 const requireYieldableTemplateMethod = require('./require-yieldable-template-method.cjs');
@@ -222,6 +223,7 @@ const plugin = {
     'prefer-hover-axis': preferHoverAxis,
     'style-file-boundary': styleFileBoundary,
     'prefer-browser-boundaries': preferBrowserBoundaries,
+    'prefer-boundary-shortcut': preferBoundaryShortcut,
     'require-component-monitoring': requireComponentMonitoring,
     'require-primitive-generator-unwrap': requirePrimitiveGeneratorUnwrap,
     'require-yieldable-template-method': requireYieldableTemplateMethod,
