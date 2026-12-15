@@ -157,13 +157,13 @@ describe('the DI proof still refuses what is not provided', () => {
     >().toEqualTypeOf<true>();
   });
 
-  // Values are left out on purpose: a service with no output type is matched
-  // by any provided `{}` value, before and after this change alike.
+  // The `{}` value `provideA()` supplies discharges nothing: a service leaves
+  // by its name.
   it('refuses a service nobody provides, with the same message as before', () => {
     expectTypeOf<
       ValidateCascadeRoutesFile<
         AppNames,
-        never,
+        AppValues,
         Routes<{ B: GetServiceDependencies<typeof B> }>
       >
     >().toEqualTypeOf<['The B service is not provided in path: "page"']>();
