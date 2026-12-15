@@ -4,11 +4,12 @@ Answering the states of an async source — `idle`, `loading`, `reloading`,
 `exception` — **once per component**, wherever the indicator belongs, and being
 told at **compile time** when a state has nobody to answer it.
 
-**Use it when** the indicator is not next to the data: a spinner in the header,
-an error banner above the list, a « Saving… » next to a button.
-**Not when** the indicator wraps the data it replaces: that is what
-[`pendingNode` and `catchNode`](/guide/components/pending-node) are for, and
-they keep working exactly as before.
+It is the **only** node that answers a state. [`pendingNode`](/guide/components/pending-node)
+is a suspension boundary without slots (it hides the subtree while it loads),
+and `catchNode` stays the exception boundary that replaces a block.
+
+**Use it for** every indicator: a spinner in the header, an error banner above
+the list, a « Saving… » next to a button, a skeleton before the data.
 
 ## Import
 
@@ -38,15 +39,14 @@ const Users = craftComponent('users', function* () {
 });
 ```
 
-The list reads `users.settledValue`. Without the node, that read would need a
-`pendingNode` around the list and a `catchNode` above it. With the node, the
-component answers `loading`, `reloading` and the exception **where it chooses**.
+The list reads `users.settledValue`. Without the node, that read would be
+refused. With the node, the component answers `loading`, `reloading` and the exception **where it chooses**.
 The node renders nothing while the source is settled.
 
-Any state may be left out of the handlers — another node or a `pendingNode`
-answers it — with one exception: `exception` is checked **exhaustively**
-against the codes the sources may raise. A forgotten code, or a code the
-sources never raise, does not compile.
+Any state may be left out of the handlers — another node answers it — with one
+exception: `exception` is checked **exhaustively** against the codes the
+sources may raise. A forgotten code, or a code the sources never raise (in
+`exception` **or** `reloadException`), does not compile.
 
 | Handler           | Shown when                                                                       |
 | ----------------- | -------------------------------------------------------------------------------- |
@@ -89,21 +89,19 @@ exception codes may be shown.
 
 ## Combining with `pendingNode` and `catchNode`
 
-The three answer the same states, and each (source × state) is answered
-**once**. Use whichever is closest to the content for each state:
+Each (source × state) is answered **once**, by one node. Use `pendingNode` to
+hide the data while it loads, and put the indicator beside it:
 
 ```typescript
 div([
-  header([asyncStateNode(users, { reloading: () => Refreshing() })]),
-  div([span(users.settledValue)]).pipe(
-    pendingNode.exhaustive({ users: () => Skeleton() }),
-  ),
+  header([asyncStateNode(users, { loading: () => Skeleton(), reloading: () => Refreshing() })]),
+  div([span(users.settledValue)]).pipe(pendingNode()),
 ]);
 ```
 
-Here the skeleton replaces the list while it loads, and the header reports the
-refresh. A `pendingNode` or `catchNode` that is **above** the node keeps its
-hierarchical behaviour untouched.
+The node must sit **outside** the boundary: a node inside a `pendingNode` is
+hidden by it while a source loads, and does not compile
+(`ERROR_async_state_answered_inside_a_pendingNode`).
 
 ## Idle is an obligation
 
@@ -112,9 +110,7 @@ and an `asyncProcess` that has not started are **idle**: nothing to show, and
 nothing loading either. Reading their `settledValue` raises an `idle`
 obligation, lifted by:
 
-- an `asyncStateNode` with an `idle` handler, or
-- a `pendingNode` with an `idle` slot (the catch-all, or the handler object of
-  `exhaustive` and `only`).
+- an `asyncStateNode` with an `idle` handler.
 
 ```typescript
 const search = yield* query('search', {
@@ -122,8 +118,10 @@ const search = yield* query('search', {
   loader: async ({ params }) => find(params),
 });
 
-div([span(search.settledValue)])
-  .pipe(pendingNode({ fallback: () => Spinner(), idle: () => Hint() }));
+div([
+  asyncStateNode(search, { loading: () => Spinner(), idle: () => Hint() }),
+  span(search.settledValue).pipe(pendingNode()),
+]);
 ```
 
 `idle: () => []` is legitimate: it says « nothing to show until the user acts »
@@ -131,9 +129,8 @@ and is **not** the same as `reloading: () => []`, which hides a refresh while
 the old value stays on screen.
 
 Idle is distinct from loading at runtime: `CraftNotSettled` carries
-`reason: 'idle' | 'loading'`. A `pendingNode` **without** an idle slot keeps
-showing its loading fallback for an idle source, so existing templates behave
-as before at runtime; the compiler is what asks you to answer idle.
+`reason: 'idle' | 'loading'`. A `pendingNode` holds nothing back for an idle
+source: only `asyncStateNode` answers it.
 
 ## Mutations
 
@@ -158,7 +155,8 @@ const label = yield* craftComputed('label', function*(){
 return div([
   button({click: function*(){yield* save.mutate('Grace');}}, 'Save'),
   asyncStateNode(save, {loading: () => p('Saving…')}),
-  span(label).pipe(pendingNode({fallback: () => p('Fetching…')})),
+  asyncStateNode(users, {loading: () => p('Fetching…')}),
+  span(label).pipe(pendingNode()),
 ]);
 ```
 
@@ -186,7 +184,7 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `ERROR_displayed_query_mutation_requires_loading_handler`        | a mutation affects displayed data but its activity is not covered         |
 | `ERROR_displayed_query_mutation_requires_exception_handler`      | a linked mutation failure has no handler                                  |
-| `ERROR_async_source_rendered_outside_a_pendingNode`              | a source can be loading and nothing answers it                            |
+| `ERROR_async_source_loading_without_a_handler`                   | a source can be loading and nothing answers it                            |
 | `ERROR_async_source_reloaded_without_a_reloading_handler`        | a reloadable source has no `reloading` handler                            |
 | `ERROR_async_source_idle_without_a_handler`                      | an idle-capable source has no `idle` handler                              |
 | `ERROR_async_state_handled_twice`                                | the same (source × state) is answered by two nodes, e.g. `orders:loading` |
@@ -195,6 +193,7 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_settled_read_exception_not_caught_by_a_catchNode`         | an exception code nobody handles                                          |
 | `ERROR_async_state_handles_exceptions_not_raised_here`           | an exception handler for a code the sources never raise                   |
 | `ERROR_async_state_exception_handled_twice`                      | an exception code answered by a node **and** a `catchNode`                |
+| `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |
 
 ## Runtime behaviour
 
@@ -215,7 +214,8 @@ for loading, `role="alert"` for exceptions. See
 [Accessibility](/guide/components/accessibility).
 
 A state the component does not answer keeps its hierarchical behaviour: it
-bubbles to the enclosing `pendingNode` or `catchNode`.
+bubbles to the enclosing `catchNode` (exceptions), or fails with
+`CraftUnhandledPendingError` (loading and idle).
 
 ## Current limits
 
@@ -224,12 +224,15 @@ bubbles to the enclosing `pendingNode` or `catchNode`.
   Arbitrary JavaScript control flow and erased types are not a proof.
 - Static checks use source names and exception codes. Runtime matching uses
   the actual resource. Give independent sources different names.
-- Two sibling nodes answering the same (source × state) are detected when the
-  children are a **tuple** (`div([a, b])`), not a plain array or a `.map`.
+- Two nodes answering the same (source × state) are detected in a tuple
+  (`div([a, b])`), in sibling elements, and in a list of unknown length (a
+  `.map`, which can repeat its answer).
 - A state answered in both branches of an `ifNode` is not flagged as handled
   twice.
 - `selectOrCreate` can return an idle resource. For grouped writes, expose
   the relevant selected instance: a group is not itself a settled reader.
 - A `reloading` handler for a source that cannot reload is not rejected.
+- A resource without a `settledValue` of its own (placeholder-data pagination
+  queries) cannot be passed to the node yet.
 - Server rendering follows the route's suspension policy for loading, not idle.
   Unexpected technical errors propagate to the host, not a business-code handler.

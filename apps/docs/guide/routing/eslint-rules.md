@@ -1194,14 +1194,14 @@ checks exported arrow functions.
   const pendingStatusMessage = (message: string) => p(message);
 
   // ❌ The annotation erases the concrete node/dependency information.
-  pendingNode({
-    fallback: (): CraftNodeChildren => pendingStatusMessage('Loading…'),
+  asyncStateNode(users, {
+    loading: (): CraftNodeChildren => pendingStatusMessage('Loading…'),
     reloading: (): CraftNodeChildren => pendingStatusMessage('Reloading…'),
   });
 
   // ✅ The concrete `p(...)` node stays visible to Craft's inference.
-  pendingNode({
-    fallback: () => pendingStatusMessage('Loading…'),
+  asyncStateNode(users, {
+    loading: () => pendingStatusMessage('Loading…'),
     reloading: () => pendingStatusMessage('Reloading…'),
   });
   ```
@@ -1793,7 +1793,7 @@ const total = yield* craftComputed('total', function* () {
   const items = (yield* todos.value()) ?? [];
   return items.length;
 });
-// After: read the settled data; render `total` under a pendingNode.
+// After: read the settled data; answer its states with an asyncStateNode.
 const total = yield* craftComputed('total', function* () {
   const items = yield* settled(todos);
   return items.length;
@@ -2486,8 +2486,8 @@ event/output callbacks.
 
 `craft-ts/require-settled-template-read` is an error in `recommended`
 and `plainFrontend`. A raw `value` read does not suspend or carry
-exception codes to the template checker. Even wrapping it in `pendingNode`
-would not make the fallback appear.
+exception codes to the template checker. Even an `asyncStateNode` would not
+see its loading state.
 
 ```ts
 // Incorrect: a pending users query can look like an empty list.
@@ -2497,9 +2497,12 @@ return forNode(users.value, { track: (user) => user.id }, renderRow);
 return forNode(users.settledValue, { track: (user) => user.id }, renderRow);
 
 // Correct: both a pending request and a successful empty list are covered.
-return forNode(users.settledValue, { track: (user) => user.id, empty: () => p('No users') }, renderRow)
-  .pipe(pendingNode({ fallback: () => UsersSkeleton() }))
-  .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() }));
+return div([
+  asyncStateNode(users, { loading: () => UsersSkeleton() }),
+  forNode(users.settledValue, { track: (user) => user.id, empty: () => p('No users') }, renderRow)
+    .pipe(pendingNode())
+    .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() })),
+]);
 ```
 
 For derived data, use `yield* settled(users)` in a `craftComputed` and bind

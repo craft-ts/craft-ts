@@ -98,23 +98,28 @@ type Welcome = ContractOf<GetServiceOutput<typeof Profile>['welcome']>;
 
 // #region component
 import {
+  asyncStateNode,
   catchNode,
   craftComponent,
   p,
   pendingNode,
+  div,
   span,
 } from '@craft-ts/component';
 import type { ExceptionCodesOf, RequirementsOf } from '@craft-ts/core';
 
 const ProfileCard = craftComponent('ProfileCard', function* () {
-  return span(Profile.welcome)
-    .pipe(pendingNode({ fallback: () => p('Loading…') })) // covers 'user'
-    .pipe(
-      catchNode.exhaustive({
-        NOT_AUTHENTICATED: () => p('Sign in first'),
-        NOT_FOUND: () => p('Nobody here'),
-      }),
-    );
+  return div([
+    asyncStateNode(Profile.user, { loading: () => p('Loading…') }), // answers 'user'
+    span(Profile.welcome)
+      .pipe(pendingNode())
+      .pipe(
+        catchNode.exhaustive({
+          NOT_AUTHENTICATED: () => p('Sign in first'),
+          NOT_FOUND: () => p('Nobody here'),
+        }),
+      ),
+  ]);
 });
 
 type Bare = RequirementsOf<typeof ProfileCard>;

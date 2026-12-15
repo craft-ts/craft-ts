@@ -99,28 +99,28 @@ pass hydration-specific options.
 
 ## Choose what SSR does with pending data
 
-The boundary that owns the pending UI owns its SSR policy. A query still only
+The boundary that detaches the pending subtree owns its SSR policy; the
+indicator belongs to an `asyncStateNode` beside it. A query still only
 describes data and its loader.
 
 ```ts
-div(UserList()).pipe(
-  pendingNode({
-    ssr: 'block',
-    fallback: () => UserListSkeleton(),
-  }),
-);
+div([
+  asyncStateNode(users, { loading: () => UserListSkeleton() }),
+  div(UserList()).pipe(pendingNode({ ssr: 'block' })),
+]);
 ```
 
 The three modes are:
 
-| Mode       | Server action                          | Initial HTML                             |
-| ---------- | -------------------------------------- | ---------------------------------------- |
-| `block`    | Starts and awaits the suspended source | Resolved content and query snapshot      |
-| `fallback` | Does not await the source              | Boundary fallback                        |
-| `client`   | Does not start the source              | Explicit browser-owned shell or fallback |
+| Mode       | Server action                          | Initial HTML                         |
+| ---------- | -------------------------------------- | ------------------------------------ |
+| `block`    | Starts and awaits the suspended source | Resolved content and query snapshot  |
+| `fallback` | Does not await the source              | The `asyncStateNode` loading handler |
+| `client`   | Does not start the source              | The `asyncStateNode` loading handler |
 
-`client` requires an explicit fallback in the catch-all form. An exhaustive
-boundary already supplies explicit source fallbacks.
+The shell sent for `fallback` and `client` is the `loading` handler of the
+`asyncStateNode` that answers the source: it sits outside the boundary, so the
+server renders it while the subtree waits.
 
 A route can provide the page default:
 
