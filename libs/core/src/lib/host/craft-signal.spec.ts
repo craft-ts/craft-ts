@@ -112,3 +112,51 @@ describe('craftSignal', () => {
     watch.destroy();
   });
 });
+
+describe('craftWatch failure isolation', () => {
+  it('lets the other watchers run when one throws, re-raises at the write, and reruns the failing one', () => {
+    const source = craftSignal(0);
+    const other = vi.fn();
+    const failing = vi.fn((value: number) => {
+      if (value === 1) throw new Error('watcher');
+    });
+    const first = craftWatch(() => failing(source()));
+    const second = craftWatch(() => other(source()));
+
+    expect(() => source.set(1)).toThrow('watcher');
+    expect(other).toHaveBeenLastCalledWith(1);
+
+    source.set(2);
+    expect(failing).toHaveBeenLastCalledWith(2);
+    expect(other).toHaveBeenLastCalledWith(2);
+    first.destroy();
+    second.destroy();
+  });
+
+  it('aggregates several failures of one publication', () => {
+    const source = craftSignal(0);
+    const watches = [1, 2].map((id) =>
+      craftWatch(() => {
+        if (source() === 1) throw new Error(`failed ${id}`);
+      }),
+    );
+    expect(() => source.set(1)).toThrow(AggregateError);
+    watches.forEach((watch) => watch.destroy());
+  });
+
+  it('drops a watcher whose first run throws: it keeps no subscription', () => {
+    const source = craftSignal(0);
+    const run = vi.fn(() => {
+      throw new Error('first');
+    });
+    expect(() =>
+      craftWatch(() => {
+        source();
+        run();
+      }),
+    ).toThrow('first');
+    run.mockClear();
+    source.set(1);
+    expect(run).not.toHaveBeenCalled();
+  });
+});

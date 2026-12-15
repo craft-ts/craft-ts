@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   craftBatch,
   craftComputed,
@@ -92,7 +92,7 @@ describe('craftBatch', () => {
     expect(craftBatch(() => 42)).toBe(42);
   });
 
-  it('closes the batch when an effect throws as it publishes, and the effects queued behind it wait for the next write', () => {
+  it('closes the batch when an effect throws as it publishes, and the effects queued behind it still run', () => {
     const value = craftSignal(0);
     const behind: number[] = [];
     const boom = craftWatch(() => {
@@ -103,18 +103,57 @@ describe('craftBatch', () => {
     });
     behind.length = 0;
 
+    // The failure is re-raised at the end of the batch, once the publication is over.
     expect(() => craftBatch(() => value.set(1))).toThrow('effect failed');
+    expect(behind).toEqual([1]);
 
-    // The effect that throws stops the publication: the one queued after it did not
-    // see 1 (this is the same without a batch, one write at a time).
-    expect(behind).toEqual([]);
-
-    // The batch depth was restored: the next write publishes straight away, and wakes
-    // the effect that was left behind.
+    // The batch depth was restored: the next write publishes straight away, and the
+    // effect that failed runs again.
     value.set(2);
-    expect(behind).toEqual([2]);
+    expect(behind).toEqual([1, 2]);
     boom.destroy();
     queuedBehind.destroy();
+  });
+
+  it('does not republish a batch whose net result is the original value', () => {
+    const value = craftSignal(0);
+    const seen: number[] = [];
+    const watch = craftWatch(() => {
+      seen.push(value());
+    });
+
+    craftBatch(() => {
+      value.set(1);
+      value.set(0);
+    });
+    expect(seen).toEqual([0]);
+
+    craftBatch(() => {
+      craftBatch(() => value.set(2));
+      value.set(0);
+    });
+    expect(seen).toEqual([0]);
+
+    craftBatch(() => {
+      value.set(1);
+      value.set(0);
+      value.set(3);
+    });
+    expect(seen).toEqual([0, 3]);
+    watch.destroy();
+  });
+
+  it('honours a custom equal when it settles a batch on the original value', () => {
+    const value = craftSignal({ id: 1 }, { equal: (a, b) => a.id === b.id });
+    const run = vi.fn();
+    const watch = craftWatch(() => run(value()));
+    run.mockClear();
+    craftBatch(() => {
+      value.set({ id: 2 });
+      value.set({ id: 1 });
+    });
+    expect(run).not.toHaveBeenCalled();
+    watch.destroy();
   });
 });
 

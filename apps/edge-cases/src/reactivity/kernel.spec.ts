@@ -248,8 +248,8 @@ describe('[REACT] batch', () => {
     expect(run.mock.calls.map(([v]) => v)).toEqual([0, 1, 2]);
   });
 
-  // alien-signals republie un batch dont le résultat net est la valeur d’origine. FRICTION: F-02
-  it.fails('[REACT-17] écrire la valeur d’origine dans un batch ne rejoue pas l’effet — preact « should not rerun an effect for a no-op batch assignment »', () => {
+  // Un batch dont le résultat net est la valeur d’origine ne republie pas (corrigé : F-02).
+  it('[REACT-17] écrire la valeur d’origine dans un batch ne rejoue pas l’effet — preact « should not rerun an effect for a no-op batch assignment »', () => {
     const a = craftSignal(0);
     const run = vi.fn();
     effect(() => {
@@ -405,8 +405,8 @@ describe('[REACT] cycle de vie des effets, nettoyage, ownership', () => {
     expect(log).toEqual(['run 0', 'cleanup 0', 'run 1', 'cleanup 1']);
   });
 
-  // le premier effet qui lance interrompt le flush : les effets suivants ne tournent pas. FRICTION: F-03
-  it.fails('[REACT-28] un effet qui lance n’empêche pas les autres de tourner et se rejoue à l’écriture suivante — sigil « a throwing watcher does not stop the others, and runs again on the next write »', () => {
+  // Un effet qui lance n’interrompt plus le flush (corrigé : F-03).
+  it('[REACT-28] un effet qui lance n’empêche pas les autres de tourner et se rejoue à l’écriture suivante — sigil « a throwing watcher does not stop the others, and runs again on the next write »', () => {
     const s = craftSignal(0);
     const other = vi.fn();
     const failing = vi.fn((v: number) => {
@@ -455,8 +455,8 @@ describe('[REACT] cycle de vie des effets, nettoyage, ownership', () => {
     expect(innerRuns).toHaveBeenCalledTimes(1);
   });
 
-  // l’effet reste abonné (et vivant, sans handle) quand sa première exécution lance. FRICTION: F-04
-  it.fails('[REACT-30] un effet dont la première exécution lance ne s’abonne à rien — preact « should not subscribe to anything if first run throws »', () => {
+  // Un effet dont la première exécution lance est abandonné (corrigé : F-04).
+  it('[REACT-30] un effet dont la première exécution lance ne s’abonne à rien — preact « should not subscribe to anything if first run throws »', () => {
     const s = craftSignal(0);
     const run = vi.fn(() => {
       throw new Error('first');

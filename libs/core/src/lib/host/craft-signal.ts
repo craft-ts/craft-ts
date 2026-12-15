@@ -62,6 +62,66 @@ function withAsReadonly<T>(
   return value;
 }
 
+// --- Publication: net-change batches and isolated watcher failures ----------
+//
+// Both live here because every write funnels through `publishBox`.
+
+type Box<T> = { value: T };
+type BoxCell<T> = { (): Box<T>; (box: Box<T>): void };
+
+// A cell and the last box written to it. Reading the cell would commit a write
+// still pending in alien-signals, and with it the baseline a batch compares
+// against, so `set` decides from `ɵbox`, never from a read.
+type BoxSlot<T> = { ɵraw: BoxCell<T>; ɵbox: Box<T> };
+
+// Depth of user-level `craftBatch` calls (alien's own depth is not readable).
+let batchDepth = 0;
+// Cells written in the open batch, each with what restores its original box
+// when the net result is the original value. A restore costs nothing to
+// alien-signals: the cell's committed value is the box it already published, so
+// writing it back is seen as "unchanged" and the effects stay asleep.
+const batchOrigins = new Map<object, () => void>();
+
+// Watchers currently running, and the errors they threw. alien-signals aborts
+// its flush at the first throwing effect and leaves the queued ones asleep, so
+// every watcher body is caught here and the failures are re-raised once the
+// publication is over, at the write that caused it.
+let runningWatchers = 0;
+const watcherFailures: unknown[] = [];
+
+function raiseWatcherFailures(): void {
+  if (runningWatchers || batchDepth || !watcherFailures.length) return;
+  const [first, ...rest] = watcherFailures.splice(0);
+  throw rest.length
+    ? new AggregateError([first, ...rest], 'Several watchers failed')
+    : first;
+}
+
+function publishBox<T>(
+  slot: BoxSlot<T>,
+  next: T,
+  equal: (a: T, b: T) => boolean,
+): void {
+  if (batchDepth && !batchOrigins.has(slot)) {
+    const origin = slot.ɵbox;
+    batchOrigins.set(slot, () => {
+      if (slot.ɵbox !== origin && equal(origin.value, slot.ɵbox.value)) {
+        slot.ɵbox = origin;
+        slot.ɵraw(origin);
+      }
+    });
+  }
+  slot.ɵbox = { value: next };
+  slot.ɵraw(slot.ɵbox);
+  raiseWatcherFailures();
+}
+
+function restoreUnchangedBatchWrites(): void {
+  const restores = [...batchOrigins.values()];
+  batchOrigins.clear();
+  for (const restore of restores) restore();
+}
+
 export function craftSignal<T>(
   initial: T,
   options?: CraftSignalOptions<T>,
@@ -71,16 +131,15 @@ export function craftSignal<T>(
   // change it — which would silently override `equal`, the very option callers
   // use to publish an in-place mutation (`map.set(k, v); return map`). Boxing
   // makes `equal` the only thing that decides whether a write propagates.
-  const raw = signal<{ value: T }>({ value: initial });
+  const box = { value: initial };
+  const slot: BoxSlot<T> = { ɵraw: signal(box), ɵbox: box };
   const equal = options?.equal ?? Object.is;
-  const read = () => raw().value;
+  const read = () => slot.ɵraw().value;
   const value = (() => read()) as CraftWritableSignal<T>;
   value.set = (next) => {
-    if (!equal(untracked(read), next)) {
-      raw({ value: next });
-    }
+    if (!equal(slot.ɵbox.value, next)) publishBox(slot, next, equal);
   };
-  value.update = (update) => value.set(update(untracked(read)));
+  value.update = (update) => value.set(update(slot.ɵbox.value));
   const branded = brand(value);
   branded.asReadonly = () => craftComputed(() => branded());
   return branded;
@@ -104,26 +163,26 @@ export type ɵCraftPrivateCell<T> = (() => T) & {
   update(fn: (value: T) => T): void;
 };
 
-type PrivateCell<T> = ɵCraftPrivateCell<T> & {
-  ɵraw: (box: { value: T }) => void;
-};
+type PrivateCell<T> = ɵCraftPrivateCell<T> & BoxSlot<T>;
 
 // Shared by every cell: a cell is called as `cell.set(...)`, never detached.
 function setPrivateCell<T>(this: PrivateCell<T>, next: T): void {
-  if (!Object.is(untracked(this), next)) this.ɵraw({ value: next });
+  if (!Object.is(this.ɵbox.value, next)) publishBox(this, next, Object.is);
 }
 
 function updatePrivateCell<T>(
   this: PrivateCell<T>,
   update: (value: T) => T,
 ): void {
-  this.set(update(untracked(this)));
+  this.set(update(this.ɵbox.value));
 }
 
 export function ɵcraftPrivateCell<T>(initial: T): ɵCraftPrivateCell<T> {
-  const raw = signal<{ value: T }>({ value: initial });
+  const box = { value: initial };
+  const raw = signal(box);
   const cell = (() => raw().value) as PrivateCell<T>;
   cell.ɵraw = raw;
+  cell.ɵbox = box;
   cell.set = setPrivateCell;
   cell.update = updatePrivateCell;
   return cell;
@@ -226,6 +285,7 @@ export function craftLinkedSignal<T>(options: {
     localValue = next;
     localOverride = true;
     revision(untracked(() => revision()) + 1);
+    raiseWatcherFailures();
   };
   value.update = (update) => value.set(update(untracked(() => derived())));
   const branded = brand(value);
@@ -241,7 +301,29 @@ export function craftWatch(
   // call shape; boundary helpers remain responsible for injector teardown.
   // Detach watches from the currently active Alien subscriber so an
   // independently-owned watch is not disposed with a transient parent effect.
-  const destroy = untracked(() => effect(fn));
+  let starting = true;
+  let startFailure: { readonly error: unknown } | undefined;
+  const destroy = untracked(() =>
+    effect(() => {
+      runningWatchers++;
+      try {
+        return fn();
+      } catch (error) {
+        // A first run that fails never hands its handle out: the caller gets
+        // the error and the watcher is dropped below, instead of staying
+        // subscribed with nothing able to stop it.
+        if (starting) startFailure = { error };
+        else watcherFailures.push(error);
+      } finally {
+        runningWatchers--;
+      }
+    }),
+  );
+  starting = false;
+  if (startFailure) {
+    destroy();
+    throw startFailure.error;
+  }
   return { destroy };
 }
 
@@ -289,6 +371,7 @@ function closeCraftBatch(): void {
     closingBatch = false;
   }
   if (failed) throw failure;
+  raiseWatcherFailures();
 }
 
 /**
@@ -302,9 +385,11 @@ function closeCraftBatch(): void {
  */
 export function craftBatch<T>(fn: () => T): T {
   startBatch();
+  batchDepth++;
   try {
     return fn();
   } finally {
+    if (--batchDepth === 0) restoreUnchangedBatchWrites();
     closeCraftBatch();
   }
 }
