@@ -141,6 +141,7 @@ const requireEffectAdapters = require('./require-effect-adapters.cjs');
 const syncEffectBody = require('./sync-effect-body.cjs');
 const requireListenerCleanup = require('./require-listener-cleanup.cjs');
 const noMutationBoundToState = require('./no-mutation-bound-to-state.cjs');
+const noAttemptParamsReplay = require('./no-attempt-params-replay.cjs');
 const noEventStartedTimer = require('./no-event-started-timer.cjs');
 const serverFunctionClientMatch = require('./server-function-client-match.cjs');
 const requireServerFunctionCodec = require('./require-server-function-codec.cjs');
@@ -329,6 +330,7 @@ const plugin = {
     'sync-effect-body': syncEffectBody,
     'require-listener-cleanup': requireListenerCleanup,
     'no-mutation-bound-to-state': noMutationBoundToState,
+    'no-attempt-params-replay': noAttemptParamsReplay,
     'no-event-started-timer': noEventStartedTimer,
     'server-function-client-match': serverFunctionClientMatch,
     'require-server-function-codec': requireServerFunctionCodec,

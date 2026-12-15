@@ -905,6 +905,7 @@ export default [
       'craft-ts/no-throw': 'error',
       'craft-ts/no-recursive-craft-schedule': 'error',
       'craft-ts/no-imperative-craft-resource-trigger': 'error',
+      'craft-ts/no-attempt-params-replay': 'error',
       'craft-ts/no-imperative-craft-method-actions': 'error',
       'craft-ts/no-remote-work-in-craft-method': 'error',
       'craft-ts/no-type-assertions-in-resource-loader': 'error',
@@ -1426,6 +1427,7 @@ and handling location; vague or empty exemptions fail lint.
 - `craft-ts/require-generator-resource-loader`: requires `query`, `mutation`, and `asyncProcess` loaders to be generator functions because a plain or async return hides remote dependencies from the resource lifecycle; use `yield*` to keep each suspension tracked
 - `craft-ts/no-throw`: forbids `throw` in Craft code because it bypasses the typed resource exception channel, and offers a Quick Fix that returns `craftException({ _tag: 'UNEXPECTED_ERROR' }, { error: ... })`; keep technical boundaries and tests outside this rule when their contracts require thrown errors
 - `craft-ts/no-imperative-craft-resource-trigger`: forbids `query.call(...)`, `mutation.mutate(...)`, and `asyncProcess.method(...)` in a `craftEffect` dependency graph, including through `craftGen(...)`. The graph-wide counterpart, including `state` / `source$` writes, is [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync).
+- `craft-ts/no-attempt-params-replay`: forbids handing the `params` of an `events$` event to `mutate`, `call`, `method` or an `emit`, and forbids letting them decide a `reload()`. They describe what happened; replaying them from a reaction is an imperative retry in disguise. See [Attempt params](#no-attempt-params-replay).
 - `craft-ts/no-imperative-craft-method-actions`: forbids composing multiple imperative actions in a `craftMethod`, including ones declared in `craftService`; emit one `source$` event and let affected primitives react declaratively. It also reports repeated `state.set` / `state.update` calls on the same state across methods exposed with `craftExpose(...)`, and writes to multiple states in one block of an exposed `craftService` method; emit one source event and let each state react with `on$(...)`. `craftSleep`, native timer calls, and time-based APIs from `@craft-ts/stream` are also forbidden in `craftMethod`: use `asyncProcess` for one-shot asynchronous work, or put a stream such as `timer(...)` / `interval(...)` on the owning query, mutation, or async process. A handler such as `event.preventDefault()` followed by one `mutation.mutate(...)` remains valid. The rule checks exposed named functions and direct state writes, so it does not claim to detect every possible control-flow path.
 
 When one replay operation changes several pieces of state, keep the imperative
@@ -1660,6 +1662,33 @@ const save = yield* mutation('save', {
   loader: saveDraft,
 });
 ```
+
+### `no-attempt-params-replay`
+
+Every event of `events$` carries the `params` of its attempt, read-only, so a
+reaction can say **what** succeeded, failed or was cancelled without reading
+any state again. Those params describe the past. They never trigger: a
+`mutate`, `call`, `method` or `emit` fed with them, or a `reload()` decided by
+them, is the same imperative replay as a hand-written retry loop. The rule
+follows `event.params`, its destructuring, its aliases and what is computed from
+them, inside `on$(x.events$, …)` and `x.events$.subscribe(…)`. No autofix: which
+primitive should depend on what is a design choice.
+
+```ts
+// Before: the failure of a submission replays itself.
+yield* on$(placeOrder.events$, function* (event) {
+  if (event.type === 'failed') yield* placeOrder.mutate(event.params);
+});
+
+// After: the reaction only describes. A retry is a new gesture, or a policy
+// the resource declares (insertDeferWhenOffline, insertStateReactOnMutation).
+yield* on$(placeOrder.events$, function* (event) {
+  if (event.type === 'failed') yield* failedSkus.update((all) => [...all, event.params.sku]);
+});
+```
+
+Not reported: writing the params into a state (`set`, `update`: that is how a
+cache is keyed), and a helper that receives them and triggers out of sight.
 
 ### `no-event-started-timer`
 
