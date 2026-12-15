@@ -6,7 +6,7 @@ Clears everything `@craft-ts` has persisted through the active
 **Use it when** cached data must not outlive a session boundary: logout,
 switching accounts, a "reset the app" action.
 **Not when** you want to invalidate one resource — reload that query, or give it
-a shorter `cacheTime` in [Persistence](/guide/state/persistence).
+a shorter `keepStoredFor` in [Persistence](/guide/state/persistence).
 
 ::: danger It clears everything
 There is no per-key variant. Every persisted query, mutation and async process

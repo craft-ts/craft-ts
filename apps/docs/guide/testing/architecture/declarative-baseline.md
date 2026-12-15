@@ -51,14 +51,14 @@ Two feature files can both look reasonable in isolation:
 
 ```typescript
 // features/users/user-list.ts
-insertStoragePersister(
+insertQueryCache(
   craftUnique({ storeName: 'shop', key: 'user' }),
 );
 ```
 
 ```typescript
 // features/users/user-detail.ts
-insertStoragePersister(
+insertQueryCache(
   craftUnique({ storeName: 'shop', key: 'user' }),
 );
 ```

@@ -612,7 +612,7 @@ rules that express your application's boundaries.
 | `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                   |
 | [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                                                                                             |
 | [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                                                                                                      |
-| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | `insertStoragePersister` is used without wrapping the identity in `craftUnique`                                                                                                                                                                        |
+| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache(identity, …)` is used without wrapping the identity in `craftUnique`                                                                                                                                                     |
 | [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                                                                                                        |
 | [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                                                                                           |
 | [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                                                                                                       |
@@ -1142,9 +1142,11 @@ it('requires a query to react to each mutation', () => {
 ### `assertPersistedPrimitiveHasUnique`
 
 `assertCraftUnique` says an identity appears once. This helper says a persisted
-primitive _has_ an identity: `insertStoragePersister` / `insertLocalStoragePersister`
-must take `craftUnique(...)`. A raw `{ key, storeName }` indexes the primitive
-as persisted and fails here.
+primitive _has_ an identity: the persisted form
+`insertQueryCache(identity, options)` must take `craftUnique(...)`. A raw
+`{ key, storeName }` indexes the primitive as persisted and fails here. The
+memory form, `insertQueryCache({ staleTime, gcTime })`, has no identity and
+persists nothing, so it is not checked.
 
 ```typescript
 it('requires craftUnique on every persisted primitive', () => {

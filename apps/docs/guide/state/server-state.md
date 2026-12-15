@@ -273,7 +273,7 @@ import {
   craftUnique,
   insertQueryPipe,
   insertReactOnMutation,
-  insertStoragePersister,
+  insertQueryCache,
 } from '@craft-ts/core';
 
 const userQuery = yield* query(
@@ -292,7 +292,7 @@ const userQuery = yield* query(
       // and go get the truth back if the mutation failed
       reload: { onMutationException: true },
     }),
-    insertStoragePersister(craftUnique({
+    insertQueryCache(craftUnique({
       storeName: 'demo-app',
       key: 'user-query',
     })),
@@ -382,7 +382,11 @@ userQuery.select('2').value(); // user 2
 A query with an `identifier` keeps one in-memory entry per key. Add
 `insertQueryCache({ staleTime, gcTime })` so a re-selected entry older than
 `staleTime` is shown then reloaded, and an entry unselected for `gcTime` is
-dropped. `insertReloadInterval(ms)` reloads a query periodically.
+dropped. Give it a `craftUnique({ storeName, key })` identity first and the same
+insertion also persists the entry ([Persistence](/guide/state/persistence)): one
+`staleTime`, one meaning, in memory and in the storage. It publishes
+`isFresh()` / `isFresh(id)` for the insertions that follow it.
+`insertReloadInterval(ms)` reloads a query periodically.
 
 To warm an entry without selecting it, compose the query with
 [`insertQueryPrefetch`](/guide/state/pagination-placeholder#prefetch-the-next-page-without-selecting-it).

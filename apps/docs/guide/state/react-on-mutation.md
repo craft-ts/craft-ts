@@ -101,7 +101,7 @@ readable:
 import {
   insertQueryPipe,
   insertReactOnMutation,
-  insertStoragePersister,
+  insertQueryCache,
 } from '@craft-ts/core';
 
 const { users } = query(
@@ -114,7 +114,7 @@ const { users } = query(
     },
   },
   insertQueryPipe(
-      insertStoragePersister(craftUnique({
+      insertQueryCache(craftUnique({
         storeName: 'app',
         key: 'users',
       })),

@@ -96,7 +96,7 @@ The `architecture/` suite is the graph contract: unique HTTP, unique identities,
 - Mutation that changes a visible list: `insertReactOnMutation` on the `query`. Prefer `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays. Enable `reload: { onMutationError: true }` unless the spec forbids refetch.
 - Pagination / no-flicker page changes: `queryParams` + `query` + `insertPaginationPlaceholderData`.
 - Collections (add/remove/update/upsert): `insertEntities` and `removeOne` / `removeMany` / `updateOne` / `upsertMany`.
-- Remembered filters or results: `insertStoragePersister` / `insertLocalStoragePersister`.
+- Remembered filters or results: `insertQueryCache(craftUnique({ storeName, key }), { keepStoredFor })`. In-memory freshness only: `insertQueryCache({ staleTime, gcTime })`. One `staleTime`, one meaning.
 - Nested sub-state: `insertSelect`. Nested forms: `insertSelectFormTree` + `insertSubFormField`.
 
 ## Agent workflow
