@@ -119,10 +119,23 @@ export type PendingDirective<
  */
 declare const RELOAD_SOURCE: unique symbol;
 declare const IDLE_SOURCE: unique symbol;
+declare const MUTATION_SOURCE: unique symbol;
+declare const MUTATION_FAILURE: unique symbol;
+declare const CONDITIONAL_BOUNDARY: unique symbol;
+/** Activity of a write that can change the displayed result, not a suspension
+ * of the query. A loading skeleton around the query cannot discharge it. */
+export type MutationDemand<Name extends string> = string & {
+  readonly [MUTATION_SOURCE]: Name;
+};
+export type MutationNames<Sources> =
+  Sources extends MutationDemand<infer Name> ? Name : never;
 declare const HANDLED_STATE: unique symbol;
 declare const DISCHARGED_STATE: unique symbol;
 declare const DISCHARGED_CODE: unique symbol;
+declare const RAISED_CODE: unique symbol;
 declare const HANDLED_TWICE: unique symbol;
+declare const LOCAL_ANSWER: unique symbol;
+type LocalAnswer<Entry> = string & { readonly [LOCAL_ANSWER]: Entry };
 
 export type ReloadDemand<Name extends string> = Name extends unknown
   ? string & { readonly [RELOAD_SOURCE]: Name }
@@ -158,9 +171,49 @@ export type DischargedState<
   Name extends string,
   State extends AsyncStateName,
 > = string & { readonly [DISCHARGED_STATE]: StateEntry<Name, State> };
-export type DischargedCode<Code extends string> = Code extends unknown
-  ? string & { readonly [DISCHARGED_CODE]: Code }
+export type ExceptionDemand<
+  Name extends string,
+  Code extends string,
+> = Name extends unknown
+  ? Code extends unknown
+    ? string & {
+        readonly [RAISED_CODE]: { readonly name: Name; readonly code: Code };
+      }
+    : never
   : never;
+type ExceptionToken = ExceptionDemand<string, string>;
+/** A linked write does not throw through the query's catch boundary. */
+export type MutationFailure<Pair> = Pair extends ExceptionToken
+  ? string & { readonly [MUTATION_FAILURE]: Pair }
+  : never;
+export type WritePairs<Sources> = EntryOf<Sources, typeof MUTATION_FAILURE>;
+export type FailureLabel<Pair> = Pair extends ExceptionToken
+  ? `${Pair[typeof RAISED_CODE]['name']}:${Pair[typeof RAISED_CODE]['code']}`
+  : never;
+type ConditionalBoundary = { readonly [CONDITIONAL_BOUNDARY]: true };
+type MarkConditional<Token> = Token extends
+  | DischargedState<string, AsyncStateName>
+  | DischargedCode<ExceptionToken>
+  ? Token & ConditionalBoundary
+  : Token;
+export type ActivityAnswers<Sources> = InitialNames<
+  | HandledDemands<Sources>
+  | DischargedDemands<Exclude<Sources, ConditionalBoundary>>
+>;
+export type WriteAnswers<Sources> =
+  | HandledPairs<Sources>
+  | DischargedPairs<Exclude<Sources, ConditionalBoundary>>;
+type DischargedCode<Pair extends ExceptionToken> = Pair extends unknown
+  ? string & { readonly [DISCHARGED_CODE]: Pair }
+  : never;
+export type ExceptionCodes<Pairs> = Pairs extends ExceptionToken
+  ? Pairs[typeof RAISED_CODE]['code']
+  : never;
+export type RaisedPairs<Sources> = Extract<Sources, ExceptionToken>;
+export type CatchResidualSources<Sources, Codes extends string> =
+  Sources extends ExceptionDemand<string, Codes>
+    ? DischargedCode<Sources>
+    : Sources;
 /** Poison: the same state of the same source is answered by two nodes. */
 export type HandledTwice<
   Name extends string,
@@ -177,9 +230,13 @@ export type HandledTwiceOf<Token> = Token extends {
 export type HandledStateToken = HandledState<string, HandledStateName>;
 
 export type AsyncStateToken =
+  | MutationDemand<string>
+  | MutationFailure<ExceptionToken>
+  | LocalAnswer<unknown>
   | HandledStateToken
   | DischargedState<string, AsyncStateName>
-  | DischargedCode<string>
+  | DischargedCode<ExceptionToken>
+  | ExceptionToken
   | HandledTwice<string, HandledStateName>;
 
 type EntryOf<Tokens, Key extends symbol> = Tokens extends {
@@ -237,12 +294,69 @@ export type DoubleHandledCodes<Sources> = CodeOfEntry<
     typeof HANDLED_TWICE
   >
 >;
-export type DischargedCodes<Sources> =
-  Extract<Sources, DischargedCode<string>> extends infer Token
-    ? Token extends { readonly [DISCHARGED_CODE]: infer Code }
-      ? Code
-      : never
-    : never;
+export type DischargedPairs<Sources> = EntryOf<Sources, typeof DISCHARGED_CODE>;
+type PairOfEntry<Entry> = Entry extends {
+  readonly name: infer Name extends string;
+  readonly state: `exception:${infer Code}`;
+}
+  ? ExceptionDemand<Name, Code>
+  : never;
+export type HandledPairs<Sources> = PairOfEntry<
+  EntryOf<Sources, typeof HANDLED_STATE>
+>;
+
+export type LocalDemands<Sources> = DemandOfEntry<
+  EntryOf<Sources, typeof LOCAL_ANSWER>
+>;
+export type LocalPairs<Sources> = PairOfEntry<
+  EntryOf<Sources, typeof LOCAL_ANSWER>
+>;
+
+type BranchDouble<Entry, Sources> = Entry extends unknown
+  ? [
+      | Extract<DemandOfEntry<Entry>, DischargedDemands<Sources>>
+      | Extract<PairOfEntry<Entry>, DischargedPairs<Sources>>,
+    ] extends [never]
+    ? never
+    : string & { readonly [HANDLED_TWICE]: Entry }
+  : never;
+
+/** A conditional answer is local to the branch that constructs it. Keep the
+ * evidence of a resolved read, never a reusable answer for siblings. */
+export type BranchSources<Sources> =
+  | MarkConditional<
+      Exclude<
+        Sources,
+        | HandledStateToken
+        | HandledDemands<Sources>
+        | HandledPairs<Sources>
+        | MutationFailure<WriteAnswers<Sources>>
+        | MutationDemand<Extract<ActivityAnswers<Sources>, string>>
+      >
+    >
+  | ([Extract<Sources, HandledStateToken>] extends [never]
+      ? never
+      : LocalAnswer<EntryOf<Sources, typeof HANDLED_STATE>>)
+  | BranchDouble<EntryOf<Sources, typeof HANDLED_STATE>, Sources>
+  | MarkConditional<
+      DischargedTokens<
+        Extract<
+          DemandsOf<Sources> | MutationNames<Sources>,
+          HandledDemands<Sources>
+        >
+      >
+    >
+  | MarkConditional<
+      DischargedCode<
+        Extract<
+          RaisedPairs<Sources> | WritePairs<Sources>,
+          HandledPairs<Sources>
+        >
+      >
+    >;
+export type BranchCodes<Sources, Codes> =
+  | Exclude<Codes, ExceptionCodes<HandledPairs<Sources>>>
+  | ExceptionCodes<Exclude<RaisedPairs<Sources>, HandledPairs<Sources>>>;
 
 export type ReloadNames<Sources> = Sources extends {
   readonly [RELOAD_SOURCE]: infer Name extends string;
