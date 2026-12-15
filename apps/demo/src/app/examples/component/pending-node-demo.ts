@@ -111,6 +111,8 @@ export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
       // One boundary covers both computeds. Remove this line and
       // `craftComponent(...)` refuses to compile, naming the "users" source.
       pendingNode({
+        idle: () => [], // The service calls users immediately on initialization.
+        reloading: () => p('Refreshing teams…'),
         fallback: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
       }),
     ),

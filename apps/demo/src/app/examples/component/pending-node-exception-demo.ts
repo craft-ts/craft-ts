@@ -128,6 +128,7 @@ export const pendingNodeExceptionDemo = craftComponent(
       ])
         .pipe(
           pendingNode({
+            idle: () => p('Choose an invoice to issue.'),
             fallback: () =>
               pendingStatusMessage(
                 pendingDemo.skeleton,
@@ -138,8 +139,6 @@ export const pendingNodeExceptionDemo = craftComponent(
           }),
         )
         .pipe(
-          // The mutation exposes this code at runtime, while its current
-          // settled-value type only carries the pending source.
           catchNode.exhaustive({
             // A catchNode handler receives the exception as `AnyCraftException`:
             // its `code` is known, its payload is not. Reach for `matchNode`
