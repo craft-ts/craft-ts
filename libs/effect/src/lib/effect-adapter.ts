@@ -34,9 +34,8 @@ export type EffectLoader<Params, Value, Error = never, Requirements = never> = (
   context: EffectLoaderParams<Params>,
 ) => Effect.Effect<Value, Error, Requirements>;
 
-type SynchronousValue<Value> = Value extends Effect.Effect<any, any, any>
-  ? never
-  : Value;
+type SynchronousValue<Value> =
+  Value extends Effect.Effect<any, any, any> ? never : Value;
 type SynchronousResult<Value> =
   | SynchronousValue<Value>
   | Generator<unknown, SynchronousValue<Value>, unknown>;
@@ -86,12 +85,14 @@ type EffectInsertionContext<
   Params,
   Value extends object | undefined,
   Error,
+  Idle extends string = undefined extends Params ? Name : never,
 > = InsertionParams<
   Value,
   Params,
   { params: unknown; loader: EffectExceptionOf<Error> },
   Record<never, never>,
-  Name
+  Name,
+  Idle
 >;
 
 type EffectQueryConfig<Params, Value, Error, Requirements> = {
@@ -100,26 +101,14 @@ type EffectQueryConfig<Params, Value, Error, Requirements> = {
   readonly [key: string]: unknown;
 };
 
-type EffectQueryMethodConfig<
-  Args,
-  Params,
-  Value,
-  Error,
-  Requirements,
-> = {
+type EffectQueryMethodConfig<Args, Params, Value, Error, Requirements> = {
   /** Methods may read Craft dependencies, but never return an Effect. */
   readonly method: (args: Args) => SynchronousResult<Params>;
   readonly loader: EffectLoader<Params, Value, Error, Requirements>;
   readonly [key: string]: unknown;
 };
 
-type EffectMutationConfig<
-  Args,
-  Params,
-  Value,
-  Error,
-  Requirements,
-> = {
+type EffectMutationConfig<Args, Params, Value, Error, Requirements> = {
   /** Methods may read Craft dependencies, but never return an Effect. */
   readonly method: (args: Args) => SynchronousResult<Params>;
   readonly loader: EffectLoader<Params, Value, Error, Requirements>;
@@ -132,13 +121,7 @@ type EffectParamsConfig<Params, Value, Error, Requirements> = {
   readonly [key: string]: unknown;
 };
 
-type EffectAsyncProcessConfig<
-  Args,
-  Params,
-  Value,
-  Error,
-  Requirements,
-> = {
+type EffectAsyncProcessConfig<Args, Params, Value, Error, Requirements> = {
   /** Methods may read Craft dependencies, but never return an Effect. */
   readonly method: (args: Args) => SynchronousResult<Params>;
   readonly loader: EffectLoader<Params, Value, Error, Requirements>;
@@ -195,31 +178,35 @@ export function computedEffect(
 ): unknown {
   const hasName = typeof nameOrFactory === 'string';
   const name = hasName ? nameOrFactory : 'computed';
-  const factory = (hasName ? maybeFactory : nameOrFactory) as EffectComputedFactory<
-    unknown,
-    unknown,
-    unknown
-  >;
+  const factory = (
+    hasName ? maybeFactory : nameOrFactory
+  ) as EffectComputedFactory<unknown, unknown, unknown>;
 
-  return craftUse(craftComputed('computed', name, function* () {
-    const produced = (
-      factory as () =>
-        | Effect.Effect<unknown, unknown, unknown>
-        | Generator<unknown, Effect.Effect<unknown, unknown, unknown>, unknown>
-    )();
+  return craftUse(
+    craftComputed('computed', name, function* () {
+      const produced = (
+        factory as () =>
+          | Effect.Effect<unknown, unknown, unknown>
+          | Generator<
+              unknown,
+              Effect.Effect<unknown, unknown, unknown>,
+              unknown
+            >
+      )();
 
-    const effect = Effect.isEffect(produced) ? produced : yield* produced;
+      const effect = Effect.isEffect(produced) ? produced : yield* produced;
 
-    if (!Effect.isEffect(effect)) {
-      throw new TypeError(
-        `computedEffect('${name}') factory must return an Effect.`,
-      );
-    }
+      if (!Effect.isEffect(effect)) {
+        throw new TypeError(
+          `computedEffect('${name}') factory must return an Effect.`,
+        );
+      }
 
-    return yield* syncEffect(effect as never, {
-      label: `computedEffect('${name}')`,
-    });
-  }));
+      return yield* syncEffect(effect as never, {
+        label: `computedEffect('${name}')`,
+      });
+    }),
+  );
 }
 
 /**
@@ -299,11 +286,9 @@ export function methodEffect(
   };
 
   if (hasHost) {
-    return craftUse(craftMethod(
-      nameOrConfig as never,
-      selfOrFactory,
-      runFactory as never,
-    ));
+    return craftUse(
+      craftMethod(nameOrConfig as never, selfOrFactory, runFactory as never),
+    );
   }
 
   return craftUse(craftMethod(nameOrConfig as never, runFactory as never));
@@ -399,12 +384,7 @@ export function queryEffect<
   Error,
   Requirements,
   Insertion extends (
-    context: EffectInsertionContext<
-      Name,
-      Params,
-      Value,
-      Error
-    >
+    context: EffectInsertionContext<Name, Params, Value, Error>,
   ) => Generator<unknown, void, unknown>,
 >(
   name: Name,
@@ -435,13 +415,7 @@ export function queryEffect<
   Requirements,
 >(
   name: Name,
-  config: EffectQueryMethodConfig<
-    Args,
-    Params,
-    Value,
-    Error,
-    Requirements
-  >,
+  config: EffectQueryMethodConfig<Args, Params, Value, Error, Requirements>,
 ): NamedCraftPrimitiveGen<
   Name,
   QueryOutput<
@@ -466,17 +440,11 @@ export function queryEffect<
   Error,
   Requirements,
   Insertion extends (
-    context: EffectInsertionContext<Name, Params, Value, Error>
+    context: EffectInsertionContext<Name, Params, Value, Error, Name>,
   ) => Generator<unknown, void, unknown>,
 >(
   name: Name,
-  config: EffectQueryMethodConfig<
-    Args,
-    Params,
-    Value,
-    Error,
-    Requirements
-  >,
+  config: EffectQueryMethodConfig<Args, Params, Value, Error, Requirements>,
   insertion: Insertion,
 ): NamedCraftPrimitiveGen<
   Name,
@@ -523,13 +491,7 @@ export function mutationEffect<
   Requirements,
 >(
   name: Name,
-  config: EffectMutationConfig<
-    Args,
-    Params,
-    Value,
-    Error,
-    Requirements
-  >,
+  config: EffectMutationConfig<Args, Params, Value, Error, Requirements>,
 ): NamedCraftPrimitiveGen<
   Name,
   MutationOutput<
@@ -600,13 +562,7 @@ export function asyncProcessEffect<
   Requirements,
 >(
   name: Name,
-  config: EffectAsyncProcessConfig<
-    Args,
-    Params,
-    Value,
-    Error,
-    Requirements
-  >,
+  config: EffectAsyncProcessConfig<Args, Params, Value, Error, Requirements>,
 ): NamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<

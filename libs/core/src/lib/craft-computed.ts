@@ -22,6 +22,8 @@ import { ɵtrackSettledReads } from './craft-settled';
 import type {
   CraftSettledBrand,
   CraftSettledReadMarkers,
+  SettledOriginsOf,
+  WithSettledOrigins,
   ExtractCraftPendingSources,
   ExtractCraftReloadSources,
   ExtractCraftIdleSources,
@@ -66,7 +68,8 @@ type SettledBrandFromYielded<Yielded> = [
       ExtractCraftGenExceptions<Yielded>,
       ExtractCraftReloadSources<Yielded>,
       ExtractCraftIdleSources<Yielded>
-    >;
+    > &
+      WithSettledOrigins<SettledOriginsOf<Yielded>>;
 
 export type TrackedCraftComputed<
   Name extends string,
@@ -81,7 +84,8 @@ export type TrackedCraftComputed<
         ExtractCraftPendingSources<Yielded>,
         ExtractCraftGenExceptions<Yielded>,
         ExtractCraftReloadSources<Yielded>,
-        ExtractCraftIdleSources<Yielded>
+        ExtractCraftIdleSources<Yielded>,
+        SettledOriginsOf<Yielded>
       >
 > &
   ServiceHelperDependencies<ServiceDependencyMapFromYielded<Yielded>> &

@@ -198,10 +198,20 @@ describe('insertion reload', () => {
           yield* craftMethod('again', () => reload());
         }),
       );
+      // Calling the query again can itself refresh a previous result. Keep
+      // the negative control on constant params, without a second trigger.
+      const repeatable = craftUse(query('repeatable', config));
+      expectTypeOf<
+        CraftSettledReloadSourcesOf<typeof repeatable.settledValue>
+      >().toEqualTypeOf<'repeatable'>();
       const fake = craftUse(
-        query('fake', config, function* ({ cancelLoading }) {
-          yield* craftMethod('reload', () => cancelLoading());
-        }),
+        query(
+          'fake',
+          { params: () => true, loader: config.loader },
+          function* ({ cancelLoading }) {
+            yield* craftMethod('reload', () => cancelLoading());
+          },
+        ),
       );
       expectTypeOf<
         CraftSettledReloadSourcesOf<typeof users.settledValue>

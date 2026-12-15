@@ -26,6 +26,7 @@ import {
   GlobalQueryInsertionOutput,
   type ResourceReloadSources,
   type ResourceIdleSources,
+  type MutationLinks,
   PerIdentifierQueryInsertionOutput,
   ɵIDENTIFIER_QUERY_INSERTION,
   ɵidentifierQueryFactoriesOf,
@@ -167,6 +168,14 @@ type QueryConfigProviderNames<Providers> = ProvidedServiceNames<Providers>;
 type SatisfyDependencies<Deps, SatisfiedNames extends string> = {
   [K in keyof Deps as K extends SatisfiedNames ? never : K]: Deps[K];
 };
+
+// A reactive params read can start another request without an explicit
+// reload() call. A constant params factory has no such yield.
+type ReactiveReload<Yielded> = [
+  Extract<Yielded, import('./reactive-read').ReactiveReadRequest>,
+] extends [never]
+  ? {}
+  : import('./query.core').ReloadInsertion;
 
 type QueryTrackedDependencies<
   ParamsYielded = never,
@@ -577,10 +586,11 @@ export type ResourceLikeQueryRef<
             Params,
             Name,
             ResourceLikeExceptionUnion<QueryException>,
-            ResourceReloadSources<Name, Insertions>
+            ResourceReloadSources<Name, Insertions>,
+            ResourceIdleSources<Name, Params, 'query', IsMethod>
           >,
           'reload'
-        >;
+        > & { readonly settledValue: MutationLinks<Insertions> };
         readonly value: Signal<Value | undefined>;
         readonly status: Signal<CraftResourceStatus>;
         readonly isLoading: Signal<boolean>;
@@ -598,7 +608,8 @@ export type ResourceLikeQueryRef<
           ResourceLikeExceptionUnion<QueryException>,
           ResourceReloadSources<Name, Insertions>,
           ResourceIdleSources<Name, Params, 'query', IsMethod>
-        >;
+        > &
+          MutationLinks<Insertions>;
       },
       {
         readonly resourceParamsSrc: WritableSignal<NoInfer<Params>>;
@@ -664,7 +675,8 @@ export type ResourceByIdLikeQueryRef<
           ResourceLikeExceptionUnion<QueryException, GroupIdentifier>,
           ResourceReloadSources<Name, Insertions>,
           ResourceIdleSources<Name, Params, 'query', IsMethod>
-        >;
+        > &
+          MutationLinks<Insertions>;
       } & ResourceLikeExceptions<QueryException, GroupIdentifier> &
         YieldableInsertionMethods<
           BrandReactiveProperties<PerIdentifierQueryInsertionOutput<Insertions>>
@@ -686,8 +698,9 @@ export type ResourceByIdLikeQueryRef<
       Name,
       ResourceLikeExceptionUnion<QueryException, GroupIdentifier>,
       ResourceReloadSources<Name, Insertions>,
-      ResourceIdleSources<Name, Params, 'query', IsMethod>
-    >;
+      Name
+    > &
+      MutationLinks<Insertions>;
   } & ResourceLikeExceptions<QueryException, GroupIdentifier> &
     YieldableInsertionMethods<
       BrandReactiveProperties<PerIdentifierQueryInsertionOutput<Insertions>>
@@ -824,7 +837,9 @@ export type QueryOutput<
     State,
     Params,
     ArgParams,
-    Insertions,
+    [unknown] extends [ArgParams]
+      ? Insertions
+      : Insertions & import('./query.core').ReloadInsertion,
     [unknown] extends [ArgParams] ? false : true, // ! force to method to have one arg minimum, we can not compare SourceParams type, because it also infer Params
     SourceParams,
     GroupIdentifier,
@@ -1062,7 +1077,7 @@ export function query<
     unknown,
     StripCraftException<QueryParams>,
     unknown,
-    {},
+    ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
       params:
         | ExtractCraftException<QueryParams>
@@ -1193,7 +1208,7 @@ export function query<
     unknown,
     SchemaOutput<ParamsSchema>,
     unknown,
-    {},
+    ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
       params: Extract<
         ExtractCraftGenExceptions<ParamsYielded>,
@@ -1271,7 +1286,7 @@ export function query<
     unknown,
     StripCraftException<LoaderParams>,
     unknown,
-    {},
+    ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
       params:
         | ExtractCraftException<LoaderParams>
@@ -1408,7 +1423,7 @@ export function query<
     QueryArgsParams,
     StripCraftException<QueryParams>,
     GroupIdentifier,
-    {},
+    ReactiveReload<ParamsYielded>,
     Exceptions,
     QueryTrackedDependencies<
       ParamsYielded,
@@ -1481,7 +1496,7 @@ export function query<
     QueryArgsParams,
     StripCraftException<QueryParams>,
     GroupIdentifier,
-    InsertionOutputs<Insertion1Yielded>,
+    InsertionOutputs<Insertion1Yielded> & ReactiveReload<ParamsYielded>,
     Exceptions,
     QueryTrackedDependencies<
       ParamsYielded,
@@ -1871,6 +1886,7 @@ export function query<
     InsertionOutputs<InsertionYielded>,
     {},
     InsertionYielded,
+    Name,
     Name
   >,
 ): PipeableNamedCraftPrimitiveGen<
@@ -2305,6 +2321,7 @@ function createQueryRef<
           // only ever see plain params (no-op for source / params-fn / byId modes).
           const rawParams = unwrapMethodParams(param.params);
           const loaderParam = { ...param, params: rawParams } as typeof param;
+          setLoaderException(undefined, getIdentifierFromParams(rawParams));
 
           try {
             const step = await executeGeneratorCompatibleFactoryAsync({
@@ -2494,6 +2511,7 @@ function createQueryRef<
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
+          onParamsIdle: () => setLoaderException(undefined),
           equal: nonGroupedEqual,
           loader: wrappedLoader,
           attempts,
@@ -2503,6 +2521,7 @@ function createQueryRef<
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
+          onParamsIdle: () => setLoaderException(undefined),
           equal: nonGroupedEqual,
           loader: wrappedLoader,
           attempts,
@@ -2981,11 +3000,11 @@ function createQueryRef<
           const params = craftUse(
             publicQueryContext.resourceParamsSrc(),
           ) as any;
-          if (params == null) throw new CraftNotSettled(name);
+          if (params == null) throw new CraftNotSettled(name, 'idle');
           const id = queryConfig.identifier?.(params);
-          if (id == null) throw new CraftNotSettled(name);
+          if (id == null) throw new CraftNotSettled(name, 'idle');
           const selected = publicQueryContext.select(id);
-          if (!selected) throw new CraftNotSettled(name);
+          if (!selected) throw new CraftNotSettled(name, 'idle');
           return craftUse(selected.settledValue());
         }),
         {

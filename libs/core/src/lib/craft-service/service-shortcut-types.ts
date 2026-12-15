@@ -16,6 +16,8 @@ import type {
   CraftSettledSourcesOf,
   CraftSettledReloadSourcesOf,
   CraftSettledIdleSourcesOf,
+  WithSettledOrigins,
+  SettledOriginsOf,
 } from '../craft-settled';
 import type {
   REACTIVE_VALUE_TYPE,
@@ -428,7 +430,10 @@ type DeepInjectPropertyShortcuts<
  * The other symbol keys stay: a shortcut is recognised as a reactive read by
  * the brands of the member it reaches, by the lint rules among others.
  */
-type ShortcutNestedKeys<Value> = Exclude<keyof Value, keyof CraftSettledBrand>;
+type ShortcutNestedKeys<Value> = Exclude<
+  keyof Value,
+  keyof CraftSettledBrand | '__craftSettledOrigins__'
+>;
 
 type NestedInjectPropertyShortcuts<
   Scope extends ConcreteServiceScope,
@@ -735,7 +740,8 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
       CraftSettledExceptionsOf<Value>,
       CraftSettledReloadSourcesOf<Value>,
       CraftSettledIdleSourcesOf<Value>
-    >) &
+    > &
+      WithSettledOrigins<SettledOriginsOf<Value>>) &
   // A form field reached through a shortcut keeps the validation metadata its
   // insertions gave it, which `fieldErrorNode` checks its cases against. The
   // carriers are optional, hence the key guard: without it every value matches.
