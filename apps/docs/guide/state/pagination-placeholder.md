@@ -140,6 +140,12 @@ loads it **because its params changed**. It never reloads anything and is not a
 `fetchNextPage`. Changing the params any other way (a new filter) starts a new
 extent. The query params must be a writable signal.
 
+**Header-driven pagination (`Link`).** `next` stays a pure function of the decoded
+page: the HTTP `decode` reads the header and puts the cursor in the page
+(`response({ decode: (body, { headers }) => ({ rows: body, nextCursor: … }) })`,
+see [schema validation](/guide/state/schema-validation)), and `next` reads
+`value.nextCursor`. `next` never sees raw headers.
+
 **`gcTime` is refused.** `insertQueryCache({ gcTime })` destroys the entries that
 are not selected, and in cumulative pagination every page but the last is
 unselected: it would destroy the pages on screen. Composing the two, in either

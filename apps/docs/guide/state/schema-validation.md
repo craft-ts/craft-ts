@@ -95,6 +95,33 @@ success: response({ decode: (input) => ProductsSchema.parse(input) }),
 Use `loaderSchema` when you want the failure to surface as a craft exception
 under `exceptions().parse.loader` and to obey the validation policy; use `decode`
 when the decoding belongs to the endpoint's own contract.
+
+`decode` also receives the response metadata as a second argument,
+`{ headers, status }` (`headers` is the Fetch `Headers`). That is where a header
+becomes business data. Headers are untrusted input: an absent or malformed one
+must not break the decoding. `parseLinkHeader` reads the `rel` targets of a
+`Link` header and never throws — an absent or malformed entry is simply missing.
+A decoder that throws still ends as `HttpResponseDecodeError`.
+
+```typescript
+// Before: the decoder only saw the body, so "is there a next page?" was guessed
+// from "the page is full" — one empty extra page when the total is a multiple of
+// the page size.
+success: response({
+  decode: (body) => ({ repos: body as Repo[], hasMore: (body as Repo[]).length === 30 }),
+}),
+
+// After: the decoder reads the `Link` header and produces the business value.
+success: response({
+  decode: (body, { headers }) => ({
+    repos: body as Repo[],
+    nextPage: parseLinkHeader(headers.get('Link')).next, // string | undefined
+  }),
+}),
+```
+
+A schema library's own `parse` accepts options as its second argument: wrap it
+(`(input) => Schema.parse(input)`) rather than passing it as `decode`.
 :::
 
 ## State

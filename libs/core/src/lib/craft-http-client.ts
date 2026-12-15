@@ -653,6 +653,47 @@ export const CraftBinaryHttpClient: CraftBinaryHttpClientDsl = {
   },
 };
 
+/**
+ * Reads the `rel` targets of a `Link` response header (RFC 8288), the standard
+ * way an HTTP API announces the next page.
+ *
+ * Total on untrusted input: an absent header, a malformed entry or an unknown
+ * `rel` never throws — they are left out of the result. When a `rel` appears
+ * twice, the first entry wins.
+ *
+ * @example
+ * ```ts
+ * decode: (body, { headers }) => ({
+ *   items: body as Repo[],
+ *   nextUrl: parseLinkHeader(headers.get('Link')).next,
+ * }),
+ * ```
+ */
+export function parseLinkHeader(
+  header: string | null | undefined,
+): Readonly<Record<string, string>> {
+  const links: Record<string, string> = {};
+  if (!header) {
+    return links;
+  }
+
+  for (const entry of header.matchAll(/<([^<>]*)>([^<]*)/g)) {
+    const target = entry[1].trim();
+    const rels = /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;,"]+))/i.exec(entry[2]);
+    if (target === '' || rels === null) {
+      continue;
+    }
+
+    for (const rel of (rels[1] ?? rels[2]).split(/\s+/)) {
+      if (rel !== '' && rel !== '__proto__' && !Object.hasOwn(links, rel)) {
+        links[rel] = target;
+      }
+    }
+  }
+
+  return links;
+}
+
 export function response<Success>(): CraftHttpClientSuccessToken<Success>;
 export function response<Success>(
   decoder: CraftDecoder<Success>,
@@ -765,10 +806,13 @@ function createCraftHttpRequest<
               return responseBody as ExtractCraftHttpClientSuccess<Config>;
             }
 
+            const metadata = ɵgetCraftHttpResponseMetadata(response);
+
             try {
-              return (await decoder.decode(
-                responseBody,
-              )) as ExtractCraftHttpClientSuccess<Config>;
+              return (await decoder.decode(responseBody, {
+                headers: metadata?.headers ?? new Headers(),
+                status: response.status,
+              })) as ExtractCraftHttpClientSuccess<Config>;
             } catch (error) {
               return toHttpResponseDecodeError(
                 normalizedMethod,
