@@ -19,6 +19,7 @@ import {
 } from './browser-boundaries';
 import { craftService, getServiceMetaData } from './craft-service';
 import { craftExpose } from './craft-primitive-gen';
+import { createBrowserPlatform, provideCraftPlatform } from './craft-platform';
 
 function clearCookies() {
   for (const cookie of document.cookie.split(';')) {
@@ -316,6 +317,50 @@ describe('browser boundaries', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
       target.removeEventListener('keydown', listener);
       expect(keys).toEqual(['ArrowUp']);
+    });
+  });
+
+  it('gives the document as an event source through BrowserDocument.eventTarget', () => {
+    const { VisibilitySource } = craftService(
+      { name: 'VisibilitySource', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('target', yield* BrowserDocument.eventTarget());
+      },
+    );
+
+    CraftTestBed.runInCraftContext(() => {
+      const { target } = craftUse(VisibilitySource());
+      expect(target).toBe(document);
+      const seen: string[] = [];
+      const listener = (event: Event) => seen.push(event.type);
+      target.addEventListener('visibilitychange', listener);
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('visibilitychange'));
+      target.removeEventListener('visibilitychange', listener);
+      expect(seen).toEqual(['visibilitychange']);
+    });
+  });
+
+  it('reads BrowserDocument.eventTarget from the provided platform document', async () => {
+    const fake = document.implementation.createHTMLDocument('fake');
+    const win = Object.assign(Object.create(window), { document: fake });
+    await CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftPlatform({
+          ...createBrowserPlatform(window),
+          document: fake,
+          window: win,
+        }),
+      ],
+    }).compileComponents();
+    const { PlatformDocSource } = craftService(
+      { name: 'PlatformDocSource', providedIn: 'global' },
+      function* () {
+        yield* craftExpose('target', yield* BrowserDocument.eventTarget());
+      },
+    );
+    CraftTestBed.runInCraftContext(() => {
+      expect(craftUse(PlatformDocSource()).target).toBe(fake);
     });
   });
 });
