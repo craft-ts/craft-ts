@@ -2,11 +2,12 @@
 import {
   craftException,
   craftExceptionHandler,
-  craftResolve,
   craftRoute,
   craftRoutes,
+  craftService,
   craftSleep,
   provideCraftRouter,
+  query,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { runInCraftContext } from './host-runtime';
@@ -17,6 +18,14 @@ import { loadCraftComponent } from './bridge';
 import { div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
 
+// An already-settled query: the hold under test only needs something to name.
+const { NestedReady } = craftService(
+  { name: 'NestedReady', providedIn: 'global' },
+  function* () {
+    yield* query('ready', { params: () => true, loader: async () => 'ready' });
+  },
+);
+
 const Shell = craftComponent('NestedResolveShell', () =>
   div([p('parent'), CraftRouterOutlet({})]),
 );
@@ -24,7 +33,7 @@ const Leaf = craftComponent('NestedResolveLeaf', () => p('child'));
 const Home = craftComponent('NestedResolveHome', () => p('home'));
 const Login = craftComponent('NestedResolveLogin', () => p('login'));
 
-describe('nested resolve (F-15)', () => {
+describe('nested holdUntil (F-15)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     window.history.replaceState(null, '', '/home');
@@ -46,7 +55,7 @@ describe('nested resolve (F-15)', () => {
     return { rendered, router };
   };
 
-  // A nested route keeps its guards and resolve only when it is compiled by its
+  // A nested route keeps its guards and holdUntil only when it is compiled by its
   // own craftRoutes(): children written inline in the parent are plain host routes.
   const nest = (name: string, child: unknown) =>
     craftRoutes(name, [child as never])[`${name}Routes` as never] as {
@@ -54,25 +63,25 @@ describe('nested resolve (F-15)', () => {
     };
 
   const timed = (log: Array<[string, number]>, name: string, ms: number) =>
-    craftResolve(function* () {
+    function* () {
       log.push([name, Date.now()]);
       yield* craftSleep(ms);
-      return name;
-    });
+      return (yield* NestedReady()).ready;
+    };
 
-  it('starts the child resolve with the parent one: the cost is the slowest, not the sum', async () => {
+  it('starts the child holdUntil with the parent one: the cost is the slowest, not the sum', async () => {
     const log: Array<[string, number]> = [];
     const children = nest(
       'nestedParallelChild',
       craftRoute('child', {
         ...loadCraftComponent(async () => Leaf),
-        resolve: timed(log, 'child', 400),
+        holdUntil: timed(log, 'child', 400),
       }),
     );
     const { nestedParallelRoutes } = craftRoutes('nestedParallel', [
       craftRoute('parent', {
         ...loadCraftComponent(async () => Shell),
-        resolve: timed(log, 'parent', 400),
+        holdUntil: timed(log, 'parent', 400),
         children: children.toRoutes(),
       } as never),
     ]);
@@ -95,10 +104,10 @@ describe('nested resolve (F-15)', () => {
       'nestedGuardChild',
       craftRoute('child', {
         ...loadCraftComponent(async () => Leaf),
-        resolve: craftResolve(function* () {
+        holdUntil: function* () {
           childStarted();
-          return 'child';
-        }),
+          return (yield* NestedReady()).ready;
+        },
       }),
     );
     const { nestedGuardRoutes } = craftRoutes('nestedGuard', [
@@ -111,9 +120,9 @@ describe('nested resolve (F-15)', () => {
             yield* craftSleep(100);
             return craftException({ _tag: 'DENIED' });
           },
-          resolve: craftResolve(function* () {
-            return 'parent';
-          }),
+          holdUntil: function* () {
+            return (yield* NestedReady()).ready;
+          },
           children: children.toRoutes(),
         } as never,
         {
@@ -140,14 +149,14 @@ describe('nested resolve (F-15)', () => {
       'nestedSerialChild',
       craftRoute('child', {
         ...loadCraftComponent(async () => Leaf),
-        resolve: timed(log, 'child', 400),
+        holdUntil: timed(log, 'child', 400),
         resolveAfterParent: true,
       }),
     );
     const { nestedSerialRoutes } = craftRoutes('nestedSerial', [
       craftRoute('parent', {
         ...loadCraftComponent(async () => Shell),
-        resolve: timed(log, 'parent', 400),
+        holdUntil: timed(log, 'parent', 400),
         children: children.toRoutes(),
       } as never),
     ]);
@@ -166,27 +175,27 @@ describe('nested resolve (F-15)', () => {
     rendered.destroy();
   });
 
-  it('runs a child resolve again in its own outlet when the early run failed', async () => {
+  it('runs a child holdUntil again in its own outlet when the early run failed', async () => {
     let attempts = 0;
     const children = nest(
       'nestedRetryChild',
       craftRoute('child', {
         ...loadCraftComponent(async () => Leaf),
-        resolve: craftResolve(function* () {
+        holdUntil: function* () {
           attempts += 1;
           // e.g. a service only the parent component provides: missing in the early run.
           if (attempts === 1) throw new Error('early run cannot see the parent component');
-          return 'child';
-        }),
+          return (yield* NestedReady()).ready;
+        },
       }),
     );
     const { nestedRetryRoutes } = craftRoutes('nestedRetry', [
       craftRoute('parent', {
         ...loadCraftComponent(async () => Shell),
-        resolve: craftResolve(function* () {
+        holdUntil: function* () {
           yield* craftSleep(100);
-          return 'parent';
-        }),
+          return (yield* NestedReady()).ready;
+        },
         children: children.toRoutes(),
       } as never),
     ]);

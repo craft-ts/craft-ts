@@ -54,7 +54,7 @@ export function applyCraftSearchMiddleware(
   return query;
 }
 
-/** A guard/resolve generator factory — the outlet creates a fresh iterator per run. */
+/** A guard/holdUntil generator factory — the outlet creates a fresh iterator per run. */
 export type CraftRouteStepFactory = (
   route: CraftRouteSnapshot,
   state: CraftRouterState,
@@ -68,16 +68,12 @@ export interface CraftRouteMeta {
   readonly match?: CraftRouteStepFactory;
   /** `canActivate` composing generator (success = guarded data). */
   readonly guard?: CraftRouteStepFactory;
-  /** `resolve` composing generator (success = resolved data). */
-  readonly resolve?: CraftRouteStepFactory;
   /** `holdUntil` composing generator: settles the named queries, no data. */
   readonly holdUntil?: CraftRouteStepFactory;
   /** Exhaustive exception handlers keyed by code. */
   readonly handleExceptions: CraftRouteExceptionHandlerMap;
   /** Signal the outlet writes the `canActivate` success value into. */
   readonly guardDataSink: WritableSignal<unknown> | null;
-  /** Signal the outlet writes the `resolve` success value into. */
-  readonly resolveDataSink: WritableSignal<unknown> | null;
   /** Route-scoped exception signals, keyed by locally handled code. */
   readonly exceptionSinks: Readonly<
     Record<string, WritableSignal<unknown | null>>
@@ -96,8 +92,8 @@ export interface CraftRouteMeta {
   readonly reactiveGuards: boolean;
   /**
    * Wait for the parent route to be displayed before running this route's
-   * guards and resolve (default `false`: they start as soon as the parent's
-   * guards pass, in parallel with the parent's own resolve).
+   * guards and holdUntil (default `false`: they start as soon as the parent's
+   * guards pass, in parallel with the parent's own holdUntil).
    */
   readonly resolveAfterParent?: boolean;
   /** Search-param rules applied to every URL built for this route. */

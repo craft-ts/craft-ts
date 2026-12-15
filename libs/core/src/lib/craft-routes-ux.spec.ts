@@ -2,7 +2,6 @@ import { type Signal } from './host/craft-compat';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { craftException } from './craft-exception';
 import { craftGen } from './craft-gen';
-import { craftResolve } from './craft-resolve';
 import { assertExhaustiveRouteExceptions } from './craft-route-exceptions';
 import { craftExceptionHandler } from './craft-route-exceptions';
 import { craftService } from './craft-service';
@@ -12,6 +11,7 @@ import {
   type RouteExceptionHandlerDepsMap,
 } from './craft-routes';
 import { craftExpose } from './craft-primitive-gen';
+import { query } from './query';
 
 declare module './craft-router' {
   interface CraftRouterRoutesRegistry {
@@ -22,7 +22,7 @@ declare module './craft-router' {
   }
 }
 
-// Reusable guards/resolvers that advertise a reachable exception code (the
+// Reusable guards that advertise a reachable exception code (the
 // `CraftGenExceptionMarker` flows through `yield*`).
 const authFail = craftGen(function* () {
   return craftException({ _tag: 'NOT_AUTHENTICATED' });
@@ -33,6 +33,20 @@ const flagOff = craftGen(function* () {
 const profileFail = craftGen(function* () {
   return craftException({ _tag: 'USER_DISABLED' });
 });
+// A query whose loader judges its result: `USER_DISABLED` is a property of the
+// profile, so every route that holds on it sees the same exception.
+const { Profile } = craftService(
+  { name: 'Profile', providedIn: 'global' },
+  function* () {
+    yield* query('profile', {
+      params: () => true,
+      loader: async () =>
+        Math.random() > 2
+          ? craftException({ _tag: 'USER_DISABLED' })
+          : { name: 'Ada' },
+    });
+  },
+);
 const pizzeriaFail = craftGen(function* () {
   return craftException({ _tag: 'HAS_PIZZERIA' });
 });
@@ -135,11 +149,11 @@ describe('route handleExceptions (third argument)', () => {
         canActivate: function* () {
           return yield* authFail();
         },
-        resolve: craftResolve(function* () {
-          return yield* profileFail();
-        }),
+        holdUntil: function* () {
+          return (yield* Profile()).profile;
+        },
       },
-      // @ts-expect-error 'USER_DISABLED' (from resolve) is unhandled
+      // @ts-expect-error 'USER_DISABLED' (from the query behind holdUntil) is unhandled
       {
         NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
           return redirectUrl('/login');
@@ -228,7 +242,7 @@ describe('route handleExceptions (third argument)', () => {
     });
   });
 
-  it('aggregates the union over canActivate ∪ canMatch ∪ resolve', () => {
+  it('aggregates the union over canActivate ∪ canMatch ∪ holdUntil', () => {
     const { demoRoutes } = craftRoutes('demo', [
       craftRoute(
         'user/:userId',
@@ -240,9 +254,9 @@ describe('route handleExceptions (third argument)', () => {
           canActivate: function* () {
             return yield* authFail();
           },
-          resolve: craftResolve(function* () {
-            return yield* profileFail();
-          }),
+          holdUntil: function* () {
+            return (yield* Profile()).profile;
+          },
         },
         {
           FEATURE_OFF: craftExceptionHandler(function* ({ redirectUrl }) {
@@ -274,7 +288,7 @@ describe('route handleExceptions (third argument)', () => {
     assertExhaustiveRouteExceptions(demoRoutes);
   });
 
-  it('generates injectXxxResolvedData for routes with a resolve step', () => {
+  it('generates no data helper for a holdUntil route: the query is the read path', () => {
     const result = craftRoutes('demo', [
       craftRoute(
         'user/:userId',
@@ -283,9 +297,9 @@ describe('route handleExceptions (third argument)', () => {
           canActivate: function* () {
             return yield* authFail();
           },
-          resolve: craftResolve(function* () {
-            return yield* profileFail();
-          }),
+          holdUntil: function* () {
+            return (yield* Profile()).profile;
+          },
         },
         {
           NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
@@ -297,13 +311,10 @@ describe('route handleExceptions (third argument)', () => {
         },
       ).withProviders(() => []),
     ]);
-    const resolvedDataKeys = Object.keys(result).filter((key) =>
+    const dataHelperKeys = Object.keys(result).filter((key) =>
       key.endsWith('ResolvedData'),
     );
-    expect(resolvedDataKeys).toHaveLength(1);
-    expect(
-      typeof (result as Record<string, unknown>)[resolvedDataKeys[0]],
-    ).toBe('function');
+    expect(dataHelperKeys).toHaveLength(0);
   });
 
   it('merges the handlers argument into the route definition at runtime', () => {

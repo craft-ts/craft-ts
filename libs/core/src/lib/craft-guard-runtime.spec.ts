@@ -60,9 +60,9 @@ const ex = (code: string) => craftException({ _tag: code });
 beforeEach(() => vi.useRealTimers());
 
 describe('runCraftRouteChainAsync', () => {
-  it('returns guard + resolve data on full success', async () => {
+  it('returns the guard data once the holdUntil has settled', async () => {
     const outcome = await runCraftRouteChainAsync(
-      { guard: returns({ user: 'ada' }), resolve: returns({ profile: 42 }) },
+      { guard: returns({ user: 'ada' }), holdUntil: returns(undefined) },
       injector,
       router,
       {},
@@ -70,16 +70,14 @@ describe('runCraftRouteChainAsync', () => {
     expect(outcome).toEqual({
       kind: 'data',
       guardData: { user: 'ada' },
-      resolveData: { profile: 42 },
     });
   });
 
-  it('returns undefined data when there is no guard and no resolve', async () => {
+  it('returns undefined data when there is no guard and no holdUntil', async () => {
     const outcome = await runCraftRouteChainAsync({}, injector, router, {});
     expect(outcome).toEqual({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
   });
 
@@ -113,16 +111,16 @@ describe('runCraftRouteChainAsync', () => {
     expect(outcome).toEqual({ kind: 'stay' });
   });
 
-  it('does not run resolve when the guard fails', async () => {
-    let resolveRan = false;
-    function* resolveSpy(): Generator<unknown, unknown, unknown> {
-      resolveRan = true;
+  it('does not run holdUntil when the guard fails', async () => {
+    let holdRan = false;
+    function* holdSpy(): Generator<unknown, unknown, unknown> {
+      holdRan = true;
       return { profile: 1 };
     }
     await runCraftRouteChainAsync(
       {
         guard: returnsException(ex('NOT_AUTHENTICATED')),
-        resolve: resolveSpy(),
+        holdUntil: holdSpy(),
       },
       injector,
       router,
@@ -132,14 +130,14 @@ describe('runCraftRouteChainAsync', () => {
         },
       },
     );
-    expect(resolveRan).toBe(false);
+    expect(holdRan).toBe(false);
   });
 
-  it('routes a resolve exception through handleExceptions', async () => {
+  it('routes a holdUntil exception through handleExceptions', async () => {
     const outcome = await runCraftRouteChainAsync(
       {
         guard: returns({ user: 'ada' }),
-        resolve: returnsException(ex('USER_DISABLED')),
+        holdUntil: returnsException(ex('USER_DISABLED')),
       },
       injector,
       router,
@@ -158,7 +156,7 @@ describe('runCraftRouteChainAsync', () => {
   it('carries the handled exception on a global outcome', async () => {
     const exception = ex('USER_DISABLED');
     const outcome = await runCraftRouteChainAsync(
-      { resolve: returnsException(exception) },
+      { holdUntil: returnsException(exception) },
       injector,
       router,
       {
@@ -202,7 +200,7 @@ describe('runCraftRouteChainAsync', () => {
       scope: 'HttpClient',
     });
     const outcome = await runCraftRouteChainAsync(
-      { resolve: throwsRaw(httpError) },
+      { holdUntil: throwsRaw(httpError) },
       injector,
       router,
       {
@@ -220,7 +218,7 @@ describe('runCraftRouteChainAsync', () => {
       scope: 'HttpClient',
     });
     const outcome = await runCraftRouteChainAsync(
-      { resolve: throwsRaw(httpError) },
+      { holdUntil: throwsRaw(httpError) },
       injector,
       router,
       {},
@@ -231,7 +229,7 @@ describe('runCraftRouteChainAsync', () => {
   it('surfaces a thrown non-craft error as a thrown error', async () => {
     const boom = new Error('boom');
     const outcome = await runCraftRouteChainAsync(
-      { resolve: throwsRaw(boom) },
+      { holdUntil: throwsRaw(boom) },
       injector,
       router,
       {},
@@ -261,7 +259,7 @@ describe('runCraftRouteChainAsync', () => {
 
   it('proceeds past a passing canMatch (its success value is discarded)', async () => {
     const outcome = await runCraftRouteChainAsync(
-      { match: returns(true), resolve: returns({ profile: 7 }) },
+      { match: returns(true), holdUntil: returns(undefined) },
       injector,
       router,
       {},
@@ -269,7 +267,6 @@ describe('runCraftRouteChainAsync', () => {
     expect(outcome).toEqual({
       kind: 'data',
       guardData: undefined,
-      resolveData: { profile: 7 },
     });
   });
 
@@ -394,7 +391,6 @@ describe('runCraftRouteChainAsync — piped guard programs', () => {
     expect(outcome).toEqual({
       kind: 'data',
       guardData: { user: 'guest' },
-      resolveData: undefined,
     });
   });
 
@@ -419,7 +415,6 @@ describe('runCraftRouteChainAsync — piped guard programs', () => {
     expect(outcome).toEqual({
       kind: 'data',
       guardData: { user: 'ada' },
-      resolveData: undefined,
     });
   });
 });

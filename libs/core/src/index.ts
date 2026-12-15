@@ -917,7 +917,6 @@ export {
   type ResolveCraftRouteComponentDeps,
   type RouteExceptionHandlerDepsMap,
 } from './lib/craft-routes';
-export * from './lib/craft-resolve';
 export {
   craftExceptionHandler,
   assertExhaustiveRouteExceptions,

@@ -98,13 +98,11 @@ function composeRouteMetas(
     return {
       match: undefined,
       guard,
-      resolve: undefined,
       handleExceptions: Object.assign(
         {},
         ...ancestors.map((ancestor) => ancestor.handleExceptions),
       ),
       guardDataSink: null,
-      resolveDataSink: null,
       exceptionSinks: {},
       reactiveGuards: false,
     };
@@ -137,7 +135,7 @@ export function createRouteInjector(
   });
 }
 
-/** The snapshots a route's guards and resolve receive. */
+/** The snapshots a route's guards and holdUntil receive. */
 export function matchToSnapshot(match: CraftMatch): {
   params: Record<string, string>;
   queryParams: Record<string, string>;
@@ -163,7 +161,7 @@ export function matchToSnapshot(match: CraftMatch): {
   };
 }
 
-/** Starts one route's `canMatch` → `canActivate` → `resolve` chain. */
+/** Starts one route's `canMatch` → `canActivate` → `holdUntil` chain. */
 export function startRouteChain(
   runner: typeof runCraftRouteChainAsync,
   router: CraftRouter,
@@ -179,10 +177,6 @@ export function startRouteChain(
     {
       match: meta.match?.(routeSnapshot as never, stateSnapshot as never),
       guard: meta.guard?.(routeSnapshot as never, stateSnapshot as never),
-      resolve:
-        phase === 'enter'
-          ? meta.resolve?.(routeSnapshot as never, stateSnapshot as never)
-          : undefined,
       holdUntil:
         phase === 'enter'
           ? meta.holdUntil?.(routeSnapshot as never, stateSnapshot as never)
@@ -210,7 +204,7 @@ export interface PrepareRouteChainsContext {
 /**
  * Starts, level by level, the chains of the routes below `incoming`, each as
  * soon as the guards of the level above have passed (the guards stay top-down;
- * the resolves overlap). A level runs in an injector built like the one its
+ * the holds overlap). A level runs in an injector built like the one its
  * outlet will create, and the outlet that activates it adopts that injector
  * with the outcome (see {@link takePreparedChain}), so the route providers
  * have one instance and one lifetime; a level never adopted is discarded with
@@ -245,7 +239,7 @@ export async function prepareRouteChains(
       : prepareRouteChains(context, child, injector);
   let below: Promise<void> = Promise.resolve();
   const outcome =
-    meta && (meta.match || meta.guard || meta.resolve || meta.holdUntil)
+    meta && (meta.match || meta.guard || meta.holdUntil)
       ? startRouteChain(
           context.runner,
           context.router,
@@ -315,7 +309,7 @@ export function discardPreparedChain(prepared: CraftPreparedRouteChain): void {
 
 /** What an outlet takes from {@link takePreparedChain}. */
 export interface TakenPreparedChain {
-  /** The chain's outcome, or `null` for a level without guard or resolve. */
+  /** The chain's outcome, or `null` for a level without guard or holdUntil. */
   readonly outcome: Promise<unknown> | null;
   /** Set when the outlet also adopts the injector, with its signals: one instance, one lifetime. */
   readonly adopted: CraftPreparedRouteChain | null;
@@ -342,7 +336,7 @@ export interface TakenPreparedChain {
  * `ɵownProviders` (see host/craft-router-runtime.ts for the full rationale) is
  * what separates the two last cases: the wiring is on every route, only the
  * marker says the user declared state. Do not unify the paths: discarding
- * always would serialize nested `resolve`s, taking the outcome alone always
+ * always would serialize nested `holdUntil`s, taking the outcome alone always
  * would split the instance of a route that owns providers.
  */
 export function takePreparedChain(

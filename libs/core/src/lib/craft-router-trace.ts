@@ -17,7 +17,6 @@ import {
 export type CraftRouterTraceStage =
   | 'match'
   | 'guard'
-  | 'resolve'
   | 'holdUntil'
   | 'exceptionHandler';
 
