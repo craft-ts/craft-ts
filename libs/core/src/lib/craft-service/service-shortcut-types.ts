@@ -16,6 +16,8 @@ import type {
   CraftSettledSourcesOf,
   CraftSettledReloadSourcesOf,
   CraftSettledIdleSourcesOf,
+  WithSettledOrigins,
+  SettledOriginsOf,
 } from '../craft-settled';
 import type {
   REACTIVE_VALUE_TYPE,
@@ -448,6 +450,7 @@ type ShortcutDefinedMembers<Value> = [
 type ShortcutNestedKeys<Value> = Exclude<
   keyof Value,
   | keyof CraftSettledBrand
+  | '__craftSettledOrigins__'
   | typeof CRAFT_FIELD_VALIDATION_CASES
   | typeof CRAFT_FIELD_VALIDATORS
 >;
@@ -757,7 +760,8 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
       CraftSettledExceptionsOf<Value>,
       CraftSettledReloadSourcesOf<Value>,
       CraftSettledIdleSourcesOf<Value>
-    >) &
+    > &
+      WithSettledOrigins<SettledOriginsOf<Value>>) &
   // A form field reached through a shortcut keeps the validation metadata its
   // insertions gave it, which `fieldErrorNode` checks its cases against. The
   // carriers are optional, hence the key guard: without it every value matches.

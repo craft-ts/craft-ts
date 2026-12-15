@@ -1,8 +1,13 @@
 import { WritableSignal } from './host/craft-compat';
+import type {
+  CraftSettledSourcesOf,
+  CraftSettledCodesOf,
+} from './craft-settled';
 import {
   InsertionParams,
   QueryDeclarativeEffect,
   type ReloadInsertionRequest,
+  type MutationActivityRequest,
   ResourceExceptionConstraints,
 } from './query.core';
 import { ResourceByIdRef } from './resource-by-id';
@@ -25,6 +30,22 @@ type MutationReloadRequest<Reload> = Reload extends object
     ? never
     : ReloadInsertionRequest
   : never;
+
+type ReactionWrites =
+  | 'update'
+  | 'optimisticUpdate'
+  | 'patch'
+  | 'optimisticPatch';
+type ActivityOf<Mutation, Write, Reload> = [
+  MutationReloadRequest<Reload> | Exclude<Write, undefined>,
+] extends [never]
+  ? never
+  : Mutation extends { readonly settledValue: infer Reader }
+    ? MutationActivityRequest<
+        CraftSettledSourcesOf<Reader>,
+        CraftSettledCodesOf<Reader>
+      >
+    : never;
 
 type PublicMutation = {
   readonly kind: 'mutation';
@@ -305,6 +326,7 @@ export function insertReactOnMutation<
   QueryExceptions extends
     ResourceExceptionConstraints = ResourceExceptionConstraints,
   const Reload = unknown,
+  const Options extends object = {},
 >(
   mutation: Mutation,
   mutationEffectOptions: QueryDeclarativeEffect<{
@@ -330,7 +352,8 @@ export function insertReactOnMutation<
       NoInfer<MutationSourceParams>,
       NoInfer<MutationExceptions>
     >;
-  }> & { reload?: Reload },
+  }> & { reload?: Reload } & Options &
+    Record<Exclude<keyof Options, ReactionWrites | 'reload' | 'filter'>, never>,
 ) {
   return function* (
     context:
@@ -361,7 +384,12 @@ export function insertReactOnMutation<
             ? QueryInsertions
             : never;
         },
-  ): Generator<MutationReloadRequest<Reload>, void, unknown> {
+  ): Generator<
+    | MutationReloadRequest<Reload>
+    | ActivityOf<Mutation, Options[keyof Options & ReactionWrites], Reload>,
+    void,
+    unknown
+  > {
     // The subscription belongs to the query's injector; nothing is exposed.
     type RuntimeTargets = Parameters<typeof reactOnMutationEffect>[0];
     reactOnMutationEffect(

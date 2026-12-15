@@ -34,13 +34,19 @@ export class CraftNotSettled extends Error {
    */
   readonly reason: 'loading' | 'idle';
 
-  constructor(source: string, reason: 'loading' | 'idle' = 'loading') {
+  readonly settledNotice?: CraftSettledReadNotice;
+  constructor(
+    source: string,
+    reason: 'loading' | 'idle' = 'loading',
+    settledNotice?: CraftSettledReadNotice,
+  ) {
     super(
       `Craft async source "${source}" is not settled yet. Wrap the reading template in a pendingNode(...).`,
     );
     this.name = 'CraftNotSettled';
     this.source = source;
     this.reason = reason;
+    this.settledNotice = settledNotice;
   }
 }
 
@@ -98,14 +104,35 @@ export type CraftSettledSignal<
 > = Signal<Value> &
   CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
 
+/** Preserve associations before a computed merges independent sources and codes. */
+export type SettledOriginsOf<Value> = Value extends {
+  readonly __craftSettledOrigins__: infer Origins;
+}
+  ? Origins
+  : never;
+export type WithSettledOrigins<Origins> = [Origins] extends [never]
+  ? {}
+  : { readonly __craftSettledOrigins__: Origins };
+type ExceptionOrigins<Source, Exceptions> = Exceptions extends {
+  readonly _tag: infer Code extends string;
+}
+  ? { readonly source: Source; readonly code: Code }
+  : never;
 /** Type-only yields carried by a direct settled reader in a generator. */
 export type CraftSettledReadMarkers<
   Source extends string,
   Exceptions,
   ReloadSources extends string = never,
   IdleSources extends string = never,
+  Origins = never,
 > =
-  | CraftPendingMarker<Source, ReloadSources, IdleSources>
+  | (CraftPendingMarker<Source, ReloadSources, IdleSources> &
+      WithSettledOrigins<
+        | Origins
+        | ([Extract<Origins, { readonly code: string }>] extends [never]
+            ? ExceptionOrigins<Source, Exceptions>
+            : never)
+      >)
   | CraftGenExceptionMarker<Exceptions>;
 
 /** A settled reader that can be consumed directly with `yield* reader()`. */
@@ -115,12 +142,20 @@ export type CraftSettledYieldableValue<
   Exceptions = never,
   ReloadSources extends string = never,
   IdleSources extends string = never,
+  Origins = never,
 > = YieldableReactiveValue<
   Value,
   'settledState',
-  CraftSettledReadMarkers<Source, Exceptions, ReloadSources, IdleSources>
+  CraftSettledReadMarkers<
+    Source,
+    Exceptions,
+    ReloadSources,
+    IdleSources,
+    Origins
+  >
 > &
-  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
+  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources> &
+  WithSettledOrigins<Origins>;
 
 /** Subset of pending sources that declare a background refresh trigger. */
 export type CraftSettledReloadSourcesOf<Value> =
@@ -337,6 +372,7 @@ export function craftSettledValue<Value>(
     if (resource.hasException()) {
       throw new CraftGenShortCircuit(
         resource.exceptions().list[0] as AnyCraftException,
+        notice,
       );
     }
 
@@ -347,7 +383,11 @@ export function craftSettledValue<Value>(
     const value = resource.value();
 
     if (value === undefined) {
-      throw new CraftNotSettled(source, status === 'idle' ? 'idle' : 'loading');
+      throw new CraftNotSettled(
+        source,
+        status === 'idle' ? 'idle' : 'loading',
+        notice,
+      );
     }
 
     return value as Value;
@@ -399,14 +439,15 @@ export function* settled<
 >(
   resource: Ref,
 ): Generator<
-  | CraftPendingMarker<
+  | CraftSettledReadMarkers<
       SettledReaderOf<Ref> extends CraftSettledBrand<infer Source, any>
         ? Source
         : never,
+      CraftSettledExceptionsOf<SettledReaderOf<Ref>>,
       CraftSettledReloadSourcesOf<SettledReaderOf<Ref>>,
-      CraftSettledIdleSourcesOf<SettledReaderOf<Ref>>
+      CraftSettledIdleSourcesOf<SettledReaderOf<Ref>>,
+      SettledOriginsOf<Ref['settledValue']>
     >
-  | CraftGenExceptionMarker<CraftSettledExceptionsOf<SettledReaderOf<Ref>>>
   | ReactiveReadRequest,
   SettledReaderOf<Ref> extends YieldableReactiveValue<infer Value>
     ? Value

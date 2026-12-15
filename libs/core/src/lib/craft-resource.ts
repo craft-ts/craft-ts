@@ -41,6 +41,8 @@ export type CraftResourceOptions<Value, Params> = Omit<
   /** @internal Adopt the initial params/value pair without starting a loader. */
   initialValueIsLocal?: boolean;
   /** @internal Notified when an active loader actually publishes its result. */
+  /** Clear the previous attempt's business error in the same batch as the value. */
+  onParamsIdle?: () => void;
   onLoaderResolved?: (
     value: Value,
     params: Params,
@@ -61,9 +63,22 @@ export function craftResource<Value, Params>(
     options.initialValueIsLocal ? 'local' : 'idle',
   );
   const errorState = craftSignal<Error | undefined>(undefined);
+  // A deferred query with params is awaiting its first load, not a user
+  // action. Derive this lazily: never start a loader or change the snapshot
+  // restored by cancellation just to let a server binding request suspension.
+  let deferred = false;
+  const status = craftComputed(() => {
+    const current = statusState();
+    return deferred &&
+      current === 'idle' &&
+      !destroyed &&
+      options.params?.() !== undefined
+      ? 'loading'
+      : current;
+  });
   const isLoading = craftComputed(() => {
-    const status = statusState();
-    return status === 'loading' || status === 'reloading';
+    const current = status();
+    return current === 'loading' || current === 'reloading';
   });
   let currentParams: Params | undefined;
   let hasCurrentParams = false;
@@ -305,6 +320,7 @@ export function craftResource<Value, Params>(
       ++requestVersion;
       craftBatch(() => {
         errorState.set(undefined);
+        options.onParamsIdle?.();
         if (statusState() !== 'local') {
           valueState.set(options.defaultValue);
           statusState.set('idle');
@@ -342,7 +358,9 @@ export function craftResource<Value, Params>(
     options.params &&
     options.ssrSourceName
   ) {
+    deferred = true;
     platform.serverResources.defer(options.ssrSourceName, () => {
+      deferred = false;
       if (!destroyed) paramsWatch = startParamsWatch();
     });
   } else if (platform?.hydrating && options.params) {
@@ -350,7 +368,9 @@ export function craftResource<Value, Params>(
     // is being created. Delaying only this first observation lets a restored
     // query claim its params/value pair before a loader can issue a duplicate
     // request. Subsequent param changes remain fully synchronous.
+    deferred = true;
     queueMicrotask(() => {
+      deferred = false;
       if (!destroyed) paramsWatch = startParamsWatch();
     });
   } else {
@@ -362,7 +382,6 @@ export function craftResource<Value, Params>(
   // every read — a lazy pull that could restart a load from inside an unrelated
   // read, wiping whatever was being written at the time.
   const value = craftComputed(() => valueState());
-  const status = craftComputed(() => statusState());
   const publicIsLoading = isLoading;
   const error = craftComputed(() => errorState());
   const snapshot = craftComputed(
