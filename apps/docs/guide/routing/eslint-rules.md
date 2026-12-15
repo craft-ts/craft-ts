@@ -1493,7 +1493,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
 - `craft-ts/no-explicit-craft-insertion-type`: forbids explicit parameter and return annotations on the insertions passed to `insert*Pipe` and on the members of `craftPipe(context, ...)`; let the primitive infer the insertion context and what the insertion yields
 - `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract
-- `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly
+- `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly. A property published by `craftComputed(...)` in the primitive's insertion is not reported: a `craftComputed` takes no insertion, so `deepYieldable(...)` at the read site is its form. See [A `craftComputed` is read differently](#a-craftcomputed-is-read-differently)
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action
 - `craft-ts/prefer-route-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query`, `queryEffect`, `asyncProcess`, or `asyncProcessEffect`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
 - `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `eslint --fix` does not decide which replacement matches the intent.
@@ -2152,6 +2152,34 @@ const deepItems = deepYieldable(spaceQuery.items);
 const spaceQuery = yield* spaceQueryGenerator;
 const items = spaceQuery.items;
 ```
+
+#### A `craftComputed` is read differently
+
+The rule only reports a property the primitive itself can adapt. A value
+published by `craftComputed(...)` is not one: `craftComputed` takes only
+`options?: CreateComputedOptions<T>`, with no insertion pipe and no deep option,
+so there is no `insertDeepYieldable()` to add on it. The rule therefore leaves
+`deepYieldable(...)` at the read site alone when the property is declared with
+`craftComputed('name', …)` in the primitive's own insertion, and it never
+follows a value that is itself a `craftComputed`. At the read site,
+`deepYieldable(...)` is then the right and only form:
+
+```ts
+const catalog = yield* state('catalog', { products: [] }, function* () {
+  yield* craftComputed('visible', function* () {
+    return (yield* products()).filter((product) => product.inStock);
+  });
+});
+
+// ✅ not reported: a craftComputed cannot take the insertion
+const visible = deepYieldable(catalog.visible);
+
+// ❌ reported: `products` belongs to the state, which can take it
+const products = deepYieldable(catalog.products);
+```
+
+The rule reads the insertions written in the primitive call. A `craftComputed`
+declared in an insertion defined elsewhere stays out of its sight.
 
 Expected failures should use `craftException(...)` so they remain typed and
 available through the resource's exception state. `no-throw` keeps technical
