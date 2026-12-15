@@ -105,7 +105,7 @@ normal Craft render error boundary.
 
 `provideCraftRouterTrace` traces both the Router event stream and the
 Craft outlet's non-blocking route chain. The latter exposes `match`, `guard`,
-and `resolve` stages, including reactive guard re-evaluation.
+and `holdUntil` stages, including reactive guard re-evaluation.
 
 ```ts
 import { provideCraftRouterTrace } from '@craft-ts/core';

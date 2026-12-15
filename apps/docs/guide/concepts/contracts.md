@@ -98,7 +98,7 @@ A route can provide services and has to handle the exceptions that reach it.
 <<< @/tests/snippets/guide/concepts/contracts/contract.spec.ts#route
 
 The requirements of a route are what its component is still missing **and**
-what its guards, resolver, exception handlers and providers yield, less what
+what its guards, held queries, exception handlers and providers yield, less what
 the route and its parents provide. A route mounted by `loadChildren` is picked
 by its full path, the one `META_DATA` lists: `'team/:teamId/users'`.
 

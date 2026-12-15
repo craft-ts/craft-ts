@@ -62,7 +62,7 @@ A `mutation` loader written as a generator that also returns a promise cannot
 return it with `yield*` — see
 [Rejecting bad input](/guide/state/mutations#rejecting-bad-input-and-reading-exceptions).
 
-Guards, matchers and resolvers raise them the same way — see
+Guards, matchers and the queries a route holds on (`holdUntil`) raise them the same way — see
 [Route guards](/guide/routing/guards).
 
 ## Propagating through a shared utility
@@ -111,18 +111,20 @@ Two ways, and the difference matters:
 upstream has to know about it:
 
 ```typescript
-resolve: craftResolve(function* () {
-  return yield* loadReport().pipe(
-    catchTag('REPORT_EMPTY', function* () {
-      return { totalUsers: 0, generatedAt: null };
-    }),
-  );
-});
+const loadReportOrEmpty = loadReport().pipe(
+  catchTag('REPORT_EMPTY', function* () {
+    return { totalUsers: 0, generatedAt: null };
+  }),
+);
 ```
 
 **Let it reach the route**, and `handleExceptions` must have a handler for it —
 the compiler says so. That's the right choice when the failure should change what
-the user sees, rather than being papered over with a default value.
+the user sees, rather than being papered over with a default value. A route that
+holds on a query (`holdUntil`) has no other way: the decision « an empty report is
+an error » lives in the **loader of the query**, so every consumer sees it, and
+the exception arrives in `handleExceptions` with no fallback value in between —
+see [Hold a route until a query is settled](/guide/routing/guards#hold-a-route-until-a-query-is-settled-holduntil).
 
 ::: tip Composition rule
 When several utilities are composed, the **first exception wins** — the rest of
@@ -130,8 +132,9 @@ the program doesn't run. See [Program
 operators](/guide/advanced/program-operators) for `catchTag` and `retry`.
 :::
 
-Working example: the `slow-page` demo raises `REPORT_EMPTY` from a `craftGen`
-resolver and recovers it locally, so the route never declares a handler for it —
+Working example: the `slow-page` demo raises `REPORT_EMPTY` from the loader of the
+report query, holds the route on that query, and renders a dedicated component from
+the route's `REPORT_EMPTY` handler —
 [slow-page.routes.ts](https://github.com/craft-ts/craft-ts/blob/main/apps/demo/src/app/examples/routes/slow-page/slow-page.routes.ts).
 
 ## Reading them
