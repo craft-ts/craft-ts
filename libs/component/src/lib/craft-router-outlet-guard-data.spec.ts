@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import {
+  craftResolve,
+  craftRoute,
+  craftRoutes,
+  craftSleep,
+  provideCraftRouter,
+} from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { runInCraftContext } from './host-runtime';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { craftComponent } from './component';
+import { CraftRouterOutlet } from './craft-router-outlet';
+import { loadCraftComponent } from './bridge';
+import { div, p } from './hyperscript';
+import { renderCraftComponent } from './testing';
+
+const Shell = craftComponent('GuardDataShell', () =>
+  div([p('team'), CraftRouterOutlet({})]),
+);
+const Leaf = craftComponent('GuardDataLeaf', () => p('leaf'));
+const Home = craftComponent('GuardDataHome', () => p('home'));
+
+describe('the guard data of a parent read by a child chain that starts early', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, '', '/home');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('does not read the data of the previous activation of the parent', async () => {
+    const seen: Array<[string, unknown]> = [];
+    let guardedData!: () => Generator<unknown, () => unknown, unknown>;
+    const readGuarded = (name: string) =>
+      craftResolve(function* () {
+        const guarded = yield* guardedData();
+        seen.push([name, guarded()]);
+        return name;
+      });
+    const { guardDataChildRoutes } = craftRoutes('guardDataChild', [
+      craftRoute('a', {
+        ...loadCraftComponent(async () => Leaf),
+        resolve: readGuarded('a'),
+      }),
+      craftRoute('b', {
+        ...loadCraftComponent(async () => Leaf),
+        resolve: readGuarded('b'),
+      }),
+    ]);
+    const { guardDataRoutes, GuardDataTeamTeamIdGuardedData } = craftRoutes(
+      'guardData',
+      [
+        craftRoute('home', { ...loadCraftComponent(async () => Home) }),
+        craftRoute('team/:teamId', {
+          ...loadCraftComponent(async () => Shell),
+          canActivate: function* (route: { params: Record<string, string> }) {
+            return { team: route.params['teamId'] };
+          },
+          resolve: craftResolve(function* () {
+            yield* craftSleep(200);
+            return 'team';
+          }),
+          children: guardDataChildRoutes.toRoutes(),
+        } as never),
+      ],
+    );
+    guardedData = GuardDataTeamTeamIdGuardedData as never;
+    const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+      providers: provideCraftRouter(guardDataRoutes.toRoutes()) as never,
+    });
+    const router = runInCraftContext(
+      rendered.injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    );
+    await rendered.flush();
+
+    const first = router.navigateByUrl('/team/1/a');
+    await vi.advanceTimersByTimeAsync(400);
+    await first;
+    await rendered.flush();
+    const second = router.navigateByUrl('/team/2/b');
+    await vi.advanceTimersByTimeAsync(400);
+    await second;
+    await rendered.flush();
+
+    const readsOfB = seen.filter(([name]) => name === 'b').map(([, v]) => v);
+    expect(readsOfB.length).toBeGreaterThan(0);
+    // `b` runs for team 2: it may only ever see the data of team 2.
+    expect(readsOfB).not.toContainEqual({ team: '1' });
+    expect(readsOfB).not.toContainEqual(undefined);
+    expect(
+      seen.filter(([name]) => name === 'a').map(([, v]) => v),
+    ).not.toContainEqual(undefined);
+    rendered.destroy();
+  });
+});

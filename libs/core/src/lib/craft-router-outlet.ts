@@ -578,9 +578,17 @@ export class CraftRouterOutletController {
         meta,
         injector,
         phase,
-        phase === 'enter' && meta.resolve
-          ? () => this.prepareDescendants(navId, url)
-          : undefined,
+        (guardData) => {
+          if (this._navId !== navId) return;
+          // The data the guards produced is published before anything that
+          // depends on it starts: the resolve of this route and the chains of
+          // the routes below, which would otherwise read what an earlier
+          // activation left in the sink.
+          meta.guardDataSink?.set(guardData);
+          if (phase === 'enter' && meta.resolve) {
+            this.prepareDescendants(navId, url);
+          }
+        },
       );
     const prepared = (
       phase === 'enter' ? this._adoptedOutcome : null
