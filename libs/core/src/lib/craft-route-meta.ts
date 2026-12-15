@@ -19,6 +19,41 @@ import type {
  */
 export const CRAFT_ROUTE_META = Symbol('craft-route-meta');
 
+/**
+ * Rules a route applies to the search params of the URLs built for it (links,
+ * `navigate`, `createUrlTree`), in this order: `retain`, then `strip`.
+ */
+export interface CraftSearchMiddleware {
+  /** Params carried over from the current URL when the link does not set them (`true`: all). */
+  readonly retain?: true | readonly string[];
+  /** Params removed from the URL: by name, or by name when equal to the given default. */
+  readonly strip?:
+    | readonly string[]
+    | Readonly<Record<string, string | number | boolean>>;
+}
+
+/** Applies a route's {@link CraftSearchMiddleware} rules to the search params of a URL. */
+export function applyCraftSearchMiddleware(
+  rules: readonly CraftSearchMiddleware[],
+  current: Readonly<Record<string, string>>,
+  next: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const query: Record<string, string> = { ...next };
+  for (const { retain, strip } of rules) {
+    for (const name of retain === true ? Object.keys(current) : (retain ?? [])) {
+      if (!(name in query) && name in current) query[name] = current[name]!;
+    }
+    if (Array.isArray(strip)) {
+      for (const name of strip as readonly string[]) delete query[name];
+    } else if (strip) {
+      for (const [name, value] of Object.entries(strip)) {
+        if (query[name] === String(value)) delete query[name];
+      }
+    }
+  }
+  return query;
+}
+
 /** A guard/resolve generator factory — the outlet creates a fresh iterator per run. */
 export type CraftRouteStepFactory = (
   route: CraftRouteSnapshot,
@@ -57,6 +92,14 @@ export interface CraftRouteMeta {
   readonly pendingMinMs?: number;
   /** Keep `canActivate` under reactive observation while active (default `true`). */
   readonly reactiveGuards: boolean;
+  /**
+   * Wait for the parent route to be displayed before running this route's
+   * guards and resolve (default `false`: they start as soon as the parent's
+   * guards pass, in parallel with the parent's own resolve).
+   */
+  readonly resolveAfterParent?: boolean;
+  /** Search-param rules applied to every URL built for this route. */
+  readonly searchMiddleware?: CraftSearchMiddleware;
   /**
    * This route opted into a shared-element view transition: the outlet drives
    * `document.startViewTransition()` around its swaps and skips the `'blank'`

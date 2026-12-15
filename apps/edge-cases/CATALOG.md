@@ -176,11 +176,11 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | ASYNC-11 | retry épuisé : l’exception finale est exposée, pas de boucle infinie | [TanStack retryer.test « should stop retrying after the max »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-12 | reload() relance le chargement en gardant la valeur affichée | [TanStack « refetch keeps data »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-13 | reload() pendant un chargement : une seule valeur finale, l’ancien chargement est annulé | [TanStack query.test « cancelRefetch »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
-| ASYNC-14 | revenir à des paramètres déjà chargés réutilise le cache (staleTime) | [TanStack queryClient.test « staleTime »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.fails` — F-10 |
-| ASYNC-15 | Rechargement périodique (`refetchInterval`) et pause onglet masqué | [query `packages/query-core/src/tests/queryObserver.test.tsx` « refetchInterval »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Pas de primitive. Contournement : `craftWatch` + `craftSleep` + `reload()`. Voir F-20. |
-| ASYNC-16 | Rechargement au retour de focus / à la reconnexion | [query `queryClient.test.tsx` « focusManager / onlineManager »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Aucun gestionnaire de focus ou de réseau. Voir F-21. |
+| ASYNC-14 | revenir à des paramètres déjà chargés réutilise le cache (staleTime) | [TanStack queryClient.test « staleTime »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
+| ASYNC-15 | rechargement périodique (`refetchInterval`) | [TanStack queryObserver.test « refetchInterval »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
+| ASYNC-16 | Rechargement au retour de focus / à la reconnexion | [query `queryClient.test.tsx` « focusManager / onlineManager »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Focus : `insertReloadOnFocus` (injectable via `BrowserWindow`). Reconnexion (`online`) : pas de gestionnaire. Voir F-21. |
 | ASYNC-17 | Requêtes infinies (`useInfiniteQuery`, pages cumulées, `fetchNextPage`) | [query `packages/query-core/src/tests/infiniteQueryBehavior.test.tsx`](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Pas de primitive ; on cumule à la main dans un `state`. Voir F-22. |
-| ASYNC-18 | Ramasse-miettes des requêtes inactives (`gcTime`) | [query `queryCache.test.tsx` « gc »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Il n’y a pas de cache en mémoire par clé (ASYNC-14, F-10). |
+| ASYNC-18 | une entrée inactive est ramassée après gcTime : la revisiter la recharge | [TanStack queryCache.test « gc »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-19 | File de mutations hors ligne, reprise à la reconnexion (`networkMode`) | [query `mutations.test.tsx` « paused »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Voir F-23. |
 | ASYNC-20 | Devtools de requêtes | [query `packages/query-devtools`](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ➖ — Hors périmètre du noyau ; `@craft-ts/core/devtools` existe mais n’est pas évalué ici. |
 
@@ -214,7 +214,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | ROUTE-03 | search typé : décodage via codec, repli sur la valeur par défaut si invalide | [TanStack search-validator-adapters « zod validateSearch fallback »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | ROUTE-04 | Masquage de route (`mask`) et réécriture d’URL | [router `packages/router-core/tests/` « mask »](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ➖ — Aucun équivalent ni besoin identifié. |
 | ROUTE-05 | Génération de routes par fichiers | [router `@tanstack/router-generator`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ➖ — Les routes sont du code (`craftRoutes`). |
-| ROUTE-06 | Conservation des paramètres de recherche entre navigations (`retainSearchParams`, `stripSearchParams`) | [router `search-middleware` docs / tests](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ❌ — Pas de middleware de recherche. Voir F-24. |
+| ROUTE-06 | conserver / retirer des paramètres de recherche sur les liens | [TanStack search-middleware « retainSearchParams / stripSearchParams »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — guards (`GUARD-*`)
 
@@ -238,26 +238,26 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 |---|---|---|---|
 | LOAD-01 | pending UI : la page quittée reste (stay), puis le pending apparaît, puis la cible | [TanStack pendingMs/pendingMinMs « pending component »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | LOAD-02 | navigation rapide (sous stayMs) : jamais de pending ni de page blanche | [TanStack « pendingMs avoids flash »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
-| LOAD-03 | resolvers parent + enfant en parallèle : durée ≈ max, pas somme | [TanStack « loaders run in parallel »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.fails` — F-15 |
+| LOAD-03 | resolvers parent + enfant en parallèle : durée ≈ max, pas somme | [TanStack « loaders run in parallel »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | LOAD-04 | données différées : le squelette s’affiche tout de suite, le contenu remplace à la résolution | [TanStack deferred-data « defer + Await »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — blocage (`BLOCK-*`)
 
 | Id | Cas limite | Source | Statut CraftTS |
 |---|---|---|---|
-| BLOCK-01 | bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) | [TanStack navigation-blocking « useBlocker »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.todo` — F-11 |
+| BLOCK-01 | bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) | [TanStack navigation-blocking « useBlocker »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — scroll (`SCROLL-*`)
 
 | Id | Cas limite | Source | Statut CraftTS |
 |---|---|---|---|
-| SCROLL-01 | restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) | [TanStack scroll-restoration](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.todo` — F-12 |
+| SCROLL-01 | restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) | [TanStack scroll-restoration](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — préchargement (`PRELOAD-*`)
 
 | Id | Cas limite | Source | Statut CraftTS |
 |---|---|---|---|
-| PRELOAD-01 | précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation | [TanStack Link preload="intent"](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.todo` — F-13 |
+| PRELOAD-01 | précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation | [TanStack Link preload="intent"](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Port — kitchen-sink TanStack Router (`KS-*`)
 
@@ -269,7 +269,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | KS-04 | pending pendant le loader, puis détail ; l’activité différée affiche d’abord un squelette | (sans source publique : cas dérivé du comportement attendu) | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
 | KS-05 | sans session, /secret redirige vers /login | (sans source publique : cas dérivé du comportement attendu) | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
 | KS-06 | avec session, /secret s’affiche | (sans source publique : cas dérivé du comportement attendu) | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
-| KS-07 | après connexion, retour à l’URL initialement demandée | authenticated-routes « redirect: location.href » | ❌ `it.todo` — F-18 |
+| KS-07 | après connexion, retour à l’URL initialement demandée | authenticated-routes « redirect: location.href » | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
 
 ## Formulaires (`FORM-*`)
 
@@ -277,7 +277,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 |---|---|---|---|
 | FORM-01 | soumission invalide : le loader n’est pas appelé, `hasAttemptedSubmit` passe à vrai | [TanStack/form FormApi.spec « onSubmit validation blocks submission »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
 | FORM-02 | validateur de longueur minimale : invalide puis valide après correction | [TanStack/form « field validators »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
-| FORM-03 | double soumission pendant l’envoi : un seul appel du loader | [react-hook-form « isSubmitting guards double submit » / TanStack/form « canSubmit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.fails` — F-16 |
+| FORM-03 | double soumission pendant l’envoi : un seul appel du loader | [react-hook-form « isSubmitting guards double submit » / TanStack/form « canSubmit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
 | FORM-04 | exception serveur typée exposée sur le formulaire, sans lancer | [effect-ui forms « server errors map to the form »](https://github.com/Effect-TS/effect-smol/tree/3a1128c7684e04d34d9f541f77adaac38a513056) | ✅ src/forms/forms.spec.ts |
 | FORM-05 | une nouvelle soumission réussie efface l’exception précédente | [TanStack/form « errors cleared on resubmit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
 | FORM-06 | soumission interrompue par reset() : l’état revient à neuf et la réponse tardive est ignorée | [TanStack/form « reset during submit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
@@ -343,7 +343,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | TYPE-05 | un computed n’est pas inscriptible | [preact « should throw when writing to computeds »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/types/forbidden.spec.ts |
 | TYPE-06 | mutation : l’argument de `mutate` suit `method` | [tanstack/query useMutation<TVariables>](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/types/forbidden.spec.ts |
 | TYPE-07 | query : `params` du loader est celui de la source | [tanstack/query queryFn context](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/types/forbidden.spec.ts |
-| TYPE-08 | composant : input obligatoire manquant | [solid/react « required props »](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | 🟡 forbidden.spec.spec — F-17 |
+| TYPE-08 | composant : input obligatoire manquant | [solid/react « required props »](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | ✅ src/types/forbidden.spec.ts |
 | TYPE-09 | route : une exception non gérée par `handleExceptions` est refusée à l’appel | [tanstack/router « typed errors » / craft routes-ux.spec « rejects a missing code »](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/types/forbidden.spec.ts |
 | TYPE-10 | forNode : le gabarit reçoit l’item typé par la source | [solid <For each>](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | ✅ src/types/forbidden.spec.ts |
 | TYPE-11 | state : `set` n’accepte que le type de l’état | [vue ref<T>](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/types/forbidden.spec.ts |
@@ -375,21 +375,21 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Rendu — montage conditionnel, fragments | 7 | 0 | 0 | 0 | 7 |
 | Rendu — portails | 3 | 0 | 0 | 0 | 3 |
 | Cycle de vie | 1 | 0 | 0 | 0 | 1 |
-| Asynchrone — requêtes | 13 | 0 | 6 | 1 | 20 |
+| Asynchrone — requêtes | 16 | 0 | 3 | 1 | 20 |
 | Asynchrone — mutations | 8 | 0 | 0 | 0 | 8 |
 | Asynchrone — tâches interruptibles | 3 | 0 | 0 | 0 | 3 |
-| Routage — correspondance et search typé | 3 | 0 | 1 | 2 | 6 |
+| Routage — correspondance et search typé | 4 | 0 | 0 | 2 | 6 |
 | Routage — guards | 2 | 0 | 0 | 0 | 2 |
 | Routage — navigation | 4 | 0 | 0 | 0 | 4 |
-| Routage — loaders / pending | 3 | 0 | 1 | 0 | 4 |
-| Routage — blocage | 0 | 0 | 1 | 0 | 1 |
-| Routage — scroll | 0 | 0 | 1 | 0 | 1 |
-| Routage — préchargement | 0 | 0 | 1 | 0 | 1 |
-| Port — kitchen-sink TanStack Router | 6 | 0 | 1 | 0 | 7 |
-| Formulaires | 7 | 0 | 1 | 0 | 8 |
+| Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
+| Routage — blocage | 1 | 0 | 0 | 0 | 1 |
+| Routage — scroll | 1 | 0 | 0 | 0 | 1 |
+| Routage — préchargement | 1 | 0 | 0 | 0 | 1 |
+| Port — kitchen-sink TanStack Router | 7 | 0 | 0 | 0 | 7 |
+| Formulaires | 8 | 0 | 0 | 0 | 8 |
 | Port — TodoMVC | 29 | 0 | 0 | 0 | 29 |
 | SSR / hydratation | 9 | 0 | 0 | 0 | 9 |
-| Types — code interdit | 11 | 1 | 0 | 0 | 12 |
+| Types — code interdit | 12 | 0 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 187 | 1 | 20 | 9 | 217 |
+| **Total** | 198 | 0 | 10 | 9 | 217 |

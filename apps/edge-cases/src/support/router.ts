@@ -31,10 +31,10 @@ export async function settleRouter(flush: () => Promise<void>) {
 export async function mountRouter(
   routes: unknown[],
   url = '/',
-  options: { providers?: unknown[]; hash?: boolean } = {},
+  options: { providers?: unknown[]; hash?: boolean; features?: unknown[] } = {},
 ) {
   window.history.replaceState(null, '', url);
-  const features = options.hash ? [withHashLocation()] : [];
+  const features = [...(options.hash ? [withHashLocation()] : []), ...(options.features ?? [])];
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
       ...((provideCraftRouter as (...args: unknown[]) => unknown[])(routes, ...features)),

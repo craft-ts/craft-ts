@@ -379,6 +379,11 @@ userQuery.select('1').value(); // user 1
 userQuery.select('2').value(); // user 2
 ```
 
+A query with an `identifier` keeps one in-memory entry per key. Add
+`insertQueryCache({ staleTime, gcTime })` so a re-selected entry older than
+`staleTime` is shown then reloaded, and an entry unselected for `gcTime` is
+dropped. `insertReloadInterval(ms)` reloads a query periodically.
+
 To warm an entry without selecting it, compose the query with
 [`insertQueryPrefetch`](/guide/state/pagination-placeholder#prefetch-the-next-page-without-selecting-it).
 If the view shows several entries from this cache, keep only the ordered IDs

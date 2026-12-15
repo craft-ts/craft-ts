@@ -142,11 +142,6 @@ const Home = craftComponent('KsHome', () =>
 );
 const NotFound = craftComponent('KsNotFound', () => p({ 'data-page': 'not-found' }, 'not found'));
 
-const resolveInvoice = craftResolve(function* () {
-  yield* craftSleep(400);
-  return true;
-});
-
 export const { kitchenSinkRoutes } = craftRoutes('kitchenSink', [
   craftRoute('', { ...loadCraftComponent(async () => Home) }),
   craftRoute('invoices', { ...loadCraftComponent(async () => InvoicesPage) }),
@@ -156,7 +151,10 @@ export const { kitchenSinkRoutes } = craftRoutes('kitchenSink', [
     pendingComponent: craftRouteTarget(InvoicePending as never),
     stayMs: 50,
     blankMs: 50,
-    resolve: resolveInvoice,
+    resolve: craftResolve(function* () {
+      yield* craftSleep(400);
+      return true;
+    }),
   }),
   craftRoute('login', { ...loadCraftComponent(async () => Login) }),
   craftRoute(
@@ -168,8 +166,8 @@ export const { kitchenSinkRoutes } = craftRoutes('kitchenSink', [
       },
     },
     {
-      NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
-        return redirectUrl('/login');
+      NOT_AUTHENTICATED: craftExceptionHandler(function* ({ attemptedUrl, redirectUrl }) {
+        return redirectUrl(`/login?redirect=${encodeURIComponent(attemptedUrl)}`);
       }),
     },
   ),

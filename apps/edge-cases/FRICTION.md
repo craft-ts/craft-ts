@@ -1,39 +1,18 @@
 # FRICTION — ce qui manque à CraftTS, révélé par les cas limites
 
-Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contournement local, et le changement de framework qui supprimerait le contournement. Chaque écart est prouvé par un test `it.fails` / `it.todo` (cf. [CATALOG.md](./CATALOG.md)) ; quand le framework est corrigé, le test passe en `it` et l’entrée migre dans « Corrigés ».
+Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contournement local, et le changement de framework qui supprimerait le contournement. Chaque écart est prouvé par un test `it.fails` / `it.todo` (cf. [CATALOG.md](./CATALOG.md)) ; quand le framework est corrigé, le test passe en `it` et l’entrée migre dans « Corrigés ». Il ne reste qu’un `it.fails` (REACT-29, F-01).
 
 ## Manques
+
+Ce qui n’est corrigé par aucun lot (voir « Propositions » pour chaque entrée).
 
 | Id | Manque | Test(s) | Contournement local | Changement de framework |
 |---|---|---|---|---|
 | F-01 | Le noyau n’a pas d’arbre d’ownership : un `craftWatch` créé dans un autre n’est pas détruit au rejeu du parent (fuite d’effets). **Choix volontaire, proposition ci-dessous** | REACT-29 (`it.fails`), REACT-41 | Garder le handle `{destroy}` et le détruire à la main dans le nettoyage | Option d’opt-in `owner: 'active'` sur `craftWatch` (voir « Propositions ») |
-| F-10 | Pas de cache en mémoire par clé ni de `staleTime` : A → B → A recharge A (seul `insertStoragePersister` a `staleTime`/`cacheTime`) | ASYNC-14 (`it.fails`), ASYNC-18 | Persister (`insertStoragePersister`) ou mémoïser dans un service | Cache de requêtes indexé par paramètres, avec `staleTime`/`gcTime` |
-| F-11 | Aucun blocage de navigation (équivalent de `useBlocker` / `beforeunload`) | BLOCK-01 (`it.todo`) | Garde `canDeactivate` maison (non disponible) : désactiver les liens | Primitive `navigationBlocker` couvrant Back et fermeture d’onglet |
-| F-12 | Pas de restauration de scroll (fenêtre ni élément) | SCROLL-01 (`it.todo`) | Mémoriser `scrollY` par URL dans un service | Option de routeur `scrollRestoration` + `data-scroll-restoration-id` |
-| F-13 | Pas de préchargement à l’intention (`preload="intent"`) | PRELOAD-01 (`it.todo`) | Appeler le loader au `mouseenter` à la main | Option de `CraftRouterLink` appelant le resolve, avec réutilisation du résultat |
 | F-14 | Un seul ordre d’exécution des effets : pas de phases `pre` / `post` / `sync`. **Nouvelle API, proposition ci-dessous** | REACT-40 (sans test) | Ordonner par création | Option `flush` sur `craftWatch` (voir « Propositions ») |
-| F-15 | Les `resolve` d’un parent puis de son enfant s’exécutent en cascade (enfant à +400 ms après le parent), pas en parallèle | LOAD-03 (`it.fails`) | Remonter le `resolve` de l’enfant dans le parent | Lancer tous les resolve de la branche concernée ensemble, comme les loaders TanStack |
-| F-16 | Pas de garde `submitting` : un second `submit()` pendant l’envoi lance une seconde mutation | FORM-03 (`it.fails`) | Tester `isSubmitting` avant d’appeler `submit()` | Ignorer (ou attendre) un `submit()` quand une soumission est en cours |
-| F-17 | Une valeur littérale ne se passe pas à un input de composant : il faut un `Yieldable` (`() => 'x'`) | TYPE-08 (🟡) | Envelopper : `() => valeur` | Accepter `T \| Yieldable<[], T>` côté appelant |
-| F-18 | Le handler d’exception de route ne reçoit pas l’URL visée (`CraftNavigation` ne porte que `extras`) : retour après connexion impossible proprement | KS-07 (`it.todo`) | Mémoriser l’URL visée dans un service avant la redirection | Exposer `attemptedUrl` dans le contexte du handler |
-| F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` casse l’inférence (`pendingComponent` n’est plus reconnu, erreur déroutante `redirectTo` manquant) | KS (port) | Extraire le resolve dans une constante | Corriger l’inférence de `Def` (cf. commentaire sur `CraftRouteLoaderHelperConstraint`) |
-| F-20 | Pas de rechargement périodique (`refetchInterval`) | ASYNC-15 (sans test) | `craftWatch` + `craftSleep` + `reload()` | Option `interval` sur `query` |
-| F-21 | Pas de rechargement au retour de focus / à la reconnexion | ASYNC-16 (sans test) | Écouteurs `visibilitychange` / `online` appelant `reload()` | Gestionnaires de focus et de réseau injectables |
+| F-21 | Rechargement à la reconnexion : `insertReloadOnFocus` couvre le focus (via `BrowserWindow`, injectable), mais pas `online` ni `visibilitychange` | ASYNC-16 (sans test) | Écouteur `online` appelant `reload()` | Ajouter `onOnline` à `BrowserWindowServiceApi` + `insertReloadOnReconnect` |
 | F-22 | Pas de requête infinie / pagination cumulée | ASYNC-17 (sans test) | Cumuler dans un `state` | Primitive `infiniteQuery` |
 | F-23 | Pas de file de mutations hors ligne | ASYNC-19 (sans test) | — | Mode réseau pour `mutation` |
-| F-24 | Pas de middleware de recherche (conserver/retirer des paramètres d’URL) | ROUTE-06 (sans test) | Réécrire les paramètres dans chaque lien | `retainSearchParams` / `stripSearchParams` |
-
-## Surprises (comportements corrects mais à connaître)
-
-- Le format persisté de `insertStoragePersister` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
-- `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur.
-- Certains noms d’inputs sont réservés (`id`) : utiliser `userId`.
-- Les noms de composants doivent être uniques par processus : les helpers de test mémorisent leurs composants.
-- `craftRoute` n’accepte pas de clé `component` : il faut `...loadCraftComponent(...)`.
-- Une route avec `:param` exige `pathParams: { param: pathParams('param') }`.
-- `forNode` sur une source `any` perd le type des items.
-- Pas d’autofocus ni de `ref` : une directive (`craftNodeDirective`) est nécessaire.
-- Le résultat de `craftRoutes('x', …)` s’appelle `xRoutes`.
 
 ## Corrigés
 
@@ -42,13 +21,73 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | F-02 | Un `batch` qui ré-écrit la valeur d’origine republiait | [`craft-signal.ts`](../../libs/core/src/lib/host/craft-signal.ts) (`publishBox`, `restoreUnchangedBatchWrites`) — change `jj:wkutorrl` | REACT-17 ; `craft-batch.spec.ts` |
 | F-03 | Un watcher qui lance interrompait le flush (les suivants dormaient) | [`craft-signal.ts`](../../libs/core/src/lib/host/craft-signal.ts) (`craftWatch` isole chaque corps, `raiseWatcherFailures` relance après la publication) — `jj:wkutorrl` | REACT-28 ; `craft-signal.spec.ts`, `craft-batch.spec.ts` |
 | F-04 | Un effet dont la première exécution lance restait abonné sans handle | idem : la première exécution en échec détruit le watcher et relance l’erreur — `jj:wkutorrl` | REACT-30 ; `craft-signal.spec.ts` |
-| F-05 | « Création de liste non linéaire » : **écart non réel côté CraftTS**. Le profil CPU de 8 000 lignes met ≈ 90 % du temps dans jsdom (`SymbolTree.index`, `Node-impl._insert` : `insertBefore` avec une ancre y coûte O(rang de l’ancre) ; micro-benchmark jsdom pur : 4× plus de nœuds → ×13 de temps) et ≈ 3 % dans le moteur de rendu. Le nombre d’insertions DOM est linéaire (4 par ligne) | aucun changement de framework ; le test mesure désormais le nombre d’insertions (déterministe) au lieu d’un chronomètre — `jj:zuwlyntz` | LIST-07 |
 | F-06 | Valeur réécrite en pleine composition IME | [`element-attributes.ts`](../../libs/component/src/lib/render/interpreter/element-attributes.ts) (`AttributeBinding` suspend l’écriture entre `compositionstart` et `compositionend`, puis réécrit l’état) — `jj:zuwlyntz` | INPUT-05 ; `controlled-inputs.spec.ts` |
 | F-07 | Pas de resynchronisation de `value` / `checked` quand l’état ne change pas | [`element-rendered-node.ts`](../../libs/component/src/lib/render/interpreter/element-rendered-node.ts) (`resyncControlledProperties` après `input` / `change`) — `jj:zuwlyntz` | INPUT-04, INPUT-06 ; `controlled-inputs.spec.ts` |
 | F-08 | `<select value>` posé avant les `<option>` rendues après coup | [`craft-dom.ts`](../../libs/core/src/lib/host/craft-dom.ts) (l’adaptateur navigateur mémorise la valeur du `select` et la réapplique à l’arrivée d’une option qui correspond) — `jj:zuwlyntz` | INPUT-08 ; `craft-dom.spec.ts` |
 | F-09 | Handlers DOM non groupés : deux écritures = deux rendus | [`element-rendered-node.ts`](../../libs/component/src/lib/render/interpreter/element-rendered-node.ts) (chaque handler s’exécute dans `ɵcraftBatch`) — `jj:zuwlyntz` | EVENT-07 ; `controlled-inputs.spec.ts` |
+| F-10 | Pas de `staleTime` / `gcTime` en mémoire (A → B → A : voir « Faux écarts ») | `insertQueryCache({ staleTime, gcTime })` | ASYNC-14, ASYNC-18 ; `insert-query-cache.spec.ts` |
+| F-11 | Aucun blocage de navigation (équivalent de `useBlocker` / `beforeunload`) | `router.block({ when: () => dirty() })` (service `CraftRouter`) retient liens, `navigate`, Back/Forward et, par défaut, la fermeture d’onglet (`beforeunload`) ; le handle expose `status()`, `next()`, `proceed()`, `reset()` et se libère avec le composant. Back/Forward : le mouvement du navigateur est annulé en remettant l’entrée courante (`history.intercept`) ; `proceed()` navigue ensuite vers l’URL retenue comme nouvelle entrée | BLOCK-01, `craft-navigation-blocker.spec.ts` |
+| F-12 | Pas de restauration de scroll (fenêtre ni élément) | Fonctionnalité de routeur `provideCraftRouter(routes, withScrollRestoration())` : positions mémorisées par URL (fenêtre + éléments `data-scroll-restoration-id`), rendues au Back/Forward une fois la route activée ; une nouvelle navigation vers un autre chemin remonte en haut (ou vers la cible du `#hash`), un simple changement de search conserve le scroll. Mémoire seulement (pas de `sessionStorage`) | SCROLL-01, `craft-scroll-restoration.spec.ts` |
+| F-13 | Pas de préchargement à l’intention (`preload="intent"`) | Option du lien : `CraftRouterLink({ to, preload: 'intent' \| 'render', preloadDelay })` → `router.preload(url)` démarre les chaînes guard + resolve de la branche visée (mêmes injecteurs que les outlets) et la navigation qui suit adopte le résultat (une fois, pour la même URL, 30 s max) | PRELOAD-01, `craft-router-preload.spec.ts` |
+| F-15 | Les `resolve` d’un parent puis de son enfant s’exécutaient en cascade : l’outlet enfant n’existe qu’une fois le parent affiché | Dès que les guards du parent passent, l’outlet démarre les chaînes (guard + resolve) des descendants qui ont un `resolve` ; l’outlet enfant adopte leur résultat (rejoué s’il a échoué, p. ex. providers du composant parent absents). Opt-out déclaratif : `resolveAfterParent: true` sur la route enfant. Aucune dépendance explicite parent→enfant n’existait dans l’API (le `resolve` ne reçoit que `(route, state)`) : l’opt-out la rend explicite | `libs/component/src/lib/craft-router-outlet-nested-resolve.spec.ts`, LOAD-03 |
+| F-16 | Un second `submit()` pendant l’envoi lançait une seconde mutation | `insertFormSubmit(mutation, { concurrency: 'exhaust' \| 'switch' })`, `'exhaust'` par défaut | FORM-03 ; `insert-form-submit.spec.ts` |
+| F-18 | Le handler d’exception de route ne recevait pas l’URL visée | `attemptedUrl` dans le contexte du handler | KS-07, `craft-guard-runtime.spec.ts` |
+| F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` effondrait l’inférence de `Def` (`pendingComponent` rejeté comme propriété inconnue) | `craftResolve` renvoie `NoInfer<CraftResolveResultFn<Fn>>` : le type de retour contextuel (`resolve?: CraftRouteResolve` de la contrainte) ne participe plus à l’inférence | `craft-resolve.spec.ts`, port kitchen-sink (resolve en ligne) |
+| F-20 | Pas de `refetchInterval` | `insertReloadInterval(ms)` | ASYNC-15 ; `insert-reload-interval.spec.ts` |
+| F-24 | Pas de middleware de recherche (conserver/retirer des paramètres d’URL) | Champs de route déclaratifs : `retainSearchParams: ['theme']` (ou `true`) reprend l’URL courante pour les liens/`navigate`/`createUrlTree` visant la route ; `stripSearchParams: ['debug']` ou `{ page: 1 }` (retire si égal au défaut). Cumulés des parents vers l’enfant ; ordre fixe retain puis strip | ROUTE-06, `craft-router-search-middleware.spec.ts` |
 
 Notes : l’ancien test de `craft-batch.spec.ts` affirmait que les effets en file derrière un effet qui lance « attendent l’écriture suivante » ; c’était une limite constatée, pas un choix, et il affirme maintenant l’inverse. Les handlers DOM sont groupés sur leur partie synchrone seulement (une écriture après un `await` publie seule). Un champ `value` / `checked` lié est désormais *contrôlé* : un handler qui n’écrit pas l’état ne peut plus laisser le DOM diverger (sémantique React).
+
+### API avant / après
+
+```ts
+// F-10 — avant : une seule entrée ; après : une entrée par clé (déjà le cas avec `identifier`) + politique mémoire
+query('user', { params: () => id(), loader });
+query(
+  'user',
+  { params: () => id(), identifier: (p) => p, loader },
+  insertQueryCache({ staleTime: 60_000, gcTime: 5 * 60_000 }),
+); // A → B → A = 2 appels dans la fenêtre staleTime ; au-delà, A est affiché puis rechargé (SWR)
+
+// F-16 — avant : `if (!form.submitting()) form.submit()` dans chaque appelant
+insertFormSubmit(updateUser);                            // après : exhaust par défaut (un submit() en cours d’envoi est ignoré)
+insertFormSubmit(updateUser, { concurrency: 'switch' }); // l’ancien comportement : relance la mutation
+
+// F-20
+query('todos', { params: () => 'all', loader }, insertReloadInterval(30_000));
+
+// F-18 — avant : mémoriser l’URL visée dans un service ; après
+craftExceptionHandler(function* ({ attemptedUrl, redirectUrl }) {
+  return redirectUrl('/login?redirect=' + encodeURIComponent(attemptedUrl));
+});
+
+// F-11
+const blocker = router.block({ when: () => dirty() }); // blocker.status(), .next(), .proceed(), .reset()
+
+// F-12
+provideCraftRouter(routes, withScrollRestoration());
+
+// F-13
+CraftRouterLink({ to: '/users', preload: 'intent' }); // ou 'render', avec preloadDelay
+
+// F-15 — opt-out si l’enfant dépend du parent
+craftRoute('child', { resolve, resolveAfterParent: true });
+
+// F-24
+craftRoute('list', { retainSearchParams: ['theme'], stripSearchParams: { page: 1 } });
+```
+
+## Faux écarts
+
+- **F-05** — « création de liste non linéaire » : écart non réel côté CraftTS. Le profil CPU de 8 000 lignes met ≈ 90 % du temps dans jsdom (`SymbolTree.index`, `Node-impl._insert` : `insertBefore` avec une ancre y coûte O(rang de l’ancre) ; micro-benchmark jsdom pur : 4× plus de nœuds → ×13 de temps) et ≈ 3 % dans le moteur de rendu. Le nombre d’insertions DOM est linéaire (4 par ligne). Aucun changement de framework ; LIST-07 mesure désormais le nombre d’insertions (déterministe) au lieu d’un chronomètre — `jj:zuwlyntz`.
+- **F-10 (partie A → B → A)** : une `query` avec `identifier` garde une entrée par clé en mémoire ; ASYNC-14 était mal écrit (query sans `identifier`, donc un seul slot). `insertStoragePersister` n’est pas nécessaire en mémoire. Seuls `staleTime` / `gcTime` manquaient (voir « Corrigés »).
+- **F-21 (focus)** : `insertReloadOnFocus` existe déjà ; seule la reconnexion manque.
+
+## Choix assumés (volontaires, ne pas « corriger »)
+
+- **F-17 — pas de valeur littérale pour un input de composant** (TYPE-08 ✅). Un `Input<T>` est un lecteur `Yieldable` : c’est le contrat de réactivité explicite de Craft (le composant lit `yield* input.x()`, l’appelant passe un lecteur de primitive ou `() => valeur`). Une valeur nue serait indiscernable d’une lecture non suivie. `libs/component/src/lib/types.spec.ts` l’affirme (« Input props remain accessors at the call-site », « requires component inputs to use reactive Input readers ») et la preuve `@ts-expect-error` de TYPE-08 la verrouille. Pour une valeur constante : `name: () => 'Ada'`.
+- **`ifNode` exige un générateur, pas `() => boolean`.** La condition est lue par le moteur réactif, qui ne suit que les lectures faites par `yield*` : une fonction ordinaire ne déclarerait aucune dépendance et la branche ne se mettrait jamais à jour (cf. `apps/docs/guide/components/fine-grained-reactivity.md`, surcharge nommée `ifNode('nom', () => lecteur(), …)`). Écrire `ifNode('shown', function* () { return shown(); }, …)` ou passer directement un lecteur nommé.
+- **Noms d’inputs réservés (`id`, `title`, `class`, `slot`, `data-*`, `aria-*`, événements…).** Ces clés sont les propriétés d’hôte qu’un appel de composant transmet à son élément racine (`HOST_PROPERTY_NAME_LIST`), documentées dans `apps/docs/guide/components/customization.md` et vérifiées par la règle ESLint `craft-ts/no-reserved-component-input-name`. Utiliser `userId`, `titleText`…
 
 ## Propositions (non appliquées)
 
@@ -89,3 +128,34 @@ craftWatch(() => audit(layoutSignal()), { flush: 'sync' });     // comportement 
 ```
 
 Pistes : `post` se réalise avec une file vidée à la fin de `closeCraftBatch` / après l’écriture (le point de relance de `raiseWatcherFailures`) ; `pre` demande que les effets de rendu du renderer (`createRenderEffect`) déclarent leur propre phase, sinon l’ordre intra-publication d’alien-signals reste celui de la file.
+
+### F-21 (reconnexion), F-22, F-23
+
+- **F-21 reconnexion** : `BrowserWindowServiceApi` n’a que `onFocus`.
+  ```ts
+  // Avant
+  window.addEventListener('online', () => reload());
+  // Après (proposition)
+  query('todos', { params, loader }, insertReloadOnFocus, insertReloadOnReconnect);
+  ```
+  Demande d’ajouter `onOnline` au service injectable (et à ses doublures de test), donc touche un contrat partagé.
+- **F-22 `infiniteQuery`** : primitive à part entière (pages cumulées, `fetchNextPage`, `hasNextPage`) ; trop large pour une insertion.
+  ```ts
+  // Après (proposition)
+  infiniteQuery('feed', { initialParam: 0, loader: ({ param }) => fetchPage(param), nextParam: (page) => page.next });
+  // feed.pages(), feed.fetchNextPage(), feed.hasNextPage()
+  ```
+- **F-23 file hors ligne** : `mutation('save', { method, loader }, insertOfflineQueue({ persist: ... }))` — suspend la mutation sans réseau, la rejoue à la reconnexion ; dépend de F-21 (`onOnline`) et de la persistance des paramètres.
+
+## Surprises (comportements corrects mais à connaître)
+
+- Le format persisté de `insertStoragePersister` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
+- `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur (voir « Choix assumés »).
+- Certains noms d’inputs sont réservés (`id`) : utiliser `userId` (voir « Choix assumés »).
+- Les noms de composants doivent être uniques par processus : les helpers de test mémorisent leurs composants.
+- `craftRoute` n’accepte pas de clé `component` : il faut `...loadCraftComponent(...)`.
+- Une route avec `:param` exige `pathParams: { param: pathParams('param') }`.
+- `forNode` sur une source `any` : les items sont `any` (corrigé : ils étaient `unknown`, ce qui obligeait à annoter `(row: any)`).
+- Pas d’autofocus ni de `ref` : une directive (`craftNodeDirective`) est nécessaire.
+- Le résultat de `craftRoutes('x', …)` s’appelle `xRoutes`.
+- Un enfant écrit en ligne (`craftRoute('p', { children: [craftRoute('c', { resolve })] })`) n’est pas compilé : ses `canActivate` / `resolve` sont ignorés, et l’outlet enfant retombe sur `match.data` fusionné, donc rejoue la chaîne **du parent** (c’est ce qui produisait la « cascade » de LOAD-03). Il faut `children: childRoutes.toRoutes()` (un `craftRoutes` par niveau). Proposition : compiler les enfants inline avec `craftRoute` (ou lever une erreur) et ne plus retomber sur `match.data` pour lire le meta (`craft-router-outlet.ts`, `activated.route.data ?? activated.data`).

@@ -11,6 +11,8 @@ import {
   craftMethod,
   craftSignal,
   craftUse,
+  insertQueryCache,
+  insertReloadInterval,
   query,
   retry,
 } from '@craft-ts/core';
@@ -295,18 +297,49 @@ describe('[ASYNC] query : erreurs, retry, reload', () => {
       expect(craftUse(q.value())).toBe(2);
     }));
 
-  // Pas de cache par clé : A → B → A recharge A. FRICTION: F-10
-  it.fails('[ASYNC-14] revenir à des paramètres déjà chargés réutilise le cache (staleTime) — TanStack queryClient.test « staleTime »', () =>
+  const cached = (options: Parameters<typeof insertQueryCache>[0]) => {
+    const id = craftSignal('a');
+    const loader = vi.fn(async ({ params }: { params: string }) => params);
+    craftUse(
+      query(
+        'cache',
+        { params: () => id(), identifier: (p: string) => p, loader },
+        insertQueryCache<string>(options),
+      ),
+    );
+    return { id, loader };
+  };
+
+  // Cache par clé : `identifier` + `insertQueryCache({ staleTime, gcTime })`. FRICTION: F-10 (corrigé)
+  it('[ASYNC-14] revenir à des paramètres déjà chargés réutilise le cache (staleTime) — TanStack queryClient.test « staleTime »', () =>
     inCraft(async () => {
-      const id = craftSignal('a');
-      const loader = vi.fn(async ({ params }: { params: string }) => params);
-      craftUse(query('cache', { params: () => id(), loader }));
+      const { id, loader } = cached({ staleTime: 60_000 });
       await settle();
       id.set('b');
       await settle();
       id.set('a');
       await settle();
-      // TanStack (staleTime: Infinity) : 2 appels. Ici : un chargement par changement.
       expect(loader).toHaveBeenCalledTimes(2);
+    }));
+
+  it('[ASYNC-18] une entrée inactive est ramassée après gcTime : la revisiter la recharge — TanStack queryCache.test « gc »', () =>
+    inCraft(async () => {
+      const { id, loader } = cached({ gcTime: 1000 });
+      await vi.advanceTimersByTimeAsync(0);
+      id.set('b');
+      await vi.advanceTimersByTimeAsync(2000);
+      id.set('a');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(loader).toHaveBeenCalledTimes(3);
+    }));
+
+  // `insertReloadInterval` : équivalent de `refetchInterval`. FRICTION: F-20 (corrigé)
+  it('[ASYNC-15] rechargement périodique (`refetchInterval`) — TanStack queryObserver.test « refetchInterval »', () =>
+    inCraft(async () => {
+      const loader = vi.fn(async () => ({ n: 1 }));
+      craftUse(query('polled', { params: () => 'x', loader }, insertReloadInterval(1000)));
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(loader).toHaveBeenCalledTimes(4);
     }));
 });

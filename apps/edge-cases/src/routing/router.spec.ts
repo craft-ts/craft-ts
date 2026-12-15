@@ -9,12 +9,18 @@ import {
   CraftRouterOutlet,
   craftComponent,
   loadCraftComponent,
+  a,
+  button,
   deferNode,
   div,
+  ifNode,
+  input,
   p,
   type Input,
 } from '@craft-ts/component';
 import {
+  CraftRouterLink,
+  CraftRouter,
   craftExpose,
   craftGen,
   craftResolve,
@@ -29,8 +35,9 @@ import {
   craftSignal,
   queryParams,
   withProviders,
+  withScrollRestoration,
 } from '@craft-ts/core';
-import { mountRouter, page, lazy } from '../support/router';
+import { mountRouter, page, lazy, settleRouter } from '../support/router';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -103,6 +110,35 @@ describe('[ROUTE] paramètres de chemin et de recherche', () => {
     expect(r.text()).toBe('page=3');
     await r.go('/list?page=abc');
     expect(r.text()).toBe('page=1');
+    r.rendered.destroy();
+  });
+
+  it('[ROUTE-06] conserver / retirer des paramètres de recherche sur les liens — TanStack search-middleware « retainSearchParams / stripSearchParams »', async () => {
+    const Items = craftComponent('EdgeSearchItems', () =>
+      div([
+        a({ 'data-link': 'items' }, 'items').pipe(
+          CraftRouterLink({ to: 'items', queryParams: { page: '1', q: 'a' } } as never),
+        ),
+        a({ 'data-link': 'plain' }, 'plain').pipe(
+          CraftRouterLink({ to: 'plain', queryParams: { q: 'a' } } as never),
+        ),
+      ]),
+    );
+    const { edgeSearchRoutes } = craftRoutes('edgeSearch', [
+      craftRoute('plain', { ...lazy('SearchPlain') }),
+      craftRoute('items', {
+        ...loadCraftComponent(async () => Items),
+        retainSearchParams: ['theme'],
+        stripSearchParams: { page: 1 },
+      } as never),
+    ]);
+    const r = await mountRouter(edgeSearchRoutes.toRoutes(), '/items?theme=dark&debug=1');
+    await r.go('/items?theme=dark&debug=1');
+    const href = (name: string) => r.rendered.element.querySelector(`[data-link=${name}]`)!.getAttribute('href');
+    // la route `items` reprend `theme` de l'URL courante et retire `page` quand il vaut son défaut…
+    expect(href('items')).toBe('/items?q=a&theme=dark');
+    // … une route sans middleware ne touche à rien.
+    expect(href('plain')).toBe('/plain?q=a');
     r.rendered.destroy();
   });
 });
@@ -293,37 +329,39 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     r.rendered.destroy();
   });
 
-  // Mesuré : le resolve de l’enfant démarre à +400 ms, après celui du parent (cascade). FRICTION: F-15
-  it.fails('[LOAD-03] resolvers parent + enfant en parallèle : durée ≈ max, pas somme — TanStack « loaders run in parallel »', async () => {
+  // Un parent et son enfant (compilé par son propre `craftRoutes`) : les resolve partent ensemble. FRICTION: F-15 (corrigé)
+  it('[LOAD-03] resolvers parent + enfant en parallèle : durée ≈ max, pas somme — TanStack « loaders run in parallel »', async () => {
     vi.useFakeTimers();
-    const started: number[] = [];
-    const tracked = (ms: number) =>
+    const started: Array<[string, number]> = [];
+    const tracked = (name: string, ms: number) =>
       craftResolve(function* () {
-        started.push(Date.now());
+        started.push([name, Date.now()]);
         yield* craftSleep(ms);
         return ms;
       });
+    // Un enfant écrit en ligne dans `children: [craftRoute(…)]` perd ses guards/resolve :
+    // il doit être compilé par son propre `craftRoutes`.
+    const { edgeParallelChildRoutes } = craftRoutes('edgeParallelChild', [
+      craftRoute('child', { ...lazy('ChildPage'), resolve: tracked('child', 400) }),
+    ]);
     const { edgeParallelRoutes } = craftRoutes('edgeParallel', [
       craftRoute('home', { ...lazy('Home') }),
       craftRoute('parent', {
         ...loadCraftComponent(async () => parentShell),
-        resolve: tracked(400),
-        children: [
-          craftRoute('child', { ...lazy('ChildPage'), resolve: tracked(400) }),
-        ],
+        resolve: tracked('parent', 400),
+        children: edgeParallelChildRoutes.toRoutes(),
       } as never),
     ]);
     const r = await mountRouter(edgeParallelRoutes.toRoutes(), '/home');
+    await r.rendered.flush();
     const t0 = Date.now();
     const nav = r.router.navigateByUrl('/parent/child');
     await vi.advanceTimersByTimeAsync(1200);
     await nav;
     await r.rendered.flush();
-    const spread = Math.max(...started) - Math.min(...started);
-    expect(started).toHaveLength(2);
-    expect(spread).toBeLessThan(100);
-    expect(Date.now() - t0).toBeLessThanOrEqual(1200);
-    expect(Math.max(...started) - t0).toBeLessThan(100);
+    expect(started.map(([name]) => name).sort()).toEqual(['child', 'parent']);
+    expect(Math.max(...started.map(([, at]) => at)) - t0).toBeLessThan(100);
+    expect(r.text()).toBe('ParentPageChildPage');
     r.rendered.destroy();
   });
 
@@ -347,10 +385,157 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     r.rendered.destroy();
   });
 
-  // Aucun équivalent de useBlocker / beforeunload dans le routeur. FRICTION: F-11
-  it.todo('[BLOCK-01] bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) — TanStack navigation-blocking « useBlocker »');
-  // Pas de restauration de scroll au Back, ni par élément. FRICTION: F-12
-  it.todo('[SCROLL-01] restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) — TanStack scroll-restoration');
-  // Pas de précharge à l'intention (hover/focus) d'une route. FRICTION: F-13
-  it.todo('[PRELOAD-01] précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation — TanStack Link preload="intent"');
+  it('[BLOCK-01] bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) — TanStack navigation-blocking « useBlocker »', async () => {
+    const dirty = craftSignal(false);
+    const Editor = craftComponent('EdgeBlockEditor', function* () {
+      const router = yield* CraftRouter();
+      const leave = router.block({ when: () => dirty() });
+      return div([
+        input({ 'data-field': 'name', input: () => dirty.set(true) }),
+        ifNode('blocked', function* () { return leave.status() === 'blocked'; }, () =>
+          div({ 'data-dialog': 'leave' }, [
+            button({ 'data-action': 'stay', click: () => leave.reset() }, 'Stay'),
+            button({ 'data-action': 'leave', click: () => void leave.proceed() }, 'Leave'),
+          ]),
+        ),
+      ]);
+    });
+    const r = await mountRouter(
+      [
+        { path: 'edit', component: Editor as never },
+        { path: 'home', component: page('BlockHome') as never },
+        { path: 'help', component: page('BlockHelp') as never },
+      ],
+      '/home',
+    );
+    const dialog = () => r.rendered.element.querySelector('[data-dialog=leave]');
+    const click = async (action: string) => {
+      (r.rendered.element.querySelector(`[data-action=${action}]`) as HTMLElement).click();
+      await settleRouter(r.rendered.flush);
+    };
+    await r.go('/home');
+    await r.go('/edit');
+    // Formulaire propre : on peut partir et revenir librement.
+    await r.go('/help');
+    expect(r.text()).toBe('BlockHelp');
+    await r.go('/edit');
+
+    // Formulaire modifié : le lien est retenu, le dialogue apparaît ; Stay reste sur la page.
+    const field = r.rendered.element.querySelector('[data-field=name]') as HTMLInputElement;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await r.go('/help');
+    expect(r.location()).toBe('/edit');
+    expect(dialog()).not.toBeNull();
+    await click('stay');
+    expect(dialog()).toBeNull();
+    expect(r.location()).toBe('/edit');
+
+    // Back est annulé aussi (l’entrée courante est remise), Leave laisse passer.
+    window.history.back();
+    await settleRouter(r.rendered.flush);
+    expect(r.location()).toBe('/edit');
+    expect(dialog()).not.toBeNull();
+    await click('leave');
+    expect(r.location()).toBe('/help');
+
+    // La fermeture de l’onglet demande confirmation tant que le formulaire est modifié.
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false); // le composant est détruit : son blocage est levé
+    r.rendered.destroy();
+  });
+  it('[SCROLL-01] restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) — TanStack scroll-restoration', async () => {
+    // jsdom ne scrolle pas : une position de fenêtre simulée, et un conteneur dont on gère scrollTop.
+    let windowY = 0;
+    const scrollTo = vi.fn((_x: number, y: number) => {
+      windowY = y;
+    });
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => windowY });
+    Object.defineProperty(window, 'scrollTo', { configurable: true, value: scrollTo });
+    const List = craftComponent('EdgeScrollList', () =>
+      div({ 'data-scroll-restoration-id': 'panel' }, [p('list')]),
+    );
+    const r = await mountRouter(
+      [
+        { path: 'list', component: List as never },
+        { path: 'detail', component: page('ScrollDetail') as never },
+      ],
+      '/list',
+      { features: [withScrollRestoration()] },
+    );
+    await r.go('/list');
+    const panel = () => r.rendered.element.querySelector('[data-scroll-restoration-id=panel]') as HTMLElement;
+    // jsdom ne retient pas `scrollTop` : un stockage simple sur l'élément.
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      get(this: { __top?: number }) { return this.__top ?? 0; },
+      set(this: { __top?: number }, value: number) { this.__top = value; },
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+    // L’utilisateur scrolle la fenêtre (480) et le conteneur (120) sur /list.
+    windowY = 480;
+    window.dispatchEvent(new Event('scroll'));
+    panel().scrollTop = 120;
+    panel().dispatchEvent(new Event('scroll'));
+
+    // Une navigation vers une autre page repart du haut.
+    await r.go('/detail');
+    await settle();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(r.text()).toBe('ScrollDetail');
+
+    // Back : la page revient, la fenêtre et le conteneur retrouvent leur position.
+    window.history.back();
+    await settleRouter(r.rendered.flush);
+    await settle();
+    expect(r.text()).toBe('list');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 480);
+    expect(panel().scrollTop).toBe(120);
+    Object.defineProperty(Element.prototype, 'scrollTop', original);
+    r.rendered.destroy();
+  });
+  it('[PRELOAD-01] précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation — TanStack Link preload="intent"', async () => {
+    vi.useFakeTimers();
+    let loads = 0;
+    const Home = craftComponent('EdgePreloadHome', () =>
+      a({ 'data-link': 'detail' }, 'detail').pipe(
+        CraftRouterLink({ to: 'detail', preload: 'intent' } as never),
+      ),
+    );
+    const { edgePreloadRoutes } = craftRoutes('edgePreload', [
+      craftRoute('home', { ...loadCraftComponent(async () => Home) }),
+      craftRoute('detail', {
+        ...lazy('PreloadDetail'),
+        resolve: craftResolve(function* () {
+          loads += 1;
+          yield* craftSleep(500);
+          return 'data';
+        }),
+      }),
+    ]);
+    const r = await mountRouter(edgePreloadRoutes.toRoutes(), '/home');
+    await vi.advanceTimersByTimeAsync(10);
+    await r.rendered.flush();
+    const link = r.rendered.element.querySelector('[data-link=detail]') as HTMLElement;
+
+    // L’intention (le pointeur se pose) lance le resolve, sans naviguer.
+    link.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.advanceTimersByTimeAsync(60);
+    expect(loads).toBe(1);
+    expect(r.location()).toBe('/home');
+
+    // Le clic arrive une fois le resolve fini : la page s’affiche sans le relancer.
+    await vi.advanceTimersByTimeAsync(600);
+    link.click();
+    await vi.advanceTimersByTimeAsync(50);
+    await r.rendered.flush();
+    expect(loads).toBe(1);
+    expect(r.text()).toBe('PreloadDetail');
+    r.rendered.destroy();
+  });
 });

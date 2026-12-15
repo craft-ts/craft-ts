@@ -100,7 +100,15 @@ describe('[KS] kitchen-sink — authenticated-routes', () => {
     r.rendered.destroy();
   });
 
-  // Le handler d'exception ne reçoit pas l'URL visée : impossible de revenir
-  // après connexion (`?redirect=`). FRICTION: F-18
-  it.todo('[KS-07] après connexion, retour à l’URL initialement demandée — authenticated-routes « redirect: location.href »');
+  it('[KS-07] après connexion, retour à l’URL initialement demandée — authenticated-routes « redirect: location.href »', async () => {
+    const r = await open('/');
+    await r.go('/secret');
+    expect(page(r)).toBe('login');
+    const redirect = new URLSearchParams(window.location.search).get('redirect');
+    expect(redirect).toBe('/secret');
+    session.set({ user: 'ada' });
+    await r.go(redirect!);
+    expect(page(r)).toBe('secret');
+    r.rendered.destroy();
+  });
 });

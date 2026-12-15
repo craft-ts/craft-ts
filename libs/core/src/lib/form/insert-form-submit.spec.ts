@@ -776,4 +776,45 @@ describe('insertFormSubmit — parallel forms', () => {
       });
     });
   });
+
+  describe('concurrency', () => {
+    const run = (concurrency?: 'exhaust' | 'switch') =>
+      CraftTestBed.runInCraftContext(async () => {
+        const loader = vi.fn(async ({ params }: { params: unknown }) => {
+          await wait(1000);
+          return params;
+        });
+        const submitRef = craftUse(
+          mutation(`concurrency-${concurrency ?? 'default'}`, {
+            method: (value: ValidatedFormValue<string>) => value,
+            loader,
+          }),
+        );
+        const f = craftUse(
+          state(
+            `concurrencyForm-${concurrency ?? 'default'}`,
+            'x' as string,
+            insertForm(
+              insertFormSubmit(submitRef, concurrency ? { concurrency } : {}),
+            ),
+          ),
+        );
+        f.form.submit();
+        await vi.advanceTimersByTimeAsync(10);
+        expect(craftUse(f.form.submitting())).toBe(true);
+        f.form.submit();
+        await vi.advanceTimersByTimeAsync(2000);
+        f.form.submit();
+        await vi.advanceTimersByTimeAsync(2000);
+        return loader.mock.calls.length;
+      });
+
+    it('ignores a submit() while submitting by default (exhaust), then accepts the next one', async () => {
+      expect(await run()).toBe(2);
+    });
+
+    it('starts a new mutation per submit() with concurrency: switch', async () => {
+      expect(await run('switch')).toBe(3);
+    });
+  });
 });

@@ -99,8 +99,8 @@ describe('[FORM] formulaires', () => {
       expect(loader).toHaveBeenCalledTimes(1);
     }));
 
-  // Le second submit() lance une seconde mutation : pas de garde `submitting`. FRICTION: F-16
-  it.fails('[FORM-03] double soumission pendant l’envoi : un seul appel du loader — react-hook-form « isSubmitting guards double submit » / TanStack/form « canSubmit »', () =>
+  // `insertFormSubmit` ignore par défaut un submit() en cours d’envoi (`concurrency: 'exhaust'`). FRICTION: F-16 (corrigé)
+  it('[FORM-03] double soumission pendant l’envoi : un seul appel du loader — react-hook-form « isSubmitting guards double submit » / TanStack/form « canSubmit »', () =>
     inCraft(async () => {
       const gate = deferred<string>();
       const loader = vi.fn(() => gate.promise);

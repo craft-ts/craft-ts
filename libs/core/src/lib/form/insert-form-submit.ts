@@ -217,6 +217,12 @@ type InsertFormSubmitConfig<
 > = MergeObjects<
   [
     {
+      /**
+       * What a `submit()` does while a previous submission is still in flight.
+       * - `'exhaust'` (default): ignore it; the running submission is kept.
+       * - `'switch'`: start a new mutation, which replaces the running one.
+       */
+      concurrency?: 'exhaust' | 'switch';
       success?: (
         context: SubmitContext<
           FormValue,
@@ -682,6 +688,12 @@ export function insertFormSubmit(
         console.warn(
           'No submit resource found for form submission. Please check that the resource is correctly passed to insertFormSubmit and that the formIdentifier (if used) is correct.',
         );
+        return;
+      }
+      if (
+        (config?.concurrency ?? 'exhaust') === 'exhaust' &&
+        untracked(() => rawSubmitCraftResourceTarget()?.isLoading?.())
+      ) {
         return;
       }
       yield* triggerSubmitResource(submitCraftResource, validatedFormValue);

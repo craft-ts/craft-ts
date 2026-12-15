@@ -307,6 +307,7 @@ export * from './lib/util/util';
 export * from './lib/util/util.type';
 export * from './lib/insert-react-on-mutation';
 export * from './lib/insert-reload-on-focus';
+export * from './lib/insert-reload-interval';
 export * from './lib/insert-react-on-query';
 export * from './lib/insert-state-react-on-mutation';
 export * from './lib/craft-pipe';
@@ -314,6 +315,7 @@ export type { InsertionGenerator } from './lib/insertion-runtime';
 export * from './lib/insert-typed-pipes';
 export * from './lib/insert-pagination-placeholder-data';
 export * from './lib/insert-query-prefetch';
+export * from './lib/insert-query-cache';
 export * from './lib/resource-by-id';
 export * from './lib/storage-persister.service';
 export type { PersistedStorageSnapshotEntry } from './lib/persisted-storage-snapshot';
@@ -885,6 +887,14 @@ export {
 } from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
 export * from './lib/craft-router';
+export {
+  withScrollRestoration,
+  type CraftScrollRestorationFeature,
+} from './lib/craft-scroll-restoration';
+export type {
+  CraftNavigationBlocker,
+  CraftNavigationBlockerOptions,
+} from './lib/craft-navigation-blocker';
 export * from './lib/craft-activated-route';
 export type { CraftRouteContext } from './lib/host/craft-router-model';
 export {

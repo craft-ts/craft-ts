@@ -145,6 +145,15 @@ describe('[TYPE] code qui ne doit pas compiler', () => {
     );
   });
 
+  proof('[TYPE-10b] forNode sur une source `any` : les items sont `any`, pas `unknown`', () => {
+    const untyped: any = [{ id: 1 }];
+    forNode(untyped, { track: (row: { id: number }) => row.id }, (row) => {
+      type Item = ReturnType<typeof row> extends Generator<any, infer V, any> ? V : never;
+      type _ItemIsAny = Expect<Equal<0 extends 1 & Item ? true : false, true>>;
+      return div('x');
+    });
+  });
+
   proof('[TYPE-11] state : `set` n’accepte que le type de l’état — vue ref<T>', () => {
     craftUse(
       state('typedState', 0, function* ({ set }) {
