@@ -171,7 +171,7 @@ export function startRouteChain(
   meta: CraftRouteMeta,
   injector: CraftInjector,
   phase: 'enter' | 'active',
-  afterGuards?: () => void,
+  afterGuards?: (guardData: unknown) => void,
 ): Promise<RouteChainOutcome> {
   const routeSnapshot = matchToSnapshot(match);
   const stateSnapshot = { url: router.url, root: routeSnapshot };
@@ -232,7 +232,13 @@ export async function prepareRouteChains(
     parent,
     context.chains,
   );
-  const descend = () => prepareRouteChains(context, child, injector);
+  // A level that produces guard data publishes it when its outlet commits it:
+  // a chain prepared below it would read the data of an earlier activation, so
+  // what is under it is left to its own outlets.
+  const descend = () =>
+    meta?.guardDataSink
+      ? Promise.resolve()
+      : prepareRouteChains(context, child, injector);
   let below: Promise<void> = Promise.resolve();
   const outcome =
     meta && (meta.match || meta.guard || meta.resolve)

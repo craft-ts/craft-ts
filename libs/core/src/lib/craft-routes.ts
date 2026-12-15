@@ -83,6 +83,7 @@ import type {
 } from './host/craft-router-runtime';
 import { ɵinjectCraftMatch, type CraftUrlTree } from './craft-router-tokens';
 import { craftComputed } from './host/craft-signal';
+import { CraftNotSettled } from './craft-settled';
 import { provideCraftSsrPolicy, type CraftSsrPolicy } from './craft-ssr';
 import {
   ɵcreatePathParamsPrimitive,
@@ -91,6 +92,9 @@ import {
   type PathParamsDefinition,
   type PathParamsRefOf,
 } from './path-params';
+
+/** What a route's guard data sink holds before its guards have produced anything. */
+const GUARD_DATA_NOT_PRODUCED = Symbol('craft-guard-data-not-produced');
 
 type MaybeAsync<T> = T | Promise<T> | Subscribable<T>;
 
@@ -3161,14 +3165,24 @@ export function craftRoutes<
       const routeService = routeValueServices.get(guardDataServiceName);
 
       if (routeService) {
-        guardDataSignal = signal<unknown>(undefined);
-        const capturedSignal = guardDataSignal;
+        // Until the guards have produced it the data is not a value: reading it
+        // is a read that cannot settle yet, never `undefined`, nor what an
+        // earlier activation left behind (the sink is overwritten by each).
+        const sink = signal<unknown>(GUARD_DATA_NOT_PRODUCED);
+        guardDataSignal = sink;
+        const produced = craftComputed(() => {
+          const data = sink();
+          if (data === GUARD_DATA_NOT_PRODUCED) {
+            throw new CraftNotSettled(guardDataServiceName);
+          }
+          return data;
+        });
 
         autoProviders.push(
           provideRouteValueService(
             guardDataServiceName,
             routeService,
-            () => capturedSignal,
+            () => produced,
           ),
         );
       }

@@ -95,7 +95,12 @@ async function prepare(
   at = 0,
 ) {
   const temporal = fakeTemporal();
-  const runner = async (): Promise<RouteChainOutcome> => ({ kind: 'noop' });
+  const runner = async (steps: {
+    afterGuards?: (guardData: unknown) => void;
+  }): Promise<RouteChainOutcome> => {
+    steps.afterGuards?.(undefined);
+    return { kind: 'noop' };
+  };
   await prepareRouteChains(
     {
       runner: runner as never,
@@ -281,5 +286,41 @@ describe('prepared route chains', () => {
 
     expect(taken?.outcome).toBeNull();
     expect(taken?.adopted?.injector.ɵparent).toBe(parent);
+  });
+
+  it('leaves what is under a level that produces guard data to its own outlets', async () => {
+    const chains: CraftPreparedRouteChains = new Map();
+    const parent = CraftInjector.create({ providers: [] });
+    const child = route('child');
+    const team: CraftCompiledRoute = {
+      ...route('team'),
+      data: {
+        [CRAFT_ROUTE_META]: {
+          ...resolveMeta(),
+          guardDataSink: craftSignal<unknown>(undefined),
+        },
+      },
+    };
+    const incoming: CraftMatch = {
+      ...matchOf(team),
+      routes: [team, child],
+    };
+    await prepare(chains, parent, incoming, '/team/child');
+
+    expect([...chains.keys()]).toEqual([team]);
+  });
+
+  it('prepares the levels below a level without guard data', async () => {
+    const chains: CraftPreparedRouteChains = new Map();
+    const parent = CraftInjector.create({ providers: [] });
+    const child = route('child');
+    const team = route('team');
+    const incoming: CraftMatch = {
+      ...matchOf(team),
+      routes: [team, child],
+    };
+    await prepare(chains, parent, incoming, '/team/child');
+
+    expect(new Set(chains.keys())).toEqual(new Set([team, child]));
   });
 });
