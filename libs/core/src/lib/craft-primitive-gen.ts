@@ -92,11 +92,20 @@ type PrimitiveExceptionUnion<Ref> = Ref extends {
   ? Extract<Exception, { readonly _tag: string }>
   : never;
 
-type PrimitiveExceptionMarker<Ref> = [PrimitiveExceptionUnion<Ref>] extends [
-  never,
-]
+/**
+ * The exceptions a primitive may raise **while its owner is being built**.
+ *
+ * A mutation's loader only runs when `mutate` is called, long after the
+ * generator that declared it has returned: what it can produce is not an
+ * initialization exception, so a mutation advertises none. Whoever reads its
+ * outcome (`settled(mutation)`, `mutation.exception()`) declares it at the read.
+ * A query, whose loader starts when its params resolve at construction, does.
+ */
+type PrimitiveExceptionMarker<Ref> = Ref extends { readonly kind: 'mutation' }
   ? never
-  : CraftGenExceptionMarker<PrimitiveExceptionUnion<Ref>>;
+  : [PrimitiveExceptionUnion<Ref>] extends [never]
+    ? never
+    : CraftGenExceptionMarker<PrimitiveExceptionUnion<Ref>>;
 
 /**
  * A generator's `Yielded` is an INFERRED union, and TypeScript subtype-reduces
