@@ -10,7 +10,7 @@ Prefer the documented APIs first. Use the advanced exports only when the request
 ### `query`
 
 Match: `afficher`, `liste`, `tableau`, `detail`, `charger`, `recuperer`, `fetch`, `read`, `dashboard`, `feed`, `resultats`, `historique`, `stats`, `donnees serveur`, `recharger`, `rafraichir`.
-Pair with: `queryParams`, `insertReactOnMutation`, `insertPaginationPlaceholderData`, `insertLocalStoragePersister`.
+Pair with: `queryParams`, `insertReactOnMutation`, `insertPaginationPlaceholderData`, `insertQueryCache`.
 Default: Use `params` for reactive inputs, `method` for explicit trigger flows, `identifier` for pagination or parallel instances, and `preservePreviousValue` or placeholder strategies when flicker matters.
 
 ### `mutation`
@@ -123,11 +123,11 @@ Match: `pagination without flicker`, `keep previous page visible`, `placeholder 
 Pair with: `query`, `queryParams`.
 Default: Prefer this when pagination is user-visible and loading empty states would degrade the UX.
 
-### `insertLocalStoragePersister`
+### `insertQueryCache`
 
 Match: `remember filters`, `remember last data`, `persist cache`, `survive refresh`, `restore session`, `client cache`.
 Pair with: `query`, `state`, `mutation`, `asyncProcess`.
-Default: This is the public insertion name even if some docs page titles still say `insertLocalStorage`.
+Default: In memory, `insertQueryCache({ staleTime, gcTime })`; to survive a refresh, pass an identity first: `insertQueryCache(craftUnique({ storeName, key }), { keepStoredFor })`. It also publishes `isFresh()`.
 
 ### `insertEntities`
 
@@ -263,13 +263,13 @@ Default: Treat this as infrastructure-level. Do not infer it from ordinary produ
 ### `GlobalPersisterHandlerService`
 
 Match: `logout clears cache`, `switch account`, `privacy wipe`, `force full cache reset`, `clear persisted data`.
-Pair with: `insertLocalStoragePersister`.
+Pair with: `insertQueryCache`.
 Default: Use this when the requirement explicitly asks to clear all craft-ts persisted cache.
 
 ### `localStoragePersister`
 
 Match: `custom persister factory`, `storage backend`, `manual persistence infrastructure`.
-Pair with: `insertLocalStoragePersister`.
+Pair with: `insertQueryCache`.
 Default: Prefer the insertion for product specs. Use this lower-level factory only for custom persistence infrastructure.
 
 ### `resourceById`

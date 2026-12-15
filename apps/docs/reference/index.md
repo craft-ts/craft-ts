@@ -79,7 +79,7 @@ already receive those methods as arguments — see
 | --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
 | `insertSelect`                    | Derives a slice of a primitive                  | [Selecting](/guide/state/select)                              |
 | `insertEntities`                  | Entity collection storage and updates           | [Collections](/guide/state/collections)                       |
-| `insertStoragePersister`          | Persists through the configured storage backend | [Persistence](/guide/state/persistence)                       |
+| `insertQueryCache`                | Freshness and cache policy, in memory or persisted through the configured storage backend | [Persistence](/guide/state/persistence)                       |
 | `insertReactOnMutation`           | Reloads / optimistically patches on a mutation  | [React on mutation](/guide/state/react-on-mutation)           |
 | `insertPaginationPlaceholderData` | Placeholder rows while a page loads             | [Pagination placeholder](/guide/state/pagination-placeholder) |
 
