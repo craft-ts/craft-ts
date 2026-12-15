@@ -44,8 +44,8 @@ const only = onlyIndex >= 0 ? args[onlyIndex + 1] : undefined;
 // Fixture generation
 // -----------------------------------------------------------------------------
 
-const PREAMBLE = `import { craftComputed, craftService, state, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
-import { craftComponent, div, forNode, p, section, sealComponent, withProviders, type Input } from '../../libs/component/src/index';
+const PREAMBLE = `import { craftComputed, craftService, state, withProviders, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
+import { craftComponent, div, forNode, p, section, sealComponent, type Input } from '../../libs/component/src/index';
 
 const { Counter } = craftService({ name: 'Counter', providedIn: 'toProvide' }, function* () {
   const count = yield* state('count', 0);
