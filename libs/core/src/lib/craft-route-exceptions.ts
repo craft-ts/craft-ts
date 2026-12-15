@@ -27,7 +27,7 @@ import type {
 /**
  * Centralised, typed exception handling for craft routes.
  *
- * A craft route keeps `canActivate` / `canMatch` / `resolve` as its writing API
+ * A craft route keeps `canActivate` / `canMatch` / `holdUntil` as its writing API
  * — each may throw a `craftException`. Instead of an inline resolver map per
  * guard, a single **`handleExceptions`** map on the route resolves the **union**
  * of every code reachable from those three steps, exhaustively (a missing or
@@ -70,7 +70,10 @@ export type CraftPendingComponentInput =
  * - `render` — render a dedicated component instead of the target.
  * - `global` — render the application-wide error component (see the registry).
  * - `stay` — cancel the navigation; stay on the triggering page (restore URL).
- * - `noop` — render the target anyway, with resolve data left `undefined`.
+ * - `noop` — render the target anyway. On a `holdUntil` route the query is
+ *   then still in exception: the "already settled" guarantee is gone and
+ *   `yield* query.settledValue()` throws `CraftGenShortCircuit`. Typing cannot
+ *   refuse it — prefer `render` / `redirect` for a held query.
  */
 export type CraftExceptionOutcome =
   | { readonly kind: 'redirect'; readonly target: CraftUrlTree | string }
@@ -215,14 +218,14 @@ type CraftExceptionForCode<Exception, Code extends string> = Extract<
   { _tag: Code }
 >;
 
-/** `Yielded` of a generator-returning route field (canActivate/canMatch/resolve). */
+/** `Yielded` of a generator-returning route field (canActivate/canMatch). */
 type RouteFieldYielded<Field> = Field extends (
   ...args: any[]
 ) => Generator<infer Yielded, any, any>
   ? Yielded
   : never;
 
-/** The `craftException`s a single guard/resolve field may produce. */
+/** The `craftException`s a single guard field may produce. */
 type RouteFieldExceptions<Field> = ExtractCraftGenExceptions<
   RouteFieldYielded<Field>
 >;
@@ -258,7 +261,7 @@ type RouteComponentExceptions<RouteDefinition> = [
 
 /**
  * The full union of `craftException`s reachable from a route's component,
- * `canActivate ∪ canMatch ∪ resolve`. `handleExceptions` must resolve exactly
+ * `canActivate ∪ canMatch ∪ holdUntil`. `handleExceptions` must resolve exactly
  * these codes.
  */
 export type RouteExceptionUnion<RouteDefinition> =
@@ -270,9 +273,6 @@ export type RouteExceptionUnion<RouteDefinition> =
       ? RouteFieldExceptions<Field>
       : never)
   | (RouteDefinition extends { canMatch: infer Field }
-      ? RouteFieldExceptions<Field>
-      : never)
-  | (RouteDefinition extends { resolve: infer Field }
       ? RouteFieldExceptions<Field>
       : never)
   | (RouteDefinition extends { holdUntil: infer Field }
@@ -306,7 +306,7 @@ export type NoExtraExceptionHandlers<
 
 /**
  * The `handleExceptions` field type for a route definition: exhaustive over the
- * union of its guard/resolve exception codes. `[Exception] extends [never]`
+ * union of its guard/holdUntil exception codes. `[Exception] extends [never]`
  * short-circuits to an empty object so a route without typed exceptions needs no
  * `handleExceptions`.
  */
@@ -405,7 +405,7 @@ export type AssertRoutesExceptionsHandled<RoutesApp> = RoutesApp extends {
 /**
  * Asserts (at compile time) that every route's `handleExceptions` covers exactly
  * the exception codes reachable from its component and its
- * `canActivate` / `canMatch` / `resolve`.
+ * `canActivate` / `canMatch` / `holdUntil`.
  * A missing or extra code makes `routes` un-assignable, surfacing the offending
  * route + codes in the error.
  *

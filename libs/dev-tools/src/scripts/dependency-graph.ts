@@ -4876,7 +4876,7 @@ function analyzeRoutes(builder: GraphBuilder): void {
           ![
             'canActivate',
             'canMatch',
-            'resolve',
+            'holdUntil',
             'queryParams',
             'handleExceptions',
           ].includes(name)

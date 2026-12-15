@@ -95,10 +95,8 @@ function makeMeta(overrides: Partial<CraftRouteMeta> = {}): CraftRouteMeta {
   return {
     match: undefined,
     guard: () => dummyGen(),
-    resolve: () => dummyGen(),
     handleExceptions: {},
     guardDataSink: signal<unknown>(undefined),
-    resolveDataSink: signal<unknown>(undefined),
     exceptionSinks: {},
     pendingComponent: undefined,
     errorComponent: undefined,
@@ -1061,14 +1059,16 @@ describe('CraftRouterOutlet', () => {
     );
   });
 
-  it('activates afresh on a param change when the route has a resolver', async () => {
+  it('activates afresh on a param change when the route has a holdUntil', async () => {
     CraftTestBed.configureTestingModule({
       providers: [
         provideCraftRouter([
           {
             path: 'query/:userId',
             component: TargetCmp,
-            data: { [CRAFT_ROUTE_META]: makeMeta() },
+            data: {
+              [CRAFT_ROUTE_META]: makeMeta({ holdUntil: () => dummyGen() }),
+            },
           },
         ]),
       ],
@@ -1085,8 +1085,8 @@ describe('CraftRouterOutlet', () => {
     craftHistory().push('/query/2');
     await flushChain();
 
-    // `meta.resolve` runs once, in the 'enter' phase, and nothing re-runs it
-    // reactively — so reusing here would leave resolve data on the old param.
+    // `meta.holdUntil` runs once, in the 'enter' phase, and nothing re-runs it
+    // reactively — so reusing here would leave the hold on the old param.
     expect(outlet.displayedInjector()).not.toBe(injector);
   });
 
@@ -1149,14 +1149,12 @@ describe('CraftRouterOutlet', () => {
     deferred.resolve({
       kind: 'data',
       guardData: { u: 1 },
-      resolveData: { p: 2 },
     });
     await flush();
 
     expect(outlet.state()).toBe('loaded');
     expect(outlet.targetComponent()).toBe(TargetCmp);
     expect(meta.guardDataSink?.()).toEqual({ u: 1 });
-    expect(meta.resolveDataSink?.()).toEqual({ p: 2 });
   });
 
   it('a fast chain (within stay) never blanks nor shows the loader', async () => {
@@ -1165,7 +1163,6 @@ describe('CraftRouterOutlet', () => {
     deferred.resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
     expect(outlet.state()).toBe('loaded');
@@ -1194,7 +1191,6 @@ describe('CraftRouterOutlet', () => {
     deferred.resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
     expect(outlet.state()).toBe('loaded');
@@ -1231,7 +1227,6 @@ describe('CraftRouterOutlet', () => {
     deferred.resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
     // Still pending (must stay for 400ms total).
@@ -1252,7 +1247,6 @@ describe('CraftRouterOutlet', () => {
     deferred.resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
 
@@ -1296,7 +1290,6 @@ describe('CraftRouterOutlet', () => {
     deferred.resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
 
@@ -1372,7 +1365,7 @@ describe('CraftRouterOutlet', () => {
     expect(sink()).toBeNull();
   });
 
-  it('noop outcome renders the target (resolve data left undefined)', async () => {
+  it('noop outcome renders the target', async () => {
     const { outlet } = setup();
     const meta = makeMeta();
     activate(outlet, meta);
@@ -1380,7 +1373,6 @@ describe('CraftRouterOutlet', () => {
     await flush();
     expect(outlet.state()).toBe('loaded');
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(meta.resolveDataSink?.()).toBeUndefined();
   });
 });
 
@@ -1418,7 +1410,6 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     const meta = makeMeta({
       stayMs: 0,
       blankMs: 0,
-      resolve: undefined,
       guard: function* () {
         return { id: 42, name: 'Alice' };
       },
@@ -1437,7 +1428,6 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     const meta = makeMeta({
       stayMs: 0,
       blankMs: 0,
-      resolve: undefined,
       guard: function* () {
         return false;
       },
@@ -1457,7 +1447,6 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     const meta = makeMeta({
       stayMs: 0,
       blankMs: 0,
-      resolve: undefined,
       guard: function* () {
         guardRuns += 1;
         if (guardRuns > 8) {
@@ -1499,7 +1488,6 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     const parentMeta = makeMeta({
       stayMs: 0,
       blankMs: 0,
-      resolve: undefined,
       guard: function* () {
         parentGuardRuns += 1;
         return false;
@@ -1508,7 +1496,6 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     const childMeta = makeMeta({
       stayMs: 0,
       blankMs: 0,
-      resolve: undefined,
       guard: function* () {
         childGuardRuns += 1;
         return true;
@@ -1555,7 +1542,6 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     const meta = makeMeta({
       stayMs: 0,
       blankMs: 0,
-      resolve: undefined,
       guard: function* () {
         const auth = yield* OutletAuth();
         return auth.currentUser;
@@ -1636,7 +1622,6 @@ describe('CraftRouterOutlet (view transitions)', () => {
     deferred.resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
 
@@ -1882,23 +1867,21 @@ describe('CraftRouterOutlet publishing a change', () => {
     stop();
   });
 
-  it('publishes both data sinks of a route before the page uses either', async () => {
+  it('publishes the guard data of a route before the page uses it', async () => {
     const outlet = setup();
     const meta = makeMeta({ stayMs: 0, blankMs: 0 });
     outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
     const { seen, stop } = witness(
-      () =>
-        `${String(meta.guardDataSink?.())}/${String(meta.resolveDataSink?.())}`,
+      () => String(meta.guardDataSink?.()),
     );
 
     deferred.resolve({
       kind: 'data',
       guardData: 'guard',
-      resolveData: 'resolve',
     });
     await flush();
 
-    expect(seen).toEqual(['guard/resolve']);
+    expect(seen).toEqual(['guard']);
     stop();
   });
 

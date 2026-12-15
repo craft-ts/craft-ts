@@ -111,10 +111,8 @@ type CraftHostRouteBase = Omit<
   | 'path'
   | 'providers'
   | 'redirectTo'
-  // Craft's `resolve` is a generator factory (see `CraftRouteUxFields`), not
-  // a host resolver map. Left in, the two intersect into
-  // `Record<string, unknown> & CraftRouteResolve`, which no resolve factory
-  // satisfies — and the whole route then stops being a route definition.
+  // A host resolver map has no place on a craft route: a route names the query
+  // it waits for with `holdUntil` (see `CraftRouteUxFields`).
   | 'resolve'
 >;
 type CraftHostRouteProviders = NonNullable<CraftRouteConfig['providers']>;
@@ -250,16 +248,6 @@ type RouteCollectionGuardedDataServiceName<
   Name extends string,
   Path extends string,
 > = `${RouteCollectionServiceName<Name>}${RouteGuardedDataServiceName<Path>}`;
-type RouteResolvedDataServiceName<Path extends string> =
-  `${RouteBaseServiceName<Path>}ResolvedData`;
-type RouteCollectionResolvedDataServiceName<
-  Name extends string,
-  Path extends string,
-> = `${RouteCollectionServiceName<Name>}${RouteResolvedDataServiceName<Path>}`;
-type RouteResolvedDataInjectHelperName<
-  Name extends string,
-  Path extends string,
-> = InjectHelperName<RouteCollectionResolvedDataServiceName<Name, Path>>;
 type ExceptionCodeOf<RouteDefinition> = RouteDefinition extends {
   handleExceptions: infer Handlers;
 }
@@ -393,27 +381,6 @@ type RouteGuardedDataOutput<RouteDefinition> = RouteDefinition extends {
     : [ExtractCanActivateGuardData<Guard>] extends [never]
       ? never
       : Signal<ExtractCanActivateGuardData<Guard>>
-  : never;
-
-// The resolved data a route's `resolve` step produces (its success value with
-// guard-results and exceptions stripped), mirroring `ExtractCanActivateGuardData`.
-type ExtractResolveData<Resolve> = Resolve extends (
-  ...args: any[]
-) => infer Result
-  ? Exclude<
-      UnwrapCanActivateReturn<Result>,
-      CraftGuardResult | AnyCraftException | undefined | null
-    >
-  : never;
-
-type RouteResolvedDataOutput<RouteDefinition> = RouteDefinition extends {
-  resolve?: infer Resolve;
-}
-  ? [Resolve] extends [undefined]
-    ? never
-    : [ExtractResolveData<Resolve>] extends [never]
-      ? never
-      : Signal<ExtractResolveData<Resolve>>
   : never;
 
 type RouteExceptionOutput<RouteDefinition, Code extends string> = Signal<
@@ -754,12 +721,6 @@ type RouteAutoProvidedServiceNames<
           RouteCollectionName,
           RoutePath<RouteDefinition>
         >)
-  | (RouteDefinition extends { resolve: CraftRouteResolve }
-      ? RouteCollectionResolvedDataServiceName<
-          RouteCollectionName,
-          RoutePath<RouteDefinition>
-        >
-      : never)
   | (ExceptionCodeOf<RouteDefinition> extends infer Code extends string
       ? RouteCollectionExceptionServiceName<
           RouteCollectionName,
@@ -1138,12 +1099,6 @@ type CraftRouteMetaDataEntry<
     >
 >;
 
-// The optional data step of a route (`craftResolve(...)`), shaped like a guard.
-type CraftRouteResolve = (
-  route: CraftRouteSnapshot,
-  state: CraftRouterState,
-) => Generator<unknown, unknown, unknown>;
-
 /**
  * What a route's `holdUntil` names: one query, or a list of queries. Only a
  * resource (`query` / `mutation` / `asyncProcess` ref) is accepted — the route
@@ -1168,8 +1123,7 @@ type HoldUntilReturnOf<Def> = Def extends {
   : never;
 
 /**
- * Compile-time check of a route definition's `holdUntil` / removed `resolve`
- * fields: `unknown` when fine, otherwise an object that names what to write.
+ * Compile-time check of a route definition's `holdUntil` field: `unknown` when fine, otherwise an object that names what to write.
  */
 type RouteHoldUntilDefinitionCheck<Def> = 'holdUntil' extends keyof Def
   ? [HoldUntilReturnOf<Def>] extends [CraftRouteHoldUntilTarget]
@@ -1191,7 +1145,6 @@ type CraftRouteHandleExceptions = Record<string, CraftExceptionHandler<any>>;
 // from the compiled Craft route (stashed under `CRAFT_ROUTE_META`) and consumed
 // by the non-blocking `CraftRouterOutlet`.
 type CraftRouteUxFields = {
-  resolve?: CraftRouteResolve;
   /**
    * Holds the route's target back until a query is settled: returns the query
    * (or a list of queries) the target reads, and the outlet mounts the
@@ -1207,10 +1160,10 @@ type CraftRouteUxFields = {
   pendingMinMs?: number;
   reactiveGuards?: boolean;
   /**
-   * By default a child route's `canActivate` / `resolve` start as soon as the
-   * parent's guards have passed, in parallel with the parent's own `resolve`
-   * (the cost of a nested route is the slowest resolve, not their sum). Set
-   * `true` when this route's guards or resolve need what only exists once the
+   * By default a child route's `canActivate` / `holdUntil` start as soon as the
+   * parent's guards have passed, in parallel with the parent's own `holdUntil`
+   * (the cost of a nested route is the slowest hold, not their sum). Set
+   * `true` when this route's guards or hold need what only exists once the
    * parent is displayed: its resolved data or its component-level providers.
    */
   resolveAfterParent?: boolean;
@@ -1314,7 +1267,6 @@ type AnyCraftRouteHelperDefinition = {
   pathParams?: Record<string, AnyPathParamsDefinition>;
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
-  resolve?: CraftRouteResolve;
   holdUntil?: CraftRouteHoldUntil;
   withLoaderViewTransitionImage?: ViewTransitionPayloadDef<any>;
   ssr?: CraftSsrPolicy;
@@ -1371,7 +1323,6 @@ type CraftRouteLoaderHelperConstraint = {
   queryParams?: RouteQueryParamsFactory;
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
-  resolve?: CraftRouteResolve;
   holdUntil?: CraftRouteHoldUntil;
 };
 
@@ -1451,11 +1402,6 @@ type RouteHelperShape<RouteDefinition> = RouteDefinition extends {
           canActivate: infer Guard extends CraftRouteCanActivateGuard;
         }
           ? { canActivate: Guard }
-          : {}) &
-        (RouteDefinition extends {
-          resolve: infer Resolve extends CraftRouteResolve;
-        }
-          ? { resolve: Resolve }
           : {}) &
         (RouteDefinition extends {
           holdUntil: infer HoldUntil extends CraftRouteHoldUntil;
@@ -2022,37 +1968,6 @@ type GuardedDataYieldHelpers<
   >
 >;
 
-// Mirror of `GuardedDataYieldHelpers` for the `resolve` step: generates
-// `injectXxxResolvedData(): Signal<ResolvedData>` for every route with a `resolve`.
-type ResolvedDataInjectHelpers<
-  Name extends string,
-  Routes extends readonly AnyCraftRouteHelperDefinition[],
-> = Simplify<
-  MergeObjectUnion<
-    Routes[number] extends infer RouteDefinition
-      ? RouteDefinition extends { resolve: CraftRouteResolve }
-        ? [RouteResolvedDataOutput<RouteDefinition>] extends [never]
-          ? never
-          : {
-              [Key in RouteResolvedDataInjectHelperName<
-                Name,
-                RoutePath<RouteDefinition>
-              >]: CraftRouteValueServiceApi<
-                RouteCollectionResolvedDataServiceName<
-                  Name,
-                  RoutePath<RouteDefinition>
-                >,
-                RouteResolvedDataOutput<RouteDefinition>
-              >[RouteResolvedDataInjectHelperName<
-                Name,
-                RoutePath<RouteDefinition>
-              >];
-            }
-        : never
-      : never
-  >
->;
-
 type ExceptionInjectHelpers<
   Name extends string,
   Routes extends readonly AnyCraftRouteHelperDefinition[],
@@ -2357,7 +2272,6 @@ type CraftRoutesSuccessResult<
     PathParamsHelpers<Name, RoutesHelperShape<Routes>> &
     ViewTransitionInjectHelpers<Name, RoutesHelperShape<Routes>> &
     GuardedDataYieldHelpers<Name, RoutesHelperShape<Routes>> &
-    ResolvedDataInjectHelpers<Name, RoutesHelperShape<Routes>> &
     ExceptionInjectHelpers<Name, RoutesHelperShape<Routes>>
 >;
 
@@ -2508,24 +2422,6 @@ function toRouteCollectionGuardedDataServiceName(
   routePath: string,
 ): string {
   return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteGuardedDataServiceName(routePath)}`;
-}
-
-function toRouteResolvedDataServiceName(path: string): string {
-  return `${toRouteBaseServiceName(path)}ResolvedData`;
-}
-
-function toRouteCollectionResolvedDataServiceName(
-  routeCollectionName: string,
-  routePath: string,
-): string {
-  return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteResolvedDataServiceName(routePath)}`;
-}
-
-function toResolvedDataInjectHelperName(
-  routeCollectionName: string,
-  routePath: string,
-): string {
-  return `inject${toRouteCollectionResolvedDataServiceName(routeCollectionName, routePath)}`;
 }
 
 function toRouteCollectionExceptionServiceName(
@@ -2931,14 +2827,14 @@ function createLoadComponent(
 
 // NOTE: the 3-arg `def` stays constrained to bare `object`. Narrowing its constraint
 // (or intersecting the loader context into the `def` parameter) perturbs `Def`
-// inference for an inline `canActivate`/`resolve` generator — the reachable exception
+// inference for an inline `canActivate`/`holdUntil` generator — the reachable exception
 // union collapses and `handleExceptions` stops being exhaustiveness-checked. So the
 // 3-arg form keeps annotating `helpers` explicitly
 // (`loadComponent: ({ withRetry }: CraftRouteLazyLoadHelpers) => ...`). The 2-arg form
 // has no such generators to infer, so it can carry the loader constraint (below) and
 // type `helpers` for free.
 
-// 3-arg form: the route's guards/resolve can throw — handlers are exhaustive over the
+// 3-arg form: the route's guards/holdUntil can throw — handlers are exhaustive over the
 // reachable codes.
 export function craftRoute<
   const Path extends string,
@@ -3073,16 +2969,6 @@ export function craftRoutes<
         route.path,
       );
       registerRouteValueService(serviceName, serviceName, 'yield');
-    }
-
-    if (route.resolve !== undefined) {
-      registerRouteValueService(
-        toRouteCollectionResolvedDataServiceName(
-          routeCollectionName,
-          route.path,
-        ),
-        toResolvedDataInjectHelperName(routeCollectionName, route.path),
-      );
     }
 
     for (const code of Object.keys(route.handleExceptions ?? {})) {
@@ -3295,29 +3181,6 @@ export function craftRoutes<
       }
     }
 
-    let resolveDataSignal: WritableSignal<unknown> | null = null;
-
-    if (route.resolve !== undefined) {
-      const resolvedDataServiceName = toRouteCollectionResolvedDataServiceName(
-        routeCollectionName,
-        route.path,
-      );
-      const routeService = routeValueServices.get(resolvedDataServiceName);
-
-      if (routeService) {
-        resolveDataSignal = signal<unknown>(undefined);
-        const capturedSignal = resolveDataSignal;
-
-        autoProviders.push(
-          provideRouteValueService(
-            resolvedDataServiceName,
-            routeService,
-            () => capturedSignal,
-          ),
-        );
-      }
-    }
-
     const exceptionSinks: Record<string, WritableSignal<unknown | null>> = {};
     for (const code of Object.keys(route.handleExceptions ?? {})) {
       const serviceName = toRouteCollectionExceptionServiceName(
@@ -3348,7 +3211,6 @@ export function craftRoutes<
       queryParams: _queryParams,
       pathParams: _pathParams,
       redirectTo,
-      resolve,
       holdUntil,
       handleExceptions,
       pendingComponent,
@@ -3383,7 +3245,6 @@ export function craftRoutes<
     const hasCraftChain =
       canActivate !== undefined ||
       canMatch !== undefined ||
-      resolve !== undefined ||
       holdUntil !== undefined ||
       retainSearchParams !== undefined ||
       stripSearchParams !== undefined ||
@@ -3404,7 +3265,6 @@ export function craftRoutes<
             'canActivate',
             canActivate,
           ),
-          resolve: resolve as unknown as CraftRouteMeta['resolve'],
           holdUntil: toHoldUntilStepFactory(route.path, holdUntil),
           handleExceptions: (handleExceptions ??
             {}) as CraftRouteExceptionHandlerMap,
@@ -3412,7 +3272,6 @@ export function craftRoutes<
             | Record<string, AnyPathParamsDefinition>
             | undefined,
           guardDataSink: guardDataSignal,
-          resolveDataSink: resolveDataSignal,
           exceptionSinks,
           pendingComponent,
           errorComponent,

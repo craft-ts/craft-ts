@@ -988,7 +988,6 @@ function deriveMovedHelperRenames(
     for (const [property, suffix] of [
       ['data', 'Data'],
       ['queryParams', 'QueryParams'],
-      ['resolve', 'ResolvedData'],
       ['withLoaderViewTransitionImage', 'ViewTransition'],
     ] as const) {
       if (!definition.getProperty(property)) continue;

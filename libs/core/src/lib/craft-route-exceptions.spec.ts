@@ -45,9 +45,11 @@ type FakeCanMatch = () => Generator<
   unknown
 >;
 
-type FakeResolve = () => Generator<
+// A hold whose service call advertises code C (the returned queries add their
+// own codes; none here).
+type FakeHoldUntil = () => Generator<
   CraftGenExceptionMarker<Ex<'C'>>,
-  { profile: number },
+  readonly [],
   unknown
 >;
 
@@ -55,7 +57,7 @@ type FakeRouteDef = {
   path: 'x';
   canActivate: FakeCanActivate;
   canMatch: FakeCanMatch;
-  resolve: FakeResolve;
+  holdUntil: FakeHoldUntil;
 };
 
 type FakeUnion = Extract<RouteExceptionUnion<FakeRouteDef>, AnyCraftException>;
@@ -89,7 +91,7 @@ describe('craft-route-exceptions (types)', () => {
     >().toEqualTypeOf<'COMPONENT_FAILED'>();
   });
 
-  it('aggregates the union over canActivate ∪ canMatch ∪ resolve', () => {
+  it('aggregates the union over canActivate ∪ canMatch ∪ holdUntil', () => {
     // A handler keyed on every reachable code (A, B, FLAG_OFF, C) compiles.
     handle({
       A: craftExceptionHandler(function* ({ redirectUrl }) {
@@ -109,7 +111,7 @@ describe('craft-route-exceptions (types)', () => {
   });
 
   it('rejects a missing code', () => {
-    // @ts-expect-error 'C' (from resolve) is missing — the error lands on the call
+    // @ts-expect-error 'C' (from holdUntil) is missing — the error lands on the call
     handle({
       A: craftExceptionHandler(function* ({ redirectUrl }) {
         return redirectUrl('/a');

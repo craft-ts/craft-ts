@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import {
   CraftRouterLink,
-  craftResolve,
   craftRoute,
   craftRoutes,
   craftService,
   craftUse,
-  craftUntilSettled,
   craftSleep,
   provideCraftRouter,
   query,
@@ -19,6 +17,14 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { loadCraftComponent } from './bridge';
 import { a, div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
+
+// An already-settled query: the hold under test only needs something to name.
+const { PreloadReady } = craftService(
+  { name: 'PreloadReady', providedIn: 'global' },
+  function* () {
+    yield* query('ready', { params: () => true, loader: async () => 'ready' });
+  },
+);
 
 const Shell = craftComponent('PreloadShell', () =>
   div([p('parent'), CraftRouterOutlet({})]),
@@ -51,17 +57,17 @@ describe('router.preload and Link preload (F-13)', () => {
   afterEach(() => vi.useRealTimers());
 
   const slow = (name: string, ms: number) =>
-    craftResolve(function* () {
+    function* () {
       started.push(name);
       yield* craftSleep(ms);
-      return name;
-    });
+      return (yield* PreloadReady()).ready;
+    };
 
   const mount = async () => {
     const { preloadChildRoutes } = craftRoutes('preloadChild', [
       craftRoute('child', {
         ...loadCraftComponent(async () => Leaf),
-        resolve: slow('child', 300),
+        holdUntil: slow('child', 300),
       }),
     ]);
     const { preloadRoutes } = craftRoutes('preload', [
@@ -69,11 +75,11 @@ describe('router.preload and Link preload (F-13)', () => {
       craftRoute('eager', { ...loadCraftComponent(async () => Eager) }),
       craftRoute('other', {
         ...loadCraftComponent(async () => Other),
-        resolve: slow('other', 100),
+        holdUntil: slow('other', 100),
       }),
       craftRoute('parent', {
         ...loadCraftComponent(async () => Shell),
-        resolve: slow('parent', 300),
+        holdUntil: slow('parent', 300),
         children: preloadChildRoutes.toRoutes(),
       } as never),
     ]);
@@ -195,11 +201,9 @@ describe('a preloaded route that declares its own providers', () => {
       craftRoute('home', { ...loadCraftComponent(async () => AdminHome) }),
       craftRoute('admin', {
         ...loadCraftComponent(async () => AdminPage),
-        resolve: craftResolve(function* () {
-          const { config } = yield* AdminConfig();
-          yield* craftUntilSettled(config);
-          return 'resolved';
-        }),
+        holdUntil: function* () {
+          return (yield* AdminConfig()).config;
+        },
       }).withProviders(() => [provideAdminConfig()]),
     ]);
     const rendered = await renderCraftComponent(CraftRouterOutlet as never, {

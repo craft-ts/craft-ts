@@ -23,13 +23,12 @@ function resolveMeta(): CraftRouteMeta {
   return {
     match: undefined,
     guard: undefined,
-    resolve: () =>
+    holdUntil: () =>
       (function* () {
-        return 'data';
+        return undefined;
       })(),
     handleExceptions: {},
     guardDataSink: null,
-    resolveDataSink: craftSignal<unknown>(undefined),
     exceptionSinks: {},
     reactiveGuards: true,
   };
@@ -269,7 +268,7 @@ describe('prepared route chains', () => {
     expect(tasks[0]?.cancelled).toBe(true);
   });
 
-  it('prepares a route without guard or resolve only for its injector (no outcome)', async () => {
+  it('prepares a route without guard or holdUntil only for its injector (no outcome)', async () => {
     const chains: CraftPreparedRouteChains = new Map();
     const parent = CraftInjector.create({ providers: [] });
     const plain = route('plain', false);

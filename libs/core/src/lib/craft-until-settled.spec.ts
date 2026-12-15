@@ -149,7 +149,6 @@ describe('craftUntilSettled (HTTP await path)', () => {
     expect(outcome).toEqual({
       kind: 'data',
       guardData: true,
-      resolveData: undefined,
     });
   });
 
@@ -230,7 +229,6 @@ describe('craftUntilSettled (HTTP await path)', () => {
     expect(outcome).toEqual({
       kind: 'data',
       guardData: true,
-      resolveData: undefined,
     });
   });
 });

@@ -253,6 +253,16 @@ describe('holdUntil — typage', () => {
     expectTypeOf(route).toHaveProperty('pendingComponent');
     expectTypeOf(route).toHaveProperty('stayMs').toEqualTypeOf<10>();
   });
+
+  it('refuses the removed `resolve` field', () => {
+    craftRoute('slow', {
+      // @ts-expect-error `resolve` is gone: name the query with `holdUntil`
+      component: Stub,
+      resolve: function* () {
+        return 1;
+      },
+    });
+  });
 });
 
 describe('holdUntil — compilation', () => {

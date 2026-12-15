@@ -184,7 +184,7 @@ export const ɵinjectCraftSyncTemplateFlush = (): (() => void) =>
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
- * drives canMatch → canActivate → resolve **after** commit.
+ * drives canMatch → canActivate → holdUntil **after** commit.
  */
 export class CraftRouterOutletController {
   name = 'primary';
@@ -493,7 +493,7 @@ export class CraftRouterOutletController {
 
     if (
       !meta ||
-      (!meta.match && !meta.guard && !meta.resolve && !meta.holdUntil)
+      (!meta.match && !meta.guard && !meta.holdUntil)
     ) {
       this.showComponent(
         component,
@@ -584,11 +584,11 @@ export class CraftRouterOutletController {
         (guardData) => {
           if (this._navId !== navId) return;
           // The data the guards produced is published before anything that
-          // depends on it starts: the resolve of this route and the chains of
+          // depends on it starts: the hold of this route and the chains of
           // the routes below, which would otherwise read what an earlier
           // activation left in the sink.
           meta.guardDataSink?.set(guardData);
-          if (phase === 'enter' && (meta.resolve || meta.holdUntil)) {
+          if (phase === 'enter' && meta.holdUntil) {
             this.prepareDescendants(navId, url);
           }
         },
@@ -634,7 +634,6 @@ export class CraftRouterOutletController {
       case 'data':
         craftBatch(() => {
           meta.guardDataSink?.set(outcome.guardData);
-          meta.resolveDataSink?.set(outcome.resolveData);
         });
         this.showTarget(component, meta);
         this.installReactiveGuard(meta, component);
@@ -1111,16 +1110,16 @@ function paramsForActivatedRoute(
  * Whether the live component survives this navigation.
  *
  * Craft reuses a component while its route configuration is the same. A
- * parameter change can rerun guards and resolvers without tearing down the
+ * parameter change can rerun guards and holds without tearing down the
  * component or its local state.
  *
  * Craft keeps the component and lets reactivity carry the new params: the
  * fast-path publishes them on the live match signal, `injectRouteParamsSignal`
  * derives from it, and reactive guards re-evaluate off their own watch.
  *
- * Resolvers have no such reactivity yet — `meta.resolve` runs once, in the
+ * `meta.holdUntil` has no such reactivity yet — it runs once, in the
  * `'enter'` phase — so a route carrying one still gets a full activation
- * instead of silently stale resolve data.
+ * instead of a silently stale hold.
  */
 function canReuseActivation(
   current: CraftMatch,
@@ -1130,7 +1129,7 @@ function canReuseActivation(
   if (current.route !== next.route) {
     return false;
   }
-  return meta?.resolve || meta?.holdUntil
+  return meta?.holdUntil
     ? isSameActivation(current, next)
     : true;
 }

@@ -5,7 +5,6 @@ describe('getCraftRouteMeta', () => {
   const meta: CraftRouteMeta = {
     handleExceptions: {},
     guardDataSink: null,
-    resolveDataSink: null,
     exceptionSinks: {},
     reactiveGuards: true,
   };
