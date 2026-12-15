@@ -153,18 +153,20 @@ it.each(['on mount', 'after attachment'])(
       ]);
       expect(parentLoader.mock.calls).toEqual([['A'], ['A']]);
       expect(events).toEqual([
-        { type: 'started', identifier: 'A', attemptId: 1 },
+        { type: 'started', identifier: 'A', attemptId: 1, params: 'A' },
         {
           type: 'resolved',
           identifier: 'A',
           attemptId: 1,
+          params: 'A',
           value: { id: 'A', version: 1 },
         },
-        { type: 'started', identifier: 'A', attemptId: 2 },
+        { type: 'started', identifier: 'A', attemptId: 2, params: 'A' },
         {
           type: 'resolved',
           identifier: 'A',
           attemptId: 2,
+          params: 'A',
           value: { id: 'A', version: 2 },
         },
       ]);

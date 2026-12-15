@@ -25,7 +25,6 @@ import type {
   ResourceAttemptEvents,
   ResourceAttemptIntent,
 } from './resource-attempt-events';
-import { unwrapMethodParams } from './util/method-trigger-nonce';
 
 /** What a deferred intention shows: the identity and the params it was made with. */
 export type DeferredIntent<Params = unknown> = {
@@ -147,7 +146,7 @@ export function insertDeferWhenOffline() {
         ...(intent.identifier === undefined
           ? {}
           : { identifier: intent.identifier }),
-        params: unwrapMethodParams(intent.params) as ResourceParams,
+        params: intent.params as ResourceParams,
         launch: intent.launch,
       };
       journal.set([...without(intent.identifier), entry]);
