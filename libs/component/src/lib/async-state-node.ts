@@ -19,11 +19,11 @@ import {
   type AsyncStateResource,
   type AsyncStateTarget,
   type CraftNodeChildren,
-  type CraftNodeChildrenAsyncSources,
+  type ConditionalSources,
+  type ConditionalCodes,
   type CraftNodeChildrenDependencies,
   type CraftNodeChildrenExceptions,
   type CraftNodeChildrenRawFieldExceptions,
-  type CraftNodeChildrenSettledExceptions,
   type CraftNodeChildrenChannels,
 } from './render/vnode';
 
@@ -107,7 +107,12 @@ export type AsyncStateHandlerChildren<Handlers> =
     : never;
 
 /** The states a handler set answers, as bookkeeping tokens for one source. */
-type HandledStates<Names extends string, IdleNames extends string, Handlers> =
+type HandledStates<
+  Source,
+  Handlers,
+  Names extends string = AsyncStateNames<Source>,
+  IdleNames extends string = AsyncStateIdleNames<Source>,
+> =
   | (Handlers extends { readonly loading: AsyncStateFallback }
       ? HandledState<Names, 'loading'>
       : never)
@@ -118,7 +123,10 @@ type HandledStates<Names extends string, IdleNames extends string, Handlers> =
       ? HandledState<IdleNames, 'idle'>
       : never)
   | (Handlers extends { readonly exception: infer Handled }
-      ? HandledState<Names, `exception:${Extract<keyof Handled, string>}`>
+      ? HandledState<
+          Names,
+          `exception:${Extract<keyof Handled, AsyncStateCodes<Source>>}`
+        >
       : never);
 
 /**
@@ -126,20 +134,16 @@ type HandledStates<Names extends string, IdleNames extends string, Handlers> =
  * `craftComponent`, against the demands of the whole template) plus whatever its
  * own handlers need in turn.
  */
-type AsyncStatePending<
-  Names extends string,
-  IdleNames extends string,
-  Handlers,
-> =
-  | HandledStates<Names, IdleNames, Handlers>
-  | CraftNodeChildrenAsyncSources<AsyncStateHandlerChildren<Handlers>>;
+type AsyncStatePending<Source, Handlers> =
+  | (Source extends unknown ? HandledStates<Source, Handlers> : never)
+  | ConditionalSources<AsyncStateHandlerChildren<Handlers>>;
 
 type AsyncStateNodeOf<Pending extends string, Handlers> = AsyncStateNode<
   CraftNodeChildrenDependencies<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenExceptions<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenRawFieldExceptions<AsyncStateHandlerChildren<Handlers>>,
   Pending,
-  CraftNodeChildrenSettledExceptions<AsyncStateHandlerChildren<Handlers>>,
+  ConditionalCodes<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenChannels<AsyncStateHandlerChildren<Handlers>>
 >;
 
@@ -178,20 +182,6 @@ type AsyncStateExtraCodesCheck<Codes extends string, Handlers> = [
         Codes
       >;
     };
-
-type EachHandlers = {
-  readonly [Name: string]: AsyncStateHandlers<string>;
-};
-
-type EachPending<Map> = {
-  [Name in keyof Map & string]: HandledStates<
-    Name,
-    Name,
-    Map[Name]
-  > extends infer H
-    ? Extract<H, string>
-    : never;
-}[keyof Map & string];
 
 interface AsyncStateNodeFactory {
   /**
@@ -232,26 +222,10 @@ interface AsyncStateNodeFactory {
       >,
   ): AsyncStateNodeOf<
     AsyncStatePending<
-      AsyncStateNames<Source extends readonly (infer Item)[] ? Item : Source>,
-      AsyncStateIdleNames<
-        Source extends readonly (infer Item)[] ? Item : Source
-      >,
+      Source extends readonly (infer Item)[] ? Item : Source,
       Handlers
     >,
     Handlers
-  >;
-
-  /**
-   * One handler set per source, keyed by the source's declared name. The
-   * resources are resolved from what the component renders; the exception codes
-   * are checked at the component against what each source may raise.
-   */
-  each<const Map extends EachHandlers>(
-    handlers: Map,
-  ): AsyncStateNodeOf<
-    | EachPending<Map>
-    | CraftNodeChildrenAsyncSources<AsyncStateHandlerChildren<Map>>,
-    Map
   >;
 
   /**
@@ -269,7 +243,7 @@ interface AsyncStateNodeFactory {
     source: Source,
     handlers: Handlers,
   ): AsyncStateNodeOf<
-    CraftNodeChildrenAsyncSources<AsyncStateHandlerChildren<Handlers>>,
+    ConditionalSources<AsyncStateHandlerChildren<Handlers>>,
     Handlers
   >;
 }
@@ -279,7 +253,6 @@ function targetOf(
   handlers: AsyncStateTarget['handlers'],
 ): AsyncStateTarget {
   return {
-    name: undefined,
     resource: resource as unknown as AsyncStateResource,
     handlers,
   };
@@ -326,15 +299,6 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
       sourcesOf(source).map((resource) => targetOf(resource, handlers)),
     ),
   {
-    each: (map: Readonly<Record<string, AsyncStateTarget['handlers']>>) =>
-      createAsyncStateNode(
-        'component',
-        Object.entries(map).map(([name, handlers]) => ({
-          name,
-          resource: undefined,
-          handlers,
-        })),
-      ),
     observe: (
       source: AsyncStateSource | readonly AsyncStateSource[],
       handlers: AsyncStateTarget['handlers'],

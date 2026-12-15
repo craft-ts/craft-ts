@@ -30,7 +30,10 @@ import type { ComponentNode, CraftNodeChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
 import type {
   DemandsOf,
-  DischargedCodes,
+  DischargedPairs,
+  HandledPairs,
+  RaisedPairs,
+  ExceptionCodes,
   DischargedDemands,
   DoubleHandledCodes,
   DoubleHandledDemands,
@@ -38,6 +41,13 @@ import type {
   HandledDemands,
   IdleNames,
   InitialNames,
+  MutationNames,
+  WritePairs,
+  FailureLabel,
+  ActivityAnswers,
+  WriteAnswers,
+  LocalDemands,
+  LocalPairs,
   ReloadNames,
 } from './pending-node';
 import { currentCraftRenderContext, ɵComponentVNode } from './render/vnode';
@@ -99,19 +109,28 @@ type ValidateAsyncSlots<
   // What the template asks for, minus what an `asyncStateNode` answers.
   Remaining = Exclude<DemandsOf<Sources>, HandledDemands<Sources>>,
   // Every demand the template makes, answered by a boundary or not.
-  Present = DemandsOf<Sources> | DischargedDemands<Sources>,
+  Present =
+    | DemandsOf<Sources>
+    | DischargedDemands<Sources>
+    | MutationNames<Sources>,
+  MissingActivity = Exclude<MutationNames<Sources>, ActivityAnswers<Sources>>,
   Twice =
     | DoubleHandledDemands<Sources>
     | Extract<HandledDemands<Sources>, DischargedDemands<Sources>>,
   NotRendered = Exclude<
-    NamesOfDemands<HandledDemands<Sources>>,
+    NamesOfDemands<HandledDemands<Sources> | LocalDemands<Sources>>,
     NamesOfDemands<Present>
   >,
-> = ([InitialNames<Remaining>] extends [never]
+> = ([MissingActivity] extends [never]
   ? unknown
   : {
-      readonly ERROR_async_source_rendered_outside_a_pendingNode: InitialNames<Remaining>;
+      readonly ERROR_displayed_query_mutation_requires_loading_handler: MissingActivity;
     }) &
+  ([InitialNames<Remaining>] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_source_rendered_outside_a_pendingNode: InitialNames<Remaining>;
+      }) &
   ([ReloadNames<Remaining>] extends [never]
     ? unknown
     : {
@@ -135,14 +154,14 @@ type ValidateAsyncSlots<
   // An idle handler for a source this template renders but that never idles.
   ([
     Exclude<
-      IdleNames<HandledDemands<Sources>>,
+      IdleNames<HandledDemands<Sources> | LocalDemands<Sources>>,
       IdleNames<Present> | NotRendered
     >,
   ] extends [never]
     ? unknown
     : {
         readonly ERROR_async_state_idle_handled_for_a_source_that_is_never_idle: Exclude<
-          IdleNames<HandledDemands<Sources>>,
+          IdleNames<HandledDemands<Sources> | LocalDemands<Sources>>,
           IdleNames<Present> | NotRendered
         >;
       });
@@ -170,16 +189,31 @@ type ValidSettledExceptions<Template> =
 type ValidateAsyncExceptions<
   Raised,
   Sources,
-  Uncaught = Exclude<Raised, HandledCodes<Sources>>,
-  Orphan = Exclude<HandledCodes<Sources>, Raised | DischargedCodes<Sources>>,
+  MissingWriteFailure = FailureLabel<
+    Exclude<WritePairs<Sources>, WriteAnswers<Sources>>
+  >,
+  Uncaught =
+    | Exclude<Raised, HandledCodes<Sources>>
+    | ExceptionCodes<Exclude<RaisedPairs<Sources>, HandledPairs<Sources>>>,
+  Orphan = ExceptionCodes<
+    Exclude<
+      HandledPairs<Sources> | LocalPairs<Sources>,
+      RaisedPairs<Sources> | DischargedPairs<Sources> | WritePairs<Sources>
+    >
+  >,
   Twice =
     | DoubleHandledCodes<Sources>
-    | Extract<HandledCodes<Sources>, DischargedCodes<Sources>>,
-> = ([Uncaught] extends [never]
+    | ExceptionCodes<Extract<HandledPairs<Sources>, DischargedPairs<Sources>>>,
+> = ([MissingWriteFailure] extends [never]
   ? unknown
   : {
-      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: Uncaught;
+      readonly ERROR_displayed_query_mutation_requires_exception_handler: MissingWriteFailure;
     }) &
+  ([Uncaught] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: Uncaught;
+      }) &
   ([Orphan] extends [never]
     ? unknown
     : {
