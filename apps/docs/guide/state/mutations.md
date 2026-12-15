@@ -121,6 +121,31 @@ deleteUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 
 Returning a `craftException` from `method` means the loader never runs.
 
+A loader can return one too. A generator loader that **also returns a promise**
+— `return api.save(params)`, or `return yield* CraftHttpClient…` next to a
+`return craftException(…)` — is refused (TS2769 "No overload matches this
+call"), whereas an `async` loader is not: TypeScript infers the promise's value
+as the whole state and leaves the exception out. Put the rule in a
+[`craftGen`](/guide/concepts/generators) and return it with `yield*`; its
+exception is then typed on `exceptions().loader`:
+
+```typescript
+const loadUser = craftGen(function* (id: string) {
+  if (!id) return craftException({ _tag: 'EMPTY_ID' });
+  return yield* CraftHttpClient.get(({ response }) => ({
+    url: `/api/users/${id}`,
+    success: response<User>(),
+  }));
+});
+
+yield* mutation('refreshUser', {
+  method: (id: string) => id,
+  loader: function* ({ params }) {
+    return yield* loadUser(params);
+  },
+});
+```
+
 ## Pitfalls
 
 **One in-flight run replaces the previous one** unless you declare an
