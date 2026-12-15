@@ -1,4 +1,5 @@
 import { EventEmitter, untracked } from './host/craft-compat';
+import { unwrapMethodParams } from './util/method-trigger-nonce';
 
 /**
  * Why an attempt that had started never settled.
@@ -20,10 +21,17 @@ export type ResourceAttemptCancellation =
 /**
  * Events of a loader invocation, not changes inferred from status().
  * Every `started` is followed by exactly one of `resolved`, `failed` or `cancelled`.
+ *
+ * Every event carries the `params` its attempt was started with: what a
+ * `resolved` answers, what a `failed` could not do, what a `cancelled` left
+ * unsent. They are the subject of the attempt, in the same way `reason` is the
+ * cause of a cancellation. They describe what happened; they are not a way to
+ * make it happen again (`no-attempt-params-replay`).
  */
-export type ResourceAttemptEvent<Value = unknown> = {
+export type ResourceAttemptEvent<Value = unknown, Params = unknown> = {
   readonly attemptId: number;
   readonly identifier?: string;
+  readonly params: Params;
 } & (
   | { readonly type: 'started' }
   | { readonly type: 'resolved'; readonly value: Value }
@@ -32,28 +40,10 @@ export type ResourceAttemptEvent<Value = unknown> = {
 );
 
 /** Live, read-only stream. No event is replayed to new subscribers. */
-export interface ResourceAttemptEvents<Value = unknown> {
-  subscribe(listener: (event: ResourceAttemptEvent<Value>) => void): {
+export interface ResourceAttemptEvents<Value = unknown, Params = unknown> {
+  subscribe(listener: (event: ResourceAttemptEvent<Value, Params>) => void): {
     unsubscribe(): void;
   };
-}
-
-/** Private channel for reactions that need the request, without publishing it on events$. */
-const ATTEMPT_WITH_PARAMS = Symbol('craft-attempt-with-params');
-
-export type ResourceAttemptWithParams<Value = unknown> = {
-  readonly event: ResourceAttemptEvent<Value>;
-  readonly params: unknown;
-};
-
-export function ɵsubscribeToResourceAttempts<Value>(
-  events: ResourceAttemptEvents<Value>,
-  listener: (details: ResourceAttemptWithParams<Value>) => void,
-): { unsubscribe(): void } {
-  const subscribe: (
-    listener: (details: ResourceAttemptWithParams<Value>) => void,
-  ) => { unsubscribe(): void } = Reflect.get(events, ATTEMPT_WITH_PARAMS);
-  return subscribe(listener);
 }
 
 /** Private channel for a policy that decides whether an attempt may start now. */
@@ -64,8 +54,8 @@ const ATTEMPT_HOLD = Symbol('craft-attempt-hold');
  * has no `attemptId` and emitted no event. `launch()` starts it with the params
  * it was asked with; its events are then those of any attempt.
  */
-export type ResourceAttemptIntent = {
-  readonly params: unknown;
+export type ResourceAttemptIntent<Params = unknown> = {
+  readonly params: Params;
   readonly identifier?: string;
   /** Aborted when the resource that was asked for the attempt is destroyed. */
   readonly destroyed: AbortSignal;
@@ -78,8 +68,8 @@ export type ResourceAttemptIntent = {
  */
 export type ResourceAttemptHold = (intent: ResourceAttemptIntent) => boolean;
 
-export function ɵholdResourceAttempts<Value>(
-  events: ResourceAttemptEvents<Value>,
+export function ɵholdResourceAttempts<Value, Params>(
+  events: ResourceAttemptEvents<Value, Params>,
   hold: ResourceAttemptHold,
 ): { release(): void } {
   const install: (hold: ResourceAttemptHold) => { release(): void } =
@@ -89,7 +79,7 @@ export function ɵholdResourceAttempts<Value>(
 
 /** @internal */
 export function createResourceAttemptEvents<Value>() {
-  const emitter = new EventEmitter<ResourceAttemptWithParams<Value>>();
+  const emitter = new EventEmitter<ResourceAttemptEvent<Value>>();
   const attempts = new WeakMap<
     AbortSignal,
     {
@@ -102,11 +92,8 @@ export function createResourceAttemptEvents<Value>() {
   let sequence = 0;
   let holder: ResourceAttemptHold | undefined;
   const events: ResourceAttemptEvents<Value> = {
-    subscribe: (listener) => emitter.subscribe(({ event }) => listener(event)),
+    subscribe: (listener) => emitter.subscribe(listener),
   };
-  Object.defineProperty(events, ATTEMPT_WITH_PARAMS, {
-    value: emitter.subscribe.bind(emitter),
-  });
   Object.defineProperty(events, ATTEMPT_HOLD, {
     value: (hold: ResourceAttemptHold) => {
       if (holder) {
@@ -122,8 +109,8 @@ export function createResourceAttemptEvents<Value>() {
       };
     },
   });
-  const emit = (event: ResourceAttemptEvent<Value>, params: unknown) =>
-    untracked(() => emitter.emit({ event, params }));
+  const emit = (event: ResourceAttemptEvent<Value>) =>
+    untracked(() => emitter.emit(event));
   return {
     events,
     /** Asks the policy, if any, whether this attempt is held instead of started. */
@@ -135,9 +122,12 @@ export function createResourceAttemptEvents<Value>() {
       const attempt = {
         attemptId: ++sequence,
         ...(identifier === undefined ? {} : { identifier }),
+        // The event says what the attempt was about, not how the primitive
+        // makes a repeated call distinct.
+        params: unwrapMethodParams(params),
       };
-      attempts.set(signal, { ...attempt, params });
-      emit({ ...attempt, type: 'started' }, params);
+      attempts.set(signal, attempt);
+      emit({ ...attempt, type: 'started' });
     },
     noteFailure(signal: AbortSignal, error: unknown) {
       const attempt = attempts.get(signal);
@@ -148,8 +138,8 @@ export function createResourceAttemptEvents<Value>() {
       const attempt = attempts.get(signal);
       if (!attempt) return;
       attempts.delete(signal);
-      const { failure: _failure, params, ...identity } = attempt;
-      emit({ ...identity, type: 'cancelled', reason }, params);
+      const { failure: _failure, ...identity } = attempt;
+      emit({ ...identity, type: 'cancelled', reason });
     },
     settle(
       signal: AbortSignal,
@@ -158,13 +148,12 @@ export function createResourceAttemptEvents<Value>() {
       const attempt = attempts.get(signal);
       attempts.delete(signal);
       if (!attempt || signal.aborted) return;
-      const { failure, params, ...identity } = attempt;
+      const { failure, ...identity } = attempt;
       const result = failure ?? outcome;
       emit(
         'error' in result
           ? { ...identity, type: 'failed', error: result.error }
           : { ...identity, type: 'resolved', value: result.value },
-        params,
       );
     },
   };

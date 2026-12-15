@@ -37,10 +37,10 @@ describe('resource events$', () => {
     resource.mutate('same card');
     await vi.waitFor(() => expect(events).toHaveLength(4));
     expect(events).toEqual([
-      { type: 'started', attemptId: 1 },
-      { type: 'failed', attemptId: 1, error: refusal },
-      { type: 'started', attemptId: 2 },
-      { type: 'failed', attemptId: 2, error: refusal },
+      { type: 'started', attemptId: 1, params: 'same card' },
+      { type: 'failed', attemptId: 1, params: 'same card', error: refusal },
+      { type: 'started', attemptId: 2, params: 'same card' },
+      { type: 'failed', attemptId: 2, params: 'same card', error: refusal },
     ]);
     const late = vi.fn();
     resource.events$.subscribe(late).unsubscribe();
@@ -63,11 +63,12 @@ describe('resource events$', () => {
     resource.call('a');
     await vi.waitFor(() =>
       expect(events).toEqual([
-        { type: 'started', attemptId: 1, identifier: 'a' },
+        { type: 'started', attemptId: 1, identifier: 'a', params: 'a' },
         {
           type: 'resolved',
           attemptId: 1,
           identifier: 'a',
+          params: 'a',
           value: { label: 'A' },
         },
       ]),
@@ -90,8 +91,13 @@ describe('resource events$', () => {
     request.set('a');
     await vi.waitFor(() =>
       expect(events).toEqual([
-        { type: 'started', attemptId: 1 },
-        { type: 'resolved', attemptId: 1, value: { label: 'first' } },
+        { type: 'started', attemptId: 1, params: 'a' },
+        {
+          type: 'resolved',
+          attemptId: 1,
+          params: 'a',
+          value: { label: 'first' },
+        },
       ]),
     );
     items.set({ value: { label: 'second' } });
@@ -122,10 +128,15 @@ describe('resource events$', () => {
     finishes.get('second')?.('published');
     await vi.waitFor(() =>
       expect(events).toEqual([
-        { type: 'started', attemptId: 1 },
-        { type: 'cancelled', attemptId: 1, reason: 'params' },
-        { type: 'started', attemptId: 2 },
-        { type: 'resolved', attemptId: 2, value: { label: 'published' } },
+        { type: 'started', attemptId: 1, params: 'first' },
+        { type: 'cancelled', attemptId: 1, params: 'first', reason: 'params' },
+        { type: 'started', attemptId: 2, params: 'second' },
+        {
+          type: 'resolved',
+          attemptId: 2,
+          params: 'second',
+          value: { label: 'published' },
+        },
       ]),
     );
   });
@@ -160,10 +171,10 @@ describe('resource events$', () => {
     pending.get('b')?.resolve({ key: 'B' });
     await vi.waitFor(() =>
       expect(events).toEqual([
-        { type: 'started', attemptId: 1 },
-        { type: 'cancelled', attemptId: 1, reason: 'params' },
-        { type: 'started', attemptId: 2 },
-        { type: 'resolved', attemptId: 2, value: { key: 'B' } },
+        { type: 'started', attemptId: 1, params: 'a' },
+        { type: 'cancelled', attemptId: 1, params: 'a', reason: 'params' },
+        { type: 'started', attemptId: 2, params: 'b' },
+        { type: 'resolved', attemptId: 2, params: 'b', value: { key: 'B' } },
       ]),
     );
   });
@@ -272,12 +283,13 @@ describe('resource events$', () => {
     resource.call('b');
     resource.select('a')?.cancelLoading();
     expect(events).toEqual([
-      { type: 'started', attemptId: 1, identifier: 'a' },
-      { type: 'started', attemptId: 2, identifier: 'b' },
+      { type: 'started', attemptId: 1, identifier: 'a', params: 'a' },
+      { type: 'started', attemptId: 2, identifier: 'b', params: 'b' },
       {
         type: 'cancelled',
         attemptId: 1,
         identifier: 'a',
+        params: 'a',
         reason: 'cancelLoading',
       },
     ]);
@@ -286,6 +298,7 @@ describe('resource events$', () => {
       type: 'cancelled',
       attemptId: 2,
       identifier: 'b',
+      params: 'b',
       reason: 'destroy',
     });
   });
@@ -311,8 +324,13 @@ describe('resource events$', () => {
     process.method('a');
     request.abort();
     expect(events).toEqual([
-      { type: 'started', attemptId: 1 },
-      { type: 'cancelled', attemptId: 1, reason: 'requestAborted' },
+      { type: 'started', attemptId: 1, params: 'a' },
+      {
+        type: 'cancelled',
+        attemptId: 1,
+        params: 'a',
+        reason: 'requestAborted',
+      },
     ]);
   });
 
@@ -376,10 +394,15 @@ describe('resource events$', () => {
       // `a` and `b` were both held; launched in order, the second replaces the
       // first like any second call of a mutation without `identifier`.
       expect(loads).toEqual(['A', 'B']);
-      expect(events[0]).toEqual({ type: 'started', attemptId: 1 });
+      expect(events[0]).toEqual({
+        type: 'started',
+        attemptId: 1,
+        params: 'A',
+      });
       expect(events[1]).toEqual({
         type: 'cancelled',
         attemptId: 1,
+        params: 'A',
         reason: 'params',
       });
     });

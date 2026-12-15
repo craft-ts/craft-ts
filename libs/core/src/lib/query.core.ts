@@ -285,7 +285,7 @@ export type InsertionParams<
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
 > = {
-  readonly events$: ResourceAttemptEvents<ResourceState>;
+  readonly events$: ResourceAttemptEvents<ResourceState, ResourceParams>;
   test: ResourceState;
   state: YieldableReactiveValue<ResourceState, 'state'>;
   settledState: CraftSettledYieldableValue<
@@ -399,7 +399,7 @@ export type InsertionByIdParams<
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
 > = {
-  readonly events$: ResourceAttemptEvents<ResourceState>;
+  readonly events$: ResourceAttemptEvents<ResourceState, ResourceParams>;
   state: YieldableReactiveValue<ResourceState, 'state'>;
   settledState: CraftSettledYieldableValue<
     NonNullable<ResourceState>,

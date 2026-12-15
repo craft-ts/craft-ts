@@ -556,7 +556,7 @@ export type ResourceLikeQueryRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceLike';
   kind: 'query';
-  readonly events$: ResourceAttemptEvents<Value>;
+  readonly events$: ResourceAttemptEvents<Value, Params>;
 } & (HasSchema extends true
     ? {
         set(value: Value): void;
@@ -634,7 +634,7 @@ export type ResourceByIdLikeQueryRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceByGroupLike';
   kind: 'query';
-  readonly events$: ResourceAttemptEvents<Value>;
+  readonly events$: ResourceAttemptEvents<Value, Params>;
   readonly resourceParamsSrc: WritableSignal<NoInfer<Params>>;
 } & {
   _resourceById: ResourceByIdRef<GroupIdentifier & string, Value, Params>;

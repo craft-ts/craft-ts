@@ -629,7 +629,7 @@ export type ResourceLikeMutationRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceLike';
   kind: 'mutation';
-  readonly events$: ResourceAttemptEvents<Value>;
+  readonly events$: ResourceAttemptEvents<Value, Params>;
   /** @internal */
   readonly [MUTATION_RESOLUTION]: SubscribeToMutationResolution<Value, Params>;
 } & MergeObjects<
@@ -697,7 +697,7 @@ export type ResourceByIdLikeMutationRef<
 > = (HasSchema extends true ? { readonly hasSchema: Signal<true> } : {}) & {
   type: 'resourceByGroupLike';
   kind: 'mutation';
-  readonly events$: ResourceAttemptEvents<Value>;
+  readonly events$: ResourceAttemptEvents<Value, Params>;
   readonly resourceParamsSrc: WritableSignal<NoInfer<Params>>;
 } & {
   _resourceById: ResourceByIdRef<GroupIdentifier & string, Value, Params>;
