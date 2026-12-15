@@ -1,5 +1,5 @@
 import {
-  BrowserLocationService,
+  BrowserLocation,
   CraftHttpClient,
   craftEffect,
   craftExpose,
@@ -35,8 +35,7 @@ export const { E2eReplayRoute: E2eReplayRouteService } = craftService(
       }),
     );
     const sourceValue = sourceSession.value;
-    const browserLocation = yield* BrowserLocationService();
-    const dashboardOrigin = browserLocation.origin();
+    const dashboardOrigin = yield* BrowserLocation.origin();
     let loaded: unknown;
     yield* craftEffect('installE2eReplaySession', () => {
       const next = craftUse(sourceValue());

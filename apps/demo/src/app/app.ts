@@ -16,7 +16,7 @@ import {
 } from '@craft-ts/component';
 import {
   withProviders,
-  BrowserLocationService,
+  BrowserLocation,
   BrowserWindow,
   craftComputed,
   craftMethod,
@@ -264,8 +264,8 @@ export const { AppView, provideAppView } = craftService(
       // demo resource starts from the cleared cache. The session recorder
       // captures this intentional alert and the replay bridge simulates it.
       yield* BrowserWindow.alert('Cache cleared! The page will reload.');
-      const location = yield* BrowserLocationService();
-      location.reload();
+      // eslint-disable-next-line craft-ts/no-imperative-storage-in-craft-method -- intentional development reset, see the comment above
+      yield* BrowserLocation.reload();
     });
   },
 );
