@@ -85,6 +85,7 @@ export {
   type ExtractCraftHttpClientExceptionDependencies,
   getCraftHttpRequestExceptionDependencies,
   type HttpResponseDecodeError,
+  parseLinkHeader,
   response,
 } from './lib/craft-http-client';
 export * from './lib/craft-codec';
