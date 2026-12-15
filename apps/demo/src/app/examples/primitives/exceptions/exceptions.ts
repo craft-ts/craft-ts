@@ -1,6 +1,5 @@
 import {
   button,
-  catchTag,
   craftComponent,
   div,
   ifNode,
@@ -18,8 +17,6 @@ import {
   craftSleep,
   query,
   craftComputed,
-  state,
-  craftMethod,
 } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -28,10 +25,6 @@ type Scenario = 'success' | 'not-found' | 'consent-missing' | 'forbidden';
 export const { ExceptionsView, provideExceptionsView } = craftService(
   { name: 'exceptionsView', providedIn: 'toProvide' },
   function* () {
-    yield* state('lastHandledException', '', function* ({ set }) {
-      yield* craftMethod('record', (tag: string) => set(tag));
-    });
-
     const userQuery = yield* query(
       'userQuery',
       {
@@ -176,11 +169,6 @@ const ExceptionsComponent = craftComponent('ExceptionsComponent', () =>
               p('⚠️ Access forbidden (rendered by matchNode.exhaustive)'),
           },
         ),
-        p({ class: example.hint, role: 'status' }, [
-          'Handled ',
-          ExceptionsView.lastHandledException,
-          ' and rendered the matching message below.',
-        ]),
       ],
       () =>
         ifNode(
@@ -196,27 +184,6 @@ const ExceptionsComponent = craftComponent('ExceptionsComponent', () =>
     ),
   ]),
 )
-  .pipe(withProviders(() => [provideExceptionsView()]))
-  .pipe(
-    catchTag.exhaustive({
-      // matchNode renders the details; record that each exception reached the
-      // component's local UI boundary rather than disappearing silently.
-      UserNotFoundException: function* () {
-        yield* ExceptionsView.lastHandledException.record(
-          'UserNotFoundException',
-        );
-      },
-      UserConsentMissingException: function* () {
-        yield* ExceptionsView.lastHandledException.record(
-          'UserConsentMissingException',
-        );
-      },
-      UserAccessForbiddenException: function* () {
-        yield* ExceptionsView.lastHandledException.record(
-          'UserAccessForbiddenException',
-        );
-      },
-    }),
-  );
+  .pipe(withProviders(() => [provideExceptionsView()]));
 
 export default ExceptionsComponent;
