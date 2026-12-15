@@ -306,6 +306,7 @@ export * from './lib/util/source.type';
 export * from './lib/util/util';
 export * from './lib/util/util.type';
 export * from './lib/insert-react-on-mutation';
+export * from './lib/insert-defer-when-offline';
 export * from './lib/insert-reload-on-focus';
 export * from './lib/insert-reload-on';
 export * from './lib/insert-reload-interval';
