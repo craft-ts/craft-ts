@@ -220,6 +220,7 @@ declare function queryParams(...args: unknown[]): unknown;
 declare function craftUnique<T>(value: T): T;
 declare function insertQueryCache(...args: unknown[]): unknown;
 declare function insertReactOnMutation(...args: unknown[]): unknown;
+declare function insertStateReactOnMutation(...args: unknown[]): unknown;
 declare function insertSelect(...args: unknown[]): unknown;
 declare function craftComputed(...args: unknown[]): unknown;
 declare function craftMethod(...args: unknown[]): unknown;
@@ -3231,11 +3232,37 @@ describe('insertion architecture rules', () => {
       mutationReactOnViolations(graph.graph).map((item) => item.label),
     ).toEqual(['save']);
     expect(() => assertMutationHasReactOn(graph.graph)).toThrow(
-      /mutation save has no query reacting to it/i,
+      /mutation save has no query or state reacting to it/i,
     );
     expect(() => assertDeclarativeArchitecture(graph.graph)).toThrow(
-      /mutation save has no query reacting to it/i,
+      /mutation save has no query or state reacting to it/i,
     );
+  });
+
+  it('accepts a mutation that only a state reacts to, and still rejects the one nothing reads', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+
+        const { Chat } = craftService(
+          { name: 'Chat', providedIn: 'global' },
+          function* () {
+            const send = yield* mutation('send', {});
+            const orphan = yield* mutation('orphan', {});
+            const history = yield* state(
+              'history',
+              [],
+              insertStateReactOnMutation(send, {}),
+            );
+            return { send, orphan, history };
+          },
+        );
+      `,
+    });
+
+    expect(
+      mutationReactOnViolations(graph.graph).map((item) => item.label),
+    ).toEqual(['orphan']);
   });
 
   it('accepts a mutation that a query reacts to, and an allowlisted orphan', async () => {
@@ -3318,7 +3345,7 @@ describe('insertion architecture rules', () => {
         message.startsWith('Mutation logout '),
       );
       expect(logout).toMatch(
-        /^Mutation logout has no query reacting to it \(app\.ts:\d+\)\./,
+        /^Mutation logout has no query or state reacting to it \(app\.ts:\d+\)\./,
       );
       expect(logout).toContain('insertReactOnMutation(logout, …)');
       expect(logout).toContain(

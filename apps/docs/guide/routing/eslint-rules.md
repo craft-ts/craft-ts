@@ -1700,7 +1700,44 @@ read the warnings before finishing the review.
 | `craft-ts/actions-only-from-gestures`            | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
 | `craft-ts/no-untracked-input-read`               | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                                                |
 | `craft-ts/no-sequential-primitive-actions`       | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                                             |
-| `craft-ts/prefer-insert-state-react-on-mutation` | a state insertion writing when a loader-backed mutation's value changes                                                                                                                                   | declare the successful-result reaction with `insertStateReactOnMutation`                                                                                                                                |
+
+### Declare a state's reaction to a mutation {#prefer-insert-state-react-on-mutation}
+
+`craft-ts/prefer-insert-state-react-on-mutation` is part of `recommended` and
+`effect`, as a **warning**: it recognises the hand-written relay but cannot prove
+that the state wants only successful loader results, and it offers no autofix.
+The architecture check `mutation-react-on` accepts a mutation read by a state, so
+following the advice never contradicts it.
+
+Before — a state rewrites itself in `afterRecomputation`:
+
+```typescript
+const signIn = yield* mutation('signIn', { method: login, loader: authenticate });
+yield* state('last', 0, function* ({ set }) {
+  // ⚠ prefer-insert-state-react-on-mutation
+  yield* afterRecomputation(signIn.value, (value) => set(value ?? 0));
+});
+```
+
+After — the state declares the reaction to successful results:
+
+```typescript
+yield* state(
+  'last',
+  0,
+  insertStateReactOnMutation(signIn, {
+    filter: ({ mutationValue }) => mutationValue !== undefined,
+    update: ({ mutationValue }) => mutationValue,
+  }),
+);
+```
+
+The boundary is **local versus remote**. A state that owns purely local data
+(a message history with no server source) is a legitimate reader of a mutation.
+A state that duplicates remote data (a copy of a stock, a mirrored query value)
+stays forbidden: read the query, and reload it with `insertReactOnMutation`.
+`no-mirrored-resource-value` reports the direct copy of a query or process value;
+see [mutation reactions](/guide/testing/architecture/mutation-reactions).
 
 ### Prefer a settled read for a derived data view
 

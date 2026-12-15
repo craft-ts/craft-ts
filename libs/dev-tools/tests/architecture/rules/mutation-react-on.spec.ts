@@ -11,7 +11,12 @@ describe('assertMutationHasReactOn', () => {
   it('rejects a mutation that no query reacts to', () => {
     const graph = loadArchitectureFixture('orphan-mutation');
     expect(() => assertMutationHasReactOn(graph.graph)).toThrow(
-      /Mutation save has no query reacting to it/,
+      /Mutation save has no query or state reacting to it/,
     );
+  });
+
+  it('accepts a mutation that only a state reacts to', () => {
+    const graph = loadArchitectureFixture('state-reacts-to-mutation');
+    expect(() => assertMutationHasReactOn(graph.graph)).not.toThrow();
   });
 });

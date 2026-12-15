@@ -2967,8 +2967,9 @@ function primitiveWaiverTarget(
 function mutationReactOnMessage(violation: MutationReactOnViolation): string {
   const at = [violation.filePath, violation.line].filter(Boolean).join(':');
   return (
-    `Mutation ${violation.label} has no query reacting to it${at ? ` (${at})` : ''}. ` +
-    `Add insertReactOnMutation(${violation.label}, …) to the query this write makes stale. ` +
+    `Mutation ${violation.label} has no query or state reacting to it${at ? ` (${at})` : ''}. ` +
+    `Add insertReactOnMutation(${violation.label}, …) to the query this write makes stale, ` +
+    `or insertStateReactOnMutation(${violation.label}, …) to a state that owns purely local data. ` +
     `For a fire-and-forget write (logout, telemetry, export), waive this mutation alone in architecture/waivers.ts: ` +
     `{ rule: 'mutation-react-on', target: '${violation.target}', reason }.`
   );
@@ -2978,7 +2979,6 @@ export function mutationReactOnViolations(
   graph: DependencyGraph,
   options: MutationReactOnOptions = {},
 ): MutationReactOnViolation[] {
-  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
   const allowed = new Set(options.allow ?? []);
   return graph.nodes.flatMap((node) => {
     if (
@@ -2993,8 +2993,7 @@ export function mutationReactOnViolations(
       (edge) =>
         edge.from === node.id &&
         edge.kind === 'triggers' &&
-        edge.details?.['insertion'] === 'react-on-mutation' &&
-        nodesById.get(edge.to)?.details?.['primitive'] === 'query',
+        edge.details?.['insertion'] === 'react-on-mutation',
     );
     if (reacts) return [];
     return [
