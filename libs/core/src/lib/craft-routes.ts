@@ -1133,6 +1133,25 @@ type RouteHoldUntilDefinitionCheck<Def> = 'holdUntil' extends keyof Def
       }
   : unknown;
 
+declare const ROUTE_CHILDREN_MUST_BE_COMPILED: unique symbol;
+
+/**
+ * Compile-time check of a route definition's `children`: only what a
+ * `craftRoutes` compiled (`childRoutes.toRoutes()`) is accepted. A level of
+ * routes is a collection; a `craftRoute(...)` written inline is not one, so its
+ * guards, `holdUntil` and providers would never run.
+ */
+type RouteChildrenDefinitionCheck<Def> = Def extends {
+  children: infer Children;
+}
+  ? [Children] extends [readonly { readonly collection: string }[]]
+    ? unknown
+    : {
+        readonly ERROR_inline_route_children_are_not_compiled: "A level of routes is a craftRoutes collection: declare the children in a neighbouring `const { childRoutes } = craftRoutes('child', [craftRoute(...)])` and write `children: childRoutes.toRoutes()`.";
+        readonly [ROUTE_CHILDREN_MUST_BE_COMPILED]: true;
+      }
+  : unknown;
+
 // Loose runtime type for the merged `handleExceptions` map (the precise, exhaustive
 // shape is enforced by `craftRoute()`'s 3-arg overload at the call site, and by
 // `assertExhaustiveRouteExceptions` as a safety net for the 2-arg form).
@@ -1304,7 +1323,9 @@ type ValidateRoutePathParams<
   [Index in keyof Routes]: Routes[Index] extends {
     path: infer Path extends string;
   }
-    ? Routes[Index] & PathParamsDefinitionCheck<Path, Routes[Index]>
+    ? Routes[Index] &
+        PathParamsDefinitionCheck<Path, Routes[Index]> &
+        RouteChildrenDefinitionCheck<Routes[Index]>
     : Routes[Index];
 };
 
@@ -1529,6 +1550,11 @@ export type AnyCraftRouteDefinition =
   | AnyCraftComponentRouteDefinition
   | AnyCraftLazyRouteDefinition
   | AnyCraftRedirectRouteDefinition;
+
+/** A route compiled by a `craftRoutes` collection, which names itself on it. */
+export type CraftCollectionRoute = CraftCompiledRoute & {
+  readonly collection: string;
+};
 
 type LoadChildrenRoutes<RouteDefinition> = RouteDefinition extends {
   loadChildren: (...args: any[]) => infer Output;
@@ -2214,7 +2240,7 @@ export type CraftRoutesApp<
   readonly __craftParentMount?: ParentMount;
   /** @internal phantom property for fast type inference — do not use at runtime */
   readonly _routes: Routes;
-  toRoutes(): CraftCompiledRoute[];
+  toRoutes(): CraftCollectionRoute[];
   /**
    * Full per-route metadata — includes `path`, `queryParams`, and the shape
    * derived from the component's dependencies (`deps`, `missingProvider`, `httpDeps`,
@@ -2595,11 +2621,11 @@ function executeRoutePathParamsPrimitive<Output>(
 }
 
 /**
- * A route written inline under `children` is not part of the collection: it is
- * not compiled with the collection's route services, but its provider wiring
- * is the same as everywhere else. The wiring of its lazy target and what its
- * `.withProviders(...)` lists become the host route's `providers`; a callback
- * written for a nested route reads no collection helper.
+ * Wires the providers of a route array a `loadChildren` returns, when it is not
+ * a `craftRoutes` result (plain route configs, or `craftRoute(...)` builders):
+ * the wiring of its lazy target and what its `.withProviders(...)` lists
+ * become the route's `providers`. This is the only remaining caller: an inline
+ * `children` is refused by {@link assertCompiledChildren}.
  */
 function compileInlineChild(child: unknown): unknown {
   if (typeof child !== 'object' || child === null) return child;
@@ -2607,7 +2633,6 @@ function compileInlineChild(child: unknown): unknown {
     providers: compiledProviders,
     ɵrouteTargetProviders: routeTargetProviders,
     providersFn,
-    children,
     ...rest
   } = child as {
     providers?: readonly unknown[];
@@ -2615,6 +2640,7 @@ function compileInlineChild(child: unknown): unknown {
     providersFn?: (helpers: Record<string, unknown>) => readonly unknown[];
     children?: unknown;
   } & Record<string, unknown>;
+  assertCompiledChildren(String(rest['path']), rest['children']);
   // A route that is already compiled (`childRoutes.toRoutes()`) carries its
   // real `providers`: they are kept as they are, then what a builder adds.
   const factoryProviders = providersFn ? providersFn({}) : [];
@@ -2627,11 +2653,32 @@ function compileInlineChild(child: unknown): unknown {
     ...rest,
     // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
     ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
-    ...(Array.isArray(children)
-      ? { children: children.map(compileInlineChild) }
-      : {}),
     ...(providers.length > 0 ? { providers } : {}),
   };
+}
+
+/**
+ * A level of routes is a `craftRoutes` collection: `children` holds what
+ * `childRoutes.toRoutes()` compiled (it names its collection), nothing else.
+ * A route written inline has no collection, so its guard, `holdUntil`, path
+ * params and providers would be dropped without a word: refuse it instead.
+ */
+function assertCompiledChildren(routePath: string, children: unknown): void {
+  if (children === undefined) return;
+  if (!Array.isArray(children)) {
+    throw new Error(
+      `Route "${routePath}" children must be an array of compiled routes: \`children: childRoutes.toRoutes()\`.`,
+    );
+  }
+  for (const child of children) {
+    const collection = (child as { collection?: unknown } | null)?.collection;
+    if (typeof collection !== 'string') {
+      const childPath = (child as { path?: unknown } | null)?.path;
+      throw new Error(
+        `Route "${routePath}" declares the child route "${String(childPath)}" inline in \`children\`: it is not part of a craftRoutes collection, so its guards, holdUntil and providers would never run. Declare it in a neighbouring \`craftRoutes\` and write \`children: childRoutes.toRoutes()\`.`,
+      );
+    }
+  }
 }
 
 function toCraftRouteStepFactory(
@@ -2851,7 +2898,8 @@ export function craftRoute<
   path: Path,
   def: CraftRouteDefinitionInput<Def> &
     PathParamsDefinitionCheck<Path, Def> &
-    RouteHoldUntilDefinitionCheck<Def>,
+    RouteHoldUntilDefinitionCheck<Def> &
+    RouteChildrenDefinitionCheck<Def>,
   handlers: TypedExceptionHandlers<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>,
     Codes,
@@ -2878,7 +2926,8 @@ export function craftRoute<
   path: Path,
   def: CraftRouteDefinitionInput<Def> &
     PathParamsDefinitionCheck<Path, Def> &
-    RouteHoldUntilDefinitionCheck<Def>,
+    RouteHoldUntilDefinitionCheck<Def> &
+    RouteChildrenDefinitionCheck<Def>,
 ): RouteWithProvidersBuilder<Simplify<Def & { path: Path }>>;
 export function craftRoute(
   path: string,
@@ -2993,7 +3042,10 @@ export function craftRoutes<
   const craftedRoutes: CraftRoutesApp<Routes, Name> = {
     name: routeCollectionName,
     _routes: [] as unknown as Routes,
-    toRoutes: () => routes.map((route, index) => toCraftRoute(route, index)),
+    toRoutes: () =>
+      routes.map((route, index) =>
+        toCraftRoute(route, index),
+      ) as CraftCollectionRoute[],
     META_DATA,
     META_PATHS: META_DATA as unknown as CraftRoutesPathRegistry<Routes>,
   };
@@ -3299,12 +3351,12 @@ export function craftRoutes<
         ? { ...(routeData ?? {}), [CRAFT_ROUTE_META]: craftMeta }
         : routeData;
 
-    const inlineChildren = (hostRoute as { children?: unknown }).children;
+    assertCompiledChildren(
+      route.path,
+      (hostRoute as { children?: unknown }).children,
+    );
     return {
       ...hostRoute,
-      ...(Array.isArray(inlineChildren)
-        ? { children: inlineChildren.map(compileInlineChild) }
-        : {}),
       collection: routeCollectionName,
       ...(mergedData !== undefined ? { data: mergedData } : {}),
       ...(redirectTo !== undefined ? { redirectTo } : {}),
