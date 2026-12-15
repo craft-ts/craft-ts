@@ -33,7 +33,7 @@ const Users = craftComponent('users', function* () {
         exception: { USERS_DOWN: () => p('The service is down') },
       }),
     ]),
-    ul([forNode(users.settledValue, { track: (u) => u.id }, (u) => li(u.name))]),
+    ul([forNode(users.settledValue, { track: (u) => u.id, empty: () => li('No results') }, (u) => li(function*(){return (yield* u()).name;}))]),
   ]);
 });
 ```
@@ -56,8 +56,9 @@ sources never raise, does not compile.
 | `exception`       | the source carries an exception, by code                                         |
 | `reloadException` | an exception raised while the previous value is displayed (default: `exception`) |
 
-A node shows one state at a time: an exception wins over idle and loading, which
-win over reloading.
+A group shares one activity indicator (`loading` before `reloading`, then `idle`).
+Each failed source still gets its own alert. Even an intentionally silent idle
+handler cannot hide a sibling's failure.
 
 ## Forms
 
@@ -72,11 +73,11 @@ asyncStateNode([users, teams], {
   exception: { USERS_DOWN: () => Down(), TEAMS_DOWN: () => Down() },
 });
 
-// One handler set per source, keyed by its declared name
-asyncStateNode.each({
-  users: { loading: () => Spinner() },
-  teams: { reloading: () => Refresh() },
-});
+// Independent indicators: use actual references, not a lookup by name.
+header([
+  asyncStateNode(users, { loading: () => Spinner() }),
+  asyncStateNode(teams, { reloading: () => Refresh() }),
+]);
 
 // Shows a state without answering anything
 asyncStateNode.observe(save, { loading: () => p('Saving…') });
@@ -136,8 +137,38 @@ as before at runtime; the compiler is what asks you to answer idle.
 
 ## Mutations
 
-A mutation obligation sits on the component that **displays the result**
-(`settledValue`). Calling `save.mutate(…)` creates none:
+A component displaying a query that reacts to a mutation must also answer the
+**write**, even if it never reads the mutation result. `insertReactOnMutation`
+records updates, patches, optimistic variants and enabled reloads. A disabled
+reload alone creates no obligation. A query spinner is not a save indicator:
+there may be no query request at all, or the request may start after the write.
+
+```typescript
+const save = yield* mutation('save', {
+  method: (label: string) => label,
+  loader: async ({params}) => ({label: params}),
+});
+const users = yield* query('users', {
+  params: () => true,
+  loader: async () => ({label: 'Ada'}),
+}, insertReactOnMutation(save, {update: ({mutationValue}) => mutationValue}));
+const label = yield* craftComputed('label', function*(){
+  return (yield* settled(users)).label;
+});
+return div([
+  button({click: function*(){yield* save.mutate('Grace');}}, 'Save'),
+  asyncStateNode(save, {loading: () => p('Saving…')}),
+  span(label).pipe(pendingNode({fallback: () => p('Fetching…')})),
+]);
+```
+
+If the write can return `REFUSED`, add `exception: { REFUSED: () => p('Not saved') }`
+to the **save** node. Catching query errors does not handle a failed write.
+When multiple displayed queries share this write, answer it once. There is no
+mutation `idle` obligation unless the mutation result itself is rendered.
+
+An isolated invocation with no displayed result or linked read is not a
+settled read. For optional feedback only, use the observer:
 
 ```typescript
 button({ click: function* () { yield* save.mutate(1); } }, ['Save']),
@@ -153,6 +184,8 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 
 | Error                                                            | Meaning                                                                   |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `ERROR_displayed_query_mutation_requires_loading_handler`        | a mutation affects displayed data but its activity is not covered         |
+| `ERROR_displayed_query_mutation_requires_exception_handler`      | a linked mutation failure has no handler                                  |
 | `ERROR_async_source_rendered_outside_a_pendingNode`              | a source can be loading and nothing answers it                            |
 | `ERROR_async_source_reloaded_without_a_reloading_handler`        | a reloadable source has no `reloading` handler                            |
 | `ERROR_async_source_idle_without_a_handler`                      | an idle-capable source has no `idle` handler                              |
@@ -186,17 +219,17 @@ bubbles to the enclosing `pendingNode` or `catchNode`.
 
 ## Current limits
 
-- Exceptions are checked **by code**, not by source: the settled exception
-  channel carries codes only. Per-source double handling is detected through
-  the nodes' own bookkeeping.
+- A handler inside a conditional branch or row covers that branch or row only.
+  Put a common handler outside the condition if the read is unconditional.
+  Arbitrary JavaScript control flow and erased types are not a proof.
+- Static checks use source names and exception codes. Runtime matching uses
+  the actual resource. Give independent sources different names.
 - Two sibling nodes answering the same (source × state) are detected when the
   children are a **tuple** (`div([a, b])`), not a plain array or a `.map`.
 - A state answered in both branches of an `ifNode` is not flagged as handled
   twice.
-- `asyncStateNode.each` is keyed by the declared source **name**; the resource
-  is resolved from the component's own reads, and its codes are checked at the
-  component, not at the node.
-- Idle is not modelled for by-id selections and insertions; their
-  `CraftNotSettled` reason stays `loading`.
+- `selectOrCreate` can return an idle resource. For grouped writes, expose
+  the relevant selected instance: a group is not itself a settled reader.
 - A `reloading` handler for a source that cannot reload is not rejected.
-- During SSR a read answered by the component does not suspend the render.
+- Server rendering follows the route's suspension policy for loading, not idle.
+  Unexpected technical errors propagate to the host, not a business-code handler.
