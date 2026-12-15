@@ -3,6 +3,7 @@ import {
   craftException,
   craftService,
   craftSignal as signal,
+  insertReactOnMutation,
   mutation,
   query,
   settled,
@@ -307,40 +308,223 @@ describe('asyncStateNode type-level contract', () => {
         forNode(orders.settledValue, { track: (order) => order.id }, row),
       ]);
     });
-    craftComponent('each', function* () {
-      const orders = yield* query('orders', {
-        params: () => true,
-        loader: async () => [{ id: 1 }],
-      });
+    expectTypeOf<
+      'each' extends keyof typeof asyncStateNode ? true : false
+    >().toEqualTypeOf<false>();
+  });
+
+  it('does not let a handler escape a conditional, row or empty branch', () => {
+    const conditional = function* () {
       const users = yield* query('users', {
-        params: () => userId(),
-        loader: async ({ params }) => [{ id: params }],
-      });
-      return div([
-        asyncStateNode.each({
-          users: { idle: note, loading: note },
-          orders: { loading: note },
-        }),
-        forNode(users.settledValue, { track: (user) => user.id }, row),
-        forNode(orders.settledValue, { track: (order) => order.id }, row),
-      ]);
-    });
-    const eachUnknownName = function* () {
-      const orders = yield* query('orders', {
         params: () => true,
-        loader: async () => [{ id: 1 }],
+        loader: async () => [1],
       });
       return div([
-        asyncStateNode.each({
-          orders: { loading: note },
-          ghost: { loading: note },
-        }),
-        forNode(orders.settledValue, { track: (order) => order.id }, row),
+        ifNode(
+          'visible',
+          function* () {
+            return false;
+          },
+          () => asyncStateNode(users, { loading: note }),
+        ),
+        forNode(users.settledValue, { track: (id) => id }, row),
       ]);
     };
-    expectTypeOf<Errors<typeof eachUnknownName>>().toEqualTypeOf<{
-      readonly ERROR_async_state_handled_for_a_source_not_rendered_here: 'ghost';
+    const loop = function* () {
+      const users = yield* query('users', {
+        params: () => true,
+        loader: async () => [1],
+      });
+      return div([
+        forNode([] as number[], { track: (id) => id }, () =>
+          asyncStateNode(users, { loading: note }),
+        ),
+        forNode(users.settledValue, { track: (id) => id }, row),
+      ]);
+    };
+    const empty = function* () {
+      const users = yield* query('users', {
+        params: () => true,
+        loader: async () => [1],
+      });
+      return forNode(
+        users.settledValue,
+        {
+          track: (id) => id,
+          empty: () => asyncStateNode(users, { loading: note }),
+        },
+        row,
+      );
+    };
+    type Missing = {
+      readonly ERROR_async_source_rendered_outside_a_pendingNode: 'users';
+    };
+    expectTypeOf<Errors<typeof conditional>>().toEqualTypeOf<Missing>();
+    expectTypeOf<Errors<typeof loop>>().toEqualTypeOf<Missing>();
+    expectTypeOf<Errors<typeof empty>>().toEqualTypeOf<Missing>();
+    // @ts-expect-error a conditional spinner cannot cover an unconditional list
+    craftComponent('conditionalSpinner', conditional);
+  });
+
+  it('allows a response in the same branch as its read, or outside it', () => {
+    craftComponent('branchLocal', function* () {
+      const users = yield* query('users', {
+        params: () => true,
+        loader: async () => (userId() ? craftException({ _tag: 'FAIL' }) : [1]),
+      });
+      const branch = () =>
+        div([
+          asyncStateNode(users, { loading: note, exception: { FAIL: note } }),
+          forNode(users.settledValue, { track: (id) => id }, row),
+        ]);
+      return ifNode(
+        'visible',
+        function* () {
+          return true;
+        },
+        branch,
+        branch,
+      );
+    });
+    craftComponent('branchParent', function* () {
+      const users = yield* query('users', {
+        params: () => true,
+        loader: async () => [1],
+      });
+      return div([
+        asyncStateNode(users, { loading: note }),
+        ifNode(
+          'visible',
+          function* () {
+            return true;
+          },
+          () => forNode(users.settledValue, { track: (id) => id }, row),
+        ),
+      ]);
+    });
+  });
+
+  it('does not consume another source’s exception with the same tag', () => {
+    const loader = async () =>
+      userId() ? craftException({ _tag: 'OFFLINE' }) : [1];
+    const incomplete = function* () {
+      const users = yield* query('users', { params: () => true, loader });
+      const orders = yield* query('orders', { params: () => true, loader });
+      return div([
+        asyncStateNode(users, { loading: note, exception: { OFFLINE: note } }),
+        asyncStateNode(orders, { loading: note }),
+        forNode(users.settledValue, { track: (id) => id }, row),
+        forNode(orders.settledValue, { track: (id) => id }, row),
+      ]);
+    };
+    expectTypeOf<Errors<typeof incomplete>>().toEqualTypeOf<{
+      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'OFFLINE';
     }>();
+    // @ts-expect-error OFFLINE is still missing on orders
+    craftComponent('incompletePair', incomplete);
+    craftComponent('independentAnswers', function* () {
+      const users = yield* query('users', { params: () => true, loader });
+      const orders = yield* query('orders', { params: () => true, loader });
+      return div([
+        asyncStateNode(users, { loading: note, exception: { OFFLINE: note } }),
+        asyncStateNode(orders, { loading: note }),
+        forNode(users.settledValue, { track: (id) => id }, row),
+        forNode(orders.settledValue, { track: (id) => id }, row).pipe(
+          catchNode.exhaustive({ OFFLINE: note }),
+        ),
+      ]);
+    });
+  });
+
+  it('keeps individual code sets through multiple settled reads in a computed', () => {
+    craftComponent('computedPairs', function* () {
+      const users = yield* query('users', {
+        params: () => true,
+        loader: async () =>
+          userId() ? craftException({ _tag: 'FORBIDDEN' }) : [1],
+      });
+      const orders = yield* query('orders', {
+        params: () => true,
+        loader: async () =>
+          userId() ? craftException({ _tag: 'OFFLINE' }) : [1],
+      });
+      const combined = yield* craftComputed('combined', function* () {
+        return [...(yield* settled(users)), ...(yield* settled(orders))];
+      });
+      return div([
+        asyncStateNode(users, {
+          loading: note,
+          exception: { FORBIDDEN: note },
+        }),
+        asyncStateNode(orders, { loading: note, exception: { OFFLINE: note } }),
+        forNode(combined, { track: (id) => id }, row),
+      ]);
+    });
+  });
+
+  it('only credits a catch for a linked failure if the write itself is read on this path', () => {
+    function* model() {
+      const save = yield* mutation('save', {
+        method: (id: number) => id,
+        loader: async ({ params }) =>
+          params ? [params] : craftException({ _tag: 'REFUSED' }),
+      });
+      const list = yield* query(
+        'list',
+        {
+          params: () => true,
+          loader: async () =>
+            userId() ? craftException({ _tag: 'REFUSED' }) : [1],
+        },
+        insertReactOnMutation(save, { optimisticUpdate: () => [] }),
+      );
+      const rows = forNode(list.settledValue, { track: (id) => id }, row)
+        .pipe(pendingNode({ fallback: note }))
+        .pipe(catchNode.exhaustive({ REFUSED: note }));
+      const result = () =>
+        forNode(save.settledValue, { track: (id) => id }, row)
+          .pipe(pendingNode({ fallback: note, idle: note }))
+          .pipe(catchNode.exhaustive({ REFUSED: note }));
+      return { rows, result, save };
+    }
+    function* conditional() {
+      const { rows, result } = yield* model();
+      return div([
+        rows,
+        ifNode(
+          'visible',
+          function* () {
+            return false;
+          },
+          result,
+        ),
+      ]);
+    }
+    expectTypeOf<Errors<typeof conditional>>().toMatchTypeOf<{
+      readonly ERROR_displayed_query_mutation_requires_exception_handler: 'save:REFUSED';
+      readonly ERROR_displayed_query_mutation_requires_loading_handler: 'save';
+    }>();
+    craftComponent('samePathWrite', function* () {
+      const { rows, result } = yield* model();
+      return div([rows, result()]);
+    });
+    craftComponent('localWrite', function* () {
+      const { rows, save } = yield* model();
+      return ifNode(
+        'visible',
+        function* () {
+          return true;
+        },
+        () =>
+          div([
+            rows,
+            asyncStateNode(save, {
+              loading: note,
+              exception: { REFUSED: note },
+            }),
+          ]),
+      );
+    });
   });
 
   it('puts the obligation of a mutation on the component that shows its result', () => {

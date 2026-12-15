@@ -284,10 +284,8 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode.each({
-            users: { loading: () => p('users…') },
-            orders: { loading: () => p('orders…') },
-          }),
+          asyncStateNode(users, { loading: () => p('users…') }),
+          asyncStateNode(orders, { loading: () => p('orders…') }),
         ]),
         forNode(users.settledValue, { track: (user) => user.id }, () =>
           span('u'),
