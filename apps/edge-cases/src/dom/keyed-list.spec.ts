@@ -157,7 +157,9 @@ describe('[LIST] js-framework-benchmark : opérations sur 1 000 lignes', () => {
     expect(after).toHaveLength(2000);
     expect(after.slice(0, 1000)).toEqual(before);
     view.destroy();
-  });
+    // 2 000 lignes sous jsdom : comme LIST-01..07, le temps est dominé par
+    // SymbolTree (cf. F-05), d’où le délai explicite au lieu des 5 s par défaut.
+  }, 120_000);
 
   it('[LIST-09] clear rows : le DOM est vidé et reste réutilisable — « 09_clear1k_x8 »', async () => {
     const { data, view } = await table(build(1000));
