@@ -230,7 +230,7 @@ describe('ESLint rules doc page', () => {
     expect(content).toContain(
       "'craft-ts/require-pending-component-di-check': 'error'",
     );
-    expect(content).toContain('Three rules do more than complain');
+    expect(content).toContain('Several rules do more than complain');
   });
 });
 
