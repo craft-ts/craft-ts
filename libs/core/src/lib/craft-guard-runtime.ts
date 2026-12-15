@@ -127,6 +127,11 @@ export interface CraftRouteChainSteps {
   /** `resolve` generator — its success value is the route's resolved data. */
   resolve?: Generator<unknown, unknown, unknown>;
   /**
+   * `holdUntil` generator — settles the queries the route names; it yields no
+   * data, only the wait (and the exception that short-circuits the chain).
+   */
+  holdUntil?: Generator<unknown, unknown, unknown>;
+  /**
    * Called once `match` and `guard` have passed, just before `resolve` starts,
    * with what the guard produced. The outlet publishes that data, then starts
    * the descendants' chains in parallel: they may read it.
@@ -304,7 +309,7 @@ async function driveDataStage(
 }
 
 async function driveTracedDataStage(
-  stage: 'match' | 'guard' | 'resolve',
+  stage: 'match' | 'guard' | 'resolve' | 'holdUntil',
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   router: CraftRouteRouterLike,
@@ -401,6 +406,21 @@ async function runCraftRouteChainAsyncInternal(
       }
 
       resolveData = result.data;
+    }
+
+    if (steps.holdUntil) {
+      const result = await driveTracedDataStage(
+        'holdUntil',
+        steps.holdUntil,
+        injector,
+        router,
+        handleExceptions,
+        phase,
+      );
+
+      if ('outcome' in result) {
+        return result.outcome;
+      }
     }
 
     return { kind: 'data', guardData, resolveData };

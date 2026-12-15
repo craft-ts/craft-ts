@@ -16,6 +16,7 @@ import {
 } from './craft-router';
 import type { AnyCraftException, CraftException } from './craft-exception';
 import type { ExtractCraftGenExceptions } from './craft-gen';
+import type { ResourceExceptionUnion } from './craft-until-settled';
 import type { ComponentExceptionsOf } from './branded-component/branded-component';
 import type { PathParamsDecodeExceptions } from './path-params';
 import type {
@@ -226,6 +227,22 @@ type RouteFieldExceptions<Field> = ExtractCraftGenExceptions<
   RouteFieldYielded<Field>
 >;
 
+/**
+ * The `craftException`s a `holdUntil` field may produce: the markers it yields
+ * (service calls that carry their own) plus what the *named queries* declare —
+ * `ResourceExceptionUnion`, the very type `craftUntilSettled` derives from the
+ * query alone. A list of queries contributes the union of its members.
+ */
+type HoldUntilFieldExceptions<Field> = Field extends (
+  ...args: any[]
+) => Generator<infer Yielded, infer Target, any>
+  ?
+      | ExtractCraftGenExceptions<Yielded>
+      | ResourceExceptionUnion<
+          Target extends readonly (infer Member)[] ? Member : Target
+        >
+  : never;
+
 type ComponentRouteException<Code extends string> = CraftException<{
   _tag: Code;
   scope: undefined;
@@ -257,6 +274,9 @@ export type RouteExceptionUnion<RouteDefinition> =
       : never)
   | (RouteDefinition extends { resolve: infer Field }
       ? RouteFieldExceptions<Field>
+      : never)
+  | (RouteDefinition extends { holdUntil: infer Field }
+      ? HoldUntilFieldExceptions<Field>
       : never);
 
 /**

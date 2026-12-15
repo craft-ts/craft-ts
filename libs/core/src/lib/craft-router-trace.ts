@@ -18,6 +18,7 @@ export type CraftRouterTraceStage =
   | 'match'
   | 'guard'
   | 'resolve'
+  | 'holdUntil'
   | 'exceptionHandler';
 
 export type CraftRouterTraceContext = Readonly<{
