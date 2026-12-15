@@ -1136,8 +1136,6 @@
     "StateSchemaConfig",
     "StoragePersister",
     "StoragePersisterApi",
-    "StoragePersisterIdentity",
-    "StoragePersisterOptions",
     "StoragePersisterRequirement",
     "StorageService",
     "StorageServiceApi",
