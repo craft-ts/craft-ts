@@ -10,13 +10,17 @@ import {
   craftComponent,
   loadCraftComponent,
   a,
+  button,
   deferNode,
   div,
+  ifNode,
+  input,
   p,
   type Input,
 } from '@craft-ts/component';
 import {
   CraftRouterLink,
+  CraftRouter,
   craftExpose,
   craftGen,
   craftResolve,
@@ -32,7 +36,7 @@ import {
   queryParams,
   withProviders,
 } from '@craft-ts/core';
-import { mountRouter, page, lazy } from '../support/router';
+import { mountRouter, page, lazy, settleRouter } from '../support/router';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -380,8 +384,68 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     r.rendered.destroy();
   });
 
-  // Aucun équivalent de useBlocker / beforeunload dans le routeur. FRICTION: F-11
-  it.todo('[BLOCK-01] bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) — TanStack navigation-blocking « useBlocker »');
+  it('[BLOCK-01] bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) — TanStack navigation-blocking « useBlocker »', async () => {
+    const dirty = craftSignal(false);
+    const Editor = craftComponent('EdgeBlockEditor', function* () {
+      const router = yield* CraftRouter();
+      const leave = router.block({ when: () => dirty() });
+      return div([
+        input({ 'data-field': 'name', input: () => dirty.set(true) }),
+        ifNode('blocked', function* () { return leave.status() === 'blocked'; }, () =>
+          div({ 'data-dialog': 'leave' }, [
+            button({ 'data-action': 'stay', click: () => leave.reset() }, 'Stay'),
+            button({ 'data-action': 'leave', click: () => void leave.proceed() }, 'Leave'),
+          ]),
+        ),
+      ]);
+    });
+    const r = await mountRouter(
+      [
+        { path: 'edit', component: Editor as never },
+        { path: 'home', component: page('BlockHome') as never },
+        { path: 'help', component: page('BlockHelp') as never },
+      ],
+      '/home',
+    );
+    const dialog = () => r.rendered.element.querySelector('[data-dialog=leave]');
+    const click = async (action: string) => {
+      (r.rendered.element.querySelector(`[data-action=${action}]`) as HTMLElement).click();
+      await settleRouter(r.rendered.flush);
+    };
+    await r.go('/home');
+    await r.go('/edit');
+    // Formulaire propre : on peut partir et revenir librement.
+    await r.go('/help');
+    expect(r.text()).toBe('BlockHelp');
+    await r.go('/edit');
+
+    // Formulaire modifié : le lien est retenu, le dialogue apparaît ; Stay reste sur la page.
+    const field = r.rendered.element.querySelector('[data-field=name]') as HTMLInputElement;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await r.go('/help');
+    expect(r.location()).toBe('/edit');
+    expect(dialog()).not.toBeNull();
+    await click('stay');
+    expect(dialog()).toBeNull();
+    expect(r.location()).toBe('/edit');
+
+    // Back est annulé aussi (l’entrée courante est remise), Leave laisse passer.
+    window.history.back();
+    await settleRouter(r.rendered.flush);
+    expect(r.location()).toBe('/edit');
+    expect(dialog()).not.toBeNull();
+    await click('leave');
+    expect(r.location()).toBe('/help');
+
+    // La fermeture de l’onglet demande confirmation tant que le formulaire est modifié.
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false); // le composant est détruit : son blocage est levé
+    r.rendered.destroy();
+  });
   // Pas de restauration de scroll au Back, ni par élément. FRICTION: F-12
   it.todo('[SCROLL-01] restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) — TanStack scroll-restoration');
   // Pas de précharge à l'intention (hover/focus) d'une route. FRICTION: F-13

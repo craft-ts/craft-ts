@@ -5,7 +5,7 @@ import re, pathlib, collections
 root = pathlib.Path(__file__).resolve().parent.parent
 FRICTION = {'REACT-17':'F-02','REACT-28':'F-03','REACT-29':'F-01','REACT-30':'F-04','LIST-07':'F-05',
  'INPUT-04':'F-07','INPUT-06':'F-07','INPUT-05':'F-06','INPUT-08':'F-08','EVENT-07':'F-09','ASYNC-14':'F-10',
- 'BLOCK-01':'F-11','SCROLL-01':'F-12','PRELOAD-01':'F-13','FORM-03':'F-16'}
+ 'SCROLL-01':'F-12','PRELOAD-01':'F-13','FORM-03':'F-16'}
 PARTIAL = {'TYPE-08':'F-17'}  # preuve de type OK, mais révèle une friction
 CATS = [('REACT','Réactivité (noyau)'),('LIST','Rendu — listes à clé (js-framework-benchmark)'),
  ('INPUT','Rendu — champs contrôlés'),('ATTR','Rendu — attributs vs propriétés'),('EVENT','Rendu — événements'),

@@ -49,6 +49,11 @@ import {
   type CraftNodeDirective,
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
+import {
+  createCraftNavigationGate,
+  type CraftNavigationBlocker,
+  type CraftNavigationBlockerOptions,
+} from './craft-navigation-blocker';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import {
   buildPathFromTemplate,
@@ -312,6 +317,20 @@ export type CraftRouter = {
     subscribe(fn: (event: CraftRouterEvent) => void): { unsubscribe(): void };
   };
   getCurrentNavigation(): CraftNavigation | null;
+  /**
+   * Holds back every attempt to leave the current page while `options.when()`
+   * is true — links, `navigate`, Back/Forward and (by default) closing the
+   * tab — until `proceed()` or `reset()` is called on the returned blocker.
+   * Back/Forward cannot be paused: the browser's move is undone, and
+   * `proceed()` then navigates to the held URL as a new entry.
+   *
+   * ```ts
+   * const router = yield* CraftRouter();
+   * const leave = router.block({ when: () => form.dirty() });
+   * // …render « Stay » (leave.reset) / « Leave » (leave.proceed) while leave.status() === 'blocked'
+   * ```
+   */
+  block(options: CraftNavigationBlockerOptions): CraftNavigationBlocker;
 };
 
 type HelperDependencies<Helper> =
@@ -1051,11 +1070,38 @@ function createNativeCraftRouter(
     return { toString: () => url, __craftUrlTree: true as const };
   };
 
+  const gate = createCraftNavigationGate(
+    (url, extras) => commitNow(url, extras),
+    ɵinjectCraftPlatform()?.window ??
+      (typeof window === 'undefined' ? undefined : window),
+  );
+  const stopIntercepting = history.intercept?.(
+    (next) => !gate.hold(serializeLocation(next)),
+  );
+  try {
+    inject(DestroyRef).onDestroy(() => {
+      stopIntercepting?.();
+      gate.dispose();
+    });
+  } catch {
+    // Created outside an injection context: lives as long as the history.
+  }
+
   const commit = (
     inputUrl: string,
     extras?: CraftNavigationExtras,
   ): Promise<boolean> => {
     const url = toCraftRouterUrl(inputUrl, useHashLocation);
+    if (url !== serializeLocation(location()) && gate.hold(url, extras)) {
+      return Promise.resolve(false);
+    }
+    return commitNow(url, extras);
+  };
+
+  const commitNow = (
+    url: string,
+    extras?: CraftNavigationExtras,
+  ): Promise<boolean> => {
     const withVt = extras
       ? {
           ...extras,
@@ -1088,6 +1134,7 @@ function createNativeCraftRouter(
       return serializeLocation(location());
     },
     createUrlTree,
+    block: (options) => gate.block(options),
     navigate: (input) => commit(toUrl(input), input as CraftNavigationExtras),
     navigateByUrl: ((input: unknown, extras?: CraftNavigationExtras) => {
       if (typeof input === 'string') {

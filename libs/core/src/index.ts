@@ -885,6 +885,10 @@ export {
 } from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
 export * from './lib/craft-router';
+export type {
+  CraftNavigationBlocker,
+  CraftNavigationBlockerOptions,
+} from './lib/craft-navigation-blocker';
 export * from './lib/craft-activated-route';
 export type { CraftRouteContext } from './lib/host/craft-router-model';
 export {

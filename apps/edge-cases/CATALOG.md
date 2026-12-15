@@ -245,7 +245,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 
 | Id | Cas limite | Source | Statut CraftTS |
 |---|---|---|---|
-| BLOCK-01 | bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) | [TanStack navigation-blocking « useBlocker »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.todo` — F-11 |
+| BLOCK-01 | bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) | [TanStack navigation-blocking « useBlocker »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — scroll (`SCROLL-*`)
 
@@ -382,7 +382,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Routage — guards | 2 | 0 | 0 | 0 | 2 |
 | Routage — navigation | 4 | 0 | 0 | 0 | 4 |
 | Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
-| Routage — blocage | 0 | 0 | 1 | 0 | 1 |
+| Routage — blocage | 1 | 0 | 0 | 0 | 1 |
 | Routage — scroll | 0 | 0 | 1 | 0 | 1 |
 | Routage — préchargement | 0 | 0 | 1 | 0 | 1 |
 | Port — kitchen-sink TanStack Router | 7 | 0 | 0 | 0 | 7 |
@@ -392,4 +392,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 181 | 1 | 26 | 9 | 217 |
+| **Total** | 182 | 1 | 25 | 9 | 217 |
