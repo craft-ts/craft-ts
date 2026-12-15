@@ -67,6 +67,7 @@ export function craftResource<Value, Params>(
   let currentParams: Params | undefined;
   let hasCurrentParams = false;
   let destroyed = false;
+  const destruction = new AbortController();
   let requestVersion = 0;
   let abortController: AbortController | undefined;
   let stopStream: (() => void) | undefined;
@@ -125,6 +126,7 @@ export function craftResource<Value, Params>(
         ...(options.attemptIdentifier === undefined
           ? {}
           : { identifier: options.attemptIdentifier }),
+        destroyed: destruction.signal,
         launch: () => {
           if (!destroyed) startLoad(params, reload);
         },
@@ -373,6 +375,7 @@ export function craftResource<Value, Params>(
   const destroy = (): void => {
     if (destroyed) return;
     destroyed = true;
+    destruction.abort();
     requestActive = false;
     previousRequestState = undefined;
     ++requestVersion;

@@ -67,6 +67,8 @@ const ATTEMPT_HOLD = Symbol('craft-attempt-hold');
 export type ResourceAttemptIntent = {
   readonly params: unknown;
   readonly identifier?: string;
+  /** Aborted when the resource that was asked for the attempt is destroyed. */
+  readonly destroyed: AbortSignal;
   launch(): void;
 };
 
