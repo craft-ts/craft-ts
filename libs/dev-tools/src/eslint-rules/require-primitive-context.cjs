@@ -30,6 +30,17 @@ const CORE_IMPORTS = new Set([
   'state',
 ]);
 
+// A primitive taking insertions: the third argument and the following ones.
+const PRIMITIVES_WITH_INSERTIONS = new Set([
+  'asyncProcess',
+  'mutation',
+  'query',
+  'queryParams',
+  'state',
+]);
+const FIRST_INSERTION_INDEX = 2;
+const INSERTION_MEMBERS = new Set(['state', 'craftPipe']);
+
 const COMPONENT_IMPORTS = new Set(['craftComponent']);
 const CORE_MODULES = new Set(['@craft-ts/core']);
 const COMPONENT_MODULES = new Set(['@craft-ts/component']);
@@ -45,6 +56,8 @@ module.exports = {
     messages: {
       primitiveContext:
         "'{{name}}(...)' must be created inside craftComponent, craftService, craftGen, craftRoute, or craftRoutes; module-level primitive creation can fail without an injection context.",
+      primitiveInInsertion:
+        "'{{name}}(...)' is declared inside the insertion of '{{insertion}}(...)'. Only 'state' may be declared in an insertion: any other primitive is born and dies with its host, and escapes the rules that read the service level. Declare '{{name}}' at the service level, next to '{{insertion}}', and when it needs a cache cover it per key with identifier + insertQueryCache (sharing entities across keys is the loader's job).",
     },
   },
   create(context) {
@@ -61,9 +74,22 @@ module.exports = {
             sourceCode,
             CORE_IMPORTS,
             CORE_MODULES,
-          ) ||
-          isInsideAllowedHost(node, sourceCode)
+          )
         ) {
+          return;
+        }
+
+        const { host, insertion } = climbToHost(node, sourceCode);
+        if (host) {
+          // `state` is the one primitive an insertion may declare, and
+          // `craftPipe` only composes the insertion it sits in.
+          if (insertion && !INSERTION_MEMBERS.has(node.callee.name)) {
+            context.report({
+              node,
+              messageId: 'primitiveInInsertion',
+              data: { name: node.callee.name, insertion },
+            });
+          }
           return;
         }
 
@@ -77,19 +103,53 @@ module.exports = {
   },
 };
 
-function isInsideAllowedHost(node, sourceCode) {
+/**
+ * Climbs from a primitive call to its Craft host. `insertion` names the
+ * primitive (or `insert*` helper) whose insertion callback the climb crossed
+ * on the way, the nearest one first.
+ */
+function climbToHost(node, sourceCode) {
+  let insertion;
+  let child = node;
   let current = node.parent;
   while (current) {
     if (
       current.type === 'CallExpression' &&
-      current.callee.type === 'Identifier' &&
-      isAllowedHostImport(current.callee, sourceCode)
+      current.callee.type === 'Identifier'
     ) {
-      return true;
+      if (isAllowedHostImport(current.callee, sourceCode)) {
+        return { host: current, insertion };
+      }
+      if (!insertion && isInsertionArgument(current, child, sourceCode)) {
+        insertion = current.callee.name;
+      }
     }
+    child = current;
     current = current.parent;
   }
-  return false;
+  return { host: undefined, insertion };
+}
+
+/** Whether `argument` is an insertion of the primitive or `insert*` call. */
+function isInsertionArgument(call, argument, sourceCode) {
+  const index = call.arguments.indexOf(argument);
+  if (index === -1) return false;
+  const name = call.callee.name;
+  if (
+    PRIMITIVES_WITH_INSERTIONS.has(name) &&
+    resolvesToImportedName(call.callee, sourceCode, CORE_IMPORTS, CORE_MODULES)
+  ) {
+    return index >= FIRST_INSERTION_INDEX;
+  }
+  return (
+    /^insert[A-Z]/.test(name) &&
+    resolvesToImportedName(
+      call.callee,
+      sourceCode,
+      new Set([name]),
+      CORE_MODULES,
+    )
+  );
 }
 
 function isAllowedHostImport(identifier, sourceCode) {
