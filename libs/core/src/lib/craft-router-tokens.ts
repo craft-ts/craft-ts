@@ -211,6 +211,8 @@ export type CraftPreparedRouteChains = Map<
     readonly url: string;
     readonly match: CraftMatch;
     readonly outcome: Promise<unknown>;
+    /** When the chain was started (`Date.now()`). */
+    readonly at: number;
   }
 >;
 

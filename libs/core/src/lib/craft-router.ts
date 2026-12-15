@@ -49,6 +49,9 @@ import {
   type CraftNodeDirective,
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
+import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
+import type { runCraftRouteChainAsync } from './craft-guard-runtime';
+import { prepareRouteChains } from './craft-route-preload';
 import {
   createCraftNavigationGate,
   type CraftNavigationBlocker,
@@ -63,6 +66,7 @@ import {
   matchCraftRoutes,
   matchCraftRoutesAsync,
   parseSearchParams,
+  parseUrl,
   serializeLocation,
   splitPath,
   toCraftRouterUrl,
@@ -78,6 +82,8 @@ import {
 } from './host/craft-signal';
 import {
   provideCraftCompiledRoutes,
+  provideCraftPreparedRouteChains,
+  type CraftPreparedRouteChains,
   CraftHistory,
   provideCraftHistory,
   CraftLocation,
@@ -264,7 +270,17 @@ type CraftRouterNavigationOptions<Path extends string> = Simplify<
 
 type CraftRouterLinkOptions<Path extends string> = Simplify<
   Omit<CraftNavigationExtras, 'onSameUrlNavigation' | 'browserUrl' | 'scroll'> &
-    RouteQueryParamsField<Path>
+    RouteQueryParamsField<Path> & {
+      /**
+       * Prepare the target route's `canActivate` / `resolve` ahead of the click
+       * (`router.preload`): `'intent'` once the pointer rests on the link, a
+       * finger touches it or it takes focus; `'render'` as soon as the link is
+       * drawn. The navigation that follows reuses the result.
+       */
+      preload?: 'intent' | 'render';
+      /** Milliseconds the pointer must rest on the link before an `'intent'` preload (default 50). */
+      preloadDelay?: number;
+    }
 >;
 
 export type CraftRouterUrlTreeInput<
@@ -317,6 +333,14 @@ export type CraftRouter = {
     subscribe(fn: (event: CraftRouterEvent) => void): { unsubscribe(): void };
   };
   getCurrentNavigation(): CraftNavigation | null;
+  /**
+   * Starts the `canActivate` / `resolve` chains of the routes a URL leads to
+   * without navigating, so the navigation that follows finds them done (or in
+   * flight) instead of starting them: `CraftRouterLink({ preload: 'intent' })`
+   * calls it on hover or focus. A prepared chain is used once, for that URL,
+   * for up to 30 seconds. Resolves when the chains have settled; never rejects.
+   */
+  preload(input: string | CraftUrlTree | CraftRouterNavigationInput): Promise<void>;
   /**
    * Holds back every attempt to leave the current page while `options.when()`
    * is true — links, `navigate`, Back/Forward and (by default) closing the
@@ -640,6 +664,9 @@ export function CraftRouterLink(
           }
 
           currentUrlTree = router.createUrlTree(currentInput);
+          if (currentInput.preload === 'render') {
+            void router.preload(currentUrlTree);
+          }
           context.renderer.setAttribute(
             context.element,
             'href',
@@ -652,6 +679,25 @@ export function CraftRouterLink(
       const navigation = router.events.subscribe((event) => {
         if (event.type === 'NavigationEnd') syncAriaCurrent();
       });
+
+      let intentTimer: ReturnType<typeof setTimeout> | undefined;
+      const cancelIntent = () => clearTimeout(intentTimer);
+      const startIntent = () => {
+        if (currentInput?.preload !== 'intent' || !currentUrlTree) return;
+        cancelIntent();
+        const tree = currentUrlTree;
+        intentTimer = setTimeout(
+          () => void router.preload(tree),
+          currentInput.preloadDelay ?? 50,
+        );
+      };
+      const removeIntentListeners = [
+        context.renderer.listen(context.element, 'mouseenter', startIntent),
+        context.renderer.listen(context.element, 'focus', startIntent),
+        context.renderer.listen(context.element, 'touchstart', startIntent),
+        context.renderer.listen(context.element, 'mouseleave', cancelIntent),
+        context.renderer.listen(context.element, 'blur', cancelIntent),
+      ];
 
       const removeClickListener = context.renderer.listen(
         context.element,
@@ -677,6 +723,8 @@ export function CraftRouterLink(
         { capture: true },
       );
       return () => {
+        cancelIntent();
+        for (const remove of removeIntentListeners) remove();
         removeClickListener();
         navigation.unsubscribe();
         hrefEffect.destroy();
@@ -855,6 +903,8 @@ function provideCraftRouterRuntime(
   ..._features: unknown[]
 ): Provider[] {
   const navigation: { current: CraftNavigation | null } = { current: null };
+  // Chains started ahead of their outlet (nested resolves, `router.preload`).
+  const preparedChains: CraftPreparedRouteChains = new Map();
   let currentMatch: (() => CraftMatch | null) | null = null;
   // The match is built when something first asks for it (the outlet). A reader
   // of the activated route that runs before that tracks this instead, so it
@@ -977,6 +1027,7 @@ function provideCraftRouterRuntime(
         },
       };
     }),
+    provideCraftPreparedRouteChains(preparedChains) as unknown as Provider,
     provideCraftRouterRuntimeValue((() =>
       createNativeCraftRouter(
         injectCraftHistory(),
@@ -984,6 +1035,9 @@ function provideCraftRouterRuntime(
         navigation,
         injectCraftCompiledRoutes(),
         useHashLocation,
+        preparedChains,
+        inject(CraftInjector),
+        ɵinjectCraftRouteChainRunner(),
       )) as unknown as CraftRouterNavigationApi) as unknown as Provider,
   ];
 }
@@ -1002,6 +1056,9 @@ function createNativeCraftRouter(
   navigation: { current: CraftNavigation | null },
   compiledRoutes: readonly CraftCompiledRoute[],
   useHashLocation = false,
+  preparedChains: CraftPreparedRouteChains = new Map(),
+  rootInjector?: CraftInjector,
+  chainRunner?: typeof runCraftRouteChainAsync,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1129,11 +1186,36 @@ function createNativeCraftRouter(
     return Promise.resolve(true);
   };
 
-  return {
+  const router: CraftRouter = {
     get url() {
       return serializeLocation(location());
     },
     createUrlTree,
+    preload: async (input) => {
+      if (!rootInjector || !chainRunner) return;
+      const target =
+        typeof input === 'object' &&
+        'to' in input &&
+        typeof input.to === 'string' &&
+        !('__craftUrlTree' in input)
+          ? toUrl(input as CraftRouterInputWithOptionalQueryParams)
+          : String(input);
+      const next = parseUrl(toCraftRouterUrl(target, useHashLocation));
+      const match = await matchCraftRoutesAsync(compiledRoutes, next);
+      if (!match) return;
+      await prepareRouteChains(
+        {
+          runner: chainRunner,
+          router,
+          chains: preparedChains,
+          url: serializeLocation(next),
+          now: Date.now,
+        },
+        match,
+        rootInjector,
+        false,
+      );
+    },
     block: (options) => gate.block(options),
     navigate: (input) => commit(toUrl(input), input as CraftNavigationExtras),
     navigateByUrl: ((input: unknown, extras?: CraftNavigationExtras) => {
@@ -1179,6 +1261,7 @@ function createNativeCraftRouter(
     },
     getCurrentNavigation: () => navigation.current,
   };
+  return router;
 }
 
 function encodeRouteParams(

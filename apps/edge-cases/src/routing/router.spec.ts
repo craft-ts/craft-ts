@@ -448,6 +448,43 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
   });
   // Pas de restauration de scroll au Back, ni par élément. FRICTION: F-12
   it.todo('[SCROLL-01] restauration du scroll de la fenêtre au Back, et par élément (data-scroll-restoration-id) — TanStack scroll-restoration');
-  // Pas de précharge à l'intention (hover/focus) d'une route. FRICTION: F-13
-  it.todo('[PRELOAD-01] précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation — TanStack Link preload="intent"');
+  it('[PRELOAD-01] précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation — TanStack Link preload="intent"', async () => {
+    vi.useFakeTimers();
+    let loads = 0;
+    const Home = craftComponent('EdgePreloadHome', () =>
+      a({ 'data-link': 'detail' }, 'detail').pipe(
+        CraftRouterLink({ to: 'detail', preload: 'intent' } as never),
+      ),
+    );
+    const { edgePreloadRoutes } = craftRoutes('edgePreload', [
+      craftRoute('home', { ...loadCraftComponent(async () => Home) }),
+      craftRoute('detail', {
+        ...lazy('PreloadDetail'),
+        resolve: craftResolve(function* () {
+          loads += 1;
+          yield* craftSleep(500);
+          return 'data';
+        }),
+      }),
+    ]);
+    const r = await mountRouter(edgePreloadRoutes.toRoutes(), '/home');
+    await vi.advanceTimersByTimeAsync(10);
+    await r.rendered.flush();
+    const link = r.rendered.element.querySelector('[data-link=detail]') as HTMLElement;
+
+    // L’intention (le pointeur se pose) lance le resolve, sans naviguer.
+    link.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.advanceTimersByTimeAsync(60);
+    expect(loads).toBe(1);
+    expect(r.location()).toBe('/home');
+
+    // Le clic arrive une fois le resolve fini : la page s’affiche sans le relancer.
+    await vi.advanceTimersByTimeAsync(600);
+    link.click();
+    await vi.advanceTimersByTimeAsync(50);
+    await r.rendered.flush();
+    expect(loads).toBe(1);
+    expect(r.text()).toBe('PreloadDetail');
+    r.rendered.destroy();
+  });
 });
