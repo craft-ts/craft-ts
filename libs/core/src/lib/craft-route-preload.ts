@@ -183,6 +183,10 @@ export function startRouteChain(
         phase === 'enter'
           ? meta.resolve?.(routeSnapshot as never, stateSnapshot as never)
           : undefined,
+      holdUntil:
+        phase === 'enter'
+          ? meta.holdUntil?.(routeSnapshot as never, stateSnapshot as never)
+          : undefined,
       afterGuards,
     },
     injector,
@@ -241,7 +245,7 @@ export async function prepareRouteChains(
       : prepareRouteChains(context, child, injector);
   let below: Promise<void> = Promise.resolve();
   const outcome =
-    meta && (meta.match || meta.guard || meta.resolve)
+    meta && (meta.match || meta.guard || meta.resolve || meta.holdUntil)
       ? startRouteChain(
           context.runner,
           context.router,
