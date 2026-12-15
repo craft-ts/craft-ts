@@ -23,7 +23,6 @@ import {
   CraftRouter,
   craftExpose,
   craftGen,
-  craftResolve,
   craftRouteTarget,
   craftSleep,
   shouldHandleCraftRouterLinkClick,
@@ -33,11 +32,20 @@ import {
   craftRoutes,
   craftService,
   craftSignal,
+  query,
   queryParams,
   withProviders,
   withScrollRestoration,
 } from '@craft-ts/core';
 import { mountRouter, page, lazy, settleRouter } from '../support/router';
+
+// Une query déjà réglée : le hold sous test n'a besoin que de quelque chose à nommer.
+const { EdgeReady } = craftService(
+  { name: 'EdgeReady', providedIn: 'global' },
+  function* () {
+    yield* query('edgeReady', { params: () => true, loader: async () => 'ready' });
+  },
+);
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -269,11 +277,11 @@ describe('[NAV] navigation : historique, redirections, liens, navigations concur
 const parentShell = craftComponent('EdgeParentShell', () => div([p('ParentPage'), CraftRouterOutlet({})]));
 
 describe('[LOAD] loaders, pending UI, données différées', () => {
-  const resolveAfter = (ms: number, value: string) =>
-    craftResolve(function* () {
+  const holdFor = (ms: number) =>
+    function* () {
       yield* craftSleep(ms);
-      return value;
-    });
+      return (yield* EdgeReady()).edgeReady;
+    };
 
   it('[LOAD-01] pending UI : la page quittée reste (stay), puis le pending apparaît, puis la cible — TanStack pendingMs/pendingMinMs « pending component »', async () => {
     vi.useFakeTimers();
@@ -284,7 +292,7 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
         pendingComponent: craftRouteTarget(page('Pending') as never),
         stayMs: 100,
         blankMs: 100,
-        resolve: resolveAfter(1000, 'data'),
+        holdUntil: holdFor(1000),
       }),
     ]);
     const r = await mountRouter(edgePendingRoutes.toRoutes(), '/home');
@@ -311,7 +319,7 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
         pendingComponent: craftRouteTarget(page('QuickPending') as never),
         stayMs: 300,
         blankMs: 100,
-        resolve: resolveAfter(50, 'data'),
+        holdUntil: holdFor(50),
       }),
     ]);
     const r = await mountRouter(edgeFastRoutes.toRoutes(), '/home');
@@ -329,26 +337,26 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     r.rendered.destroy();
   });
 
-  // Un parent et son enfant (compilé par son propre `craftRoutes`) : les resolve partent ensemble. FRICTION: F-15 (corrigé)
-  it('[LOAD-03] resolvers parent + enfant en parallèle : durée ≈ max, pas somme — TanStack « loaders run in parallel »', async () => {
+  // Un parent et son enfant (compilé par son propre `craftRoutes`) : les holdUntil partent ensemble. FRICTION: F-15 (corrigé)
+  it('[LOAD-03] holdUntil parent + enfant en parallèle : durée ≈ max, pas somme — TanStack « loaders run in parallel »', async () => {
     vi.useFakeTimers();
     const started: Array<[string, number]> = [];
     const tracked = (name: string, ms: number) =>
-      craftResolve(function* () {
+      function* () {
         started.push([name, Date.now()]);
         yield* craftSleep(ms);
-        return ms;
-      });
-    // Un enfant écrit en ligne dans `children: [craftRoute(…)]` perd ses guards/resolve :
+        return (yield* EdgeReady()).edgeReady;
+      };
+    // Un enfant écrit en ligne dans `children: [craftRoute(…)]` perd ses guards/holdUntil :
     // il doit être compilé par son propre `craftRoutes`.
     const { edgeParallelChildRoutes } = craftRoutes('edgeParallelChild', [
-      craftRoute('child', { ...lazy('ChildPage'), resolve: tracked('child', 400) }),
+      craftRoute('child', { ...lazy('ChildPage'), holdUntil: tracked('child', 400) }),
     ]);
     const { edgeParallelRoutes } = craftRoutes('edgeParallel', [
       craftRoute('home', { ...lazy('Home') }),
       craftRoute('parent', {
         ...loadCraftComponent(async () => parentShell),
-        resolve: tracked('parent', 400),
+        holdUntil: tracked('parent', 400),
         children: edgeParallelChildRoutes.toRoutes(),
       } as never),
     ]);
@@ -508,11 +516,11 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
       craftRoute('home', { ...loadCraftComponent(async () => Home) }),
       craftRoute('detail', {
         ...lazy('PreloadDetail'),
-        resolve: craftResolve(function* () {
+        holdUntil: function* () {
           loads += 1;
           yield* craftSleep(500);
-          return 'data';
-        }),
+          return (yield* EdgeReady()).edgeReady;
+        },
       }),
     ]);
     const r = await mountRouter(edgePreloadRoutes.toRoutes(), '/home');
@@ -520,13 +528,13 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     await r.rendered.flush();
     const link = r.rendered.element.querySelector('[data-link=detail]') as HTMLElement;
 
-    // L’intention (le pointeur se pose) lance le resolve, sans naviguer.
+    // L’intention (le pointeur se pose) lance le holdUntil, sans naviguer.
     link.dispatchEvent(new MouseEvent('mouseenter'));
     await vi.advanceTimersByTimeAsync(60);
     expect(loads).toBe(1);
     expect(r.location()).toBe('/home');
 
-    // Le clic arrive une fois le resolve fini : la page s’affiche sans le relancer.
+    // Le clic arrive une fois le holdUntil fini : la page s’affiche sans le relancer.
     await vi.advanceTimersByTimeAsync(600);
     link.click();
     await vi.advanceTimersByTimeAsync(50);
