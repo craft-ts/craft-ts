@@ -8,6 +8,8 @@ import { mutation, MutationOutput } from './mutation';
 import { craftException, CraftExceptionResult } from './craft-exception';
 import { craftService } from './craft-service';
 import { craftGen } from './craft-gen';
+import { on$ } from './on$';
+import { source$ } from './source$';
 import type { ExtractDeps } from './branded-component/branded-component';
 import type { GetServiceDependencies } from './craft-service';
 import {
@@ -148,6 +150,41 @@ describe('mutation', () => {
       await vi.runAllTimersAsync();
       expect(craftUse(myMutation.status())).toBe('resolved');
       expect(craftUse(myMutation.value())).toEqual({ searchChange: 'test' });
+    });
+  });
+
+  it('is triggered by a source$ passed directly as the method, not by on$(source, callback)', async () => {
+    await runInCraftContext(async () => {
+      const deleteUserSource = source$<
+        { name: string; id: string },
+        'deleteUserSource'
+      >('deleteUserSource');
+
+      craftUse(
+        // @ts-expect-error TS2769 on$ is typed as a generator, method takes the source itself.
+        mutation('deleteUserWithOn', {
+          method: on$(deleteUserSource, (payload) => payload),
+          loader: async ({ params: user }) => ({ id: (user as { id: string }).id }),
+        }),
+      );
+
+      const deleteUser = craftUse(
+        mutation('deleteUser', {
+          method: deleteUserSource,
+          loader: async ({ params: user }) => {
+            type ExpectUser = Expect<
+              Equal<typeof user, { name: string; id: string }>
+            >;
+            return { id: user.id };
+          },
+        }),
+      );
+
+      expect(craftUse(deleteUser.status())).toBe('idle');
+      deleteUserSource.emit({ name: 'John', id: '5' });
+      await vi.runAllTimersAsync();
+      expect(craftUse(deleteUser.status())).toBe('resolved');
+      expect(craftUse(deleteUser.value())).toEqual({ id: '5' });
     });
   });
 

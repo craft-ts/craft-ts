@@ -64,7 +64,7 @@ const deleteUserSource = source$<{ name: string; email: string; id: string }, 'd
 
 const { deleteUser } =
   yield* mutation('deleteUser', {
-    method: on$(deleteUserSource, (payload) => payload),
+    method: deleteUserSource,
     loader: function* ({ params: user }) {
       return yield* CraftHttpClient.delete(({ response }) => ({
         url: '/api/users',
@@ -76,6 +76,10 @@ const { deleteUser } =
 
 deleteUserSource.emit({ name: 'John', email: 'john@example.com', id: '5' });
 ```
+
+Pass the source itself as `method`: `on$(source, callback)` is typed as a
+generator, which `method` does not accept (TS2769), and the source already
+gives the loader its payload as `params`.
 
 ## Rejecting bad input, and reading exceptions
 
