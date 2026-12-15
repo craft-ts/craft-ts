@@ -12,6 +12,6 @@ Source : [TanStack/router `examples/react/kitchen-sink`](https://github.com/TanS
 | `loader` + `pendingComponent`, `pendingMs`/`pendingMinMs` | `craftResolve`, `pendingComponent: craftRouteTarget`, `stayMs`/`blankMs` | KS-04 |
 | `defer` + `<Await>` | `deferNode` | KS-04 |
 | `beforeLoad` + `redirect` (authenticated-routes) | `canActivate` + `craftException` + `craftExceptionHandler` | KS-05, KS-06 |
-| redirection de retour `?redirect=` | non disponible (F-18) | KS-07 (`it.todo`) |
+| redirection de retour `?redirect=` | `attemptedUrl` du handler d’exception (F-18) | KS-07 |
 
 Non portés : mutations de factures, blocage de navigation (F-11), précharge (F-13), restauration du scroll (F-12).

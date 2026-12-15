@@ -168,8 +168,8 @@ export const { kitchenSinkRoutes } = craftRoutes('kitchenSink', [
       },
     },
     {
-      NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
-        return redirectUrl('/login');
+      NOT_AUTHENTICATED: craftExceptionHandler(function* ({ attemptedUrl, redirectUrl }) {
+        return redirectUrl(`/login?redirect=${encodeURIComponent(attemptedUrl)}`);
       }),
     },
   ),

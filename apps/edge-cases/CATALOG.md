@@ -269,7 +269,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | KS-04 | pending pendant le loader, puis détail ; l’activité différée affiche d’abord un squelette | (sans source publique : cas dérivé du comportement attendu) | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
 | KS-05 | sans session, /secret redirige vers /login | (sans source publique : cas dérivé du comportement attendu) | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
 | KS-06 | avec session, /secret s’affiche | (sans source publique : cas dérivé du comportement attendu) | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
-| KS-07 | après connexion, retour à l’URL initialement demandée | authenticated-routes « redirect: location.href » | ❌ `it.todo` — F-18 |
+| KS-07 | après connexion, retour à l’URL initialement demandée | authenticated-routes « redirect: location.href » | ✅ src/ports/kitchen-sink/kitchen-sink.spec.ts |
 
 ## Formulaires (`FORM-*`)
 
@@ -385,11 +385,11 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Routage — blocage | 0 | 0 | 1 | 0 | 1 |
 | Routage — scroll | 0 | 0 | 1 | 0 | 1 |
 | Routage — préchargement | 0 | 0 | 1 | 0 | 1 |
-| Port — kitchen-sink TanStack Router | 6 | 0 | 1 | 0 | 7 |
+| Port — kitchen-sink TanStack Router | 7 | 0 | 0 | 0 | 7 |
 | Formulaires | 7 | 0 | 1 | 0 | 8 |
 | Port — TodoMVC | 29 | 0 | 0 | 0 | 29 |
 | SSR / hydratation | 9 | 0 | 0 | 0 | 9 |
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 178 | 1 | 29 | 9 | 217 |
+| **Total** | 179 | 1 | 28 | 9 | 217 |

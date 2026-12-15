@@ -168,6 +168,7 @@ function* resolveRouteException(
     exception,
     payload: exception.payload,
     phase,
+    attemptedUrl: router.url ?? '',
     router: router as CraftRouter,
     createUrlTree: router.createUrlTree.bind(
       router,
