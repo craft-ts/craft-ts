@@ -28,7 +28,10 @@ export function routeMetaFor(
   activated: CraftMatch,
 ): CraftRouteMeta | null {
   const leafMeta = getCraftRouteMeta(
-    (activated.route.data ?? activated.data) as Record<string | symbol, unknown>,
+    (activated.route.data ?? activated.data) as Record<
+      string | symbol,
+      unknown
+    >,
   );
   return composeRouteMetas(
     collectAncestorGuardMetas(fullMatch, activated),
@@ -178,6 +181,10 @@ export function startRouteChain(
         phase === 'enter'
           ? meta.resolve?.(routeSnapshot as never, stateSnapshot as never)
           : undefined,
+      holdUntil:
+        phase === 'enter'
+          ? meta.holdUntil?.(routeSnapshot as never, stateSnapshot as never)
+          : undefined,
       afterGuards,
     },
     injector,
@@ -223,7 +230,7 @@ export async function prepareRouteChains(
     context.chains,
   );
   const descend = () => prepareRouteChains(context, child, injector);
-  if (!meta || !(meta.match || meta.guard || meta.resolve)) {
+  if (!meta || !(meta.match || meta.guard || meta.resolve || meta.holdUntil)) {
     return descend();
   }
   let below: Promise<void> = Promise.resolve();

@@ -453,7 +453,10 @@ export class CraftRouterOutletController {
     }
     const component = this.resolveRouteComponent(match);
 
-    if (!meta || (!meta.match && !meta.guard && !meta.resolve)) {
+    if (
+      !meta ||
+      (!meta.match && !meta.guard && !meta.resolve && !meta.holdUntil)
+    ) {
       this.showComponent(
         component,
         this._activeRouteInjector,
@@ -540,7 +543,7 @@ export class CraftRouterOutletController {
         meta,
         injector,
         phase,
-        phase === 'enter' && meta.resolve
+        phase === 'enter' && (meta.resolve || meta.holdUntil)
           ? () => this.prepareDescendants(navId, url)
           : undefined,
       );
@@ -1087,7 +1090,9 @@ function canReuseActivation(
   if (current.route !== next.route) {
     return false;
   }
-  return meta?.resolve ? isSameActivation(current, next) : true;
+  return meta?.resolve || meta?.holdUntil
+    ? isSameActivation(current, next)
+    : true;
 }
 
 function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {

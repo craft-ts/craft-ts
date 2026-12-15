@@ -70,6 +70,8 @@ export interface CraftRouteMeta {
   readonly guard?: CraftRouteStepFactory;
   /** `resolve` composing generator (success = resolved data). */
   readonly resolve?: CraftRouteStepFactory;
+  /** `holdUntil` composing generator: settles the named queries, no data. */
+  readonly holdUntil?: CraftRouteStepFactory;
   /** Exhaustive exception handlers keyed by code. */
   readonly handleExceptions: CraftRouteExceptionHandlerMap;
   /** Signal the outlet writes the `canActivate` success value into. */

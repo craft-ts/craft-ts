@@ -47,6 +47,7 @@ import {
   type CraftSearchMiddleware,
   type CraftRouteStepFactory,
 } from './craft-route-meta';
+import { craftUntilSettled, type ResourceLike } from './craft-until-settled';
 import { ɵinjectCraftViewTransition } from './craft-view-transition';
 import type { ViewTransitionPayloadDef } from './craft-view-transition';
 import type {
@@ -898,6 +899,14 @@ type QueryParamsDependenciesFromReturn<Result> = [Result] extends [never]
       >
     >;
 
+// Services a route's `holdUntil` `yield*`s, read off the generator's yields (the
+// returned query itself carries no dependency: it is already a service output).
+type RouteHoldUntilDepsMap<RouteDefinition> = RouteDefinition extends {
+  holdUntil: (...args: any[]) => Generator<infer Yielded, any, any>;
+}
+  ? ServiceDependencyMapFromYielded<Yielded>
+  : {};
+
 type RouteQueryParamsDepsMap<RouteDefinition> = RouteDefinition extends {
   queryParams: (...args: any[]) => infer Result;
 }
@@ -923,6 +932,7 @@ type RouteDepsMap<RouteDefinition> = Simplify<
   MergeObjectUnion<
     | DepsMap<ComponentDepsMap<RouteDefinition>>
     | RouteGuardDepsMap<RouteDefinition>
+    | RouteHoldUntilDepsMap<RouteDefinition>
     | RouteExceptionHandlerDepsMap<RouteDefinition>
     | RouteQueryParamsDepsMap<RouteDefinition>
     | RouteRedirectToDepsMap<RouteDefinition>
@@ -972,6 +982,7 @@ type RouteResolvedMissingProviderMap<
 type RouteHttpDepsMap<RouteDefinition> = HttpDepsMapFromRequests<
   | HttpRequestsFromComponentDeps<ComponentDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteGuardDepsMap<RouteDefinition>>
+  | HttpRequestsFromDepsMap<RouteHoldUntilDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteExceptionHandlerDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteQueryParamsDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteRedirectToDepsMap<RouteDefinition>>
@@ -988,15 +999,17 @@ type ShouldExposeRouteDeps<RouteDefinition> =
     ? true
     : RouteDefinition extends { handleExceptions: object }
       ? true
-      : HasGeneratorGuard<RouteDefinition> extends true
+      : RouteDefinition extends { holdUntil: CraftRouteHoldUntil }
         ? true
-        : RouteDefinition extends { queryParams: RouteQueryParamsFactory }
+        : HasGeneratorGuard<RouteDefinition> extends true
           ? true
-          : keyof RoutePathParamsDefinitions<RouteDefinition> extends never
-            ? HasRedirectToGenerator<RouteDefinition> extends true
-              ? true
-              : false
-            : true;
+          : RouteDefinition extends { queryParams: RouteQueryParamsFactory }
+            ? true
+            : keyof RoutePathParamsDefinitions<RouteDefinition> extends never
+              ? HasRedirectToGenerator<RouteDefinition> extends true
+                ? true
+                : false
+              : true;
 
 export type ResolveCraftRouteComponentDeps<RouteDefinition> = Simplify<
   Omit<
@@ -1127,6 +1140,41 @@ type CraftRouteResolve = (
   state: CraftRouterState,
 ) => Generator<unknown, unknown, unknown>;
 
+/**
+ * What a route's `holdUntil` names: one query, or a list of queries. Only a
+ * resource (`query` / `mutation` / `asyncProcess` ref) is accepted — the route
+ * waits for it to settle, it does not run a program or judge its value.
+ */
+type CraftRouteHoldUntilTarget = ResourceLike | readonly ResourceLike[];
+
+// The hold of a route: shaped like a guard, but it *returns the query* instead
+// of awaiting it. The `yield*` carries the DI requests (`yield* SlowReport()`),
+// the returned query carries the exceptions (see `RouteExceptionUnion`).
+type CraftRouteHoldUntil = (
+  route: CraftRouteSnapshot,
+  state: CraftRouterState,
+) => Generator<unknown, CraftRouteHoldUntilTarget, unknown>;
+
+declare const HOLD_UNTIL_MUST_RETURN_A_QUERY: unique symbol;
+
+type HoldUntilReturnOf<Def> = Def extends {
+  holdUntil: (...args: any[]) => Generator<any, infer Target, any>;
+}
+  ? Target
+  : never;
+
+/**
+ * Compile-time check of a route definition's `holdUntil` / removed `resolve`
+ * fields: `unknown` when fine, otherwise an object that names what to write.
+ */
+type RouteHoldUntilDefinitionCheck<Def> = 'holdUntil' extends keyof Def
+  ? [HoldUntilReturnOf<Def>] extends [CraftRouteHoldUntilTarget]
+    ? unknown
+    : {
+        readonly [HOLD_UNTIL_MUST_RETURN_A_QUERY]: '`holdUntil` must return a query (or a list of queries): `holdUntil: function* () { return (yield* MyService()).myQuery; }` — name the query, do not await it.';
+      }
+  : unknown;
+
 // Loose runtime type for the merged `handleExceptions` map (the precise, exhaustive
 // shape is enforced by `craftRoute()`'s 3-arg overload at the call site, and by
 // `assertExhaustiveRouteExceptions` as a safety net for the 2-arg form).
@@ -1140,6 +1188,13 @@ type CraftRouteHandleExceptions = Record<string, CraftExceptionHandler<any>>;
 // by the non-blocking `CraftRouterOutlet`.
 type CraftRouteUxFields = {
   resolve?: CraftRouteResolve;
+  /**
+   * Holds the route's target back until a query is settled: returns the query
+   * (or a list of queries) the target reads, and the outlet mounts the
+   * component only once it has a value. A business exception of the query
+   * flows into `handleExceptions`.
+   */
+  holdUntil?: CraftRouteHoldUntil;
   handleExceptions?: object;
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
@@ -1256,6 +1311,7 @@ type AnyCraftRouteHelperDefinition = {
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
   resolve?: CraftRouteResolve;
+  holdUntil?: CraftRouteHoldUntil;
   withLoaderViewTransitionImage?: ViewTransitionPayloadDef<any>;
   ssr?: CraftSsrPolicy;
 };
@@ -1312,6 +1368,7 @@ type CraftRouteLoaderHelperConstraint = {
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
   resolve?: CraftRouteResolve;
+  holdUntil?: CraftRouteHoldUntil;
 };
 
 type ExceptionCode<Exception> = Exception extends {
@@ -1395,6 +1452,11 @@ type RouteHelperShape<RouteDefinition> = RouteDefinition extends {
           resolve: infer Resolve extends CraftRouteResolve;
         }
           ? { resolve: Resolve }
+          : {}) &
+        (RouteDefinition extends {
+          holdUntil: infer HoldUntil extends CraftRouteHoldUntil;
+        }
+          ? { holdUntil: HoldUntil }
           : {}) &
         (RouteDefinition extends {
           handleExceptions: infer Handlers extends object;
@@ -2687,6 +2749,46 @@ function toCraftRouteStepFactory(
   };
 }
 
+function isResourceLike(value: unknown): value is ResourceLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'status' in value &&
+    'value' in value &&
+    'hasException' in value &&
+    'exceptions' in value
+  );
+}
+
+// `holdUntil` names the query the target needs; the chain waits on it here. The
+// generator is delegated to so its yields (DI requests) reach the driver, then
+// every named query is settled — a business exception short-circuits to the
+// route's `handleExceptions`, exactly like a `craftUntilSettled` in a guard.
+function toHoldUntilStepFactory(
+  routePath: string,
+  holdUntil: CraftRouteHoldUntil | undefined,
+): CraftRouteStepFactory | undefined {
+  if (typeof holdUntil !== 'function') {
+    return undefined;
+  }
+
+  return function* (route, state) {
+    const target: unknown = yield* holdUntil(route, state);
+    const resources: readonly unknown[] = Array.isArray(target)
+      ? target
+      : [target];
+
+    for (const resource of resources) {
+      if (!isResourceLike(resource)) {
+        throw new Error(
+          `Route "${routePath}" holdUntil must return a query (or a list of queries), e.g. \`holdUntil: function* () { return (yield* MyService()).myQuery; }\`.`,
+        );
+      }
+      yield* craftUntilSettled(resource);
+    }
+  };
+}
+
 function* settlePublicGuardValue(
   routePath: string,
   guardName: 'canActivate' | 'canMatch',
@@ -2844,7 +2946,9 @@ export function craftRoute<
   >,
 >(
   path: Path,
-  def: CraftRouteDefinitionInput<Def> & PathParamsDefinitionCheck<Path, Def>,
+  def: CraftRouteDefinitionInput<Def> &
+    PathParamsDefinitionCheck<Path, Def> &
+    RouteHoldUntilDefinitionCheck<Def>,
   handlers: TypedExceptionHandlers<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>,
     Codes,
@@ -2869,7 +2973,9 @@ export function craftRoute<
   const Def extends CraftRouteLoaderHelperConstraint,
 >(
   path: Path,
-  def: CraftRouteDefinitionInput<Def> & PathParamsDefinitionCheck<Path, Def>,
+  def: CraftRouteDefinitionInput<Def> &
+    PathParamsDefinitionCheck<Path, Def> &
+    RouteHoldUntilDefinitionCheck<Def>,
 ): RouteWithProvidersBuilder<Simplify<Def & { path: Path }>>;
 export function craftRoute(
   path: string,
@@ -3226,6 +3332,7 @@ export function craftRoutes<
       pathParams: _pathParams,
       redirectTo,
       resolve,
+      holdUntil,
       handleExceptions,
       pendingComponent,
       errorComponent,
@@ -3260,6 +3367,7 @@ export function craftRoutes<
       canActivate !== undefined ||
       canMatch !== undefined ||
       resolve !== undefined ||
+      holdUntil !== undefined ||
       retainSearchParams !== undefined ||
       stripSearchParams !== undefined ||
       Object.keys(route.pathParams ?? {}).length > 0;
@@ -3280,6 +3388,7 @@ export function craftRoutes<
             canActivate,
           ),
           resolve: resolve as unknown as CraftRouteMeta['resolve'],
+          holdUntil: toHoldUntilStepFactory(route.path, holdUntil),
           handleExceptions: (handleExceptions ??
             {}) as CraftRouteExceptionHandlerMap,
           pathParams: route.pathParams as
