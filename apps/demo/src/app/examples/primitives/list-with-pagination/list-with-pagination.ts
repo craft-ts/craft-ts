@@ -29,7 +29,6 @@ import {
 import { paginationQueryParams } from '../../../query-params.utils';
 import { StatusComponent } from '../../../ui/status.component';
 import { ApiService, type User } from './api.service';
-import { eventValue } from '../../../event-value';
 import { example } from '../../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
 
@@ -144,9 +143,9 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
               (yield* ListWithPaginationView.pagination()).pageSize,
             );
           },
-          change: function* (event: Event) {
+          change: function* (event) {
             yield* ListWithPaginationView.pagination.updatePageSize(
-              Number(eventValue(event)),
+              Number(event.currentTarget.value),
             );
           },
         },

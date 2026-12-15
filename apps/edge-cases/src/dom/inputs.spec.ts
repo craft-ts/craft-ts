@@ -30,7 +30,7 @@ describe('[INPUT] champs contrôlés', () => {
       input({
         type: 'text',
         value: () => text(),
-        input: (event: any) => text.set(event.target.value),
+        input: (event: any) => text.set(event.currentTarget.value),
       }),
     );
     document.body.append(view.element);
@@ -51,7 +51,7 @@ describe('[INPUT] champs contrôlés', () => {
       input({
         type: 'text',
         value: () => text(),
-        input: (event: any) => text.set(String(event.target.value).toUpperCase()),
+        input: (event: any) => text.set(String(event.currentTarget.value).toUpperCase()),
       }),
     );
     const field = view.element.querySelector('input')!;
@@ -69,7 +69,7 @@ describe('[INPUT] champs contrôlés', () => {
         type: 'text',
         value: () => text(),
         input: (event: any) => {
-          const next = String(event.target.value);
+          const next = String(event.currentTarget.value);
           if (/^\d*$/.test(next)) text.set(next);
         },
       }),
@@ -90,7 +90,7 @@ describe('[INPUT] champs contrôlés', () => {
       input({
         type: 'text',
         value: () => text(),
-        input: (event: any) => text.set(String(event.target.value).toUpperCase()),
+        input: (event: any) => text.set(String(event.currentTarget.value).toUpperCase()),
       }),
     );
     const field = view.element.querySelector('input')!;
@@ -115,7 +115,7 @@ describe('[INPUT] champs contrôlés', () => {
         type: 'checkbox',
         checked: () => on(),
         change: (event: any) => {
-          if (allow()) on.set(event.target.checked);
+          if (allow()) on.set(event.currentTarget.checked);
         },
       }),
     );

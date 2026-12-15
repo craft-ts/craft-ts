@@ -90,7 +90,7 @@ export const TemplateMigrator = craftComponent(
         value: function* () {
           return (yield* view.form()).source;
         },
-        input: (event) => view.setSource(event.target.value),
+        input: (event) => view.setSource(event.currentTarget.value),
       }),
       label(
         { class: migratorUi.label, htmlFor: 'craft-template-name' },
@@ -104,7 +104,7 @@ export const TemplateMigrator = craftComponent(
         value: function* () {
           return (yield* view.form()).name;
         },
-        input: (event) => view.setName(event.target.value),
+        input: (event) => view.setName(event.currentTarget.value),
       }),
       div({ class: migratorUi.toolbar }, [
         span(

@@ -41,7 +41,7 @@ describe('[TYPE] code qui ne doit pas compiler', () => {
       type: 'text',
       input: (event) => {
         // @ts-expect-error checked n'existe que sur type: 'checkbox' | 'radio'
-        return event.target.checked;
+        return event.currentTarget.checked;
       },
     });
   });
@@ -51,7 +51,7 @@ describe('[TYPE] code qui ne doit pas compiler', () => {
       type: 'checkbox',
       change: (event) => {
         // @ts-expect-error files n'existe que sur type: 'file'
-        return event.target.files;
+        return event.currentTarget.files;
       },
     });
   });

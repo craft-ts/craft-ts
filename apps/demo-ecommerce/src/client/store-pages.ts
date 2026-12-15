@@ -33,7 +33,6 @@ import {
   categoryName,
   categoryTone,
   euros,
-  eventValue,
   failureOf,
   groupRule,
   lineKey,
@@ -759,7 +758,7 @@ const CataloguePage = craftComponent('EcommerceCataloguePage', function* () {
           return yield* shopUi.searchTerm();
         },
         input(event) {
-          const value = eventValue(event);
+          const value = event.currentTarget.value;
           return shopUi.searchTerm.search(value);
         },
       }),

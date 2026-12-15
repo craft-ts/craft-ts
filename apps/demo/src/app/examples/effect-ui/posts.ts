@@ -28,7 +28,6 @@ import {
   state,
   craftMethod,
 } from '@craft-ts/core';
-import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
 
 type Post = {
@@ -93,7 +92,7 @@ const EffectPosts = craftComponent('EffectPosts', () =>
       placeholder: 'Search posts',
       'aria-label': 'Search posts',
       *input(event) {
-        yield* EffectPostsView.search.change(eventValue(event));
+        yield* EffectPostsView.search.change(event.currentTarget.value);
       },
     }),
     ifNode('postsWaiting', EffectPostsView.posts.isLoading, () =>

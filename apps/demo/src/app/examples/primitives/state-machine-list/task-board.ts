@@ -12,7 +12,6 @@ import {
   ul,
   type Input,
 } from '@craft-ts/component';
-import { eventValue } from '../../../event-value';
 import {
   withProviders,
   craftService,
@@ -197,7 +196,7 @@ const TaskRow = craftComponent(
           return yield* machine.note();
         },
         *input(event) {
-          yield* (yield* TaskRowView()).machine.setNote(eventValue(event));
+          yield* (yield* TaskRowView()).machine.setNote(event.currentTarget.value);
         },
       }),
 

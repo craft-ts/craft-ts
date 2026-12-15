@@ -42,11 +42,6 @@ export function slugFrom(name: string, taken: readonly string[], fallback: strin
   return candidate;
 }
 
-export function eventValue(event: Event): string {
-  const target = event.target;
-  return target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement ? target.value : '';
-}
-
 /** Échec renvoyé par une fonction serveur (exception Craft), lisible par l'interface. */
 export function failureOf(value: unknown): { readonly code: string | undefined; readonly message: string } | undefined {
   if (!isCraftException(value)) return undefined;

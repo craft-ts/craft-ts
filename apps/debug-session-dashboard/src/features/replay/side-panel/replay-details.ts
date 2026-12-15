@@ -20,7 +20,6 @@ import {
   status,
   targetUrl,
 } from '../../../shared/state/replay-state';
-import { eventValue } from '../../../shared/util/view-helpers';
 import { ReplayDetailsViewModel } from './replay-details-view-model.service';
 
 /** The details of the open session, and where its replay starts from. */
@@ -37,9 +36,9 @@ export const ReplayDetails = craftComponent('ReplayDetails', function* () {
       class: ui.fieldInput,
       type: 'url',
       value: targetUrl,
-      *input(event: Event) {
+      *input(event) {
         (yield* ReplayState()).imperative.setStates({
-          targetUrl: eventValue(event),
+          targetUrl: event.currentTarget.value,
         });
       },
       change: function* () {
@@ -56,9 +55,9 @@ export const ReplayDetails = craftComponent('ReplayDetails', function* () {
       {
         class: ui.tabSelect,
         value: startMode,
-        *change(event: Event) {
+        *change(event) {
           (yield* ReplayState()).imperative.setStates({
-            startMode: eventValue(event) === 'snapshot' ? 'snapshot' : 'url',
+            startMode: event.currentTarget.value === 'snapshot' ? 'snapshot' : 'url',
           });
           (yield* ReplaySession()).scheduleReplayPreparation();
         },

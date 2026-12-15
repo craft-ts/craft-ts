@@ -165,7 +165,7 @@ const TextEditorStateMachine = craftComponent('TextEditorStateMachine', () =>
               type: 'text',
               value: editing.text.value,
               input: function* (event) {
-                yield* editing.text.change(event.target.value);
+                yield* editing.text.change(event.currentTarget.value);
               },
             }),
             div({ class: example.row }, [

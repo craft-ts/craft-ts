@@ -36,7 +36,6 @@ import {
 // Insertion helpers must return a computed signal.
 // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { ɵcomputed as computed } from '@craft-ts/core/internal';
-import { eventValue } from '../../../event-value';
 import { StatusComponent } from '../../../ui/status.component';
 import { example } from '../../shared/example.style';
 import { bookSearch } from './debounced-web-search.style';
@@ -304,7 +303,7 @@ const DebouncedWebSearch = craftComponent('DebouncedWebSearch', () =>
       'aria-label': 'Search books',
       *input(event) {
         yield* DebouncedWebSearchView.searchInput.setSearchInput(
-          eventValue(event),
+          event.currentTarget.value,
         );
       },
     }),

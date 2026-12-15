@@ -212,7 +212,7 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
         placeholder: 'New todo title…',
         value: PlaygroundView.titleInput,
         *input(event) {
-          yield* PlaygroundView.titleInput.setTitle(event.target.value);
+          yield* PlaygroundView.titleInput.setTitle(event.currentTarget.value);
         },
         *keydown(event) {
           if (event.key === 'Enter') yield* PlaygroundView.add();

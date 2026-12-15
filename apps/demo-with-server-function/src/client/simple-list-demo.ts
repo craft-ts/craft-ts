@@ -187,7 +187,7 @@ const SimpleListDemo = craftComponent('SimpleListDemo', function* () {
                 'aria-label': 'User filter',
                 *input(event) {
                   (yield* SimpleListDemoView()).setSearchInputClientSimpleListDemo(
-                    event.target.value,
+                    event.currentTarget.value,
                   );
                 },
               }),

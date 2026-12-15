@@ -17,7 +17,6 @@ import {
   type CraftServiceInput,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
-import { eventValue } from '../../../event-value';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
 import { ControlRoomView } from './control-room-view.service';
@@ -114,7 +113,7 @@ export const Slider = craftComponent(
             );
           },
           input: function* (event) {
-            yield* ControlRoomSliderView['moveTo'](Number(eventValue(event)));
+            yield* ControlRoomSliderView['moveTo'](Number(event.currentTarget.value));
           },
         }),
       ]),

@@ -5,7 +5,6 @@ import {
   option,
   select,
 } from '@craft-ts/component';
-import { eventValue } from './annotation-text';
 import { ReviewPreferences } from './preferences.service';
 import { preferences } from './review-controls.style';
 
@@ -27,8 +26,8 @@ export const ThemeLocalePicker = craftComponent('ThemeLocalePicker', () =>
         value: function* () {
           return yield* (yield* ReviewPreferences()).locale();
         },
-        *change(event: Event) {
-          (yield* ReviewPreferences()).chooseLocale(eventValue(event));
+        *change(event) {
+          (yield* ReviewPreferences()).chooseLocale(event.currentTarget.value);
         },
       },
       [option({ value: 'en' }, 'English'), option({ value: 'fr' }, 'Français')],
@@ -44,8 +43,8 @@ export const ThemeLocalePicker = craftComponent('ThemeLocalePicker', () =>
         value: function* () {
           return yield* (yield* ReviewPreferences()).theme();
         },
-        *change(event: Event) {
-          (yield* ReviewPreferences()).chooseTheme(eventValue(event));
+        *change(event) {
+          (yield* ReviewPreferences()).chooseTheme(event.currentTarget.value);
         },
       },
       [
@@ -77,8 +76,8 @@ export const ThemeLocalePicker = craftComponent('ThemeLocalePicker', () =>
         value: function* () {
           return yield* (yield* ReviewPreferences()).ide();
         },
-        *change(event: Event) {
-          (yield* ReviewPreferences()).chooseIde(eventValue(event));
+        *change(event) {
+          (yield* ReviewPreferences()).chooseIde(event.currentTarget.value);
         },
       },
       [

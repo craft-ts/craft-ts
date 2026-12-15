@@ -69,11 +69,16 @@ export type ElementEventHandler<E extends Event> = (
   event: E,
 ) => unknown | Generator<any, any, any>;
 
+/**
+ * A DOM event whose `currentTarget` is the element carrying the handler, so
+ * `event.currentTarget.value` / `.checked` / `.selectedOptions` read the
+ * control without a cast. `target` stays `EventTarget | null`: it can be any
+ * descendant that dispatched the event.
+ */
 export type TypedDomEvent<
   El extends EventTarget,
   EventName extends keyof GlobalEventHandlersEventMap,
 > = GlobalEventHandlersEventMap[EventName] & {
-  readonly target: El;
   readonly currentTarget: El;
 };
 

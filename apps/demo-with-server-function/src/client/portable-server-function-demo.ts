@@ -170,7 +170,7 @@ const PortableServerFunctionDemo = craftComponent(
                   'aria-label': 'User filter',
                   *input(event) {
                     (yield* PortableServerFunctionDemoView()).setPortableSearchInputClientPortableServerFunctionDemo(
-                      event.target.value,
+                      event.currentTarget.value,
                     );
                   },
                 }),

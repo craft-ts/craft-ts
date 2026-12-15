@@ -59,7 +59,7 @@ field:
 // ❌ input state is assembled by hand and consumed by a button action
 const title = yield* state('title', '');
 
-input({ value: title, input: (event) => setTitle(eventValue(event)) });
+input({ value: title, input: (event) => setTitle(event.currentTarget.value) });
 button({ click: () => addTodo.mutate(title()) }, 'Add');
 ```
 
@@ -103,6 +103,30 @@ rules, and add `insertFormSubmit(mutation)` when the form owns a mutation
 submission. `insertSelectFormTree` is needed for fields inside an object-valued
 form; it is not needed for a scalar string form.
 
+## Reading a control in an event handler
+
+A template event handler receives an event whose `currentTarget` is typed as the
+element that carries the handler: `input`, `textarea`, `select`, `form`, and
+every other element helper. Read the control from it, with no cast and no
+helper:
+
+```ts
+input({
+  name: 'search',
+  input: function* (event) {
+    yield* filters.setQuery(event.currentTarget.value);
+  },
+});
+```
+
+`currentTarget` follows the element, so a checkbox or radio exposes `checked`
+(`input({ type: 'checkbox', change: (event) => event.currentTarget.checked })`)
+and a `select` exposes `selectedOptions`. `event.target` stays `EventTarget | null`
+because it can be any descendant that dispatched the event. Do not annotate the
+handler parameter (`(event: Event)`): that widens `currentTarget` back to
+`EventTarget | null`. When a service method needs the value, give the method a
+`string` parameter and read the control in the handler that calls it.
+
 ## Local submit without a mutation
 
 A rename can have a real draft even if it never leaves the browser. Before,
@@ -112,7 +136,7 @@ A rename can have a real draft even if it never leaves the browser. Before,
 input('rename-draft', {
   value: RenameView.draft,
   *input(event) {
-    yield* RenameView.writeDraft(event.target.value);
+    yield* RenameView.writeDraft(event.currentTarget.value);
   },
 });
 ```
