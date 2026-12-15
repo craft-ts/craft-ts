@@ -15,7 +15,6 @@ import { CraftRouter } from '@craft-ts/core';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import {
   CHECK_ARCHIVE_URL,
-  CHECK_PICTURE_ORIGIN,
   GoldenSuiteArchive,
 } from '../../shared/data-access/golden-suite.service';
 import { ui } from '../../shared/ui/dashboard.style';
@@ -310,9 +309,7 @@ export const SuitePage = craftComponent('SuitePage', function* () {
                     path(yield* moment()),
                   )
                 : undefined;
-            return safeResourceUrl(url, {
-              allowedOrigins: [CHECK_PICTURE_ORIGIN],
-            });
+            return safeResourceUrl(url);
           },
         }),
       ],

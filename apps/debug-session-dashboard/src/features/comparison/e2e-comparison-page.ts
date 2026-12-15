@@ -126,9 +126,7 @@ export const E2eComparisonPage = craftComponent(
                             },
                             src: function* () {
                               const item = yield* frame();
-                              return safeResourceUrl(item.src, {
-                                allowedOrigins: [item.origin],
-                              });
+                              return safeResourceUrl(item.src);
                             },
                             loading: 'lazy',
                             'data-lab': function* () {

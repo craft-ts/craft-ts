@@ -356,9 +356,7 @@ const DebouncedWebSearch = craftComponent('DebouncedWebSearch', () =>
                 img({
                   class: bookSearch.cover,
                   src: function* () {
-                    return safeResourceUrl((yield* book()).coverUrl, {
-                      allowedOrigins: ['https://covers.openlibrary.org'],
-                    });
+                    return safeResourceUrl((yield* book()).coverUrl);
                   },
                   alt: '',
                 }),

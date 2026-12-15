@@ -20,7 +20,6 @@ import { thumbnailsSummary } from '../../../shared/util/replay-labels';
 import { ReplaySession } from '../../../shared/state/replay-session';
 import { thumbnailManifest } from '../../../shared/state/replay-state';
 import { ThumbnailPreview } from './thumbnail-preview.service';
-import { THUMBNAIL_ORIGIN } from '../../../shared/data-access/thumbnail-archive.service';
 import {
   Mark,
   ReplayThumbnailMarksViewModel,
@@ -111,9 +110,7 @@ export const ReplayThumbnailMarks = craftComponent(
                     },
                     src: function* () {
                       const item = yield* mark();
-                      return safeResourceUrl(item.imageUrl, {
-                        allowedOrigins: [THUMBNAIL_ORIGIN],
-                      });
+                      return safeResourceUrl(item.imageUrl);
                     },
                   }),
                   span({ class: ui.markCaption }, function* () {

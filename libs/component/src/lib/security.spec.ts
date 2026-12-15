@@ -15,6 +15,8 @@ import {
   safeUrlList,
   sanitizedHtml,
   unsafeHtml,
+  ɵsafeResourceUrlWithin,
+  ɵsafeUrlListWithin,
 } from './security';
 
 /** Runs `run` and returns the security error code it threw, or `'ok'`. */
@@ -76,8 +78,9 @@ describe('safeUrl / safeResourceUrl', () => {
     ['./here?x=1', 'ok', 'ok'],
     ['?q=1', 'ok', 'ok'],
     ['#section', 'ok', 'ok'],
-    // Absolues : la navigation accepte http(s)/mailto/tel, la ressource exige
-    // une origine déclarée.
+    // Absolues : la navigation accepte http(s)/mailto/tel ; la ressource
+    // accepte http(s) et laisse la politique juger l'origine (`ORIGIN` : refus
+    // dès qu'une politique est en jeu et ne la liste pas).
     ['https://example.test/x', 'ok', ORIGIN],
     ['HTTPS://EXAMPLE.TEST/x', 'ok', ORIGIN],
     ['http://example.test/x', 'ok', ORIGIN],
@@ -90,7 +93,12 @@ describe('safeUrl / safeResourceUrl', () => {
   for (const [vector, navigation, resource] of vectors) {
     it(`${JSON.stringify(vector)} → href ${navigation}, src ${resource}`, () => {
       expect(outcome(() => safeUrl(vector))).toBe(navigation);
-      expect(outcome(() => safeResourceUrl(vector))).toBe(resource);
+      // Le helper seul ne déclare aucune origine : c'est la politique qui juge.
+      expect(outcome(() => safeResourceUrl(vector))).toBe(
+        resource === ORIGIN ? 'ok' : resource,
+      );
+      // Tenu à une politique qui ne liste rien, le renderer refuse l'origine.
+      expect(outcome(() => ɵsafeResourceUrlWithin(vector, []))).toBe(resource);
     });
   }
 
@@ -129,24 +137,20 @@ describe('safeUrl / safeResourceUrl', () => {
   it('never lets a resource URL leave http(s), even with an allowed scheme list', () => {
     expect(
       outcome(() =>
-        safeResourceUrl('data:image/png;base64,iVBORw0KGgo=', {
+        ɵsafeResourceUrlWithin('data:image/png;base64,iVBORw0KGgo=', [], {
           allowedSchemes: ['data:'],
         }),
       ),
     ).toBe(BLOCKED);
     expect(
-      outcome(() =>
-        safeResourceUrl('javascript:alert(1)', {
-          allowedOrigins: ['null'],
-        }),
-      ),
+      outcome(() => ɵsafeResourceUrlWithin('javascript:alert(1)', ['null'])),
     ).toBe(BLOCKED);
   });
 
   it('compares resource origins exactly', () => {
     const allowedOrigins = ['https://cdn.example.test'];
     expect(
-      safeResourceUrl('https://cdn.example.test/a.js', { allowedOrigins }),
+      ɵsafeResourceUrlWithin('https://cdn.example.test/a.js', allowedOrigins),
     ).toBe('https://cdn.example.test/a.js');
     for (const foreign of [
       'http://cdn.example.test/a.js',
@@ -155,9 +159,9 @@ describe('safeUrl / safeResourceUrl', () => {
       'https://evil.test/cdn.example.test/a.js',
       'https://cdn.example.test@evil.test/a.js',
     ]) {
-      expect(outcome(() => safeResourceUrl(foreign, { allowedOrigins }))).toBe(
-        ORIGIN,
-      );
+      expect(
+        outcome(() => ɵsafeResourceUrlWithin(foreign, allowedOrigins)),
+      ).toBe(ORIGIN);
     }
   });
 });
@@ -182,19 +186,19 @@ describe('safeUrlList (srcset, ping)', () => {
       '/a.png 1x, /\\evil.test/b.png 2x',
       '/a.png 1x, https://evil.test/b.png 2x',
     ]) {
-      expect(outcome(() => safeUrlList(list, true))).not.toBe('ok');
+      expect(outcome(() => ɵsafeUrlListWithin(list, []))).not.toBe('ok');
     }
   });
 
   it('applies navigation rules to a ping list and resource rules to a srcset', () => {
     const list = 'https://metrics.example.test/a, /b';
     expect(safeUrlList(list, false)).toBe(list);
-    expect(outcome(() => safeUrlList(list, true))).toBe(ORIGIN);
-    expect(
-      safeUrlList(list, true, {
-        allowedOrigins: ['https://metrics.example.test'],
-      }),
-    ).toBe(list);
+    // A resource list names no origin either: the policy judges it.
+    expect(safeUrlList(list, true)).toBe(list);
+    expect(outcome(() => ɵsafeUrlListWithin(list, []))).toBe(ORIGIN);
+    expect(ɵsafeUrlListWithin(list, ['https://metrics.example.test'])).toBe(
+      list,
+    );
     expect(outcome(() => safeUrlList('mailto:a@b.test', false))).toBe('ok');
     expect(outcome(() => safeUrlList('mailto:a@b.test', true))).toBe(BLOCKED);
   });

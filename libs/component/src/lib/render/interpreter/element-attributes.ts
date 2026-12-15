@@ -22,9 +22,10 @@ import {
   isCraftSafeHtml,
   isCraftUnsafeHtml,
   isCraftUrlAttribute,
-  safeResourceUrl,
   safeUrl,
   safeUrlList,
+  ɵsafeResourceUrlWithin,
+  ɵsafeUrlListWithin,
   CraftDomSecurityError,
 } from '../../security';
 import {
@@ -330,14 +331,16 @@ export function applyAttribute(
   ) {
     const policy = ɵinjectCraftSecurityPolicy();
     const urlOptions = {
-      allowedOrigins: policy?.dom.allowedResourceOrigins ?? [],
       allowedSchemes: policy?.dom.allowedUrlSchemes ?? undefined,
     };
+    const resourceOrigins = policy?.dom.allowedResourceOrigins ?? [];
     const resource = isCraftResourceUrlAttribute(normalizedKey);
     value = isCraftMultiUrlAttribute(normalizedKey)
-      ? safeUrlList(value, resource, urlOptions)
+      ? resource
+        ? ɵsafeUrlListWithin(value, resourceOrigins, urlOptions)
+        : safeUrlList(value, false, urlOptions)
       : resource
-        ? safeResourceUrl(value, urlOptions)
+        ? ɵsafeResourceUrlWithin(value, resourceOrigins, urlOptions)
         : safeUrl(value, urlOptions);
   }
   if (key.startsWith('data-craft-')) {
@@ -417,7 +420,7 @@ export function ɵassertSafeStyleValue(
   )) {
     const url = (match[1] ?? match[2] ?? match[3] ?? '').trim();
     if (url === '') continue;
-    safeResourceUrl(url, { allowedOrigins: resourceOrigins });
+    ɵsafeResourceUrlWithin(url, resourceOrigins);
   }
 }
 
