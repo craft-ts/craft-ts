@@ -82,6 +82,25 @@ describe('require-settled-template-read', () => {
     expect(messages[0].fix).toBeUndefined();
   });
 
+  it('requires an empty decision for settled lists but not arbitrary loops', () => {
+    const loop = (reader: string, extra = '') =>
+      fixture(
+        `forNode(${reader}, {track: row => row.id${extra}}, row => p(row))`,
+      );
+    expect(lint(loop('users.settledValue'))).toEqual([
+      expect.objectContaining({
+        messageId: 'missingEmpty',
+        message: expect.stringContaining('empty: () => []'),
+      }),
+    ]);
+    expect(lint(loop('users.settledValue', ', empty: () => []'))).toEqual([]);
+    expect(
+      lint(loop('users.settledValue', ', empty: () => p("No results")')),
+    ).toEqual([]);
+    expect(lint(loop('decorations'))).toEqual([]);
+    expect(lint(loop('other.settledValue'))).toEqual([]);
+  });
+
   it('rejects a plain callback hiding a settled read', () => {
     expect(lint(fixture('p(() => users.settledValue().name)'))).toEqual([
       expect.objectContaining({
