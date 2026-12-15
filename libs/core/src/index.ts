@@ -306,6 +306,7 @@ export * from './lib/util/util';
 export * from './lib/util/util.type';
 export * from './lib/insert-react-on-mutation';
 export * from './lib/insert-reload-on-focus';
+export * from './lib/insert-reload-on';
 export * from './lib/insert-reload-interval';
 export * from './lib/insert-react-on-query';
 export * from './lib/insert-state-react-on-mutation';
