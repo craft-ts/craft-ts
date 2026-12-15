@@ -45,7 +45,7 @@ restored or previously available value is suitable for the child. Do not treat
 `hasValue()` as proof of a new network result. A fresh persisted
 entry can feed the child without producing a parent `events$` notification. If
 inputs can change under the same ID, compare the effective child parameters
-with `equalParams` so only the changed branch reloads.
+with `equalParams` (only valid on a query that declares an `identifier`; without one it is refused) so only the changed branch reloads.
 
 ## The common case
 
