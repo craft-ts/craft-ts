@@ -39,6 +39,7 @@ import {
   type RouteExceptionComponentCheckedDI,
   craftException,
   craftRouteTarget,
+  provideCraftSecurityPolicy,
   withProviders,
 } from '@craft-ts/core';
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
@@ -116,6 +117,9 @@ export const appConfig = craftAppConfig({
     }),
     provideStorageService(function* () {
       return yield* SessionStorageService();
+    }),
+    provideCraftSecurityPolicy({
+      dom: { allowedResourceOrigins: ['https://covers.openlibrary.org'] },
     }),
     provideCraftRootComponent(App),
     provideCraftGlobalErrorComponent(MyGlobalErrorScreen),
