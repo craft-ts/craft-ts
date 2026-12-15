@@ -52,18 +52,27 @@ type ForItemFromValue<Value> = [NonNullable<Value>] extends [never]
         ? Item
         : never;
 
-type ForItem<Source> = [NonNullable<Source>] extends [never]
-  ? unknown
-  : ForItemFromValue<Source>;
+// A source typed `any` opts out of typing: its items are `any`, not `unknown`.
+type IsAny<Value> = 0 extends 1 & Value ? true : false;
+
+type ForItem<Source> =
+  IsAny<Source> extends true
+    ? any
+    : [NonNullable<Source>] extends [never]
+      ? unknown
+      : ForItemFromValue<Source>;
 
 type DeepForItemPath<Source> =
   SourceName<Source> extends string
     ? `${SourceName<Source>}.item`
     : 'forNode.item';
 
-type ForItemInput<Source> = [Source] extends [DeepYieldableMarker]
-  ? DeepYieldableValue<ForItem<Source>, Source, DeepForItemPath<Source>>
-  : InputValue<ForItem<Source>>;
+type ForItemInput<Source> =
+  IsAny<Source> extends true
+    ? InputValue<any>
+    : [Source] extends [DeepYieldableMarker]
+      ? DeepYieldableValue<ForItem<Source>, Source, DeepForItemPath<Source>>
+      : InputValue<ForItem<Source>>;
 
 export function forNode<
   Name extends string,

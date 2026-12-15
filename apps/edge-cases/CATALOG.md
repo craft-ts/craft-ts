@@ -343,7 +343,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | TYPE-05 | un computed n’est pas inscriptible | [preact « should throw when writing to computeds »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/types/forbidden.spec.ts |
 | TYPE-06 | mutation : l’argument de `mutate` suit `method` | [tanstack/query useMutation<TVariables>](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/types/forbidden.spec.ts |
 | TYPE-07 | query : `params` du loader est celui de la source | [tanstack/query queryFn context](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/types/forbidden.spec.ts |
-| TYPE-08 | composant : input obligatoire manquant | [solid/react « required props »](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | 🟡 forbidden.spec.spec — F-17 |
+| TYPE-08 | composant : input obligatoire manquant | [solid/react « required props »](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | ✅ src/types/forbidden.spec.ts |
 | TYPE-09 | route : une exception non gérée par `handleExceptions` est refusée à l’appel | [tanstack/router « typed errors » / craft routes-ux.spec « rejects a missing code »](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/types/forbidden.spec.ts |
 | TYPE-10 | forNode : le gabarit reçoit l’item typé par la source | [solid <For each>](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | ✅ src/types/forbidden.spec.ts |
 | TYPE-11 | state : `set` n’accepte que le type de l’état | [vue ref<T>](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/types/forbidden.spec.ts |
@@ -389,7 +389,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Formulaires | 7 | 0 | 1 | 0 | 8 |
 | Port — TodoMVC | 29 | 0 | 0 | 0 | 29 |
 | SSR / hydratation | 9 | 0 | 0 | 0 | 9 |
-| Types — code interdit | 11 | 1 | 0 | 0 | 12 |
+| Types — code interdit | 12 | 0 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 178 | 1 | 29 | 9 | 217 |
+| **Total** | 179 | 0 | 29 | 9 | 217 |

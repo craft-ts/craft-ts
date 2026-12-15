@@ -22,7 +22,6 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | F-14 | Un seul ordre d’exécution des effets : pas de phases `pre` / `post` / `sync` | REACT-40 (sans test) | Ordonner par création | Option `flush` sur `craftWatch` |
 | F-15 | Les `resolve` d’un parent puis de son enfant s’exécutent en cascade (enfant à +400 ms après le parent), pas en parallèle | LOAD-03 (`it.fails`) | Remonter le `resolve` de l’enfant dans le parent | Lancer tous les resolve de la branche concernée ensemble, comme les loaders TanStack |
 | F-16 | Pas de garde `submitting` : un second `submit()` pendant l’envoi lance une seconde mutation | FORM-03 (`it.fails`) | Tester `isSubmitting` avant d’appeler `submit()` | Ignorer (ou attendre) un `submit()` quand une soumission est en cours |
-| F-17 | Une valeur littérale ne se passe pas à un input de composant : il faut un `Yieldable` (`() => 'x'`) | TYPE-08 (🟡) | Envelopper : `() => valeur` | Accepter `T \| Yieldable<[], T>` côté appelant |
 | F-18 | Le handler d’exception de route ne reçoit pas l’URL visée (`CraftNavigation` ne porte que `extras`) : retour après connexion impossible proprement | KS-07 (`it.todo`) | Mémoriser l’URL visée dans un service avant la redirection | Exposer `attemptedUrl` dans le contexte du handler |
 | F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` casse l’inférence (`pendingComponent` n’est plus reconnu, erreur déroutante `redirectTo` manquant) | KS (port) | Extraire le resolve dans une constante | Corriger l’inférence de `Def` (cf. commentaire sur `CraftRouteLoaderHelperConstraint`) |
 | F-20 | Pas de rechargement périodique (`refetchInterval`) | ASYNC-15 (sans test) | `craftWatch` + `craftSleep` + `reload()` | Option `interval` sur `query` |
@@ -34,11 +33,17 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 ## Surprises (comportements corrects mais à connaître)
 
 - Le format persisté de `insertStoragePersister` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
-- `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur.
-- Certains noms d’inputs sont réservés (`id`) : utiliser `userId`.
+- `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur (voir « Choix assumés »).
+- Certains noms d’inputs sont réservés (`id`) : utiliser `userId` (voir « Choix assumés »).
 - Les noms de composants doivent être uniques par processus : les helpers de test mémorisent leurs composants.
 - `craftRoute` n’accepte pas de clé `component` : il faut `...loadCraftComponent(...)`.
 - Une route avec `:param` exige `pathParams: { param: pathParams('param') }`.
-- `forNode` sur une source `any` perd le type des items.
+- `forNode` sur une source `any` : les items sont `any` (corrigé : ils étaient `unknown`, ce qui obligeait à annoter `(row: any)`).
 - Pas d’autofocus ni de `ref` : une directive (`craftNodeDirective`) est nécessaire.
 - Le résultat de `craftRoutes('x', …)` s’appelle `xRoutes`.
+
+## Choix assumés (volontaires, ne pas « corriger »)
+
+- **F-17 — pas de valeur littérale pour un input de composant** (TYPE-08 ✅). Un `Input<T>` est un lecteur `Yieldable` : c’est le contrat de réactivité explicite de Craft (le composant lit `yield* input.x()`, l’appelant passe un lecteur de primitive ou `() => valeur`). Une valeur nue serait indiscernable d’une lecture non suivie. `libs/component/src/lib/types.spec.ts` l’affirme (« Input props remain accessors at the call-site », « requires component inputs to use reactive Input readers ») et la preuve `@ts-expect-error` de TYPE-08 la verrouille. Pour une valeur constante : `name: () => 'Ada'`.
+- **`ifNode` exige un générateur, pas `() => boolean`.** La condition est lue par le moteur réactif, qui ne suit que les lectures faites par `yield*` : une fonction ordinaire ne déclarerait aucune dépendance et la branche ne se mettrait jamais à jour (cf. `apps/docs/guide/components/fine-grained-reactivity.md`, surcharge nommée `ifNode('nom', () => lecteur(), …)`). Écrire `ifNode('shown', function* () { return shown(); }, …)` ou passer directement un lecteur nommé.
+- **Noms d’inputs réservés (`id`, `title`, `class`, `slot`, `data-*`, `aria-*`, événements…).** Ces clés sont les propriétés d’hôte qu’un appel de composant transmet à son élément racine (`HOST_PROPERTY_NAME_LIST`), documentées dans `apps/docs/guide/components/customization.md` et vérifiées par la règle ESLint `craft-ts/no-reserved-component-input-name`. Utiliser `userId`, `titleText`…
