@@ -5,7 +5,6 @@ import {
   forNode,
   ifNode,
   option,
-  pendingNode,
   select,
   span,
   heading,
@@ -83,12 +82,9 @@ export const { ListWithPaginationView, provideListWithPaginationView } =
   );
 
 const ListWithPagination = craftComponent('ListWithPagination', () =>
-  // `currentPageStatus` is a settled read: it suspends whenever the page on
-  // screen has no value of its own — on the first load, and again on every
-  // page change. The badge and the table each get their OWN boundary, so a
-  // page change suspends the badge alone while the table keeps showing the
-  // previous page's rows, which is the whole point of the placeholder
-  // insertion. One boundary around both would hide them.
+  // The placeholder insertion answers `loading` itself: the table keeps the
+  // previous page's rows and the badge reads the status, which never suspends.
+  // No `asyncStateNode` or `pendingNode` is needed around either.
   div({ class: example.panel }, [
     heading({ class: example.title }, [
       'User Management: ',
@@ -96,7 +92,7 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
         StatusComponent({
           status: ListWithPaginationView.usersQuery.currentPageStatus,
         }),
-      ]).pipe(pendingNode({ fallback: () => span({}, '⏳') })),
+      ]),
     ]),
     table(
       { class: example.table },
@@ -128,10 +124,9 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
             ]),
         ),
       ),
-      // Only reached on the very first load: once a page has been shown, the
-      // placeholder keeps `currentPageData` non-empty, so the empty slot (and
-      // the settled read inside it) never runs again.
-    ).pipe(pendingNode({ fallback: () => div('⏳ Loading users…') })),
+      // The empty slot only shows on the very first load: once a page has been
+      // shown, the placeholder keeps `currentPageData` non-empty.
+    ),
     div({ class: example.pagination, 'data-testid': 'pagination' }, [
       select(
         'PageSize',

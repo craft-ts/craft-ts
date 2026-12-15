@@ -1076,6 +1076,8 @@ export {
   type CraftSettledSourcesOf,
   type CraftSettledReloadSourcesOf,
   type CraftSettledIdleSourcesOf,
+  type CraftSettledReplacedSourcesOf,
+  type CraftSettledLoadingSourcesOf,
   type ExtractCraftReloadSources,
   type ExtractCraftIdleSources,
   type CraftSettledExceptionsOf,

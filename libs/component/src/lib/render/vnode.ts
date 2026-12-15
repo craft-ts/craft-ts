@@ -14,6 +14,7 @@ import type {
   CatchTagExhaustiveCodesCheck,
   CraftSettledCodesOf,
   CraftSettledSourcesOf,
+  CraftSettledLoadingSourcesOf,
   CraftSettledReloadSourcesOf,
   CraftSettledIdleSourcesOf,
   ExtractCraftReloadSources,
@@ -500,28 +501,27 @@ type PipedNode<
   SettledExceptions extends string = never,
   Channels extends CraftChannels = EmptyChannels,
   Source extends CraftNodeChildren = CraftNodeChildren,
-> =
-  Directive extends PendingDirective
-    ? PendingNode<
-        Dependencies,
-        Exceptions,
-        FieldExceptions,
-        // A suspension boundary answers nothing and breaks nothing: every
-        // demand, exception and channel passes straight through it.
-        PendingResidualSources<PendingSources>,
-        SettledExceptions,
-        Channels
-      >
-    : PipedNodeWithoutPending<
-        Dependencies,
-        Exceptions,
-        FieldExceptions,
-        Directive,
-        PendingSources,
-        SettledExceptions,
-        Channels,
-        Source
-      >;
+> = Directive extends PendingDirective
+  ? PendingNode<
+      Dependencies,
+      Exceptions,
+      FieldExceptions,
+      // A suspension boundary answers nothing and breaks nothing: every
+      // demand, exception and channel passes straight through it.
+      PendingResidualSources<PendingSources>,
+      SettledExceptions,
+      Channels
+    >
+  : PipedNodeWithoutPending<
+      Dependencies,
+      Exceptions,
+      FieldExceptions,
+      Directive,
+      PendingSources,
+      SettledExceptions,
+      Channels,
+      Source
+    >;
 
 type PipedNodeWithoutPending<
   Dependencies extends object,
@@ -649,27 +649,27 @@ export type CraftNodePipe<
     directive: (Directive extends ScheduleForDirective ? never : Directive) &
       (Directive extends CatchDirective<infer Handlers extends CatchHandlers>
         ? CatchTagExhaustiveCodesCheck<
-              Exceptions | SettledExceptions,
-              Record<Extract<keyof Handlers, string>, unknown>
+            Exceptions | SettledExceptions,
+            Record<Extract<keyof Handlers, string>, unknown>
+          >
+        : Directive extends FieldErrorDirective<
+              infer FieldHandlers extends FieldExceptionHandlers,
+              infer Exhaustive extends boolean
             >
-          : Directive extends FieldErrorDirective<
-                infer FieldHandlers extends FieldExceptionHandlers,
-                infer Exhaustive extends boolean
-              >
-            ? Exhaustive extends true
-              ? [UnhandledFieldValidationCases<FieldExceptions>] extends [never]
-                ? unknown
-                : FieldErrorExhaustiveCheck<
-                    UnhandledFieldValidationCases<FieldExceptions>,
-                    FieldHandlers
-                  >
-              : [UnhandledFieldValidationCases<FieldExceptions>] extends [never]
-                ? unknown
-                : FieldErrorPartialCheck<
-                    UnhandledFieldValidationCases<FieldExceptions>,
-                    FieldHandlers
-                  >
-            : unknown),
+          ? Exhaustive extends true
+            ? [UnhandledFieldValidationCases<FieldExceptions>] extends [never]
+              ? unknown
+              : FieldErrorExhaustiveCheck<
+                  UnhandledFieldValidationCases<FieldExceptions>,
+                  FieldHandlers
+                >
+            : [UnhandledFieldValidationCases<FieldExceptions>] extends [never]
+              ? unknown
+              : FieldErrorPartialCheck<
+                  UnhandledFieldValidationCases<FieldExceptions>,
+                  FieldHandlers
+                >
+          : unknown),
   ): PipedNode<
     Dependencies,
     Exceptions,
@@ -1479,7 +1479,7 @@ type CraftNodeDirectPendingSources<Value> =
     ? never
     : // Either a bound `settledValue` / async `craftComputed` (branded signal),
       // or a child node that still carries uncovered sources of its own.
-      | CraftSettledSourcesOf<Value>
+      | CraftSettledLoadingSourcesOf<Value>
         | ReadOrigins<Value>
         | ExtractCraftPendingSources<ChildBindingYielded<Value>>
         | ReloadDemand<
