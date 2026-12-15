@@ -56,6 +56,35 @@ export function ɵsubscribeToResourceAttempts<Value>(
   return subscribe(listener);
 }
 
+/** Private channel for a policy that decides whether an attempt may start now. */
+const ATTEMPT_HOLD = Symbol('craft-attempt-hold');
+
+/**
+ * An attempt that was asked for and not launched. It is not an attempt yet: it
+ * has no `attemptId` and emitted no event. `launch()` starts it with the params
+ * it was asked with; its events are then those of any attempt.
+ */
+export type ResourceAttemptIntent = {
+  readonly params: unknown;
+  readonly identifier?: string;
+  launch(): void;
+};
+
+/**
+ * Answers `true` to take the intent (the holder now owns `launch`), `false` to
+ * let the attempt start. Read at the moment an attempt would start.
+ */
+export type ResourceAttemptHold = (intent: ResourceAttemptIntent) => boolean;
+
+export function ɵholdResourceAttempts<Value>(
+  events: ResourceAttemptEvents<Value>,
+  hold: ResourceAttemptHold,
+): { release(): void } {
+  const install: (hold: ResourceAttemptHold) => { release(): void } =
+    Reflect.get(events, ATTEMPT_HOLD);
+  return install(hold);
+}
+
 /** @internal */
 export function createResourceAttemptEvents<Value>() {
   const emitter = new EventEmitter<ResourceAttemptWithParams<Value>>();
@@ -69,16 +98,36 @@ export function createResourceAttemptEvents<Value>() {
     }
   >();
   let sequence = 0;
+  let holder: ResourceAttemptHold | undefined;
   const events: ResourceAttemptEvents<Value> = {
     subscribe: (listener) => emitter.subscribe(({ event }) => listener(event)),
   };
   Object.defineProperty(events, ATTEMPT_WITH_PARAMS, {
     value: emitter.subscribe.bind(emitter),
   });
+  Object.defineProperty(events, ATTEMPT_HOLD, {
+    value: (hold: ResourceAttemptHold) => {
+      if (holder) {
+        throw new Error(
+          'The attempts of a resource can be held by one policy.',
+        );
+      }
+      holder = hold;
+      return {
+        release() {
+          if (holder === hold) holder = undefined;
+        },
+      };
+    },
+  });
   const emit = (event: ResourceAttemptEvent<Value>, params: unknown) =>
     untracked(() => emitter.emit({ event, params }));
   return {
     events,
+    /** Asks the policy, if any, whether this attempt is held instead of started. */
+    holds(intent: ResourceAttemptIntent): boolean {
+      return holder ? untracked(() => holder!(intent)) : false;
+    },
     start(signal: AbortSignal, params: unknown, identifier?: string) {
       const attempt = {
         attemptId: ++sequence,
