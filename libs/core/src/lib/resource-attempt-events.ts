@@ -1,6 +1,26 @@
 import { EventEmitter, untracked } from './host/craft-compat';
 
-/** Events of a loader invocation, not changes inferred from status(). */
+/**
+ * Why an attempt that had started never settled.
+ *
+ * - `params` — a newer attempt (new parameters, a new call, a reload) replaced it.
+ * - `set` — a value was written directly (`set`, `update`, `restore`), so the
+ *   in-flight load no longer has anything to publish.
+ * - `cancelLoading` — `cancelLoading()` was called.
+ * - `requestAborted` — the server request that owns the resource was aborted.
+ * - `destroy` — the primitive or its injector was destroyed.
+ */
+export type ResourceAttemptCancellation =
+  | 'params'
+  | 'set'
+  | 'cancelLoading'
+  | 'requestAborted'
+  | 'destroy';
+
+/**
+ * Events of a loader invocation, not changes inferred from status().
+ * Every `started` is followed by exactly one of `resolved`, `failed` or `cancelled`.
+ */
 export type ResourceAttemptEvent<Value = unknown> = {
   readonly attemptId: number;
   readonly identifier?: string;
@@ -8,6 +28,7 @@ export type ResourceAttemptEvent<Value = unknown> = {
   | { readonly type: 'started' }
   | { readonly type: 'resolved'; readonly value: Value }
   | { readonly type: 'failed'; readonly error: unknown }
+  | { readonly type: 'cancelled'; readonly reason: ResourceAttemptCancellation }
 );
 
 /** Live, read-only stream. No event is replayed to new subscribers. */
@@ -69,6 +90,14 @@ export function createResourceAttemptEvents<Value>() {
     noteFailure(signal: AbortSignal, error: unknown) {
       const attempt = attempts.get(signal);
       if (attempt) attempt.failure = { error };
+    },
+    /** A started attempt that will never settle: say so, once, with the reason. */
+    cancel(signal: AbortSignal, reason: ResourceAttemptCancellation) {
+      const attempt = attempts.get(signal);
+      if (!attempt) return;
+      attempts.delete(signal);
+      const { failure: _failure, params, ...identity } = attempt;
+      emit({ ...identity, type: 'cancelled', reason }, params);
     },
     settle(
       signal: AbortSignal,

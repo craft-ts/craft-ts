@@ -91,6 +91,8 @@ export function reactOnMutationEffect(
     { event, params }: ResourceAttemptWithParams,
     mutationResource: Resource,
   ) {
+    // A cancellation describes what happened; nothing reacts to it.
+    if (event.type === 'cancelled') return;
     const reload = options.reload || undefined;
     if (
       event.type === 'started' &&
