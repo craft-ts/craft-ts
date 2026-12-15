@@ -114,6 +114,24 @@ export function craftResource<Value, Params>(
     ) {
       if (owner.destroyed) return;
     }
+    // A policy may keep this intention back: nothing starts, nothing is
+    // aborted, no event is emitted and the state is left as it is. The
+    // intention is not an attempt until `launch` starts it.
+    if (
+      (options.loader || options.stream) &&
+      !ɵisCraftRestoringState() &&
+      options.attempts?.holds({
+        params,
+        ...(options.attemptIdentifier === undefined
+          ? {}
+          : { identifier: options.attemptIdentifier }),
+        launch: () => {
+          if (!destroyed) startLoad(params, reload);
+        },
+      })
+    ) {
+      return;
+    }
     const stateBeforeActiveLoad = requestActive
       ? previousRequestState
       : undefined;

@@ -8,7 +8,11 @@ import { craftMethod } from './craft-method';
 import { createServerPlatform, provideCraftPlatform } from './craft-platform';
 import { mutation } from './mutation';
 import { query } from './query';
-import type { ResourceAttemptEvent } from './resource-attempt-events';
+import {
+  ɵholdResourceAttempts,
+  type ResourceAttemptEvent,
+  type ResourceAttemptIntent,
+} from './resource-attempt-events';
 
 const refusal = craftException({ _tag: 'Refused' }, {});
 
@@ -310,5 +314,90 @@ describe('resource events$', () => {
       { type: 'started', attemptId: 1 },
       { type: 'cancelled', attemptId: 1, reason: 'requestAborted' },
     ]);
+  });
+
+  describe('held intentions', () => {
+    const setup = () => {
+      const loads: string[] = [];
+      const resource = CraftTestBed.runInCraftContext(() =>
+        craftUse(
+          mutation('held', {
+            method: (key: string) => key.toUpperCase(),
+            loader: async ({ params }) => {
+              loads.push(params);
+              return { key: params };
+            },
+          }),
+        ),
+      );
+      const events: ResourceAttemptEvent[] = [];
+      resource.events$.subscribe((event) => events.push(event));
+      const intents: ResourceAttemptIntent[] = [];
+      let holding = true;
+      ɵholdResourceAttempts(resource.events$, (intent) => {
+        if (!holding) return false;
+        intents.push(intent);
+        return true;
+      });
+      return {
+        resource,
+        events,
+        loads,
+        intents,
+        stopHolding: () => (holding = false),
+      };
+    };
+
+    it('starts nothing, emits nothing and leaves the status alone while held', () => {
+      const { resource, events, loads, intents } = setup();
+      resource.mutate('a');
+      expect(loads).toEqual([]);
+      expect(events).toEqual([]);
+      expect(craftUse(resource.status())).toBe('idle');
+      expect(craftUse(resource.isLoading())).toBe(false);
+      // The params are those the loader receives, after `method`.
+      expect(intents).toHaveLength(1);
+    });
+
+    it('launches with the frozen params and then follows the ordinary life cycle', async () => {
+      const { resource, events, loads, intents, stopHolding } = setup();
+      resource.mutate('a');
+      resource.mutate('b');
+      stopHolding();
+      for (const intent of intents) intent.launch();
+      await vi.waitFor(() =>
+        expect(events.map((e) => e.type)).toEqual([
+          'started',
+          'cancelled',
+          'started',
+          'resolved',
+        ]),
+      );
+      // `a` and `b` were both held; launched in order, the second replaces the
+      // first like any second call of a mutation without `identifier`.
+      expect(loads).toEqual(['A', 'B']);
+      expect(events[0]).toEqual({ type: 'started', attemptId: 1 });
+      expect(events[1]).toEqual({
+        type: 'cancelled',
+        attemptId: 1,
+        reason: 'params',
+      });
+    });
+
+    it('does not launch an intention whose resource was destroyed', () => {
+      const { resource, loads, intents, stopHolding } = setup();
+      resource.mutate('a');
+      stopHolding();
+      CraftTestBed.resetTestingModule();
+      intents[0]?.launch();
+      expect(loads).toEqual([]);
+    });
+
+    it('lets only one policy hold the attempts of a resource', () => {
+      const { resource } = setup();
+      expect(() =>
+        ɵholdResourceAttempts(resource.events$, () => false),
+      ).toThrow(/one policy/);
+    });
   });
 });
