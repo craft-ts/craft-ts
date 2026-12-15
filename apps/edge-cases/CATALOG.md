@@ -214,7 +214,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | ROUTE-03 | search typé : décodage via codec, repli sur la valeur par défaut si invalide | [TanStack search-validator-adapters « zod validateSearch fallback »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | ROUTE-04 | Masquage de route (`mask`) et réécriture d’URL | [router `packages/router-core/tests/` « mask »](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ➖ — Aucun équivalent ni besoin identifié. |
 | ROUTE-05 | Génération de routes par fichiers | [router `@tanstack/router-generator`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ➖ — Les routes sont du code (`craftRoutes`). |
-| ROUTE-06 | Conservation des paramètres de recherche entre navigations (`retainSearchParams`, `stripSearchParams`) | [router `search-middleware` docs / tests](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ❌ — Pas de middleware de recherche. Voir F-24. |
+| ROUTE-06 | conserver / retirer des paramètres de recherche sur les liens | [TanStack search-middleware « retainSearchParams / stripSearchParams »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — guards (`GUARD-*`)
 
@@ -378,7 +378,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Asynchrone — requêtes | 13 | 0 | 6 | 1 | 20 |
 | Asynchrone — mutations | 8 | 0 | 0 | 0 | 8 |
 | Asynchrone — tâches interruptibles | 3 | 0 | 0 | 0 | 3 |
-| Routage — correspondance et search typé | 3 | 0 | 1 | 2 | 6 |
+| Routage — correspondance et search typé | 4 | 0 | 0 | 2 | 6 |
 | Routage — guards | 2 | 0 | 0 | 0 | 2 |
 | Routage — navigation | 4 | 0 | 0 | 0 | 4 |
 | Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
@@ -392,4 +392,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 180 | 1 | 27 | 9 | 217 |
+| **Total** | 181 | 1 | 26 | 9 | 217 |

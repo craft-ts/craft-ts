@@ -34,7 +34,6 @@ EXTRA = [
  ('INPUT-10','Édition riche `contenteditable` (sélection, historique)','react `ReactDOMInput` / ProseMirror','➖','Hors périmètre.'),
  ('ROUTE-04','Masquage de route (`mask`) et réécriture d’URL','router `packages/router-core/tests/` « mask »','➖','Aucun équivalent ni besoin identifié.'),
  ('ROUTE-05','Génération de routes par fichiers','router `@tanstack/router-generator`','➖','Les routes sont du code (`craftRoutes`).'),
- ('ROUTE-06','Conservation des paramètres de recherche entre navigations (`retainSearchParams`, `stripSearchParams`)','router `search-middleware` docs / tests','❌','Pas de middleware de recherche. Voir F-24.'),
  ('HN-01','Port Hacker News (liste paginée, fil de commentaires récursif, SSR)','solid-start `examples/hackernews`','❌','Port non réalisé dans cette passe (voir « Reste à faire »).'),
  ('EUI-01','Ports counter / counters (effect/ui)','effect-smol `ui-examples`','❌','Port non réalisé ; les mécanismes sous-jacents sont couverts par REACT-* et LIST-*.'),
  ('EUI-02','Port uploads interruptibles complet (effect/ui)','effect-smol `ui-examples`','❌','Port non réalisé ; l’annulation/relance est couverte par TASK-01..03.'),

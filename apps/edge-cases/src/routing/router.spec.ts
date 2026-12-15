@@ -9,12 +9,14 @@ import {
   CraftRouterOutlet,
   craftComponent,
   loadCraftComponent,
+  a,
   deferNode,
   div,
   p,
   type Input,
 } from '@craft-ts/component';
 import {
+  CraftRouterLink,
   craftExpose,
   craftGen,
   craftResolve,
@@ -103,6 +105,35 @@ describe('[ROUTE] paramètres de chemin et de recherche', () => {
     expect(r.text()).toBe('page=3');
     await r.go('/list?page=abc');
     expect(r.text()).toBe('page=1');
+    r.rendered.destroy();
+  });
+
+  it('[ROUTE-06] conserver / retirer des paramètres de recherche sur les liens — TanStack search-middleware « retainSearchParams / stripSearchParams »', async () => {
+    const Items = craftComponent('EdgeSearchItems', () =>
+      div([
+        a({ 'data-link': 'items' }, 'items').pipe(
+          CraftRouterLink({ to: 'items', queryParams: { page: '1', q: 'a' } } as never),
+        ),
+        a({ 'data-link': 'plain' }, 'plain').pipe(
+          CraftRouterLink({ to: 'plain', queryParams: { q: 'a' } } as never),
+        ),
+      ]),
+    );
+    const { edgeSearchRoutes } = craftRoutes('edgeSearch', [
+      craftRoute('plain', { ...lazy('SearchPlain') }),
+      craftRoute('items', {
+        ...loadCraftComponent(async () => Items),
+        retainSearchParams: ['theme'],
+        stripSearchParams: { page: 1 },
+      } as never),
+    ]);
+    const r = await mountRouter(edgeSearchRoutes.toRoutes(), '/items?theme=dark&debug=1');
+    await r.go('/items?theme=dark&debug=1');
+    const href = (name: string) => r.rendered.element.querySelector(`[data-link=${name}]`)!.getAttribute('href');
+    // la route `items` reprend `theme` de l'URL courante et retire `page` quand il vaut son défaut…
+    expect(href('items')).toBe('/items?q=a&theme=dark');
+    // … une route sans middleware ne touche à rien.
+    expect(href('plain')).toBe('/plain?q=a');
     r.rendered.destroy();
   });
 });

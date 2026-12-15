@@ -44,6 +44,7 @@ import type { CraftHttpRequest } from './craft-http-client';
 import {
   CRAFT_ROUTE_META,
   type CraftRouteMeta,
+  type CraftSearchMiddleware,
   type CraftRouteStepFactory,
 } from './craft-route-meta';
 import { ɵinjectCraftViewTransition } from './craft-view-transition';
@@ -1154,6 +1155,17 @@ type CraftRouteUxFields = {
    * parent is displayed: its resolved data or its component-level providers.
    */
   resolveAfterParent?: boolean;
+  /**
+   * Search params carried over from the current URL to the links, `navigate`
+   * and `createUrlTree` calls that target this route (and its children) when
+   * they do not set them: a list of names, or `true` for all of them.
+   */
+  retainSearchParams?: CraftSearchMiddleware['retain'];
+  /**
+   * Search params removed from those URLs: a list of names, or `{ name: default }`
+   * to drop a param only when it equals its default (`{ page: 1 }`).
+   */
+  stripSearchParams?: CraftSearchMiddleware['strip'];
   /**
    * Opt this route into the {@link CraftRouterOutletController}-driven view
    * transition by
@@ -3222,6 +3234,8 @@ export function craftRoutes<
       pendingMinMs,
       reactiveGuards,
       resolveAfterParent,
+      retainSearchParams,
+      stripSearchParams,
       withLoaderViewTransitionImage,
       ...hostRoute
     } = route;
@@ -3246,6 +3260,8 @@ export function craftRoutes<
       canActivate !== undefined ||
       canMatch !== undefined ||
       resolve !== undefined ||
+      retainSearchParams !== undefined ||
+      stripSearchParams !== undefined ||
       Object.keys(route.pathParams ?? {}).length > 0;
 
     const craftMeta: CraftRouteMeta | undefined = hasCraftChain
@@ -3279,6 +3295,15 @@ export function craftRoutes<
           pendingMinMs,
           reactiveGuards: reactiveGuards ?? true,
           resolveAfterParent: resolveAfterParent === true,
+          ...(retainSearchParams !== undefined ||
+          stripSearchParams !== undefined
+            ? {
+                searchMiddleware: {
+                  retain: retainSearchParams,
+                  strip: stripSearchParams,
+                },
+              }
+            : {}),
           withLoaderViewTransitionImage:
             withLoaderViewTransitionImage !== undefined,
         }

@@ -26,7 +26,6 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | F-21 | Pas de rechargement au retour de focus / à la reconnexion | ASYNC-16 (sans test) | Écouteurs `visibilitychange` / `online` appelant `reload()` | Gestionnaires de focus et de réseau injectables |
 | F-22 | Pas de requête infinie / pagination cumulée | ASYNC-17 (sans test) | Cumuler dans un `state` | Primitive `infiniteQuery` |
 | F-23 | Pas de file de mutations hors ligne | ASYNC-19 (sans test) | — | Mode réseau pour `mutation` |
-| F-24 | Pas de middleware de recherche (conserver/retirer des paramètres d’URL) | ROUTE-06 (sans test) | Réécrire les paramètres dans chaque lien | `retainSearchParams` / `stripSearchParams` |
 
 ## Corrigés
 
@@ -35,6 +34,7 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | F-18 | Le handler d’exception de route ne recevait pas l’URL visée | `attemptedUrl` dans le contexte du handler (`craftExceptionHandler(function* ({ attemptedUrl, redirectUrl }) { return redirectUrl('/login?redirect=' + encodeURIComponent(attemptedUrl)); })`) | KS-07, `craft-guard-runtime.spec.ts` |
 | F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` effondrait l’inférence de `Def` (`pendingComponent` rejeté comme propriété inconnue) | `craftResolve` renvoie `NoInfer<CraftResolveResultFn<Fn>>` : le type de retour contextuel (`resolve?: CraftRouteResolve` de la contrainte) ne participe plus à l’inférence | `craft-resolve.spec.ts`, port kitchen-sink (resolve en ligne) |
 | F-15 | Les `resolve` d’un parent puis de son enfant s’exécutaient en cascade : l’outlet enfant n’existe qu’une fois le parent affiché | Dès que les guards du parent passent, l’outlet démarre les chaînes (guard + resolve) des descendants qui ont un `resolve` ; l’outlet enfant adopte leur résultat (rejoué s’il a échoué, p. ex. providers du composant parent absents). Opt-out déclaratif : `resolveAfterParent: true` sur la route enfant. Aucune dépendance explicite parent→enfant n’existait dans l’API (le `resolve` ne reçoit que `(route, state)`) : l’opt-out la rend explicite | `libs/component/src/lib/craft-router-outlet-nested-resolve.spec.ts`, LOAD-03 |
+| F-24 | Pas de middleware de recherche (conserver/retirer des paramètres d’URL) | Champs de route déclaratifs : `retainSearchParams: ['theme']` (ou `true`) reprend l’URL courante pour les liens/`navigate`/`createUrlTree` visant la route ; `stripSearchParams: ['debug']` ou `{ page: 1 }` (retire si égal au défaut). Cumulés des parents vers l’enfant ; ordre fixe retain puis strip | ROUTE-06, `craft-router-search-middleware.spec.ts` |
 
 ## Surprises (comportements corrects mais à connaître)
 

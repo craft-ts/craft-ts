@@ -31,7 +31,11 @@ import {
 } from './craft-service';
 import type { Simplify } from './craft-service.shared';
 import type { PathParamsDefinition } from './path-params';
-import { getCraftRouteMeta } from './craft-route-meta';
+import {
+  applyCraftSearchMiddleware,
+  getCraftRouteMeta,
+  type CraftSearchMiddleware,
+} from './craft-route-meta';
 import { craftException, isCraftException } from './craft-exception';
 import {
   ɵprovideCraftViewTransitionDefaults,
@@ -1021,6 +1025,14 @@ function createNativeCraftRouter(
         ...(input.queryParams ?? {}),
       };
     }
+    const rules = findSearchMiddleware(compiledRoutes, input.to);
+    if (rules.length > 0) {
+      query = applyCraftSearchMiddleware(
+        rules,
+        parseSearchParams(current.search),
+        query ?? {},
+      );
+    }
     const fragment = input.preserveFragment
       ? current.hash.replace(/^#/, '') || undefined
       : (input.fragment ?? undefined);
@@ -1150,6 +1162,26 @@ function encodeRouteParams(
     }
   }
   return encoded;
+}
+
+/** The search middleware of a route and of its ancestors, outermost first. */
+function findSearchMiddleware(
+  routes: readonly CraftCompiledRoute[],
+  targetPath: string,
+  parentPath = '',
+  inherited: readonly CraftSearchMiddleware[] = [],
+): readonly CraftSearchMiddleware[] {
+  for (const route of routes) {
+    const joinedPath = [parentPath, route.path].filter(Boolean).join('/');
+    const own = getCraftRouteMeta(route.data)?.searchMiddleware;
+    const current = own ? [...inherited, own] : inherited;
+    if (joinedPath === targetPath) return current;
+    const nested = route.children
+      ? findSearchMiddleware(route.children, targetPath, joinedPath, current)
+      : undefined;
+    if (nested?.length) return nested;
+  }
+  return [];
 }
 
 function findPathParamsDefinitions(
