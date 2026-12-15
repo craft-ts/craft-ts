@@ -5,6 +5,7 @@ import {
   heading,
   ifNode,
   matchNode,
+  asyncStateNode,
   pendingNode,
   p,
   span,
@@ -56,6 +57,7 @@ export const { EffectFunctionView, provideEffectFunctionView } = craftService(
 const EffectFunctionComponent = craftComponent(
   'EffectFunctionComponent',
   function* () {
+    const view = yield* EffectFunctionView();
     return div({ class: example.card, 'data-exampleTint': 'violet' }, [
       heading(
         { class: example.title },
@@ -65,6 +67,10 @@ const EffectFunctionComponent = craftComponent(
         { class: example.intro },
         'The component calls getData. That function resolves Database through Effect’s context, while the route provides an in-memory implementation.',
       ),
+      asyncStateNode(view.dataQuery, {
+        loading: () =>
+          p({ class: example.result }, 'Connecting to the in-memory database…'),
+      }),
       div({ class: example.panel }, [
         p({ class: example.panelTitle }, 'Database result'),
         ifNode(
@@ -107,15 +113,7 @@ const EffectFunctionComponent = craftComponent(
                 ),
             ),
         ),
-      ]).pipe(
-        pendingNode({
-          fallback: () =>
-            p(
-              { class: example.result },
-              'Connecting to the in-memory database…',
-            ),
-        }),
-      ),
+      ]).pipe(pendingNode()),
       p({ class: example.note }, [
         'The route provides ',
         span({ class: example.mono }, 'InMemoryDatabaseLive'),
@@ -125,7 +123,7 @@ const EffectFunctionComponent = craftComponent(
         span({ class: example.mono }, 'matchNode'),
         ' after the ',
         span({ class: example.mono }, 'pendingNode'),
-        ' has shown the connection state.',
+        ' has detached the panel while it connects.',
       ]),
     ]);
   },

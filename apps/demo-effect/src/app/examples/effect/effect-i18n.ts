@@ -5,6 +5,7 @@ import {
   div,
   heading,
   p,
+  asyncStateNode,
   pendingNode,
   span,
 } from '@craft-ts/component';
@@ -94,6 +95,7 @@ export const { EffectI18nView, provideEffectI18nView } = craftService(
 );
 
 const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
+  const view = yield* EffectI18nView();
   return div({ class: example.card, 'data-exampleTint': 'violet' }, [
     heading({ class: example.title }, 'Translating inside an Effect program'),
     p(
@@ -130,6 +132,13 @@ const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
         'Français',
       ),
     ]),
+    asyncStateNode(view.receiptQuery, {
+      loading: () =>
+        p(
+          { class: example.loading, role: 'status', 'aria-live': 'polite' },
+          'Translating…',
+        ),
+    }),
     div({ class: example.receipt }, [
       heading({ class: example.receiptTitle }, function* () {
         return yield* (yield* EffectI18nView()).receiptQuery.heading();
@@ -143,15 +152,7 @@ const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
       p({ class: example.receiptText }, function* () {
         return yield* (yield* EffectI18nView()).receiptQuery.lines();
       }),
-    ]).pipe(
-      pendingNode({
-        fallback: () =>
-          p(
-            { class: example.loading, role: 'status', 'aria-live': 'polite' },
-            'Translating…',
-          ),
-      }),
-    ),
+    ]).pipe(pendingNode()),
     p({ class: example.note }, [
       'Both plural branches are declared, so ',
       span({ class: example.mono }, 'defineLocaleLike'),

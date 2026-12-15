@@ -5,6 +5,7 @@ import {
   div,
   heading,
   p,
+  asyncStateNode,
   pendingNode,
   span,
   strong,
@@ -130,6 +131,7 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
 const EffectSyncMembersComponent = craftComponent(
   'EffectSyncMembersComponent',
   function* () {
+    const view = yield* EffectSyncMembersView();
     return div({ class: example.card, 'data-exampleTint': 'teal' }, [
       heading(
         { class: example.title },
@@ -220,6 +222,20 @@ const EffectSyncMembersComponent = craftComponent(
             '.',
           ]),
         ]),
+        asyncStateNode(view.shippingQuery, {
+          loading: () =>
+            div(
+              {
+                class: example.loading,
+                role: 'status',
+                'aria-live': 'polite',
+              },
+              [
+                span({ class: example.spinner, 'aria-hidden': 'true' }),
+                span('Asking the carrier…'),
+              ],
+            ),
+        }),
         div({ class: example.panel }, [
           p({ class: example.panelTitle }, 'Shipping — asynchronous'),
           p({ class: example.result }, function* () {
@@ -230,22 +246,7 @@ const EffectSyncMembersComponent = craftComponent(
             span({ class: example.mono }, 'queryEffect'),
             ', whose params still use a synchronous member.',
           ]),
-        ]).pipe(
-          pendingNode({
-            fallback: () =>
-              div(
-                {
-                  class: example.loading,
-                  role: 'status',
-                  'aria-live': 'polite',
-                },
-                [
-                  span({ class: example.spinner, 'aria-hidden': 'true' }),
-                  span('Asking the carrier…'),
-                ],
-              ),
-          }),
-        ),
+        ]).pipe(pendingNode()),
       ]),
       p({ class: example.note }, [
         'Remove ',
