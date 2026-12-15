@@ -28,6 +28,20 @@ describe('insertQueryCache', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('requires a query identifier', () =>
+    CraftTestBed.runInCraftContext(() => {
+      expect(() =>
+        craftUse(
+          query(
+            'noId',
+            // @ts-expect-error the type already requires an identifier
+            { params: () => 'a', loader: async () => ({ v: 'a' }) },
+            insertQueryCache<string>(),
+          ) as never,
+        ),
+      ).toThrow('insertQueryCache requires a query identifier.');
+    }));
+
   it('serves A → B → A from the in-memory entry within staleTime', () =>
     CraftTestBed.runInCraftContext(async () => {
       const { loader, go } = await setup({ staleTime: 1000 });

@@ -3,6 +3,7 @@ import type {
   InsertionByIdParams,
   ResourceExceptionConstraints,
 } from './query.core';
+import { ɵdeclareFiniteGcTime } from './query-cache-policy';
 import { rawReactiveFacade } from './reactive-read';
 
 export type QueryCacheOptions = {
@@ -24,6 +25,10 @@ export type QueryCacheOptions = {
  * with `staleTime` (reload a stale entry when it is selected again) and
  * `gcTime` (drop entries left unselected for too long). Memory counterpart of
  * the `staleTime`/`cacheTime` of `insertStoragePersister`.
+ *
+ * A finite `gcTime` cannot be composed with `insertCumulativePages`: every page
+ * but the selected one is unselected, so it would destroy the pages on screen.
+ * The composition throws.
  */
 export function insertQueryCache<Params>(options: QueryCacheOptions = {}) {
   const { staleTime = Infinity, gcTime = Infinity } = options;
@@ -47,6 +52,7 @@ export function insertQueryCache<Params>(options: QueryCacheOptions = {}) {
       throw new TypeError('insertQueryCache requires a query identifier.');
     }
     const { identifier, resourceById, resourceParamsSrc } = context;
+    if (gcTime !== Infinity) ɵdeclareFiniteGcTime(resourceById);
     const resources = rawReactiveFacade(resourceById);
     const params = rawReactiveFacade(resourceParamsSrc);
     const loadedAt = new Map<string, number>();
