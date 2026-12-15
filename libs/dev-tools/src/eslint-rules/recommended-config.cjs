@@ -9,6 +9,11 @@ module.exports = {
   // A warning on purpose: it only fires when independence is proven, and the
   // choice of moving the provider stays with the developer (no autofix).
   'craft-ts/prefer-stable-dynamic-providers': 'warn',
+  // A warning on purpose: the rule recognises the hand-written relay but cannot
+  // prove the state wants only successful loader results, and it has no
+  // autofix. The architecture check accepts a mutation read by a state, so
+  // this is advice the architecture no longer contradicts.
+  'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
   'craft-ts/craft-method-name-match': 'warn',
   'craft-ts/craft-computed-name-match': 'warn',
   'craft-ts/craft-state-name-match': 'warn',

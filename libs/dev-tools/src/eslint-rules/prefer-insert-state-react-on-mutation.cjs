@@ -34,7 +34,7 @@ module.exports = {
     schema: [],
     messages: {
       react:
-        "This state writes in response to '{{mutation}}.value'. Consider insertStateReactOnMutation({{mutation}}, { filter, update }) when the state should react only to successful loader results.",
+        "This state writes in response to '{{mutation}}.value'. Consider insertStateReactOnMutation({{mutation}}, { filter, update }) when the state should react only to successful loader results. The state must own purely local data: never copy remote data the mutation returns into a state.",
     },
   },
   create(context) {

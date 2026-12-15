@@ -1123,12 +1123,17 @@ configuration, manual chunking or build plugins.
 
 ### `assertMutationHasReactOn`
 
-A mutation that no query reacts to is the graph-wide form of
+A mutation that no query or state reacts to is the graph-wide form of
 [the button that knows which lists to refresh](/guide/state/react-on-mutation).
-The analyzer records `insertReactOnMutation` as a `triggers` edge from the
-mutation to the query — including when the insertion is nested in
-`insertQueryPipe`. This helper fails on every `mutation` primitive that has no
-such edge.
+The analyzer records `insertReactOnMutation` (on a query, including when nested
+in `insertQueryPipe`) and `insertStateReactOnMutation` (on a state) as a
+`triggers` edge from the mutation to the primitive hosting the insertion. This
+helper fails on every `mutation` primitive that has no such edge.
+
+The boundary is local versus remote: a state reacting to a mutation is
+legitimate when it **owns purely local data**; **duplicating a remote value in a
+local state** stays forbidden (see
+[mutation reactions](/guide/testing/architecture/mutation-reactions#local-data-versus-remote-data)).
 
 Fire-and-forget writes (logout, a form submit with no cache, a demo that
 refreshes by incrementing local state) pass an `allow` list of mutation names:

@@ -4318,7 +4318,10 @@ function analyzeInsertions(builder: GraphBuilder): void {
     for (const call of node.getDescendantsOfKind(SyntaxKind.CallExpression)) {
       const name = call.getExpression().getText();
       if (name === 'insertReactOnMutation') {
-        addReactOnMutation(builder, call, ownerId);
+        addReactOnMutation(builder, call, ownerId, 'query');
+      }
+      if (name === 'insertStateReactOnMutation') {
+        addReactOnMutation(builder, call, ownerId, 'state');
       }
       if (QUERY_CACHE_INSERTIONS.has(name)) {
         addPersistedQueryCache(builder, call, ownerId);
@@ -4610,8 +4613,14 @@ function addReactOnMutation(
   builder: GraphBuilder,
   call: CallExpression,
   ownerId: string,
+  hostPrimitive: 'query' | 'state',
 ): void {
-  const host = nearestHostPrimitive(builder, call, ownerId, new Set(['query']));
+  const host = nearestHostPrimitive(
+    builder,
+    call,
+    ownerId,
+    new Set([hostPrimitive]),
+  );
   const mutationName = identifierText(call.getArguments()[0]);
   if (!host || !mutationName) return;
   const mutationNode =
