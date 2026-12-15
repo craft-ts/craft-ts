@@ -52,7 +52,6 @@ import {
   categoryName,
   categoryTone,
   euros,
-  eventValue,
   failureOf,
   productEmoji,
   slugFrom,
@@ -630,7 +629,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   return (yield* desk.categoryDraft())?.name ?? '';
                 },
                 *input(event) {
-                  yield* desk.categoryDraft.edit({ name: eventValue(event) });
+                  yield* desk.categoryDraft.edit({ name: event.currentTarget.value });
                 },
               }),
             ]),
@@ -643,7 +642,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                 },
                 *input(event) {
                   yield* desk.categoryDraft.edit({
-                    description: eventValue(event),
+                    description: event.currentTarget.value,
                   });
                 },
               }),
@@ -840,7 +839,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     return (yield* draft())?.name ?? '';
                   },
                   *input(event) {
-                    yield* draft.edit({ name: eventValue(event) });
+                    yield* draft.edit({ name: event.currentTarget.value });
                   },
                 }),
               ]),
@@ -854,7 +853,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     return (yield* draft())?.emoji ?? '';
                   },
                   *input(event) {
-                    yield* draft.edit({ emoji: eventValue(event) });
+                    yield* draft.edit({ emoji: event.currentTarget.value });
                   },
                 }),
               ]),
@@ -868,7 +867,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   return (yield* draft())?.description ?? '';
                 },
                 *input(event) {
-                  yield* draft.edit({ description: eventValue(event) });
+                  yield* draft.edit({ description: event.currentTarget.value });
                 },
               }),
             ]),
@@ -883,7 +882,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                       return (yield* draft())?.categoryId ?? '';
                     },
                     *change(event) {
-                      yield* draft.edit({ categoryId: eventValue(event) });
+                      yield* draft.edit({ categoryId: event.currentTarget.value });
                     },
                   },
                   forNode(
@@ -922,7 +921,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     return (yield* draft())?.price ?? '';
                   },
                   *input(event) {
-                    yield* draft.edit({ price: eventValue(event) });
+                    yield* draft.edit({ price: event.currentTarget.value });
                   },
                 }),
               ]),
@@ -944,7 +943,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                       return (yield* draft())?.stock ?? '0';
                     },
                     *input(event) {
-                      yield* draft.edit({ stock: eventValue(event) });
+                      yield* draft.edit({ stock: event.currentTarget.value });
                     },
                   }),
                 ]),
@@ -979,7 +978,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                               },
                               *change(event) {
                                 yield* draft.editGroup((yield* group()).id, {
-                                  categoryId: eventValue(event),
+                                  categoryId: event.currentTarget.value,
                                 });
                               },
                             },
@@ -1017,7 +1016,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                             },
                             *input(event) {
                               yield* draft.editGroup((yield* group()).id, {
-                                min: eventValue(event),
+                                min: event.currentTarget.value,
                               });
                             },
                           }),
@@ -1033,7 +1032,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                             },
                             *input(event) {
                               yield* draft.editGroup((yield* group()).id, {
-                                max: eventValue(event),
+                                max: event.currentTarget.value,
                               });
                             },
                           }),

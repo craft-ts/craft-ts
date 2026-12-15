@@ -60,7 +60,6 @@ import { groupTemplateReviewCards } from './template-review-groups';
 import {
   MENTION_ID,
   chipFor,
-  eventValue,
   mentionPattern,
   noteForMention,
   proseOf,
@@ -2017,8 +2016,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       yield* updateMentionPreview(id);
     });
 
-    yield* craftMethod('changeZoomFromEvent', function* (event: Event) {
-      const value = eventValue(event);
+    yield* craftMethod('changeZoom', function* (value: string) {
       if (isZoomMode(value)) yield* applyZoom(value);
     });
 

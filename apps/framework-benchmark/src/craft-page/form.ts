@@ -58,7 +58,7 @@ const FormControl = craftComponent('FormControl', (inputs: FieldInputs) =>
           yield* Page.model.dispatch({
             type: 'edit-field',
             id: (yield* inputs.field()).id,
-            value: event.target.value,
+            value: event.currentTarget.value,
           });
         },
       }),
@@ -70,7 +70,7 @@ const FormControl = craftComponent('FormControl', (inputs: FieldInputs) =>
           yield* Page.model.dispatch({
             type: 'edit-field',
             id: (yield* inputs.field()).id,
-            value: event.target.value,
+            value: event.currentTarget.value,
           });
         },
       }),
@@ -83,7 +83,7 @@ const FormControl = craftComponent('FormControl', (inputs: FieldInputs) =>
             yield* Page.model.dispatch({
               type: 'edit-field',
               id: (yield* inputs.field()).id,
-              value: event.target.value,
+              value: event.currentTarget.value,
             });
           },
         },
@@ -113,7 +113,7 @@ const FormControl = craftComponent('FormControl', (inputs: FieldInputs) =>
           yield* Page.model.dispatch({
             type: 'edit-field',
             id: (yield* inputs.field()).id,
-            value: event.target.checked,
+            value: event.currentTarget.checked,
           });
         },
       }),

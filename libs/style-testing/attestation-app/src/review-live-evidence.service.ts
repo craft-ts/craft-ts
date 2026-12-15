@@ -47,7 +47,7 @@ export type Inputs = {
   hideChrome: Input<boolean>;
   toggleChrome: Output<() => unknown>;
   zoom: Input<string>;
-  changeZoomFromEvent: Output<(event: Event) => unknown>;
+  changeZoom: Output<(value: string) => unknown>;
   member: Input<Member>;
   coveredCount: Input<number>;
   inspectFrame: Output<(event: Event) => unknown>;
@@ -73,7 +73,7 @@ export const { ReviewLiveEvidenceView, provideReviewLiveEvidenceView } =
         hideChrome,
         toggleChrome,
         zoom,
-        changeZoomFromEvent,
+        changeZoom,
         member,
         coveredCount,
         inspectFrame,
@@ -323,7 +323,7 @@ export const { ReviewLiveEvidenceView, provideReviewLiveEvidenceView } =
       yield* craftExpose('toggleChrome', toggleChrome);
       yield* craftExpose('overlayLabel', overlayLabel);
       yield* craftExpose('zoom', zoom);
-      yield* craftExpose('changeZoomFromEvent', changeZoomFromEvent);
+      yield* craftExpose('changeZoom', changeZoom);
       yield* craftExpose('member', member);
       yield* craftExpose('coveredCount', coveredCount);
       yield* craftExpose('chrome', chrome);

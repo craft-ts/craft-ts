@@ -1,4 +1,3 @@
-import { eventValue } from '../../../event-value';
 import {
   button,
   craftComponent,
@@ -408,7 +407,7 @@ const ProfileEditorStateMachine = craftComponent(
                     value: ProfileEditorStateMachineView.machine.draftName,
                     *input(event) {
                       yield* ProfileEditorStateMachineView.machine.setName(
-                        eventValue(event),
+                        event.currentTarget.value,
                       );
                     },
                   }),
@@ -427,7 +426,7 @@ const ProfileEditorStateMachine = craftComponent(
                     value: ProfileEditorStateMachineView.machine.draftEmail,
                     *input(event) {
                       yield* ProfileEditorStateMachineView.machine.setEmail(
-                        eventValue(event),
+                        event.currentTarget.value,
                       );
                     },
                   }),

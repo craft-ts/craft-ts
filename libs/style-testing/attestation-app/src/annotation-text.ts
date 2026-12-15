@@ -142,12 +142,3 @@ export const noteForMention = (text: string, id: number): string => {
   const to = next?.index ?? text.length;
   return proseOf(text.slice(self.index + self[0].length, to)) || proseOf(text);
 };
-
-export const eventValue = (event: Event): string => {
-  const target = event.target;
-  return target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-    ? target.value
-    : '';
-};

@@ -79,7 +79,7 @@ export const ReviewLiveEvidence = craftComponent(
       toggleChrome,
       overlayLabel,
       zoom,
-      changeZoomFromEvent,
+      changeZoom,
       helpHidden,
       helpText,
       member,
@@ -253,7 +253,7 @@ export const ReviewLiveEvidence = craftComponent(
               id: 'evidence-zoom',
               'aria-label': 'Evidence zoom',
               value: zoom,
-              change: changeZoomFromEvent,
+              change: (event) => changeZoom(event.currentTarget.value),
             },
             [
               option({ value: 'fit' }, function* () {

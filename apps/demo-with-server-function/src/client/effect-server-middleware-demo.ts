@@ -147,7 +147,7 @@ const EffectServerMiddlewareDemo = craftComponent(
                   'aria-label': 'User filter',
                   *input(event) {
                     yield* (yield* EffectServerMiddlewareDemoView()).filter.setEffectMiddlewareFilter(
-                      event.target.value,
+                      event.currentTarget.value,
                     );
                   },
                 }),
