@@ -89,6 +89,29 @@ export const { slowPageRoutes } = craftRoutes('slowPage', [
       }),
     },
   ),
+  // A quiet day: the route holds on a report that is always empty, so the
+  // `REPORT_EMPTY` handler renders the empty-report component — the same
+  // outcome, every time, for whoever navigates here (see the link on the page).
+  craftRoute(
+    'quiet',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./slow-page')).then(
+          ({ default: component }) => component,
+        ),
+      ),
+      holdUntil: function* () {
+        return (yield* SlowReport()).quietReport;
+      },
+    },
+    {
+      REPORT_EMPTY: craftExceptionHandler(function* ({ renderComponent }) {
+        return renderComponent({
+          loadComponent: () => import('./empty-report'),
+        });
+      }),
+    },
+  ),
 ]);
 
 // Required-handler safety net for routes authored with the 2-arg `craftRoute()` form.
