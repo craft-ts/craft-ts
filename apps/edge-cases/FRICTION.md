@@ -20,7 +20,6 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | F-12 | Pas de restauration de scroll (fenêtre ni élément) | SCROLL-01 (`it.todo`) | Mémoriser `scrollY` par URL dans un service | Option de routeur `scrollRestoration` + `data-scroll-restoration-id` |
 | F-13 | Pas de préchargement à l’intention (`preload="intent"`) | PRELOAD-01 (`it.todo`) | Appeler le loader au `mouseenter` à la main | Option de `CraftRouterLink` appelant le resolve, avec réutilisation du résultat |
 | F-14 | Un seul ordre d’exécution des effets : pas de phases `pre` / `post` / `sync` | REACT-40 (sans test) | Ordonner par création | Option `flush` sur `craftWatch` |
-| F-15 | Les `resolve` d’un parent puis de son enfant s’exécutent en cascade (enfant à +400 ms après le parent), pas en parallèle | LOAD-03 (`it.fails`) | Remonter le `resolve` de l’enfant dans le parent | Lancer tous les resolve de la branche concernée ensemble, comme les loaders TanStack |
 | F-16 | Pas de garde `submitting` : un second `submit()` pendant l’envoi lance une seconde mutation | FORM-03 (`it.fails`) | Tester `isSubmitting` avant d’appeler `submit()` | Ignorer (ou attendre) un `submit()` quand une soumission est en cours |
 | F-17 | Une valeur littérale ne se passe pas à un input de composant : il faut un `Yieldable` (`() => 'x'`) | TYPE-08 (🟡) | Envelopper : `() => valeur` | Accepter `T \| Yieldable<[], T>` côté appelant |
 | F-20 | Pas de rechargement périodique (`refetchInterval`) | ASYNC-15 (sans test) | `craftWatch` + `craftSleep` + `reload()` | Option `interval` sur `query` |
@@ -35,6 +34,7 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 |---|---|---|---|
 | F-18 | Le handler d’exception de route ne recevait pas l’URL visée | `attemptedUrl` dans le contexte du handler (`craftExceptionHandler(function* ({ attemptedUrl, redirectUrl }) { return redirectUrl('/login?redirect=' + encodeURIComponent(attemptedUrl)); })`) | KS-07, `craft-guard-runtime.spec.ts` |
 | F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` effondrait l’inférence de `Def` (`pendingComponent` rejeté comme propriété inconnue) | `craftResolve` renvoie `NoInfer<CraftResolveResultFn<Fn>>` : le type de retour contextuel (`resolve?: CraftRouteResolve` de la contrainte) ne participe plus à l’inférence | `craft-resolve.spec.ts`, port kitchen-sink (resolve en ligne) |
+| F-15 | Les `resolve` d’un parent puis de son enfant s’exécutaient en cascade : l’outlet enfant n’existe qu’une fois le parent affiché | Dès que les guards du parent passent, l’outlet démarre les chaînes (guard + resolve) des descendants qui ont un `resolve` ; l’outlet enfant adopte leur résultat (rejoué s’il a échoué, p. ex. providers du composant parent absents). Opt-out déclaratif : `resolveAfterParent: true` sur la route enfant. Aucune dépendance explicite parent→enfant n’existait dans l’API (le `resolve` ne reçoit que `(route, state)`) : l’opt-out la rend explicite | `libs/component/src/lib/craft-router-outlet-nested-resolve.spec.ts`, LOAD-03 |
 
 ## Surprises (comportements corrects mais à connaître)
 
@@ -47,3 +47,4 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 - `forNode` sur une source `any` perd le type des items.
 - Pas d’autofocus ni de `ref` : une directive (`craftNodeDirective`) est nécessaire.
 - Le résultat de `craftRoutes('x', …)` s’appelle `xRoutes`.
+- Un enfant écrit en ligne (`craftRoute('p', { children: [craftRoute('c', { resolve })] })`) n’est pas compilé : ses `canActivate` / `resolve` sont ignorés, et l’outlet enfant retombe sur `match.data` fusionné, donc rejoue la chaîne **du parent** (c’est ce qui produisait la « cascade » de LOAD-03). Il faut `children: childRoutes.toRoutes()` (un `craftRoutes` par niveau). Proposition : compiler les enfants inline avec `craftRoute` (ou lever une erreur) et ne plus retomber sur `match.data` pour lire le meta (`craft-router-outlet.ts`, `activated.route.data ?? activated.data`).

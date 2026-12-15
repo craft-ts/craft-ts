@@ -238,7 +238,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 |---|---|---|---|
 | LOAD-01 | pending UI : la page quittée reste (stay), puis le pending apparaît, puis la cible | [TanStack pendingMs/pendingMinMs « pending component »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | LOAD-02 | navigation rapide (sous stayMs) : jamais de pending ni de page blanche | [TanStack « pendingMs avoids flash »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
-| LOAD-03 | resolvers parent + enfant en parallèle : durée ≈ max, pas somme | [TanStack « loaders run in parallel »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.fails` — F-15 |
+| LOAD-03 | resolvers parent + enfant en parallèle : durée ≈ max, pas somme | [TanStack « loaders run in parallel »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | LOAD-04 | données différées : le squelette s’affiche tout de suite, le contenu remplace à la résolution | [TanStack deferred-data « defer + Await »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
 ## Routage — blocage (`BLOCK-*`)
@@ -381,7 +381,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Routage — correspondance et search typé | 3 | 0 | 1 | 2 | 6 |
 | Routage — guards | 2 | 0 | 0 | 0 | 2 |
 | Routage — navigation | 4 | 0 | 0 | 0 | 4 |
-| Routage — loaders / pending | 3 | 0 | 1 | 0 | 4 |
+| Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
 | Routage — blocage | 0 | 0 | 1 | 0 | 1 |
 | Routage — scroll | 0 | 0 | 1 | 0 | 1 |
 | Routage — préchargement | 0 | 0 | 1 | 0 | 1 |
@@ -392,4 +392,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 179 | 1 | 28 | 9 | 217 |
+| **Total** | 180 | 1 | 27 | 9 | 217 |

@@ -73,6 +73,9 @@ import {
 import {
   provideCraftChildMatch,
   provideCraftMatch,
+  provideCraftPreparedRouteChains,
+  ɵinjectCraftPreparedRouteChains,
+  type CraftPreparedRouteChains,
   ɵinjectCraftChildMatch,
   ɵinjectCraftHistory,
   ɵinjectCraftMatch,
@@ -230,6 +233,9 @@ export class CraftRouterOutletController {
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
   private a11yHasCompletedInitialActivation = false;
+  /** Shared by every outlet of a nested activation: see {@link prepareDescendants}. */
+  private readonly preparedChains: CraftPreparedRouteChains =
+    ɵinjectCraftPreparedRouteChains() ?? new Map();
 
   readonly displayedComponent: CraftWritableSignal<Type<unknown> | null> =
     craftSignal<Type<unknown> | null>(null);
@@ -373,29 +379,16 @@ export class CraftRouterOutletController {
     this._match = activated;
     this._liveMatch = craftSignal(activated);
     this._childMatch = craftSignal(child);
-    const routeProviders = activated.route.providers;
-    this._activeRouteInjector = CraftInjector.create({
-      providers: [
-        provideCraftMatch(this._liveMatch),
-        provideCraftChildMatch(this._childMatch),
-        ...(Array.isArray(routeProviders) ? (routeProviders as never[]) : []),
-      ],
-      parent: environmentInjector ?? this.rootInjector,
-      name: 'CraftRouterOutlet',
-    });
+    this._activeRouteInjector = this.createRouteInjector(
+      activated,
+      this._liveMatch,
+      this._childMatch,
+      environmentInjector ?? this.rootInjector,
+    );
 
     this.publishViewTransitionPayload();
 
-    const leafMeta = getCraftRouteMeta(
-      (activated.route.data ?? activated.data) as Record<
-        string | symbol,
-        unknown
-      >,
-    );
-    const meta = composeRouteMetas(
-      collectAncestorGuardMetas(match, activated),
-      leafMeta ?? null,
-    );
+    const meta = routeMetaFor(match, activated);
     this._meta = meta ?? null;
     this.clearExceptionSinks(meta);
     const activation = this.finishActivation(activated, meta ?? null);
@@ -406,6 +399,110 @@ export class CraftRouterOutletController {
     } else {
       void activation;
     }
+  }
+
+  private createRouteInjector(
+    activated: CraftMatch,
+    liveMatch: CraftWritableSignal<CraftMatch>,
+    childMatch: CraftWritableSignal<CraftMatch | null>,
+    parent: CraftInjector,
+  ): CraftInjector {
+    const routeProviders = activated.route.providers;
+    return CraftInjector.create({
+      providers: [
+        provideCraftMatch(liveMatch),
+        provideCraftChildMatch(childMatch),
+        provideCraftPreparedRouteChains(this.preparedChains),
+        ...(Array.isArray(routeProviders) ? (routeProviders as never[]) : []),
+      ],
+      parent,
+      name: 'CraftRouterOutlet',
+    });
+  }
+
+  /**
+   * Starts the chains of the descendant routes that have a `resolve`, now that
+   * this route's guards have passed, so a nested route costs its slowest
+   * resolve instead of the sum of its ancestors'. Each chain runs in a sibling
+   * injector built like the one its outlet will create (same route providers,
+   * same match signals; only the parent component's own providers are missing),
+   * and the outlet adopts its outcome when it activates. A chain that threw is
+   * run again by the outlet, so a resolve that needs the parent's component
+   * providers still works. Routes marked `resolveAfterParent`, and everything
+   * below them, are left to the outlet.
+   */
+  private prepareDescendants(navId: number): void {
+    if (this._navId !== navId || !this._activeRouteInjector) return;
+    const url = this.router.url;
+    let incoming = this._childMatch?.() ?? null;
+    let parent = this._activeRouteInjector;
+    while (incoming) {
+      const { activated, child } = sliceCraftMatchForOutlet(incoming);
+      const meta = routeMetaFor(incoming, activated);
+      if (meta?.resolveAfterParent) return;
+      const injector = this.createRouteInjector(
+        activated,
+        craftSignal(activated),
+        craftSignal(child),
+        parent,
+      );
+      if (
+        meta?.resolve &&
+        this.preparedChains.get(activated.route)?.url !== url
+      ) {
+        const outcome = this.startChain(
+          activated,
+          meta,
+          injector,
+          'enter',
+        ).catch((error): RouteChainOutcome => ({ kind: 'thrownError', error }));
+        this.preparedChains.set(activated.route, {
+          url,
+          match: activated,
+          outcome,
+        });
+      }
+      incoming = child;
+      parent = injector;
+    }
+  }
+
+  private takePreparedChain(
+    match: CraftMatch,
+  ): Promise<RouteChainOutcome> | null {
+    const prepared = this.preparedChains.get(match.route);
+    this.preparedChains.delete(match.route);
+    return prepared &&
+      prepared.url === this.router.url &&
+      isSameActivation(prepared.match, match)
+      ? (prepared.outcome as Promise<RouteChainOutcome>)
+      : null;
+  }
+
+  private startChain(
+    match: CraftMatch,
+    meta: CraftRouteMeta,
+    injector: CraftInjector,
+    phase: 'enter' | 'active',
+    afterGuards?: () => void,
+  ): Promise<RouteChainOutcome> {
+    const routeSnapshot = matchToSnapshot(match);
+    const stateSnapshot = { url: this.router.url, root: routeSnapshot };
+    return this.chainRunner(
+      {
+        match: meta.match?.(routeSnapshot as never, stateSnapshot as never),
+        guard: meta.guard?.(routeSnapshot as never, stateSnapshot as never),
+        resolve:
+          phase === 'enter'
+            ? meta.resolve?.(routeSnapshot as never, stateSnapshot as never)
+            : undefined,
+        afterGuards,
+      },
+      injector,
+      this.router as import('./craft-router').CraftRouter,
+      meta.handleExceptions,
+      phase,
+    );
   }
 
   private async finishActivation(
@@ -482,8 +579,6 @@ export class CraftRouterOutletController {
   ): Promise<void> {
     const navId = ++this._navId;
     const injector = this._activeRouteInjector ?? this.rootInjector;
-    const routeSnapshot = matchToSnapshot(this._match!);
-    const stateSnapshot = { url: this.router.url, root: routeSnapshot };
 
     this.state.set('stay');
     void this.resolvePendingComponent(meta);
@@ -535,19 +630,24 @@ export class CraftRouterOutletController {
       },
     );
 
-    return this.chainRunner(
-      {
-        match: meta.match?.(routeSnapshot as never, stateSnapshot as never),
-        guard: meta.guard?.(routeSnapshot as never, stateSnapshot as never),
-        resolve:
-          phase === 'enter'
-            ? meta.resolve?.(routeSnapshot as never, stateSnapshot as never)
-            : undefined,
-      },
-      injector,
-      this.router as import('./craft-router').CraftRouter,
-      meta.handleExceptions,
-      phase,
+    const match = this._match!;
+    const run = () =>
+      this.startChain(
+        match,
+        meta,
+        injector,
+        phase,
+        phase === 'enter' && meta.resolve
+          ? () => this.prepareDescendants(navId)
+          : undefined,
+      );
+    const prepared = phase === 'enter' ? this.takePreparedChain(match) : null;
+    return (
+      prepared
+        ? prepared.then((outcome) =>
+            outcome.kind === 'thrownError' ? run() : outcome,
+          )
+        : run()
     ).then(
       (outcome) => {
         if (this._navId === navId) {
@@ -1026,6 +1126,19 @@ function silentRouter(): CraftRouterNavigationApi {
     serializeUrl: (tree) => tree.toString(),
     getCurrentNavigation: () => null,
   };
+}
+
+function routeMetaFor(
+  fullMatch: CraftMatch,
+  activated: CraftMatch,
+): CraftRouteMeta | null {
+  const leafMeta = getCraftRouteMeta(
+    (activated.route.data ?? activated.data) as Record<string | symbol, unknown>,
+  );
+  return composeRouteMetas(
+    collectAncestorGuardMetas(fullMatch, activated),
+    leafMeta ?? null,
+  );
 }
 
 function collectAncestorGuardMetas(

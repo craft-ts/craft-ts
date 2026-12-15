@@ -293,37 +293,39 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     r.rendered.destroy();
   });
 
-  // Mesuré : le resolve de l’enfant démarre à +400 ms, après celui du parent (cascade). FRICTION: F-15
-  it.fails('[LOAD-03] resolvers parent + enfant en parallèle : durée ≈ max, pas somme — TanStack « loaders run in parallel »', async () => {
+  // Un parent et son enfant (compilé par son propre `craftRoutes`) : les resolve partent ensemble. FRICTION: F-15 (corrigé)
+  it('[LOAD-03] resolvers parent + enfant en parallèle : durée ≈ max, pas somme — TanStack « loaders run in parallel »', async () => {
     vi.useFakeTimers();
-    const started: number[] = [];
-    const tracked = (ms: number) =>
+    const started: Array<[string, number]> = [];
+    const tracked = (name: string, ms: number) =>
       craftResolve(function* () {
-        started.push(Date.now());
+        started.push([name, Date.now()]);
         yield* craftSleep(ms);
         return ms;
       });
+    // Un enfant écrit en ligne dans `children: [craftRoute(…)]` perd ses guards/resolve :
+    // il doit être compilé par son propre `craftRoutes`.
+    const { edgeParallelChildRoutes } = craftRoutes('edgeParallelChild', [
+      craftRoute('child', { ...lazy('ChildPage'), resolve: tracked('child', 400) }),
+    ]);
     const { edgeParallelRoutes } = craftRoutes('edgeParallel', [
       craftRoute('home', { ...lazy('Home') }),
       craftRoute('parent', {
         ...loadCraftComponent(async () => parentShell),
-        resolve: tracked(400),
-        children: [
-          craftRoute('child', { ...lazy('ChildPage'), resolve: tracked(400) }),
-        ],
+        resolve: tracked('parent', 400),
+        children: edgeParallelChildRoutes.toRoutes(),
       } as never),
     ]);
     const r = await mountRouter(edgeParallelRoutes.toRoutes(), '/home');
+    await r.rendered.flush();
     const t0 = Date.now();
     const nav = r.router.navigateByUrl('/parent/child');
     await vi.advanceTimersByTimeAsync(1200);
     await nav;
     await r.rendered.flush();
-    const spread = Math.max(...started) - Math.min(...started);
-    expect(started).toHaveLength(2);
-    expect(spread).toBeLessThan(100);
-    expect(Date.now() - t0).toBeLessThanOrEqual(1200);
-    expect(Math.max(...started) - t0).toBeLessThan(100);
+    expect(started.map(([name]) => name).sort()).toEqual(['child', 'parent']);
+    expect(Math.max(...started.map(([, at]) => at)) - t0).toBeLessThan(100);
+    expect(r.text()).toBe('ParentPageChildPage');
     r.rendered.destroy();
   });
 

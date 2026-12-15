@@ -1147,6 +1147,14 @@ type CraftRouteUxFields = {
   pendingMinMs?: number;
   reactiveGuards?: boolean;
   /**
+   * By default a child route's `canActivate` / `resolve` start as soon as the
+   * parent's guards have passed, in parallel with the parent's own `resolve`
+   * (the cost of a nested route is the slowest resolve, not their sum). Set
+   * `true` when this route's guards or resolve need what only exists once the
+   * parent is displayed: its resolved data or its component-level providers.
+   */
+  resolveAfterParent?: boolean;
+  /**
    * Opt this route into the {@link CraftRouterOutletController}-driven view
    * transition by
    * declaring the shared-element payload shape via `viewTransitionPayload<T>()`.
@@ -3213,6 +3221,7 @@ export function craftRoutes<
       blankMs,
       pendingMinMs,
       reactiveGuards,
+      resolveAfterParent,
       withLoaderViewTransitionImage,
       ...hostRoute
     } = route;
@@ -3269,6 +3278,7 @@ export function craftRoutes<
           blankMs,
           pendingMinMs,
           reactiveGuards: reactiveGuards ?? true,
+          resolveAfterParent: resolveAfterParent === true,
           withLoaderViewTransitionImage:
             withLoaderViewTransitionImage !== undefined,
         }

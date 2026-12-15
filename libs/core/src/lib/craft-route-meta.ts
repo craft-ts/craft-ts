@@ -58,6 +58,12 @@ export interface CraftRouteMeta {
   /** Keep `canActivate` under reactive observation while active (default `true`). */
   readonly reactiveGuards: boolean;
   /**
+   * Wait for the parent route to be displayed before running this route's
+   * guards and resolve (default `false`: they start as soon as the parent's
+   * guards pass, in parallel with the parent's own resolve).
+   */
+  readonly resolveAfterParent?: boolean;
+  /**
    * This route opted into a shared-element view transition: the outlet drives
    * `document.startViewTransition()` around its swaps and skips the `'blank'`
    * phase so the morph bridges `previous page → pending skeleton → target`.

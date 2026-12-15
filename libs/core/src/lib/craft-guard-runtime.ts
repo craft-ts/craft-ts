@@ -126,6 +126,11 @@ export interface CraftRouteChainSteps {
   guard?: Generator<unknown, unknown, unknown>;
   /** `resolve` generator — its success value is the route's resolved data. */
   resolve?: Generator<unknown, unknown, unknown>;
+  /**
+   * Called once `match` and `guard` have passed, just before `resolve` starts.
+   * The outlet uses it to start the descendants' chains in parallel.
+   */
+  afterGuards?: () => void;
 }
 
 function mapOutcome(
@@ -375,6 +380,8 @@ async function runCraftRouteChainAsyncInternal(
 
       guardData = result.data;
     }
+
+    steps.afterGuards?.();
 
     let resolveData: unknown;
 
