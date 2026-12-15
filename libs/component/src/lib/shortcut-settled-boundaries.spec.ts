@@ -1,5 +1,5 @@
 // A template that binds a settled read through its service shortcut is held to
-// the same two boundaries as one that binds the member itself: a `pendingNode`
+// the same two answers as one that binds the member itself: an `asyncStateNode`
 // for its source, a `catchNode` for exactly its codes.
 import {
   craftComputed,
@@ -11,7 +11,14 @@ import {
   state,
 } from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { catchNode, craftComponent, p, pendingNode, span } from '../index';
+import {
+  asyncStateNode,
+  catchNode,
+  craftComponent,
+  div,
+  p,
+  span,
+} from '../index';
 import type {
   CraftNodeChildrenPendingSources,
   CraftNodeChildrenSettledExceptions,
@@ -51,16 +58,17 @@ describe('a settled read bound through a service shortcut', () => {
     >().toEqualTypeOf<'NOT_AUTHENTICATED' | 'NOT_FOUND'>();
   });
 
-  it('is accepted once both boundaries cover it', () => {
+  it('is accepted once the node and the catchNode cover it', () => {
     const Card = craftComponent('ShortcutSettledCard', function* () {
-      return span(Profile.welcome)
-        .pipe(pendingNode({ fallback: () => p('Loading…') }))
-        .pipe(
+      return div([
+        asyncStateNode(Profile.user, { loading: () => p('Loading…') }),
+        span(Profile.welcome).pipe(
           catchNode.exhaustive({
             NOT_AUTHENTICATED: () => p('Sign in first'),
             NOT_FOUND: () => p('Nobody here'),
           }),
-        );
+        ),
+      ]);
     });
 
     expect(typeof Card).toBe('function');
@@ -72,9 +80,10 @@ describe('a settled read bound through a service shortcut', () => {
         'ShortcutSettledUncaught',
         // @ts-expect-error - NOT_AUTHENTICATED and NOT_FOUND are not caught.
         function* () {
-          return span(Profile.welcome).pipe(
-            pendingNode({ fallback: () => p('Loading…') }),
-          );
+          return div([
+            asyncStateNode(Profile.user, { loading: () => p('Loading…') }),
+            span(Profile.welcome),
+          ]);
         },
       );
 

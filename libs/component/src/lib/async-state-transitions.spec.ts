@@ -112,7 +112,7 @@ it('does not render the empty block of a suspended collection', async () => {
   }
 });
 
-it('moves the same token from an ancestor idle slot to a local loading slot and back', async () => {
+it('moves the same source from idle to loading and back, with a boundary hiding the list', async () => {
   const id = craftSignal<string | undefined>(undefined);
   const app = craftComponent('nestedStateDelegation', function* () {
     const a = yield* query('a', {
@@ -123,10 +123,11 @@ it('moves the same token from an ancestor idle slot to a local loading slot and 
       },
     });
     return div([
-      forNode(a.settledValue, { track: (x) => x }, () => span('row')),
-    ])
-      .pipe(pendingNode({ fallback: loading }))
-      .pipe(pendingNode({ idle }));
+      asyncStateNode(a, { loading, idle }),
+      div([
+        forNode(a.settledValue, { track: (x) => x }, () => span('row')),
+      ]).pipe(pendingNode()),
+    ]);
   });
   const { nativeElement: el, destroy, flush } = await renderCraftComponent(app);
   try {
@@ -169,9 +170,10 @@ it.each([true, false])(
       const right = forNode(b.settledValue, { track: (x) => x }, () =>
         span('b'),
       );
-      return div(first ? [left, right] : [right, left]).pipe(
-        pendingNode({ idle, fallback: loading }),
-      );
+      return div([
+        asyncStateNode([a, b], { idle, loading }),
+        div(first ? [left, right] : [right, left]).pipe(pendingNode()),
+      ]);
     });
     const {
       nativeElement: el,
@@ -182,7 +184,8 @@ it.each([true, false])(
       expect(el.textContent).toBe('busy');
       await vi.runAllTimersAsync();
       await flush();
-      expect(el.textContent).toBe('idle');
+      // Idle holds no boundary: only the read that has not started stays out.
+      expect(el.textContent).toBe('idleb');
     } finally {
       destroy();
     }
@@ -260,9 +263,10 @@ it('announces repeated saves even with a retained value and only a dependent que
         'save',
       ),
       asyncStateNode(save, { loading }),
+      asyncStateNode(rows, { loading: () => [], reloading: () => [] }),
       div([
         forNode(rows.settledValue, { track: (x) => x }, () => span('row')),
-      ]).pipe(pendingNode({ fallback: () => [], reloading: () => [] })),
+      ]).pipe(pendingNode()),
     ]);
   });
   const { nativeElement: el, destroy, flush } = await renderCraftComponent(app);

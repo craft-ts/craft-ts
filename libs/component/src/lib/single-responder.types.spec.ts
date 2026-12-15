@@ -149,7 +149,9 @@ describe('single responder: a hidden answer is refused (B1)', () => {
       ]);
     };
     expectTypeOf<Errors<typeof detached>>().toEqualTypeOf<{
-      readonly ERROR_async_state_answered_inside_a_pendingNode: 'users:loading';
+      readonly ERROR_async_state_answered_inside_a_pendingNode:
+        | 'users:loading'
+        | 'users:exception:A';
     }>();
   });
 });

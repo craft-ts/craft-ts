@@ -5,10 +5,10 @@ import {
   query,
   settled,
   state,
-  craftPrivate,
 } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import {
+  asyncStateNode,
   craftComponent,
   withProviders,
   div,
@@ -25,12 +25,10 @@ describe('Craft server renderer without browser globals', () => {
       { name: 'nodeSsrAppView', providedIn: 'toProvide' },
       function* () {
         yield* state('title', 'server');
-        const result = yield* craftPrivate(
-          query('nodeQuery', {
-            params: () => true,
-            loader: async () => 'resolved in node',
-          }),
-        );
+        const result = yield* query('nodeQuery', {
+          params: () => true,
+          loader: async () => 'resolved in node',
+        });
         yield* craftComputed('resolved', function* () {
           return yield* settled(result);
         });
@@ -38,13 +36,16 @@ describe('Craft server renderer without browser globals', () => {
     );
 
     const app = craftComponent('NodeSsrApp', function* () {
-      const { title, resolved } = yield* NodeSsrAppView();
+      const { title, resolved, nodeQuery } = yield* NodeSsrAppView();
       return div([
-        p(title),
-        span(function* () {
-          return String(yield* resolved());
-        }),
-      ]).pipe(pendingNode({ ssr: 'block', fallback: () => p('pending') }));
+        asyncStateNode(nodeQuery, { loading: () => p('pending') }),
+        div([
+          p(title),
+          span(function* () {
+            return String(yield* resolved());
+          }),
+        ]).pipe(pendingNode({ ssr: 'block' })),
+      ]);
     }).pipe(withProviders(() => [provideNodeSsrAppView()]));
 
     expect(globalThis.document).toBeUndefined();

@@ -158,27 +158,23 @@ type AsyncStateNeverIdleCheck<IdleNames extends string, Handlers> = [
     : unknown
   : unknown;
 
+/** The codes a handler set names, under `exception` and `reloadException`. */
+type HandledCodeKeys<Handlers> =
+  | (Handlers extends { readonly exception: infer Handled }
+      ? Extract<keyof Handled, string>
+      : never)
+  | (Handlers extends { readonly reloadException: infer Reloaded }
+      ? Extract<keyof Reloaded, string>
+      : never);
+
 /** A handler for a code the sources never raise is refused where it is written. */
 type AsyncStateExtraCodesCheck<Codes extends string, Handlers> = [
-  Exclude<
-    Extract<
-      keyof (Handlers extends { readonly exception: infer Handled }
-        ? Handled
-        : {}),
-      string
-    >,
-    Codes
-  >,
+  Exclude<HandledCodeKeys<Handlers>, Codes>,
 ] extends [never]
   ? unknown
   : {
       readonly 'asyncStateNode has exception handlers for codes the sources never raise': Exclude<
-        Extract<
-          keyof (Handlers extends { readonly exception: infer Handled }
-            ? Handled
-            : {}),
-          string
-        >,
+        HandledCodeKeys<Handlers>,
         Codes
       >;
     };

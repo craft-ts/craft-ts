@@ -2,7 +2,6 @@
 import {
   craftComputed,
   CraftFieldDirective,
-  craftPrivate,
   craftService,
   cRequired,
   insertForm,
@@ -15,6 +14,7 @@ import {
 } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
 import {
+  asyncStateNode,
   craftComponent,
   div,
   fieldErrorNode,
@@ -108,27 +108,28 @@ describe('SSR request isolation', () => {
       { name: 'SsrIsolationVisitor', providedIn: 'global' },
       function* () {
         const request = ++builds;
-        const visitor = yield* craftPrivate(
-          query('visitor', {
-            params: () => true,
-            loader: () =>
-              new Promise<string>((resolve) => {
-                releases[request - 1] = () => resolve(`visitor ${request}`);
-              }),
-          }),
-        );
+        const visitor = yield* query('visitor', {
+          params: () => true,
+          loader: () =>
+            new Promise<string>((resolve) => {
+              releases[request - 1] = () => resolve(`visitor ${request}`);
+            }),
+        });
         yield* craftComputed('name', function* () {
           return yield* settled(visitor);
         });
       },
     );
     const App = craftComponent('SsrIsolationVisitorApp', function* () {
-      const { name } = yield* SsrIsolationVisitor();
+      const { name, visitor } = yield* SsrIsolationVisitor();
       return div([
-        span({ class: 'visitor' }, function* () {
-          return String(yield* name());
-        }),
-      ]).pipe(pendingNode({ ssr: 'block', fallback: () => p('loading') }));
+        asyncStateNode(visitor, { loading: () => p('loading') }),
+        div([
+          span({ class: 'visitor' }, function* () {
+            return String(yield* name());
+          }),
+        ]).pipe(pendingNode({ ssr: 'block' })),
+      ]);
     });
     const config = configFor(App);
     const legacyTransfer = { transfer: { mode: 'legacy' } } as const;

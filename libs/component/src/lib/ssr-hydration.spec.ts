@@ -14,7 +14,6 @@ import {
   query,
   settled,
   state,
-  craftPrivate,
   type CraftServiceInput,
   craftMethod,
   withProviders,
@@ -22,6 +21,7 @@ import {
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  asyncStateNode,
   button,
   content,
   CraftRouterOutlet,
@@ -120,16 +120,14 @@ describe('Craft SSR and hydration', () => {
     const { SsrQueryAppView, provideSsrQueryAppView } = craftService(
       { name: 'ssrQueryAppView', providedIn: 'toProvide' },
       function* () {
-        const users = yield* craftPrivate(
-          query('users', {
-            params: () => true,
-            loader: async () => {
-              loads += 1;
-              await Promise.resolve();
-              return [{ id: '42', name: 'Ada' }];
-            },
-          }),
-        );
+        const users = yield* query('users', {
+          params: () => true,
+          loader: async () => {
+            loads += 1;
+            await Promise.resolve();
+            return [{ id: '42', name: 'Ada' }];
+          },
+        });
         yield* craftComputed('firstName', function* () {
           return (yield* settled(users))[0].name;
         });
@@ -138,16 +136,14 @@ describe('Craft SSR and hydration', () => {
 
     let loads = 0;
     const app = craftComponent('SsrQueryApp', function* () {
-      const { firstName } = yield* SsrQueryAppView();
+      const { firstName, users } = yield* SsrQueryAppView();
       return div([
-        span({ class: 'name' }, firstName),
-        button({ class: 'action', click: () => undefined }, 'action'),
-      ]).pipe(
-        pendingNode({
-          ssr: 'block',
-          fallback: () => p('loading'),
-        }),
-      );
+        asyncStateNode(users, { loading: () => p('loading') }),
+        div([
+          span({ class: 'name' }, firstName),
+          button({ class: 'action', click: () => undefined }, 'action'),
+        ]).pipe(pendingNode({ ssr: 'block' })),
+      ]);
     }).pipe(withProviders(() => [provideSsrQueryAppView()]));
     const config = configFor(app);
     const rendered = await renderCraft({
@@ -215,12 +211,10 @@ describe('Craft SSR and hydration', () => {
     const { SsrFallbackView, provideSsrFallbackView } = craftService(
       { name: 'ssrFallbackView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(
-          query('slow', {
-            params: () => true,
-            loader: never,
-          }),
-        );
+        const value = yield* query('slow', {
+          params: () => true,
+          loader: never,
+        });
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -229,12 +223,15 @@ describe('Craft SSR and hydration', () => {
 
     const never = () => new Promise<string>(() => undefined);
     const withPolicy = craftComponent('SsrFallback', function* () {
-      const { text } = yield* SsrFallbackView();
-      return div(
-        span(function* () {
-          return String(yield* text());
-        }),
-      ).pipe(pendingNode({ ssr: 'fallback', fallback: () => p('skeleton') }));
+      const { text, slow } = yield* SsrFallbackView();
+      return div([
+        asyncStateNode(slow, { loading: () => p('skeleton') }),
+        div(
+          span(function* () {
+            return String(yield* text());
+          }),
+        ).pipe(pendingNode({ ssr: 'fallback' })),
+      ]);
     }).pipe(withProviders(() => [provideSsrFallbackView()]));
     const fallback = await renderCraft({
       config: configFor(withPolicy),
@@ -245,12 +242,10 @@ describe('Craft SSR and hydration', () => {
     const { SsrUndeclaredView, provideSsrUndeclaredView } = craftService(
       { name: 'ssrUndeclaredView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(
-          query('undeclared', {
-            params: () => true,
-            loader: never,
-          }),
-        );
+        const value = yield* query('undeclared', {
+          params: () => true,
+          loader: never,
+        });
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -258,12 +253,15 @@ describe('Craft SSR and hydration', () => {
     );
 
     const withoutPolicy = craftComponent('SsrUndeclared', function* () {
-      const { text } = yield* SsrUndeclaredView();
-      return div(
-        span(function* () {
-          return String(yield* text());
-        }),
-      ).pipe(pendingNode({ fallback: () => p('waiting') }));
+      const { text, undeclared } = yield* SsrUndeclaredView();
+      return div([
+        asyncStateNode(undeclared, { loading: () => p('waiting') }),
+        div(
+          span(function* () {
+            return String(yield* text());
+          }),
+        ).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideSsrUndeclaredView()]));
     await expect(
       renderCraft({ config: configFor(withoutPolicy), timeoutMs: 20 }),
@@ -274,12 +272,10 @@ describe('Craft SSR and hydration', () => {
     const { SsrNeverSettlesView, provideSsrNeverSettlesView } = craftService(
       { name: 'ssrNeverSettlesView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(
-          query('neverSettles', {
-            params: () => true,
-            loader: () => new Promise<string>(() => undefined),
-          }),
-        );
+        const value = yield* query('neverSettles', {
+          params: () => true,
+          loader: () => new Promise<string>(() => undefined),
+        });
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -287,12 +283,15 @@ describe('Craft SSR and hydration', () => {
     );
 
     const app = craftComponent('SsrNeverSettles', function* () {
-      const { text } = yield* SsrNeverSettlesView();
-      return div(
-        span(function* () {
-          return String(yield* text());
-        }),
-      ).pipe(pendingNode({ fallback: () => p('waiting') }));
+      const { text, neverSettles } = yield* SsrNeverSettlesView();
+      return div([
+        asyncStateNode(neverSettles, { loading: () => p('waiting') }),
+        div(
+          span(function* () {
+            return String(yield* text());
+          }),
+        ).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideSsrNeverSettlesView()]));
     const config = {
       providers: [
@@ -322,15 +321,13 @@ describe('Craft SSR and hydration', () => {
       craftService(
         { name: 'routePolicyDefaultView', providedIn: 'toProvide' },
         function* () {
-          const value = yield* craftPrivate(
-            query('routeValue', {
-              params: () => true,
-              loader: async () => {
-                routeLoads += 1;
-                return 'route ready';
-              },
-            }),
-          );
+          const value = yield* query('routeValue', {
+            params: () => true,
+            loader: async () => {
+              routeLoads += 1;
+              return 'route ready';
+            },
+          });
           yield* craftComputed('text', function* () {
             return yield* settled(value);
           });
@@ -339,12 +336,15 @@ describe('Craft SSR and hydration', () => {
 
     let routeLoads = 0;
     const routeDefault = craftComponent('RoutePolicyDefault', function* () {
-      const { text } = yield* RoutePolicyDefaultView();
-      return div(
-        span(function* () {
-          return String(yield* text());
-        }),
-      ).pipe(pendingNode({ fallback: () => p('route shell') }));
+      const { text, routeValue } = yield* RoutePolicyDefaultView();
+      return div([
+        asyncStateNode(routeValue, { loading: () => p('route shell') }),
+        div(
+          span(function* () {
+            return String(yield* text());
+          }),
+        ).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideRoutePolicyDefaultView()]));
     const routeResult = await renderCraft({
       config: {
@@ -361,15 +361,13 @@ describe('Craft SSR and hydration', () => {
       craftService(
         { name: 'localClientPolicyView', providedIn: 'toProvide' },
         function* () {
-          const value = yield* craftPrivate(
-            query('clientValue', {
-              params: () => true,
-              loader: async () => {
-                clientLoads += 1;
-                return 'must not render';
-              },
-            }),
-          );
+          const value = yield* query('clientValue', {
+            params: () => true,
+            loader: async () => {
+              clientLoads += 1;
+              return 'must not render';
+            },
+          });
           yield* craftComputed('text', function* () {
             return yield* settled(value);
           });
@@ -378,12 +376,15 @@ describe('Craft SSR and hydration', () => {
 
     let clientLoads = 0;
     const localClient = craftComponent('LocalClientPolicy', function* () {
-      const { text } = yield* LocalClientPolicyView();
-      return div(
-        span(function* () {
-          return String(yield* text());
-        }),
-      ).pipe(pendingNode({ ssr: 'client', fallback: () => p('client shell') }));
+      const { text, clientValue } = yield* LocalClientPolicyView();
+      return div([
+        asyncStateNode(clientValue, { loading: () => p('client shell') }),
+        div(
+          span(function* () {
+            return String(yield* text());
+          }),
+        ).pipe(pendingNode({ ssr: 'client' })),
+      ]);
     }).pipe(withProviders(() => [provideLocalClientPolicyView()]));
     const clientResult = await renderCraft({
       config: {
@@ -402,15 +403,13 @@ describe('Craft SSR and hydration', () => {
     const { LazySsrPageView, provideLazySsrPageView } = craftService(
       { name: 'lazySsrPageView', providedIn: 'toProvide' },
       function* () {
-        const value = yield* craftPrivate(
-          query('lazyRouteValue', {
-            params: () => true,
-            loader: async () => {
-              queryLoads += 1;
-              return 'lazy route ready';
-            },
-          }),
-        );
+        const value = yield* query('lazyRouteValue', {
+          params: () => true,
+          loader: async () => {
+            queryLoads += 1;
+            return 'lazy route ready';
+          },
+        });
         yield* craftComputed('text', function* () {
           return yield* settled(value);
         });
@@ -419,10 +418,13 @@ describe('Craft SSR and hydration', () => {
 
     let queryLoads = 0;
     const page = craftComponent('LazySsrPage', function* () {
-      const { text } = yield* LazySsrPageView();
-      return p({ class: 'lazy-page' }, function* () {
-        return String(yield* text());
-      }).pipe(pendingNode({ fallback: () => p('lazy pending') }));
+      const { text, lazyRouteValue } = yield* LazySsrPageView();
+      return div([
+        asyncStateNode(lazyRouteValue, { loading: () => p('lazy pending') }),
+        p({ class: 'lazy-page' }, function* () {
+          return String(yield* text());
+        }).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideLazySsrPageView()]));
     const { ssrRoutes } = craftRoutes('ssr', [
       {
@@ -615,12 +617,10 @@ describe('Craft SSR and hydration', () => {
       craftService(
         { name: 'undeclaredRoutePageView', providedIn: 'toProvide' },
         function* () {
-          const value = yield* craftPrivate(
-            query('routeWithoutPolicy', {
-              params: () => true,
-              loader: () => new Promise<string>(() => undefined),
-            }),
-          );
+          const value = yield* query('routeWithoutPolicy', {
+            params: () => true,
+            loader: () => new Promise<string>(() => undefined),
+          });
           yield* craftComputed('text', function* () {
             return yield* settled(value);
           });
@@ -628,10 +628,13 @@ describe('Craft SSR and hydration', () => {
       );
 
     const page = craftComponent('UndeclaredRoutePage', function* () {
-      const { text } = yield* UndeclaredRoutePageView();
-      return p(function* () {
-        return String(yield* text());
-      }).pipe(pendingNode({ fallback: () => p('pending') }));
+      const { text, routeWithoutPolicy } = yield* UndeclaredRoutePageView();
+      return div([
+        asyncStateNode(routeWithoutPolicy, { loading: () => p('pending') }),
+        p(function* () {
+          return String(yield* text());
+        }).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideUndeclaredRoutePageView()]));
     const { missingPolicyRoutes } = craftRoutes('missing-policy', [
       {

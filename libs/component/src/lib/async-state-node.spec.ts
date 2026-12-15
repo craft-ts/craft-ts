@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asyncStateNode,
+  CraftUnhandledPendingError,
   button,
   craftComponent,
   div,
@@ -186,7 +187,7 @@ describe('asyncStateNode runtime', () => {
     }
   });
 
-  it('combines a local pendingNode with a component-level idle state', async () => {
+  it('answers idle and loading from one node while a boundary hides the list', async () => {
     const id = signal<string | undefined>(undefined);
     const root = craftComponent('mixedStates', function* () {
       const users = yield* query('users', {
@@ -197,25 +198,32 @@ describe('asyncStateNode runtime', () => {
         },
       });
       return div([
-        header([asyncStateNode(users, { idle: () => p('Saisissez un id') })]),
+        header([
+          asyncStateNode(users, {
+            idle: () => p('Saisissez un id'),
+            loading: () => p('Chargement…'),
+          }),
+        ]),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, () =>
             span('row'),
           ),
-        ]).pipe(pendingNode({ fallback: () => p('Chargement…') })),
+        ]).pipe(pendingNode()),
       ]);
     });
     const { nativeElement, settle, destroy } = await mount(root);
     try {
-      // Idle: the header says so, the local boundary stays out of it.
+      // Idle: the header says so, and the boundary holds nothing back.
       expect(text(nativeElement, 'header')).toBe('Saisissez un id');
       expect(nativeElement.textContent).not.toContain('Chargement…');
       id.set('a');
       await settle(1);
-      expect(text(nativeElement, 'header')).toBe('');
-      expect(nativeElement.textContent).toContain('Chargement…');
+      expect(text(nativeElement, 'header')).toBe('Chargement…');
+      // The boundary detaches the list from the document while it loads.
+      expect(nativeElement.querySelector('ul')).toBeNull();
       await settle();
-      expect(nativeElement.textContent).toBe('row');
+      expect(text(nativeElement, 'header')).toBe('');
+      expect(text(nativeElement, 'ul')).toBe('row');
       id.set(undefined);
       await settle(1);
       expect(text(nativeElement, 'header')).toBe('Saisissez un id');
@@ -403,7 +411,7 @@ describe('asyncStateNode runtime', () => {
   });
 });
 
-describe('pendingNode idle slot', () => {
+describe('idle next to a pendingNode boundary', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     document.body.replaceChildren();
@@ -412,10 +420,9 @@ describe('pendingNode idle slot', () => {
     vi.useRealTimers();
   });
 
-  type IdleBoundary = 'catchAll' | 'emptyIdle' | 'exhaustive';
   const idleComponent = (
     name: string,
-    boundary: IdleBoundary,
+    idleText: string | undefined,
     id: ReturnType<typeof signal<string | undefined>>,
   ) =>
     craftComponent(name, function* () {
@@ -426,35 +433,22 @@ describe('pendingNode idle slot', () => {
           return [{ id: params }];
         },
       });
-      const list = ul([
-        forNode(users.settledValue, { track: (user) => user.id }, () =>
-          span('row'),
-        ),
+      return div([
+        asyncStateNode(users, {
+          loading: () => p('Chargement…'),
+          idle: () => (idleText ? p(idleText) : []),
+        }),
+        ul([
+          forNode(users.settledValue, { track: (user) => user.id }, () =>
+            span('row'),
+          ),
+        ]).pipe(pendingNode()),
       ]);
-      switch (boundary) {
-        case 'catchAll':
-          return list.pipe(
-            pendingNode({
-              fallback: () => p('Chargement…'),
-              idle: () => p('Rien à charger'),
-            }),
-          );
-        case 'emptyIdle':
-          return list.pipe(
-            pendingNode({ fallback: () => p('Chargement…'), idle: () => [] }),
-          );
-        case 'exhaustive':
-          return list.pipe(
-            pendingNode.exhaustive({
-              users: { pending: () => p('Chargement…'), idle: () => p('Idle') },
-            }),
-          );
-      }
     });
 
-  it('renders the idle slot of a catch-all boundary, then the fallback', async () => {
+  it('renders the idle answer, then the loading one, then the data', async () => {
     const id = signal<string | undefined>(undefined);
-    const root = idleComponent('catchAllIdle', 'catchAll', id);
+    const root = idleComponent('boundaryIdle', 'Rien à charger', id);
     const { nativeElement, settle, destroy } = await mount(root);
     try {
       expect(nativeElement.textContent).toBe('Rien à charger');
@@ -470,7 +464,7 @@ describe('pendingNode idle slot', () => {
 
   it('lets idle show nothing on purpose', async () => {
     const id = signal<string | undefined>(undefined);
-    const root = idleComponent('emptyIdle', 'emptyIdle', id);
+    const root = idleComponent('emptyIdle', undefined, id);
     const { nativeElement, destroy } = await mount(root);
     try {
       expect(nativeElement.textContent).toBe('');
@@ -479,44 +473,26 @@ describe('pendingNode idle slot', () => {
     }
   });
 
-  it('renders the idle slot of an exhaustive handler', async () => {
+  it('does not let a boundary answer idle: nothing answers it', async () => {
     const id = signal<string | undefined>(undefined);
-    const root = idleComponent('exhaustiveIdle', 'exhaustive', id);
-    const { nativeElement, settle, destroy } = await mount(root);
-    try {
-      expect(nativeElement.textContent).toBe('Idle');
-      id.set('a');
-      await settle(1);
-      expect(nativeElement.textContent).toBe('Chargement…');
-    } finally {
-      destroy();
-    }
-  });
-
-  it('keeps showing the loading fallback when a boundary has no idle slot', async () => {
-    const id = signal<string | undefined>(undefined);
-    // The types refuse this boundary for a source that can be idle; the runtime
-    // still shows the loading fallback, as it did before idle was a state.
     const root = craftComponent(
-      'noIdleSlot',
+      'noIdleAnswer',
       // @ts-expect-error ERROR_async_source_idle_without_a_handler: users
       function* () {
         const users = yield* query('users', {
           params: () => id(),
           loader: async ({ params }) => [{ id: params }],
         });
-        return ul([
-          forNode(users.settledValue, { track: (user) => user.id }, () =>
-            span('row'),
-          ),
-        ]).pipe(pendingNode({ fallback: () => p('Chargement…') }));
+        return div([
+          asyncStateNode(users, { loading: () => p('Chargement…') }),
+          ul([
+            forNode(users.settledValue, { track: (user) => user.id }, () =>
+              span('row'),
+            ),
+          ]).pipe(pendingNode()),
+        ]);
       },
     );
-    const { nativeElement, destroy } = await mount(root);
-    try {
-      expect(nativeElement.textContent).toBe('Chargement…');
-    } finally {
-      destroy();
-    }
+    await expect(mount(root)).rejects.toBeInstanceOf(CraftUnhandledPendingError);
   });
 });

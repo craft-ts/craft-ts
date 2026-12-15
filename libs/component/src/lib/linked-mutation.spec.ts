@@ -45,7 +45,8 @@ function* model() {
   });
   return { save, users, label };
 }
-const listPending = pendingNode({ fallback: () => p('Fetching') });
+const listPending = pendingNode();
+const fetching = () => p('Fetching');
 
 function* rejectable() {
   const save = yield* mutation('save', {
@@ -65,14 +66,15 @@ function* rejectable() {
   const count = yield* craftComputed('count', function* () {
     return (yield* list.settledValue()).length;
   });
-  return { save, count };
+  return { save, list, count };
 }
 
 it('requires a linked exception response even when only the optimistic result is read', () => {
   function* _missingFailure() {
-    const { save, count } = yield* rejectable();
+    const { save, list, count } = yield* rejectable();
     return div([
       asyncStateNode(save, { loading: () => p('Saving') }),
+      asyncStateNode(list, { loading: fetching }),
       span(count).pipe(listPending),
     ]);
   }
@@ -82,12 +84,13 @@ it('requires a linked exception response even when only the optimistic result is
     readonly ERROR_displayed_query_mutation_requires_exception_handler: 'save:REFUSED';
   }>();
   craftComponent('rejectableWrite', function* () {
-    const { save, count } = yield* rejectable();
+    const { save, list, count } = yield* rejectable();
     return div([
       asyncStateNode(save, {
         loading: () => p('Saving'),
         exception: { REFUSED: () => p('Refused') },
       }),
+      asyncStateNode(list, { loading: fetching }),
       span(count).pipe(listPending),
     ]);
   });
@@ -132,9 +135,13 @@ it('distinguishes writes in a pipe, skipping disabled reactions', () => {
     return div([
       asyncStateNode(save, { loading: () => p('Saving') }),
       asyncStateNode.observe(remove, { loading: () => p('Extra') }),
+      asyncStateNode(list, {
+        loading: () => p('Loading'),
+        reloading: () => p('Loading'),
+      }),
       span(function* () {
         return (yield* list.settledValue()).length;
-      }).pipe(pendingNode.shared(() => p('Loading'))),
+      }).pipe(pendingNode()),
     ]);
   }
   expectTypeOf<ComponentTemplateErrors<typeof _partial>>().toEqualTypeOf<{
@@ -145,7 +152,7 @@ it('distinguishes writes in a pipe, skipping disabled reactions', () => {
 it('reports a rejected optimistic write and its retry, without reading the mutation result', async () => {
   vi.useFakeTimers();
   const root = craftComponent('optimisticRetry', function* () {
-    const { save, count } = yield* rejectable();
+    const { save, list, count } = yield* rejectable();
     let next = 0;
     return div([
       button(
@@ -160,6 +167,7 @@ it('reports a rejected optimistic write and its retry, without reading the mutat
         loading: () => p('Saving'),
         exception: { REFUSED: () => p('Refused') },
       }),
+      asyncStateNode(list, { loading: fetching }),
       span(count).pipe(listPending),
     ]);
   });
@@ -188,7 +196,7 @@ it('reports a rejected optimistic write and its retry, without reading the mutat
 it('shows mutation activity while retaining query data, including on the second attempt', async () => {
   vi.useFakeTimers();
   const root = craftComponent('linkedWrite', function* () {
-    const { save, label } = yield* model();
+    const { save, users, label } = yield* model();
     let n = 0;
     return div([
       button(
@@ -200,6 +208,7 @@ it('shows mutation activity while retaining query data, including on the second 
         'Save',
       ),
       asyncStateNode(save, { loading: () => p('Saving') }),
+      asyncStateNode(users, { loading: fetching }),
       span(label).pipe(listPending),
     ]);
   });

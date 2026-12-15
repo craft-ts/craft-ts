@@ -36,6 +36,7 @@ import type {
   ExceptionCodes,
   DischargedDemands,
   DoubleHandledCodes,
+  HiddenAnswerLabels,
   DoubleHandledDemands,
   HandledCodes,
   HandledDemands,
@@ -117,6 +118,7 @@ type ValidateAsyncSlots<
   Twice =
     | DoubleHandledDemands<Sources>
     | Extract<HandledDemands<Sources>, DischargedDemands<Sources>>,
+  Hidden = HiddenAnswerLabels<Sources>,
   NotRendered = Exclude<
     NamesOfDemands<HandledDemands<Sources> | LocalDemands<Sources>>,
     NamesOfDemands<Present>
@@ -129,7 +131,7 @@ type ValidateAsyncSlots<
   ([InitialNames<Remaining>] extends [never]
     ? unknown
     : {
-        readonly ERROR_async_source_rendered_outside_a_pendingNode: InitialNames<Remaining>;
+        readonly ERROR_async_source_loading_without_a_handler: InitialNames<Remaining>;
       }) &
   ([ReloadNames<Remaining>] extends [never]
     ? unknown
@@ -145,6 +147,11 @@ type ValidateAsyncSlots<
     ? unknown
     : {
         readonly ERROR_async_state_handled_twice: StateLabel<Twice>;
+      }) &
+  ([Hidden] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_answered_inside_a_pendingNode: Hidden;
       }) &
   ([NotRendered] extends [never]
     ? unknown

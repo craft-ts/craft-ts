@@ -74,16 +74,8 @@ export {
   PENDING_NODE_DIRECTIVE,
   isPendingDirective,
   pendingNode,
-  resolvePendingHandler,
   type PendingDirective,
-  type PendingExhaustiveCheck,
-  type PendingOnlyCheck,
-  type PendingFallback,
-  type PendingHandler,
-  type PendingHandlerChildren,
-  type PendingHandlers,
   type PendingOptions,
-  type PendingPosition,
   type PendingResidualSources,
 } from './lib/pending-node';
 export {
