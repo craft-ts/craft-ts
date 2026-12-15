@@ -5,6 +5,7 @@ import {
   craftRoute,
   craftRoutes,
   craftService,
+  craftUse,
   craftUntilSettled,
   craftSleep,
   provideCraftRouter,
@@ -179,7 +180,7 @@ const { AdminConfig, provideAdminConfig } = craftService(
 );
 const AdminPage = craftComponent('PreloadAdminPage', function* () {
   const { config } = yield* AdminConfig();
-  return p(config.value() as string);
+  return p(() => String(craftUse(config.value)));
 });
 const AdminHome = craftComponent('PreloadAdminHome', () => p('home'));
 
@@ -199,7 +200,7 @@ describe('a preloaded route that declares its own providers', () => {
           yield* craftUntilSettled(config);
           return 'resolved';
         }),
-      } as never).withProviders(() => [provideAdminConfig()]),
+      }).withProviders(() => [provideAdminConfig()]),
     ]);
     const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
       providers: provideCraftRouter(adminPreloadRoutes.toRoutes()) as never,

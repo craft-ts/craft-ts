@@ -30,10 +30,12 @@ describe('the guard data of a parent read by a child chain that starts early', (
 
   it('does not read the data of the previous activation of the parent', async () => {
     const seen: Array<[string, unknown]> = [];
-    let guardedData!: () => Generator<unknown, () => unknown, unknown>;
+    type GuardedData = () => Generator<unknown, () => unknown, unknown>;
+    // The parent's service only exists once its collection is compiled, after the children.
+    const parentGuard: { read?: GuardedData } = {};
     const readGuarded = (name: string) =>
       craftResolve(function* () {
-        const guarded = yield* guardedData();
+        const guarded = yield* parentGuard.read!();
         seen.push([name, guarded()]);
         return name;
       });
@@ -47,26 +49,28 @@ describe('the guard data of a parent read by a child chain that starts early', (
         resolve: readGuarded('b'),
       }),
     ]);
-    const { guardDataRoutes, GuardDataTeamTeamIdGuardedData } = craftRoutes(
-      'guardData',
-      [
-        craftRoute('home', { ...loadCraftComponent(async () => Home) }),
-        craftRoute('team/:teamId', {
-          ...loadCraftComponent(async () => Shell),
-          canActivate: function* (route: { params: Record<string, string> }) {
-            return { team: route.params['teamId'] };
-          },
-          resolve: craftResolve(function* () {
-            yield* craftSleep(200);
-            return 'team';
-          }),
-          children: guardDataChildRoutes.toRoutes(),
-        } as never),
-      ],
-    );
-    guardedData = GuardDataTeamTeamIdGuardedData as never;
+    const guardData = craftRoutes('guardData', [
+      craftRoute('home', { ...loadCraftComponent(async () => Home) }),
+      craftRoute('team/:teamId', {
+        ...loadCraftComponent(async () => Shell),
+        canActivate: function* (route: { params: Record<string, string> }) {
+          return { team: route.params['teamId'] };
+        },
+        resolve: craftResolve(function* () {
+          yield* craftSleep(200);
+          return 'team';
+        }),
+        children: guardDataChildRoutes.toRoutes(),
+      } as never),
+    ]) as unknown as {
+      guardDataRoutes: { toRoutes(): unknown[] };
+      GuardDataTeamTeamIdGuardedData: GuardedData;
+    };
+    parentGuard.read = guardData.GuardDataTeamTeamIdGuardedData;
     const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
-      providers: provideCraftRouter(guardDataRoutes.toRoutes()) as never,
+      providers: provideCraftRouter(
+        guardData.guardDataRoutes.toRoutes() as never,
+      ) as never,
     });
     const router = runInCraftContext(
       rendered.injector,
