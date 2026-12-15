@@ -24,10 +24,7 @@ export function stackedSource<T>(): StackSource<T> {
   });
 
   const set = (value: T) => {
-    console.log('custom set', value);
     stack.push(value);
-    console.log('stack', stack);
-
     s2.set(value);
     return;
   };
