@@ -220,7 +220,7 @@ describe('insertCumulativePages', () => {
               'feed',
               config,
               insertQueryPipe(
-                insertQueryCache<Params>({ gcTime: 1000 }),
+                insertQueryCache({ gcTime: 1000 }),
                 cumulative,
               ),
             ),
@@ -239,7 +239,7 @@ describe('insertCumulativePages', () => {
               config,
               insertQueryPipe(
                 cumulative,
-                insertQueryCache<Params>({ gcTime: 1000 }),
+                insertQueryCache({ gcTime: 1000 }),
               ),
             ),
           ),
@@ -254,7 +254,7 @@ describe('insertCumulativePages', () => {
               'feed',
               config,
               insertQueryPipe(
-                insertQueryCache<Params>({ staleTime: 1000 }),
+                insertQueryCache({ staleTime: 1000 }),
                 cumulative,
               ),
             ),
