@@ -76,6 +76,33 @@ If a component starts depending on a service that is not provided, or expects
 an input that the route does not supply, its `CanRun` alias becomes a
 TypeScript error in the route file.
 
+## What discharges a requirement
+
+A route or a component cannot mount when a service it asks for is not provided
+by an ancestor. The proof discharges a requirement in exactly two ways:
+
+| Requirement                                                 | Discharged by                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A Craft service (`craftService`, `abstract<T>()`)           | Its **name**: a `provide{Name}()` in the app config, an ancestor route or the component itself. Nothing else. |
+| An Effect requirement (a layer's service, keyed by its tag) | A provided **value** that carries **every member** of that service: `provideLayer(...)` supplies it.          |
+
+What does **not** discharge a requirement:
+
+- a provided value with an open output: `{}`, `object`, `Record<string, …>`, a
+  weak type whose keys all are optional, or the metadata of a service. A
+  provider with no output (`function* () {}`) is fine: it discharges its own
+  name, and nothing else;
+- a provided value that only looks like the requirement (a supertype of it, or
+  another service of the same shape);
+- a service that carries no member at all on the Effect side: it is
+  indistinguishable from a Craft service, so only its name can discharge it.
+  The proof fails closed.
+
+So one provider with an open output in an application's `withProviders` cannot
+turn the proof off: a service nobody provides is still refused with
+`The B service is not provided in path: "page"`. The type budget keeps this
+(`empty-provider-refuses` in `npm run type-budget`).
+
 ## When a proof cannot be computed
 
 A DI proof never answers `true` when it has nothing to prove. Each case below

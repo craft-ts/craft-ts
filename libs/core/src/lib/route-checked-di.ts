@@ -264,8 +264,10 @@ type ResolvedMissing<
  * @template AvailableProviderNames - Union of service names provided by app
  *   config + parent route providers + this component's own providers.
  * @template ProvidedValues - Optional. Union of provided dependency value
- *   types (e.g. `Router` instance from `provideCraftRouter`). Defaults to
- *   `never` (no value-type matching).
+ *   types (e.g. the policy a `provideLayer` supplies). Defaults to `never`
+ *   (no value-type matching). A value discharges only an Effect requirement
+ *   it carries in full; a Craft service leaves by its name, and an open value
+ *   (`{}`, `object`, `Record<string, …>`) discharges nothing.
  * @template Context - Human-readable context used in error messages. Defaults
  *   to `'this component'`. Generators typically pass the component name.
  */
