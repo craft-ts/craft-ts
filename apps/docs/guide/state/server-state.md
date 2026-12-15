@@ -386,6 +386,9 @@ dropped. `insertReloadInterval(ms)` reloads a query periodically.
 
 To warm an entry without selecting it, compose the query with
 [`insertQueryPrefetch`](/guide/state/pagination-placeholder#prefetch-the-next-page-without-selecting-it).
+For a list that grows page after page, use
+[`insertCumulativePages`](/guide/state/pagination-placeholder#load-more-cumulative-pages)
+(not composable with a finite `gcTime`).
 If the view shows several entries from this cache, keep only the ordered IDs
 as view state and derive the rows from the query; do not mirror the payloads.
 
