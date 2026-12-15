@@ -1580,7 +1580,7 @@ describe('functional component interpreter', () => {
           value: RawStateInputView.searchInput,
           *input(event) {
             yield* RawStateInputView.searchInput.setSearchInput(
-              event.target.value,
+              event.currentTarget.value,
             );
           },
         }),

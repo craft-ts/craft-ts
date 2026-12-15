@@ -234,7 +234,7 @@ const ServerFunctionDemo = craftComponent('ServerFunctionDemo', function* () {
                 'aria-label': 'User filter',
                 *input(event) {
                   (yield* ServerFunctionDemoView()).setSearchInputClientServerFunctionDemo(
-                    event.target.value,
+                    event.currentTarget.value,
                   );
                 },
               }),

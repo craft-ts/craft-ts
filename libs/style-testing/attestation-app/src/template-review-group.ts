@@ -31,7 +31,6 @@ import {
 } from '@craft-ts/core';
 import type { ReviewApiQueue } from '@craft-ts/style-testing/review';
 import type { Messages } from './messages';
-import { eventValue } from './annotation-text';
 import type { Locale } from './preferences';
 import {
   pendingTemplateCards,
@@ -488,8 +487,8 @@ export const TemplateReviewGroupView = craftComponent(
               'aria-label': function* () {
                 return (yield* inputs.t()).templateGroupReason;
               },
-              *input(event: Event) {
-                inputs.writeNote(eventValue(event));
+              *input(event) {
+                inputs.writeNote(event.currentTarget.value);
               },
             }),
             div([

@@ -1,5 +1,4 @@
 import { craftComponent, label, option, select } from '@craft-ts/component';
-import { eventValue } from './annotation-text';
 import { ReviewPreferences } from './preferences.service';
 import { decisionColumn } from './review-card.style';
 import { RetirementReasonChoice } from './retirement-reason.service';
@@ -27,9 +26,9 @@ export const RetirementReasonPicker = craftComponent(
           value: function* () {
             return yield* (yield* RetirementReasonChoice()).retirementReason();
           },
-          *change(event: Event) {
+          *change(event) {
             yield* (yield* RetirementReasonChoice()).retirementReason.choose(
-              eventValue(event),
+              event.currentTarget.value,
             );
           },
         },

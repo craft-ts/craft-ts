@@ -27,7 +27,7 @@ import { participantOptionLabel } from '../../shared/util/replay-model';
 export { replaySessionTitle } from './replay-title';
 import { ReplayPageViewModel } from './replay-page-view-model.service';
 import { ResumeRequest } from './resume-request.service';
-import { eventValue, lit } from '../../shared/util/view-helpers';
+import { lit } from '../../shared/util/view-helpers';
 
 /**
  * The head of the replay page: which recording this is and where it came from
@@ -104,8 +104,8 @@ export const ReplayHead = craftComponent(
         hidden: function* () {
           return yield* (yield* ReplayPageViewModel()).participantFilterHidden();
         },
-        change: function* (event: Event) {
-          (yield* ReplaySession()).selectParticipant(eventValue(event));
+        change: function* (event) {
+          (yield* ReplaySession()).selectParticipant(event.currentTarget.value);
         },
         'aria-label': i18n.t('copy.copy058'),
       },

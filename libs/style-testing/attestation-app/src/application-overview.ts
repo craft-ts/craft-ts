@@ -25,7 +25,6 @@ import {
   craftPrivate,
 } from '@craft-ts/core';
 import type { ApplicationCaptureInventoryItem } from '@craft-ts/dev-tools/attestation-review';
-import { eventValue } from './annotation-text';
 import { applicationOverview } from './application-overview.style';
 
 export type ApplicationVerdict = {
@@ -273,7 +272,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).category.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -294,7 +293,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).pageFilter.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -320,7 +319,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).scenarioFilter.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -346,7 +345,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).viewportFilter.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -372,7 +371,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).statusFilter.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -395,7 +394,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).applicationOverviewZoom.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -415,7 +414,7 @@ export const ApplicationOverview = craftComponent(
               },
               *change(event) {
                 yield* (yield* ApplicationOverviewView()).imageKind.choose(
-                  eventValue(event),
+                  event.currentTarget.value,
                 );
               },
             },
@@ -438,7 +437,7 @@ export const ApplicationOverview = craftComponent(
             },
             *input(event) {
               yield* (yield* ApplicationOverviewView()).applicationOverviewNote.write(
-                eventValue(event),
+                event.currentTarget.value,
               );
             },
           }),

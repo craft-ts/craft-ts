@@ -25,7 +25,6 @@ import {
 } from '@craft-ts/core';
 import { StatusComponent } from '../../../ui/status.component';
 import { ApiService, type User } from './api.service';
-import { eventValue } from '../../../event-value';
 import { example } from '../../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
 import { UserIdPathParams } from '../../shared/user-id-path-params';
@@ -138,7 +137,7 @@ const MutationDemoComponent = craftComponent(
           placeholder: 'New name',
           *input(event) {
             yield* (yield* MutationDemoView()).nameInput.setName(
-              eventValue(event),
+              event.currentTarget.value,
             );
           },
         }),

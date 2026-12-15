@@ -13,6 +13,8 @@ import {
   h4,
   h5,
   h6,
+  section,
+  span,
   iframe,
   img,
   input,
@@ -75,8 +77,8 @@ describe('hyperscript DOM event types', () => {
     const node = input({
       input: (event) => {
         expectTypeOf(event).not.toBeAny();
-        expectTypeOf(event.target.value).toEqualTypeOf<string>();
-        return event.target;
+        expectTypeOf(event.currentTarget.value).toEqualTypeOf<string>();
+        return event.currentTarget;
       },
     });
 
@@ -88,7 +90,7 @@ describe('hyperscript DOM event types', () => {
       input({
         type: 'text',
         *input(event) {
-          expectTypeOf(event.target.value).toEqualTypeOf<string>();
+          expectTypeOf(event.currentTarget.value).toEqualTypeOf<string>();
         },
         *keydown(event) {
           expectTypeOf(event.key).toEqualTypeOf<string>();
@@ -104,7 +106,7 @@ describe('hyperscript DOM event types', () => {
       placeholder: 'New todo title…',
       value: 'title',
       *input(event) {
-        expectTypeOf(event.target.value).toEqualTypeOf<string>();
+        expectTypeOf(event.currentTarget.value).toEqualTypeOf<string>();
       },
       *keydown(event) {
         expectTypeOf(event.key).toEqualTypeOf<string>();
@@ -119,7 +121,7 @@ describe('hyperscript DOM event types', () => {
       *keydown(event) {
         expectTypeOf(event).toMatchTypeOf<KeyboardEvent>();
         expectTypeOf(event.key).toEqualTypeOf<string>();
-        expectTypeOf(event.target.value).toEqualTypeOf<string>();
+        expectTypeOf(event.currentTarget.value).toEqualTypeOf<string>();
       },
     });
 
@@ -129,8 +131,8 @@ describe('hyperscript DOM event types', () => {
   it('types select change target as HTMLSelectElement', () => {
     const node = select({
       change: (event) => {
-        expectTypeOf(event.target).toMatchTypeOf<HTMLSelectElement>();
-        return event.target.value;
+        expectTypeOf(event.currentTarget).toMatchTypeOf<HTMLSelectElement>();
+        return event.currentTarget.value;
       },
     });
 
@@ -141,8 +143,8 @@ describe('hyperscript DOM event types', () => {
     const node = button({
       click: (event) => {
         expectTypeOf(event).toMatchTypeOf<MouseEvent>();
-        expectTypeOf(event.target).toMatchTypeOf<HTMLButtonElement>();
         expectTypeOf(event.currentTarget).toMatchTypeOf<HTMLButtonElement>();
+        expectTypeOf(event.target).toEqualTypeOf<EventTarget | null>();
       },
     });
 
@@ -153,9 +155,9 @@ describe('hyperscript DOM event types', () => {
     const node = input({
       type: 'checkbox',
       change: (event) => {
-        expectTypeOf(event.target.checked).toEqualTypeOf<boolean>();
+        expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
         // @ts-expect-error files is not valid on a checkbox input
-        return event.target.files;
+        return event.currentTarget.files;
       },
     });
 
@@ -167,7 +169,7 @@ describe('hyperscript DOM event types', () => {
       type: 'text',
       input: (event) => {
         // @ts-expect-error checked is not valid on a text input
-        return event.target.checked;
+        return event.currentTarget.checked;
       },
     });
 
@@ -178,8 +180,8 @@ describe('hyperscript DOM event types', () => {
     const node = input({
       type: 'file',
       change: (event) => {
-        expectTypeOf(event.target.files).toEqualTypeOf<FileList>();
-        return event.target.files;
+        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList>();
+        return event.currentTarget.files;
       },
     });
 
@@ -189,7 +191,7 @@ describe('hyperscript DOM event types', () => {
   it('types number input valueAsNumber', () => {
     const node = input({
       type: 'number',
-      input: (event) => event.target.valueAsNumber,
+      input: (event) => event.currentTarget.valueAsNumber,
     });
 
     expect(node.tag).toBe('input');
@@ -200,9 +202,9 @@ describe('hyperscript DOM event types', () => {
     const node = input({
       type: kind,
       change: (event) => {
-        expectTypeOf(event.target.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.target.files).toEqualTypeOf<FileList | null>();
-        return event.target;
+        expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
+        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        return event.currentTarget;
       },
     });
 
@@ -212,7 +214,7 @@ describe('hyperscript DOM event types', () => {
   it('types a named checkbox input the same way', () => {
     const node = input('rememberMe', {
       type: 'checkbox',
-      change: (event) => event.target.checked,
+      change: (event) => event.currentTarget.checked,
     });
 
     expect(node.localName).toBe('rememberMe');
@@ -226,17 +228,66 @@ describe('hyperscript DOM event types', () => {
     });
   });
 
+  it('keeps target honest: a handler may be reached from any descendant', () => {
+    const node = input({
+      input: (event) => {
+        expectTypeOf(event.target).toEqualTypeOf<EventTarget | null>();
+        // @ts-expect-error target carries no `value`; read it on currentTarget
+        return event.target.value;
+      },
+    });
+
+    expect(node.tag).toBe('input');
+  });
+
+  it('types radio checked and select selectedOptions on currentTarget', () => {
+    const radio = input({
+      type: 'radio',
+      change: (event) => {
+        expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
+        expectTypeOf(event.currentTarget.value).toEqualTypeOf<string>();
+      },
+    });
+    const multiple = select({
+      multiple: true,
+      change: (event) => {
+        expectTypeOf(
+          event.currentTarget.selectedOptions,
+        ).toEqualTypeOf<HTMLCollectionOf<HTMLOptionElement>>();
+      },
+    });
+
+    expect(radio.tag).toBe('input');
+    expect(multiple.tag).toBe('select');
+  });
+
+  it('types every tag helper handler on its own element', () => {
+    const node = section({
+      click: (event) => {
+        expectTypeOf(event.currentTarget).toMatchTypeOf<HTMLElement>();
+      },
+    });
+    const named = span('label', {
+      click: (event) => {
+        expectTypeOf(event.currentTarget).toMatchTypeOf<HTMLSpanElement>();
+      },
+    });
+
+    expect(node.tag).toBe('section');
+    expect(named.localName).toBe('label');
+  });
+
   it('types textarea input and form submit without the input() type table', () => {
     const areaNode = textarea({
       input: (event) => {
-        expectTypeOf(event.target).toMatchTypeOf<HTMLTextAreaElement>();
-        return event.target.value;
+        expectTypeOf(event.currentTarget).toMatchTypeOf<HTMLTextAreaElement>();
+        return event.currentTarget.value;
       },
     });
     const formNode = form({
       submit: (event) => {
         expectTypeOf(event).toMatchTypeOf<SubmitEvent>();
-        expectTypeOf(event.target).toMatchTypeOf<HTMLFormElement>();
+        expectTypeOf(event.currentTarget).toMatchTypeOf<HTMLFormElement>();
       },
     });
 
@@ -250,9 +301,9 @@ describe('hyperscript DOM event types', () => {
       checked: true,
       keydown: (event) => {
         expectTypeOf(event.key).toEqualTypeOf<string>();
-        expectTypeOf(event.target.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.target.files).toEqualTypeOf<FileList | null>();
-        return event.target;
+        expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
+        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        return event.currentTarget;
       },
     };
     const node = h('input', props);
@@ -264,9 +315,9 @@ describe('hyperscript DOM event types', () => {
     const node = input({
       type: () => 'checkbox',
       change: (event) => {
-        expectTypeOf(event.target.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.target.files).toEqualTypeOf<FileList | null>();
-        return event.target;
+        expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
+        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        return event.currentTarget;
       },
     });
 

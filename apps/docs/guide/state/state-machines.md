@@ -212,7 +212,7 @@ matchNode.exhaustive(machine.currentStepWithContext, 'step', {
       input({
         value: editing.text.value,
         input: function* (event) {
-          yield* editing.text.change(event.target.value);
+          yield* editing.text.change(event.currentTarget.value);
         },
       }),
       button({ click: () => editing.commit$.emit() }, 'Commit'),

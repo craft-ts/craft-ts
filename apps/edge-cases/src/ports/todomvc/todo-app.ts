@@ -83,12 +83,12 @@ const TodoItem = craftComponent('TodoMvcItem', function* (props: { todo: Input<T
         blur: function* (event) {
           // Échap annule : le champ est déjà revenu à l'état, la perte de focus qui suit ne doit rien enregistrer.
           if ((yield* editing()) !== (yield* todo()).id) return;
-          yield* todos.rename((yield* todo()).id, event.target.value);
+          yield* todos.rename((yield* todo()).id, event.currentTarget.value);
           yield* editing.stop();
         },
         keydown: function* (event) {
           if (event.key === 'Enter') {
-            yield* todos.rename((yield* todo()).id, event.target.value);
+            yield* todos.rename((yield* todo()).id, event.currentTarget.value);
             yield* editing.stop();
           } else if (event.key === 'Escape') {
             yield* editing.stop();
@@ -113,8 +113,8 @@ export const TodoPage = craftComponent('TodoMvcPage', function* (props: { filter
         placeholder: 'What needs to be done?',
         keydown: function* (event) {
           if (event.key !== 'Enter') return;
-          yield* todos.add(event.target.value);
-          event.target.value = '';
+          yield* todos.add(event.currentTarget.value);
+          event.currentTarget.value = '';
         },
       }).pipe(focusOnMount),
     ]),
@@ -128,7 +128,7 @@ export const TodoPage = craftComponent('TodoMvcPage', function* (props: { filter
           type: 'checkbox',
           checked: todos.allCompleted,
           change: function* (event) {
-            yield* todos.toggleAll(event.target.checked);
+            yield* todos.toggleAll(event.currentTarget.checked);
           },
         }),
         label({ for: 'toggle-all' }, 'Mark all as complete'),

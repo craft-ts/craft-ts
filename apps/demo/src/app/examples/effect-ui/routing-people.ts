@@ -27,6 +27,8 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
+  CraftFieldDirective,
+  insertForm,
   withProviders,
   afterRecomputation,
   craftComputed,
@@ -36,10 +38,8 @@ import {
   query,
   state,
   craftExpose,
-  craftMethod,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
-import { eventValue } from '../../event-value';
 import { example } from '../shared/example.style';
 import { EffectPeopleQueryParams } from './routing-people.route';
 import {
@@ -57,9 +57,7 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
     const searchParams = yield* EffectPeopleQueryParams();
 
     // What is typed in the box; the URL only changes on submit.
-    yield* state('searchInput', '', function* ({ set }) {
-      yield* craftMethod('change', (value: string) => set(value));
-    });
+    yield* state('searchInput', '', insertForm());
     // The history follows the URL, not the submit button: a link or the back
     // button that lands on a search counts as one too.
     yield* state(
@@ -127,13 +125,9 @@ const EffectPeople = craftComponent('EffectPeople', () =>
         input('search-text', {
           class: example.input,
           type: 'search',
-          value: EffectPeopleView.searchInput,
           placeholder: 'Search by name or role...',
           autocomplete: 'off',
-          *input(event) {
-            yield* EffectPeopleView.searchInput.change(eventValue(event));
-          },
-        }),
+        }).pipe(CraftFieldDirective(EffectPeopleView.searchInput.form)),
         button(
           'search-people',
           { type: 'submit', class: buttonUi.root, 'data-variant': 'primary' },
