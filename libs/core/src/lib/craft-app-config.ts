@@ -30,22 +30,34 @@ type KnownProvidedDependencyValue<Value> = [unknown] extends [Value]
   ? never
   : Value;
 
-type AppProvidedDependencyValuesFromEntry<Entry> =
+/**
+ * `CraftServiceProvider` contains `CraftServiceProvider[]`: an entry typed with
+ * it (`provideCraftSecurityPolicy(...)`) would unfold forever. Nested lists stop
+ * well before that, as in `ProviderMetadata`.
+ */
+type AppProvidedDependencyValuesFromEntry<
+  Entry,
+  Depth extends readonly unknown[] = [],
+> =
   IsAny<Entry> extends true
     ? never
     : Entry extends NamedBrandedServiceProvider<any, any, infer Output>
       ? KnownProvidedDependencyValue<Output>
       : Entry extends readonly unknown[]
-        ? AppProvidedDependencyValues<Entry>
+        ? Depth['length'] extends 6
+          ? never
+          : AppProvidedDependencyValues<Entry, [...Depth, unknown]>
         : never;
 
 /** Only a fixed list proves a service (see {@link ProvidedServiceNames}). */
 type AppProvidedServiceNames<Providers> = ProvidedServiceNames<Providers>;
 
-type AppProvidedDependencyValues<Providers> =
-  Providers extends readonly unknown[]
-    ? AppProvidedDependencyValuesFromEntry<Providers[number]>
-    : never;
+type AppProvidedDependencyValues<
+  Providers,
+  Depth extends readonly unknown[] = [],
+> = Providers extends readonly unknown[]
+  ? AppProvidedDependencyValuesFromEntry<Providers[number], Depth>
+  : never;
 
 type CraftAppStartRegistryKeys = Extract<keyof CraftAppStartRegistry, string>;
 

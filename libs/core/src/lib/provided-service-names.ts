@@ -31,42 +31,65 @@ export type ProviderMetadata<
         ? ProviderMetadata<Entry, [...Depth, unknown]>
         : never;
 
-type PossibleProviderNames<Providers> =
-  ProviderMetadata<Providers> extends infer Meta
-    ? Meta extends { name: infer Name extends string }
-      ? string extends Name
-        ? never
-        : Name
-      : never
-    : never;
-
-/** Only required tuple elements can prove that a provider is present. */
-type ContainsProvider<Entry, Name extends string> = 0 extends 1 & Entry
-  ? false
-  : Entry extends {
-        readonly [CRAFT_SERVICE_PROVIDER_TYPE_BRAND]: { name: infer Provided };
-      }
-    ? [Provided] extends [Name]
-      ? true
-      : false
-    : Entry extends readonly [infer First, ...infer Rest]
-      ? false extends ContainsProvider<First, Name>
-        ? ContainsProvider<Rest, Name>
-        : true
-      : Entry extends readonly [...infer Rest, infer Last]
-        ? false extends ContainsProvider<Last, Name>
-          ? ContainsProvider<Rest, Name>
-          : true
-        : false;
-
-type DefiniteProviderNames<Providers, Name> = Name extends string
-  ? false extends ContainsProvider<Providers, Name>
+/** A name that stands for one service: not widened to `string`, not a union. */
+type SingleServiceName<Name, All = Name> = [Name] extends [string]
+  ? string extends Name
     ? never
-    : Name
+    : Name extends unknown
+      ? [Exclude<All, Name>] extends [never]
+        ? Name
+        : never
+      : never
   : never;
 
+/**
+ * Names a list entry proves. An entry that can be one of several providers
+ * proves what all of them prove: the contravariant position intersects the
+ * name sets of the union members.
+ */
+type EntryProvidedNames<Entry> = (
+  Entry extends unknown ? (names: MemberProvidedNames<Entry>) => void : never
+) extends (names: infer Names) => void
+  ? Names
+  : never;
+
+type MemberProvidedNames<Entry> = 0 extends 1 & Entry
+  ? never
+  : Entry extends {
+        readonly [CRAFT_SERVICE_PROVIDER_TYPE_BRAND]: { name: infer Name };
+      }
+    ? SingleServiceName<Name>
+    : Entry extends readonly unknown[]
+      ? RequiredMembersNames<Entry>
+      : never;
+
+/**
+ * Walks the required members of a list once, accumulating names: only a
+ * required tuple element can prove a provider. The walk is tail-recursive and
+ * visits each element a single time, so its cost grows linearly with the list.
+ * A plain array member (`Provider[]`) is not a tuple and proves nothing, which
+ * is also what stops the walk on the self-referencing `CraftServiceProvider`.
+ */
+type RequiredMembersNames<List, Proven = never> = List extends readonly [
+  infer First,
+  ...infer Rest,
+]
+  ? List extends Required<List>
+    ? number extends List['length']
+      ? RequiredMembersNames<Rest, Proven | EntryProvidedNames<First>>
+      : // A fixed tuple, every element required: one mapped pass, no slicing.
+        Proven | FixedMembersNames<List>
+    : RequiredMembersNames<Rest, Proven | EntryProvidedNames<First>>
+  : List extends readonly [...infer Rest, infer Last]
+    ? RequiredMembersNames<Rest, Proven | EntryProvidedNames<Last>>
+    : Proven;
+
+type FixedMembersNames<List extends readonly unknown[]> = {
+  [Index in keyof List]: EntryProvidedNames<List[Index]>;
+}[number];
+
 /** Service names provided in every possible provider list. */
-export type ProvidedServiceNames<Providers> = DefiniteProviderNames<
-  Providers,
-  PossibleProviderNames<Providers>
+export type ProvidedServiceNames<Providers> = Extract<
+  EntryProvidedNames<Providers>,
+  string
 >;
