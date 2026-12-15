@@ -203,6 +203,33 @@ describe('demo pages', () => {
     });
   }
 
+  it('shows the report on the slow page', async ({ skip }) => {
+    skip(unrelatedTo('slowPage:'));
+    const { element } = await open('slow-page', 'slowPage:');
+    await showsText(element, 'Slow page loaded');
+    await showsText(element, '1234');
+    expect(element.textContent).not.toContain('No report today');
+  });
+
+  // The quiet route renders the empty report instead of activating, so it is
+  // reached by the link of the slow page rather than through `open`, which
+  // waits for an activation.
+  it('shows the empty report on the quiet route, then comes back to the slow page', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('slowPage:'));
+    const { element } = await open('slow-page', 'slowPage:');
+    await showsText(element, 'Slow page loaded');
+
+    await click(element, 'quietLink');
+    await showsText(element, 'No report today');
+    expect(element.textContent).not.toContain('Slow page loaded');
+
+    await click(element, 'backLink');
+    await showsText(element, 'Slow page loaded');
+    expect(element.textContent).not.toContain('No report today');
+  });
+
   it('opens a team member inside the lazy team layout', async ({ skip }) => {
     skip(
       unrelatedTo('demo:craft/lazy-layout/:teamId', 'lazyLayout:users/:userId'),

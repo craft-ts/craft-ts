@@ -547,6 +547,7 @@ type DemoRoutePath =
   | 'query/:userId'
   | 'debounced-web-search'
   | 'slow-page'
+  | 'slow-page/quiet'
   | 'view-transitions'
   | 'view-transitions/:photoId'
   | 'component-composition'

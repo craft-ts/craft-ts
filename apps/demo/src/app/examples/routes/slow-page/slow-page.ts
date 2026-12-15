@@ -1,4 +1,5 @@
-import { craftComponent, div, p, heading } from '@craft-ts/component';
+import { craftComponent, div, p, heading, a } from '@craft-ts/component';
+import { CraftRouterLink } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { SlowReport } from './slow-report';
 
@@ -47,6 +48,11 @@ const SlowPageComponent = craftComponent('SlowPageComponent', () =>
         },
       ],
     },
+    a(
+      'quietLink',
+      { href: '/slow-page/quiet' },
+      'See a quiet day (empty report)',
+    ).pipe(CraftRouterLink({ to: 'slow-page/quiet' })),
   ]),
 );
 
