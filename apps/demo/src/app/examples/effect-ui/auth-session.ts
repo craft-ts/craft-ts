@@ -34,11 +34,9 @@ export type Session = {
   readonly name: string;
 };
 
-const noSession = (): Session | undefined => undefined;
-
 /** The stand-in for the auth API: any email, with the password "password". */
 function authenticate(email: string, password: string): Session | undefined {
-  if (password !== 'password') return noSession();
+  if (password !== 'password') return undefined;
   const [name] = email.split('@');
   return { userId: '1', email, name: name === '' ? email : (name ?? email) };
 }
@@ -68,14 +66,14 @@ export const { EffectAuthSession } = craftService(
     );
     yield* state(
       'session',
-      noSession(),
+      undefined as Session | undefined,
       insertStatePipe(
         insertStateReactOnMutation(signIn, {
           update: ({ mutationValue, stateValue }) =>
             mutationValue ?? stateValue,
         }),
         function* ({ set }) {
-          yield* craftMethod('signOut', () => set(noSession()));
+          yield* craftMethod('signOut', () => set(undefined));
         },
       ),
     );
