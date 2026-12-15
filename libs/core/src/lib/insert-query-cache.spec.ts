@@ -132,7 +132,7 @@ describe('insertQueryCache (memory)', () => {
 
     it('forgets the freshness of an entry dropped by gcTime', () =>
       CraftTestBed.runInCraftContext(async () => {
-        const { q, go } = await setup({ gcTime: 1000 });
+        const { q, go } = await setup({ staleTime: 100_000, gcTime: 1000 });
         await go('b', 1500);
         expect(q.isFresh('a')).toBe(false);
       }));
@@ -175,6 +175,12 @@ describe('insertQueryCache (memory)', () => {
           ),
         );
         expect(q.isFresh()).toBe(false);
+      }));
+
+    it('publishes no isFresh without staleTime', () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const { q } = await setupSingle({});
+        expect((q as { isFresh?: unknown }).isFresh).toBeUndefined();
       }));
 
     it('refuses gcTime with a message that says what to write', () =>

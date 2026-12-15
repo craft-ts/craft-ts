@@ -41,7 +41,9 @@ export type QueryCacheOptions = {
    * Time in ms during which the data is considered fresh. Past it, the data is
    * shown and reloaded (stale-while-revalidate). It applies to the in-memory
    * entry when its params are selected again **and** to a value restored from
-   * the storage. Defaults to `Infinity` (never stale).
+   * the storage. Without it the cache publishes no `isFresh`: it does not judge
+   * freshness, entries are never reloaded on reselection and the reload policies
+   * (`insertReloadOnFocus`, ...) always reload.
    */
   readonly staleTime?: number;
   /**
@@ -122,7 +124,7 @@ export type QueryCacheInsertion<Persisted extends boolean> = (
  * appears only once in the project, the data is also persisted and restored,
  * and the primitive exposes the selected `persister`.
  *
- * It publishes `isFresh` for the insertions added after it
+ * With a `staleTime`, it publishes `isFresh` for the insertions added after it
  * (`insertions.isFresh()`, or `insertions.isFresh(id)` for a query with an
  * `identifier`): a reload policy reads it to do nothing while the data is
  * fresh. Without an `identifier`, freshness follows the instant of the last
@@ -241,30 +243,24 @@ export function insertQueryCache(
       inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
     }
 
-    if (hasResourceById) {
-      const selected = trackEntries(context as unknown as ResourceByIdContext, {
-        staleTime,
-        gcTime,
-        isQuery,
-        loadedAt,
-      });
+    const selected = hasResourceById
+      ? trackEntries(context as unknown as ResourceByIdContext, {
+          staleTime,
+          gcTime,
+          isQuery,
+          loadedAt,
+        })
+      : undefined;
+    // Without a `staleTime` the cache does not judge freshness: it publishes no
+    // `isFresh`, and the reload policies reload.
+    if (options.staleTime !== undefined) {
       yield* craftExpose(
         'isFresh',
-        markNonYieldableInsertionMethod((id?: string) => {
-          const entry = id ?? selected();
-          return entry !== undefined && isFreshAt(loadedAt.get(entry));
-        }),
-      );
-    } else if (hasState) {
-      yield* craftExpose(
-        'isFresh',
-        markNonYieldableInsertionMethod((_id?: string) => true),
-      );
-    } else {
-      yield* craftExpose(
-        'isFresh',
-        markNonYieldableInsertionMethod((_id?: string) =>
-          isFreshAt(loadedOnce),
+        markNonYieldableInsertionMethod((id?: string) =>
+          hasResourceById
+            ? (id ?? selected?.()) !== undefined &&
+              isFreshAt(loadedAt.get((id ?? selected?.()) as string))
+            : hasState || isFreshAt(loadedOnce),
         ),
       );
     }
