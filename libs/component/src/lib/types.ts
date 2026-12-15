@@ -537,7 +537,7 @@ export type TemplateDependencies<Template> = Template extends (
   ? CraftNodeChildrenDependencies<TemplateChildren<Template>>
   : {};
 
-/** Async sources a template renders without covering them with a `pendingNode`. */
+/** Async sources a template renders that no `asyncStateNode` answers. */
 export type TemplatePendingSources<Template> = Template extends (
   ...args: any[]
 ) => any

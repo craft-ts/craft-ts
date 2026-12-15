@@ -728,7 +728,7 @@ type IsMethodShortcutMember<Value> = 0 extends 1 & Value
  */
 /**
  * What a settled read advertises (the async source it waits on, the exceptions
- * it may raise): kept on the shortcut so `pendingNode` / `catchNode` still see
+ * it may raise): kept on the shortcut so `asyncStateNode` / `catchNode` still see
  * it when a template binds the member through its shortcut.
  */
 type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [

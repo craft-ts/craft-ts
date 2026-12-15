@@ -61,10 +61,7 @@ describe('require-settled-template-read', () => {
     ['p(function* () { return (yield* save.value())?.id; })', 'save'],
     ['p({title: () => sync.value() ?? "-"})', 'sync'],
     ['forNode(todos.value, { track: row => row.id }, row => p(row))', 'todos'],
-    [
-      'p(users.value).pipe(pendingNode({fallback: () => p("loading")}))',
-      'users',
-    ],
+    ['p(users.value).pipe(pendingNode())', 'users'],
     ['[p(save.status), p(users.value)]', 'users'],
     ['[button({ click: () => users.status() }), p(users.value)]', 'users'],
     // An asyncStateNode answers the states of a settled read; it does not make
@@ -82,7 +79,7 @@ describe('require-settled-template-read', () => {
         message: expect.stringContaining(`${resource}.settledValue`),
       }),
     ]);
-    expect(messages[0].message).toContain('pendingNode');
+    expect(messages[0].message).toContain('asyncStateNode');
     expect(messages[0].message).toContain('catchNode');
     expect(messages[0].fix).toBeUndefined();
   });

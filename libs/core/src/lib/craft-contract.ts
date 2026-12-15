@@ -59,7 +59,7 @@ type IsAny<Value> = 0 extends 1 & Value ? true : false;
  *   a `catchNode` or a route's `handleExceptions` takes them;
  * - `requirements` — the names of the services someone still has to provide;
  * - `pendingSources` — the names of the async sources it waits for, each of
- *   which a `pendingNode` has to cover where it is rendered.
+ *   which an `asyncStateNode` has to answer where it is rendered.
  */
 type CraftContract<
   Success = unknown,
@@ -187,7 +187,7 @@ type ComponentExceptionOf<Code> = Code extends string
  * A component keeps its contract on a phantom property: the providers its tree
  * is still missing, and the exception codes none of its `catchTag` operators
  * took. Its async sources never leave it — `craftComponent` refuses a template
- * that renders one outside a `pendingNode`.
+ * that renders one no `asyncStateNode` answers.
  */
 type ComponentContract<Component> = CraftContract<
   Component extends (...args: never[]) => infer Node ? Node : never,
@@ -432,7 +432,7 @@ export type RequirementsOf<Value> = ReadContract<Value>['requirements'];
 
 /**
  * The names of the async sources `Value` waits for. A template that renders
- * it needs a `pendingNode` around each of them.
+ * it needs an `asyncStateNode` answering each of them.
  */
 export type PendingSourcesOf<Value> = ReadContract<Value>['pendingSources'];
 

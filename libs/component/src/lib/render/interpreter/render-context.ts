@@ -53,7 +53,7 @@ export interface RenderContext {
     token?: object,
   ) => boolean;
   readonly exceptionBoundaryResolved?: (token?: object) => void;
-  /** Nearest `pendingNode` boundary, notified by any binding that suspends. */
+  /** Nearest `pendingNode` boundary, notified by any binding that suspends on a load. */
   readonly pendingBoundary?: PendingBoundaryRegistration;
   /**
    * What the component's `asyncStateNode`s answer. One per component, shared

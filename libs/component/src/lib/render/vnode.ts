@@ -150,7 +150,7 @@ export type CraftNodeFieldExceptionsCarrier<Cases = never> = {
  * `yield* settled(...)`).
  *
  * It is the pending twin of {@link CraftNodeExceptionsCarrier}: sources bubble up
- * from children to parents until a `pendingNode` boundary clears them, and any
+ * from children to parents until an `asyncStateNode` answers them, and any
  * source still uncovered when the template reaches `craftComponent(...)` is a
  * compile error.
  */
@@ -382,7 +382,7 @@ type ElementNodeExceptions<
     : CraftNodeChildrenExceptions<Children>;
 
 /**
- * The async sources an element still needs a `pendingNode` for: the ones read
+ * The async sources an element still needs an `asyncStateNode` for: the ones read
  * by its children, the ones bound to its own props, plus any inherited from a
  * node it was piped from.
  */
@@ -1503,7 +1503,7 @@ export type CraftNodeChildrenAsyncSources<Value> = Value extends unknown
   : never;
 
 /**
- * The demands a subtree still asks a `pendingNode` for: bare source names,
+ * The demands a subtree still asks an `asyncStateNode` for: bare source names,
  * refresh and idle demands. The component-level bookkeeping that rides the same
  * channel ({@link CraftNodeChildrenAsyncSources}) is left out.
  */
