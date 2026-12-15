@@ -1,4 +1,4 @@
-# Jour 3 — Effector « react-and-ts » (chat) → CraftTS
+# Jour 03 — Effector « react-and-ts » (chat) → CraftTS
 
 [Exemple officiel Effector `examples/react-and-ts`](https://github.com/effector/effector/tree/351d503b3461731c2eee7d8719d9925fbfd1ebe3/examples/react-and-ts), commit `351d503b3461731c2eee7d8719d9925fbfd1ebe3` (dépôt `effector/effector`). La [licence MIT](LICENSE.upstream) est reproduite intégralement. Le modèle porté est [`pages/chat/model.ts`](https://github.com/effector/effector/blob/351d503b3461731c2eee7d8719d9925fbfd1ebe3/examples/react-and-ts/src/pages/chat/model.ts), avec ses effets [`shared/api/message.ts`](https://github.com/effector/effector/blob/351d503b3461731c2eee7d8719d9925fbfd1ebe3/examples/react-and-ts/src/shared/api/message.ts) et [`shared/api/session.ts`](https://github.com/effector/effector/blob/351d503b3461731c2eee7d8719d9925fbfd1ebe3/examples/react-and-ts/src/shared/api/session.ts).
 

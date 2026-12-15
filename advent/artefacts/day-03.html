@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Jour 3 — Effector : orchestration d’effets persistés, échec sans perte</title>
+<title>Jour 03 — Effector : orchestration d’effets persistés, échec sans perte</title>
 <style>
 :root{color:var(--dsh-fg,#22201b);background:var(--dsh-bg,#f1efe9);font-family:var(--dsh-font,system-ui,sans-serif);line-height:1.55;--edge:var(--dsh-border,#d4cec0);--sheet:var(--dsh-surface,#fffdf8);--accent:var(--dsh-accent,#1f4f8f);--muted:var(--dsh-muted,#57524a)}
 *{box-sizing:border-box}body{margin:0}main{max-width:76rem;margin:auto;padding:clamp(1rem,4vw,2.7rem)}
@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse;text-align:left;font-size:.86rem}th,td
 <body><main>
 <header>
 <p class="overline">Calendrier de l’Avent CraftTS · 9 décembre 2026</p>
-<h1>Jour 3 — Effector : orchestration d’effets persistés, échec sans perte</h1>
+<h1>Jour 03 — Effector : orchestration d’effets persistés, échec sans perte</h1>
 <p class="muted">Source : <a href="https://github.com/effector/effector/tree/351d503b3461731c2eee7d8719d9925fbfd1ebe3/examples/react-and-ts">effector/effector — examples/react-and-ts</a>, commit <code>351d503b3461731c2eee7d8719d9925fbfd1ebe3</code> (licence MIT). Portage : <code>apps/advent-03-effector-chat</code>, bookmark jj <code>advent/03-effector-chat</code>.</p>
 <p>Un chat dont l’historique et la session vivent dans le <code>localStorage</code>, derrière six effets à latence aléatoire (0–1,5 s). Deux chargements parallèles au montage, un envoi qui recharge l’historique avant d’écrire, des verrous « pending », et un envoi raté qui ne perd pas le texte saisi.</p>
 </header>
