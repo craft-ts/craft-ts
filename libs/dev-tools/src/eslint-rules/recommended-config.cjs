@@ -98,6 +98,7 @@ module.exports = {
   'craft-ts/no-transition-actions': 'error',
   'craft-ts/require-craft-resource-trigger-yield': 'error',
   'craft-ts/prefer-browser-boundaries': 'warn',
+  'craft-ts/prefer-boundary-shortcut': 'error',
   'craft-ts/app-start-registry-match': 'warn',
   'craft-ts/global-exception-registry-match': 'warn',
   'craft-ts/require-component-monitoring': 'warn',
