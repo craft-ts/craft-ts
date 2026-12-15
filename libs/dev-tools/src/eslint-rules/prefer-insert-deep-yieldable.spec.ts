@@ -41,6 +41,71 @@ describe('prefer-insert-deep-yieldable', () => {
     expect(messages[0]).toContain('catalog.products');
   });
 
+  it('reports a property the primitive owns even when another one is a craftComputed', async () => {
+    const messages = await lint(`
+      import { craftComputed, deepYieldable, state } from '@craft-ts/core';
+
+      function* test() {
+        const catalog = yield* state('catalog', { products: [] }, function* () {
+          yield* craftComputed('count', function* () { return 1; });
+        });
+        deepYieldable(catalog.products);
+      }
+    `);
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('catalog.products');
+  });
+
+  it('does not ask for an insertion a craftComputed cannot take', async () => {
+    // `craftComputed` has no insertion pipe and no deep option: reading it
+    // through `deepYieldable(...)` is the only form there is.
+    const messages = await lint(`
+      import { craftComputed, deepYieldable, state } from '@craft-ts/core';
+
+      function* test() {
+        const catalog = yield* state('catalog', { products: [] }, function* () {
+          yield* craftComputed('visible', function* () { return [{ id: 1 }]; });
+        });
+        const visible = deepYieldable(catalog.visible);
+        yield visible;
+      }
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('follows an aliased craftComputed and a primitive held in a generator variable', async () => {
+    const messages = await lint(`
+      import { craftComputed as computed, deepYieldable, query } from '@craft-ts/core';
+
+      function* test() {
+        const generator = query('items', {
+          loader: function* () { return []; },
+        }, function* () {
+          yield* computed('visible', () => []);
+        });
+        const items = yield* generator;
+        deepYieldable(items.visible);
+      }
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('does not track a value that is itself a craftComputed', async () => {
+    const messages = await lint(`
+      import { craftComputed, deepYieldable } from '@craft-ts/core';
+
+      function* test() {
+        const rows = yield* craftComputed('rows', () => ({ items: [] }));
+        deepYieldable(rows.items);
+      }
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
   it('keeps explicit adaptation of unrelated values valid', async () => {
     const messages = await lint(`
       import { deepYieldable, craftComputed } from '@craft-ts/core';

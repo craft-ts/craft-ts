@@ -30,6 +30,7 @@ module.exports = {
   create(context) {
     const primitiveNames = new Set();
     const deepYieldableNames = new Set();
+    const craftComputedNames = new Set();
     const primitiveGenerators = new Map();
     const primitiveOutputs = new Map();
 
@@ -57,11 +58,12 @@ module.exports = {
 
         if (source !== '@craft-ts/core') return;
         for (const specifier of node.specifiers) {
-          if (
-            specifier.type === 'ImportSpecifier' &&
-            getIdentifierName(specifier.imported) === 'deepYieldable'
-          ) {
+          if (specifier.type !== 'ImportSpecifier') continue;
+          const imported = getIdentifierName(specifier.imported);
+          if (imported === 'deepYieldable') {
             deepYieldableNames.add(specifier.local.name);
+          } else if (imported === 'craftComputed') {
+            craftComputedNames.add(specifier.local.name);
           }
         }
       },
@@ -128,6 +130,18 @@ module.exports = {
           return;
         }
 
+        // A `craftComputed` takes no insertion pipe and no deep option: the
+        // property it publishes can only be adapted where it is read.
+        if (
+          declaresComputed(
+            primitiveOutputs.get(argument.object.name),
+            argument.property.name,
+            craftComputedNames,
+          )
+        ) {
+          return;
+        }
+
         context.report({
           node,
           messageId: 'preferInsert',
@@ -140,6 +154,34 @@ module.exports = {
     };
   },
 };
+
+/**
+ * Whether one of the insertions written in `primitiveCall` publishes
+ * `property` with `craftComputed('property', …)`.
+ */
+function declaresComputed(primitiveCall, property, craftComputedNames) {
+  if (craftComputedNames.size === 0) return false;
+  const pending = [...primitiveCall.arguments];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (!node || typeof node.type !== 'string') continue;
+    if (
+      node.type === 'CallExpression' &&
+      node.callee.type === 'Identifier' &&
+      craftComputedNames.has(node.callee.name) &&
+      node.arguments[0]?.type === 'Literal' &&
+      node.arguments[0].value === property
+    ) {
+      return true;
+    }
+    for (const [key, child] of Object.entries(node)) {
+      if (key === 'parent') continue;
+      if (Array.isArray(child)) pending.push(...child);
+      else if (child && typeof child === 'object') pending.push(child);
+    }
+  }
+  return false;
+}
 
 function getDirectPrimitiveCall(node, primitiveNames) {
   return isPrimitiveCall(node, primitiveNames) ? node : undefined;
