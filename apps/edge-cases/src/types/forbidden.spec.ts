@@ -147,8 +147,8 @@ describe('[TYPE] code qui ne doit pas compiler', () => {
 
   proof('[TYPE-10b] forNode sur une source `any` : les items sont `any`, pas `unknown`', () => {
     const untyped: any = [{ id: 1 }];
-    forNode(untyped, { track: (row: { id: number }) => row.id }, (row) => {
-      type Item = ReturnType<typeof row> extends Generator<any, infer V, any> ? V : never;
+    forNode(untyped, { track: (row: { id: number }) => row.id }, (_row) => {
+      type Item = ReturnType<typeof _row> extends Generator<any, infer V, any> ? V : never;
       type _ItemIsAny = Expect<Equal<0 extends 1 & Item ? true : false, true>>;
       return div('x');
     });
