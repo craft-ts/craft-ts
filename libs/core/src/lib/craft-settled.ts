@@ -20,7 +20,7 @@ const CRAFT_NOT_SETTLED = Symbol('craft-not-settled');
  *
  * It is the pending twin of {@link CraftGenShortCircuit}: both are native
  * `throw`s raised during a render pass and caught by the nearest boundary — a
- * `catchNode` for the exception, a `pendingNode` for this one. The dependency
+ * `catchNode` for the exception, an `asyncStateNode` for this one. The dependency
  * on the source's `status` signal is established *before* the throw, so the
  * reading computation re-runs on its own once the source settles.
  */
@@ -41,7 +41,7 @@ export class CraftNotSettled extends Error {
     settledNotice?: CraftSettledReadNotice,
   ) {
     super(
-      `Craft async source "${source}" is not settled yet. Wrap the reading template in a pendingNode(...).`,
+      `Craft async source "${source}" is not settled yet. Answer its state with an asyncStateNode(...).`,
     );
     this.name = 'CraftNotSettled';
     this.source = source;
@@ -63,7 +63,7 @@ declare const CRAFT_SETTLED_BRAND: unique symbol;
  * async source the reader depends on and **which** exception codes that source
  * may raise, so both requirements can be enforced by the template type-checker:
  *
- * - `Source` must be covered by a `pendingNode` boundary;
+ * - `Source` must be answered by an `asyncStateNode`;
  * - `Codes` must be covered by a `catchNode` boundary.
  *
  * The brand survives passing the signal by reference (`span(users.settledValue)`)
@@ -247,8 +247,8 @@ export type ExtractCraftPendingSources<Yielded> = [
 
 /**
  * What a settled read reports about its source to whoever is listening — today
- * a `pendingNode` boundary, which needs a handle on the source's liveness to
- * render a reload indicator.
+ * an `asyncStateNode` or a `pendingNode` boundary, which need a handle on the
+ * source's liveness.
  *
  * A suspension is announced by a `throw`, but a **reload** is not: the stale
  * value is returned and nothing is thrown. Without this channel a boundary
@@ -343,7 +343,7 @@ export type SettleableResource = {
  * - throws {@link CraftGenShortCircuit} when the source carries a business
  *   exception — routed to the nearest `catchNode`;
  * - throws {@link CraftNotSettled} while the source has no value to show yet —
- *   routed to the nearest `pendingNode`;
+ *   answered by an `asyncStateNode`;
  * - otherwise returns the resolved value, never `undefined`.
  *
  * A reload that preserves its previous value does **not** suspend: the stale
@@ -427,7 +427,7 @@ type SettledReaderOf<Ref> = Ref extends {
  * generator runtime. The additional yielded markers are type-only and make the
  * enclosing `craftComputed`:
  *
- * - depend on the source's pending state — a `pendingNode` becomes mandatory in
+ * - depend on the source's pending state — an `asyncStateNode` becomes mandatory in
  *   any template rendering it;
  * - carry the source's exceptions — a `catchNode` becomes mandatory too.
  */

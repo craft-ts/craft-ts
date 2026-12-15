@@ -12,17 +12,18 @@ const MESSAGE =
 describe('no-explicit-craft-template-return-type', () => {
   it('reports and fixes explicit return types on the component and render callbacks', async () => {
     const source = `
-      import { craftComponent, div, p, pendingNode } from '@craft-ts/component';
+      import { asyncStateNode, craftComponent, div, p } from '@craft-ts/component';
       import type { CraftNodeChildren } from '@craft-ts/component';
 
       const Demo = craftComponent(
         'Demo',
         (): CraftNodeChildren => div([
           p('content'),
-        ]).pipe(pendingNode({
-          fallback: (): CraftNodeChildren => p('waiting'),
-          reloading: (): CraftNodeChildren => p('reloading'),
-        })),
+          asyncStateNode(users, {
+            loading: (): CraftNodeChildren => p('waiting'),
+            reloading: (): CraftNodeChildren => p('reloading'),
+          }),
+        ]),
       );
     `;
 
@@ -52,7 +53,6 @@ describe('no-explicit-craft-template-return-type', () => {
     const result = await lint(`
       declare function craftComponent(...args: unknown[]): unknown;
       declare function p(...args: unknown[]): unknown;
-      declare function pendingNode(...args: unknown[]): unknown;
 
       craftComponent('Outer', () => p({
         fallback: (): string => 'wrong',

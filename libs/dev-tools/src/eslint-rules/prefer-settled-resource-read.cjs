@@ -16,7 +16,7 @@ module.exports = {
     schema: [],
     messages: {
       emptyFallback:
-        'This computation substitutes an empty collection for data that may not be ready. If it needs real resource data, read `settled(resource)` in the computed and render it under `pendingNode`; handle resource exceptions separately. Keep the fallback if this is intentionally a partial view.',
+        'This computation substitutes an empty collection for data that may not be ready. If it needs real resource data, read `settled(resource)` in the computed and answer its states with an `asyncStateNode`; handle resource exceptions separately. Keep the fallback if this is intentionally a partial view.',
     },
   },
   create(context) {

@@ -658,7 +658,7 @@ export type ResourceLikeMutationRef<
         hasValue(): boolean;
         /**
          * The settled read: never `undefined`, never a value while an exception
-         * is carried — it suspends instead, to the nearest `pendingNode`.
+         * is carried — it suspends instead, and an `asyncStateNode` answers its state.
          */
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,

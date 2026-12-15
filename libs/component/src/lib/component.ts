@@ -77,8 +77,8 @@ type ValidDirectComponentTemplate<Template extends ComponentFactory> =
 /**
  * A template may only render an async source (`settledValue`, or a
  * `craftComputed` that consumed one with `yield* settled(...)`) if every state
- * the read can be in has a handler: a `pendingNode` boundary around the read, or
- * an `asyncStateNode` anywhere in the same template. Anything left uncovered
+ * the read can be in has a handler: an `asyncStateNode` anywhere in the same template. A
+ * `pendingNode` boundary answers nothing: it only detaches the subtree. Anything left uncovered
  * fails here, on the template argument, naming the sources that have nowhere to
  * show that state.
  */

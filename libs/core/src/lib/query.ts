@@ -612,8 +612,8 @@ export type ResourceLikeQueryRef<
         hasValue(): boolean;
         /**
          * The settled read: never `undefined`, never a value while an exception
-         * is carried — it suspends instead, to the nearest `pendingNode`. The
-         * primitive's declared name is the source a boundary handles.
+         * is carried — it suspends instead, and an `asyncStateNode` answers its
+         * state. The primitive's declared name is the source it names.
          */
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
