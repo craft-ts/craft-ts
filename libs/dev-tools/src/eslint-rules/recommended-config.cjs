@@ -78,6 +78,7 @@ module.exports = {
   'craft-ts/no-free-has': 'error',
   'craft-ts/style-file-boundary': 'error',
   'craft-ts/no-imperative-craft-resource-trigger': 'error',
+  'craft-ts/no-attempt-params-replay': 'error',
   'craft-ts/no-imperative-craft-method-actions': 'error',
   'craft-ts/no-imperative-stream-actions': 'error',
   'craft-ts/no-external-state-transition': 'error',
