@@ -11,9 +11,11 @@ import {
   mutation,
   query,
   settled,
+  state,
   type CraftSettledReloadSourcesOf,
 } from '@craft-ts/core';
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
@@ -57,15 +59,34 @@ const skeleton = () => p('loading');
 const refresh = () => span('refresh');
 
 describe('reload obligations', () => {
+  it('tracks changing parameters from reactive reads', () => {
+    craftComponent('reactiveRefresh', function* () {
+      const page = yield* state('page', 1);
+      const result = yield* query('pageResult', {
+        params: function* () {
+          return yield* page();
+        },
+        loader: async ({ params }) => ({ page: params }),
+      });
+      expectTypeOf<
+        CraftSettledReloadSourcesOf<typeof result.settledValue>
+      >().toEqualTypeOf<'pageResult'>();
+      return span(function* () {
+        return (yield* settled(result)).page;
+      }).pipe(pendingNode.shared(refresh));
+    });
+  });
+
   it('requires an explicit refresh slot through a computed and service', () => {
     craftComponent(
       'missingRefresh',
       // @ts-expect-error a skeleton does not cover the users refresh
       function* () {
-        const { label } = yield* ReloadContract();
-        return div([span(label)]).pipe(
-          pendingNode.exhaustive({ users: skeleton }),
-        );
+        const { label, save } = yield* ReloadContract();
+        return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
+          span(label),
+        ]).pipe(pendingNode.exhaustive({ users: skeleton }));
       },
     );
     expectTypeOf<
@@ -78,16 +99,22 @@ describe('reload obligations', () => {
       'missingInitial',
       // @ts-expect-error reloading does not cover the first load
       function* () {
-        const { label } = yield* ReloadContract();
-        return div([span(label)]).pipe(pendingNode({ reloading: refresh }));
+        const { label, save } = yield* ReloadContract();
+        return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
+          span(label),
+        ]).pipe(pendingNode({ reloading: refresh }));
       },
     );
     craftComponent(
       'emptyBoundary',
       // @ts-expect-error an empty boundary cannot show the first load
       function* () {
-        const { label } = yield* ReloadContract();
-        return div([span(label)]).pipe(pendingNode());
+        const { label, save } = yield* ReloadContract();
+        return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
+          span(label),
+        ]).pipe(pendingNode());
       },
     );
   });
@@ -97,7 +124,7 @@ describe('reload obligations', () => {
       'wrongSlot',
       // @ts-expect-error a refresh handler for orders cannot cover users
       function* () {
-        const { label } = yield* ReloadContract();
+        const { label, save } = yield* ReloadContract();
         const orders = yield* query('orders', {
           params: () => true,
           loader: async () => ({ total: 0 }),
@@ -105,7 +132,11 @@ describe('reload obligations', () => {
         const total = yield* craftComputed('total', function* () {
           return (yield* settled(orders)).total;
         });
-        return div([span(label), span(total)]).pipe(
+        return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
+          span(label),
+          span(total),
+        ]).pipe(
           pendingNode.exhaustive({
             users: skeleton,
             orders: { pending: skeleton, reloading: refresh },
@@ -141,7 +172,7 @@ describe('reload obligations', () => {
       'conditionMissingRefresh',
       // @ts-expect-error the condition, not the branch, depends on users
       function* () {
-        const { label } = yield* ReloadContract();
+        const { label, save } = yield* ReloadContract();
         const visible = yield* craftComputed('visible', function* () {
           return (yield* label()).length > 0;
         });
@@ -174,7 +205,7 @@ describe('reload obligations', () => {
 
   it('allows ordinary sources to use only an initial skeleton alongside a reloadable one', () => {
     craftComponent('perSourceReload', function* () {
-      const { label } = yield* ReloadContract();
+      const { label, save } = yield* ReloadContract();
       const orders = yield* query('orders', {
         params: () => true,
         loader: async () => ({ total: 0 }),
@@ -182,7 +213,11 @@ describe('reload obligations', () => {
       const total = yield* craftComputed('total', function* () {
         return (yield* settled(orders)).total;
       });
-      return div([span(label), span(total)]).pipe(
+      return div([
+        asyncStateNode(save, { loading: () => span('saving') }),
+        span(label),
+        span(total),
+      ]).pipe(
         pendingNode.exhaustive({
           users: { pending: skeleton, reloading: refresh },
           orders: skeleton,
@@ -207,6 +242,7 @@ describe('reload obligations', () => {
           return (yield* settled(orders)).total;
         });
         return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
           button(
             {
               click: function* () {
@@ -255,6 +291,7 @@ describe('reload obligations', () => {
       const root = craftComponent('portalRefreshIndicator', function* () {
         const { label, save } = yield* ReloadContract();
         return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
           button(
             {
               click: function* () {
@@ -349,6 +386,7 @@ describe('reload obligations', () => {
       const root = craftComponent('exhaustiveSequence', function* () {
         const { label, total, save } = yield* usersAndOrders();
         return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
           button(
             {
               click: function* () {
@@ -379,6 +417,7 @@ describe('reload obligations', () => {
       const root = craftComponent('onlyUsers', function* () {
         const { label, total, save } = yield* usersAndOrders();
         return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
           button(
             {
               click: function* () {
@@ -411,8 +450,12 @@ describe('reload obligations', () => {
         'onlyWithoutAncestor',
         // @ts-expect-error orders still needs a boundary above
         function* () {
-          const { label, total } = yield* usersAndOrders();
-          return div([span(label), span(total)]).pipe(
+          const { label, total, save } = yield* usersAndOrders();
+          return div([
+            asyncStateNode(save, { loading: () => span('saving') }),
+            span(label),
+            span(total),
+          ]).pipe(
             pendingNode.only({
               users: { pending: () => p('u'), reloading: () => p('u') },
             }),
@@ -420,8 +463,11 @@ describe('reload obligations', () => {
         },
       );
       craftComponent('onlyUnknownSource', function* () {
-        const { label } = yield* ReloadContract();
-        return div([span(label)])
+        const { label, save } = yield* ReloadContract();
+        return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
+          span(label),
+        ])
           .pipe(
             // @ts-expect-error stats is never read below
             pendingNode.only({ stats: () => p('s') }),
@@ -436,8 +482,10 @@ describe('reload obligations', () => {
       'asyncSharedIndicator',
       // @ts-expect-error the indicator reads users outside its own boundary
       function* () {
-        const { label } = yield* ReloadContract();
-        return div('content').pipe(pendingNode.shared(() => span(label)));
+        const { label, save } = yield* ReloadContract();
+        return div([
+          asyncStateNode(save, { loading: () => span('saving') }),
+        ]).pipe(pendingNode.shared(() => span(label)));
       },
     );
   });
@@ -451,6 +499,7 @@ describe('reload obligations', () => {
           const { label, save } = yield* ReloadContract();
           const view = div([span(label)]);
           return div([
+            asyncStateNode(save, { loading: () => span('saving') }),
             button(
               {
                 click: function* () {

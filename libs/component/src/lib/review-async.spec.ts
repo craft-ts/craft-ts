@@ -12,6 +12,7 @@ import {
   state,
 } from '@craft-ts/core';
 import {
+  asyncStateNode,
   div,
   span,
   button,
@@ -67,6 +68,7 @@ it.each(['sameName', 'hidden', 'control', 'shared', 'removedDuringReload'])(
       const b = yield* B();
       const visible = b.visible;
       return div([
+        asyncStateNode([a.save, b.save], { loading: () => span('saving') }),
         button(
           {
             click: function* () {
