@@ -63,11 +63,11 @@ describe('declarative preset', () => {
 });
 
 describe('prefer-insert-state-react-on-mutation preset', () => {
-  it('is part of recommended and effect, as a warning', () => {
+  it('is part of recommended and effect, as an error', () => {
     for (const preset of ['recommended', 'effect']) {
       expect(plugin.configs[preset].rules).toHaveProperty(
         'craft-ts/prefer-insert-state-react-on-mutation',
-        'warn',
+        'error',
       );
     }
     expect(plugin.configs.declarative.rules).not.toHaveProperty(

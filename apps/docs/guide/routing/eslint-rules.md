@@ -1742,8 +1742,10 @@ read the warnings before finishing the review.
 ### Declare a state's reaction to a mutation {#prefer-insert-state-react-on-mutation}
 
 `craft-ts/prefer-insert-state-react-on-mutation` is part of `recommended` and
-`effect`, as a **warning**: it recognises the hand-written relay but cannot prove
-that the state wants only successful loader results, and it offers no autofix.
+`effect`, as an **error**. It offers no autofix, because it cannot prove that the
+state wants only successful loader results: the developer chooses the `filter`.
+It is an error rather than a warning because it costs nothing where the code is
+already declarative, and a warning without autofix is ignored in practice.
 The architecture check `mutation-react-on` accepts a mutation read by a state, so
 following the advice never contradicts it.
 
