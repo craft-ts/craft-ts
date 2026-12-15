@@ -58,24 +58,28 @@ Catches one exception code. The handler is a generator: its yields (craft servic
 programs, `craftUntilSettled`) are relayed to the driver, so its dependencies stay tracked.
 
 ```typescript
-const loadSlowReport = craftGen(function* () {
-  const reportRef = yield* SlowReport();
-  const report = yield* craftUntilSettled(reportRef);
-  return report.totalUsers === 0
-    ? craftException({ _tag: 'REPORT_EMPTY' })
-    : report;
+const checkSubscription = craftGen(function* () {
+  const { subscription } = yield* Billing();
+  const current = yield* craftUntilSettled(subscription);
+  return current.expired
+    ? craftException({ _tag: 'SUBSCRIPTION_EXPIRED' })
+    : current;
 });
 
-// In a route resolve: REPORT_EMPTY is recovered locally, so it is REMOVED from
-// the route's exception union — `handleExceptions` does not need (and must not
-// declare) a handler for it.
-resolve: craftResolve(function* () {
-  return yield* loadSlowReport().pipe(
-    catchTag('REPORT_EMPTY', function* () {
-      return { generatedAt: 'n/a', totalUsers: 0 };
+// In a route guard: SUBSCRIPTION_EXPIRED is recovered locally, so it is REMOVED
+// from the route's exception union — `handleExceptions` does not need (and must
+// not declare) a handler for it.
+canActivate: function* () {
+  return yield* checkSubscription().pipe(
+    catchTag('SUBSCRIPTION_EXPIRED', function* () {
+      return { plan: 'free', expired: true };
     }),
   );
-}),
+},
+
+// A route that holds on a query does not recover this way: the decision lives in
+// the query's loader and the exception reaches `handleExceptions` (see
+// /guide/routing/guards#hold-a-route-until-a-query-is-settled-holduntil).
 ```
 
 Type effects:
