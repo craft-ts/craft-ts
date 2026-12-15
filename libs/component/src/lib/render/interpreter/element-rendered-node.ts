@@ -387,20 +387,28 @@ export class ReactiveTextRenderedNode implements RenderedNode {
   }
 
   private createEffect(): EffectRef {
-    return createRenderEffect(this.context, 'text-binding', () => {
-      const resolved = readResolvedBinding(
-        executeTemplateCallback(this.binding, [], this.context),
-        this.context,
-      );
-      const next =
-        resolved === null || resolved === undefined || resolved === false
-          ? ''
-          : String(resolved);
-      if (next !== this.value) {
-        this.context.renderer.setValue(this.node, next);
-        this.value = next;
-      }
-    });
+    return createRenderEffect(
+      this.context,
+      'text-binding',
+      () => {
+        const resolved = readResolvedBinding(
+          executeTemplateCallback(this.binding, [], this.context),
+          this.context,
+        );
+        const next =
+          resolved === null || resolved === undefined || resolved === false
+            ? ''
+            : String(resolved);
+        if (next !== this.value) {
+          this.context.renderer.setValue(this.node, next);
+          this.value = next;
+        }
+      },
+      () => {
+        this.context.renderer.setValue(this.node, '');
+        this.value = '';
+      },
+    );
   }
 }
 
@@ -775,6 +783,10 @@ export class ElementRenderedNode implements RenderedNode {
           previous = value;
           initialized = true;
         }
+      },
+      () => {
+        if (initialized) apply(undefined);
+        initialized = false;
       },
     );
     (this.bindings ??= new Map()).set(key, { source, effectRef });

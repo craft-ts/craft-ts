@@ -378,7 +378,12 @@ export function repeatedItemOf(
  * shows its fallback while at least one token is held.
  */
 interface PendingBoundaryRegistration {
-  suspend(token: object, source: string, cause?: 'loading' | 'idle'): void;
+  suspend(
+    token: object,
+    source: string,
+    cause: 'loading' | 'idle',
+    legacyIdle?: boolean,
+  ): boolean;
   resume(token: object): void;
 }
 

@@ -469,20 +469,35 @@ export class AttributeBinding {
     this.key = key;
     this.source = source;
     this.context = context;
-    this.effectRef = createRenderEffect(context, effectName, () => {
-      const value = resolveTemplateValue(this.source, this.context);
-      if (!this.initialized || !Object.is(this.previous, value)) {
-        applyAttribute(
-          this.context.renderer,
-          this.element,
-          this.key,
-          value,
-          this.context,
-        );
-        this.previous = value;
-        this.initialized = true;
-      }
-    });
+    this.effectRef = createRenderEffect(
+      context,
+      effectName,
+      () => {
+        const value = resolveTemplateValue(this.source, this.context);
+        if (!this.initialized || !Object.is(this.previous, value)) {
+          applyAttribute(
+            this.context.renderer,
+            this.element,
+            this.key,
+            value,
+            this.context,
+          );
+          this.previous = value;
+          this.initialized = true;
+        }
+      },
+      () => {
+        if (this.initialized)
+          applyAttribute(
+            this.context.renderer,
+            this.element,
+            this.key,
+            undefined,
+            this.context,
+          );
+        this.initialized = false;
+      },
+    );
   }
 }
 
@@ -637,6 +652,10 @@ export class HostPropertyBindings {
           previous = value;
           initialized = true;
         }
+      },
+      () => {
+        if (initialized) apply(undefined);
+        initialized = false;
       },
     );
     this.bindings.set(key, { source, effectRef });

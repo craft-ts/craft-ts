@@ -61,11 +61,7 @@ export function registerAsyncStateTargets(
 ): AsyncStateRegistration {
   const entries = targets.map(
     (target): AsyncStateAnswering => ({
-      name: () =>
-        target.name ??
-        (target.resource
-          ? noticeOfResource(target.resource, context)?.source
-          : undefined),
+      notice: () => noticeOfResource(target.resource, context),
       get handlers() {
         return target.handlers;
       },
