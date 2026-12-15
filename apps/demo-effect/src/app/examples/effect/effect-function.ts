@@ -57,7 +57,6 @@ export const { EffectFunctionView, provideEffectFunctionView } = craftService(
 const EffectFunctionComponent = craftComponent(
   'EffectFunctionComponent',
   function* () {
-    const view = yield* EffectFunctionView();
     return div({ class: example.card, 'data-exampleTint': 'violet' }, [
       heading(
         { class: example.title },
@@ -67,7 +66,7 @@ const EffectFunctionComponent = craftComponent(
         { class: example.intro },
         'The component calls getData. That function resolves Database through Effect’s context, while the route provides an in-memory implementation.',
       ),
-      asyncStateNode(view.dataQuery, {
+      asyncStateNode(EffectFunctionView.dataQuery, {
         loading: () =>
           p({ class: example.result }, 'Connecting to the in-memory database…'),
       }),

@@ -95,7 +95,6 @@ export const { EffectI18nView, provideEffectI18nView } = craftService(
 );
 
 const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
-  const view = yield* EffectI18nView();
   return div({ class: example.card, 'data-exampleTint': 'violet' }, [
     heading({ class: example.title }, 'Translating inside an Effect program'),
     p(
@@ -132,7 +131,7 @@ const EffectI18nComponent = craftComponent('EffectI18nComponent', function* () {
         'Français',
       ),
     ]),
-    asyncStateNode(view.receiptQuery, {
+    asyncStateNode(EffectI18nView.receiptQuery, {
       loading: () =>
         p(
           { class: example.loading, role: 'status', 'aria-live': 'polite' },

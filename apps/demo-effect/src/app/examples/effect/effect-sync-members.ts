@@ -131,7 +131,6 @@ export const { EffectSyncMembersView, provideEffectSyncMembersView } =
 const EffectSyncMembersComponent = craftComponent(
   'EffectSyncMembersComponent',
   function* () {
-    const view = yield* EffectSyncMembersView();
     return div({ class: example.card, 'data-exampleTint': 'teal' }, [
       heading(
         { class: example.title },
@@ -222,7 +221,7 @@ const EffectSyncMembersComponent = craftComponent(
             '.',
           ]),
         ]),
-        asyncStateNode(view.shippingQuery, {
+        asyncStateNode(EffectSyncMembersView.shippingQuery, {
           loading: () =>
             div(
               {
