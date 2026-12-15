@@ -56,6 +56,84 @@ describe('require-primitive-context', () => {
     expect(result.messages).toEqual([]);
   });
 
+  it('reports a query declared in the insertion of a state', async () => {
+    const result = await lint(`
+      import { craftService, query, state } from '@craft-ts/core';
+
+      craftService({ name: 'Search', providedIn: 'global' }, function* () {
+        yield* state('search', '', function* ({ state: current }) {
+          yield* query('users', { params: () => current(), loader: async () => [] });
+        });
+      });
+    `);
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0].message).toContain(
+      "'query(...)' is declared inside the insertion of 'state(...)'",
+    );
+    expect(result.messages[0].message).toContain('service level');
+    expect(result.messages[0].message).toContain(
+      'identifier + insertQueryCache',
+    );
+  });
+
+  it('reports primitives declared in the insertion of a query, a mutation or an insert helper', async () => {
+    const result = await lint(`
+      import {
+        asyncProcess,
+        craftService,
+        insertSelect,
+        mutation,
+        query,
+        queryParams,
+      } from '@craft-ts/core';
+
+      craftService({ name: 'Search', providedIn: 'global' }, function* () {
+        yield* query('users', { loader: async () => [] }, function* () {
+          yield* mutation('save', { loader: async () => true });
+        });
+        yield* mutation('remove', { loader: async () => true }, function* () {
+          yield* asyncProcess('after', { loader: async () => true });
+        });
+        yield* insertSelect(function* () {
+          yield* queryParams('filters', { state: {} });
+        });
+      });
+    `);
+
+    expect(result.messages.map((message) => message.message)).toEqual([
+      expect.stringContaining(
+        "'mutation(...)' is declared inside the insertion of 'query(...)'",
+      ),
+      expect.stringContaining(
+        "'asyncProcess(...)' is declared inside the insertion of 'mutation(...)'",
+      ),
+      expect.stringContaining(
+        "'queryParams(...)' is declared inside the insertion of 'insertSelect(...)'",
+      ),
+    ]);
+  });
+
+  it('keeps a state allowed in an insertion and the service level untouched', async () => {
+    const result = await lint(`
+      import { craftPipe, craftService, mutation, query, state } from '@craft-ts/core';
+
+      craftService({ name: 'Search', providedIn: 'global' }, function* () {
+        yield* state('search', '', function* (context) {
+          yield* state('draft', '');
+          yield* craftPipe(context, function* () {});
+        });
+        yield* query('users', {
+          loader: async () => {
+            return mutation('inConfig', { loader: async () => true });
+          },
+        });
+      });
+    `);
+
+    expect(result.messages).toEqual([]);
+  });
+
   it('does not report readers, local functions, or nested primitive configuration', async () => {
     const result = await lint(`
       import { query, state } from '@craft-ts/core';
