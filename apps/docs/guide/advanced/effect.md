@@ -300,7 +300,7 @@ const totalLabel = computedEffect('totalLabel', function* () {
 The factory reads Craft dependencies with `yield*` and **returns** an Effect;
 the adapter runs it in place against the nearest `provideLayer(...)`. Read the
 result like any `craftComputed` — no `value`, no `isLoading`, no
-`pendingNode`.
+`asyncStateNode`.
 
 The Effect it returns must be declared synchronous — `Effect<A, E, SyncOp>` —
 for the same reason `syncEffect` requires it: a computation is asked for its

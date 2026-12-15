@@ -119,8 +119,8 @@ userQuery.exception(); // craftException | undefined
 ## Reading only settled data
 
 Use `settledValue` when a template or derived computation requires a real
-value. It suspends to the nearest `pendingNode` while the first value is
-unavailable, propagates query exceptions to a `catchNode`, and keeps the
+value. It suspends while the first value is unavailable (an `asyncStateNode`
+answers its state, a `pendingNode` can hide what reads it), propagates query exceptions to a `catchNode`, and keeps the
 previous value during a reload.
 
 ```typescript

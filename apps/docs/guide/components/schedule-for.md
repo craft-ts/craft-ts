@@ -68,7 +68,6 @@ The production benchmark can compare the synchronous baseline and frame mode
 with 256, 1,000, and 10,000 cells. Its commands and metrics are documented in
 `docs/benchmarks/schedule-for-pixel-art.md` in the repository.
 
-
 ### Current positions during progressive rendering
 
 The render callback receives `index: InputValue<number>`, just like a synchronous

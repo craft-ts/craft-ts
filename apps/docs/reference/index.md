@@ -154,7 +154,7 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 | `renderCraft`, `renderToString`                            | Renders an isolated request to HTML, CSS, and a transfer snapshot       | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `startCraft`                                               | Hydrates an SSR host or mounts a fresh client application automatically | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `hydrateCraft`                                             | Restores transferred state and claims the existing browser DOM          | [SSR and hydration](/guide/advanced/ssr-hydration) |
-| `pendingNode({ ssr })`                                     | Declares `block`, `fallback`, or `client` behavior for suspended data   | [SSR and hydration](/guide/advanced/ssr-hydration) |
+| `pendingNode({ ssr })`                                     | Suspension boundary: declares `block`, `fallback`, or `client` behavior | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftSsrPolicy`, `provideCraftSsrPolicy`                  | Route-level default SSR policy                                          | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftUnhandledSsrResolutionError`, `CraftSsrTimeoutError` | Reports missing policies and timed-out blocking sources                 | [SSR and hydration](/guide/advanced/ssr-hydration) |
 
@@ -175,7 +175,6 @@ route gives, fails with, needs and waits for.
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `CraftSettledReloadSourcesOf` (`@craft-ts/core`) | Reads the source names requiring refresh UI from a settled reader or computed, e.g. `CraftSettledReloadSourcesOf<typeof users.settledValue>`. | [Pending and reloading](/guide/components/pending-node#when-is-a-refresh-indicator-required) |
 | `ExtractCraftReloadSources` (`@craft-ts/core`)   | Extracts those names from the yielded type of a generator. Returns `never` when no reload source is declared.                                 | [Pending and reloading](/guide/components/pending-node#when-is-a-refresh-indicator-required) |
-| `PendingOnlyCheck` (`@craft-ts/component`)       | Compile-time check of `pendingNode.only`: rejects a key for a source that is never read below.                                                | [Pending and reloading](/guide/components/pending-node#handling-only-some-sources-here)      |
 
 ### Async state types
 
