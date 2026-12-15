@@ -23,7 +23,6 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | F-15 | Les `resolve` d’un parent puis de son enfant s’exécutent en cascade (enfant à +400 ms après le parent), pas en parallèle | LOAD-03 (`it.fails`) | Remonter le `resolve` de l’enfant dans le parent | Lancer tous les resolve de la branche concernée ensemble, comme les loaders TanStack |
 | F-16 | Pas de garde `submitting` : un second `submit()` pendant l’envoi lance une seconde mutation | FORM-03 (`it.fails`) | Tester `isSubmitting` avant d’appeler `submit()` | Ignorer (ou attendre) un `submit()` quand une soumission est en cours |
 | F-17 | Une valeur littérale ne se passe pas à un input de composant : il faut un `Yieldable` (`() => 'x'`) | TYPE-08 (🟡) | Envelopper : `() => valeur` | Accepter `T \| Yieldable<[], T>` côté appelant |
-| F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` casse l’inférence (`pendingComponent` n’est plus reconnu, erreur déroutante `redirectTo` manquant) | KS (port) | Extraire le resolve dans une constante | Corriger l’inférence de `Def` (cf. commentaire sur `CraftRouteLoaderHelperConstraint`) |
 | F-20 | Pas de rechargement périodique (`refetchInterval`) | ASYNC-15 (sans test) | `craftWatch` + `craftSleep` + `reload()` | Option `interval` sur `query` |
 | F-21 | Pas de rechargement au retour de focus / à la reconnexion | ASYNC-16 (sans test) | Écouteurs `visibilitychange` / `online` appelant `reload()` | Gestionnaires de focus et de réseau injectables |
 | F-22 | Pas de requête infinie / pagination cumulée | ASYNC-17 (sans test) | Cumuler dans un `state` | Primitive `infiniteQuery` |
@@ -35,6 +34,7 @@ Même principe que le `FRICTION.md` de sigil : on note ce qui manque, le contour
 | Id | Manque | Correctif (framework) | Test(s) |
 |---|---|---|---|
 | F-18 | Le handler d’exception de route ne recevait pas l’URL visée | `attemptedUrl` dans le contexte du handler (`craftExceptionHandler(function* ({ attemptedUrl, redirectUrl }) { return redirectUrl('/login?redirect=' + encodeURIComponent(attemptedUrl)); })`) | KS-07, `craft-guard-runtime.spec.ts` |
+| F-19 | Un `craftResolve(function*(){…})` écrit en ligne dans `craftRoute` effondrait l’inférence de `Def` (`pendingComponent` rejeté comme propriété inconnue) | `craftResolve` renvoie `NoInfer<CraftResolveResultFn<Fn>>` : le type de retour contextuel (`resolve?: CraftRouteResolve` de la contrainte) ne participe plus à l’inférence | `craft-resolve.spec.ts`, port kitchen-sink (resolve en ligne) |
 
 ## Surprises (comportements corrects mais à connaître)
 
