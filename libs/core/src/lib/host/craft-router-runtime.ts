@@ -42,7 +42,44 @@ export type CraftCompiledRoute = {
   loadComponent?: () => Promise<unknown> | unknown;
   data?: Record<string | symbol, unknown>;
   providers?: unknown[];
-  /** @internal Whether `providers` hold what the route declares with `.withProviders(...)`, on top of the framework wiring: state the route owns, one instance per injector. */
+  /**
+   * @internal Whether `providers` hold what the route declares with
+   * `.withProviders(...)`, on top of the framework wiring: state the route
+   * owns, one instance per injector.
+   *
+   * Maintainer note — why this marker exists.
+   * Every compiled route has `providers` (the framework wiring added by
+   * `craft-routes.ts`), so `providers.length > 0` cannot tell a route that
+   * declares state of its own from one that does not. The marker is set, at the
+   * two compile sites of `craft-routes.ts`, only when the user's factory
+   * providers are non-empty, and read in one place: `takePreparedChain`
+   * (`craft-route-preload.ts`).
+   *
+   * Why it matters: a preloaded level (`prepareRouteChains`) runs its guards and
+   * resolvers in a route injector created under the injector of the route above,
+   * possibly before the outlet that will render it exists. When the outlet
+   * activates the route, `takePreparedChain` decides what to take:
+   * 1. prepared under the very `parent` injector the outlet would use: the
+   *    outlet adopts the whole injector (signals + outcome). One instance, one
+   *    lifetime; this holds whether or not the route owns providers.
+   * 2. prepared under another injector (nested levels are prepared in advance,
+   *    under the injector of the route above, not the outlet's):
+   *    - no `ɵownProviders`: the injector holds only framework wiring, nothing
+   *      user-visible would exist twice. The outlet adopts only the outcome
+   *      (resolved data / guard result), builds its own injector, and the
+   *      prepared one is destroyed once the outcome settles.
+   *    - `ɵownProviders`: adopting only the outcome would run resolvers against
+   *      one instance of the route's services while the rendered tree uses
+   *      another (two instances of the same state). Nothing is taken, the
+   *      prepared injector is destroyed and the outlet starts from scratch.
+   *
+   * What unifying the paths would cost: always discarding loses the outcome of
+   * nested `resolve`s, which then run one after the other when each outlet
+   * activates instead of in parallel during the preload (parallelism
+   * regression). Always taking only the outcome splits the instance of routes
+   * with providers of their own (resolve and render see different services).
+   * Keep both paths; `craft-route-preload.spec.ts` covers each.
+   */
   ɵownProviders?: boolean;
   title?: string;
   canActivate?: unknown[];

@@ -334,6 +334,12 @@ export interface TakenPreparedChain {
  *   route declares no providers of its own there is no instance to split, and the
  *   outlet takes the outcome alone (the injector is destroyed once it
  *   settles); otherwise nothing is taken.
+ *
+ * `ɵownProviders` (see host/craft-router-runtime.ts for the full rationale) is
+ * what separates the two last cases: the wiring is on every route, only the
+ * marker says the user declared state. Do not unify the paths: discarding
+ * always would serialize nested `resolve`s, taking the outcome alone always
+ * would split the instance of a route that owns providers.
  */
 export function takePreparedChain(
   chains: CraftPreparedRouteChains,
@@ -359,6 +365,7 @@ export function takePreparedChain(
   if (prepared.parent === parent) {
     return { outcome: prepared.outcome, adopted: prepared };
   }
+  // Another parent, no providers of its own: keep the outcome, drop the injector.
   if (prepared.outcome && !match.route.ɵownProviders) {
     const release = () => prepared.injector.destroy();
     void prepared.outcome.then(release, release);
