@@ -73,15 +73,33 @@ yield* state(
   }),
 );
 
-// ❌ remote duplication: the stock lives on the server, keep it in the query
+// ❌ remote duplication: the stock lives on the server, the state copies it
+// ⚠ no-mirrored-resource-value
 yield* state(
   'stock',
   0,
   insertStateReactOnMutation(addToBasket, {
-    update: ({ stateValue }) => stateValue - 1,
+    update: ({ mutationValue }) => mutationValue,
   }),
 );
+
+// ✅ derive it: the query owns the stock, the mutation reloads it
+const stock = yield* query(
+  'stock',
+  { loader: fetchStock },
+  insertReactOnMutation(addToBasket, { reload: { onMutationSuccess: true } }),
+);
 ```
+
+`no-mirrored-resource-value` reports the two direct routes: an
+`insertStateReactOnMutation` whose `update` returns `mutationValue` as it is, and
+an `insertReactOnQuery` that writes `queryValue` as it is with `set()` or
+`update()`. The value is remote by construction there (it comes from a mutation
+loader or a query). A transformed or extracted value (`[...stateValue, mutationValue]`,
+`mutationValue.items.map(...)`, `mutationValue.email`, `stateValue + 1`) stays
+accepted: it may be local data or a legitimate derivation, and the rule does not
+try to prove otherwise. Deriving instead of copying is what removed a real stock
+leak from a ported basket.
 
 ## Legitimate fire-and-forget writes
 

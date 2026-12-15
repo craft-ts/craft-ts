@@ -357,6 +357,96 @@ describe('prefer-resource-status-flags', () => {
 });
 
 describe('no-mirrored-resource-value', () => {
+  const MIRROR_IMPORTS = `import { insertReactOnQuery, insertStateReactOnMutation, mutation, query, state } from '@craft-ts/core';`;
+  const MUTATION = `const add = yield* mutation('add', { method: (id) => id, loader: async ({ params }) => ({ stock: params }) });`;
+
+  it('reports an insertStateReactOnMutation that copies the mutation value as it is', async () => {
+    const messages = await lint(
+      'no-mirrored-resource-value',
+      `
+      ${MIRROR_IMPORTS}
+      function* body() {
+        ${MUTATION}
+        yield* state('stock', { stock: 0 }, insertStateReactOnMutation(add, {
+          update: ({ mutationValue }) => mutationValue,
+        }));
+        yield* state('whole', { stock: 0 }, insertStateReactOnMutation(add, {
+          update: (reaction) => reaction.mutationValue,
+        }));
+        yield* state('renamed', { stock: 0 }, insertStateReactOnMutation(add, {
+          update: ({ mutationValue: result }) => { return result; },
+        }));
+      }
+    `,
+    );
+    expect(messages).toHaveLength(3);
+    expect(messages[0]).toContain("'stock' copies the value of 'add'");
+    expect(messages[0]).toContain('Derive it');
+    expect(messages[0]).toContain('insertReactOnMutation');
+  });
+
+  it('reports an insertReactOnQuery that copies the query value into a state', async () => {
+    const messages = await lint(
+      'no-mirrored-resource-value',
+      `
+      ${MIRROR_IMPORTS}
+      function* body() {
+        const people = yield* query('people', { params: search, loader: function* () { return []; } });
+        yield* state('copy', [], insertReactOnQuery(people, {
+          update: ({ queryValue, insertions }) => insertions.copy.set(queryValue),
+        }));
+        yield* state('viaUpdate', [], insertReactOnQuery(people, {
+          update: ({ queryValue, insertions }) => insertions.viaUpdate.update(() => queryValue),
+        }));
+      }
+    `,
+    );
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain("'copy' copies the value of 'people'");
+    expect(messages[0]).toContain('Derive it');
+  });
+
+  it('keeps local data, transformed copies and non-state reactions valid', async () => {
+    const messages = await lint(
+      'no-mirrored-resource-value',
+      `
+      ${MIRROR_IMPORTS}
+      function* body() {
+        ${MUTATION}
+        const people = yield* query('people', { params: search, loader: function* () { return []; } });
+        yield* state('history', [], insertStateReactOnMutation(add, {
+          update: ({ mutationValue, stateValue }) => [...stateValue, mutationValue],
+        }));
+        yield* state('local', 0, insertStateReactOnMutation(add, {
+          update: ({ stateValue }) => stateValue + 1,
+        }));
+        yield* state('stay', 0, insertStateReactOnMutation(add, {
+          update: ({ stateValue }) => stateValue,
+        }));
+        yield* state('transformed', [], insertStateReactOnMutation(add, {
+          update: ({ mutationValue }) => mutationValue.items.map((item) => item.id),
+        }));
+        yield* state('picked', 0, insertStateReactOnMutation(add, {
+          update: ({ mutationValue }) => mutationValue.stock,
+        }));
+        yield* state('derived', 0, insertStateReactOnMutation(add, {
+          update: ({ mutationValue }) => mutationValue.stock + 1,
+        }));
+        yield* state('names', [], insertReactOnQuery(people, {
+          update: ({ queryValue, insertions }) => insertions.names.set(queryValue.map((p) => p.name)),
+        }));
+        yield* state('form', undefined, insertReactOnQuery(people, {
+          update: ({ queryValue, insertions }) => insertions.form.reset(queryValue),
+        }));
+        yield* state('local-write', 0, insertReactOnQuery(people, {
+          update: ({ insertions }) => insertions.local.set(0),
+        }));
+      }
+    `,
+    );
+    expect(messages).toEqual([]);
+  });
+
   it('reports a state that directly copies a query value', async () => {
     const messages = await lint(
       'no-mirrored-resource-value',
