@@ -57,6 +57,11 @@ const createTask = yield* mutation('createTask', {
 });
 ```
 
+A `mutation` loader written as a generator that also returns a promise cannot
+`return craftException(…)` itself (TS2769); move the rule into a `craftGen` and
+return it with `yield*` — see
+[Rejecting bad input](/guide/state/mutations#rejecting-bad-input-and-reading-exceptions).
+
 Guards, matchers and resolvers raise them the same way — see
 [Route guards](/guide/routing/guards).
 
