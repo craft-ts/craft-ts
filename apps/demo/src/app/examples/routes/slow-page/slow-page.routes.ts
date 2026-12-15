@@ -70,20 +70,15 @@ export const { slowPageRoutes } = craftRoutes('slowPage', [
       },
       // Slow (~1.5s) — the route NAMES the query it waits for; the target mounts
       // only once it is settled, and the page reads that very query
-      // (`yield* slowReport.settledValue()`). An empty report is an exception of
-      // the query itself (see `slow-report.ts`): it surfaces in `handleExceptions`
-      // below, where the compiler makes the route say what the navigation does.
+      // (`yield* slowReport.settledValue()`). This report always finds users, so
+      // only `NOT_AUTHENTICATED` can short-circuit here; the empty report is the
+      // `quiet` route below, whose `handleExceptions` say what that navigation does.
       holdUntil: function* () {
         return (yield* SlowReport()).slowReport;
       },
     },
     {
       // Exhaustive over canActivate ∪ canMatch ∪ holdUntil, enforced at the call site.
-      REPORT_EMPTY: craftExceptionHandler(function* ({ renderComponent }) {
-        return renderComponent({
-          loadComponent: () => import('./empty-report'),
-        });
-      }),
       NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
         return redirectUrl('/login-form');
       }),
