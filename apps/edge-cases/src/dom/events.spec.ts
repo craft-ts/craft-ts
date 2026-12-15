@@ -86,8 +86,8 @@ describe('[EVENT] événements', () => {
     view.destroy();
   });
 
-  // Les handlers ne sont pas groupés : chaque écriture republie. FRICTION: F-09
-  it.fails('[EVENT-07] un handler qui écrit deux signaux ne provoque qu’un rendu — react « batching of events » / preact « batch in handler »', async () => {
+  // Chaque handler s’exécute dans un batch : ses écritures sont publiées ensemble (corrigé : F-09).
+  it('[EVENT-07] un handler qui écrit deux signaux ne provoque qu’un rendu — react « batching of events » / preact « batch in handler »', async () => {
     const a = craftSignal(0);
     const b = craftSignal(0);
     const renders = vi.fn();

@@ -61,8 +61,8 @@ describe('[INPUT] champs contrôlés', () => {
     view.destroy();
   });
 
-  // l’état ne change pas : aucun effet ne se rejoue, le DOM garde « 12a ». FRICTION: F-07
-  it.fails('[INPUT-04] un handler qui refuse la saisie : le champ revient à l’état (« controlled revert ») — react ReactDOMInput « should restore controlled state after a rejected change »', async () => {
+  // l’état ne change pas, aucun effet ne se rejoue : la propriété est resynchronisée après l’événement (corrigé : F-07).
+  it('[INPUT-04] un handler qui refuse la saisie : le champ revient à l’état (« controlled revert ») — react ReactDOMInput « should restore controlled state after a rejected change »', async () => {
     const text = craftSignal('12');
     const view = await mount(() =>
       input({
@@ -83,8 +83,8 @@ describe('[INPUT] champs contrôlés', () => {
     view.destroy();
   });
 
-  // FRICTION: F-06 — aucun traitement de la composition : le DOM est réécrit pendant l'IME.
-  it.fails('[INPUT-05] pendant une composition IME, la valeur n’est pas réécrite par un handler qui reformate — react ReactDOMInput « composition » / preact « IME »', async () => {
+  // La valeur n’est pas réécrite pendant la composition IME (corrigé : F-06).
+  it('[INPUT-05] pendant une composition IME, la valeur n’est pas réécrite par un handler qui reformate — react ReactDOMInput « composition » / preact « IME »', async () => {
     const text = craftSignal('');
     const view = await mount(() =>
       input({
@@ -106,8 +106,8 @@ describe('[INPUT] champs contrôlés', () => {
     view.destroy();
   });
 
-  // même cause : `checked` n’est pas resynchronisé quand l’état reste identique. FRICTION: F-07
-  it.fails('[INPUT-06] checkbox : la propriété `checked` suit l’état, et revient à l’état si le handler refuse — react ReactDOMInput « should control checked » / vue props.spec « checked »', async () => {
+  // `checked` est resynchronisé quand l’état reste identique (corrigé : F-07).
+  it('[INPUT-06] checkbox : la propriété `checked` suit l’état, et revient à l’état si le handler refuse — react ReactDOMInput « should control checked » / vue props.spec « checked »', async () => {
     const on = craftSignal(false);
     const allow = craftSignal(true);
     const view = await mount(() =>
@@ -143,8 +143,8 @@ describe('[INPUT] champs contrôlés', () => {
     view.destroy();
   });
 
-  // `value` est posé avant l’existence des <option> et jamais réappliqué. FRICTION: F-08
-  it.fails('[INPUT-08] select : `value` appliqué quand les options sont rendues après coup — sigil examples/kitchen-sink FRICTION « <select value> after a remount » / react ReactDOMSelect', async () => {
+  // `value` est réappliqué quand les <option> arrivent après coup (corrigé : F-08).
+  it('[INPUT-08] select : `value` appliqué quand les options sont rendues après coup — sigil examples/kitchen-sink FRICTION « <select value> after a remount » / react ReactDOMSelect', async () => {
     const choices = craftSignal<string[]>([]);
     const chosen = craftSignal('b');
     const view = await mount(() =>

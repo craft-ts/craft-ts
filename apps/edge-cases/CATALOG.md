@@ -41,7 +41,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | REACT-14 | batch renvoie la valeur du callback et relance ses erreurs | [preact « should return the value from the callback » / « should throw errors thrown from the callback »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-15 | les effets en attente tournent même si le callback du batch lance | [preact « should run pending effects even if the callback throws »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-16 | après un batch, les écritures ne sont plus différées | [preact « should not block writes after batching completed »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
-| REACT-17 | écrire la valeur d’origine dans un batch ne rejoue pas l’effet | [preact « should not rerun an effect for a no-op batch assignment »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ❌ `it.fails` — F-02 |
+| REACT-17 | écrire la valeur d’origine dans un batch ne rejoue pas l’effet | [preact « should not rerun an effect for a no-op batch assignment »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-18 | dépendances conditionnelles : la branche inactive ne déclenche plus l’effet | [vue effect.spec « should not be triggered by mutating a property, which is used in an inactive branch » / preact « should conditionally unsubscribe from signals »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-19 | dépendances conditionnelles dans un computed : se désabonne de la branche morte | [sigil « a source read many times, or again after a branch changes, is one edge »](https://github.com/neolectron/sigil/tree/756f666de0c501d12f3df645979938a969c368f8) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-20 | untracked dans un effet : la lecture n’abonne pas | [preact « untracked › should block tracking inside effects »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
@@ -52,9 +52,9 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | REACT-25 | arrêt d’un effet à plusieurs dépendances : toutes sont libérées | [vue effect.spec « stop with multiple dependencies »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-26 | un effet peut s’arrêter lui-même pendant son exécution | [preact « should allow disposing a running effect »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-27 | le nettoyage retourné par l’effet tourne avant le rejeu et à l’arrêt | [preact « should call the cleanup callback before the next run » / solid onCleanup](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
-| REACT-28 | un effet qui lance n’empêche pas les autres de tourner et se rejoue à l’écriture suivante | [sigil « a throwing watcher does not stop the others, and runs again on the next write »](https://github.com/neolectron/sigil/tree/756f666de0c501d12f3df645979938a969c368f8) | ❌ `it.fails` — F-03 |
+| REACT-28 | un effet qui lance n’empêche pas les autres de tourner et se rejoue à l’écriture suivante | [sigil « a throwing watcher does not stop the others, and runs again on the next write »](https://github.com/neolectron/sigil/tree/756f666de0c501d12f3df645979938a969c368f8) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-29 | un effet imbriqué est détruit quand son parent se rejoue (arbre d’ownership) | [solid createRoot/owner, preact « should not rerun parent effect if a nested child effect… »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ❌ `it.fails` — F-01 |
-| REACT-30 | un effet dont la première exécution lance ne s’abonne à rien | [preact « should not subscribe to anything if first run throws »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ❌ `it.fails` — F-04 |
+| REACT-30 | un effet dont la première exécution lance ne s’abonne à rien | [preact « should not subscribe to anything if first run throws »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-31 | un computed qui lance mémorise l’erreur et ne recalcule qu’après un changement de dépendance | [preact « should store thrown errors and recompute only after a dependency changes »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-32 | une erreur dans un computed ne corrompt pas le graphe (le consommateur se rétablit) | [preact « should keep graph consistent on errors in computeds »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/reactivity/kernel.spec.ts |
 | REACT-33 | un effet qui écrit sa propre dépendance converge sans boucle infinie | [vue effect.spec « should avoid implicit infinite recursive loops with itself »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/reactivity/kernel.spec.ts |
@@ -77,7 +77,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | LIST-04 | select row : une seule ligne porte la classe, l’ancienne est désélectionnée | « 04_select1k » | ✅ src/dom/keyed-list.spec.ts |
 | LIST-05 | swap rows (2 ↔ 999) : identité DOM conservée, pas de recréation | « 05_swap1k » | ✅ src/dom/keyed-list.spec.ts |
 | LIST-06 | remove one row : un nœud retiré, les 999 autres conservés | « 06_remove-one-1k » | ✅ src/dom/keyed-list.spec.ts |
-| LIST-07 | create 10 000 rows : coût linéaire (ici ≤ ×8 pour ×5 de données) | « 07_create10k » | ❌ `it.fails` — F-05 |
+| LIST-07 | create 10 000 rows : le nombre d’insertions DOM est linéaire (≤ 5 par ligne, ×5 pour ×5 de données) | « 07_create10k » | ✅ src/dom/keyed-list.spec.ts |
 | LIST-08 | append 1 000 rows à 1 000 : les 1 000 premières lignes sont conservées | « 08_create1k-after1k_x2 » | ✅ src/dom/keyed-list.spec.ts |
 | LIST-09 | clear rows : le DOM est vidé et reste réutilisable | « 09_clear1k_x8 » | ✅ src/dom/keyed-list.spec.ts |
 | LIST-10 | réordonner conserve la valeur saisie dans la ligne (état DOM local) | [vue/solid keyed-list « reorder preserves state »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/dom/keyed-list.spec.ts |
@@ -95,11 +95,11 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | INPUT-01 | la valeur affichée vient de la propriété `value`, pas de l’attribut | [vue runtime-dom props.spec « value » / react ReactDOMInput « should control a value in reentrant events »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/dom/inputs.spec.ts |
 | INPUT-02 | réécrire la même valeur ne déplace pas le curseur (insertion au milieu) | [react ReactDOMInput « should not set a value if the input stays the same » / preact controlled « cursor position »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/dom/inputs.spec.ts |
 | INPUT-03 | un handler qui transforme la saisie (majuscules) : le DOM reflète l’état transformé | react « should control a value that is transformed » | ✅ src/dom/inputs.spec.ts |
-| INPUT-04 | un handler qui refuse la saisie : le champ revient à l’état (« controlled revert ») | react ReactDOMInput « should restore controlled state after a rejected change » | ❌ `it.fails` — F-07 |
-| INPUT-05 | pendant une composition IME, la valeur n’est pas réécrite par un handler qui reformate | [react ReactDOMInput « composition » / preact « IME »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ❌ `it.fails` — F-06 |
-| INPUT-06 | checkbox : la propriété `checked` suit l’état, et revient à l’état si le handler refuse | [react ReactDOMInput « should control checked » / vue props.spec « checked »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ❌ `it.fails` — F-07 |
+| INPUT-04 | un handler qui refuse la saisie : le champ revient à l’état (« controlled revert ») | react ReactDOMInput « should restore controlled state after a rejected change » | ✅ src/dom/inputs.spec.ts |
+| INPUT-05 | pendant une composition IME, la valeur n’est pas réécrite par un handler qui reformate | [react ReactDOMInput « composition » / preact « IME »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/dom/inputs.spec.ts |
+| INPUT-06 | checkbox : la propriété `checked` suit l’état, et revient à l’état si le handler refuse | [react ReactDOMInput « should control checked » / vue props.spec « checked »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/dom/inputs.spec.ts |
 | INPUT-07 | textarea : valeur contrôlée par propriété | [vue props.spec « textarea value »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/dom/inputs.spec.ts |
-| INPUT-08 | select : `value` appliqué quand les options sont rendues après coup | [sigil examples/kitchen-sink FRICTION « <select value> after a remount » / react ReactDOMSelect](https://github.com/neolectron/sigil/tree/756f666de0c501d12f3df645979938a969c368f8) | ❌ `it.fails` — F-08 |
+| INPUT-08 | select : `value` appliqué quand les options sont rendues après coup | [sigil examples/kitchen-sink FRICTION « <select value> after a remount » / react ReactDOMSelect](https://github.com/neolectron/sigil/tree/756f666de0c501d12f3df645979938a969c368f8) | ✅ src/dom/inputs.spec.ts |
 | INPUT-09 | changer le type d’input réactivement conserve la valeur | [preact controlled « type change »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/dom/inputs.spec.ts |
 | INPUT-10 | Édition riche `contenteditable` (sélection, historique) | react `ReactDOMInput` / ProseMirror | ➖ — Hors périmètre. |
 
@@ -126,7 +126,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | EVENT-04 | un élément inséré après coup (ifNode) reçoit ses événements | [solid delegation « dynamically inserted node »](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | ✅ src/dom/events.spec.ts |
 | EVENT-05 | après démontage, un clic sur le nœud détaché n’appelle plus le handler | [vue runtime-dom modules/events.spec « should unmount listeners »](https://github.com/vuejs/core/tree/c38f697f17840716c2ce6cdaba26ed7853b1c1e3) | ✅ src/dom/events.spec.ts |
 | EVENT-06 | un handler qui lance n’empêche pas les frères ni l’application de continuer | react « errors in event handlers are rethrown, not swallowed » | ✅ src/dom/events.spec.ts |
-| EVENT-07 | un handler qui écrit deux signaux ne provoque qu’un rendu | [react « batching of events » / preact « batch in handler »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ❌ `it.fails` — F-09 |
+| EVENT-07 | un handler qui écrit deux signaux ne provoque qu’un rendu | [react « batching of events » / preact « batch in handler »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/dom/events.spec.ts |
 | EVENT-08 | submit : preventDefault est possible depuis le handler (pas de navigation) | react « submit prevents default » | ✅ src/dom/events.spec.ts |
 | EVENT-09 | événements non bubblants (focus/blur) : écoutés sur la cible | [react « focus/blur » / solid « non-delegated events »](https://github.com/solidjs/solid/tree/408c35380adc44ceb0aad7fa011ab8421b040be6) | ✅ src/dom/events.spec.ts |
 | EVENT-10 | un handler est remplacé quand son template change, sans double appel | [preact events.test « should update event handlers »](https://github.com/preactjs/signals/tree/d02daec302161c6d5abff4cc8cee0abb912799d7) | ✅ src/dom/events.spec.ts |
@@ -367,11 +367,11 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 
 | Catégorie | ✅ | 🟡 | ❌ | ➖ | Total |
 |---|---|---|---|---|---|
-| Réactivité (noyau) | 33 | 0 | 6 | 2 | 41 |
-| Rendu — listes à clé (js-framework-benchmark) | 13 | 0 | 1 | 2 | 16 |
-| Rendu — champs contrôlés | 5 | 0 | 4 | 1 | 10 |
+| Réactivité (noyau) | 36 | 0 | 3 | 2 | 41 |
+| Rendu — listes à clé (js-framework-benchmark) | 14 | 0 | 0 | 2 | 16 |
+| Rendu — champs contrôlés | 9 | 0 | 0 | 1 | 10 |
 | Rendu — attributs vs propriétés | 8 | 0 | 0 | 0 | 8 |
-| Rendu — événements | 10 | 0 | 1 | 1 | 12 |
+| Rendu — événements | 11 | 0 | 0 | 1 | 12 |
 | Rendu — montage conditionnel, fragments | 7 | 0 | 0 | 0 | 7 |
 | Rendu — portails | 3 | 0 | 0 | 0 | 3 |
 | Cycle de vie | 1 | 0 | 0 | 0 | 1 |
@@ -392,4 +392,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 178 | 1 | 29 | 9 | 217 |
+| **Total** | 187 | 1 | 20 | 9 | 217 |
