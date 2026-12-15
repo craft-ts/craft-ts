@@ -54,12 +54,25 @@ describe('declarative preset', () => {
       'craft-ts/no-sequential-primitive-actions': 'warn',
       'craft-ts/no-untracked-input-read': 'warn',
       'craft-ts/prefer-settled-resource-read': 'warn',
-      'craft-ts/prefer-insert-state-react-on-mutation': 'warn',
     });
     for (const name of Object.keys(plugin.configs.declarative.rules)) {
       expect(plugin.configs.recommended.rules).not.toHaveProperty(name);
       expect(plugin.configs.effect.rules).not.toHaveProperty(name);
     }
+  });
+});
+
+describe('prefer-insert-state-react-on-mutation preset', () => {
+  it('is part of recommended and effect, as a warning', () => {
+    for (const preset of ['recommended', 'effect']) {
+      expect(plugin.configs[preset].rules).toHaveProperty(
+        'craft-ts/prefer-insert-state-react-on-mutation',
+        'warn',
+      );
+    }
+    expect(plugin.configs.declarative.rules).not.toHaveProperty(
+      'craft-ts/prefer-insert-state-react-on-mutation',
+    );
   });
 });
 
