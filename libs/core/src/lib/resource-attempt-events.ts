@@ -126,7 +126,8 @@ export function createResourceAttemptEvents<Value>() {
     events,
     /** Asks the policy, if any, whether this attempt is held instead of started. */
     holds(intent: ResourceAttemptIntent): boolean {
-      return holder ? untracked(() => holder!(intent)) : false;
+      const current = holder;
+      return current ? untracked(() => current(intent)) : false;
     },
     start(signal: AbortSignal, params: unknown, identifier?: string) {
       const attempt = {

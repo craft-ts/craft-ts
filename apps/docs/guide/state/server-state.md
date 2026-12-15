@@ -325,6 +325,50 @@ const userQuery = yield* query(
 
 Full options on [Reacting to mutations](/guide/state/react-on-mutation).
 
+## Not losing an intention while offline
+
+A mutation called without a network would fail and the intention would be
+lost. `insertDeferWhenOffline()` keeps it, shows that it waits, and sends it
+when the connection is back:
+
+```typescript
+const sendMessage = yield* mutation(
+  'sendMessage',
+  {
+    method: (text: string) => ({ text }),
+    identifier: ({ text }) => text,
+    loader: ({ params }) => postMessage(params),
+  },
+  insertDeferWhenOffline(),
+);
+
+sendMessage.isDeferring(); // a message waits for the network
+sendMessage.deferredCount(); // how many
+sendMessage.deferred(); // [{ identifier, params }, …], oldest first
+```
+
+The insertion only **reads**. There is no `flush`, `clear`, `retry` or `remove`:
+the connection coming back is what sends, never a call. The policy is named
+_defer_ because it states what happens to an intention, not how it is stored.
+
+- **The state decides, the event wakes it up.** Whether to defer is read from
+  `BrowserNavigator.onLine()` each time an attempt would start, so an app opened
+  already offline defers too. The `online` event only makes the policy look at
+  that state again; if it still says offline, nothing is sent.
+- **A deferred intention is not an attempt.** `events$` emits nothing for it (no
+  `started` that never settles), and the mutation stays `idle`, so
+  `insertFormSubmit({ concurrency: 'exhaust' })` does not take a wait for the
+  network for a submission in progress. When it is sent, `events$` reports
+  `started`, then its `resolved`, `failed` or `cancelled`. Optimistic updates
+  (`optimisticUpdate`) react to `started`: they apply when the intention is
+  sent, not while it waits.
+- **One intention per identity.** Without `identifier` a mutation keeps a single
+  attempt, so only the latest deferred intention is kept. With an `identifier`,
+  the latest intention of each identifier is kept and sent in the order the
+  intentions were made.
+- **Memory only.** Deferred intentions survive a lost connection, not a page
+  reload. On the server nothing is deferred.
+
 ## Exceptions
 
 `exceptions()` is split by **origin** and typed from the codes you declared —
