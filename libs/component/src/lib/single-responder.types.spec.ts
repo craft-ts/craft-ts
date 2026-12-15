@@ -99,7 +99,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
   });
 
   it('leaves the obligations to the one node that answers them', () => {
-    const unanswered = function* () {
+    const _unanswered = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderOk,
@@ -110,11 +110,11 @@ describe('single responder: a boundary answers nothing (B2)', () => {
         ),
       ]);
     };
-    expectTypeOf<Errors<typeof unanswered>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _unanswered>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
 
-    const answered = function* () {
+    const _answered = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderOk,
@@ -126,13 +126,13 @@ describe('single responder: a boundary answers nothing (B2)', () => {
         ),
       ]);
     };
-    expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
   });
 });
 
 describe('single responder: a hidden answer is refused (B1)', () => {
   it('refuses an asyncStateNode inside the subtree a boundary detaches', () => {
-    const detached = function* () {
+    const _detached = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderA,
@@ -152,7 +152,7 @@ describe('single responder: a hidden answer is refused (B1)', () => {
         ]).pipe(pendingNode()),
       ]);
     };
-    expectTypeOf<Errors<typeof detached>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _detached>>().toEqualTypeOf<{
       readonly ERROR_async_state_answered_inside_a_pendingNode:
         | 'users:loading'
         | 'users:exception:A';
@@ -162,7 +162,7 @@ describe('single responder: a hidden answer is refused (B1)', () => {
 
 describe('single responder: one answer per source and state (B3)', () => {
   it('refuses the same state answered in two sibling divs', () => {
-    const siblings = function* () {
+    const _siblings = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderOk,
@@ -173,13 +173,13 @@ describe('single responder: one answer per source and state (B3)', () => {
         forNode(users.settledValue, { track: (u) => u.id }, row),
       ]);
     };
-    expectTypeOf<Errors<typeof siblings>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _siblings>>().toEqualTypeOf<{
       readonly ERROR_async_state_handled_twice: 'users:loading';
     }>();
   });
 
   it('refuses two sibling divs answering while a catchNode covers the read', () => {
-    const siblingsWithCatch = function* () {
+    const _siblingsWithCatch = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderA,
@@ -192,13 +192,13 @@ describe('single responder: one answer per source and state (B3)', () => {
         ),
       ]);
     };
-    expectTypeOf<Errors<typeof siblingsWithCatch>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _siblingsWithCatch>>().toEqualTypeOf<{
       readonly ERROR_async_state_handled_twice: 'users:loading';
     }>();
   });
 
   it('refuses the same state answered in a header and a footer', () => {
-    const headerFooter = function* () {
+    const _headerFooter = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderOk,
@@ -209,13 +209,13 @@ describe('single responder: one answer per source and state (B3)', () => {
         forNode(users.settledValue, { track: (u) => u.id }, row),
       ]);
     };
-    expectTypeOf<Errors<typeof headerFooter>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _headerFooter>>().toEqualTypeOf<{
       readonly ERROR_async_state_handled_twice: 'users:loading';
     }>();
   });
 
   it('refuses nodes produced by a map, which can repeat an answer', () => {
-    const mapped = function* () {
+    const _mapped = function* () {
       const users = yield* query('users', {
         params: () => true,
         loader: loaderOk,
@@ -226,7 +226,7 @@ describe('single responder: one answer per source and state (B3)', () => {
         forNode(users.settledValue, { track: (u) => u.id }, row),
       ]);
     };
-    expectTypeOf<Errors<typeof mapped>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _mapped>>().toEqualTypeOf<{
       readonly ERROR_async_state_handled_twice: 'users:loading';
     }>();
   });
@@ -257,7 +257,7 @@ describe('single responder: reloadException is checked like exception', () => {
 
 describe('single responder: replacement data answers loading by itself', () => {
   it('demands no loading handler, but still demands the exceptions', () => {
-    const replaced = function* () {
+    const _replaced = function* () {
       const users = yield* query(
         'users',
         {
@@ -272,9 +272,9 @@ describe('single responder: replacement data answers loading by itself', () => {
         forNode(users.currentPageData, { track: (u) => u.id }, row),
       ]);
     };
-    expectTypeOf<Errors<typeof replaced>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _replaced>>().toEqualTypeOf<unknown>();
 
-    const failing = function* () {
+    const _failing = function* () {
       const users = yield* query(
         'users',
         {
@@ -289,7 +289,7 @@ describe('single responder: replacement data answers loading by itself', () => {
         forNode(users.currentPageData, { track: (u) => u.id }, row),
       ]);
     };
-    expectTypeOf<Errors<typeof failing>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _failing>>().toEqualTypeOf<{
       readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
     }>();
   });
