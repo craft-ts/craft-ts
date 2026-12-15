@@ -849,6 +849,162 @@ describe('queryParams codecs', () => {
     });
   });
 
+  describe('queryParams only governs its own keys by default', () => {
+    const text = {
+      fallbackValue: '',
+      codec: {
+        decode: (value: string) => value,
+        encode: (value: string) => value,
+      },
+    };
+
+    it('does not erase the params of another queryParams on the same route', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const router = CraftTestBed.runInCraftContext(
+          () => ɵinjectCraftRouterRuntime()!,
+        );
+        const search = craftUse(
+          queryParams(
+            'search',
+            { state: { q: text } },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+        const view = craftUse(
+          queryParams(
+            'view',
+            { state: { tab: text } },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+
+        search.set({ q: 'craft' });
+        await vi.runAllTimersAsync();
+        view.set({ tab: 'visual' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?q=craft&tab=visual');
+
+        search.set({ q: '' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?tab=visual');
+      });
+    });
+
+    it('drops its own key once back to the fallback and keeps unknown params', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const router = CraftTestBed.runInCraftContext(
+          () => ɵinjectCraftRouterRuntime()!,
+        );
+        const filters = craftUse(
+          queryParams(
+            'filters',
+            { state: { text } },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+
+        await router.navigateByUrl('/?view=visual');
+        filters.set({ text: 'profile' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?view=visual&text=profile');
+        filters.set({ text: '' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?view=visual');
+      });
+    });
+
+    it("replaces the whole query string with queryParamsHandling: ''", async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const router = CraftTestBed.runInCraftContext(
+          () => ɵinjectCraftRouterRuntime()!,
+        );
+        const filters = craftUse(
+          queryParams(
+            'filters',
+            { state: { text }, queryParamsHandling: '' },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+
+        await router.navigateByUrl('/?view=visual');
+        filters.set({ text: 'profile' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?text=profile');
+      });
+    });
+
+    it("replaces the whole query string with a per-call queryParamsHandling: ''", async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const router = CraftTestBed.runInCraftContext(
+          () => ɵinjectCraftRouterRuntime()!,
+        );
+        const filters = craftUse(
+          queryParams(
+            'filters',
+            { state: { text } },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+
+        await router.navigateByUrl('/?view=visual');
+        filters.set({ text: 'profile' }, { queryParamsHandling: '' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?text=profile');
+      });
+    });
+
+    it('keeps the other params when navigating back', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const router = CraftTestBed.runInCraftContext(
+          () => ɵinjectCraftRouterRuntime()!,
+        );
+        const history = CraftTestBed.runInCraftContext(
+          () => ɵinjectCraftHistory()!,
+        );
+        const search = craftUse(
+          queryParams(
+            'search',
+            { state: { q: text } },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+        const view = craftUse(
+          queryParams(
+            'view',
+            { state: { tab: text } },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+
+        search.set({ q: 'craft' });
+        await vi.runAllTimersAsync();
+        view.set({ tab: 'visual' });
+        await vi.runAllTimersAsync();
+        expect(router.url).toBe('/?q=craft&tab=visual');
+
+        window.history.back();
+        await vi.runAllTimersAsync();
+        expect(history.get().search).toBe('?q=craft');
+        expect(craftUse(search.q())).toBe('craft');
+        expect(craftUse(view.tab())).toBe('');
+      });
+    });
+  });
+
   describe('an explicitly exposed source keeps the shape its type gives', () => {
     it('exposes a yielded source$ as the source itself, with emit', () => {
       CraftTestBed.runInCraftContext(() => {

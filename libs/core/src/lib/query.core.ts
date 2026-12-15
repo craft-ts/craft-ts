@@ -140,6 +140,7 @@ export type IdentifierQueryInsertionFactory<
 };
 
 export interface QueryParamsNavigationOptions {
+  /** Defaults to `'merge'`; `''` replaces the whole query string. */
   queryParamsHandling?: 'merge' | 'preserve' | '';
   onSameUrlNavigation?: 'reload' | 'ignore';
   replaceUrl?: boolean;
