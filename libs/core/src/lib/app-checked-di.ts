@@ -4,6 +4,7 @@ import type {
   AppConfigProvidedDependencyValuesKey,
   AppConfigProvidedServiceNamesKey,
 } from './craft-app-config';
+import type { NamesMatchingProvidedValues } from './provided-value-discharge';
 
 type DepsMap<Input> = Input extends { deps: infer Deps extends object }
   ? Deps
@@ -32,25 +33,19 @@ type MissingProviderMap<Input> = Input extends {
       >
     >;
 
-type AppProvidedServiceNames<Routes> = Routes extends {
-  readonly [Key in AppConfigProvidedServiceNamesKey]?: infer ProvidedNames extends
-    string;
-}
-  ? ProvidedNames
-  : never;
+// Read, not inferred: an application proving no service carries a `never`
+// phantom, which inference would widen to `string` — and a widened name list
+// discharges every missing provider.
+type AppProvidedServiceNames<Routes> =
+  AppConfigProvidedServiceNamesKey extends keyof Routes
+    ? Extract<Routes[AppConfigProvidedServiceNamesKey], string>
+    : never;
 
 type AppProvidedDependencyValues<Routes> = Routes extends {
   readonly [Key in AppConfigProvidedDependencyValuesKey]?: infer ProvidedValues;
 }
   ? ProvidedValues
   : never;
-
-type AppProvidedValueKeys<MissingProviders extends object, ProvidedValues> = {
-  [Name in Extract<
-    keyof MissingProviders,
-    string
-  >]: MissingProviders[Name] extends ProvidedValues ? Name : never;
-}[Extract<keyof MissingProviders, string>];
 
 type AppMissingProviderMap<
   AppComponentDeps,
@@ -59,7 +54,7 @@ type AppMissingProviderMap<
   Omit<
     MissingProviderMap<AppComponentDeps>,
     | AppProvidedServiceNames<AppRoutes>
-    | AppProvidedValueKeys<
+    | NamesMatchingProvidedValues<
         MissingProviderMap<AppComponentDeps>,
         AppProvidedDependencyValues<AppRoutes>
       >

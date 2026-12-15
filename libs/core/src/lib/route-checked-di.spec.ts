@@ -74,9 +74,11 @@ describe('RouteCheckedDI', () => {
 
     type CHECK = RouteCheckedDI<TestDeps_MyComp, string>;
 
-    expectTypeOf<CHECK>().toEqualTypeOf<[
-      'Available provider names widened to string; type-safe DI validation is unavailable',
-    ]>();
+    expectTypeOf<CHECK>().toEqualTypeOf<
+      [
+        'Available provider names widened to string; type-safe DI validation is unavailable',
+      ]
+    >();
   });
 
   it('should fail closed when the component contract degraded to any', () => {
@@ -208,7 +210,46 @@ describe('RouteCheckedDI', () => {
     >();
   });
 
-  it('should resolve a missing service when a structurally matching ProvidedValue is supplied', () => {
+  it('should resolve an Effect requirement only with a value that carries every member of the service', () => {
+    // An Effect requirement is keyed by its tag, which the name of the provider
+    // (`provideLayer`) does not carry: only the value it supplies discharges it.
+    type Policy = { readonly decide: (input: string) => boolean };
+    type EffectRequirement = Policy & {
+      providedIn: 'toProvide';
+      dependencies: {};
+      browserBoundary: false;
+      appStart: false;
+    };
+    type TestDeps_MyComp = GetDeps<{
+      deps: {};
+      provided: {};
+      missingProvider: { 'types-spec/Policy': EffectRequirement };
+      publicProperties: {};
+    }>;
+    type Refused = [
+      'The types-spec/Policy service is not provided in this component',
+    ];
+
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, never, Policy>
+    >().toEqualTypeOf<true>();
+    // Open values satisfy the entry without carrying its members.
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, never, {}>
+    >().toEqualTypeOf<Refused>();
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, never, object>
+    >().toEqualTypeOf<Refused>();
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, never, Record<string, unknown>>
+    >().toEqualTypeOf<Refused>();
+    // A value that is another service.
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, never, { readonly other: number }>
+    >().toEqualTypeOf<Refused>();
+  });
+
+  it('should not resolve a Craft service by value: its name alone discharges it', () => {
     const { Counter } = craftService(
       { name: 'Counter', providedIn: 'toProvide' },
       function* () {
@@ -226,10 +267,19 @@ describe('RouteCheckedDI', () => {
       publicProperties: {};
     }>;
 
-    // No name match, but the value type matches via ProvidedValues — should resolve.
-    type CHECK = RouteCheckedDI<TestDeps_MyComp, never, CounterDep>;
-
-    expectTypeOf<CHECK>().toEqualTypeOf<true>();
+    // The metadata of the service, or a value open enough to hold it, used to
+    // discharge any service that nobody provided.
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, never, CounterDep>
+    >().toEqualTypeOf<
+      ['The Counter service is not provided in this component']
+    >();
+    expectTypeOf<RouteCheckedDI<TestDeps_MyComp, never, {}>>().toEqualTypeOf<
+      ['The Counter service is not provided in this component']
+    >();
+    expectTypeOf<
+      RouteCheckedDI<TestDeps_MyComp, 'Counter', {}>
+    >().toEqualTypeOf<true>();
   });
 
   it('should accept a custom Context for clearer error messages', () => {
@@ -346,9 +396,12 @@ describe('RouteCheckedDI', () => {
     // a route list, so the type instantiation depth stays constant regardless
     // of how many checks coexist. This test asserts that >50 distinct checks
     // type-check cleanly (the global AppCheckedDI would TS2589 well before).
-    const { S } = craftService({ name: 'S', providedIn: 'toProvide' }, function* () {
-      // Nothing to expose.
-    });
+    const { S } = craftService(
+      { name: 'S', providedIn: 'toProvide' },
+      function* () {
+        // Nothing to expose.
+      },
+    );
 
     type Deps = GetDeps<{
       deps: { S: GetServiceDependencies<typeof S> };
