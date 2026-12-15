@@ -74,13 +74,11 @@ type Phase =
   | { readonly phase: 'Cancelled'; readonly name: string }
   | { readonly phase: 'Failed'; readonly name: string };
 
-const noFile = (): File | undefined => undefined;
-
 export const { EffectFilePreviewView, provideEffectFilePreviewView } =
   craftService(
     { name: 'effectFilePreviewView', providedIn: 'toProvide' },
     function* () {
-      const file = yield* state('file', noFile(), function* ({ set }) {
+      const file = yield* state('file', undefined as File | undefined, function* ({ set }) {
         yield* craftMethod('choose', (event: Event) => set(eventFile(event)));
       });
 

@@ -71,10 +71,9 @@ export const { ControlRoomSliderView, provideControlRoomSliderView } =
     function* (inputs: {
       readonly $provided: { readonly start: CraftServiceInput<number> };
     }) {
-      const initialPosition = (): number | null => null;
       const position = yield* state(
         'position',
-        initialPosition(),
+        null as number | null,
         function* ({ set, state: read }) {
           yield* craftMethod('moveTo', (next: number) => set(next));
           yield* craftComputed('aboveLimit', function* () {
