@@ -1079,8 +1079,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         },
         insertQueryPipe(
           insertReactOnMutation(decision, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1093,8 +1093,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(reopen, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1107,8 +1107,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(regenerate, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1137,8 +1137,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(applyFolderLayout, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1151,8 +1151,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(templateAgentReview, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
