@@ -70,7 +70,7 @@ export function insertStateReactOnMutation<
       context: StateReactOnMutationContext<
         MutationValue,
         MutationParams,
-        StateValue,
+        NoInfer<StateValue>,
         Insertions
       >,
     ) => boolean;
@@ -78,10 +78,10 @@ export function insertStateReactOnMutation<
       context: StateReactOnMutationContext<
         MutationValue,
         MutationParams,
-        StateValue,
+        NoInfer<StateValue>,
         Insertions
       >,
-    ) => StateValue;
+    ) => NoInfer<StateValue>;
   },
 ): InsertionsStateFactory<StateValue, {}, Insertions> {
   return function* (context) {
