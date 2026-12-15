@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  withProviders,
-  craftService,
-  craftSignal as signal,
-  craftPrivate,
-  craftMethod,
-} from '@craft-ts/core';
+import { withProviders, craftService } from '@craft-ts/core';
 import {
   afterEach,
   beforeEach,
@@ -25,14 +19,14 @@ import {
 import {
   craftComputed,
   craftException,
+  craftSignal as signal,
   query,
   settled,
-  state,
   type CraftExceptionResult,
   type CraftSettledSignal,
 } from '@craft-ts/core';
 import {
-  button,
+  asyncStateNode,
   catchNode,
   craftComponent,
   div,
@@ -97,20 +91,18 @@ describe('pendingNode', () => {
     vi.useRealTimers();
   });
 
-  it('shows the fallback until the source settles, then the subtree', async () => {
+  it('detaches the subtree until the source settles, while asyncStateNode shows the indicator', async () => {
     const session = recordRuntimeEvents();
     const { PendingRootView, providePendingRootView } = craftService(
       { name: 'pendingRootView', providedIn: 'toProvide' },
       function* () {
-        const users = yield* craftPrivate(
-          query('users', {
-            params: () => true,
-            loader: async (): Promise<User[]> => {
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-              return [{ id: '1', name: 'Ada' }];
-            },
-          }),
-        );
+        const users = yield* query('users', {
+          params: () => true,
+          loader: async (): Promise<User[]> => {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            return [{ id: '1', name: 'Ada' }];
+          },
+        });
         yield* craftComputed('firstName', function* () {
           const list = yield* settled(users);
           return list[0].name;
@@ -119,11 +111,10 @@ describe('pendingNode', () => {
     );
 
     const root = craftComponent('pendingRoot', function* () {
-      const { firstName } = yield* PendingRootView();
+      const { users, firstName } = yield* PendingRootView();
       return section([
-        div([span(firstName)]).pipe(
-          pendingNode({ fallback: () => p('chargement') }),
-        ),
+        asyncStateNode(users, { loading: () => p('chargement') }),
+        div([span(firstName)]).pipe(pendingNode()),
       ]);
     }).pipe(withProviders(() => [providePendingRootView()]));
 
@@ -135,11 +126,8 @@ describe('pendingNode', () => {
 
     expect(element.textContent).toContain('chargement');
     expect(element.textContent).not.toContain('Ada');
-    const live = element.querySelector(
-      '[aria-live="polite"][aria-busy="true"]',
-    );
-    expect(live?.getAttribute('aria-live')).toBe('polite');
-    expect(live?.getAttribute('aria-busy')).toBe('true');
+    // The boundary renders nothing of its own: no indicator is hosted in it.
+    expect(element.querySelector('div')).toBeNull();
     await assertAccessible(element);
 
     await vi.runAllTimersAsync();
@@ -157,7 +145,7 @@ describe('pendingNode', () => {
             source: 'users',
             mode: 'suspended',
             transition: 'visible',
-            fallbackRendered: true,
+            fallbackRendered: false,
           }),
         }),
         expect.objectContaining({
@@ -190,9 +178,12 @@ describe('pendingNode', () => {
     );
     const root = craftComponent('pendingCollection', function* () {
       const { users } = yield* CollectionView();
-      return forNode(users.settledValue, { track: (user) => user.id }, () =>
-        span('row'),
-      ).pipe(pendingNode.exhaustive({ users: () => p('loading') }));
+      return div([
+        asyncStateNode(users, { loading: () => p('loading') }),
+        forNode(users.settledValue, { track: (user) => user.id }, () =>
+          span('row'),
+        ).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideCollectionView()]));
     const { nativeElement, flush, destroy } =
       await renderCraftComponentForSpec(root);
@@ -200,6 +191,56 @@ describe('pendingNode', () => {
     await vi.runAllTimersAsync();
     await flush();
     expect(nativeElement.textContent).toBe('row');
+    destroy();
+  });
+
+  it('keeps the answer of another source visible while this boundary hides its subtree', async () => {
+    const usersFail = signal(true);
+    const { TwoSourcesView, provideTwoSourcesView } = craftService(
+      { name: 'twoSourcesView', providedIn: 'toProvide' },
+      function* () {
+        yield* query('users', {
+          params: () => true,
+          loader: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            return usersFail()
+              ? craftException({ _tag: 'USERS_ERR' })
+              : [{ id: 'u', name: 'user' }];
+          },
+        });
+        yield* query('orders', {
+          params: () => true,
+          loader: async (): Promise<User[]> => {
+            await new Promise((resolve) => setTimeout(resolve, 100000));
+            return [{ id: 'o', name: 'order' }];
+          },
+        });
+      },
+    );
+    const root = craftComponent('pendingTwoSources', function* () {
+      const { users, orders } = yield* TwoSourcesView();
+      return div([
+        asyncStateNode(users, {
+          loading: () => p('USERS-LOADING'),
+          exception: { USERS_ERR: () => p('USERS-ERR') },
+        }),
+        asyncStateNode(orders, { loading: () => p('ORDERS-LOADING') }),
+        div([
+          forNode(users.settledValue, { track: (u) => u.id }, () =>
+            span('user'),
+          ),
+          forNode(orders.settledValue, { track: (o) => o.id }, () =>
+            span('order'),
+          ),
+        ]).pipe(pendingNode()),
+      ]);
+    }).pipe(withProviders(() => [provideTwoSourcesView()]));
+    const { nativeElement, flush, destroy } =
+      await renderCraftComponentForSpec(root);
+    await vi.advanceTimersByTimeAsync(50);
+    await flush();
+    expect(nativeElement.textContent).toContain('ORDERS-LOADING');
+    expect(nativeElement.textContent).toContain('USERS-ERR');
     destroy();
   });
 
@@ -222,10 +263,11 @@ describe('pendingNode', () => {
     );
 
     const root = craftComponent('pendingDirect', function* () {
-      const { text } = yield* PendingDirectView();
-      return div([span(text)]).pipe(
-        pendingNode({ fallback: () => p('attente') }),
-      );
+      const { label, text } = yield* PendingDirectView();
+      return div([
+        asyncStateNode(label, { loading: () => p('attente') }),
+        div([span(text)]).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [providePendingDirectView()]));
 
     const {
@@ -242,131 +284,17 @@ describe('pendingNode', () => {
     destroy();
   });
 
-  it.each(['local', 'ancestor'] as const)(
-    'shows the %s reloading slot while a settled source refetches',
-    async (owner) => {
-      const session = recordRuntimeEvents();
-      const { PendingReloadingView, providePendingReloadingView } =
-        craftService(
-          { name: 'pendingReloadingView', providedIn: 'toProvide' },
-          function* () {
-            const reload = yield* state('reload', 0, function* ({ update }) {
-              yield* craftMethod('again', () =>
-                update((current) => current + 1),
-              );
-            });
-            const users = yield* craftPrivate(
-              query('users', {
-                params: function* () {
-                  const _reload = yield* reload();
-                  return _reload;
-                },
-                loader: async ({ params }): Promise<User[]> => {
-                  await new Promise((resolve) => setTimeout(resolve, 1000));
-                  return [{ id: String(params), name: `Ada ${params}` }];
-                },
-              }),
-            );
-            yield* craftComputed('firstName', function* () {
-              const list = yield* settled(users);
-              return list[0].name;
-            });
-          },
-        );
-
-      const root = craftComponent(`pendingReloading-${owner}`, function* () {
-        const { firstName, reload } = yield* PendingReloadingView();
-        return section([
-          button({ click: reload.again }, 'recharger'),
-          div([span(firstName)])
-            .pipe(
-              pendingNode.exhaustive({
-                users:
-                  owner === 'local'
-                    ? {
-                        pending: () => p('vide'),
-                        reloading: () => p('rafraichissement'),
-                      }
-                    : () => p('vide'),
-              }),
-            )
-            .pipe(
-              pendingNode({
-                reloading: () =>
-                  p(owner === 'ancestor' ? 'rafraichissement' : 'duplicate'),
-              }),
-            ),
-        ]);
-      }).pipe(withProviders(() => [providePendingReloadingView()]));
-
-      const {
-        nativeElement: element,
-        flush,
-        destroy,
-      } = await renderCraftComponentForSpec(root);
-      expect(element.textContent).toContain('vide');
-
-      await vi.runAllTimersAsync();
-      await flush();
-      expect(element.textContent).toContain('Ada 0');
-
-      (element.querySelector('button') as HTMLButtonElement).click();
-      await flush();
-
-      // A refetch keeps the stale value on screen and adds the indicator next
-      // to it — it does not suspend.
-      expect(element.textContent).toContain('rafraichissement');
-      expect(element.textContent).not.toContain('duplicate');
-      expect(element.textContent).toContain('Ada 0');
-      expect(element.textContent).not.toContain('vide');
-
-      await vi.runAllTimersAsync();
-      await flush();
-      expect(element.textContent).toContain('Ada 1');
-      expect(element.textContent).not.toContain('rafraichissement');
-      expect(session.events).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            kind: 'pending',
-            phase: 'started',
-            payload: expect.objectContaining({
-              source: 'users',
-              mode: 'reloading',
-              transition: 'visible',
-              fallbackRendered: true,
-            }),
-          }),
-          expect.objectContaining({
-            kind: 'pending',
-            phase: 'succeeded',
-            payload: expect.objectContaining({
-              source: 'users',
-              mode: 'reloading',
-              transition: 'settled',
-            }),
-          }),
-        ]),
-      );
-
-      destroy();
-    },
-  );
-
-  it('routes a source exception to the catchNode, not to the fallback', async () => {
+  it('routes a source exception to the catchNode, not to the boundary', async () => {
     const session = recordRuntimeEvents();
     const { PendingWithExceptionView, providePendingWithExceptionView } =
       craftService(
         { name: 'pendingWithExceptionView', providedIn: 'toProvide' },
         function* () {
-          const users = yield* craftPrivate(
-            query('users', {
-              params: () =>
-                shouldFail()
-                  ? craftException({ _tag: 'MISSING_USER_ID' })
-                  : true,
-              loader: async (): Promise<User[]> => [{ id: '1', name: 'Ada' }],
-            }),
-          );
+          const users = yield* query('users', {
+            params: () =>
+              shouldFail() ? craftException({ _tag: 'MISSING_USER_ID' }) : true,
+            loader: async (): Promise<User[]> => [{ id: '1', name: 'Ada' }],
+          });
           yield* craftComputed('firstName', function* () {
             const list = yield* settled(users);
             return list[0].name;
@@ -376,10 +304,11 @@ describe('pendingNode', () => {
 
     const shouldFail = signal(true);
     const root = craftComponent('pendingWithException', function* () {
-      const { firstName } = yield* PendingWithExceptionView();
+      const { users, firstName } = yield* PendingWithExceptionView();
       return section([
+        asyncStateNode(users, { loading: () => p('chargement') }),
         div([span(firstName)])
-          .pipe(pendingNode({ fallback: () => p('chargement') }))
+          .pipe(pendingNode())
           .pipe(
             catchNode.exhaustive({
               MISSING_USER_ID: () => p('identifiant manquant'),
@@ -401,56 +330,12 @@ describe('pendingNode', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       'identifiant manquant',
     );
-    // The query parameter is already an exception, so the pending boundary
-    // never enters a suspended state and must not invent a pending lifecycle.
+    // The query parameter is already an exception, so the boundary never
+    // enters a suspended state and must not invent a pending lifecycle.
     expect(session.events.some((event) => event.kind === 'pending')).toBe(
       false,
     );
     await assertAccessible(element);
-
-    destroy();
-  });
-
-  it('picks the fallback of the pending source with the exhaustive form', async () => {
-    const { PendingExhaustiveView, providePendingExhaustiveView } =
-      craftService(
-        { name: 'pendingExhaustiveView', providedIn: 'toProvide' },
-        function* () {
-          const users = yield* craftPrivate(
-            query('users', {
-              params: () => true,
-              loader: async (): Promise<User[]> => {
-                await new Promise((resolve) => setTimeout(resolve, 1000));
-                return [{ id: '1', name: 'Ada' }];
-              },
-            }),
-          );
-          // The boundary is keyed on the QUERY name, even when the template only
-          // ever sees the computed derived from it.
-          yield* craftComputed('firstName', function* () {
-            const list = yield* settled(users);
-            return list[0].name;
-          });
-        },
-      );
-
-    const root = craftComponent('pendingExhaustive', function* () {
-      const { firstName } = yield* PendingExhaustiveView();
-      return div([span(firstName)]).pipe(
-        pendingNode.exhaustive({ users: () => p('squelette utilisateurs') }),
-      );
-    }).pipe(withProviders(() => [providePendingExhaustiveView()]));
-
-    const {
-      nativeElement: element,
-      flush,
-      destroy,
-    } = await renderCraftComponent(root);
-    expect(element.textContent).toContain('squelette utilisateurs');
-
-    await vi.runAllTimersAsync();
-    await flush();
-    expect(element.textContent).toContain('Ada');
 
     destroy();
   });
@@ -477,31 +362,34 @@ describe('pendingNode type-level contract', () => {
   } => ({ users: { settledValue: (() => '') as never } });
 
   it('tracks the list source even when rows read nothing asynchronous', () => {
-    const users = signal<User[]>([]) as unknown as CraftSettledSignal<
-      User[],
-      'users',
-      CraftExceptionResult<{ _tag: 'MISSING_USER_ID' }, undefined>
-    >;
-    const list = forNode(users, { track: (user) => user.id }, () =>
-      span('row'),
+    const { users } = _asyncFailingTemplate();
+    const list = forNode(
+      users.settledValue as unknown as CraftSettledSignal<
+        User[],
+        'users',
+        CraftExceptionResult<{ _tag: 'MISSING_USER_ID' }, undefined>
+      >,
+      { track: (user) => user.id },
+      () => span('row'),
     );
     craftComponent(
       'missingListPending',
       // @ts-expect-error the collection itself suspends
       () => list,
     );
-    const pending = list.pipe(
-      pendingNode.exhaustive({ users: () => p('loading') }),
-    );
+    const pending = list.pipe(pendingNode());
     craftComponent(
       'missingListCatch',
-      // @ts-expect-error pending does not catch MISSING_USER_ID
+      // @ts-expect-error nobody answers users, and pending does not catch MISSING_USER_ID
       () => pending,
     );
     craftComponent('coveredList', () =>
-      pending.pipe(
-        catchNode.exhaustive({ MISSING_USER_ID: () => p('missing') }),
-      ),
+      div([
+        asyncStateNode(users, { loading: () => p('…') }),
+        pending.pipe(
+          catchNode.exhaustive({ MISSING_USER_ID: () => p('missing') }),
+        ),
+      ]),
     );
   });
 
@@ -514,51 +402,20 @@ describe('pendingNode type-level contract', () => {
     >().toEqualTypeOf<'users'>();
   });
 
-  it('clears the source once a pendingNode covers it', () => {
+  it('does not clear the source: only asyncStateNode answers it', () => {
     const { users } = _asyncTemplate();
-    const _covered = div([span(users.settledValue)]).pipe(
-      pendingNode({ fallback: () => p('…') }),
-    );
+    const _bounded = div([span(users.settledValue)]).pipe(pendingNode());
+    const _answered = div([
+      asyncStateNode(users, { loading: () => p('…') }),
+      _bounded,
+    ]);
 
     expectTypeOf<
-      CraftNodeChildrenPendingSources<typeof _covered>
-    >().toBeNever();
-  });
-
-  it('keeps obligations from the reloading UI separate from the initial fallback', () => {
-    const { users } = _asyncFailingTemplate();
-    const _tree = div('content').pipe(
-      pendingNode({
-        fallback: () => p('loading'),
-        reloading: () => span(users.settledValue),
-      }),
-    );
-    expectTypeOf<
-      CraftNodeChildrenPendingSources<typeof _tree>
+      CraftNodeChildrenPendingSources<typeof _bounded>
     >().toEqualTypeOf<'users'>();
     expectTypeOf<
-      CraftNodeChildrenSettledExceptions<typeof _tree>
-    >().toEqualTypeOf<'MISSING_USER_ID'>();
-  });
-
-  it('clears only the sources the exhaustive form lists', () => {
-    const { users } = _asyncTemplate();
-    const _covered = div([span(users.settledValue)]).pipe(
-      pendingNode.exhaustive({ users: () => p('…') }),
-    );
-
-    expectTypeOf<
-      CraftNodeChildrenPendingSources<typeof _covered>
-    >().toBeNever();
-  });
-
-  it('rejects an exhaustive block that misses a source', () => {
-    const { users } = _asyncTemplate();
-
-    div([span(users.settledValue)]).pipe(
-      // @ts-expect-error 'users' has no fallback in this boundary
-      pendingNode.exhaustive({ orders: () => p('…') }),
-    );
+      CraftNodeChildrenPendingSources<typeof _answered>
+    >().toEqualTypeOf<'users'>();
   });
 
   it('preserves insertion resource sources through the template boundary', () => {
@@ -585,33 +442,30 @@ describe('pendingNode type-level contract', () => {
 
     const root = craftComponent('pendingInsertionResource', function* () {
       const { users } = yield* PendingInsertionResourceView();
-      return div([span(users.count)]).pipe(
-        pendingNode.exhaustive({ users: () => p('…') }),
-      );
+      return div([
+        asyncStateNode(users, { loading: () => p('…') }),
+        div([span(users.count)]).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [providePendingInsertionResourceView()]));
 
     expect(root).toBeDefined();
   });
 
-  it('requires an explicit shell for client-only SSR', () => {
-    const invalidBoundary = () =>
-      // @ts-expect-error client-only SSR must render a stable server shell
-      pendingNode({ ssr: 'client' });
-    const validBoundary = pendingNode({
-      ssr: 'client',
-      fallback: () => p('browser shell'),
-    });
+  it('takes the SSR mode as its only option', () => {
+    const clientOnly = pendingNode({ ssr: 'client' });
+    const defaults = pendingNode();
+    // @ts-expect-error a boundary renders nothing: no fallback to name
+    const withFallback = pendingNode({ fallback: () => p('shell') });
 
-    expect(invalidBoundary).toBeTypeOf('function');
-    expect(validBoundary).toBeTypeOf('function');
+    expect(clientOnly).toBeTypeOf('function');
+    expect(defaults).toBeTypeOf('function');
+    expect(withFallback).toBeTypeOf('function');
   });
 
   it('bubbles a settled read exception up until a catchNode clears it', () => {
     const _uncaught = () => {
       const users = _asyncFailingTemplate().users;
-      return div([span(users.settledValue)]).pipe(
-        pendingNode({ fallback: () => p('…') }),
-      );
+      return div([span(users.settledValue)]).pipe(pendingNode());
     };
     const _caught = () =>
       _uncaught().pipe(catchNode.exhaustive({ MISSING_USER_ID: () => p('…') }));
@@ -632,18 +486,19 @@ describe('pendingNode type-level contract', () => {
       // is not handled by any catchNode
       () => {
         const { users } = _asyncFailingTemplate();
-        return div([span(users.settledValue)]).pipe(
-          pendingNode({ fallback: () => p('…') }),
-        );
+        return div([
+          asyncStateNode(users, { loading: () => p('…') }),
+          div([span(users.settledValue)]).pipe(pendingNode()),
+        ]);
       },
     );
   });
 
-  it('rejects a template that renders an async craftComputed with no boundary', () => {
+  it('rejects a template that renders an async craftComputed with no answer', () => {
     craftComponent(
       'uncoveredComputed',
       // @ts-expect-error the 'users' source reached through the computed has no
-      // pendingNode to show its loading state
+      // asyncStateNode to show its loading state
       function* () {
         const users = yield* query('users', {
           params: () => true,
@@ -653,15 +508,15 @@ describe('pendingNode type-level contract', () => {
           const settledUsers = yield* settled(users);
           return settledUsers.text;
         });
-        return div([span(label)]);
+        return div([span(label)]).pipe(pendingNode());
       },
     );
   });
 
-  it('rejects a template that renders an async source with no boundary', () => {
+  it('rejects a template that renders an async source with no answer', () => {
     craftComponent(
       'uncovered',
-      // @ts-expect-error the 'users' source has no pendingNode to show it
+      // @ts-expect-error the 'users' source has no asyncStateNode to show it
       () => {
         const { users } = _asyncTemplate();
         return div([span(users.settledValue)]);

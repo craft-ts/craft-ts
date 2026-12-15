@@ -58,13 +58,7 @@ import {
 import {
   PENDING_NODE_DIRECTIVE,
   type PendingDirective,
-  type PendingHandlers,
-  type PendingPosition,
-  type PendingFallback,
-  type PendingExhaustiveCheck,
-  type PendingOnlyCheck,
   type PendingResidualSources,
-  type PendingSlot,
   type ReloadDemand,
   type IdleDemand,
   type BranchSources,
@@ -507,25 +501,16 @@ type PipedNode<
   Channels extends CraftChannels = EmptyChannels,
   Source extends CraftNodeChildren = CraftNodeChildren,
 > =
-  Directive extends PendingDirective<
-    infer Handlers extends PendingHandlers | undefined,
-    infer FallbackChildren extends CraftNodeChildren,
-    infer Slots extends PendingSlot,
-    boolean
-  >
+  Directive extends PendingDirective
     ? PendingNode<
-        Dependencies | CraftNodeChildrenDependencies<FallbackChildren>,
-        Exceptions | CraftNodeChildrenExceptions<FallbackChildren>,
-        FieldExceptions | CraftNodeChildrenRawFieldExceptions<FallbackChildren>,
-        | PendingResidualSources<PendingSources, Handlers, Slots>
-        // A fallback that suspends in turn needs a boundary of its own.
-        | ConditionalSources<FallbackChildren>,
-        // A pending boundary is not an exception boundary: settled exceptions
-        // pass straight through it.
-        SettledExceptions | ConditionalCodes<FallbackChildren>,
-        // A pending boundary answers nothing and breaks nothing: whatever the
-        // source demanded, the fallback's own demands join it.
-        MergeChannelUnion<Channels | CraftNodeRawChannelsOf<FallbackChildren>>
+        Dependencies,
+        Exceptions,
+        FieldExceptions,
+        // A suspension boundary answers nothing and breaks nothing: every
+        // demand, exception and channel passes straight through it.
+        PendingResidualSources<PendingSources>,
+        SettledExceptions,
+        Channels
       >
     : PipedNodeWithoutPending<
         Dependencies,
@@ -662,24 +647,8 @@ export type CraftNodePipe<
 > = {
   <Directive extends CraftDirective>(
     directive: (Directive extends ScheduleForDirective ? never : Directive) &
-      (Directive extends PendingDirective<
-        infer Handlers extends PendingHandlers | undefined,
-        CraftNodeChildren,
-        PendingSlot,
-        boolean
-      >
-        ? Handlers extends PendingHandlers
-          ? Directive extends PendingDirective<
-              PendingHandlers,
-              CraftNodeChildren,
-              PendingSlot,
-              true
-            >
-            ? PendingOnlyCheck<PendingSources, Handlers>
-            : PendingExhaustiveCheck<PendingSources, Handlers>
-          : unknown
-        : Directive extends CatchDirective<infer Handlers extends CatchHandlers>
-          ? CatchTagExhaustiveCodesCheck<
+      (Directive extends CatchDirective<infer Handlers extends CatchHandlers>
+        ? CatchTagExhaustiveCodesCheck<
               Exceptions | SettledExceptions,
               Record<Extract<keyof Handlers, string>, unknown>
             >
@@ -1146,8 +1115,8 @@ export interface DeferNode<
 }
 
 /**
- * A suspension boundary. Its source subtree stays mounted while it is pending —
- * hidden, not destroyed — and the fallback is inserted next to it.
+ * A suspension boundary. Its source subtree stays mounted while a source below
+ * is loading — detached, not destroyed. It renders nothing of its own.
  */
 export interface PendingNode<
   Dependencies extends object = {},
@@ -1165,11 +1134,6 @@ export interface PendingNode<
   readonly [CRAFT_NODE_EXCEPTIONS]: Exceptions;
   readonly kind: 'pending';
   readonly source: CraftNode;
-  readonly handlers: PendingHandlers | undefined;
-  readonly fallback: PendingFallback | undefined;
-  readonly reloading: PendingFallback | undefined;
-  readonly idle: PendingFallback | undefined;
-  readonly position: PendingPosition;
   readonly ssr: SsrMode | undefined;
   readonly pipe: CraftNodePipe<
     Dependencies,
@@ -1556,13 +1520,21 @@ type DuplicateHandledScan<Rest, Seen> = Rest extends readonly [
       | HandledTwiceOf<Extract<HandledTokensOfChild<Head>, Seen>>
       | DuplicateHandledAmong<Head>
       | DuplicateHandledScan<Tail, Seen | HandledTokensOfChild<Head>>
+  : RepeatedHandled<Rest>;
+
+/**
+ * A list whose length the type does not know (`nodes.map(...)`) can repeat any
+ * answer it holds, so an answer found inside one counts as given twice.
+ */
+type RepeatedHandled<Rest> = Rest extends readonly (infer Child)[]
+  ? HandledTwiceOf<HandledTokensOfChild<Child>>
   : never;
 
 /**
  * The state answered by two of the siblings of a tuple of children — the one
  * place where two `asyncStateNode`s can be told apart, since a union of
- * carriers collapses equal entries. A plain array (`readonly Child[]`) carries
- * no positions, so a repeat inside one goes unnoticed.
+ * carriers collapses equal entries. A plain array (`readonly Child[]`) has no
+ * positions: it may hold any number of copies, so it cannot hold an answer.
  */
 export type DuplicateHandledAmong<Children> = Children extends readonly [
   infer Head,
@@ -1571,7 +1543,7 @@ export type DuplicateHandledAmong<Children> = Children extends readonly [
   ?
       | DuplicateHandledScan<Tail, HandledTokensOfChild<Head>>
       | DuplicateHandledAmong<Head>
-  : never;
+  : RepeatedHandled<Children>;
 
 export type CraftNodeChildrenPendingSources<Value> = DemandsOf<
   CraftNodeChildrenAsyncSources<Value>
@@ -1850,21 +1822,11 @@ export function pipeCraftNode(
   )[PENDING_NODE_DIRECTIVE];
   if (pendingNodeDefinition) {
     const definition = pendingNodeDefinition as {
-      readonly handlers: PendingHandlers | undefined;
-      readonly fallback: PendingFallback | undefined;
-      readonly reloading: PendingFallback | undefined;
-      readonly idle: PendingFallback | undefined;
-      readonly position: PendingPosition;
       readonly ssr: SsrMode | undefined;
     };
     return withPipe({
       kind: 'pending',
       source: node,
-      handlers: definition.handlers,
-      fallback: definition.fallback,
-      reloading: definition.reloading,
-      idle: definition.idle,
-      position: definition.position,
       ssr: definition.ssr,
     } as PendingNode);
   }

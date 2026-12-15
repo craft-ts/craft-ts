@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { craftSignal, query } from '@craft-ts/core';
 import { it, expect, vi } from 'vitest';
-import { craftComponent, forNode, pendingNode, p, span } from '../index';
+import {
+  asyncStateNode,
+  craftComponent,
+  div,
+  forNode,
+  pendingNode,
+  p,
+  span,
+} from '../index';
 import { renderCraftComponent } from './testing';
 
 it.each(['real', 'fake'])(
@@ -20,14 +28,14 @@ it.each(['real', 'fake'])(
       const root = craftComponent(`inlinePending${clock}`, function* () {
         renders++;
         const users = yield* query('users', { params: () => name(), loader });
-        return forNode(
-          users.settledValue,
-          { track: (user) => user.id },
-          (user) =>
+        return div([
+          asyncStateNode(users, { loading: () => p('loading') }),
+          forNode(users.settledValue, { track: (user) => user.id }, (user) =>
             span(function* () {
               return (yield* user()).name;
             }),
-        ).pipe(pendingNode.exhaustive({ users: () => p('loading') }));
+          ).pipe(pendingNode()),
+        ]);
       });
       const { nativeElement, flush, destroy } =
         await renderCraftComponent(root);

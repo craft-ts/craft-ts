@@ -7,6 +7,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
@@ -23,7 +24,6 @@ import {
 } from '@craft-ts/component';
 import {
   craftComputed,
-  craftPrivate,
   craftService,
   craftSignal,
   query,
@@ -43,7 +43,9 @@ beforeEach(() => {
 describe('[SSR] rendu serveur et hydratation', () => {
   it('[SSR-01] le texte dynamique est échappé dans le HTML serveur — react ReactDOMFizzServer « escapes text » / vue ssr « escape »', async () => {
     const dangerous = '<img src=x onerror=alert(1)> & "quotes"';
-    const App = craftComponent('EdgeSsrEscape', () => p({ class: 'out' }, dangerous));
+    const App = craftComponent('EdgeSsrEscape', () =>
+      p({ class: 'out' }, dangerous),
+    );
     const rendered = await renderCraft({ config: configFor(App) });
     expect(rendered.rootHtml).not.toContain('<img');
     expect(rendered.rootHtml).toContain('&lt;img');
@@ -63,30 +65,34 @@ describe('[SSR] rendu serveur et hydratation', () => {
     const { EdgeSsrQuery, provideEdgeSsrQuery } = craftService(
       { name: 'edgeSsrQuery', providedIn: 'toProvide' },
       function* () {
-        const users = yield* craftPrivate(
-          query('users', {
-            params: () => true,
-            loader: async () => {
-              loads += 1;
-              await Promise.resolve();
-              return [{ name: 'Ada' }];
-            },
-          }),
-        );
+        const users = yield* query('users', {
+          params: () => true,
+          loader: async () => {
+            loads += 1;
+            await Promise.resolve();
+            return [{ name: 'Ada' }];
+          },
+        });
         yield* craftComputed('firstName', function* () {
           return (yield* settled(users))[0].name;
         });
       },
     );
     const App = craftComponent('EdgeSsrApp', function* () {
-      const { firstName } = yield* EdgeSsrQuery();
+      const { firstName, users } = yield* EdgeSsrQuery();
       return div([
-        span({ class: 'name' }, firstName),
-        button({ class: 'action', click: () => undefined }, 'go'),
-      ]).pipe(pendingNode({ ssr: 'block', fallback: () => p('loading') }));
+        asyncStateNode(users, { loading: () => p('loading') }),
+        div([
+          span({ class: 'name' }, firstName),
+          button({ class: 'action', click: () => undefined }, 'go'),
+        ]).pipe(pendingNode({ ssr: 'block' })),
+      ]);
     }).pipe(withProviders(() => [provideEdgeSsrQuery()]));
     const config = configFor(App);
-    const rendered = await renderCraft({ config, securityPolicy: { transfer: { mode: 'legacy' } } });
+    const rendered = await renderCraft({
+      config,
+      securityPolicy: { transfer: { mode: 'legacy' } },
+    });
     expect(rendered.rootHtml).toContain('Ada');
     document.body.innerHTML = rendered.html;
     const host = document.querySelector('craft-root')!;
@@ -103,7 +109,10 @@ describe('[SSR] rendu serveur et hydratation', () => {
 
   it('[SSR-04] désaccord de balise : seul le sous-arbre fautif est remonté, les frères sont conservés — vue ssrHydrate « tag mismatch » / react ReactDOMHydrationDiff', async () => {
     const App = craftComponent('EdgeSsrMismatch', () =>
-      div([p({ class: 'replace-me' }, 'server value'), button({ class: 'keep-me' }, 'keep')]),
+      div([
+        p({ class: 'replace-me' }, 'server value'),
+        button({ class: 'keep-me' }, 'keep'),
+      ]),
     );
     const config = configFor(App);
     const rendered = await renderCraft({ config });
@@ -111,7 +120,8 @@ describe('[SSR] rendu serveur et hydratation', () => {
     const host = document.querySelector('craft-root')!;
     const expected = host.querySelector('.replace-me')!;
     const wrong = document.createElement('em');
-    for (const attribute of [...expected.attributes]) wrong.setAttribute(attribute.name, attribute.value);
+    for (const attribute of [...expected.attributes])
+      wrong.setAttribute(attribute.name, attribute.value);
     wrong.textContent = expected.textContent;
     expected.replaceWith(wrong);
     const sibling = host.querySelector('.keep-me');
@@ -124,7 +134,9 @@ describe('[SSR] rendu serveur et hydratation', () => {
   });
 
   it('[SSR-05] désaccord de texte : le client corrige le contenu sans perdre l’élément — vue ssrHydrate « text mismatch » / solid hydration-latch', async () => {
-    const App = craftComponent('EdgeSsrText', () => p({ class: 'greeting' }, 'bonjour'));
+    const App = craftComponent('EdgeSsrText', () =>
+      p({ class: 'greeting' }, 'bonjour'),
+    );
     const config = configFor(App);
     const rendered = await renderCraft({ config });
     document.body.innerHTML = rendered.html.replace('bonjour', 'hello');
@@ -141,7 +153,16 @@ describe('[SSR] rendu serveur et hydratation', () => {
     const App = craftComponent('EdgeSsrKeyed', () =>
       ul(
         forNode(items, { track: (n: number) => n }, (n) =>
-          li({ 'data-item': function* () { return String(yield* n()); } }, function* () { return String(yield* n()); }),
+          li(
+            {
+              'data-item': function* () {
+                return String(yield* n());
+              },
+            },
+            function* () {
+              return String(yield* n());
+            },
+          ),
         ),
       ),
     );
@@ -177,42 +198,58 @@ describe('[SSR] rendu serveur et hydratation', () => {
     const { EdgeSsrFallback, provideEdgeSsrFallback } = craftService(
       { name: 'edgeSsrFallback', providedIn: 'toProvide' },
       function* () {
-        const slow = yield* craftPrivate(
-          query('slow', { params: () => true, loader: () => new Promise<string>(() => undefined) }),
-        );
+        const slow = yield* query('slow', {
+          params: () => true,
+          loader: () => new Promise<string>(() => undefined),
+        });
         yield* craftComputed('value', function* () {
           return yield* settled(slow);
         });
       },
     );
     const App = craftComponent('EdgeSsrFb', function* () {
-      const { value } = yield* EdgeSsrFallback();
-      return div([span({ class: 'v' }, function* () {
-        return String(yield* value());
-      })]).pipe(pendingNode({ fallback: () => p({ class: 'fb' }, 'chargement') }));
+      const { value, slow } = yield* EdgeSsrFallback();
+      return div([
+        asyncStateNode(slow, {
+          loading: () => p({ class: 'fb' }, 'chargement'),
+        }),
+        div([
+          span({ class: 'v' }, function* () {
+            return String(yield* value());
+          }),
+        ]).pipe(pendingNode()),
+      ]);
     }).pipe(withProviders(() => [provideEdgeSsrFallback()]));
-    await expect(renderCraft({ config: configFor(App) })).rejects.toThrow(/without a pendingNode or route SSR policy/);
+    await expect(renderCraft({ config: configFor(App) })).rejects.toThrow(
+      /without a pendingNode or route SSR policy/,
+    );
   });
 
   it('[SSR-09] `ssr: client` : le serveur rend le repli sans attendre la source, qui reste côté client — react Suspense « client-only boundary »', async () => {
     const { EdgeSsrClient, provideEdgeSsrClient } = craftService(
       { name: 'edgeSsrClient', providedIn: 'toProvide' },
       function* () {
-        const slow = yield* craftPrivate(
-          query('slow', { params: () => true, loader: () => new Promise<string>(() => undefined) }),
-        );
+        const slow = yield* query('slow', {
+          params: () => true,
+          loader: () => new Promise<string>(() => undefined),
+        });
         yield* craftComputed('value', function* () {
           return yield* settled(slow);
         });
       },
     );
     const App = craftComponent('EdgeSsrClientOnly', function* () {
-      const { value } = yield* EdgeSsrClient();
-      return div([span({ class: 'v' }, function* () {
-        return String(yield* value());
-      })]).pipe(
-        pendingNode({ ssr: 'client', fallback: () => p({ class: 'fb' }, 'chargement') }),
-      );
+      const { value, slow } = yield* EdgeSsrClient();
+      return div([
+        asyncStateNode(slow, {
+          loading: () => p({ class: 'fb' }, 'chargement'),
+        }),
+        div([
+          span({ class: 'v' }, function* () {
+            return String(yield* value());
+          }),
+        ]).pipe(pendingNode({ ssr: 'client' })),
+      ]);
     }).pipe(withProviders(() => [provideEdgeSsrClient()]));
     const rendered = await renderCraft({ config: configFor(App) });
     expect(rendered.rootHtml).toContain('chargement');

@@ -15,6 +15,7 @@ import {
   catchNode,
   craftComponent,
   div,
+  footer,
   forNode,
   header,
   ifNode,
@@ -60,7 +61,7 @@ describe('asyncStateNode type-level contract', () => {
     craftComponent('everyState', everyState);
   });
 
-  it('combines handlers state by state with a pendingNode', () => {
+  it('splits the states of one source between two nodes', () => {
     craftComponent('mixed', function* () {
       const users = yield* query('users', {
         params: () => userId(),
@@ -68,10 +69,8 @@ describe('asyncStateNode type-level contract', () => {
       });
       return div([
         header([asyncStateNode(users, { idle: note })]),
-        // loading is answered here, idle above
-        forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
-          pendingNode({ fallback: note }),
-        ),
+        footer([asyncStateNode(users, { loading: note })]),
+        forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
     });
   });
@@ -102,7 +101,7 @@ describe('asyncStateNode type-level contract', () => {
       ]);
     };
     expectTypeOf<Errors<typeof missingLoading>>().toEqualTypeOf<{
-      readonly ERROR_async_source_rendered_outside_a_pendingNode: 'orders';
+      readonly ERROR_async_source_loading_without_a_handler: 'orders';
     }>();
 
     const missingException = function* () {
@@ -203,13 +202,12 @@ describe('asyncStateNode type-level contract', () => {
       return div([
         header([asyncStateNode(orders, { loading: note })]),
         forNode(orders.settledValue, { track: (order) => order.id }, row).pipe(
-          pendingNode({ fallback: note }),
+          pendingNode(),
         ),
       ]);
     };
-    expectTypeOf<Errors<typeof nodeAndBoundary>>().toEqualTypeOf<{
-      readonly ERROR_async_state_handled_twice: 'orders:loading';
-    }>();
+    // A boundary answers nothing, so it can never double an answer.
+    expectTypeOf<Errors<typeof nodeAndBoundary>>().toEqualTypeOf<unknown>();
 
     const twoNodesOtherStates = function* () {
       const users = yield* query('users', {
@@ -233,10 +231,10 @@ describe('asyncStateNode type-level contract', () => {
           Math.random() > 0.5 ? craftException({ _tag: 'A' }) : [{ id: 1 }],
       });
       return div([
-        asyncStateNode(users, { exception: { A: note } }),
-        forNode(users.settledValue, { track: (user) => user.id }, row)
-          .pipe(pendingNode({ fallback: note }))
-          .pipe(catchNode.exhaustive({ A: note })),
+        asyncStateNode(users, { loading: note, exception: { A: note } }),
+        forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
+          catchNode.exhaustive({ A: note }),
+        ),
       ]);
     };
     expectTypeOf<Errors<typeof nodeAndCatch>>().toEqualTypeOf<{
@@ -288,7 +286,7 @@ describe('asyncStateNode type-level contract', () => {
       ]);
     };
     expectTypeOf<Errors<typeof observeDoesNotAnswer>>().toEqualTypeOf<{
-      readonly ERROR_async_source_rendered_outside_a_pendingNode: 'orders';
+      readonly ERROR_async_source_loading_without_a_handler: 'orders';
     }>();
   });
 
@@ -357,7 +355,7 @@ describe('asyncStateNode type-level contract', () => {
       );
     };
     type Missing = {
-      readonly ERROR_async_source_rendered_outside_a_pendingNode: 'users';
+      readonly ERROR_async_source_loading_without_a_handler: 'users';
     };
     expectTypeOf<Errors<typeof conditional>>().toEqualTypeOf<Missing>();
     expectTypeOf<Errors<typeof loop>>().toEqualTypeOf<Missing>();
@@ -478,13 +476,19 @@ describe('asyncStateNode type-level contract', () => {
         },
         insertReactOnMutation(save, { optimisticUpdate: () => [] }),
       );
-      const rows = forNode(list.settledValue, { track: (id) => id }, row)
-        .pipe(pendingNode({ fallback: note }))
-        .pipe(catchNode.exhaustive({ REFUSED: note }));
+      const rows = div([
+        asyncStateNode(list, { loading: note }),
+        forNode(list.settledValue, { track: (id) => id }, row).pipe(
+          catchNode.exhaustive({ REFUSED: note }),
+        ),
+      ]);
       const result = () =>
-        forNode(save.settledValue, { track: (id) => id }, row)
-          .pipe(pendingNode({ fallback: note, idle: note }))
-          .pipe(catchNode.exhaustive({ REFUSED: note }));
+        div([
+          asyncStateNode(save, { loading: note, idle: note }),
+          forNode(save.settledValue, { track: (id) => id }, row).pipe(
+            catchNode.exhaustive({ REFUSED: note }),
+          ),
+        ]);
       return { rows, result, save };
     }
     function* conditional() {
@@ -617,53 +621,45 @@ describe('asyncStateNode type-level contract', () => {
     }>();
   });
 
-  it('adds idle to the existing boundaries', () => {
-    craftComponent('boundaryOnly', function* () {
+  it('asks idle of the node that answers loading, boundary or not', () => {
+    craftComponent('boundaryAndNode', function* () {
       const users = yield* query('users', {
         params: () => userId(),
         loader: async ({ params }) => [{ id: params }],
       });
-      return forNode(
-        users.settledValue,
-        { track: (user) => user.id },
-        row,
-      ).pipe(pendingNode({ fallback: note, idle: note }));
+      return div([
+        asyncStateNode(users, { loading: note, idle: note }),
+        forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
+          pendingNode(),
+        ),
+      ]);
     });
     const boundaryWithoutIdle = function* () {
       const users = yield* query('users', {
         params: () => userId(),
         loader: async ({ params }) => [{ id: params }],
       });
-      return forNode(
-        users.settledValue,
-        { track: (user) => user.id },
-        row,
-      ).pipe(pendingNode({ fallback: note }));
+      return div([
+        asyncStateNode(users, { loading: note }),
+        forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
+          pendingNode(),
+        ),
+      ]);
     };
     expectTypeOf<Errors<typeof boundaryWithoutIdle>>().toEqualTypeOf<{
       readonly ERROR_async_source_idle_without_a_handler: 'users';
     }>();
-    craftComponent('exhaustiveObjectIdle', function* () {
-      const users = yield* query('users', {
-        params: () => userId(),
-        loader: async ({ params }) => [{ id: params }],
-      });
-      return forNode(
-        users.settledValue,
-        { track: (user) => user.id },
-        row,
-      ).pipe(pendingNode.exhaustive({ users: { pending: note, idle: note } }));
-    });
     craftComponent('alwaysActiveNeedsNoIdle', function* () {
       const orders = yield* query('orders', {
         params: () => true,
         loader: async () => [{ id: 1 }],
       });
-      return forNode(
-        orders.settledValue,
-        { track: (order) => order.id },
-        row,
-      ).pipe(pendingNode({ fallback: note }));
+      return div([
+        asyncStateNode(orders, { loading: note }),
+        forNode(orders.settledValue, { track: (order) => order.id }, row).pipe(
+          pendingNode(),
+        ),
+      ]);
     });
   });
 });

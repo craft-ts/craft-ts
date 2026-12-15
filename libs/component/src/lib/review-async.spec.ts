@@ -4,7 +4,6 @@ import {
   craftMethod,
   craftService,
   craftComputed,
-  craftPrivate,
   mutation,
   query,
   insertReactOnMutation,
@@ -17,7 +16,6 @@ import {
   div,
   span,
   button,
-  ifNode,
   pendingNode,
   craftComponent,
 } from '../index';
@@ -30,18 +28,16 @@ function* model() {
     method: (id: number) => id,
     loader: async ({ params }) => ({ id: params }),
   });
-  const users = yield* craftPrivate(
-    query(
-      'users',
-      {
-        params: () => true,
-        loader: async () => {
-          await new Promise((r) => setTimeout(r, 100));
-          return { label: 'value' };
-        },
+  const users = yield* query(
+    'users',
+    {
+      params: () => true,
+      loader: async () => {
+        await new Promise((r) => setTimeout(r, 100));
+        return { label: 'value' };
       },
-      insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
-    ),
+    },
+    insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
   );
   yield* craftComputed('label', function* () {
     return (yield* settled(users)).label;
@@ -55,12 +51,10 @@ const { B, provideB } = craftService(
   { name: 'B', providedIn: 'toProvide' },
   model,
 );
-const slots = {
-  fallback: () => span('waiting'),
-  reloading: () => span('refresh'),
-};
-it.each(['sameName', 'hidden', 'control', 'shared', 'removedDuringReload'])(
-  'observes active readers: %s',
+// Two services declare a source with the same name: one `asyncStateNode` answers
+// both, and each keeps its own state. A boundary no longer decides who reloads.
+it.each(['sameName', 'control'])(
+  'reports the reload of sources that share a name: %s',
   async (mode) => {
     vi.useFakeTimers();
     const root = craftComponent('review' + mode, function* () {
@@ -85,20 +79,15 @@ it.each(['sameName', 'hidden', 'control', 'shared', 'removedDuringReload'])(
           },
           'save',
         ),
+        asyncStateNode([a.users, b.users], {
+          loading: () => span('waiting'),
+          reloading: () => span('refresh'),
+        }),
         div(
           mode === 'sameName'
             ? [span(a.label), span(b.label)]
-            : mode === 'control'
-              ? [span(b.label)]
-              : [
-                  ...(mode === 'shared' ? [span(b.label)] : []),
-                  ifNode(
-                    visible,
-                    () => span(b.label),
-                    () => span('hidden'),
-                  ),
-                ],
-        ).pipe(pendingNode(slots)),
+            : [span(b.label)],
+        ).pipe(pendingNode()),
       ]);
     }).pipe(withProviders(() => [provideA(), provideB()]));
     const {
@@ -110,35 +99,16 @@ it.each(['sameName', 'hidden', 'control', 'shared', 'removedDuringReload'])(
       await vi.runAllTimersAsync();
       await flush();
       expect(el.textContent).toBe(
-        mode === 'sameName' || mode === 'shared'
-          ? 'hidesavevaluevalue'
-          : 'hidesavevalue',
+        mode === 'sameName' ? 'hidesavevaluevalue' : 'hidesavevalue',
       );
-      if (mode === 'hidden' || mode === 'shared') {
-        el.querySelectorAll('button')[0].click();
-        await vi.advanceTimersByTimeAsync(1);
-        await flush();
-        expect(el.textContent).toBe(
-          mode === 'shared' ? 'hidesavevaluehidden' : 'hidesavehidden',
-        );
-      }
       el.querySelectorAll('button')[1].click();
       await vi.advanceTimersByTimeAsync(1);
       await flush();
       expect(el.textContent).toBe(
         mode === 'sameName'
           ? 'hidesaverefreshvaluevalue'
-          : mode === 'shared'
-            ? 'hidesaverefreshvaluehidden'
-            : mode === 'hidden'
-              ? 'hidesavehidden'
-              : 'hidesaverefreshvalue',
+          : 'hidesaverefreshvalue',
       );
-      if (mode === 'removedDuringReload') {
-        el.querySelectorAll('button')[0].click();
-        await flush();
-        expect(el.textContent).toBe('hidesavehidden');
-      }
       await vi.runAllTimersAsync();
       await flush();
       expect(el.textContent).not.toContain('refresh');

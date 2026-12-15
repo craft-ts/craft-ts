@@ -19,7 +19,6 @@ import {
   isCraftDevelopment,
   type AppSnapshotRegistry,
   type FnFactoryAdapter,
-  type CraftSettledReadNotice,
   type CraftTargetWrapper,
   type AnyCraftException,
   type FieldExceptionBoundaryRegistration,
@@ -35,11 +34,6 @@ import type { HydrationCursor } from '../hydration';
 import type { CraftSsrCoordinator } from '../ssr-coordinator';
 import type { Renderer } from './host-nodes';
 import type { AsyncStateScope } from './async-state-scope';
-
-// Each binding owns one subscription per distinct settled reader.
-type SubscribeSettledRead = (
-  notice: CraftSettledReadNotice,
-) => (() => void) | undefined;
 
 export interface RenderContext {
   readonly renderer: Renderer;
@@ -61,8 +55,6 @@ export interface RenderContext {
   readonly exceptionBoundaryResolved?: (token?: object) => void;
   /** Nearest `pendingNode` boundary, notified by any binding that suspends. */
   readonly pendingBoundary?: PendingBoundaryRegistration;
-  /** Nearest `pendingNode` boundary, notified by every settled read below it. */
-  readonly settledReadObserver?: SubscribeSettledRead;
   /**
    * What the component's `asyncStateNode`s answer. One per component, shared
    * by every node of its template — an `asyncStateNode` has no ancestor
@@ -189,7 +181,6 @@ class RenderEnvironment {
   exceptionBoundary: RenderContext['exceptionBoundary'];
   exceptionBoundaryResolved: RenderContext['exceptionBoundaryResolved'];
   pendingBoundary: PendingBoundaryRegistration | undefined;
-  settledReadObserver: SubscribeSettledRead | undefined;
   asyncStates: AsyncStateScope | undefined;
   handledResourceExceptionCodes: Set<string> | undefined;
   fieldExceptionBoundary: FieldExceptionBoundaryRegistration | undefined;
@@ -212,7 +203,6 @@ class RenderEnvironment {
     this.exceptionBoundary = source.exceptionBoundary;
     this.exceptionBoundaryResolved = source.exceptionBoundaryResolved;
     this.pendingBoundary = source.pendingBoundary;
-    this.settledReadObserver = source.settledReadObserver;
     this.asyncStates = source.asyncStates;
     this.handledResourceExceptionCodes = source.handledResourceExceptionCodes;
     this.fieldExceptionBoundary = source.fieldExceptionBoundary;
@@ -282,9 +272,6 @@ class RenderContextState implements RenderContext {
   }
   get pendingBoundary(): PendingBoundaryRegistration | undefined {
     return this.environment.pendingBoundary;
-  }
-  get settledReadObserver(): SubscribeSettledRead | undefined {
-    return this.environment.settledReadObserver;
   }
   get asyncStates(): AsyncStateScope | undefined {
     return this.environment.asyncStates;
@@ -378,12 +365,7 @@ export function repeatedItemOf(
  * shows its fallback while at least one token is held.
  */
 interface PendingBoundaryRegistration {
-  suspend(
-    token: object,
-    source: string,
-    cause: 'loading' | 'idle',
-    legacyIdle?: boolean,
-  ): boolean;
+  suspend(token: object, source: string, cause: 'loading' | 'idle'): boolean;
   resume(token: object): void;
 }
 
