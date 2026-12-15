@@ -42,6 +42,8 @@ export type CraftCompiledRoute = {
   loadComponent?: () => Promise<unknown> | unknown;
   data?: Record<string | symbol, unknown>;
   providers?: unknown[];
+  /** @internal Whether `providers` hold what the route declares with `.withProviders(...)`, on top of the framework wiring: state the route owns, one instance per injector. */
+  ɵownProviders?: boolean;
   title?: string;
   canActivate?: unknown[];
   canMatch?: unknown[];

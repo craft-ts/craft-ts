@@ -251,6 +251,8 @@ export class CraftRouterOutletController {
   private _liveMatch: CraftWritableSignal<CraftMatch> | null = null;
   private _childMatch: CraftWritableSignal<CraftMatch | null> | null = null;
   private _activeRouteInjector: CraftInjector | null = null;
+  /** The outcome of the chain prepared for the activation under way, taken with its injector; consumed once by `runChain`. */
+  private _adoptedOutcome: Promise<unknown> | null = null;
   private _meta: CraftRouteMeta | null = null;
   private _navId = 0;
   private _stayTimer: TemporalTaskHandle | null = null;
@@ -282,7 +284,18 @@ export class CraftRouterOutletController {
       if (event.type === 'NavigationStart')
         this._routeNavigationId = event.navigationId;
     });
-    const matchSignal = ɵinjectCraftChildMatch() ?? ɵinjectCraftMatch();
+    const childMatchSignal = ɵinjectCraftChildMatch();
+    const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
+    if (!childMatchSignal) {
+      // The outlet of the top level: the router prepares a preloaded route under
+      // the injector this outlet will mount it under.
+      this.preparedChains.outletParent = this.rootInjector;
+      this.destroyRef.onDestroy(() => {
+        if (this.preparedChains.outletParent === this.rootInjector) {
+          delete this.preparedChains.outletParent;
+        }
+      });
+    }
     if (matchSignal) {
       this._matchWatch = craftWatch(() => {
         const match = matchSignal();
@@ -314,6 +327,7 @@ export class CraftRouterOutletController {
     this._liveMatch = null;
     this._childMatch = null;
     this._activeRouteInjector = null;
+    this._adoptedOutcome = null;
     this._meta = null;
     this._previousUrl = this.router.url;
     this._pendingDeactivation = true;
@@ -364,15 +378,38 @@ export class CraftRouterOutletController {
     this._previousUrl = previousMatchUrl;
     this.teardown();
     this._match = activated;
-    this._liveMatch = craftSignal(activated);
-    this._childMatch = craftSignal(child);
-    this._activeRouteInjector = createRouteInjector(
-      activated,
-      this._liveMatch,
-      this._childMatch,
-      environmentInjector ?? this.rootInjector,
+    const parent = environmentInjector ?? this.rootInjector;
+    const prepared = takePreparedChain(
       this.preparedChains,
+      activated,
+      this.router.url,
+      Date.now(),
+      isSameActivation,
+      parent,
     );
+    this._adoptedOutcome = prepared?.outcome ?? null;
+    if (prepared?.adopted) {
+      // One instance of what the route provides, one lifetime: the injector the
+      // chain ran in is the one the route renders in.
+      const { liveMatch, childMatch, injector } = prepared.adopted;
+      this._liveMatch = liveMatch;
+      this._childMatch = childMatch;
+      this._activeRouteInjector = injector;
+      craftBatch(() => {
+        liveMatch.set(activated);
+        childMatch.set(child);
+      });
+    } else {
+      this._liveMatch = craftSignal(activated);
+      this._childMatch = craftSignal(child);
+      this._activeRouteInjector = createRouteInjector(
+        activated,
+        this._liveMatch,
+        this._childMatch,
+        parent,
+        this.preparedChains,
+      );
+    }
 
     this.publishViewTransitionPayload();
 
@@ -399,6 +436,7 @@ export class CraftRouterOutletController {
         chains: this.preparedChains,
         url,
         now: Date.now,
+        temporal: this.temporalRuntime,
       },
       this._childMatch?.() ?? null,
       this._activeRouteInjector,
@@ -544,16 +582,10 @@ export class CraftRouterOutletController {
           ? () => this.prepareDescendants(navId, url)
           : undefined,
       );
-    const prepared =
-      phase === 'enter'
-        ? takePreparedChain(
-            this.preparedChains,
-            match,
-            url,
-            Date.now(),
-            isSameActivation,
-          )
-        : null;
+    const prepared = (
+      phase === 'enter' ? this._adoptedOutcome : null
+    ) as Promise<RouteChainOutcome> | null;
+    this._adoptedOutcome = null;
     return (
       prepared
         ? prepared.then((outcome) =>

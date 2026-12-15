@@ -2655,13 +2655,15 @@ function compileInlineChild(child: unknown): unknown {
   } & Record<string, unknown>;
   // A route that is already compiled (`childRoutes.toRoutes()`) carries its
   // real `providers`: they are kept as they are, then what a builder adds.
+  const factoryProviders = providersFn ? providersFn({}) : [];
   const providers = [
     ...(Array.isArray(compiledProviders) ? compiledProviders : []),
     ...(routeTargetProviders ?? []),
-    ...(providersFn ? providersFn({}) : []),
+    ...factoryProviders,
   ];
   return {
     ...rest,
+    ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     ...(Array.isArray(children)
       ? { children: children.map(compileInlineChild) }
       : {}),
@@ -3331,6 +3333,7 @@ export function craftRoutes<
         autoProviders.length > 0 || resolvedRouteProviders.length
           ? [...autoProviders, ...resolvedRouteProviders]
           : undefined,
+      ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     } as CraftCompiledRoute;
   }
 
