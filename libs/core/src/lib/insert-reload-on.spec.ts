@@ -1,3 +1,4 @@
+import { craftPipe } from './craft-pipe';
 import { craftUse } from './craft-use';
 import {
   createBrowserPlatform,
@@ -11,6 +12,9 @@ import {
   insertReloadOnReconnect,
   insertReloadOnVisible,
 } from './insert-reload-on';
+import { insertQueryPipe } from './insert-typed-pipes';
+import { insertQueryCache } from './insert-query-cache';
+import { insertReloadOnFocus } from './insert-reload-on-focus';
 import { query } from './query';
 import { source$ } from './source$';
 
@@ -276,5 +280,167 @@ describe('reload policies', () => {
           expect.objectContaining({ params: 'b' }),
         );
       }));
+  });
+
+  describe('staleTime', () => {
+    const focus = () => window.dispatchEvent(new Event('focus'));
+    const policies = {
+      focus: { insertion: insertReloadOnFocus, fire: focus },
+      reconnect: { insertion: insertReloadOnReconnect, fire: online },
+      visible: { insertion: insertReloadOnVisible, fire: visibilityChange },
+    };
+
+    describe.each(Object.entries(policies))('%s', (_name, policy) => {
+      it('does nothing while the data is fresh', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { loader } = setup(
+            insertQueryCache({ staleTime: 1000 }),
+            policy.insertion,
+          );
+          await flush();
+          await vi.advanceTimersByTimeAsync(500);
+          policy.fire();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(1);
+        }));
+
+      it('reloads once the staleTime has elapsed', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { loader } = setup(
+            insertQueryCache({ staleTime: 1000 }),
+            policy.insertion,
+          );
+          await flush();
+          await vi.advanceTimersByTimeAsync(1500);
+          policy.fire();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(2);
+        }));
+
+      it('restarts the freshness window after the reload', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { loader } = setup(
+            insertQueryCache({ staleTime: 1000 }),
+            policy.insertion,
+          );
+          await flush();
+          await vi.advanceTimersByTimeAsync(1500);
+          policy.fire();
+          await flush();
+          policy.fire();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(2);
+        }));
+
+      it('reloads without insertQueryCache, as before', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { loader } = setup(policy.insertion);
+          await flush();
+          policy.fire();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(2);
+        }));
+    });
+
+    // insertQueryCache defaults `staleTime` to Infinity: a cache declared
+    // without one reads as "fresh forever", so no policy reloads (to arbitrate).
+    it('treats insertQueryCache() without staleTime as fresh forever', () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const { loader } = setup(insertQueryCache(), insertReloadOnVisible);
+        await flush();
+        await vi.advanceTimersByTimeAsync(3_600_000);
+        visibilityChange();
+        await flush();
+        expect(loader).toHaveBeenCalledTimes(1);
+      }));
+
+    it('insertReloadOn also waits for the data to be stale', () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const trigger$ = source$('trigger');
+        const { loader } = setup(
+          insertQueryCache({ staleTime: 1000 }),
+          insertReloadOn(trigger$),
+        );
+        await flush();
+        trigger$.emit();
+        await flush();
+        expect(loader).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1500);
+        trigger$.emit();
+        await flush();
+        expect(loader).toHaveBeenCalledTimes(2);
+      }));
+
+    it('an application opened offline, whose first load failed, reloads on reconnect', () =>
+      CraftTestBed.runInCraftContext(async () => {
+        setNavigatorOnLine(false);
+        const loader = vi
+          .fn()
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValue({ n: 1 });
+        craftUse(
+          query(
+            'offline-open',
+            { params: () => 'x', loader },
+            insertQueryPipe(
+              insertQueryCache({ staleTime: 60_000 }),
+              insertReloadOnReconnect,
+            ),
+          ),
+        );
+        await flush();
+        expect(loader).toHaveBeenCalledTimes(1);
+        // Nothing was ever loaded, so nothing is fresh: the state decides.
+        setNavigatorOnLine(true);
+        online();
+        await flush();
+        expect(loader).toHaveBeenCalledTimes(2);
+      }));
+
+    describe('query with an identifier', () => {
+      const setupIndexed = (staleTime: number) => {
+        const id = signal('a');
+        const loader = vi.fn(async ({ params }: { params: string }) => ({
+          v: params,
+        }));
+        craftUse(
+          query(
+            'indexed-stale',
+            { params: () => id(), identifier: (p: string) => p, loader },
+            // `insertQueryPipe` does not type an indexed query yet: `craftPipe`.
+            function* (context: any) {
+              yield* craftPipe(
+                context,
+                insertQueryCache({ staleTime }),
+                insertReloadOnVisible as (context: any) => Generator,
+              );
+            },
+          ),
+        );
+        return { id, loader };
+      };
+
+      it('looks at the freshness of the selected entry only', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { id, loader } = setupIndexed(1000);
+          await flush();
+          await vi.advanceTimersByTimeAsync(1500);
+          id.set('b'); // `a` is stale, `b` is loaded now
+          await flush();
+          visibilityChange();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(2);
+        }));
+
+      it('reloads the selected entry once it is stale', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { loader } = setupIndexed(1000);
+          await flush();
+          await vi.advanceTimersByTimeAsync(1500);
+          visibilityChange();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(2);
+        }));
+    });
   });
 });

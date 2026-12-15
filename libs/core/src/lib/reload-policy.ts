@@ -41,6 +41,18 @@ export type ReloadPolicyContext<
 type ByIdEntries = () => Record<string, { reload(): boolean } | undefined>;
 
 /**
+ * Whether `insertQueryCache` (added earlier in the pipe) declares the data
+ * still fresh. Without it, or without a `staleTime`, nothing is known to be
+ * fresh and the policy reloads. A point-in-time read: never in a computed.
+ */
+function isDataFresh(context: unknown): boolean {
+  const insertions = rawReactiveFacade(
+    (context as { insertions?: unknown }).insertions,
+  ) as { isFresh?: (id?: string) => boolean } | undefined;
+  return typeof insertions?.isFresh === 'function' && insertions.isFresh();
+}
+
+/**
  * Reloads the data a query insertion is attached to: the whole resource, or,
  * for a query with an `identifier`, the entry the params currently select.
  * Resolves to `false` when there is nothing to reload.
@@ -68,7 +80,8 @@ function reloadQuery(context: unknown): boolean {
 /**
  * Wires a reload policy: `subscribe` attaches the trigger and returns what
  * detaches it; the detachment is tied to the destruction of the injector.
- * The trigger fires `trigger` in the Craft context captured at mount.
+ * When it fires, in the Craft context captured at mount, the policy first
+ * consults the `staleTime` and does nothing while the data is fresh.
  */
 export function ɵrunReloadPolicy(
   context: unknown,
@@ -79,6 +92,7 @@ export function ɵrunReloadPolicy(
   const detach = attach(() =>
     runInCraftContext(injector, () => {
       if (decide && !decide()) return;
+      if (isDataFresh(context)) return;
       reloadQuery(context);
     }),
   );
@@ -101,14 +115,14 @@ function listen(
  * reads the state of the boundary to confirm the trigger still holds. The
  * listener goes through `CraftPlatform.listen`, which is a no-op on the server.
  */
-export function* ɵreloadPolicyOnEvent(
+export function* ɵreloadPolicyOnEvent<TargetYield, DecideYield = never>(
   context: unknown,
   source: {
-    readonly target: () => Generator<unknown, EventTarget, unknown>;
+    readonly target: () => Generator<TargetYield, EventTarget, unknown>;
     readonly event: string;
-    readonly decide?: () => Generator<unknown, boolean, unknown>;
+    readonly decide?: () => Generator<DecideYield, boolean, unknown>;
   },
-): Generator<unknown, void, unknown> {
+): Generator<TargetYield | DecideYield, void, unknown> {
   // No provided platform (a plain browser page): listen on the target itself.
   const platform = ɵinjectCraftPlatform();
   const target = yield* source.target();
