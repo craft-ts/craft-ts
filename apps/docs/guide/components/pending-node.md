@@ -253,6 +253,6 @@ snapshot.
 - Hiding a settled read inside a plain lambda can erase its brand. Suspension
   and exceptions still have runtime backstops; a missing refresh handler does
   not.
-- A resource that exposes no `settledValue` of its own (the placeholder-data
-  pagination queries, whose members are `currentPageData` and
-  `currentPageStatus`) cannot be passed to `asyncStateNode` yet.
+- A source with replacement data (`insertPaginationPlaceholderData`) claims no
+  `loading` handler: see
+  [Replacement data answers `loading`](./async-state-node.md#replacement-data-answers-loading).

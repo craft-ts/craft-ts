@@ -1,7 +1,7 @@
 import { Signal } from './host/craft-compat';
 import { craftComputed } from './craft-computed';
 import { isGenerator } from './craft-generator-runtime';
-import { settled, type CraftSettledBrand } from './craft-settled';
+import type { CraftSettledBrand } from './craft-settled';
 import {
   InsertionByIdParams,
   ResourceExceptionConstraints,
@@ -34,7 +34,10 @@ function* readPaginationReactive<T>(
  *
  * - `currentPageData`: the current page data, or the previous page data while the
  *   next page is loading (placeholder). Never `undefined`: falls back to `initialValue`.
- * - `currentPageStatus`: the `CraftResourceStatus` of the current page.
+ * - `currentPageStatus`: the `CraftResourceStatus` of the current page. It never
+ *   suspends, and its source is declared as *replaced*: the loading state needs no
+ *   `asyncStateNode`, the placeholder rows are its answer. Exceptions are still
+ *   demanded.
  * - `isPlaceHolderData`: whether placeholder (previous page) data is currently shown.
  * - `currentIdentifier`: the identifier of the current page.
  */
@@ -48,7 +51,13 @@ export type PaginationBaseOutputs<
     CraftResourceStatus,
     'currentPageStatus'
   > &
-    CraftSettledBrand<PrimitiveName, SettledExceptions>;
+    CraftSettledBrand<
+      PrimitiveName,
+      SettledExceptions,
+      string,
+      string,
+      PrimitiveName
+    >;
   isPlaceHolderData: Signal<boolean>;
   currentIdentifier: Signal<string>;
 };
@@ -63,7 +72,13 @@ type PublicPaginationBaseOutputs<
     CraftResourceStatus,
     'currentPageStatus'
   > &
-    CraftSettledBrand<PrimitiveName, SettledExceptions>;
+    CraftSettledBrand<
+      PrimitiveName,
+      SettledExceptions,
+      string,
+      string,
+      PrimitiveName
+    >;
   isPlaceHolderData: YieldableReactiveValue<boolean, 'isPlaceHolderData'>;
   currentIdentifier: YieldableReactiveValue<string, 'currentIdentifier'>;
 };
@@ -349,14 +364,10 @@ export function insertPaginationPlaceholderData<
         Object.keys(currentExceptions.params ?? {}).length > 0 ||
         currentExceptions.loader?.[pageKey] !== undefined;
 
-      // Status is also a settled read while the current page has no value.
-      // This makes the status binding suspend during the initial/page load,
-      // while preserving the visible exception status and stale status during
-      // reloads of an already resolved page.
-      if (!hasCurrentPageException && currentResource?.value() === undefined) {
-        yield* settled({ settledValue: settledState });
-      }
-
+      // The status never suspends: while the current page loads, the rows on
+      // screen are the placeholder, so `loading` is already answered where the
+      // data is displayed. The brand below declares it (the source is
+      // `replaced`) and keeps demanding the exceptions of the page.
       return toCraftStatus(
         currentResource?.status() ?? 'idle',
         hasCurrentPageException,

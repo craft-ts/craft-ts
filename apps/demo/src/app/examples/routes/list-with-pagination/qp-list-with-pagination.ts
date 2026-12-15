@@ -5,7 +5,6 @@ import {
   div,
   forNode,
   option,
-  pendingNode,
   select,
   span,
   heading,
@@ -71,15 +70,7 @@ const QpListWithPagination = craftComponent('QpListWithPagination', () =>
       StatusComponent({
         status: QpListWithPaginationView.usersQuery.currentPageStatus,
       }),
-    ]).pipe(
-      pendingNode({
-        fallback: () =>
-          heading(
-            { class: example.title },
-            'Route QueryParams pagination: Loading…',
-          ),
-      }),
-    ),
+    ]),
     table(
       { class: example.table },
       tbody(

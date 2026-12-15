@@ -1,4 +1,8 @@
-import { craftException, query } from '@craft-ts/core';
+import {
+  craftException,
+  insertPaginationPlaceholderData,
+  query,
+} from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
 import {
   asyncStateNode,
@@ -248,5 +252,45 @@ describe('single responder: reloadException is checked like exception', () => {
         forNode(users.settledValue, { track: (u) => u.id }, row),
       ]);
     });
+  });
+});
+
+describe('single responder: replacement data answers loading by itself', () => {
+  it('demands no loading handler, but still demands the exceptions', () => {
+    const replaced = function* () {
+      const users = yield* query(
+        'users',
+        {
+          params: () => 1,
+          identifier: (page: number) => `${page}`,
+          loader: loaderOk,
+        },
+        insertPaginationPlaceholderData({ initialValue: [{ id: 0 }] }),
+      );
+      return div([
+        span(users.currentPageStatus),
+        forNode(users.currentPageData, { track: (u) => u.id }, row),
+      ]);
+    };
+    expectTypeOf<Errors<typeof replaced>>().toEqualTypeOf<unknown>();
+
+    const failing = function* () {
+      const users = yield* query(
+        'users',
+        {
+          params: () => 1,
+          identifier: (page: number) => `${page}`,
+          loader: loaderA,
+        },
+        insertPaginationPlaceholderData({ initialValue: [{ id: 0 }] }),
+      );
+      return div([
+        span(users.currentPageStatus),
+        forNode(users.currentPageData, { track: (u) => u.id }, row),
+      ]);
+    };
+    expectTypeOf<Errors<typeof failing>>().toEqualTypeOf<{
+      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
+    }>();
   });
 });

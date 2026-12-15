@@ -217,6 +217,30 @@ A state the component does not answer keeps its hierarchical behaviour: it
 bubbles to the enclosing `catchNode` (exceptions), or fails with
 `CraftUnhandledPendingError` (loading and idle).
 
+## Replacement data answers `loading`
+
+`insertPaginationPlaceholderData` exists to remove the empty state: while the next
+page loads it keeps showing the previous one, and `currentPageData` is never
+`undefined` (it falls back to `initialValue`). The `loading` state therefore
+already has an answer on screen, given by the insertion itself.
+
+So a source that carries replacement data is declared _replaced_ in the brand of
+its `currentPageStatus`, and the template checker demands **no `loading` handler**
+for it. `currentPageStatus` never suspends: it reports `'loading'` as a value.
+
+```ts
+div([
+  span(users.currentPageStatus), // no asyncStateNode, no pendingNode
+  forNode(users.currentPageData, { track: (user) => user.id }, row),
+]);
+```
+
+Two things stay as they are:
+
+- **Exceptions are still demanded.** A page that fails has no default answer, so a
+  `catchNode` (or an `exception` handler) must cover its codes.
+- `isPlaceHolderData` tells that the rows shown are stale, if you want to say so.
+
 ## Current limits
 
 - A handler inside a conditional branch or row covers that branch or row only.
@@ -232,7 +256,5 @@ bubbles to the enclosing `catchNode` (exceptions), or fails with
 - `selectOrCreate` can return an idle resource. For grouped writes, expose
   the relevant selected instance: a group is not itself a settled reader.
 - A `reloading` handler for a source that cannot reload is not rejected.
-- A resource without a `settledValue` of its own (placeholder-data pagination
-  queries) cannot be passed to the node yet.
 - Server rendering follows the route's suspension policy for loading, not idle.
   Unexpected technical errors propagate to the host, not a business-code handler.

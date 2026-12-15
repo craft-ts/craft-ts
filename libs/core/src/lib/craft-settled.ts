@@ -76,6 +76,7 @@ export interface CraftSettledBrand<
   Exceptions = never,
   ReloadSources extends string = string,
   IdleSources extends string = string,
+  ReplacedSources extends string = string,
 > {
   // Required (never present at runtime) so that extraction is exact: an
   // unbranded signal simply does not match, instead of matching with the
@@ -86,6 +87,13 @@ export interface CraftSettledBrand<
     readonly reloading: ReloadSources;
     /** Sources whose read may suspend because they have not started (idle). */
     readonly idle: IdleSources;
+    /**
+     * Sources whose own data is replaced while they load: the reader keeps
+     * showing something (a previous page, an initial value), so their
+     * `loading` state is already answered where the data is displayed and
+     * claims no `asyncStateNode`. Their exceptions are still demanded.
+     */
+    readonly replaced: ReplacedSources;
   };
 }
 
@@ -172,6 +180,28 @@ export type CraftSettledIdleSourcesOf<Value> =
       ? never
       : Sources
     : never;
+
+/** Subset of sources that keep showing replacement data while they load. */
+export type CraftSettledReplacedSourcesOf<Value> = Value extends {
+  readonly [CRAFT_SETTLED_BRAND]: {
+    readonly replaced: infer Sources;
+  };
+}
+  ? Sources extends string
+    ? string extends Sources
+      ? never
+      : Sources
+    : never
+  : never;
+
+/**
+ * The sources a value leaves in `loading` demand: its sources, minus those that
+ * keep showing replacement data while they load.
+ */
+export type CraftSettledLoadingSourcesOf<Value> = Exclude<
+  CraftSettledSourcesOf<Value>,
+  CraftSettledReplacedSourcesOf<Value>
+>;
 
 /** The async source names a value depends on (`never` when it depends on none). */
 export type CraftSettledSourcesOf<Value> = Value extends {

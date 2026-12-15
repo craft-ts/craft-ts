@@ -7,7 +7,6 @@ import {
   main,
   option,
   select,
-  pendingNode,
   span,
   table,
   thead,
@@ -111,15 +110,13 @@ const GranularMutation = craftComponent('GranularMutation', () =>
         div({ class: example.panel }, [
           heading({ class: example.title }, [
             'User Management: ',
-            // `currentPageStatus` is a settled read: it suspends whenever the
-            // page on screen has no value of its own. Its own boundary keeps
-            // the suspension off the rows, which the placeholder insertion
-            // keeps showing across a page change.
+            // The placeholder insertion answers `loading` itself: the rows stay
+            // on screen across a page change and the status never suspends.
             span({}, [
               StatusComponent({
                 status: GranularMutationView.usersQuery.currentPageStatus,
               }),
-            ]).pipe(pendingNode({ fallback: () => span({}, '⏳') })),
+            ]),
           ]),
           div([
             table({ class: example.table }, [

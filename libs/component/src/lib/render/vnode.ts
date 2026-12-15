@@ -14,6 +14,7 @@ import type {
   CatchTagExhaustiveCodesCheck,
   CraftSettledCodesOf,
   CraftSettledSourcesOf,
+  CraftSettledLoadingSourcesOf,
   CraftSettledReloadSourcesOf,
   CraftSettledIdleSourcesOf,
   ExtractCraftReloadSources,
@@ -1479,7 +1480,7 @@ type CraftNodeDirectPendingSources<Value> =
     ? never
     : // Either a bound `settledValue` / async `craftComputed` (branded signal),
       // or a child node that still carries uncovered sources of its own.
-      | CraftSettledSourcesOf<Value>
+      | CraftSettledLoadingSourcesOf<Value>
         | ReadOrigins<Value>
         | ExtractCraftPendingSources<ChildBindingYielded<Value>>
         | ReloadDemand<
