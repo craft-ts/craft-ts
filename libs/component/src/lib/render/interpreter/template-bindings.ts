@@ -112,8 +112,9 @@ export function createRenderEffect(
   context: RenderContext,
   name: string,
   effectFn: () => void,
+  clear?: () => void,
 ): EffectRef {
-  return new RenderBindingEffect(context, name, effectFn);
+  return new RenderBindingEffect(context, name, effectFn, clear);
 }
 
 /**
@@ -141,7 +142,14 @@ class RenderBindingEffect implements EffectRef {
   private readonly effectFn: () => void;
   private subscriptions?: Map<CraftSettledReadNotice, () => void>;
 
-  constructor(context: RenderContext, name: string, effectFn: () => void) {
+  private readonly clear?: () => void;
+  constructor(
+    context: RenderContext,
+    name: string,
+    effectFn: () => void,
+    clear?: () => void,
+  ) {
+    this.clear = clear;
     this.context = context;
     this.effectFn = effectFn;
     const ambient = ambientOf(context);
@@ -174,21 +182,8 @@ class RenderBindingEffect implements EffectRef {
   // Reconcile rather than unsubscribe/re-subscribe on every evaluation: a
   // shared source must not lose its indicator between two cached reads.
   private evaluateBinding(): void {
-    const boundary = this.context.settledReadObserver;
-    const scope = this.context.asyncStates;
-    if (!boundary && !scope)
-      return ɵwithSettledReadObserver(undefined, this.effectFn);
-    // The component relays every read to its `asyncStateNode`s as well.
-    const subscribe = scope
-      ? (notice: CraftSettledReadNotice) => {
-          const releaseScope = scope.observe(notice);
-          const releaseBoundary = boundary?.(notice);
-          return () => {
-            releaseScope();
-            releaseBoundary?.();
-          };
-        }
-      : boundary!;
+    const subscribe = this.context.settledReadObserver;
+    if (!subscribe) return ɵwithSettledReadObserver(undefined, this.effectFn);
     let seen: Set<CraftSettledReadNotice> | undefined;
     try {
       ɵwithSettledReadObserver((notice) => {
@@ -219,37 +214,52 @@ class RenderBindingEffect implements EffectRef {
       // suspending, since a refetch throws nothing.
       this.evaluateBinding();
     } catch (error) {
+      context.ssr?.resume(this);
       if (isCraftNotSettled(error)) {
-        if (!context.pendingBoundary) {
-          // An `asyncStateNode` of this component shows the state: the binding
-          // keeps what it had and waits for its source.
-          if (context.asyncStates?.answers(error.source, error.reason)) return;
-          if (context.ssr) {
-            const routePolicy = ɵinjectCraftSsrPolicy();
-            if (routePolicy) {
-              context.ssr.suspend(this, error.source, routePolicy.mode, {
-                route: activeSsrRoute(context),
-                timeoutMs: routePolicy.timeoutMs,
-              });
-              return;
-            }
-            context.ssr.unhandled(error.source, activeSsrRoute(context));
-          }
-          throw new CraftUnhandledPendingError(error.source);
+        const { source, reason, settledNotice } = error;
+        if (context.pendingBoundary?.suspend(this, source, reason)) return;
+        const answered = context.asyncStates?.answers(settledNotice, reason);
+        // Pre-idle templates used loading as an implicit idle fallback. Only
+        // use it after all explicit slots, including ancestors, have declined.
+        if (
+          !answered &&
+          reason === 'idle' &&
+          context.pendingBoundary?.suspend(this, source, reason, true)
+        )
+          return;
+        if (context.ssr && reason === 'loading') {
+          const routePolicy = ɵinjectCraftSsrPolicy();
+          context.ssr.suspend(this, source, routePolicy?.mode, {
+            route: activeSsrRoute(context),
+            timeoutMs: routePolicy?.timeoutMs,
+          });
+          if (!answered) return;
         }
-        context.pendingBoundary.suspend(this, error.source, error.reason);
+        if (!answered) throw new CraftUnhandledPendingError(source);
+        // A remote indicator replaces no subtree. Invalidate this binding's
+        // output explicitly, not its siblings or the indicator itself.
+        if (this.clear) untracked(this.clear);
         return;
       }
 
-      if (!isCraftGenShortCircuit(error)) throw error;
-
-      // A settled read whose source carries a business exception: route it to
-      // the nearest catchNode, exactly like a component initialization one.
       context.pendingBoundary?.resume(this);
+      // Technical errors belong to the host, never to business handlers.
+      if (!isCraftGenShortCircuit(error)) throw error;
       if (!context.exceptionBoundary?.(error.exception, this)) {
-        // An `asyncStateNode` of this component shows the exception: whatever
-        // the binding displayed before stays on screen.
-        if (context.asyncStates?.answersException(error.exception._tag)) return;
+        if (
+          context.asyncStates?.answersException(
+            error.settledNotice,
+            error.exception._tag,
+          )
+        ) {
+          if (
+            this.clear &&
+            error.settledNotice &&
+            !context.asyncStates.hasValue(error.settledNotice)
+          )
+            untracked(this.clear);
+          return;
+        }
         throw new CraftUnhandledExceptionError(error.exception);
       }
       this.shortCircuited = true;

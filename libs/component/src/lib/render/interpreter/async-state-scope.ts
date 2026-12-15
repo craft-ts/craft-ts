@@ -1,6 +1,5 @@
 import type { CraftSettledReadNotice } from '@craft-ts/core';
 import type { AsyncStateHandlerSet } from '../vnode';
-import { signal } from '../../host-runtime';
 
 /** What a suspended read is waiting for, as an `asyncStateNode` names it. */
 export type AsyncStateAnswer = 'loading' | 'idle' | 'reloading';
@@ -8,7 +7,7 @@ export type AsyncStateAnswer = 'loading' | 'idle' | 'reloading';
 /** One `asyncStateNode` target that answers states for a component. */
 export interface AsyncStateAnswering {
   /** The source it answers, once known (a resource target learns it on mount). */
-  readonly name: () => string | undefined;
+  readonly notice: () => CraftSettledReadNotice | undefined;
   readonly handlers: AsyncStateHandlerSet;
 }
 
@@ -20,25 +19,28 @@ export interface AsyncStateAnswering {
  * this scope, owned by one `craftComponent` and shared by all its nodes. A read
  * that suspends — or fails — with nothing above it to show the state asks the
  * scope whether the component answers it, and stays quiet if so.
- *
- * It also relays the settled reads of the component, so that
- * `asyncStateNode.each` — which names a source rather than holding it — can find
- * the resource behind the name.
  */
 export class AsyncStateScope {
   private readonly answering = new Set<AsyncStateAnswering>();
+  // A business exception can replace the resource value even though the last
+  // successful DOM is still on screen. Remember it until idle or a fresh load.
+  private readonly retained = new WeakSet<CraftSettledReadNotice>();
+
+  recordValue(notice: CraftSettledReadNotice, available: boolean): void {
+    if (available) this.retained.add(notice);
+    else this.retained.delete(notice);
+  }
+
+  hasValue(notice: CraftSettledReadNotice): boolean {
+    return this.retained.has(notice) || notice.value() !== undefined;
+  }
+
   /**
    * Answers registered when a node is *created* — before it is mounted, so
    * that a read mounted earlier than the node still finds its answer — and not
    * yet adopted by a mounted node.
    */
   private readonly unclaimed = new Set<AsyncStateAnswering>();
-  private readonly read = new Map<
-    string,
-    Map<CraftSettledReadNotice, number>
-  >();
-  private readonly version = signal(0);
-
   /** Registers what a node answers. Returns the release. */
   register(entry: AsyncStateAnswering): () => void {
     this.answering.add(entry);
@@ -63,51 +65,30 @@ export class AsyncStateScope {
     this.unclaimed.clear();
   }
 
-  /** Does the component answer this state of this source? */
-  answers(source: string, state: AsyncStateAnswer): boolean {
+  answers(
+    notice: CraftSettledReadNotice | undefined,
+    state: AsyncStateAnswer,
+  ): boolean {
+    if (!notice) return false;
     for (const entry of this.answering) {
-      if (entry.name() !== source) continue;
-      if (entry.handlers[state]) return true;
+      if (entry.handlers[state] && entry.notice() === notice) return true;
     }
     return false;
   }
 
-  /** Does the component answer this exception code of any source? */
-  answersException(code: string): boolean {
+  answersException(
+    notice: CraftSettledReadNotice | undefined,
+    code: string,
+  ): boolean {
+    if (!notice) return false;
     for (const entry of this.answering) {
+      if (entry.notice() !== notice) continue;
       if (
         entry.handlers.exception?.[code] ||
-        entry.handlers.reloadException?.[code]
+        (this.hasValue(notice) && entry.handlers.reloadException?.[code])
       )
         return true;
     }
     return false;
-  }
-
-  /** A settled read of the component reports its source. Returns the release. */
-  observe(notice: CraftSettledReadNotice): () => void {
-    let notices = this.read.get(notice.source);
-    if (!notices) this.read.set(notice.source, (notices = new Map()));
-    const count = notices.get(notice) ?? 0;
-    notices.set(notice, count + 1);
-    if (!count) this.version.update((value) => value + 1);
-    return () => {
-      const current = this.read.get(notice.source);
-      const remaining = current?.get(notice);
-      if (!current || !remaining) return;
-      if (remaining > 1) {
-        current.set(notice, remaining - 1);
-        return;
-      }
-      current.delete(notice);
-      if (current.size === 0) this.read.delete(notice.source);
-      this.version.update((value) => value + 1);
-    };
-  }
-
-  /** The notice of a source read by the component, reactively. */
-  noticeOf(source: string): CraftSettledReadNotice | undefined {
-    this.version();
-    return this.read.get(source)?.keys().next().value;
   }
 }

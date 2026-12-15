@@ -497,6 +497,7 @@ export class ProjectionRenderedNode implements RenderedNode {
         this.node = this.descriptor();
         this.view.patchChildren(this.children());
       },
+      () => this.view.patchChildren([]),
     );
   }
 
@@ -708,6 +709,7 @@ export class TemplateRenderedNode implements RenderedNode {
         this.node = this.descriptor();
         this.view.patchChildren(this.children());
       },
+      () => this.view.patchChildren([]),
     );
   }
 

@@ -1,9 +1,8 @@
-import type { CraftSettledReadNotice } from '@craft-ts/core';
+import { viewOf, type StateView } from './async-state-view';
 import { type EffectRef } from '../../host-runtime';
 import { ɵdestroyCraftOwner } from '@craft-ts/core/internal';
 import type {
   AsyncStateHandlerSet,
-  AsyncStateTarget,
   CraftNode,
   CraftNodeChildren,
 } from '../vnode';
@@ -31,48 +30,13 @@ type MountedAsyncStateNode = Extract<
   { readonly kind: 'async-state' }
 >;
 
-type StateView =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'idle' | 'loading' | 'reloading' }
-  | {
-      readonly kind: 'exception';
-      readonly tag: string;
-      readonly exception: Parameters<
-        NonNullable<AsyncStateHandlerSet['exception']>[string]
-      >[0];
-      /** The source still holds the value it had before it failed. */
-      readonly hasValue: boolean;
-    };
-
-/** Where a source stands, read from the signals it reports through. */
-function viewOf(notice: CraftSettledReadNotice): StateView {
-  const status = notice.status();
-  const value = notice.value();
-  if (notice.hasException?.() || status === 'exception') {
-    const exception = notice.exceptions?.().list[0];
-    // A technical failure has no business exception: nothing to show here.
-    if (!exception) return { kind: 'none' };
-    return {
-      kind: 'exception',
-      tag: exception._tag,
-      exception,
-      hasValue: value !== undefined,
-    };
-  }
-  if (value === undefined) {
-    return { kind: status === 'idle' ? 'idle' : 'loading' };
-  }
-  return status === 'loading' || status === 'reloading'
-    ? { kind: 'reloading' }
-    : { kind: 'none' };
-}
-
 /** What a handler set renders for a state of its source. */
 function childrenFor(
   handlers: AsyncStateHandlerSet,
   view: StateView,
 ): CraftNodeChildren | undefined {
   switch (view.kind) {
+    case 'technical':
     case 'none':
       return undefined;
     case 'exception': {
@@ -96,7 +60,7 @@ function childrenFor(
 /**
  * The `asyncStateNode`: reports the state of async sources at its own
  * position, hiding nothing. Several sources sharing one handler set show one
- * indicator; separate handler sets (`.each`) each show their own.
+ * activity indicator. Each business failure remains independently visible.
  *
  * What it answers was registered with the component when the node was created
  * (see {@link carryAsyncStateRegistration}); mounting adopts that registration, so
@@ -153,28 +117,48 @@ export class AsyncStateRenderedNode implements RenderedNode {
     return registration;
   }
 
-  private noticeOf(
-    target: AsyncStateTarget,
-  ): CraftSettledReadNotice | undefined {
-    if (target.resource) return noticeOfResource(target.resource, this.context);
-    return target.name === undefined
-      ? undefined
-      : this.scope?.noticeOf(target.name);
-  }
-
   private render(): void {
     const node = this.descriptor();
     const shown: CraftNodeChildren[] = [];
-    const answered = new Set<AsyncStateHandlerSet>();
+    // Never short-circuit observation: later sources may fail independently.
+    // Share only activity. An idle slot (even an empty one) cannot mask work.
+    let activity:
+      | { handlers: AsyncStateHandlerSet; view: StateView; priority: number }
+      | undefined;
     for (const target of node.targets) {
-      // One indicator per handler set: sources that share it are one report.
-      if (answered.has(target.handlers)) continue;
-      const notice = this.noticeOf(target);
+      const notice = noticeOfResource(target.resource, this.context);
       if (!notice) continue;
-      const children = childrenFor(target.handlers, viewOf(notice));
-      if (children === undefined) continue;
-      answered.add(target.handlers);
-      shown.push(children);
+      const view = viewOf(notice);
+      const handlers = target.handlers;
+      if (view.kind === 'exception') {
+        const children = childrenFor(
+          handlers,
+          this.scope?.hasValue(notice) ? { ...view, hasValue: true } : view,
+        );
+        if (children !== undefined) shown.push(children);
+        continue;
+      }
+      this.scope?.recordValue(
+        notice,
+        view.kind === 'none' || view.kind === 'reloading',
+      );
+      if (view.kind === 'none' || view.kind === 'technical') continue;
+      // A repeated mutation is another save, not a query refresh. Keep
+      // announcing the action unless the author supplied a separate slot.
+      const kind =
+        view.kind === 'reloading' &&
+        !handlers.reloading &&
+        'mutate' in target.resource
+          ? 'loading'
+          : view.kind;
+      if (!handlers[kind]) continue;
+      const priority = kind === 'loading' ? 3 : kind === 'reloading' ? 2 : 1;
+      if (!activity || priority > activity.priority)
+        activity = { handlers, view: { kind }, priority };
+    }
+    if (activity && (activity.priority > 1 || !shown.length)) {
+      const children = childrenFor(activity.handlers, activity.view);
+      if (children !== undefined) shown.push(children);
     }
     this.view.patchChildren(shown);
   }
