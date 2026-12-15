@@ -4,7 +4,7 @@ Source : [tastejs/todomvc](https://github.com/tastejs/todomvc/tree/ff43b02e59dfa
 
 | Source (TodoMVC) | CraftTS |
 |---|---|
-| État des todos (tableau + `localStorage`) | `state('todos', [], insertStoragePersister(...))` dans `todo-store.ts` |
+| État des todos (tableau + `localStorage`) | `state('todos', [], insertQueryCache(craftUnique(...)))` dans `todo-store.ts` |
 | Compteur « items left », « all completed » | `craftComputed` `remaining`, `completedCount`, `allCompleted` |
 | Filtre `#/active`, `#/completed` | route à paramètre + `CraftRouterLink` ; routeur à hash (`withHashLocation`) |
 | Boucle `v-for` / `map` | `forNode(todos, { track: id }, …)` |

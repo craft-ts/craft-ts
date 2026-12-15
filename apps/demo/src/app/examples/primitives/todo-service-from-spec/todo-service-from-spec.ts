@@ -15,7 +15,7 @@ import {
   insertReactOnQuery,
   insertReactOnMutation,
   insertSelectFormTree,
-  insertStoragePersister,
+  insertQueryCache,
   mutation,
   query,
   insertStatePipe,
@@ -62,9 +62,9 @@ export const { TodoService, provideTodoService } = craftService(
         },
       },
       insertQueryPipe(
-        insertStoragePersister(
+        insertQueryCache(
           craftUnique({ storeName: 'todo-example', key: 'server-todos' }),
-          { staleTime: 30_000, cacheTime: 5 * 60_000 },
+          { staleTime: 30_000, keepStoredFor: 5 * 60_000 },
         ),
         insertReactOnMutation(updateTodos, {
           optimisticUpdate: ({ mutationParams }) => [...mutationParams],
@@ -124,7 +124,7 @@ export const { TodoService, provideTodoService } = craftService(
           update: ({ queryValue, insertions }) =>
             insertions.form.reset(queryValue),
         }),
-        insertStoragePersister(
+        insertQueryCache(
           craftUnique({ storeName: 'todo-example', key: 'todo-form-draft' }),
         ),
       ),

@@ -80,7 +80,7 @@ craftRoute('list', { retainSearchParams: ['theme'], stripSearchParams: { page: 1
 ## Faux écarts
 
 - **F-05** — « création de liste non linéaire » : écart non réel côté CraftTS. Le profil CPU de 8 000 lignes met ≈ 90 % du temps dans jsdom (`SymbolTree.index`, `Node-impl._insert` : `insertBefore` avec une ancre y coûte O(rang de l’ancre) ; micro-benchmark jsdom pur : 4× plus de nœuds → ×13 de temps) et ≈ 3 % dans le moteur de rendu. Le nombre d’insertions DOM est linéaire (4 par ligne). Aucun changement de framework ; LIST-07 mesure désormais le nombre d’insertions (déterministe) au lieu d’un chronomètre — `jj:zuwlyntz`.
-- **F-10 (partie A → B → A)** : une `query` avec `identifier` garde une entrée par clé en mémoire ; ASYNC-14 était mal écrit (query sans `identifier`, donc un seul slot). `insertStoragePersister` n’est pas nécessaire en mémoire. Seuls `staleTime` / `gcTime` manquaient (voir « Corrigés »).
+- **F-10 (partie A → B → A)** : une `query` avec `identifier` garde une entrée par clé en mémoire ; ASYNC-14 était mal écrit (query sans `identifier`, donc un seul slot). La persistance (`insertQueryCache(craftUnique(...))`) n’est pas nécessaire en mémoire. Seuls `staleTime` / `gcTime` manquaient (voir « Corrigés »).
 - **F-21 (focus)** : `insertReloadOnFocus` existe déjà ; seule la reconnexion manque.
 
 ## Choix assumés (volontaires, ne pas « corriger »)
@@ -149,7 +149,7 @@ Pistes : `post` se réalise avec une file vidée à la fin de `closeCraftBatch` 
 
 ## Surprises (comportements corrects mais à connaître)
 
-- Le format persisté de `insertStoragePersister` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
+- Le format persisté de `insertQueryCache(craftUnique(...))` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
 - `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur (voir « Choix assumés »).
 - Certains noms d’inputs sont réservés (`id`) : utiliser `userId` (voir « Choix assumés »).
 - Les noms de composants doivent être uniques par processus : les helpers de test mémorisent leurs composants.

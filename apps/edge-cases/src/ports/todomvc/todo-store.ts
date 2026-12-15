@@ -8,7 +8,7 @@ import {
   craftPipe,
   craftService,
   craftUnique,
-  insertStoragePersister,
+  insertQueryCache,
   state,
 } from '@craft-ts/core';
 
@@ -75,7 +75,7 @@ export const { TodoStore, provideTodoStore } = craftService(
               return list.length > 0 && list.every((t) => t.completed);
             });
           },
-          insertStoragePersister(craftUnique({ storeName: 'todomvc', key: 'todos' })),
+          insertQueryCache(craftUnique({ storeName: 'todomvc', key: 'todos' })),
         );
       },
     );

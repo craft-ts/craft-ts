@@ -14,7 +14,7 @@ import {
   craftService,
   craftMethod,
   insertQueryPipe,
-  insertStoragePersister,
+  insertQueryCache,
   craftUnique,
   query,
   craftComputed,
@@ -43,7 +43,7 @@ export const { GlobalQueryView, provideGlobalQueryView } = craftService(
         },
       },
       insertQueryPipe(
-        insertStoragePersister(
+        insertQueryCache(
           craftUnique({
             storeName: 'demo-app',
             key: 'user-query',

@@ -85,7 +85,7 @@ const EXACT = `type Exact<Actual, Expected> = [Actual] extends [Expected] ? ([Ex
  * output must survive the pipe, and the params exception keeps its literal tag.
  */
 function queryPipe() {
-  return `import { craftException, craftPipe, craftUnique, craftUse, insertPaginationPlaceholderData, insertReactOnMutation, insertStoragePersister, mutation, query } from '@craft-ts/core';
+  return `import { craftException, craftPipe, craftUnique, craftUse, insertPaginationPlaceholderData, insertReactOnMutation, insertQueryCache, mutation, query } from '@craft-ts/core';
 ${EXACT}
 type User = { id: string; name: string };
 declare const shouldFail: () => boolean;
@@ -101,7 +101,7 @@ const users = craftUse(query('users', {
 }, function* (context) {
   yield* craftPipe(
     context,
-    insertStoragePersister(craftUnique({ storeName: 'budget', key: 'users' })),
+    insertQueryCache(craftUnique({ storeName: 'budget', key: 'users' })),
     insertPaginationPlaceholderData({ initialValue: [] as User[] }),
     insertReactOnMutation(remove, {
       filter: ({ mutationIdentifier, queryResource }) => !!queryResource.value()?.some((user) => user.id === mutationIdentifier),

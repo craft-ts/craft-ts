@@ -20,7 +20,7 @@ import {
   withProviders,
   craftService,
   insertQueryPipe,
-  insertStoragePersister,
+  insertQueryCache,
   craftUnique,
   insertPaginationPlaceholderData,
   insertReactOnMutation,
@@ -75,7 +75,7 @@ export const { GranularMutationView, provideGranularMutationView } =
           },
         },
         insertQueryPipe(
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'demo-app',
               key: 'granular',
