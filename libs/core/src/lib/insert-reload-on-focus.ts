@@ -1,23 +1,21 @@
+import { BrowserWindow } from './browser-boundaries';
+import type { ResourceExceptionConstraints } from './query.core';
 import {
-  DestroyRef,
-  inject,
-  CraftInjector,
-  runInCraftContext,
-} from './host/craft-compat';
-import { craftUse } from './craft-use';
-import { BrowserWindow, BrowserWindowService } from './browser-boundaries';
-import type { GetServiceYields } from './craft-service';
-import type {
-  InsertionParams,
-  ResourceExceptionConstraints,
-} from './query.core';
+  ɵreloadPolicyOnEvent,
+  type ReloadPolicyContext,
+} from './reload-policy';
 
 /**
  * Reloads a query when its browser tab receives focus again.
  *
  * Add this insertion to a `query` to keep server state fresh when users return
- * to the tab. It uses the injected `BrowserWindow` boundary, which is a no-op
- * during server-side rendering.
+ * to the tab. The `focus` event of the window, read through the injected
+ * `BrowserWindow` boundary, triggers the reload; it goes through the injected
+ * `CraftPlatform`, so it is a no-op during server-side rendering.
+ *
+ * It is the same policy as {@link insertReloadOnVisible} and
+ * {@link insertReloadOnReconnect}, for another trigger: focus is not
+ * visibility (a visible window can lose focus) and not connectivity.
  *
  * @example
  * ```ts
@@ -39,17 +37,16 @@ export function* insertReloadOnFocus<
   ResourceParams,
   Exceptions extends ResourceExceptionConstraints,
   PreviousInsertionsOutputs,
->({
-  reload,
-}: InsertionParams<
-  ResourceState,
-  ResourceParams,
-  Exceptions,
-  PreviousInsertionsOutputs
->): Generator<GetServiceYields<typeof BrowserWindowService>, void, unknown> {
-  const injector = inject(CraftInjector);
-  const removeFocusListener = yield* BrowserWindow.onFocus(() => {
-    runInCraftContext(injector, () => craftUse(reload()));
+>(
+  context: ReloadPolicyContext<
+    ResourceState,
+    ResourceParams,
+    Exceptions,
+    PreviousInsertionsOutputs
+  >,
+): Generator<unknown, void, unknown> {
+  yield* ɵreloadPolicyOnEvent(context, {
+    target: () => BrowserWindow.eventTarget(),
+    event: 'focus',
   });
-  inject(DestroyRef).onDestroy(removeFocusListener);
 }
