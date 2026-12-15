@@ -8,6 +8,7 @@ export * from './lib/app-checked-di';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';
 export type {
+  ResourceAttemptCancellation,
   ResourceAttemptEvent,
   ResourceAttemptEvents,
 } from './lib/resource-attempt-events';
