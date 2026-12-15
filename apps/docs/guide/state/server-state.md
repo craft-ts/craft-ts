@@ -302,6 +302,94 @@ const userQuery = yield* query(
 
 Full options on [Reacting to mutations](/guide/state/react-on-mutation).
 
+## Reloading when the user comes back
+
+Four insertions reload a query for a reason of their own. They share one rule:
+**`staleTime` says whether the data is fresh, whatever the reason to reload.**
+While it is fresh they do nothing.
+
+| Insertion                 | Reloads when…                                |
+| ------------------------- | -------------------------------------------- |
+| `insertReloadOnFocus`     | the window receives focus                    |
+| `insertReloadOnVisible`   | the tab becomes visible (not just focused)   |
+| `insertReloadOnReconnect` | the connection comes back (`online`)         |
+| `insertReloadOn(source$)` | `source$` emits: a business trigger of yours |
+
+Declare the cache first, then the policies, in the pipe: the policies read the
+`isFresh` that `insertQueryCache` publishes.
+
+```typescript
+import {
+  insertQueryCache,
+  insertQueryPipe,
+  insertReloadOnFocus,
+  insertReloadOnReconnect,
+  insertReloadOnVisible,
+} from '@craft-ts/core';
+
+const todos = yield* query(
+  'todos',
+  { loader: loadTodos },
+  insertQueryPipe(
+    insertQueryCache({ staleTime: 30_000 }),
+    insertReloadOnFocus,
+    insertReloadOnVisible,
+    insertReloadOnReconnect,
+  ),
+);
+```
+
+Visibility and network are different needs: a hidden tab still has its network,
+and a lost connection says nothing about the tab. Compose only what you want.
+
+**The event triggers, the state decides.** `insertReloadOnReconnect` checks that
+`BrowserNavigator.onLine()` is `true` and `insertReloadOnVisible` that
+`BrowserDocument.visibilityState()` is `'visible'`; neither waits for a
+transition. An application opened _already_ offline, or in a tab _already_
+hidden, never sees one — the first `online` or `visibilitychange` event is
+enough. The listeners are registered through `CraftPlatform` (a no-op during
+server-side rendering) and removed with the query.
+
+`insertReloadOn` is the declarative escape hatch for any other trigger:
+
+```typescript
+const orderPlaced$ = source$('orderPlaced');
+
+const stock = yield* query(
+  'stock',
+  { loader: loadStock },
+  insertQueryPipe(
+    insertQueryCache({ staleTime: 5_000 }),
+    insertReloadOn(orderPlaced$),
+  ),
+);
+```
+
+Without `insertQueryCache` — or before anything was loaded — nothing is known to
+be fresh and the policies reload, like `insertReloadInterval`. With a plain
+`insertQueryCache()` (no `staleTime`, which defaults to `Infinity`) the data
+never becomes stale: give it a `staleTime`.
+
+A query with an `identifier` is supported: the policy looks at the freshness of
+the entry the params currently select and reloads that entry.
+
+### Migration: `insertReloadOnFocus` respects `staleTime`
+
+`insertReloadOnFocus` used to reload on every focus, whatever the age of the
+data. It now does nothing while the data is fresh.
+
+```typescript
+// Before — reloaded on every focus, even a second after the load
+insertReloadOnFocus;
+
+// After — reloads on focus only once the data is older than 30 s
+insertQueryPipe(insertQueryCache({ staleTime: 30_000 }), insertReloadOnFocus);
+```
+
+Nothing changes for a query without `insertQueryCache`: it still reloads on
+every focus. To keep reloading on every focus next to a cache, use
+`staleTime: 0`.
+
 ## Exceptions
 
 `exceptions()` is split by **origin** and typed from the codes you declared —
