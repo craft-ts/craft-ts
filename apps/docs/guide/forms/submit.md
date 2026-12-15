@@ -77,6 +77,12 @@ const submitErrors = userFormState.form.submitExceptions();
 const firstSubmitError = submitErrors[0]?.code; // 'EMAIL_NOT_AVAILABLE'
 ```
 
+## Double submission
+
+While a submission is in flight, `submit()` is ignored (`concurrency: 'exhaust'`,
+the default). Pass `{ concurrency: 'switch' }` to `insertFormSubmit` to start a
+new mutation on every `submit()` instead.
+
 ## Submitting through a service mutation
 
 When the mutation belongs to a service, pass its
