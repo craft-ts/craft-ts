@@ -6,10 +6,14 @@ import {
   craftService,
   type NamedBrandedServiceProvider,
 } from './craft-service';
+import { craftExpose } from '../index';
+import type { CraftAppConfigResult } from './craft-app-config';
+import type { GetServiceDependencies } from './craft-service';
 import type { ProvidedServiceNames } from './provided-service-names';
 import type {
   AppProvidedDependencyValuesOf,
   AppProvidedServiceNamesOf,
+  ValidateCascadeRoutesFile,
 } from './route-checked-di';
 import { withProviders } from './with-providers';
 
@@ -106,5 +110,113 @@ describe('an application with a widened provider', () => {
       Extract<AppProvidedServiceNamesOf<typeof config>, 'A'>
     >().toEqualTypeOf<'A'>();
     expectTypeOf<AppProvidedDependencyValuesOf<typeof config>>().not.toBeAny();
+  });
+});
+
+describe('the DI proof still refuses what is not provided', () => {
+  const { A } = craftService(
+    { name: 'A', providedIn: 'toProvide' },
+    function* () {},
+  );
+  const { B } = craftService(
+    { name: 'B', providedIn: 'toProvide' },
+    function* () {
+      yield* craftExpose('onlyB', () => 'b');
+    },
+  );
+  const config = craftAppConfig({ appStart: requiredAppStart }).pipe(
+    withProviders(() => [
+      provideA(),
+      provideCraftSecurityPolicy({
+        dom: { allowedResourceOrigins: ['https://example.com'] },
+      }),
+    ]),
+  );
+  type AppNames = AppProvidedServiceNamesOf<typeof config>;
+  type AppValues = AppProvidedDependencyValuesOf<typeof config>;
+
+  type Routes<Needs extends object> = {
+    META_DATA: readonly [
+      {
+        path: 'page';
+        deps: {};
+        provided: {};
+        missingProvider: Needs;
+        publicProperties: {};
+      },
+    ];
+  };
+
+  it('accepts a service the application provides', () => {
+    expectTypeOf<
+      ValidateCascadeRoutesFile<
+        AppNames,
+        AppValues,
+        Routes<{ A: GetServiceDependencies<typeof A> }>
+      >
+    >().toEqualTypeOf<true>();
+  });
+
+  // Values are left out on purpose: a service with no output type is matched
+  // by any provided `{}` value, before and after this change alike.
+  it('refuses a service nobody provides, with the same message as before', () => {
+    expectTypeOf<
+      ValidateCascadeRoutesFile<
+        AppNames,
+        never,
+        Routes<{ B: GetServiceDependencies<typeof B> }>
+      >
+    >().toEqualTypeOf<['The B service is not provided in path: "page"']>();
+  });
+
+  it('keeps a service an ancestor route provides', () => {
+    type Needs = {
+      A: GetServiceDependencies<typeof A>;
+      B: GetServiceDependencies<typeof B>;
+    };
+    expectTypeOf<
+      ValidateCascadeRoutesFile<AppNames, never, Routes<Needs>>
+    >().toEqualTypeOf<['The B service is not provided in path: "page"']>();
+    expectTypeOf<
+      ValidateCascadeRoutesFile<AppNames | 'B', never, Routes<Needs>>
+    >().toEqualTypeOf<true>();
+  });
+});
+
+describe('provider lists nested deeper and deeper', () => {
+  type Leaf = NamedBrandedServiceProvider<
+    'Deep',
+    'toProvide',
+    { readonly deep: true }
+  >;
+  type Nest<
+    Count extends number,
+    Acc extends readonly unknown[] = [],
+  > = Acc['length'] extends Count
+    ? readonly [Leaf]
+    : readonly [Nest<Count, [...Acc, unknown]>];
+  type ValuesOf<Providers> = AppProvidedDependencyValuesOf<
+    CraftAppConfigResult<Providers & CraftAppConfigResult['providers']>
+  >;
+  type Proven<Count extends number> = [ValuesOf<Nest<Count>>] extends [never]
+    ? 'lost'
+    : 'kept';
+
+  it('names are proven at every depth', () => {
+    expectTypeOf<ProvidedServiceNames<Nest<0>>>().toEqualTypeOf<'Deep'>();
+    expectTypeOf<ProvidedServiceNames<Nest<5>>>().toEqualTypeOf<'Deep'>();
+    expectTypeOf<ProvidedServiceNames<Nest<9>>>().toEqualTypeOf<'Deep'>();
+  });
+
+  it('values are read while the provider sits in at most seven lists', () => {
+    expectTypeOf<Proven<0>>().toEqualTypeOf<'kept'>();
+    expectTypeOf<Proven<6>>().toEqualTypeOf<'kept'>();
+  });
+
+  // Fail closed: a value the proof no longer reads can only strip fewer
+  // missing services, so the check refuses more, never less.
+  it('values deeper than that are dropped, without a depth error', () => {
+    expectTypeOf<Proven<7>>().toEqualTypeOf<'lost'>();
+    expectTypeOf<Proven<9>>().toEqualTypeOf<'lost'>();
   });
 });
