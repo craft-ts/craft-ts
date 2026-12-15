@@ -218,7 +218,7 @@ declare function insertFormAttributes(...args: unknown[]): unknown;
 declare function insertFormSubmit(...args: unknown[]): unknown;
 declare function queryParams(...args: unknown[]): unknown;
 declare function craftUnique<T>(value: T): T;
-declare function insertStoragePersister(...args: unknown[]): unknown;
+declare function insertQueryCache(...args: unknown[]): unknown;
 declare function insertReactOnMutation(...args: unknown[]): unknown;
 declare function insertSelect(...args: unknown[]): unknown;
 declare function craftComputed(...args: unknown[]): unknown;
@@ -1028,7 +1028,7 @@ describe('createArchitectureGraph', () => {
             yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ key: 'user', storeName: 'app' })),
+              insertQueryCache(craftUnique({ key: 'user', storeName: 'app' })),
             );
             return {};
           },
@@ -1040,7 +1040,7 @@ describe('createArchitectureGraph', () => {
             yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ storeName: 'app', key: 'user' })),
+              insertQueryCache(craftUnique({ storeName: 'app', key: 'user' })),
             );
             return {};
           },
@@ -1077,7 +1077,7 @@ describe('createArchitectureGraph', () => {
             yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ key: 'user', storeName: 'app' })),
+              insertQueryCache(craftUnique({ key: 'user', storeName: 'app' })),
             );
             return {};
           },
@@ -1102,7 +1102,7 @@ describe('createArchitectureGraph', () => {
             yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique(identity)),
+              insertQueryCache(craftUnique(identity)),
             );
             return {};
           },
@@ -3419,7 +3419,7 @@ describe('insertion architecture rules', () => {
             const leaked = yield* query(
               'leaked',
               {},
-              insertStoragePersister({ key: 'user', storeName: 'app' }),
+              insertQueryCache({ key: 'user', storeName: 'app' }),
             );
             return { leaked };
           },
@@ -3446,7 +3446,7 @@ describe('insertion architecture rules', () => {
             const cached = yield* query(
               'cached',
               {},
-              insertStoragePersister(craftUnique({ key: 'user', storeName: 'app' })),
+              insertQueryCache(craftUnique({ key: 'user', storeName: 'app' })),
             );
             return { cached };
           },
@@ -3456,6 +3456,52 @@ describe('insertion architecture rules', () => {
 
     expect(persistedPrimitiveUniqueViolations(graph.graph)).toEqual([]);
     expect(() => assertPersistedPrimitiveHasUnique(graph.graph)).not.toThrow();
+  });
+
+  it('does not ask a memory-only insertQueryCache for a craftUnique identity', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            const a = yield* query('a', {}, insertQueryCache());
+            const b = yield* query('b', {}, insertQueryCache({ staleTime: 1000 }));
+            const c = yield* query('c', {}, insertQueryCache({ staleTime: 1000, gcTime: 5000 }));
+            return { a, b, c };
+          },
+        );
+      `,
+    });
+
+    expect(persistedPrimitiveUniqueViolations(graph.graph)).toEqual([]);
+    expect(() => assertPersistedPrimitiveHasUnique(graph.graph)).not.toThrow();
+  });
+
+  it('still rejects the persisted form when only the second call lacks craftUnique', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            const memory = yield* query('memory', {}, insertQueryCache({ staleTime: 1000 }));
+            const leaked = yield* query(
+              'leaked',
+              {},
+              insertQueryCache({ storeName: 'app', key: 'leaked' }, { staleTime: 1000 }),
+            );
+            return { memory, leaked };
+          },
+        );
+      `,
+    });
+
+    expect(
+      persistedPrimitiveUniqueViolations(graph.graph).map((item) => item.label),
+    ).toEqual(['leaked']);
   });
 
   it('rejects two insertSelect keys on the same host', async () => {

@@ -1,7 +1,7 @@
 import {
   craftService,
   craftUnique,
-  insertStoragePersister,
+  insertQueryCache,
   query,
 } from '../craft-runtime';
 import { UsersApi } from './users-api';
@@ -13,7 +13,7 @@ export const { UserDetail, provideUserDetail } = craftService(
     yield* query(
       'detail',
       {},
-      insertStoragePersister(
+      insertQueryCache(
         craftUnique({ key: 'user-detail', storeName: 'shop' }),
       ),
     );
