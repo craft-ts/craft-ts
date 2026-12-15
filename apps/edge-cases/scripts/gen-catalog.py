@@ -4,8 +4,8 @@ Usage : python3 apps/edge-cases/scripts/gen-catalog.py  (depuis la racine du rep
 import re, pathlib, collections
 root = pathlib.Path(__file__).resolve().parent.parent
 FRICTION = {'REACT-17':'F-02','REACT-28':'F-03','REACT-29':'F-01','REACT-30':'F-04','LIST-07':'F-05',
- 'INPUT-04':'F-07','INPUT-06':'F-07','INPUT-05':'F-06','INPUT-08':'F-08','EVENT-07':'F-09','ASYNC-14':'F-10',
- 'LOAD-03':'F-15','BLOCK-01':'F-11','SCROLL-01':'F-12','PRELOAD-01':'F-13','FORM-03':'F-16','KS-07':'F-18'}
+ 'INPUT-04':'F-07','INPUT-06':'F-07','INPUT-05':'F-06','INPUT-08':'F-08','EVENT-07':'F-09',
+ 'LOAD-03':'F-15','BLOCK-01':'F-11','SCROLL-01':'F-12','PRELOAD-01':'F-13','KS-07':'F-18'}
 PARTIAL = {'TYPE-08':'F-17'}  # preuve de type OK, mais révèle une friction
 CATS = [('REACT','Réactivité (noyau)'),('LIST','Rendu — listes à clé (js-framework-benchmark)'),
  ('INPUT','Rendu — champs contrôlés'),('ATTR','Rendu — attributs vs propriétés'),('EVENT','Rendu — événements'),
@@ -22,10 +22,8 @@ EXTRA = [
  ('REACT-39','`readonly` / `toRaw` / `markRaw`','vue core `reactivity/__tests__/readonly.spec.ts`','➖','Sans proxy, ces utilitaires n’ont pas d’objet.'),
  ('REACT-40','Phases de flush des effets (`pre` / `post` / `sync`, render-effect vs effect)','vue core `runtime-core/__tests__/apiWatch.spec.ts` « flush » ; solid `createRenderEffect`','❌','Un seul ordre (création). Voir F-14.'),
  ('REACT-41','Reprise du propriétaire dans un callback asynchrone (`runWithOwner`, `getOwner`)','solid `test/owner.spec.ts`','❌','Dépend de l’arbre d’ownership absent du noyau. Voir F-01.'),
- ('ASYNC-15','Rechargement périodique (`refetchInterval`) et pause onglet masqué','query `packages/query-core/src/tests/queryObserver.test.tsx` « refetchInterval »','❌','Pas de primitive. Contournement : `craftWatch` + `craftSleep` + `reload()`. Voir F-20.'),
- ('ASYNC-16','Rechargement au retour de focus / à la reconnexion','query `queryClient.test.tsx` « focusManager / onlineManager »','❌','Aucun gestionnaire de focus ou de réseau. Voir F-21.'),
+ ('ASYNC-16','Rechargement au retour de focus / à la reconnexion','query `queryClient.test.tsx` « focusManager / onlineManager »','❌','Focus : `insertReloadOnFocus` (injectable via `BrowserWindow`). Reconnexion (`online`) : pas de gestionnaire. Voir F-21.'),
  ('ASYNC-17','Requêtes infinies (`useInfiniteQuery`, pages cumulées, `fetchNextPage`)','query `packages/query-core/src/tests/infiniteQueryBehavior.test.tsx`','❌','Pas de primitive ; on cumule à la main dans un `state`. Voir F-22.'),
- ('ASYNC-18','Ramasse-miettes des requêtes inactives (`gcTime`)','query `queryCache.test.tsx` « gc »','❌','Il n’y a pas de cache en mémoire par clé (ASYNC-14, F-10).'),
  ('ASYNC-19','File de mutations hors ligne, reprise à la reconnexion (`networkMode`)','query `mutations.test.tsx` « paused »','❌','Voir F-23.'),
  ('ASYNC-20','Devtools de requêtes','query `packages/query-devtools`','➖','Hors périmètre du noyau ; `@craft-ts/core/devtools` existe mais n’est pas évalué ici.'),
  ('LIST-15','Variante non keyée (rendu par index) du benchmark','js-framework-benchmark `frameworks/non-keyed`','➖','`forNode` exige `track` : pas de mode non keyé, c’est voulu.'),

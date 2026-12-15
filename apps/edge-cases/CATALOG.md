@@ -176,11 +176,11 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | ASYNC-11 | retry épuisé : l’exception finale est exposée, pas de boucle infinie | [TanStack retryer.test « should stop retrying after the max »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-12 | reload() relance le chargement en gardant la valeur affichée | [TanStack « refetch keeps data »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-13 | reload() pendant un chargement : une seule valeur finale, l’ancien chargement est annulé | [TanStack query.test « cancelRefetch »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
-| ASYNC-14 | revenir à des paramètres déjà chargés réutilise le cache (staleTime) | [TanStack queryClient.test « staleTime »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.fails` — F-10 |
-| ASYNC-15 | Rechargement périodique (`refetchInterval`) et pause onglet masqué | [query `packages/query-core/src/tests/queryObserver.test.tsx` « refetchInterval »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Pas de primitive. Contournement : `craftWatch` + `craftSleep` + `reload()`. Voir F-20. |
-| ASYNC-16 | Rechargement au retour de focus / à la reconnexion | [query `queryClient.test.tsx` « focusManager / onlineManager »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Aucun gestionnaire de focus ou de réseau. Voir F-21. |
+| ASYNC-14 | revenir à des paramètres déjà chargés réutilise le cache (staleTime) | [TanStack queryClient.test « staleTime »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
+| ASYNC-15 | rechargement périodique (`refetchInterval`) | [TanStack queryObserver.test « refetchInterval »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
+| ASYNC-16 | Rechargement au retour de focus / à la reconnexion | [query `queryClient.test.tsx` « focusManager / onlineManager »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Focus : `insertReloadOnFocus` (injectable via `BrowserWindow`). Reconnexion (`online`) : pas de gestionnaire. Voir F-21. |
 | ASYNC-17 | Requêtes infinies (`useInfiniteQuery`, pages cumulées, `fetchNextPage`) | [query `packages/query-core/src/tests/infiniteQueryBehavior.test.tsx`](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Pas de primitive ; on cumule à la main dans un `state`. Voir F-22. |
-| ASYNC-18 | Ramasse-miettes des requêtes inactives (`gcTime`) | [query `queryCache.test.tsx` « gc »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Il n’y a pas de cache en mémoire par clé (ASYNC-14, F-10). |
+| ASYNC-18 | une entrée inactive est ramassée après gcTime : la revisiter la recharge | [TanStack queryCache.test « gc »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-19 | File de mutations hors ligne, reprise à la reconnexion (`networkMode`) | [query `mutations.test.tsx` « paused »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Voir F-23. |
 | ASYNC-20 | Devtools de requêtes | [query `packages/query-devtools`](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ➖ — Hors périmètre du noyau ; `@craft-ts/core/devtools` existe mais n’est pas évalué ici. |
 
@@ -277,7 +277,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 |---|---|---|---|
 | FORM-01 | soumission invalide : le loader n’est pas appelé, `hasAttemptedSubmit` passe à vrai | [TanStack/form FormApi.spec « onSubmit validation blocks submission »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
 | FORM-02 | validateur de longueur minimale : invalide puis valide après correction | [TanStack/form « field validators »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
-| FORM-03 | double soumission pendant l’envoi : un seul appel du loader | [react-hook-form « isSubmitting guards double submit » / TanStack/form « canSubmit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ `it.fails` — F-16 |
+| FORM-03 | double soumission pendant l’envoi : un seul appel du loader | [react-hook-form « isSubmitting guards double submit » / TanStack/form « canSubmit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
 | FORM-04 | exception serveur typée exposée sur le formulaire, sans lancer | [effect-ui forms « server errors map to the form »](https://github.com/Effect-TS/effect-smol/tree/3a1128c7684e04d34d9f541f77adaac38a513056) | ✅ src/forms/forms.spec.ts |
 | FORM-05 | une nouvelle soumission réussie efface l’exception précédente | [TanStack/form « errors cleared on resubmit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
 | FORM-06 | soumission interrompue par reset() : l’état revient à neuf et la réponse tardive est ignorée | [TanStack/form « reset during submit »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/forms/forms.spec.ts |
@@ -375,7 +375,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Rendu — montage conditionnel, fragments | 7 | 0 | 0 | 0 | 7 |
 | Rendu — portails | 3 | 0 | 0 | 0 | 3 |
 | Cycle de vie | 1 | 0 | 0 | 0 | 1 |
-| Asynchrone — requêtes | 13 | 0 | 6 | 1 | 20 |
+| Asynchrone — requêtes | 16 | 0 | 3 | 1 | 20 |
 | Asynchrone — mutations | 8 | 0 | 0 | 0 | 8 |
 | Asynchrone — tâches interruptibles | 3 | 0 | 0 | 0 | 3 |
 | Routage — correspondance et search typé | 3 | 0 | 1 | 2 | 6 |
@@ -386,10 +386,10 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Routage — scroll | 0 | 0 | 1 | 0 | 1 |
 | Routage — préchargement | 0 | 0 | 1 | 0 | 1 |
 | Port — kitchen-sink TanStack Router | 6 | 0 | 1 | 0 | 7 |
-| Formulaires | 7 | 0 | 1 | 0 | 8 |
+| Formulaires | 8 | 0 | 0 | 0 | 8 |
 | Port — TodoMVC | 29 | 0 | 0 | 0 | 29 |
 | SSR / hydratation | 9 | 0 | 0 | 0 | 9 |
 | Types — code interdit | 11 | 1 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 178 | 1 | 29 | 9 | 217 |
+| **Total** | 182 | 1 | 25 | 9 | 217 |
