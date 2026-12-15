@@ -22,6 +22,7 @@ import {
   label,
   li,
   p,
+  asyncStateNode,
   pendingNode,
   section,
   span,
@@ -177,9 +178,11 @@ const EffectPeople = craftComponent('EffectPeople', () =>
             ),
         ),
       ),
-    ]).pipe(
-      pendingNode.shared(() => p({ class: example.hint }, 'Loading people…')),
-    ),
+    ]).pipe(pendingNode()),
+    asyncStateNode(EffectPeopleView.people, {
+      loading: () => p({ class: example.hint }, 'Loading people…'),
+      reloading: () => p({ class: example.hint }, 'Loading people…'),
+    }),
   ]),
 ).pipe(withProviders(() => [provideEffectPeopleView()]));
 
