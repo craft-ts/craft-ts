@@ -20,6 +20,7 @@ import { CraftResourceRef } from './util/craft-resource-ref';
 import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
+import { unwrapMethodParams } from './util/method-trigger-nonce';
 
 import type {
   ResourceAttemptCancellation,
@@ -122,7 +123,7 @@ export function craftResource<Value, Params>(
       (options.loader || options.stream) &&
       !ɵisCraftRestoringState() &&
       options.attempts?.holds({
-        params,
+        params: unwrapMethodParams(params),
         ...(options.attemptIdentifier === undefined
           ? {}
           : { identifier: options.attemptIdentifier }),

@@ -222,7 +222,7 @@ export type AsyncProcessRef<
   HasSchema extends boolean = false,
   MethodYielded = never,
   Name extends string = string,
-> = { readonly events$: ResourceAttemptEvents<Value> } & MergeObjects<
+> = { readonly events$: ResourceAttemptEvents<Value, Params> } & MergeObjects<
   [
     HasSchema extends true ? { readonly hasSchema: Signal<true> } : {},
     [unknown] extends [GroupIdentifier]
