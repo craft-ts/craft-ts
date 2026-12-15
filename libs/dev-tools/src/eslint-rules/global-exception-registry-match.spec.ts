@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { ESLint, type Linter } from 'eslint';
+import ts from 'typescript';
 import tsParser from '@typescript-eslint/parser';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -11,8 +12,10 @@ const globalExceptionRegistryMatchRule = require('./global-exception-registry-ma
 
 const tempDirectories: string[] = [];
 
-const ROUTE_FILE = (registryBlock = '') => `
-  import { craftRoutes, craftRoute, craftException } from '@craft-ts/core';
+const CORE_IMPORT = `import { craftRoutes, craftRoute, craftException } from '@craft-ts/core';`;
+
+const ROUTE_FILE = (registryBlock = '', imports = CORE_IMPORT) => `
+  ${imports}
 
   export const { demoRoutes } = craftRoutes('demo', [
     craftRoute('query/:userId', {
@@ -53,6 +56,52 @@ describe('global-exception-registry-match', () => {
     // Only globalError() codes are registered — the redirect handler's code is
     // not added to the registry (it appears only as the original handler).
     expect(output).not.toContain('NOT_AUTHENTICATED: CraftRouteExceptionType');
+  });
+
+  it('adds the CraftRouteExceptionType import the registry entry needs, so the fixed file compiles', async () => {
+    const fixture = { 'src/app/demo.ts': ROUTE_FILE() };
+
+    const { output, directory } = await lintFixture(fixture, { fix: true });
+
+    expect(output).toContain(
+      "import { craftRoutes, craftRoute, craftException, type CraftRouteExceptionType } from '@craft-ts/core';",
+    );
+    expect(unresolvedRouteExceptionType(directory)).toEqual([]);
+
+    // The fixed file is stable: a second pass has nothing left to fix.
+    const { messages } = await lintFixture({ 'src/app/demo.ts': output! });
+    expect(messages).toEqual([]);
+  });
+
+  it('does not duplicate a CraftRouteExceptionType import that is already there', async () => {
+    for (const imports of [
+      `import { craftRoutes, craftRoute, craftException, type CraftRouteExceptionType } from '@craft-ts/core';`,
+      `${CORE_IMPORT}\nimport type { CraftRouteExceptionType } from '@craft-ts/core';`,
+    ]) {
+      const { output, directory } = await lintFixture(
+        { 'src/app/demo.ts': ROUTE_FILE('', imports) },
+        { fix: true },
+      );
+
+      expect(output).toContain("'query/:userId': { USER_DISABLED:");
+      expect(
+        output!.match(/\bimport\b[^;]*CraftRouteExceptionType/g),
+      ).toHaveLength(1);
+      expect(unresolvedRouteExceptionType(directory)).toEqual([]);
+    }
+  });
+
+  it('adds an import of its own when the file imports nothing from the core', async () => {
+    const { output, directory } = await lintFixture(
+      { 'src/app/demo.ts': ROUTE_FILE('', '') },
+      { fix: true },
+    );
+
+    expect(output).toContain(
+      "import type { CraftRouteExceptionType } from '@craft-ts/core';",
+    );
+    expect(output!.trimStart()).toMatch(/^import type \{/);
+    expect(unresolvedRouteExceptionType(directory)).toEqual([]);
   });
 
   it('does not report when the registry entry is already up to date', async () => {
@@ -203,7 +252,11 @@ describe('global-exception-registry-match', () => {
 async function lintFixture(
   files: Record<string, string>,
   options: { fix?: boolean } = {},
-): Promise<{ messages: string[]; output: string | undefined }> {
+): Promise<{
+  messages: string[];
+  output: string | undefined;
+  directory: string;
+}> {
   const tempDirectory = await mkdtemp(
     join(tmpdir(), 'global-exception-registry-rule-'),
   );
@@ -265,11 +318,49 @@ async function lintFixture(
       result.messages.map((message) => message.message),
     ),
     output,
+    directory: tempDirectory,
   };
+}
+
+// What the compiler says about the type name in the fixed file, minus what the fixture leaves
+// unresolved on purpose (`./query` is not written).
+function unresolvedRouteExceptionType(directory: string): string[] {
+  const filePath = join(directory, 'src/app/demo.ts');
+  const program = ts.createProgram({
+    rootNames: [filePath],
+    options: {
+      module: ts.ModuleKind.Preserve,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+      noEmit: true,
+      skipLibCheck: true,
+    },
+  });
+  return program
+    .getSemanticDiagnostics(program.getSourceFile(filePath))
+    .filter((diagnostic) => diagnostic.code === 2304)
+    .map((diagnostic) =>
+      ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+    )
+    .filter((message) => message.includes('CraftRouteExceptionType'));
 }
 
 function baseFixtureFiles(): Record<string, string> {
   return {
+    // A module the compiler resolves like a package: inside an augmentation of
+    // an ambient module, the module's own exports are in scope, which hides a
+    // missing import. Through a resolved module they are not.
+    'node_modules/@craft-ts/core/package.json': JSON.stringify({
+      name: '@craft-ts/core',
+      types: './index.d.ts',
+    }),
+    'node_modules/@craft-ts/core/index.d.ts': `
+      export declare function craftRoutes(...args: any[]): any;
+      export declare function craftRoute(...args: any[]): any;
+      export declare function craftException(...args: any[]): any;
+      export type CraftRouteExceptionType<R, P, C> = unknown;
+    `,
     'src/craft-ts-core.d.ts': `
       declare module '@craft-ts/core' {
         export declare function craftRoutes(...args: any[]): any;

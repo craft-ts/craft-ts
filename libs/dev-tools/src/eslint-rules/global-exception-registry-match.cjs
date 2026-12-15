@@ -9,6 +9,8 @@ const {
 } = require('ts-morph');
 
 const projectCache = new Map();
+const CRAFT_CORE_MODULE = '@craft-ts/core';
+const ROUTE_EXCEPTION_TYPE = 'CraftRouteExceptionType';
 
 module.exports = {
   meta: {
@@ -70,6 +72,9 @@ module.exports = {
         const reportLoc = getNodeLoc(sourceCode, registryState.reportNode);
 
         ensureRegistryEntries(sourceFile, requiredRegistrations);
+        if (requiredRegistrations.length > 0) {
+          ensureRouteExceptionTypeImport(sourceFile);
+        }
         removeOrphanedRegistryEntries(sourceFile, requiredRegistrations);
         const fixedText = sourceFile.getFullText();
         if (fixedText === text) {
@@ -508,6 +513,53 @@ function ensureRegistryEntries(sourceFile, requiredRegistrations) {
     }
     property.setType(expectedType);
   }
+}
+
+// The registry entries are written as `CraftRouteExceptionType<…>`. Inside the
+// `declare module '@craft-ts/core'` block the name is not in scope on its own,
+// so the file must import it. An existing import is kept as is; otherwise the
+// name joins the file's import of the core, or gets an import of its own after
+// the last import.
+function ensureRouteExceptionTypeImport(sourceFile) {
+  const imports = sourceFile.getImportDeclarations();
+  const alreadyImported = imports.some((declaration) =>
+    declaration
+      .getNamedImports()
+      .some(
+        (specifier) =>
+          (specifier.getAliasNode()?.getText() ?? specifier.getName()) ===
+          ROUTE_EXCEPTION_TYPE,
+      ),
+  );
+  if (alreadyImported) {
+    return;
+  }
+
+  const coreImports = imports.filter(
+    (declaration) =>
+      declaration.getModuleSpecifierValue() === CRAFT_CORE_MODULE &&
+      declaration.getNamedImports().length > 0,
+  );
+  const valueImport = coreImports.find(
+    (declaration) => !declaration.isTypeOnly(),
+  );
+  if (valueImport) {
+    valueImport.addNamedImport({
+      name: ROUTE_EXCEPTION_TYPE,
+      isTypeOnly: true,
+    });
+    return;
+  }
+  if (coreImports.length > 0) {
+    coreImports[0].addNamedImport({ name: ROUTE_EXCEPTION_TYPE });
+    return;
+  }
+
+  sourceFile.insertImportDeclaration(imports.length, {
+    isTypeOnly: true,
+    moduleSpecifier: CRAFT_CORE_MODULE,
+    namedImports: [ROUTE_EXCEPTION_TYPE],
+  });
 }
 
 function formatPropertyName(name) {
