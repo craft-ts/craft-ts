@@ -166,6 +166,26 @@ When a component's factory — or one of its providers — can raise a
 `craftException`, that code becomes part of the component's **initialization
 exceptions**. It stays attached to the component until something handles it.
 
+An exception that can only surface **when a method is called** is not an
+initialization exception. Initialization is what the service generator runs while
+it is built: a `query` whose loader starts on mount can raise there, so its codes
+count; a `mutation` loader only runs on `mutate`, so the codes it can produce
+(`STORAGE_FULL`, `INVOICE_REJECTED`…) do not reach the component or its route.
+Read them where the outcome is read — `mutation.exceptions()`,
+`settled(mutation)` — and handle them there.
+
+```typescript
+// Before: the route needed a handler that could never run.
+craftRoute('files', { ...loadFilesPage }, {
+  STORAGE_FULL: craftExceptionHandler(function* ({ globalError }) {
+    return globalError();
+  }),
+});
+
+// After: STORAGE_FULL is not an initialization exception; no route handler.
+craftRoute('files', { ...loadFilesPage });
+```
+
 Most of the time what you want is a **fallback to render**, which is
 `catchNode.exhaustive`:
 
