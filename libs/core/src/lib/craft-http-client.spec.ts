@@ -16,6 +16,7 @@ import {
   type CraftHttpRequest,
   type HttpResponseDecodeError,
   getCraftHttpRequestExceptionDependencies,
+  parseLinkHeader,
 } from './craft-http-client';
 import { craftException, isCraftException } from './craft-exception';
 import {
@@ -340,6 +341,107 @@ describe('CraftHttpClient', () => {
       await expect(resultPromise).resolves.toEqual({ value: 3 });
     });
     httpTesting.verify();
+  });
+
+  describe('decoder context', () => {
+    const { LinkedApi } = craftService(
+      { name: 'LinkedApi', providedIn: 'global' },
+      function* () {
+        const getPage = yield* CraftHttpClient.get(() => ({
+          url: '/api/items',
+          success: response({
+            decode: (body: unknown, { headers, status }) => ({
+              items: body as number[],
+              nextUrl: parseLinkHeader(headers.get('Link')).next,
+              status,
+            }),
+          }),
+        }));
+
+        yield* craftExpose('getPage', getPage);
+      },
+    );
+
+    const readPage = async (init: {
+      headers?: HeadersInit;
+      status?: number;
+    }) => {
+      let result: unknown;
+      await CraftTestBed.runInCraftContext(async () => {
+        const resultPromise = craftUse(LinkedApi()).getPage();
+        fetchTesting.expectOne('/api/items').flush([1, 2], init);
+        result = await resultPromise;
+      });
+      return result;
+    };
+
+    it('gives the decoder the headers and the status of the response', async () => {
+      await expect(
+        readPage({
+          status: 200,
+          headers: { Link: '<https://api.test/items?page=2>; rel="next"' },
+        }),
+      ).resolves.toEqual({
+        items: [1, 2],
+        nextUrl: 'https://api.test/items?page=2',
+        status: 200,
+      });
+    });
+
+    it('decodes a response whose header is absent', async () => {
+      await expect(readPage({ status: 203 })).resolves.toEqual({
+        items: [1, 2],
+        nextUrl: undefined,
+        status: 203,
+      });
+    });
+
+    it('decodes a response whose Link header is malformed', async () => {
+      await expect(
+        readPage({ headers: { Link: '<<;;rel= next, garbage"' } }),
+      ).resolves.toEqual({ items: [1, 2], nextUrl: undefined, status: 200 });
+    });
+  });
+
+  describe('parseLinkHeader', () => {
+    it('reads every rel of a GitHub-style header', () => {
+      expect(
+        parseLinkHeader(
+          '<https://api.test/r?page=2>; rel="next", <https://api.test/r?page=9>; rel="last"',
+        ),
+      ).toEqual({
+        next: 'https://api.test/r?page=2',
+        last: 'https://api.test/r?page=9',
+      });
+    });
+
+    it('accepts unquoted and multi-valued rels, other params and case', () => {
+      expect(
+        parseLinkHeader('</a>; title="x"; REL=next, </b>; rel="prev first"'),
+      ).toEqual({ next: '/a', prev: '/b', first: '/b' });
+    });
+
+    it('keeps the first entry of a repeated rel', () => {
+      expect(parseLinkHeader('</a>; rel="next", </b>; rel="next"')).toEqual({
+        next: '/a',
+      });
+    });
+
+    it('never throws on absent or malformed input', () => {
+      for (const input of [
+        null,
+        undefined,
+        '',
+        'rel="next"',
+        '<>; rel="next"',
+        '</a>',
+        '</a>; rel=',
+        '</a; rel="next"',
+        '</a>; rel="__proto__"',
+      ]) {
+        expect(parseLinkHeader(input)).toEqual({});
+      }
+    });
   });
 
   it('should normalize a flat params object before sending the request', async () => {

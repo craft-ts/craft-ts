@@ -1,3 +1,8 @@
+import {
+  CraftHttpClient,
+  parseLinkHeader,
+  response,
+} from './craft-http-client';
 import { craftUse } from './craft-use';
 import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
@@ -219,10 +224,7 @@ describe('insertCumulativePages', () => {
             query(
               'feed',
               config,
-              insertQueryPipe(
-                insertQueryCache({ gcTime: 1000 }),
-                cumulative,
-              ),
+              insertQueryPipe(insertQueryCache({ gcTime: 1000 }), cumulative),
             ),
           ),
         ).toThrow(
@@ -237,10 +239,7 @@ describe('insertCumulativePages', () => {
             query(
               'feed',
               config,
-              insertQueryPipe(
-                cumulative,
-                insertQueryCache({ gcTime: 1000 }),
-              ),
+              insertQueryPipe(cumulative, insertQueryCache({ gcTime: 1000 })),
             ),
           ),
         ).toThrow(/Remove gcTime/);
@@ -260,6 +259,84 @@ describe('insertCumulativePages', () => {
             ),
           ),
         ).not.toThrow();
+      }));
+  });
+
+  describe('driven by the Link header of an HTTP API', () => {
+    type Repo = { id: number };
+    type RepoPage = { repos: Repo[]; nextCursor: number | undefined };
+
+    // 4 repos, pages of 2: the total is a multiple of the page size, a full
+    // page does not mean there is a next one.
+    const linkApi = (input: string | URL | Request) => {
+      const cursor = Number(
+        new URL(String(input), 'https://api.test').searchParams.get('cursor') ??
+          0,
+      );
+      const body = [{ id: cursor }, { id: cursor + 1 }];
+      const headers = new Headers();
+      if (cursor + 2 < 4) {
+        headers.set(
+          'Link',
+          `<https://api.test/repos?cursor=${cursor + 2}>; rel="next"`,
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify(body), { status: 200, headers }),
+      );
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('stops at the last page without loading an empty one', () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const fetchMock = vi.fn(linkApi);
+        vi.stubGlobal('fetch', fetchMock);
+        const params = signal<Params>({ cursor: 0 });
+        const repos = craftUse(
+          query(
+            'repos',
+            {
+              params,
+              identifier: ({ cursor }) => String(cursor),
+              loader: function* ({ params: { cursor } }) {
+                return yield* CraftHttpClient.get(() => ({
+                  url: `https://api.test/repos?cursor=${cursor}`,
+                  success: response({
+                    decode: (body: unknown, { headers }): RepoPage => {
+                      const next = new URL(
+                        parseLinkHeader(headers.get('Link')).next ??
+                          'https://api.test/',
+                      ).searchParams.get('cursor');
+                      return {
+                        repos: body as Repo[],
+                        nextCursor: next === null ? undefined : Number(next),
+                      };
+                    },
+                  }),
+                }));
+              },
+            },
+            insertCumulativePages({
+              next: ({ value }: { params: Params; value: RepoPage }) =>
+                value.nextCursor === undefined
+                  ? undefined
+                  : { cursor: value.nextCursor },
+              items: (page: RepoPage) => page.repos,
+            }),
+          ),
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        expect(craftUse(repos.hasFurtherPages())).toBe(true);
+
+        craftUse(repos.extend());
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(craftUse(repos.items()).map((repo) => repo.id)).toEqual([
+          0, 1, 2, 3,
+        ]);
+        expect(craftUse(repos.hasFurtherPages())).toBe(false);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
       }));
   });
 });
