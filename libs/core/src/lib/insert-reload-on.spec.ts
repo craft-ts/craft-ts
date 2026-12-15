@@ -332,6 +332,16 @@ describe('reload policies', () => {
           expect(loader).toHaveBeenCalledTimes(2);
         }));
 
+      it('reloads when insertQueryCache declares no staleTime', () =>
+        CraftTestBed.runInCraftContext(async () => {
+          const { loader } = setup(insertQueryCache(), policy.insertion);
+          await flush();
+          await vi.advanceTimersByTimeAsync(3_600_000);
+          policy.fire();
+          await flush();
+          expect(loader).toHaveBeenCalledTimes(2);
+        }));
+
       it('reloads without insertQueryCache, as before', () =>
         CraftTestBed.runInCraftContext(async () => {
           const { loader } = setup(policy.insertion);
@@ -341,18 +351,6 @@ describe('reload policies', () => {
           expect(loader).toHaveBeenCalledTimes(2);
         }));
     });
-
-    // insertQueryCache defaults `staleTime` to Infinity: a cache declared
-    // without one reads as "fresh forever", so no policy reloads (to arbitrate).
-    it('treats insertQueryCache() without staleTime as fresh forever', () =>
-      CraftTestBed.runInCraftContext(async () => {
-        const { loader } = setup(insertQueryCache(), insertReloadOnVisible);
-        await flush();
-        await vi.advanceTimersByTimeAsync(3_600_000);
-        visibilityChange();
-        await flush();
-        expect(loader).toHaveBeenCalledTimes(1);
-      }));
 
     it('insertReloadOn also waits for the data to be stale', () =>
       CraftTestBed.runInCraftContext(async () => {
