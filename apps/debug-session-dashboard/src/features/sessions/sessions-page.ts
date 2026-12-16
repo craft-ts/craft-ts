@@ -71,7 +71,7 @@ function* sessionOverview(): Generator<unknown, SessionsOverview, unknown> {
           (item) => isDerivedSession(item) === (current === 'derived'),
         );
   const days = yield* archive.sessions.retentionDays();
-  const cutoff = (yield* CraftTemporalRuntime()).dateNow() - days * 86400000;
+  const cutoff = (yield* CraftTemporalRuntime.dateNow()) - days * 86400000;
   const expiredCount = sessions.filter(
     (item) =>
       item.status !== 'recording' && Date.parse(item.createdAt) < cutoff,

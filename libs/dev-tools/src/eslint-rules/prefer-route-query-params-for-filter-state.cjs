@@ -90,6 +90,26 @@ module.exports = {
         }
       },
 
+      // The `state: alias` of a state's insertion context reads the very value
+      // that state holds, so `alias()` in resource params is a state read.
+      CallExpression(node) {
+        if (
+          node.callee.type !== 'Identifier' ||
+          !stateFactories.has(node.callee.name)
+        ) {
+          return;
+        }
+        for (const insertion of node.arguments.slice(2)) {
+          const alias = insertionStateAlias(insertion);
+          if (!alias) continue;
+          bindings.set(alias, {
+            kind: 'state',
+            name: getStringLiteral(node.arguments[0]) ?? alias,
+            node,
+          });
+        }
+      },
+
       FunctionDeclaration(node) {
         if (node.id) bindings.set(node.id.name, { kind: 'utility', node });
       },
@@ -120,6 +140,29 @@ module.exports = {
     };
   },
 };
+
+/** The identifier bound to `state` in `function* ({ state: alias }) {}`. */
+function insertionStateAlias(insertion) {
+  if (
+    insertion?.type !== 'ArrowFunctionExpression' &&
+    insertion?.type !== 'FunctionExpression'
+  ) {
+    return undefined;
+  }
+  const context = insertion.params[0];
+  if (context?.type !== 'ObjectPattern') return undefined;
+  const property = context.properties.find(
+    (candidate) =>
+      candidate.type === 'Property' &&
+      !candidate.computed &&
+      getPropertyName(candidate.key) === 'state',
+  );
+  const value =
+    property?.value?.type === 'AssignmentPattern'
+      ? property.value.left
+      : property?.value;
+  return value?.type === 'Identifier' ? value.name : undefined;
+}
 
 function walkResourceCalls(node, callback, resourceFactories) {
   if (!node || typeof node !== 'object') return;

@@ -10,6 +10,7 @@ export declare function mutation(...args: unknown[]): unknown;
 export declare function craftUnique<T>(value: T): T;
 export declare function insertQueryCache(...args: unknown[]): unknown;
 export declare function insertReactOnMutation(...args: unknown[]): unknown;
+export declare function insertStateReactOnMutation(...args: unknown[]): unknown;
 export declare function insertSelect(...args: unknown[]): unknown;
 export declare function craftComputed(...args: unknown[]): unknown;
 export declare function craftMethod(...args: unknown[]): unknown;

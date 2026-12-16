@@ -258,13 +258,15 @@ export const { AppView, provideAppView } = craftService(
         return (yield* open()) ? 'Close examples' : 'Browse examples';
       });
     });
+    // The location adapter is injected by the service, as the rule
+    // no-imperative-storage-in-craft-method asks, and the method only uses it.
+    const location = yield* BrowserLocationService();
     yield* craftMethod('clearCache', function* () {
       yield* GlobalPersisterHandlerService.clearAllCache();
       // This button is an explicit development reset action; reload so every
       // demo resource starts from the cleared cache. The session recorder
       // captures this intentional alert and the replay bridge simulates it.
       yield* BrowserWindow.alert('Cache cleared! The page will reload.');
-      const location = yield* BrowserLocationService();
       location.reload();
     });
   },

@@ -9,6 +9,11 @@ module.exports = {
   // A warning on purpose: it only fires when independence is proven, and the
   // choice of moving the provider stays with the developer (no autofix).
   'craft-ts/prefer-stable-dynamic-providers': 'warn',
+  // An error although it has no autofix: it costs nothing where it holds, and
+  // a warning would be ignored (as prefer-browser-boundaries was). The
+  // architecture check accepts a mutation read by a state, so following the
+  // advice never contradicts it.
+  'craft-ts/prefer-insert-state-react-on-mutation': 'error',
   'craft-ts/craft-method-name-match': 'warn',
   'craft-ts/craft-computed-name-match': 'warn',
   'craft-ts/craft-state-name-match': 'warn',
@@ -98,6 +103,7 @@ module.exports = {
   'craft-ts/no-transition-actions': 'error',
   'craft-ts/require-craft-resource-trigger-yield': 'error',
   'craft-ts/prefer-browser-boundaries': 'warn',
+  'craft-ts/prefer-boundary-shortcut': 'error',
   'craft-ts/app-start-registry-match': 'warn',
   'craft-ts/global-exception-registry-match': 'warn',
   'craft-ts/require-component-monitoring': 'warn',

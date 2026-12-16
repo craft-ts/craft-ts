@@ -49,9 +49,10 @@ const { SlowReport } = craftService(
       params: () => true,
       loader: function* () {
         yield* craftSleep(1500);
-        const temporal = yield* CraftTemporalRuntime();
         return {
-          generatedAt: new Date(temporal.dateNow()).toLocaleTimeString(),
+          generatedAt: new Date(
+            yield* CraftTemporalRuntime.dateNow(),
+          ).toLocaleTimeString(),
           totalUsers: 1234,
         };
       },

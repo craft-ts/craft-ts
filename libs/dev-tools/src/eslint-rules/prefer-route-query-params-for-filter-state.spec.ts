@@ -39,6 +39,32 @@ describe('prefer-route-query-params-for-filter-state', () => {
     ]);
   });
 
+  it('reports the state alias of an insertion context read in resource params', async () => {
+    const messages = await lint(`
+      import { query, state } from '@craft-ts/core';
+
+      state('search', '', function* ({ state: current }) {
+        yield* query('users', { params: () => current(), loader: loadUsers });
+      });
+    `);
+
+    expect(messages).toEqual([
+      "Resource params for query(...) depend on state 'search'. Prefer queryParams(...) for values that should survive reloads and be represented in the URL.",
+    ]);
+  });
+
+  it('leaves an insertion context that does not read its state alias', async () => {
+    const messages = await lint(`
+      import { query, state } from '@craft-ts/core';
+
+      state('search', '', function* ({ state: current, set }) {
+        yield* query('users', { params: () => ({}), loader: loadUsers });
+      });
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
   it('reports asyncProcess params and allows unrelated state or queryParams', async () => {
     const messages = await lint(`
       import { asyncProcess, queryParams, state } from '@craft-ts/core';
