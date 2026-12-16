@@ -29,6 +29,7 @@ export {
   isSensitiveName as ɵisSensitiveName,
   isSensitiveFieldName as ɵisSensitiveFieldName,
 } from './lib/craft-sensitive-name';
+export { isSensitiveControl as ɵisSensitiveControl } from './lib/dev-tools-page-actor';
 export { ɵcreateCraftProgram } from './lib/craft-gen';
 export { ɵretrySchedule } from './lib/craft-program-operators';
 export {

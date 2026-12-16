@@ -36,8 +36,8 @@ const loadsAtRunTime = (node: ts.ImportDeclaration | ts.ExportDeclaration) => {
   );
 };
 
-/** Every bare specifier an entry loads at run time, through its relative imports. */
-const runtimePackagesOf = (entry: string) => {
+/** What an entry loads at run time, through its relative imports. */
+const runtimeClosureOf = (entry: string) => {
   const packages = new Set<string>();
   const seen = new Set<string>();
   const pending = [entry];
@@ -84,7 +84,32 @@ const runtimePackagesOf = (entry: string) => {
       if (target) pending.push(target);
     }
   }
-  return packages;
+  return { packages, files: seen };
+};
+
+const runtimePackagesOf = (entry: string) => runtimeClosureOf(entry).packages;
+
+/** The dev tools modules: named `dev-tools*`, or published by `./devtools`. */
+const devtoolsModules = () => {
+  const entry = join(sourceRoot, 'devtools.ts');
+  const published = ts
+    .createSourceFile(
+      entry,
+      readFileSync(entry, 'utf8'),
+      ts.ScriptTarget.Latest,
+      false,
+    )
+    .statements.flatMap((statement) =>
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier &&
+      ts.isStringLiteral(statement.moduleSpecifier)
+        ? [resolveRelative(entry, statement.moduleSpecifier.text)]
+        : [],
+    );
+  return (file: string) =>
+    file === entry ||
+    published.includes(file) ||
+    /[\\/]dev-tools[\w-]*\.ts$/.test(file);
 };
 
 const effectModules = (packages: Set<string>) =>
@@ -105,5 +130,29 @@ describe('@craft-ts/core entry points', () => {
     expect(
       effectModules(runtimePackagesOf(join(sourceRoot, 'server.ts'))),
     ).not.toEqual([]);
+  });
+
+  // The dev tools show and replace live state in clear: that is their job, and
+  // the consent is the application importing `@craft-ts/core/devtools`. A root
+  // entry that loaded them would turn it into a leak.
+  it('the root entry never loads a dev tools module at run time', () => {
+    const isDevtools = devtoolsModules();
+    const root = runtimeClosureOf(join(sourceRoot, 'index.ts'));
+    const loadedByDevtools = [
+      ...runtimeClosureOf(join(sourceRoot, 'devtools.ts')).files,
+    ].filter(isDevtools);
+
+    // The walk and the filter do find them where they are loaded.
+    expect(loadedByDevtools).toEqual(
+      expect.arrayContaining(
+        ['dev-tools.ts', 'dev-tools-function-registry.ts'].map((name) =>
+          join(sourceRoot, 'lib', name),
+        ),
+      ),
+    );
+    expect([...root.files].filter(isDevtools)).toEqual([]);
+    expect(
+      [...root.packages].filter((name) => name.startsWith('@craft-ts/core')),
+    ).toEqual([]);
   });
 });

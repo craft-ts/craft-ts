@@ -11,8 +11,8 @@
  * in free text, or in a value whose shape says nothing. The protection is not
  * to record: `data-craft-sensitive`, `transfer: false` or a custom redactor.
  */
-import { isSensitiveControl } from '@craft-ts/core/devtools';
 import {
+  ɵisSensitiveControl,
   ɵisSensitiveFieldName,
   ɵisSensitiveName,
 } from '@craft-ts/core/internal';
@@ -36,6 +36,11 @@ const HOST_SEGMENT = /^(?:service|component|route):/;
  * In an address, every primitive and method is judged. A host is judged on the
  * words recordings always withheld only: unlike the SSR transfer, a host named
  * `session` or `pass` does not empty the recording of everything under it.
+ *
+ * This difference is intended, do not align the two: withholding too much from
+ * the transfer costs a reload in the browser, withholding too much from a
+ * recording makes its replay impossible (`service:session` would lose every
+ * argument of `signIn`).
  */
 export function namesSensitiveData(name: string, value: unknown = ''): boolean {
   const segments = name.split(' / ');
@@ -63,10 +68,10 @@ const FIELD_NAME_ATTRIBUTES = ['name', 'id', 'data-craft-name'];
 
 /** A form field whose value stays with the person, as for the page actor. */
 export function isSensitiveRecordedField(element: Element): boolean {
-  // `isSensitiveControl` reads the type, `autocomplete` and the
+  // `ɵisSensitiveControl` reads the type, `autocomplete` and the
   // `data-craft-sensitive` mark; a `select` has only its names.
   return (
-    isSensitiveControl(element) ||
+    ɵisSensitiveControl(element) ||
     FIELD_NAME_ATTRIBUTES.some((attribute) => {
       const name = element.getAttribute(attribute);
       return (
