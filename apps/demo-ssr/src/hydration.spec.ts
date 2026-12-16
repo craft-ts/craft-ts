@@ -7,13 +7,7 @@ import { appConfig } from './app/app.config';
 import { DEMO_SECURITY_POLICY } from './app/security-policy';
 
 describe('CraftTS SSR hydration and lazy routes', () => {
-  // KNOWN REGRESSION, expected to fail until the transfer addresses are fixed.
-  // The allow list of security-policy.ts names addresses that carry creation
-  // ordinals (`route:data#33`). The router preload commit (4ffa1c11) consumes
-  // one more ordinal, so no address matches any longer: the server transfers
-  // nothing, without saying so, the client refetches and hydrates the pending
-  // fallback over the resolved DOM. Turn this back into `it` with the fix.
-  it.fails('claims the SSR DOM for a lazy route', async () => {
+  it('claims the SSR DOM for a lazy route', async () => {
     window.history.replaceState({}, '', '/data');
     const rendered = await renderCraft({
       config: appConfig,
