@@ -537,6 +537,29 @@ export function untrackGeneratedReleaseFiles(
   return true;
 }
 
+/**
+ * `git restore` fails as a whole when one pathspec matches no tracked file, so
+ * a single ignored artifact in the list leaves every other file dirty. The
+ * build-info files of `releaseCheckArtifacts` were untracked and gitignored by
+ * `d9d367ee8` without being removed from it, which aborted the release right
+ * after its preflight. Restore what Git still tracks; an ignored artifact
+ * cannot reach the release commit anyway.
+ */
+export function trackedArtifacts(path, artifacts) {
+  // `git ls-files --` with no pathspec lists every tracked file.
+  if (artifacts.length === 0) return [];
+
+  return git(path, ['ls-files', '-z', '--', ...artifacts], { capture: true })
+    .split('\0')
+    .filter(Boolean);
+}
+
+function restoreReleaseCheckArtifacts() {
+  const tracked = trackedArtifacts(workspaceRoot, releaseCheckArtifacts);
+  if (tracked.length === 0) return;
+  run('git', ['restore', '--worktree', '--', ...tracked]);
+}
+
 function commitAll(path, message) {
   if (!hasChanges(path)) return false;
   git(path, ['add', '--all']);
@@ -769,7 +792,7 @@ async function main(args) {
   // Release checks refresh tracked architecture/style snapshots. They are
   // useful during validation, but are not release inputs and must not leak
   // into the version commit when the source change did not update them.
-  run('git', ['restore', '--worktree', '--', ...releaseCheckArtifacts]);
+  restoreReleaseCheckArtifacts();
   if (!dryRun) syncInternalDependencyRanges(release.version);
 
   process.stdout.write(
@@ -811,7 +834,7 @@ async function main(args) {
   ]);
   run('npx', ['nx', 'build', 'docs-herbier']);
   run('node', ['tools/release.mjs', 'assert-manifests', release.version]);
-  run('git', ['restore', '--worktree', '--', ...releaseCheckArtifacts]);
+  restoreReleaseCheckArtifacts();
   untrackGeneratedReleaseFiles(workspaceRoot);
   run('node', [
     'tools/release.mjs',
