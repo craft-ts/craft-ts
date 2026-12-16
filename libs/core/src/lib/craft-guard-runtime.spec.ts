@@ -292,6 +292,25 @@ describe('runCraftRouteChainAsync', () => {
     expect(outcome).toEqual({ kind: 'redirect', target: '/login?expired' });
   });
 
+  it('exposes the attempted URL to the exception handler', async () => {
+    const outcome = await runCraftRouteChainAsync(
+      { guard: returnsException(ex('NOT_AUTHENTICATED')) },
+      injector,
+      { ...router, url: '/invoices/2?tab=a#top' },
+      {
+        NOT_AUTHENTICATED: function* ({ attemptedUrl, redirectUrl }) {
+          return redirectUrl(
+            `/login?redirect=${encodeURIComponent(attemptedUrl)}`,
+          );
+        },
+      },
+    );
+    expect(outcome).toEqual({
+      kind: 'redirect',
+      target: '/login?redirect=%2Finvoices%2F2%3Ftab%3Da%23top',
+    });
+  });
+
   it('rejects suspension from an exception handler explicitly', async () => {
     const outcome = await runCraftRouteChainAsync(
       { guard: returnsException(ex('WAIT')) },

@@ -88,7 +88,7 @@ type CraftExceptionOutcomeOf<Kind extends CraftExceptionOutcome['kind']> =
 
 /**
  * The argument handed to each `handleExceptions` handler: the typed exception
- * being handled, the navigation `phase`, the redirect helpers,
+ * being handled, the navigation `phase`, the `attemptedUrl`, the redirect helpers,
  * and the outcome constructors (`redirectTo`, `redirectUrl`, `renderComponent`, `globalError`,
  * `stay`, `noop`).
  */
@@ -100,6 +100,13 @@ export type CraftExceptionHandlerContext<Exception extends AnyCraftException> =
       : unknown;
     /** `'enter'` for the initial activation, `'active'` for a reactive re-check. */
     readonly phase: CraftRoutePhase;
+    /**
+     * The URL the user was heading to when the exception fired (path, search
+     * and hash). The URL commits before the guards run, so a guard that sends
+     * the user to `/login` can bring them back afterwards:
+     * `redirectUrl('/login?redirect=' + encodeURIComponent(attemptedUrl))`.
+     */
+    readonly attemptedUrl: string;
     readonly router: CraftRouter;
     readonly createUrlTree: CraftRouter['createUrlTree'];
     readonly navigate: CraftRouter['navigate'];

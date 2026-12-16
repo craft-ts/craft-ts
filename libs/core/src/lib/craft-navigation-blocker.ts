@@ -1,0 +1,124 @@
+import { DestroyRef, inject } from './host/craft-compat';
+import {
+  craftBatch,
+  craftComputed,
+  craftSignal,
+  type CraftSignal,
+} from './host/craft-signal';
+import type { CraftNavigationExtras } from './craft-router-tokens';
+
+/** What {@link CraftRouter.block} needs to know to keep the user on the page. */
+export interface CraftNavigationBlockerOptions {
+  /**
+   * Asked on every attempt to leave the current page (a link, `navigate`, the
+   * browser Back/Forward buttons and, unless `beforeUnload` is `false`, closing
+   * or reloading the tab). `true` blocks it. It may read signals.
+   */
+  readonly when: () => boolean;
+  /** Also ask the browser to confirm closing or reloading the tab while `when()` holds (default `true`). */
+  readonly beforeUnload?: boolean;
+}
+
+/**
+ * Handle returned by {@link CraftRouter.block}: render a Stay / Leave
+ * confirmation from `status` and `next`, then call `reset()` (stay) or
+ * `proceed()` (leave). Disposed with the component or service that created it.
+ */
+export interface CraftNavigationBlocker {
+  /** `'blocked'` while a navigation is held waiting for `proceed()` / `reset()`. */
+  readonly status: CraftSignal<'idle' | 'blocked'>;
+  /** The URL the held navigation was heading to. */
+  readonly next: CraftSignal<string | null>;
+  /** Let the held navigation through. Resolves like the navigation would have. */
+  proceed(): Promise<boolean>;
+  /** Drop the held navigation and stay on the page. */
+  reset(): void;
+  /** Stop blocking. */
+  dispose(): void;
+}
+
+type Held = {
+  readonly url: string;
+  readonly extras: CraftNavigationExtras | undefined;
+  readonly by: ReadonlySet<Entry>;
+};
+
+type Entry = {
+  readonly options: CraftNavigationBlockerOptions;
+  readonly blocker: CraftNavigationBlocker;
+};
+
+export interface CraftNavigationGate {
+  block(options: CraftNavigationBlockerOptions): CraftNavigationBlocker;
+  /** Whether a navigation to `url` is held (and recorded) rather than allowed. */
+  hold(url: string, extras?: CraftNavigationExtras): boolean;
+  dispose(): void;
+}
+
+/**
+ * The blockers of one router. `go` performs a navigation without asking the
+ * blockers again (used by `proceed()`); `win` receives the `beforeunload`
+ * listener (none on the server).
+ */
+export function createCraftNavigationGate(
+  go: (url: string, extras?: CraftNavigationExtras) => Promise<boolean>,
+  win: Window | undefined,
+): CraftNavigationGate {
+  const entries = new Set<Entry>();
+  const held = craftSignal<Held | null>(null);
+
+  const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    for (const { options } of entries) {
+      if (options.beforeUnload !== false && options.when()) {
+        event.preventDefault();
+        // Legacy browsers only show their prompt when `returnValue` is set.
+        event.returnValue = '';
+        return;
+      }
+    }
+  };
+  win?.addEventListener('beforeunload', onBeforeUnload);
+
+  return {
+    dispose() {
+      win?.removeEventListener('beforeunload', onBeforeUnload);
+      entries.clear();
+    },
+    hold(url, extras) {
+      const by = new Set([...entries].filter(({ options }) => options.when()));
+      if (by.size === 0) return false;
+      held.set({ url, extras, by });
+      return true;
+    },
+    block(options) {
+      const mine = () => held()?.by.has(entry) === true;
+      const blocker: CraftNavigationBlocker = {
+        status: craftComputed(() => (mine() ? 'blocked' : 'idle')),
+        next: craftComputed(() => (mine() ? held()!.url : null)),
+        proceed() {
+          const current = held();
+          if (!mine() || !current) return Promise.resolve(false);
+          held.set(null);
+          return go(current.url, current.extras);
+        },
+        reset() {
+          if (mine()) held.set(null);
+        },
+        dispose() {
+          craftBatch(() => {
+            blocker.reset();
+            entries.delete(entry);
+          });
+        },
+      };
+      const entry: Entry = { options, blocker };
+      entries.add(entry);
+      try {
+        inject(DestroyRef).onDestroy(() => blocker.dispose());
+      } catch {
+        // Created outside an injection context: the caller disposes it.
+      }
+      return blocker;
+    },
+  };
+}

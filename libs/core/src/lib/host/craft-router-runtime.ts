@@ -16,6 +16,11 @@ export interface CraftHistory {
   push(url: string, state?: unknown): void;
   replace(url: string, state?: unknown): void;
   skip(url: string, state?: unknown): void;
+  /**
+   * Registers a check run before the browser's Back/Forward is applied;
+   * returning `false` keeps the current entry (the browser's move is undone).
+   */
+  intercept?(allow: (next: CraftLocation) => boolean): () => void;
   dispose(): void;
 }
 
@@ -149,9 +154,25 @@ export function createBrowserHistory(
   const listeners = new Set<
     (location: CraftLocation, source?: 'browser' | 'programmatic') => void
   >();
+  const interceptors = new Set<(next: CraftLocation) => boolean>();
   let disposed = false;
   let current = readWindowLocation(win, useHashLocation);
   let currentState: unknown = win.history.state ?? null;
+
+  // The browser has already moved: ask the interceptors, and if one refuses,
+  // put the entry the user was on back instead of applying the move.
+  const allowed = (next: CraftLocation): boolean => {
+    let refused = false;
+    for (const allow of interceptors) refused = !allow(next) || refused;
+    if (refused) {
+      win.history.pushState(
+        currentState,
+        '',
+        toExternalCraftRouterUrl(serializeLocation(current), useHashLocation),
+      );
+    }
+    return !refused;
+  };
 
   const notify = (source: 'browser' | 'programmatic'): void => {
     if (disposed) {
@@ -187,6 +208,7 @@ export function createBrowserHistory(
   };
 
   const onPopState = (event: PopStateEvent): void => {
+    if (!allowed(readWindowLocation(win, useHashLocation))) return;
     current = readWindowLocation(win, useHashLocation);
     currentState = event.state ?? win.history.state ?? null;
     notify('browser');
@@ -195,6 +217,7 @@ export function createBrowserHistory(
   const onHashChange = (): void => {
     const next = readWindowLocation(win, useHashLocation);
     if (serializeLocation(next) === serializeLocation(current)) return;
+    if (!allowed(next)) return;
     current = next;
     currentState = win.history.state ?? null;
     notify('browser');
@@ -221,11 +244,18 @@ export function createBrowserHistory(
       current = parseUrl(url);
       notify('programmatic');
     },
+    intercept(allow) {
+      interceptors.add(allow);
+      return () => {
+        interceptors.delete(allow);
+      };
+    },
     dispose() {
       if (disposed) {
         return;
       }
       disposed = true;
+      interceptors.clear();
       win.removeEventListener('popstate', onPopState);
       if (useHashLocation) win.removeEventListener('hashchange', onHashChange);
       listeners.clear();

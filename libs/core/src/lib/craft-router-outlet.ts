@@ -7,13 +7,13 @@ import {
   type Type,
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
+import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
 import { ɵcraftAppState, ɵinjectCraftAppState } from './host/craft-app-state';
 import { CRAFT_DOCUMENT } from './host/craft-compat';
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
   evaluateCraftGuardSync,
-  runCraftRouteChainAsync,
   type RouteChainOutcome,
 } from './craft-guard-runtime';
 import {
@@ -33,11 +33,15 @@ import {
   isCraftRouteLoadError,
   setActiveCraftRouteLoadError,
 } from './craft-route-load-error';
+import { type CraftRouteMeta } from './craft-route-meta';
 import {
-  getCraftRouteMeta,
-  type CraftRouteMeta,
-  type CraftRouteStepFactory,
-} from './craft-route-meta';
+  createRouteInjector,
+  matchToSnapshot,
+  prepareRouteChains,
+  routeMetaFor,
+  startRouteChain,
+  takePreparedChain,
+} from './craft-route-preload';
 import {
   CRAFT_VIEW_TRANSITION_STATE_KEY,
   ɵinjectCraftStartViewTransition,
@@ -71,8 +75,8 @@ import {
   type CraftMatch,
 } from './host/craft-router-runtime';
 import {
-  provideCraftChildMatch,
-  provideCraftMatch,
+  ɵinjectCraftPreparedRouteChains,
+  type CraftPreparedRouteChains,
   ɵinjectCraftChildMatch,
   ɵinjectCraftHistory,
   ɵinjectCraftMatch,
@@ -127,24 +131,10 @@ export type CraftOutletState =
   | 'loaded'
   | 'error';
 
-const craftRouteChainRunnerService = ɵcraftValueService(
-  { name: 'CraftRouteChainRunner', providedIn: 'global' },
-  () => runCraftRouteChainAsync,
-) as unknown as {
-  CraftRouteChainRunner: () => Generator<
-    unknown,
-    typeof runCraftRouteChainAsync,
-    unknown
-  >;
-  CRAFT_ROUTE_CHAIN_RUNNER_META_DATA: {
-    inject(): typeof runCraftRouteChainAsync;
-  };
-};
-export const CraftRouteChainRunner =
-  craftRouteChainRunnerService.CraftRouteChainRunner;
-export const ɵinjectCraftRouteChainRunner =
-  (): typeof runCraftRouteChainAsync =>
-    craftRouteChainRunnerService.CRAFT_ROUTE_CHAIN_RUNNER_META_DATA.inject();
+export {
+  CraftRouteChainRunner,
+  ɵinjectCraftRouteChainRunner,
+} from './craft-route-chain-runner';
 
 // One set per application: a view-transition commit patches the templates of
 // its own app, never those another request is rendering in the same process.
@@ -230,6 +220,9 @@ export class CraftRouterOutletController {
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
   private a11yHasCompletedInitialActivation = false;
+  /** Shared by every outlet of a nested activation: see {@link prepareRouteChains}. */
+  private readonly preparedChains: CraftPreparedRouteChains =
+    ɵinjectCraftPreparedRouteChains() ?? new Map();
 
   readonly displayedComponent: CraftWritableSignal<Type<unknown> | null> =
     craftSignal<Type<unknown> | null>(null);
@@ -373,29 +366,17 @@ export class CraftRouterOutletController {
     this._match = activated;
     this._liveMatch = craftSignal(activated);
     this._childMatch = craftSignal(child);
-    const routeProviders = activated.route.providers;
-    this._activeRouteInjector = CraftInjector.create({
-      providers: [
-        provideCraftMatch(this._liveMatch),
-        provideCraftChildMatch(this._childMatch),
-        ...(Array.isArray(routeProviders) ? (routeProviders as never[]) : []),
-      ],
-      parent: environmentInjector ?? this.rootInjector,
-      name: 'CraftRouterOutlet',
-    });
+    this._activeRouteInjector = createRouteInjector(
+      activated,
+      this._liveMatch,
+      this._childMatch,
+      environmentInjector ?? this.rootInjector,
+      this.preparedChains,
+    );
 
     this.publishViewTransitionPayload();
 
-    const leafMeta = getCraftRouteMeta(
-      (activated.route.data ?? activated.data) as Record<
-        string | symbol,
-        unknown
-      >,
-    );
-    const meta = composeRouteMetas(
-      collectAncestorGuardMetas(match, activated),
-      leafMeta ?? null,
-    );
+    const meta = routeMetaFor(match, activated);
     this._meta = meta ?? null;
     this.clearExceptionSinks(meta);
     const activation = this.finishActivation(activated, meta ?? null);
@@ -406,6 +387,22 @@ export class CraftRouterOutletController {
     } else {
       void activation;
     }
+  }
+
+  /** Once this route's guards have passed, starts the chains of the routes below it. */
+  private prepareDescendants(navId: number, url: string): void {
+    if (this._navId !== navId || !this._activeRouteInjector) return;
+    void prepareRouteChains(
+      {
+        runner: this.chainRunner,
+        router: this.router as import('./craft-router').CraftRouter,
+        chains: this.preparedChains,
+        url,
+        now: Date.now,
+      },
+      this._childMatch?.() ?? null,
+      this._activeRouteInjector,
+    );
   }
 
   private async finishActivation(
@@ -482,8 +479,6 @@ export class CraftRouterOutletController {
   ): Promise<void> {
     const navId = ++this._navId;
     const injector = this._activeRouteInjector ?? this.rootInjector;
-    const routeSnapshot = matchToSnapshot(this._match!);
-    const stateSnapshot = { url: this.router.url, root: routeSnapshot };
 
     this.state.set('stay');
     void this.resolvePendingComponent(meta);
@@ -535,19 +530,36 @@ export class CraftRouterOutletController {
       },
     );
 
-    return this.chainRunner(
-      {
-        match: meta.match?.(routeSnapshot as never, stateSnapshot as never),
-        guard: meta.guard?.(routeSnapshot as never, stateSnapshot as never),
-        resolve:
-          phase === 'enter'
-            ? meta.resolve?.(routeSnapshot as never, stateSnapshot as never)
-            : undefined,
-      },
-      injector,
-      this.router as import('./craft-router').CraftRouter,
-      meta.handleExceptions,
-      phase,
+    const match = this._match!;
+    const url = this.router.url;
+    const run = () =>
+      startRouteChain(
+        this.chainRunner,
+        this.router as import('./craft-router').CraftRouter,
+        match,
+        meta,
+        injector,
+        phase,
+        phase === 'enter' && meta.resolve
+          ? () => this.prepareDescendants(navId, url)
+          : undefined,
+      );
+    const prepared =
+      phase === 'enter'
+        ? takePreparedChain(
+            this.preparedChains,
+            match,
+            url,
+            Date.now(),
+            isSameActivation,
+          )
+        : null;
+    return (
+      prepared
+        ? prepared.then((outcome) =>
+            outcome.kind === 'thrownError' ? run() : outcome,
+          )
+        : run()
     ).then(
       (outcome) => {
         if (this._navId === navId) {
@@ -1028,81 +1040,6 @@ function silentRouter(): CraftRouterNavigationApi {
   };
 }
 
-function collectAncestorGuardMetas(
-  fullMatch: CraftMatch,
-  activated: CraftMatch,
-): CraftRouteMeta[] {
-  const index = fullMatch.routes.indexOf(activated.route);
-  if (index <= 0) {
-    return [];
-  }
-  const metas: CraftRouteMeta[] = [];
-  for (const route of fullMatch.routes.slice(0, index)) {
-    const meta = getCraftRouteMeta(
-      route.data as Record<string | symbol, unknown> | undefined,
-    );
-    if (meta?.match || meta?.guard) {
-      metas.push(meta);
-    }
-  }
-  return metas;
-}
-
-function composeRouteMetas(
-  ancestors: CraftRouteMeta[],
-  leaf: CraftRouteMeta | null,
-): CraftRouteMeta | null {
-  if (ancestors.length === 0) {
-    return leaf;
-  }
-  const guard: CraftRouteStepFactory = function* (route, state) {
-    for (const ancestor of ancestors) {
-      if (ancestor.match) {
-        const matchResult = yield* ancestor.match(route, state);
-        if (matchResult === false) {
-          return false;
-        }
-      }
-      if (ancestor.guard) {
-        const guardResult = yield* ancestor.guard(route, state);
-        if (guardResult === false) {
-          return false;
-        }
-      }
-    }
-    if (leaf?.match) {
-      const matchResult = yield* leaf.match(route, state);
-      if (matchResult === false) {
-        return false;
-      }
-    }
-    if (leaf?.guard) {
-      return yield* leaf.guard(route, state);
-    }
-    return true;
-  };
-  if (!leaf) {
-    return {
-      match: undefined,
-      guard,
-      resolve: undefined,
-      handleExceptions: Object.assign(
-        {},
-        ...ancestors.map((ancestor) => ancestor.handleExceptions),
-      ),
-      guardDataSink: null,
-      resolveDataSink: null,
-      exceptionSinks: {},
-      reactiveGuards: false,
-    };
-  }
-  return {
-    ...leaf,
-    match: undefined,
-    guard,
-  };
-}
-
 function paramNamesForPath(path: string): string[] {
   if (!path || path === '**') {
     return [];
@@ -1165,31 +1102,6 @@ function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {
     return false;
   }
   return currentKeys.every((key) => currentParams[key] === nextParams[key]);
-}
-
-function matchToSnapshot(match: CraftMatch): {
-  params: Record<string, string>;
-  queryParams: Record<string, string>;
-  data: Record<string | symbol, unknown>;
-  url: unknown[];
-  routeConfig: { path: string };
-  pathFromRoot: unknown[];
-  component: unknown;
-} {
-  return {
-    params: match.params,
-    queryParams: match.queryParams,
-    data: match.data,
-    url: [],
-    routeConfig: { path: match.route.path },
-    pathFromRoot: match.routes.map((route) => ({
-      params: match.params,
-      data: route.data ?? {},
-      queryParams: match.queryParams,
-      routeConfig: route,
-    })),
-    component: match.route.component,
-  };
 }
 
 /** The guards an activated route went through, named as its route hooks. */

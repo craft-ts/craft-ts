@@ -59,6 +59,6 @@ export type CraftResolveResultFn<Fn> = (
  */
 export function craftResolve<Fn extends CraftResolveFn>(
   resolveFn: Fn,
-): CraftResolveResultFn<Fn> {
+): NoInfer<CraftResolveResultFn<Fn>> {
   return resolveFn as unknown as CraftResolveResultFn<Fn>;
 }

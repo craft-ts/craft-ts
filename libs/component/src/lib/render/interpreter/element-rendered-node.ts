@@ -4,6 +4,7 @@
  */
 
 import {
+  ɵcraftBatch,
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
   ɵinjectCraftDomEventHooks,
@@ -668,15 +669,21 @@ export class ElementRenderedNode implements RenderedNode {
               repeatedItem: repeatedItemOf(this.context),
             };
             const hooks = ɵinjectCraftDomEventHooks(this.context.injector);
-            runInCraftContext(this.context.injector, () =>
-              executeDomEventHooks(hooks, interaction, () =>
-                runResolvedAction(
-                  executeTemplateCallback(listener, [event], this.context),
-                  [event],
-                  this.context,
+            // One handler, one publication: its writes reach the effects together.
+            ɵcraftBatch(() =>
+              runInCraftContext(this.context.injector, () =>
+                executeDomEventHooks(hooks, interaction, () =>
+                  runResolvedAction(
+                    executeTemplateCallback(listener, [event], this.context),
+                    [event],
+                    this.context,
+                  ),
                 ),
               ),
             );
+            if (eventName === 'input' || eventName === 'change') {
+              this.resyncControlledProperties();
+            }
             return undefined;
           }),
         );
@@ -721,6 +728,17 @@ export class ElementRenderedNode implements RenderedNode {
     this.props = next;
   }
 
+  /**
+   * After an `input` / `change`, the bound `value` / `checked` goes back to the
+   * state: when the handler took the edit the effect has already written it,
+   * and when it refused it the state did not move, so nothing else would.
+   */
+  private resyncControlledProperties(): void {
+    for (const binding of this.bindings?.values() ?? []) {
+      if (binding instanceof AttributeBinding) binding.resync();
+    }
+  }
+
   /** One attribute of the next properties, given the value it had before. */
   private patchAttribute(key: string, value: unknown, previous: unknown): void {
     if (typeof value === 'function' || isGenerator(value)) {
@@ -730,7 +748,14 @@ export class ElementRenderedNode implements RenderedNode {
       current?.effectRef.destroy();
       (this.bindings ??= new Map()).set(
         names.binding,
-        new AttributeBinding(this.node, key, value, this.context, names.effect),
+        new AttributeBinding(
+          this.node,
+          key,
+          value,
+          this.context,
+          names.effect,
+          this.tag === 'input' || this.tag === 'textarea',
+        ),
       );
       return;
     }

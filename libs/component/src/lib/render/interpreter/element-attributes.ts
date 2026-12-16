@@ -445,9 +445,20 @@ export function attributeNames(key: string): {
   return names;
 }
 
+/** Properties the user edits: the DOM changes them without the state knowing. */
+const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
+  'value',
+  'checked',
+]);
+
 /**
  * An attribute bound to a template value: its effect resolves the value and
  * writes the attribute when it changed.
+ *
+ * A bound `value` / `checked` is a *controlled* property: the state, not the
+ * DOM, is the truth. {@link resync} puts it back after an event the state did
+ * not follow (a refused keystroke, an unchecked box), and a text control keeps
+ * the user's text untouched while an IME composition is under way.
  */
 export class AttributeBinding {
   readonly source: unknown;
@@ -457,6 +468,7 @@ export class AttributeBinding {
   private readonly context: RenderContext;
   private initialized = false;
   private previous: unknown = undefined;
+  private composing = false;
 
   constructor(
     element: NativeElement,
@@ -464,25 +476,60 @@ export class AttributeBinding {
     source: unknown,
     context: RenderContext,
     effectName: string,
+    textControl = false,
   ) {
     this.element = element;
     this.key = key;
     this.source = source;
     this.context = context;
-    this.effectRef = createRenderEffect(context, effectName, () => {
+    const effectRef = createRenderEffect(context, effectName, () => {
       const value = resolveTemplateValue(this.source, this.context);
       if (!this.initialized || !Object.is(this.previous, value)) {
-        applyAttribute(
-          this.context.renderer,
-          this.element,
-          this.key,
-          value,
-          this.context,
-        );
         this.previous = value;
         this.initialized = true;
+        if (!this.composing) this.apply();
       }
     });
+    const renderer = context.renderer;
+    const stops =
+      textControl && key === 'value'
+        ? [
+            renderer.listen(element, 'compositionstart', () => {
+              this.composing = true;
+            }),
+            renderer.listen(element, 'compositionend', () => {
+              this.composing = false;
+              this.apply();
+            }),
+          ]
+        : [];
+    this.effectRef = {
+      destroy: () => {
+        stops.forEach((stop) => stop());
+        effectRef.destroy();
+      },
+    };
+  }
+
+  /** Writes the state's current value to the DOM again, whatever the DOM holds. */
+  resync(): void {
+    if (
+      this.initialized &&
+      !this.composing &&
+      CONTROLLED_PROPERTIES.has(this.key)
+    ) {
+      this.apply();
+    }
+  }
+
+  private apply(): void {
+    applyAttribute(
+      this.context.renderer,
+      this.element,
+      this.key,
+      this.previous,
+      this.context,
+    );
   }
 }
 

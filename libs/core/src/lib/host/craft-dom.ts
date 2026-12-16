@@ -188,7 +188,33 @@ export const ɵdomDialog: CraftHostDialog<Element> = {
   },
 };
 
+/**
+ * A `<select>` only accepts a `value` that matches one of its `<option>`s, so
+ * a value written before the options exist (options rendered after the fact by
+ * a list, a condition, a load) is dropped and the control falls back to the
+ * first option, silently disagreeing with the state it shows. The adapter
+ * remembers the value last written to each select and re-asserts it when an
+ * option arrives — only when it matches one, so a value with no option yet
+ * leaves the current selection alone.
+ */
+function reassertSelectValue(
+  pending: WeakMap<Element, unknown>,
+  parent: Node,
+): void {
+  const container = parent as Element;
+  const select =
+    container.localName === 'optgroup' ? container.parentElement : container;
+  if (select?.localName !== 'select' || !pending.has(select)) return;
+  const element = select as HTMLSelectElement;
+  const wanted = String(pending.get(select));
+  if (element.value === wanted) return;
+  const before = element.selectedIndex;
+  element.value = wanted;
+  if (element.selectedIndex === -1) element.selectedIndex = before;
+}
+
 export function createBrowserDomAdapter(document: Document): CraftDomAdapter {
+  const selectValues = new WeakMap<Element, unknown>();
   return {
     createElement: (tag) => document.createElement(tag),
     createElementNS: (namespace, tag) =>
@@ -196,12 +222,21 @@ export function createBrowserDomAdapter(document: Document): CraftDomAdapter {
     createText: (value) => document.createTextNode(value),
     createComment: (value) => document.createComment(value),
     createFragment: () => document.createDocumentFragment(),
-    appendChild: (parent, child) => parent.appendChild(child),
-    insertBefore: (parent, child, before) => parent.insertBefore(child, before),
+    appendChild: (parent, child) => {
+      parent.appendChild(child);
+      reassertSelectValue(selectValues, parent);
+    },
+    insertBefore: (parent, child, before) => {
+      parent.insertBefore(child, before);
+      reassertSelectValue(selectValues, parent);
+    },
     removeChild: (parent, child) => parent.removeChild(child),
     setAttribute: (element, name, value) => element.setAttribute(name, value),
     removeAttribute: (element, name) => element.removeAttribute(name),
     setProperty: (element, name, value) => {
+      if (name === 'value' && element.localName === 'select') {
+        selectValues.set(element, value);
+      }
       (element as unknown as Record<string, unknown>)[name] = value;
     },
     setValue: (node, value) => {

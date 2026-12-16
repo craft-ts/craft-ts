@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import {
+  CraftRouterLink,
+  craftResolve,
+  craftRoute,
+  craftRoutes,
+  craftSleep,
+  provideCraftRouter,
+} from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { runInCraftContext } from './host-runtime';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { craftComponent } from './component';
+import { CraftRouterOutlet } from './craft-router-outlet';
+import { loadCraftComponent } from './bridge';
+import { a, div, p } from './hyperscript';
+import { renderCraftComponent } from './testing';
+
+const Shell = craftComponent('PreloadShell', () =>
+  div([p('parent'), CraftRouterOutlet({})]),
+);
+const Leaf = craftComponent('PreloadLeaf', () => p('child'));
+const Home = craftComponent('PreloadHome', () =>
+  div([
+    a({ 'data-link': 'intent' }, 'go').pipe(
+      CraftRouterLink({ to: 'parent', preload: 'intent' } as never),
+    ),
+  ]),
+);
+const Eager = craftComponent('PreloadEager', () =>
+  div([
+    a({ 'data-link': 'render' }, 'rendered').pipe(
+      CraftRouterLink({ to: 'other', preload: 'render' } as never),
+    ),
+  ]),
+);
+const Other = craftComponent('PreloadOther', () => p('other'));
+
+describe('router.preload and Link preload (F-13)', () => {
+  let started: string[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    started = [];
+    window.history.replaceState(null, '', '/home');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const slow = (name: string, ms: number) =>
+    craftResolve(function* () {
+      started.push(name);
+      yield* craftSleep(ms);
+      return name;
+    });
+
+  const mount = async () => {
+    const { preloadChildRoutes } = craftRoutes('preloadChild', [
+      craftRoute('child', {
+        ...loadCraftComponent(async () => Leaf),
+        resolve: slow('child', 300),
+      }),
+    ]);
+    const { preloadRoutes } = craftRoutes('preload', [
+      craftRoute('home', { ...loadCraftComponent(async () => Home) }),
+      craftRoute('eager', { ...loadCraftComponent(async () => Eager) }),
+      craftRoute('other', {
+        ...loadCraftComponent(async () => Other),
+        resolve: slow('other', 100),
+      }),
+      craftRoute('parent', {
+        ...loadCraftComponent(async () => Shell),
+        resolve: slow('parent', 300),
+        children: preloadChildRoutes.toRoutes(),
+      } as never),
+    ]);
+    const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+      providers: provideCraftRouter(preloadRoutes.toRoutes()) as never,
+    });
+    const router = runInCraftContext(
+      rendered.injector,
+      () => ɵinjectCraftRouterRuntime()! as never as {
+        preload(url: string): Promise<void>;
+        navigateByUrl(url: string): Promise<boolean>;
+      },
+    );
+    await rendered.flush();
+    return { rendered, router };
+  };
+
+  it('router.preload runs the chains once; the navigation that follows adopts them', async () => {
+    const { rendered, router } = await mount();
+
+    const preloading = router.preload('/parent/child');
+    await vi.advanceTimersByTimeAsync(350);
+    await preloading;
+    expect(started.sort()).toEqual(['child', 'parent']);
+    expect(rendered.element.textContent).toBe('go'); // still on home: nothing was navigated
+
+    const navigation = router.navigateByUrl('/parent/child');
+    await vi.advanceTimersByTimeAsync(50);
+    await navigation;
+    await rendered.flush();
+    expect(rendered.element.textContent).toBe('parentchild');
+    expect(started.sort()).toEqual(['child', 'parent']);
+    rendered.destroy();
+  });
+
+  it('only reuses a preload made for the same URL', async () => {
+    const { rendered, router } = await mount();
+
+    const preloading = router.preload('/other?x=1');
+    await vi.advanceTimersByTimeAsync(150);
+    await preloading;
+    const navigation = router.navigateByUrl('/other?x=2');
+    await vi.advanceTimersByTimeAsync(150);
+    await navigation;
+    await rendered.flush();
+
+    expect(started).toEqual(['other', 'other']);
+    rendered.destroy();
+  });
+
+  it("a link with preload: 'intent' preloads once the pointer rests on it, not before", async () => {
+    const { rendered, router } = await mount();
+    await vi.advanceTimersByTimeAsync(10);
+    await rendered.flush();
+    const link = rendered.element.querySelector('[data-link=intent]')!;
+
+    link.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.advanceTimersByTimeAsync(20);
+    link.dispatchEvent(new MouseEvent('mouseleave'));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(started).not.toContain('parent');
+
+    link.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.advanceTimersByTimeAsync(60);
+    expect(started).toContain('parent');
+    await vi.advanceTimersByTimeAsync(400);
+
+    const before = started.length;
+    const navigation = router.navigateByUrl('/parent');
+    await vi.advanceTimersByTimeAsync(50);
+    await navigation;
+    await rendered.flush();
+    expect(started).toHaveLength(before);
+    expect(rendered.element.textContent).toContain('parent');
+    rendered.destroy();
+  });
+
+  it("a link with preload: 'render' preloads as soon as it is drawn", async () => {
+    const { rendered, router } = await mount();
+    expect(started).toEqual([]);
+    await router.navigateByUrl('/eager');
+    await vi.advanceTimersByTimeAsync(10);
+    await rendered.flush();
+    expect(started).toEqual(['other']);
+    rendered.destroy();
+  });
+});

@@ -204,6 +204,39 @@ const craftChildMatchService = ɵcraftValueService(
   };
 };
 
+/** Chains started ahead of their outlet, keyed by the route they will activate. */
+export type CraftPreparedRouteChains = Map<
+  CraftCompiledRoute,
+  {
+    readonly url: string;
+    readonly match: CraftMatch;
+    readonly outcome: Promise<unknown>;
+    /** When the chain was started (`Date.now()`). */
+    readonly at: number;
+  }
+>;
+
+const craftPreparedRouteChainsService = ɵcraftValueService(
+  { name: 'CraftPreparedRouteChains', providedIn: 'toProvide' },
+  function* (inputs: { $provided: CraftPreparedRouteChains }) {
+    return inputs.$provided;
+  },
+) as unknown as {
+  provideCraftPreparedRouteChains: (value: CraftPreparedRouteChains) => unknown;
+  CRAFT_PREPARED_ROUTE_CHAINS_META_DATA: { inject(): CraftPreparedRouteChains };
+};
+
+export const provideCraftPreparedRouteChains = (
+  value: CraftPreparedRouteChains,
+): unknown => craftPreparedRouteChainsService.provideCraftPreparedRouteChains(value);
+export const ɵinjectCraftPreparedRouteChains = () => {
+  try {
+    return craftPreparedRouteChainsService.CRAFT_PREPARED_ROUTE_CHAINS_META_DATA.inject();
+  } catch {
+    return null;
+  }
+};
+
 const craftRouterRuntimeService = ɵcraftValueService(
   { name: 'CraftRouterRuntime', providedIn: 'toProvide' },
   function* (inputs: { $provided: CraftRouterNavigationApi | (() => CraftRouterNavigationApi) }) {
