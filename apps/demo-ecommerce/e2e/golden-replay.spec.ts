@@ -15,7 +15,7 @@ import { DISCONNECT_CONFIRM_BUTTON, harness, measurePage, recordPurchaseByHand, 
  */
 test('rejoue un parcours enregistré en laissant le code recalculer l’état', {
   annotation: craftSession({ id: 'shop.golden-replay', capture: 'none' }),
-}, async ({ browser, baseURL }, testInfo) => {
+}, async ({ browser, baseURL, craftSessions }, testInfo) => {
   test.setTimeout(180_000);
   const { server, dashboard, app } = harness(baseURL);
   const sessionId = await test.step('un parcours fait à la main, archivé et terminé', () => recordPurchaseByHand(browser, app, server));
@@ -26,7 +26,7 @@ test('rejoue un parcours enregistré en laissant le code recalculer l’état', 
     breakApp?: string,
     debug?: (line: string) => void,
   ) => test.step(`rejoué par la suite (${stateSource}, ${replayMode}${breakApp ? ', app cassée' : ''})`, async () => {
-    const context = await browser.newContext();
+    const context = await craftSessions.newContext();
     if (breakApp) await context.addInitScript(breakApp);
     try {
       return await replayGoldenSession(context, {

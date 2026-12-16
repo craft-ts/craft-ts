@@ -75,7 +75,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
         capture: 'none',
       }),
     },
-    async ({ browser, baseURL }, testInfo) => {
+    async ({ baseURL, craftSessions }, testInfo) => {
       test.setTimeout(300_000);
       const { server, dashboard } = harness(baseURL);
       await setSwitches(app, { overlay: true, bugs: ['double-discount'] });
@@ -84,7 +84,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
       // 1. Reproduire : une personne prend deux croissants en promotion. Le
       //    récapitulatif annonce 3,84 €, la commande en coûte 4,80 €.
       const startedAt = new Date().toISOString();
-      const person = await browser.newContext({ baseURL });
+      const person = await craftSessions.newContext({ baseURL });
       const page = await person.newPage();
       await test.step('une personne rencontre le bug', async () => {
         await buyTwoCroissants(page);
@@ -205,7 +205,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
       // 4. Sans correctif, le replay de l'enregistrement reproduit le bug, sans la personne.
       const replay = async (title: string) =>
         test.step(title, async () => {
-          const context = await browser.newContext();
+          const context = await craftSessions.newContext();
           try {
             return await checkFixOnRecording(tools, diagnosis, {
               context,

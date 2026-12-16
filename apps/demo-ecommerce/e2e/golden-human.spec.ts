@@ -72,7 +72,7 @@ test('rejoue la partie terminée d’un achat abandonné en pleine commande', {
  */
 test('rejoue un achat avec un rechargement de page au milieu', {
   annotation: craftSession({ id: 'shop.golden-reload', capture: 'none' }),
-}, async ({ browser, baseURL }, testInfo) => {
+}, async ({ browser, baseURL, craftSessions }, testInfo) => {
   test.setTimeout(180_000);
   const { server, app } = harness(baseURL);
   const sessionId = await test.step('un achat avec F5, archivé', () => recordPurchaseWithReload(browser, app, server));
@@ -91,7 +91,7 @@ test('rejoue un achat avec un rechargement de page au milieu', {
   // The reloaded page runs the app's handlers: with the confirmation button
   // disconnected after the reload, the replay stops on the call it lost.
   const disconnected = await test.step('rejoué avec le bouton de confirmation débranché', async () => {
-    const context = await browser.newContext();
+    const context = await craftSessions.newContext();
     await context.addInitScript(DISCONNECT_CONFIRM_BUTTON);
     try {
       return await replayGoldenSession(context, { dashboardUrl: harness(baseURL).dashboard, sessionId, maxPoints: 4 });

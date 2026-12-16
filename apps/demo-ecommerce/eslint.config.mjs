@@ -54,7 +54,7 @@ export default [
   },
   {
     ...craftRules.configs.e2e,
-    files: ['e2e/**/*.spec.ts'],
+    files: ['**/e2e/**/*.spec.ts'],
     rules: {
       ...craftRules.configs.e2e.rules,
       'craft-ts/e2e-session-contract': ['error', { fixtureFiles: [`${import.meta.dirname}/e2e/fixtures.ts`] }],
