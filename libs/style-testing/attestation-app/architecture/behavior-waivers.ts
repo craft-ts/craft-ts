@@ -25,7 +25,7 @@ export const behaviorWaiverList = defineBehaviorWaivers(behaviorCatalog, [
   },
   {
     rule: 'behavior-unproven',
-    target: 'method:ReviewAppModel.changeZoomFromEvent',
+    target: 'method:ReviewAppModel.changeZoom',
     reason: LIVE_REPLAY,
   },
   {

@@ -193,6 +193,7 @@ describe('demo architecture', () => {
         'usersQuery',
         'slowAccess',
         'slowReport',
+        'quietReport',
         'viewTransitionAccess',
         'auth',
         'saveProfile',

@@ -23,7 +23,7 @@ export const behaviorCatalog = {
       "file": "libs/style-testing/attestation-app/src/review-app.model.ts"
     },
     {
-      "id": "method:ReviewAppModel.changeZoomFromEvent",
+      "id": "method:ReviewAppModel.changeZoom",
       "kind": "method",
       "file": "libs/style-testing/attestation-app/src/review-app.model.ts"
     },

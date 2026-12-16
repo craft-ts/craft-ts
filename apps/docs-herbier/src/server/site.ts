@@ -167,6 +167,10 @@ const guideSidebar: readonly SidebarEntry[] = [
       },
       { text: 'Non-blocking navigation', link: '/guide/routing/pending-ui' },
       {
+        text: 'Leaving a page, scroll and search params',
+        link: '/guide/routing/navigation-behaviour',
+      },
+      {
         text: 'Global error component',
         link: '/guide/routing/global-error-component',
       },

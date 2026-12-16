@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "0823e3b95de3faeb",
+  "graphHash": "9c8fd739d496b551",
   "routes": [
     "",
     "application",
@@ -127,7 +127,7 @@ export const architectureCatalog = {
     "captureInProgress",
     "cards",
     "category",
-    "changeZoomFromEvent",
+    "changeZoom",
     "changedHidden",
     "changedLabel",
     "choose",

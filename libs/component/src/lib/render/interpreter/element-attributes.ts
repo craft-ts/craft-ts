@@ -14,6 +14,7 @@ import {
   type CraftDomEvent,
   type CraftDomEventHook,
   isCraftDevMode,
+  runInCraftContext,
 } from '@craft-ts/core';
 import type { EffectRef } from '../../host-runtime';
 import {
@@ -142,6 +143,17 @@ export function sameHostProps(
   return count === 0;
 }
 
+/**
+ * The policy of the node being written. A binding re-runs outside any injection
+ * context (after a batched handler, for instance), where an ambient lookup would
+ * answer with the closed default.
+ */
+function securityPolicyOf(context: RenderContext) {
+  return runInCraftContext(context.injector, () =>
+    ɵinjectCraftSecurityPolicy(),
+  );
+}
+
 export function className(value: unknown, context: RenderContext): string {
   if (typeof value === 'function') {
     return className(resolveTemplateValue(value, context), context);
@@ -221,7 +233,7 @@ function setStyleValue(
   value = resolveTemplateValue(value, context);
   ɵassertSafeStyleValue(
     value,
-    ɵinjectCraftSecurityPolicy().dom.allowedResourceOrigins,
+    securityPolicyOf(context).dom.allowedResourceOrigins,
   );
   renderer.setStyle(
     element,
@@ -254,7 +266,7 @@ export function applyStyles(
   if (typeof next === 'string') {
     ɵassertSafeStyleValue(
       next,
-      ɵinjectCraftSecurityPolicy().dom.allowedResourceOrigins,
+      securityPolicyOf(context).dom.allowedResourceOrigins,
     );
     renderer.setAttribute(element, 'style', next);
   } else if (typeof next === 'object' && next !== null) {
@@ -329,7 +341,7 @@ export function applyAttribute(
     value !== null &&
     value !== undefined
   ) {
-    const policy = ɵinjectCraftSecurityPolicy();
+    const policy = securityPolicyOf(context);
     const urlOptions = {
       allowedSchemes: policy?.dom.allowedUrlSchemes ?? undefined,
     };
@@ -358,7 +370,7 @@ export function applyAttribute(
     return;
   }
   if (key === 'innerHTML') {
-    const security = ɵinjectCraftSecurityPolicy();
+    const security = securityPolicyOf(context);
     if (isCraftSafeHtml(value)) {
       renderer.setProperty(element, key, value.value);
     } else if (isCraftUnsafeHtml(value) && security?.dom.allowUnsafeHtml) {
