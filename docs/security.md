@@ -126,10 +126,10 @@ Ce qui protège un secret, dans l'ordre : `mode: 'deny'` (le défaut, rien ne
 part), une allowlist qui ne liste que ce qui peut être public, puis
 `transfer.redact` pour ce qu'une primitive listée ne doit pas envoyer.
 
-En dernier recours seulement, un filtre intégré retient certaines primitives et
-clés d'objet **d'après leur nom**. Il ne cherche pas de secret dans les valeurs : un secret
-rangé sous `value`, `data`, `userPass`, `accesstoken`, `otp` ou dans une chaîne
-de texte part dans le HTML.
+En dernier recours seulement, un filtre intégré retient certaines primitives
+**d'après leur nom ou celui d'une clé** de leur valeur. Il ne cherche pas de
+secret dans les valeurs : un secret rangé sous `value`, `data`, `userPass`,
+`accesstoken`, `otp` ou dans une chaîne de texte part dans le HTML.
 
 | Retenu                                                                                                                                                           | Transmis                                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -145,16 +145,23 @@ Le verdict nom par nom est figé dans
 seuls mots (et non par la dernière ligne du tableau), un booléen ou `null` part
 quand même (`showPassword: true`).
 
-Chaque retenue est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`, une fois
-et non à chaque rendu, en `allowlist` comme en `legacy`. Deux conséquences :
+**Le même concept reçoit deux verdicts selon son écriture** : `session_id` est
+retenu, `sessionId` est transmis. Dans une application à session par cookie,
+`sessionId` **est** le secret : ne pas lister la primitive qui le porte, ou le
+retirer avec `transfer.redact`.
 
-- une primitive retenue n'est pas amorcée : un `state` part de son
-  initialiseur, une ressource recharge ;
-- une **clé** retenue est retirée de l'objet, et l'objet est amorcé sans elle :
-  rien ne recharge. Si le navigateur a besoin du champ, le charger côté client.
+Une clé retenue, à n'importe quelle profondeur, garde **toute la primitive** sur
+le serveur : un objet envoyé sans l'un de ses champs paraîtrait complet, et le
+navigateur ne le rechargerait pas. La primitive n'est pas amorcée : un `state`
+part de son initialiseur, une ressource recharge.
 
-Il n'y a pas d'exception par nom : pour faire voyager une valeur retenue à tort,
-renommer la primitive ou la clé. Les noms d'hôtes d'une adresse
+Chaque retenue est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`, qui nomme
+la primitive et, le cas échéant, la clé, sans la valeur ; une fois et non à
+chaque rendu, en `allowlist` comme en `legacy`.
+
+**Si le filtre retient un champ qui n'est pas secret, le renommer : il n'y a pas
+d'exception par nom.** `transfer.redact` s'applique après le filtre et ne peut
+pas faire partir une primitive retenue. Les noms d'hôtes d'une adresse
 (`component:password-reset`) ne sont examinés que sur la forme délimitée, et
 retiennent alors tout ce qu'ils contiennent.
 

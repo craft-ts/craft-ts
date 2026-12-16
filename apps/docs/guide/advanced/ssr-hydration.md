@@ -176,13 +176,14 @@ What keeps a secret out of it is the transfer policy: `transfer.mode: 'deny'`
 `transfer.allow`, and `transfer.redact` removes what a listed primitive must not
 send.
 
-Craft also holds back primitives and object keys whose **name** looks like a
-secret (`accessToken`, `password`, `clientSecret`), and reports each one with
-`CRAFT_TRANSFER_SENSITIVE_WITHHELD`. This is a last safety net, not a
-protection: it does not look for secrets inside values, and a secret under any
-other name is sent. A
-withheld object key is removed from the object, which is restored without it and
-does not load again. Do not place secrets in state that reaches the browser.
+Craft also holds back a primitive whose own **name**, or one of whose object
+keys, looks like a secret (`accessToken`, `password`, `clientSecret`), and
+reports it with `CRAFT_TRANSFER_SENSITIVE_WITHHELD`. The whole primitive stays on
+the server, so its state starts from its initializer or its resource loads
+again: an object is never sent with a field missing. If the field is not a
+secret, rename it; there is no exception by name. This is a last safety net, not
+a protection: it does not look for secrets inside values, and a secret under any
+other name is sent. Do not place secrets in state that reaches the browser.
 
 ## Current scope
 
