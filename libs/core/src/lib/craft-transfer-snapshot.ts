@@ -196,7 +196,8 @@ function readSerializableEntry(
   } catch {
     return SKIP_ENTRY;
   }
-  let redacted = redactSensitive(entry.address, value, report);
+  let redacted = copyUnlessSensitive(entry.address, value, report);
+  if (redacted === SKIP_ENTRY) return SKIP_ENTRY;
   for (const redactor of redactors) {
     redacted = redactor(redacted, entry.address);
   }
@@ -330,26 +331,37 @@ function isSensitiveName(name: string, read: () => unknown): boolean {
   return typeof value !== 'boolean' && value !== null;
 }
 
-function redactSensitive(
+/**
+ * A copy of the value for the redactors, or `SKIP_ENTRY` when it sits under a
+ * sensitive name or holds one. The whole entry then stays on the server: an
+ * object sent without one of its keys looks complete to the browser, which
+ * would not load it again.
+ */
+function copyUnlessSensitive(
   address: string,
   value: unknown,
   report: (withheld: string) => void,
 ): unknown {
+  const declaration = ɵnormalizePrimitiveAddress(address);
   // The primitive's own name is judged before. This catches its hosts.
   if (DELIMITED_SENSITIVE_NAME.test(address)) {
     report(
-      `"${ɵnormalizePrimitiveAddress(address)}" sits under a host with a sensitive name: it stays on the server. Rename the host if it holds nothing secret.`,
+      `"${declaration}" sits under a host with a sensitive name: it stays on the server. Rename the host if it holds nothing secret.`,
     );
-    return undefined;
+    return SKIP_ENTRY;
   }
-  return redactSensitiveKeys(value, new Set(), (key) =>
+  let sensitive = false;
+  const copy = copyWithoutSensitiveKeys(value, new Set(), (key) => {
+    sensitive = true;
     report(
-      `key "${key}" of "${ɵnormalizePrimitiveAddress(address)}" has a name treated as sensitive: it is removed from what is sent to the browser. Rename the key if it holds nothing secret.`,
-    ),
-  );
+      `key "${key}" of "${declaration}" has a name treated as sensitive: the whole primitive stays on the server. Rename the key if it holds nothing secret.`,
+    );
+  });
+  return sensitive ? SKIP_ENTRY : copy;
 }
 
-function redactSensitiveKeys(
+/** Walks the whole value, so that every key to rename is reported at once. */
+function copyWithoutSensitiveKeys(
   value: unknown,
   seen: Set<object>,
   report: (key: string) => void,
@@ -357,7 +369,9 @@ function redactSensitiveKeys(
   if (Array.isArray(value)) {
     if (seen.has(value)) return value;
     seen.add(value);
-    const result = value.map((item) => redactSensitiveKeys(item, seen, report));
+    const result = value.map((item) =>
+      copyWithoutSensitiveKeys(item, seen, report),
+    );
     seen.delete(value);
     return result;
   }
@@ -369,11 +383,12 @@ function redactSensitiveKeys(
     seen.add(value);
     const result: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
-      if (isSensitiveName(key, () => child)) {
+      // An undefined field is not sent: it withholds nothing.
+      if (child !== undefined && isSensitiveName(key, () => child)) {
         report(key);
         continue;
       }
-      result[key] = redactSensitiveKeys(child, seen, report);
+      result[key] = copyWithoutSensitiveKeys(child, seen, report);
     }
     seen.delete(value);
     return result;

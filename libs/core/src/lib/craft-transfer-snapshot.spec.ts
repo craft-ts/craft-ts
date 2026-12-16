@@ -345,6 +345,20 @@ describe('Craft transfer redaction', () => {
   });
 });
 
+function registryOfQuery(value: unknown) {
+  const { injector } = setupCraftServiceTest();
+  const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
+  registry.register('query:profile', {
+    kind: 'query',
+    name: 'profile',
+    hostTags: [],
+    read: () => value,
+    write: () => undefined,
+    status: () => 'resolved',
+  });
+  return registry;
+}
+
 function holding(values: Record<string, unknown>) {
   const { injector } = setupCraftServiceTest();
   const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
@@ -534,14 +548,16 @@ describe('Craft transfer built-in filter on names', () => {
     expect(warn.mock.calls[0][0]).not.toContain(LEAK);
   });
 
-  it.each(WITHHELD)('withholds the object key %s (%s)', (name) => {
+  // An object sent with a hole looks complete to the browser, which then does
+  // not load it again: the whole primitive stays on the server.
+  it.each(WITHHELD)('withholds a primitive holding the key %s (%s)', (name) => {
     const warn = spyWarn();
 
     const values = transferred({
       'component:App#2 / state:user#1': { id: 1, list: [{ [name]: LEAK }] },
     });
 
-    expect(Object.values(values)).toEqual([{ id: 1, list: [{}] }]);
+    expect(values).toEqual({});
     expect(warn.mock.calls).toEqual([
       [expect.stringContaining('CRAFT_TRANSFER_SENSITIVE_WITHHELD')],
     ]);
@@ -614,7 +630,7 @@ describe('Craft transfer built-in filter on names', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it('restores the object without the withheld key: nothing loads again', () => {
+  it('primes nothing from an object holding a withheld key', () => {
     spyWarn();
     const snapshot = captureCraftTransferSnapshot(
       holding({
@@ -622,7 +638,7 @@ describe('Craft transfer built-in filter on names', () => {
       }),
     );
     const browser = holding({});
-    let restored: unknown;
+    let restored: unknown = 'initial';
     primeCraftTransferSnapshot(browser, snapshot);
     browser.register('component:App / state:user', {
       kind: 'state',
@@ -634,7 +650,57 @@ describe('Craft transfer built-in filter on names', () => {
       },
     });
 
-    expect(restored).toEqual({ id: 1 });
+    expect(snapshot.values).toEqual({});
+    expect(restored).toBe('initial');
+  });
+
+  it('sends no query status for a value holding a withheld key', () => {
+    const warn = spyWarn();
+    const snapshot = captureCraftTransferSnapshot(
+      registryOfQuery({ user: { id: 1 }, refreshToken: LEAK, password: LEAK }),
+    );
+
+    expect(snapshot).toEqual({ version: 1, values: {}, queries: {} });
+    // Every key to rename is named, not only the first one.
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      expect.stringContaining('key "refreshToken" of "query:profile"'),
+      expect.stringContaining('key "password" of "query:profile"'),
+    ]);
+  });
+
+  it('judges a delimited key by its name alone, unless nothing would be sent', () => {
+    spyWarn();
+
+    expect(
+      transferred({ 'component:App#2 / state:form#1': { token: null } }),
+    ).toEqual({});
+    expect(
+      Object.values(
+        transferred({
+          'component:App#2 / state:form#1': { id: 1, token: undefined },
+        }),
+      ),
+    ).toEqual([{ id: 1, token: undefined }]);
+  });
+
+  it('does not let a redactor bring back a withheld primitive', () => {
+    spyWarn();
+
+    expect(
+      captureCraftTransferSnapshot(
+        holding({
+          'component:App#2 / state:account#1': { id: 1, accessToken: LEAK },
+        }),
+        {
+          policy: createCraftSecurityPolicy({
+            transfer: {
+              mode: 'legacy',
+              redact: { 'component:App / state:account': () => ({ id: 1 }) },
+            },
+          }).transfer,
+        },
+      ).values,
+    ).toEqual({});
   });
 
   it('says so when a host name withholds everything under it', () => {
