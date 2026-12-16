@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "6b55da18d459e40a",
+  "graphHash": "9fb3ba7d0957c977",
   "routes": [
     "",
     "access-denied",
@@ -113,7 +113,6 @@ export const architectureCatalog = {
     "\"demo.users.portable-list\""
   ],
   "providers": [
-    "ClaimedUserId",
     "appShellView",
     "craftRouterOutletState",
     "effectServerMiddlewareDemoView",
@@ -147,13 +146,6 @@ export const architectureCatalog = {
     ]
   },
   "providedOn": {
-    "ClaimedUserId": [
-      {
-        "kind": "app-config",
-        "name": "appConfig",
-        "file": "apps/demo-with-server-function/src/client/app.config.ts"
-      }
-    ],
     "appShellView": [
       {
         "kind": "component",
