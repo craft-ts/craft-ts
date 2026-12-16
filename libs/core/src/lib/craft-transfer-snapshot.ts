@@ -60,19 +60,23 @@ export function captureCraftTransferSnapshot(
   const unredacted: string[] = [];
   /** `forNode` rows the policy would have sent. */
   const rows = new Set<string>();
+  // A server copies its policy at each request: only what the application wrote
+  // in it keeps its identity, and lets a warning print once.
+  const warnings =
+    options.policy?.allow ?? options.policy?.redact ?? withheldWithoutList;
 
   for (const entry of entries) {
     if (!isTransferable(entry, options.policy, options.legacy, allowed)) {
       continue;
     }
-    if (SENSITIVE_NAME.test(entry.name)) {
-      // Silent otherwise, although the application asked for this primitive.
-      if (allowed && options.policy?.allow) {
-        warnOnce(
-          options.policy.allow,
-          `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${ɵnormalizePrimitiveAddress(entry.address)}" is listed in transfer.allow, but its name is treated as sensitive: it stays on the server. Remove the entry, or rename the primitive if it holds nothing secret.`,
-        );
-      }
+    if (isSensitiveName(entry.name, () => entry.read())) {
+      const address = ɵnormalizePrimitiveAddress(entry.address);
+      warnOnce(
+        warnings,
+        allowed
+          ? `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${address}" is listed in transfer.allow, but its name is treated as sensitive: it stays on the server. Remove the entry, or rename the primitive if it holds nothing secret.`
+          : `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${address}" has a name treated as sensitive: it stays on the server. Rename the primitive if it holds nothing secret.`,
+      );
       continue;
     }
     const declaration = ɵnormalizePrimitiveAddress(entry.address);
@@ -85,6 +89,8 @@ export function captureCraftTransferSnapshot(
       entry,
       options.policy?.maxDepth ?? Number.POSITIVE_INFINITY,
       redactors.get(declaration),
+      (withheld) =>
+        warnOnce(warnings, `CRAFT_TRANSFER_SENSITIVE_WITHHELD: ${withheld}`),
     );
     if (value === SKIP_ENTRY) continue;
     if (!redactors.has(declaration)) unredacted.push(declaration);
@@ -182,6 +188,7 @@ function readSerializableEntry(
   entry: CraftPrimitiveEntry,
   maxDepth = Number.POSITIVE_INFINITY,
   redactors: readonly CraftTransferRedactor[] = [],
+  report: (withheld: string) => void,
 ): unknown | typeof SKIP_ENTRY {
   let value: unknown;
   try {
@@ -189,7 +196,7 @@ function readSerializableEntry(
   } catch {
     return SKIP_ENTRY;
   }
-  let redacted = redactSensitive(entry.address, value);
+  let redacted = redactSensitive(entry.address, value, report);
   for (const redactor of redactors) {
     redacted = redactor(redacted, entry.address);
   }
@@ -198,25 +205,159 @@ function readSerializableEntry(
   return redacted;
 }
 
-const SENSITIVE_NAME =
+/**
+ * A safety net on names, not the transfer policy: it does not look for secrets
+ * inside values, and a secret under any other name is sent. The policy is
+ * `transfer.mode`, `transfer.allow` and `transfer.redact`.
+ *
+ * The verdict of each name is listed in the spec of this file.
+ *
+ * This pattern matches a `_`, `-` or `:` delimited part of a name. It applies
+ * to every value, and to the host names of an address.
+ */
+const DELIMITED_SENSITIVE_NAME =
   /(?:^|[_:-])(pass(?:word)?|secret|token|api[-_]?key|authorization|cookie|session|private[-_]?key)(?:$|[_:-])/i;
 
-function redactSensitive(address: string, value: unknown): unknown {
-  return redactSensitiveWithSeen(address, value, new Set());
+/*
+ * The rest reads the words of a name (`accessToken`, `auth.token`), and judges
+ * what the name is about: its last word. `accessToken` is a token,
+ * `tokenExpiresAt` is a date.
+ */
+const SECRET_NOUNS = new Set([
+  'password',
+  'passwords',
+  'passwd',
+  'passcode',
+  'pwd',
+  'secret',
+  'secrets',
+  'token',
+  'jwt',
+  'credential',
+  'credentials',
+  'cookie',
+]);
+/** `passwordHash` or `secretAnswer` still hold the secret. */
+const STILL_THE_SECRET = new Set([
+  'answer',
+  'confirm',
+  'confirmation',
+  'digest',
+  'hash',
+  'header',
+  'string',
+  'value',
+]);
+/** `nextPageToken` is a cursor, `colorToken` a design value. */
+const PUBLIC_TOKENS = new Set([
+  'cancellation',
+  'color',
+  'continuation',
+  'css',
+  'design',
+  'font',
+  'next',
+  'page',
+  'pagination',
+  'size',
+  'spacing',
+  'theme',
+]);
+/** `tokens` alone is too often design, lexer or LLM tokens. */
+const AUTHENTICATION_TOKENS = new Set([
+  'access',
+  'api',
+  'auth',
+  'bearer',
+  'id',
+  'refresh',
+  'session',
+]);
+/** `key` alone names a storage entry or a cache key. */
+const SECRET_KEYS = new Set([
+  'api',
+  'encryption',
+  'private',
+  'secret',
+  'signing',
+]);
+
+function wordsOf(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .map((word) => word.replace(/\d+$/, ''))
+    .filter((word) => word !== '');
 }
 
-function redactSensitiveWithSeen(
+function namesASecret(name: string): boolean {
+  const words = wordsOf(name);
+  while (words.length > 1 && STILL_THE_SECRET.has(words[words.length - 1])) {
+    words.pop();
+  }
+  const [beforeQualifier = '', qualifier = '', noun = ''] = [
+    '',
+    '',
+    ...words,
+  ].slice(-3);
+  if (noun === 'token') return !PUBLIC_TOKENS.has(qualifier);
+  if (noun === 'tokens') return AUTHENTICATION_TOKENS.has(qualifier);
+  if (noun === 'key' || noun === 'keys') {
+    return (
+      SECRET_KEYS.has(qualifier) ||
+      (qualifier === 'access' && beforeQualifier === 'secret')
+    );
+  }
+  // `travelAuthorization` is a business record.
+  if (noun === 'authorization') {
+    return qualifier === '' || qualifier === 'proxy';
+  }
+  return SECRET_NOUNS.has(noun);
+}
+
+function isSensitiveName(name: string, read: () => unknown): boolean {
+  if (DELIMITED_SENSITIVE_NAME.test(name)) return true;
+  if (!namesASecret(name)) return false;
+  let value: unknown;
+  try {
+    value = read();
+  } catch {
+    return true;
+  }
+  // `showPassword: true` or `accessToken: null` can carry no secret.
+  return typeof value !== 'boolean' && value !== null;
+}
+
+function redactSensitive(
   address: string,
   value: unknown,
-  seen: Set<object>,
+  report: (withheld: string) => void,
 ): unknown {
-  if (SENSITIVE_NAME.test(address)) return undefined;
+  // The primitive's own name is judged before. This catches its hosts.
+  if (DELIMITED_SENSITIVE_NAME.test(address)) {
+    report(
+      `"${ɵnormalizePrimitiveAddress(address)}" sits under a host with a sensitive name: it stays on the server. Rename the host if it holds nothing secret.`,
+    );
+    return undefined;
+  }
+  return redactSensitiveKeys(value, new Set(), (key) =>
+    report(
+      `key "${key}" of "${ɵnormalizePrimitiveAddress(address)}" has a name treated as sensitive: it is removed from what is sent to the browser. Rename the key if it holds nothing secret.`,
+    ),
+  );
+}
+
+function redactSensitiveKeys(
+  value: unknown,
+  seen: Set<object>,
+  report: (key: string) => void,
+): unknown {
   if (Array.isArray(value)) {
     if (seen.has(value)) return value;
     seen.add(value);
-    const result = value.map((item) =>
-      redactSensitiveWithSeen(address, item, seen),
-    );
+    const result = value.map((item) => redactSensitiveKeys(item, seen, report));
     seen.delete(value);
     return result;
   }
@@ -228,8 +369,11 @@ function redactSensitiveWithSeen(
     seen.add(value);
     const result: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
-      if (SENSITIVE_NAME.test(key)) continue;
-      result[key] = redactSensitiveWithSeen(`${address}:${key}`, child, seen);
+      if (isSensitiveName(key, () => child)) {
+        report(key);
+        continue;
+      }
+      result[key] = redactSensitiveKeys(child, seen, report);
     }
     seen.delete(value);
     return result;
@@ -300,6 +444,9 @@ function redactorsByDeclaration(
   }
   return byDeclaration;
 }
+
+/** Warning owner of a policy with neither `allow` nor `redact`. */
+const withheldWithoutList = {};
 
 /** Warnings already printed for a policy: a server renders it per request. */
 const reportedByPolicy = new WeakMap<object, Set<string>>();
