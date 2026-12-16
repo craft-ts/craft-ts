@@ -210,6 +210,15 @@ them, and an unreachable catalog only adds a warning.
   as `pause-pastry` stay plain), so a recorded session
   never opens as such: the AI hands the sign-in back and waits for the
   condition `session.prerequisites` gives (`signedInWhen`, a real token).
+- **What is withheld, and what is not.** Recordings and `app.state` /
+  `app.diff` withhold values whose name says secret (`userPassword`,
+  `clientSecret`, `state:credentials`…), and mask JSON Web Tokens. A withheld
+  name is reported once in the console with
+  `CRAFT_RECORDING_SENSITIVE_WITHHELD`. This is a safety net, not a guarantee:
+  a secret under another name, in free text, or passed as a positional
+  argument of a method is recorded and reaches the agent. Keep it out yourself:
+  `data-craft-sensitive` on a form field, `transfer: false` on a primitive to
+  keep it from `app.state`.
 - **Write barrier.** Once launched, the tab holds writes (`fetch` or
   `XMLHttpRequest` with a body) to another origin than its own or loopback,
   and journals the others; a server function named like a read is counted,
