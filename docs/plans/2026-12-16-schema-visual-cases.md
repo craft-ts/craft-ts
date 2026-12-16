@@ -81,11 +81,13 @@ passer un schema reste `Schema.toStandardSchemaV1`, et aucun site ne migre.
 `schemaCases` et `sampleCases` acceptent tout Standard Schema Effect. Un autre
 vendor (zod, valibot, objet écrit à la main) est refusé avec une erreur.
 
-| Chemin de lecture                                                                                          | Type                       |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------- |
-| schema exporté à sa déclaration                                                                            | intact                     |
-| `serverFunction(…).contract.input` / `.output`, `clientContext(s).schema`, `craftRequestContext(…).schema` | intact                     |
-| valeur annotée `CraftSchema`                                                                               | `any` (dérivation intacte) |
+| Chemin de lecture                                          | Type                              |
+| ---------------------------------------------------------- | --------------------------------- |
+| schema exporté à sa déclaration                            | intact                            |
+| `serverFunction(…).contract.input`                         | intact                            |
+| `serverFunction(…).contract.output`                        | intact, mais `\| undefined` (`!`) |
+| `clientContext(s).schema`, `craftRequestContext(…).schema` | intact                            |
+| valeur annotée `CraftSchema`                               | `any` (dérivation intacte)        |
 
 `inputSchemas` / `clientContextSchemas` d'une définition serveur sont des
 `readonly CraftSchema[]` élargis. Les références `query`, `mutation` et `state`
@@ -118,6 +120,15 @@ Ne prouve pas :
 
 Sur les apps du dépôt, aucune liaison n'existe encore : 16 axes (`demo`),
 2 (`demo-with-server-function`), 15 (`debug-session-dashboard`), tous signalés.
+
+## Résolution de `@craft-ts/dev-tools` dans les suites d'architecture
+
+Le `tsconfig.json` de `demo-with-server-function` ne couvre que `src` : ses
+`paths` ne s'appliquaient pas à `architecture/`. La suite résolvait le paquet
+**publié** 0.13.0, que le lockfile installe pour les paquets MCP ; une règle
+modifiée dans le dépôt n'y tournait jamais. Corrigé par un alias dans
+`vitest.architecture.config.ts`. Les six autres dossiers de `apps/` résolvent la
+source ; `attestation-app` n'a pas été sondée.
 
 ## Reste à faire
 
