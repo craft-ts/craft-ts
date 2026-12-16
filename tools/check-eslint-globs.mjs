@@ -8,8 +8,12 @@
 // and the block stops applying without a word. A pattern must therefore start
 // with `**/` and name nothing above its own project.
 //
-// This fails when (1) a file gets a different config from the two base paths, or
-// (2) no `files` pattern of a block matches a file of any project that uses it.
+// This fails when (1) a file gets a different config from the two base paths,
+// (2) no `files` pattern of a block matches a file of any project that uses it,
+// or (3) a source file of a project is outside what every `lint` target runs on.
+// A file that must not be linted belongs in a config's `ignores`, where the
+// exclusion can be read.
+import { createProjectGraphAsync } from '@nx/devkit';
 import { ESLint } from 'eslint';
 import { readdirSync } from 'node:fs';
 import { dirname, join, matchesGlob, relative } from 'node:path';
@@ -109,12 +113,49 @@ for (const config of configs) {
 for (const [pattern, matched] of patterns)
   if (!matched) failures.push(`the block for "${pattern}" matches no file`);
 
+const nodes = Object.values((await createProjectGraphAsync()).nodes)
+  .map((node) => node.data)
+  .filter((project) => project.root !== '.');
+/** what each `lint` target runs on: directories, or globs, from the root */
+const scopes = [];
+for (const { root: project, targets } of nodes) {
+  const lint = targets?.lint;
+  if (!lint) continue;
+  if (lint.executor === '@nx/eslint:lint') {
+    const given = lint.options?.lintFilePatterns ?? ['{projectRoot}'];
+    scopes.push(
+      ...given.map((pattern) =>
+        pattern
+          .replace('{projectRoot}', project)
+          .replace('{workspaceRoot}/', ''),
+      ),
+    );
+  } else if (lint.options?.command === 'eslint .') {
+    scopes.push(lint.options.cwd ?? project);
+  } else {
+    failures.push(`${project}: cannot tell which files its lint target reads`);
+  }
+}
+const inScope = (file) =>
+  scopes.some(
+    (scope) => file.startsWith(`${scope}/`) || matchesGlob(file, scope),
+  );
+const uncovered = all.filter(
+  (file) =>
+    !file.endsWith('.json') &&
+    nodes.some((project) => file.startsWith(`${project.root}/`)) &&
+    !inScope(file),
+);
+failures.push(...uncovered.map((file) => `${file}: no lint target reads it`));
+
 if (failures.length > 0) {
   console.error(
-    `${failures.join('\n')}\n\nStart each pattern of a project config with \`**/\`.`,
+    `${failures.join('\n')}\n\nStart each pattern of a project config with \`**/\`. ` +
+      'Let each lint target cover its whole project.',
   );
   process.exit(1);
 }
 console.log(
-  `ESLint globs: ${configs.length} configs, ${patterns.size} file blocks, all active.`,
+  `ESLint globs: ${configs.length} configs, ${patterns.size} file blocks, all active; ` +
+    `${nodes.length} projects, every source file in a lint scope.`,
 );

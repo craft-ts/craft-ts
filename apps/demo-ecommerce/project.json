@@ -50,16 +50,7 @@
       "cache": true
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "options": {
-        "lintFilePatterns": [
-          "apps/demo-ecommerce/src/server/**/*.ts",
-          "apps/demo-ecommerce/src/shared/**/*.ts",
-          "apps/demo-ecommerce/src/client/**/*.ts",
-          "apps/demo-ecommerce/e2e/**/*.ts",
-          "apps/demo-ecommerce/agent/**/*.ts"
-        ]
-      }
+      "executor": "@nx/eslint:lint"
     },
     "test": {
       "executor": "nx:run-commands",

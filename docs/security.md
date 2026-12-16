@@ -56,16 +56,35 @@ avec `transfer: false`.
 Les numéros `#n` d'une adresse ne comptent pas : ils dépendent de tout ce qui a
 été créé avant la primitive, donc de l'environnement d'exécution et de la version
 du framework. Une entrée désigne la primitive qui porte cette chaîne d'hôtes et
-ce nom. Quand plusieurs instances la partagent (les lignes d'une liste), aucune
-n'est devinée : seule une adresse exacte voyage.
+ce nom. Quand plusieurs instances la partagent, aucune n'est devinée : seule une
+adresse exacte la désigne.
 
-Le navigateur n'amorce une primitive que sans ambiguïté : une seule instance de
-chaque côté (les numéros peuvent différer), ou exactement les mêmes adresses des
-deux côtés. Le snapshot liste pour cela dans `untransferred` les instances que le
-serveur détenait sans les envoyer. Une liste que le navigateur rend avec d'autres
-lignes que le serveur ne satisfait pas cette règle : à la fin de la tâche du
-rendu, les valeurs déjà écrites sont reprises (initialiseur, ou rechargement) et
-`CRAFT_TRANSFER_PRIMING_UNMATCHED` le signale.
+Les numéros ne disent pas non plus **quelle** instance est laquelle : un
+navigateur qui rend `['x', 'y']` là où le serveur rendait `['b', 'c']` crée les
+mêmes adresses. Le navigateur n'amorce donc que ce dont l'identité est certaine,
+c'est-à-dire quand les trois conditions sont réunies :
+
+- une seule instance de la déclaration côté serveur (les numéros peuvent
+  différer) ;
+- une seule côté navigateur ;
+- ni l'une ni l'autre dans une ligne de `forNode`, même unique, contenu projeté
+  dans une ligne compris.
+
+Le reste n'est **pas amorcé** : un `state` part de son initialiseur, une query ou
+une autre ressource recharge, et `CRAFT_TRANSFER_PRIMING_UNMATCHED` le signale,
+même quand les deux listes sont identiques. Pour garder le transfert, porter la
+donnée dans une seule primitive au-dessus de la partie répétée.
+
+Le serveur n'envoie pas la valeur d'une instance située dans une ligne, même
+désignée par son adresse exacte : il la liste dans `untransferred`, avec les
+autres instances non envoyées d'une déclaration transférée. Le navigateur s'en
+sert pour compter les instances du serveur.
+
+Limite : la règle compte des instances, elle ne compare pas leurs entrées. Hors
+`forNode`, deux branches d'un `ifNode` qui rendent le même composant avec des
+entrées différentes donnent une instance de chaque côté : si serveur et
+navigateur ne prennent pas la même branche, le navigateur reçoit la valeur de
+l'autre. Ne pas transférer une telle primitive.
 
 Une entrée qui ne désigne rien alors qu'une primitive de même nom reste sur le
 serveur est signalée une fois par `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED`, aussi en

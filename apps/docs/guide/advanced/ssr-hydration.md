@@ -159,6 +159,13 @@ Unreadable or absent primitive values are omitted. Query entries include their
 status, resolved value when present, and a plain `{ name, message }` error when
 the runtime exposes one.
 
+Only a primitive whose identity is certain is restored: a single instance of its
+declaration on each side, outside any `forNode` row. A `#n` number only counts
+creations, so it cannot tell which row an instance belongs to. List rows are not
+transferred: their state starts from its initializer, their resources load
+again, and `CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged. Data that must survive
+hydration belongs in one primitive above the list.
+
 `serializeCraftTransferSnapshot` escapes `<`, `>`, `&`, U+2028, and U+2029, so
 the JSON cannot close its `application/json` script element. Treat the snapshot
 as application data nevertheless: do not place secrets in state that reaches

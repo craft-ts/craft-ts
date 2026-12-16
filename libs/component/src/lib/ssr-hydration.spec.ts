@@ -1057,13 +1057,138 @@ describe('transferred values of repeated rows', () => {
     );
   }
 
-  it('restores each row when both sides render the same list', async () => {
-    const warn = vi.spyOn(console, 'warn');
+  // Same number of rows: the client hands out the very addresses of the server.
+  it.each([
+    ['two rows', ['b', 'c'], ['x', 'y']],
+    ['one row', ['b'], ['x']],
+  ])(
+    'never gives the state of %s to the rows that replaced them',
+    async (_, server, client) => {
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+
+      const { rows, data } = await hydrateOtherList(stateRows, server, client);
+
+      expect({ rows, data }).toEqual({ rows: client, data: client });
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('CRAFT_TRANSFER_PRIMING_UNMATCHED'),
+      );
+    },
+  );
+
+  it.each([
+    ['two rows', ['b', 'c'], ['x', 'y']],
+    ['one row', ['b'], ['x']],
+  ])(
+    'never gives the query result of %s to the rows that replaced them',
+    async (_, server, client) => {
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+
+      const { data } = await hydrateOtherList(queryRows, server, client);
+
+      expect(data).toEqual(client.map((label) => `details of ${label}`));
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('CRAFT_TRANSFER_PRIMING_UNMATCHED'),
+      );
+    },
+  );
+
+  it('sends no row value, and says so even for an identical list', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const { rows } = await hydrateOtherList(stateRows, ['b', 'c'], ['b', 'c']);
 
     expect(rows).toEqual(['b', 'c']);
-    expect(warn).not.toHaveBeenCalled();
+    expect(document.getElementById('__CRAFT_TRANSFER__')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CRAFT_TRANSFER_PRIMING_UNMATCHED'),
+    );
+  });
+
+  // Declared by the page, mounted in a row: the row decides, not the declarer.
+  it('takes nothing for content projected into a list row', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { CardView, provideCardView } = craftService(
+      { name: 'cardView', providedIn: 'toProvide' },
+      function* (inputs: {
+        readonly $provided: { readonly label: CraftServiceInput<string> };
+      }) {
+        yield* state('label', yield* inputs.$provided.label());
+      },
+    );
+
+    const { data } = await hydrateOtherList(
+      (items) => {
+        const card = craftComponent(
+          'RowSlotCard',
+          function* (_: { readonly label: Input<string> }) {
+            const { label } = yield* CardView();
+            return span(function* () {
+              return yield* label();
+            });
+          },
+        ).pipe(withProviders(({ label }) => [provideCardView({ label })]));
+        const rowBox = craftComponent(
+          'RowSlotBox',
+          (input: { readonly body: ContentSlot }) =>
+            ul(
+              forNode(['only'], { track: (item) => item }, () =>
+                li(renderContent('body', input.body)),
+              ),
+            ),
+        );
+        return craftComponent('RowSlotPage', () =>
+          div(rowBox({ body: content(() => card({ label: items()[0] })) })),
+        );
+      },
+      ['server'],
+      ['client'],
+    );
+
+    expect(data).toEqual(['client']);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CRAFT_TRANSFER_PRIMING_UNMATCHED'),
+    );
+  });
+
+  // The common case: one declaration, outside any list.
+  it('still hands a primitive declared once its server value', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { SoloView, provideSoloView } = craftService(
+      { name: 'soloView', providedIn: 'toProvide' },
+      function* (inputs: {
+        readonly $provided: { readonly label: CraftServiceInput<string> };
+      }) {
+        yield* state('label', yield* inputs.$provided.label());
+      },
+    );
+
+    const { rows, data } = await hydrateOtherList(
+      (items) => {
+        const solo = craftComponent(
+          'SoloRow',
+          function* (_: { readonly label: Input<string> }) {
+            const { label } = yield* SoloView();
+            return li(function* () {
+              return yield* label();
+            });
+          },
+        ).pipe(withProviders(({ label }) => [provideSoloView({ label })]));
+        return craftComponent('SoloList', () =>
+          ul(solo({ label: items()[0] })),
+        );
+      },
+      ['server'],
+      ['client'],
+    );
+
+    expect({ rows, data }).toEqual({ rows: ['server'], data: ['server'] });
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('CRAFT_TRANSFER_PRIMING_UNMATCHED'),
+    );
   });
 
   it('never shows a row the state of another one', async () => {

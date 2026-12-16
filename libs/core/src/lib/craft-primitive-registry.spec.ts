@@ -469,6 +469,10 @@ describe('priming repeated rows', () => {
   function setup(
     primed: Record<number, string>,
     serverRows?: readonly number[],
+    {
+      inRow = false,
+      withheld = [],
+    }: { inRow?: boolean; withheld?: readonly number[] } = {},
   ) {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { injector } = setupCraftServiceTest();
@@ -478,6 +482,7 @@ describe('priming repeated rows', () => {
         Object.entries(primed).map(([n, value]) => [rowAddress(+n), value]),
       ),
       serverRows?.map(rowAddress),
+      withheld.map(rowAddress),
     );
     const values: Record<number, unknown> = {};
     const mount = async (...rows: number[]) => {
@@ -490,6 +495,7 @@ describe('priming repeated rows', () => {
           hostTags: base.split(' / ').slice(0, -1),
           read: () => values[n],
           write: (value) => (values[n] = value),
+          repeated: () => inRow,
         });
       }
       await nextTask();
@@ -513,13 +519,29 @@ describe('priming repeated rows', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it('gives each row its value when the addresses correspond', async () => {
+  it('gives no row a value, even when the addresses correspond', async () => {
     const { mount, warn } = setup({ 3: 'of 3', 4: 'of 4' });
 
-    expect(await mount(3, 4)).toEqual({ 3: 'of 3', 4: 'of 4' });
-    // A row added later is not a sign that the first ones were mismatched.
-    expect(await mount(5)).toEqual({ 3: 'of 3', 4: 'of 4', 5: 'initial 5' });
-    expect(warn).not.toHaveBeenCalled();
+    expect(await mount(3, 4)).toEqual({ 3: 'initial 3', 4: 'initial 4' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('CRAFT_TRANSFER_PRIMING_UNMATCHED');
+  });
+
+  it('gives a lone value to no row of a list, even a lone one', async () => {
+    const { mount, warn } = setup({ 3: 'of 3' }, undefined, { inRow: true });
+
+    expect(await mount(3)).toEqual({ 3: 'initial 3' });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a row the server sent nothing for', async () => {
+    const { mount, warn } = setup({}, undefined, {
+      inRow: true,
+      withheld: [3],
+    });
+
+    expect(await mount(3)).toEqual({ 3: 'initial 3' });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('follows a single primitive whose ordinals differ', async () => {

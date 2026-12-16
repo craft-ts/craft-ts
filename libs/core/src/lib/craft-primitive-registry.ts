@@ -9,6 +9,7 @@ import { ɵcraftValueService } from './craft-service';
 import { ɵHOST_TAG_LIST } from './craft-service';
 import { ɵcurrentInjector, ɵloopGuardPrimitiveCreated } from './loop-guard';
 import { ɵwithCraftReplay } from './craft-replay';
+import { ɵinjectCraftRenderIdentity } from './craft-render-identity';
 import { isCraftException } from './craft-exception';
 
 /**
@@ -52,6 +53,11 @@ export type CraftPrimitiveEntry = Readonly<{
   exception?(): unknown;
   /** Explicit opt-out from SSR transfer for secrets and private history. */
   transfer?: boolean;
+  /**
+   * True when the instance lives in a `forNode` row. Its address only counts
+   * creations, so it does not tell which row it is.
+   */
+  repeated?(): boolean;
   /**
    * Re-runs the primitive's loader, when it has one. A resource the snapshot
    * does not cover is reloaded rather than left showing data that belongs to
@@ -152,7 +158,7 @@ class CraftPrimitiveRegistryState {
   private readonly changeListeners = new Set<(address: string) => void>();
   private readonly occurrences = new Map<string, number>();
   private readonly primedValues = new Map<string, unknown>();
-  /** Every address the server rendered, by declaration, while values wait. */
+  /** Every address the server rendered, by declaration, while they matter. */
   private readonly primedInstances = new Map<string, Set<string>>();
   /** Writes of the current task, per declaration, that can be taken back. */
   private readonly unverifiedPrimes = new Map<string, (() => void)[]>();
@@ -351,22 +357,23 @@ class CraftPrimitiveRegistryState {
    * Restores current entries and remembers future ones. Used by hydration,
    * where primitives are constructed during the first component render.
    *
-   * `instances` lists every address the snapshot's author had, including those
-   * it sends no value for. A value goes to a primitive of the same address, or,
-   * when both sides hold a single one, of the same ordinal-free address. Once
-   * the current task ends, a declaration whose live addresses do not correspond
-   * to `instances` gets its values taken back: they belonged to other rows.
+   * `instances` lists every address the snapshot's author had for what it
+   * sends, and `withheld` those it kept because they are repeated. A value is
+   * only taken when the identity is certain: one instance on each side, none
+   * in a `forNode` row. Their ordinals may differ.
    */
   prime(
     snapshot: CraftPrimitiveSnapshot,
     instances: readonly string[] = Object.keys(snapshot),
+    withheld: readonly string[] = [],
   ): void {
-    const primed = new Set(
-      Object.keys(snapshot).map(ɵnormalizePrimitiveAddress),
+    const concerned = new Set(
+      [...Object.keys(snapshot), ...withheld].map(ɵnormalizePrimitiveAddress),
     );
-    for (const address of instances) {
+    const addresses = [...instances, ...withheld];
+    for (const address of addresses) {
       const declaration = ɵnormalizePrimitiveAddress(address);
-      if (!primed.has(declaration)) continue;
+      if (!concerned.has(declaration)) continue;
       const known = this.primedInstances.get(declaration);
       if (known) known.add(address);
       else this.primedInstances.set(declaration, new Set([address]));
@@ -374,7 +381,7 @@ class CraftPrimitiveRegistryState {
     for (const [address, value] of Object.entries(snapshot)) {
       this.primedValues.set(address, value);
     }
-    for (const address of Object.keys(snapshot)) {
+    for (const address of addresses) {
       const entry = this.entries.get(address);
       if (entry) this.primeEntry(entry);
     }
@@ -391,13 +398,9 @@ class CraftPrimitiveRegistryState {
       queueMicrotask(() => this.verifyPrimes(declaration));
     }
 
-    const [first] = instances;
-    const source = this.primedValues.has(entry.address)
-      ? entry.address
-      : instances.size === 1
-        ? first
-        : undefined;
-    if (source === undefined || !this.primedValues.has(source)) return;
+    if (instances.size !== 1 || entry.repeated?.()) return;
+    const [source] = instances;
+    if (!this.primedValues.has(source)) return;
 
     let previous: Readonly<{ value: unknown }> | undefined;
     try {
@@ -417,9 +420,8 @@ class CraftPrimitiveRegistryState {
   }
 
   /**
-   * Only here are all the primitives of the render known. Addresses correspond
-   * when both sides have a single instance, or exactly the same ones. Anything
-   * else means the ordinals do not name the same rows on both sides.
+   * Only here are all the primitives of the render known. A second instance
+   * means the first one was written before it could be seen to be repeated.
    */
   private verifyPrimes(declaration: string): void {
     const writes = this.unverifiedPrimes.get(declaration) ?? [];
@@ -427,22 +429,20 @@ class CraftPrimitiveRegistryState {
     const server = this.primedInstances.get(declaration);
     if (!server) return;
 
-    const client = [...this.entries.keys()].filter(
-      (address) => ɵnormalizePrimitiveAddress(address) === declaration,
+    const client = [...this.entries.values()].filter(
+      (entry) => ɵnormalizePrimitiveAddress(entry.address) === declaration,
     );
-    const corresponds =
+    const certain =
       client.length === 0 ||
-      (server.size === 1 && client.length === 1) ||
-      (server.size === client.length &&
-        client.every((address) => server.has(address)));
-    if (!corresponds) {
+      (server.size === 1 && client.length === 1 && !client[0].repeated?.());
+    if (!certain) {
       for (const takeBack of writes) takeBack();
       console.warn(
-        `CRAFT_TRANSFER_PRIMING_UNMATCHED: "${declaration}" has ${server.size} instance(s) on the server and ${client.length} in the browser, under addresses that do not correspond. None keeps a transferred value: each starts from its initializer or loads again. Hold that data in one primitive above the repeated part.`,
+        `CRAFT_TRANSFER_PRIMING_UNMATCHED: "${declaration}" is repeated (${server.size} instance(s) on the server, ${client.length} in the browser, in forNode rows or under one name), so nothing tells which instance is which. None keeps a transferred value: each starts from its initializer or loads again. Hold that data in one primitive above the repeated part.`,
       );
     }
     if (
-      !corresponds ||
+      !certain ||
       ![...server].some((address) => this.primedValues.has(address))
     ) {
       for (const address of server) this.primedValues.delete(address);
@@ -560,6 +560,18 @@ export type CraftPrimitiveRegistration = Readonly<{
   link(ref: unknown): void;
 }>;
 
+/** Only `forNode` names a segment of the render identity `item:<key>`. */
+function isInForRow(injector: CraftInjector): boolean {
+  try {
+    return runInCraftContext(injector, () =>
+      ɵinjectCraftRenderIdentity(),
+    ).path.some((segment) => segment.startsWith('item:'));
+  } catch {
+    // No render identity: the primitive was not created by a template.
+    return false;
+  }
+}
+
 /**
  * Registers a primitive instance so tooling can read and write it by address.
  * Called by the primitives themselves at creation; a no-op when no injection
@@ -591,6 +603,8 @@ export function ɵregisterCraftPrimitive(
     }
   })();
 
+  const injector = options.injector ?? ɵcurrentInjector();
+
   // The dev loop guard counts creations here, before the instance exists: a
   // tripped circuit breaker throws, and a refused instance must leave no entry.
   const tracking = ɵloopGuardPrimitiveCreated({
@@ -598,7 +612,7 @@ export function ɵregisterCraftPrimitive(
     name: options.name,
     hostTags,
     ...(options.status ? { status: options.status } : {}),
-    injector: options.injector ?? ɵcurrentInjector(),
+    injector,
   });
 
   const { address, release } = registry.register(
@@ -617,6 +631,8 @@ export function ɵregisterCraftPrimitive(
       // Aucun défaut ici : le transfert d'une primitive est une décision de
       // la politique de sécurité de l'application, pas du framework.
       ...(options.transfer === undefined ? {} : { transfer: options.transfer }),
+      // Asked only when a value is sent or received, never by a plain render.
+      ...(injector ? { repeated: () => isInForRow(injector) } : {}),
     },
   );
 

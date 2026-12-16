@@ -1,6 +1,6 @@
 # Migrating an existing application
 
-Already using CraftTS 0.12? Go to [Upgrading to 0.13](#upgrading-to-0-13).
+Already using CraftTS 0.13? Go to [Upgrading to 0.14](#upgrading-to-0-14).
 
 `craft-migrate` runs the CraftTS codemods in a safe, explicit order:
 
@@ -155,22 +155,11 @@ architecture suite as well. Finally, exercise forms, navigation, pending/error U
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
 
-## Upgrading to 0.13
+## Upgrading to 0.14
 
 Upgrade every `@craft-ts/*` package together, then work through the entries
-that apply to your application.
-
-### Insertions yield what they expose
-
-An insertion is now a generator function that yields what it exposes. One that
-returns an object is a type error and throws when the primitive is created.
-
-```shell
-npx craft-migrate-insertions --project tsconfig.app.json --write
-```
-
-[Migrating insertions to yields](/guide/migration/insertions-yield) lists what
-the codemod leaves to you.
+that apply to your application. Coming from 0.12, apply
+[Upgrading to 0.13](#upgrading-to-0-13) first.
 
 ### `queryParams` only writes its own keys
 
@@ -258,27 +247,26 @@ its second argument. The function form now fails the render with
 while a primitive of the same name leaves unredacted is reported as
 `CRAFT_TRANSFER_REDACT_UNMATCHED`.
 
-### Components
+### A list rendered with other rows drops its transferred values
 
-`craftComponent(name, template)` takes no configuration.
+A value transferred by the server used to go to a primitive by the `#n` creation
+ordinal of its address, or, when the snapshot held a single value, to whichever
+row asked first. A list that the browser rendered with other rows than the server
+could then show one row the data of another.
 
-| Before                                         | After                                                                                          |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `craftComponent(name, {}, template)`           | `craftComponent(name, template)`                                                               |
-| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(() => list))`                                      |
-| `seals`, `seal()`                              | [`assertContextSatisfied(node)`](/guide/style/obligations) around the subtree, in the template |
-| `projection<Contract>()` and its types         | [`RequiredContent` or `KeyedComponentNode`](/guide/components/content-projection)              |
+Now, when the browser creates a different number of instances of a primitive
+than the server held, none of them keeps a transferred value: a `state` goes
+back to its initializer, a resource loads again, and
+`CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged. A list rendered identically on
+both sides is restored as before.
 
-`withComponentProviders(cb)` is now `withProviders(cb)`, and `withProviders([...])` is `withProviders(() => [...])`; `craft-migrate-components --write` rewrites both.
+Rows are still matched by creation order, not by their `track` key: with the
+same number of rows, other items or another order take the server values by
+position. When rows can differ between server and browser, hold that data in one
+primitive above the repeated part.
 
-`craft-migrate-components` rewrites the first row, and the second when
-`providers` is the only option, written as `providers: ...` rather than as a
-shorthand. It reports any other configuration object as
-`COMPONENT_CONFIG_MANUAL`. The last two rows are manual.
-
-Context requirements are also directional: only an ancestor element satisfies a
-`requires(...)`. A provider on a sibling or in another branch that used to
-answer it must move up to a common ancestor.
+The transfer snapshot gains an optional `untransferred` list of addresses. There
+is no codemod and no API to change.
 
 ### Providers via pipe
 
@@ -357,9 +345,8 @@ several places, a `withProviders` imported from another module, and a
 primitives and applications. What changes for code written against the former
 component operator:
 
-- **Import.** `import { withProviders } from '@craft-ts/core'`. The
-  `@craft-ts/component` export remains as a compatibility alias of the same
-  function, marked `@deprecated`. `craft-migrate-components` rewrites
+- **Import.** `import { withProviders } from '@craft-ts/core'`.
+  `@craft-ts/component` no longer exports it. `craft-migrate-components` rewrites
   `withComponentProviders` to the core import; a `withProviders` that is already
   imported from `@craft-ts/component` is not moved by any codemod, so change
   those imports with a search and replace.
@@ -379,6 +366,45 @@ component operator:
   conditional spread proves nothing, on components, applications and routes
   alike: the service stays in `missingProvider`, and the route or app check
   reports it. Use `withDynamicProviders` to choose providers per component.
+
+`withComponentProviders(cb)` is now `withProviders(cb)`, and `withProviders([...])` is `withProviders(() => [...])`; `craft-migrate-components --write` rewrites both.
+
+## Upgrading to 0.13
+
+Upgrade every `@craft-ts/*` package together, then work through the entries
+that apply to your application.
+
+### Insertions yield what they expose
+
+An insertion is now a generator function that yields what it exposes. One that
+returns an object is a type error and throws when the primitive is created.
+
+```shell
+npx craft-migrate-insertions --project tsconfig.app.json --write
+```
+
+[Migrating insertions to yields](/guide/migration/insertions-yield) lists what
+the codemod leaves to you.
+
+### Components
+
+`craftComponent(name, template)` takes no configuration.
+
+| Before                                         | After                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `craftComponent(name, {}, template)`           | `craftComponent(name, template)`                                                               |
+| `craftComponent(name, { providers: list }, t)` | `craftComponent(name, t).pipe(withProviders(list))`                                            |
+| `seals`, `seal()`                              | [`assertContextSatisfied(node)`](/guide/style/obligations) around the subtree, in the template |
+| `projection<Contract>()` and its types         | [`RequiredContent` or `KeyedComponentNode`](/guide/components/content-projection)              |
+
+`craft-migrate-components` rewrites the first row, and the second when
+`providers` is the only option, written as `providers: ...` rather than as a
+shorthand. It reports any other configuration object as
+`COMPONENT_CONFIG_MANUAL`. The last two rows are manual.
+
+Context requirements are also directional: only an ancestor element satisfies a
+`requires(...)`. A provider on a sibling or in another branch that used to
+answer it must move up to a common ancestor.
 
 ### AI tooling lives in `@craft-ts/ai`
 
