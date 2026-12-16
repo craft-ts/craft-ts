@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftUse } from './craft-use';
 import {
   CraftPrimitiveRegistry,
@@ -456,5 +456,82 @@ describe('craft primitive registry', () => {
       'service:LateDesk / state:draft / state:draft#1',
     );
     expect(entry?.read()).toBe('espresso');
+  });
+});
+
+describe('priming repeated rows', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const rowAddress = (n: number) =>
+    `component:List#1 / component:Row#${n} / state:label#1`;
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  function setup(
+    primed: Record<number, string>,
+    serverRows?: readonly number[],
+  ) {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { injector } = setupCraftServiceTest();
+    const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
+    registry.prime(
+      Object.fromEntries(
+        Object.entries(primed).map(([n, value]) => [rowAddress(+n), value]),
+      ),
+      serverRows?.map(rowAddress),
+    );
+    const values: Record<number, unknown> = {};
+    const mount = async (...rows: number[]) => {
+      for (const n of rows) {
+        const base = rowAddress(n).replace(/#\d+$/, '');
+        values[n] = `initial ${n}`;
+        registry.register(base, {
+          kind: 'state',
+          name: 'label',
+          hostTags: base.split(' / ').slice(0, -1),
+          read: () => values[n],
+          write: (value) => (values[n] = value),
+        });
+      }
+      await nextTask();
+      return values;
+    };
+    return { mount, warn };
+  }
+
+  it('gives a lone value to neither of two live rows', async () => {
+    const { mount, warn } = setup({ 3: 'of 3' });
+
+    expect(await mount(2, 3)).toEqual({ 2: 'initial 2', 3: 'initial 3' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('CRAFT_TRANSFER_PRIMING_UNMATCHED');
+  });
+
+  it('ignores an exact address once the ordinals have shifted', async () => {
+    const { mount, warn } = setup({ 3: 'first', 4: 'second' });
+
+    expect(await mount(2, 3)).toEqual({ 2: 'initial 2', 3: 'initial 3' });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives each row its value when the addresses correspond', async () => {
+    const { mount, warn } = setup({ 3: 'of 3', 4: 'of 4' });
+
+    expect(await mount(3, 4)).toEqual({ 3: 'of 3', 4: 'of 4' });
+    // A row added later is not a sign that the first ones were mismatched.
+    expect(await mount(5)).toEqual({ 3: 'of 3', 4: 'of 4', 5: 'initial 5' });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('follows a single primitive whose ordinals differ', async () => {
+    const { mount, warn } = setup({ 3: 'of 3' });
+
+    expect(await mount(6)).toEqual({ 6: 'of 3' });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('knows that the server had rows it sent nothing for', async () => {
+    const { mount } = setup({ 3: 'of 3' }, [3, 4]);
+
+    expect(await mount(2)).toEqual({ 2: 'initial 2' });
   });
 });

@@ -360,3 +360,41 @@ function holding(values: Record<string, unknown>) {
   }
   return registry;
 }
+
+describe('Craft transfer of repeated instances', () => {
+  it('tells the browser about the rows it sends nothing for', async () => {
+    const address = (n: number) => `component:Row#${n} / state:label#1`;
+    const snapshot = captureCraftTransferSnapshot(
+      registryOf(address(3), address(4)),
+      { policy: { mode: 'allowlist', allow: [address(4)] } },
+    );
+
+    expect(snapshot.values).toEqual({ [address(4)]: address(4) });
+    expect(snapshot.untransferred).toEqual([address(3)]);
+    expect(() =>
+      primeCraftTransferSnapshot(registryOf(), {
+        ...snapshot,
+        untransferred: ['not an address'],
+      }),
+    ).toThrow('CRAFT_TRANSFER_SNAPSHOT_INVALID');
+
+    // The browser draws 4 for what was the server's row 3.
+    const browser = registryOf();
+    primeCraftTransferSnapshot(browser, snapshot);
+    let value = 'initial';
+    for (const n of [4, 5]) {
+      browser.register(address(n).replace(/#\d+$/, ''), {
+        kind: 'state',
+        name: 'label',
+        hostTags: [`component:Row#${n}`],
+        read: () => value,
+        write: (next) => {
+          if (n === 4) value = next as string;
+        },
+      });
+    }
+    await Promise.resolve();
+
+    expect(value).toBe('initial');
+  });
+});

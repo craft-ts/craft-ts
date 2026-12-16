@@ -22,6 +22,12 @@ export type CraftTransferSnapshot = Readonly<{
   version: number;
   values: Readonly<Record<string, unknown>>;
   queries: Readonly<Record<string, CraftTransferQuerySnapshot>>;
+  /**
+   * Addresses the server held under the same declaration as a transferred one,
+   * without sending them. With the keys above, the browser knows every instance
+   * the server had, and never takes one row's value for another's.
+   */
+  untransferred?: readonly string[];
 }>;
 
 export type CraftTransferCaptureOptions = Readonly<{
@@ -91,10 +97,22 @@ export function captureCraftTransferSnapshot(
   }
   if (redact) reportUnmatchedRedactors(entries, redact, unredacted);
 
+  const sent = [...Object.keys(values), ...Object.keys(queries)];
+  const sentAddresses = new Set(sent);
+  const sentDeclarations = new Set(sent.map(ɵnormalizePrimitiveAddress));
+  const untransferred = entries
+    .map((entry) => entry.address)
+    .filter(
+      (address) =>
+        !sentAddresses.has(address) &&
+        sentDeclarations.has(ɵnormalizePrimitiveAddress(address)),
+    );
+
   return {
     version: CRAFT_TRANSFER_SNAPSHOT_VERSION,
     values,
     queries,
+    ...(untransferred.length > 0 ? { untransferred } : {}),
   };
 }
 
@@ -114,14 +132,21 @@ export function primeCraftTransferSnapshot(
   // Le filtrage par adresse appartient à la capture : le rejouer ici, avec
   // une politique cliente qui peut différer de celle du rendu, ferait
   // disparaître silencieusement des données légitimement transférées.
-  registry.prime({
-    ...snapshot.values,
-    ...Object.fromEntries(
-      Object.entries(snapshot.queries).flatMap(([address, query]) =>
-        'value' in query ? [[address, query.value]] : [],
+  registry.prime(
+    {
+      ...snapshot.values,
+      ...Object.fromEntries(
+        Object.entries(snapshot.queries).flatMap(([address, query]) =>
+          'value' in query ? [[address, query.value]] : [],
+        ),
       ),
-    ),
-  });
+    },
+    [
+      ...Object.keys(snapshot.values),
+      ...Object.keys(snapshot.queries),
+      ...(snapshot.untransferred ?? []),
+    ],
+  );
 }
 
 /** JSON safe for embedding in an HTML script element. */
@@ -357,7 +382,8 @@ function validateCraftTransferSnapshot(
   }
   if (
     Object.keys(snapshot).some(
-      (key) => !['version', 'values', 'queries'].includes(key),
+      (key) =>
+        !['version', 'values', 'queries', 'untransferred'].includes(key),
     )
   ) {
     throw new CraftSecurityError(
@@ -371,6 +397,17 @@ function validateCraftTransferSnapshot(
       'The snapshot must contain values and queries objects.',
     );
   }
+  const untransferred = snapshot['untransferred'] ?? [];
+  if (
+    !Array.isArray(untransferred) ||
+    untransferred.some((address) => typeof address !== 'string')
+  ) {
+    throw new CraftSecurityError(
+      'CRAFT_TRANSFER_SNAPSHOT_INVALID',
+      'The untransferred field must be a list of addresses.',
+    );
+  }
+  untransferred.forEach(assertKnownAddress);
   const maxDepth = policy?.maxDepth ?? Number.POSITIVE_INFINITY;
   for (const [address, value] of Object.entries(snapshot['values'])) {
     assertKnownAddress(address);

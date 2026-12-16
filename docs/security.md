@@ -59,6 +59,14 @@ du framework. Une entrée désigne la primitive qui porte cette chaîne d'hôtes
 ce nom. Quand plusieurs instances la partagent (les lignes d'une liste), aucune
 n'est devinée : seule une adresse exacte voyage.
 
+Le navigateur n'amorce une primitive que sans ambiguïté : une seule instance de
+chaque côté (les numéros peuvent différer), ou exactement les mêmes adresses des
+deux côtés. Le snapshot liste pour cela dans `untransferred` les instances que le
+serveur détenait sans les envoyer. Une liste que le navigateur rend avec d'autres
+lignes que le serveur ne satisfait pas cette règle : à la fin de la tâche du
+rendu, les valeurs déjà écrites sont reprises (initialiseur, ou rechargement) et
+`CRAFT_TRANSFER_PRIMING_UNMATCHED` le signale.
+
 Une entrée qui ne désigne rien alors qu'une primitive de même nom reste sur le
 serveur est signalée une fois par `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED`, aussi en
 production : la page s'affiche, mais le navigateur recharge la donnée.

@@ -152,10 +152,10 @@ class CraftPrimitiveRegistryState {
   private readonly changeListeners = new Set<(address: string) => void>();
   private readonly occurrences = new Map<string, number>();
   private readonly primedValues = new Map<string, unknown>();
-  private readonly primedRestoreMetadata = new Map<
-    string,
-    Readonly<{ status?: string; error?: unknown }>
-  >();
+  /** Every address the server rendered, by declaration, while values wait. */
+  private readonly primedInstances = new Map<string, Set<string>>();
+  /** Writes of the current task, per declaration, that can be taken back. */
+  private readonly unverifiedPrimes = new Map<string, (() => void)[]>();
   private readonly replaySnapshotValues = new Map<string, unknown>();
   private readonly replaySnapshotMetadata = new Map<
     string,
@@ -238,19 +238,7 @@ class CraftPrimitiveRegistryState {
         this.replaySnapshotMetadata.get(replayAddress),
       );
     } else {
-      const primedAddress = this.resolvePrimedAddress(address);
-      if (primedAddress !== undefined) {
-        const metadata = this.primedRestoreMetadata.get(primedAddress);
-        if (metadata?.status === 'error' && registered.restoreError) {
-          ɵwithCraftReplay(() => registered.restoreError!(metadata.error));
-        } else {
-          ɵwithCraftReplay(() =>
-            registered.write(this.primedValues.get(primedAddress)),
-          );
-        }
-        this.primedValues.delete(primedAddress);
-        this.primedRestoreMetadata.delete(primedAddress);
-      }
+      this.primeEntry(registered);
     }
 
     return {
@@ -361,15 +349,103 @@ class CraftPrimitiveRegistryState {
   /**
    * Restores current entries and remembers future ones. Used by hydration,
    * where primitives are constructed during the first component render.
+   *
+   * `instances` lists every address the snapshot's author had, including those
+   * it sends no value for. A value goes to a primitive of the same address, or,
+   * when both sides hold a single one, of the same ordinal-free address. Once
+   * the current task ends, a declaration whose live addresses do not correspond
+   * to `instances` gets its values taken back: they belonged to other rows.
    */
-  prime(snapshot: CraftPrimitiveSnapshot): void {
+  prime(
+    snapshot: CraftPrimitiveSnapshot,
+    instances: readonly string[] = Object.keys(snapshot),
+  ): void {
+    const primed = new Set(
+      Object.keys(snapshot).map(ɵnormalizePrimitiveAddress),
+    );
+    for (const address of instances) {
+      const declaration = ɵnormalizePrimitiveAddress(address);
+      if (!primed.has(declaration)) continue;
+      const known = this.primedInstances.get(declaration);
+      if (known) known.add(address);
+      else this.primedInstances.set(declaration, new Set([address]));
+    }
     for (const [address, value] of Object.entries(snapshot)) {
+      this.primedValues.set(address, value);
+    }
+    for (const address of Object.keys(snapshot)) {
       const entry = this.entries.get(address);
-      if (entry) {
-        entry.write(value);
-      } else {
-        this.primedValues.set(address, value);
-      }
+      if (entry) this.primeEntry(entry);
+    }
+  }
+
+  private primeEntry(entry: CraftPrimitiveEntry): void {
+    const declaration = ɵnormalizePrimitiveAddress(entry.address);
+    const instances = this.primedInstances.get(declaration);
+    if (!instances) return;
+
+    let writes = this.unverifiedPrimes.get(declaration);
+    if (!writes) {
+      this.unverifiedPrimes.set(declaration, (writes = []));
+      queueMicrotask(() => this.verifyPrimes(declaration));
+    }
+
+    const [first] = instances;
+    const source = this.primedValues.has(entry.address)
+      ? entry.address
+      : instances.size === 1
+        ? first
+        : undefined;
+    if (source === undefined || !this.primedValues.has(source)) return;
+
+    let previous: Readonly<{ value: unknown }> | undefined;
+    try {
+      previous = { value: entry.read() };
+    } catch {
+      // A resource with nothing to read yet: reloading is all it takes.
+    }
+    const value = this.primedValues.get(source);
+    this.primedValues.delete(source);
+    ɵwithCraftReplay(() => entry.write(value));
+    writes.push(() => {
+      if (this.entries.get(entry.address) !== entry) return;
+      if (previous) ɵwithCraftReplay(() => entry.write(previous.value));
+      // Outside the replay scope, which would keep the loader from running.
+      entry.reload?.();
+    });
+  }
+
+  /**
+   * Only here are all the primitives of the render known. Addresses correspond
+   * when both sides have a single instance, or exactly the same ones. Anything
+   * else means the ordinals do not name the same rows on both sides.
+   */
+  private verifyPrimes(declaration: string): void {
+    const writes = this.unverifiedPrimes.get(declaration) ?? [];
+    this.unverifiedPrimes.delete(declaration);
+    const server = this.primedInstances.get(declaration);
+    if (!server) return;
+
+    const client = [...this.entries.keys()].filter(
+      (address) => ɵnormalizePrimitiveAddress(address) === declaration,
+    );
+    const corresponds =
+      client.length === 0 ||
+      (server.size === 1 && client.length === 1) ||
+      (server.size === client.length &&
+        client.every((address) => server.has(address)));
+    if (!corresponds) {
+      for (const takeBack of writes) takeBack();
+      console.warn(
+        `CRAFT_TRANSFER_PRIMING_UNMATCHED: "${declaration}" has ${server.size} instance(s) on the server and ${client.length} in the browser, under addresses that do not correspond. None keeps a transferred value: each starts from its initializer or loads again. Hold that data in one primitive above the repeated part.`,
+      );
+    }
+    if (
+      !corresponds ||
+      ![...server].some((address) => this.primedValues.has(address))
+    ) {
+      for (const address of server) this.primedValues.delete(address);
+      this.primedInstances.delete(declaration);
     }
   }
 
@@ -384,15 +460,6 @@ class CraftPrimitiveRegistryState {
     const normalized = ɵnormalizePrimitiveAddress(address);
     const matches = [...this.entries.values()].filter(
       (entry) => ɵnormalizePrimitiveAddress(entry.address) === normalized,
-    );
-    return matches.length === 1 ? matches[0] : undefined;
-  }
-
-  private resolvePrimedAddress(address: string): string | undefined {
-    if (this.primedValues.has(address)) return address;
-    const normalized = ɵnormalizePrimitiveAddress(address);
-    const matches = [...this.primedValues.keys()].filter(
-      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalized,
     );
     return matches.length === 1 ? matches[0] : undefined;
   }
