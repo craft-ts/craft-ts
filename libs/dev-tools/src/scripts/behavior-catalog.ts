@@ -66,6 +66,11 @@ export type BehaviorEntry = {
   readonly kind: BehaviorKind;
   /** Where it is declared, for a reader; never part of the id. */
   readonly file?: string;
+  /**
+   * A route that renders its handler's component for this exception instead
+   * of activating: that render is what proves it (`routeRenders`).
+   */
+  readonly renders?: string;
 };
 
 export type BehaviorCatalog = {
@@ -95,10 +100,23 @@ export type BehaviorCatalogOptions = {
   readonly sourceRoots: readonly string[];
   readonly httpContracts?: Readonly<Record<string, BehaviorHttpContract>>;
   readonly declared?: readonly DeclaredBehavior[];
+  /**
+   * Routes that never activate by design: route id → the exception tag whose
+   * `handleExceptions` handler renders a component instead. Such a route is
+   * proven by that render and by nothing else, and the graph must show the
+   * handler rendering. Every other route is owed its activation, whatever its
+   * handlers render: a route cannot be told broken from intentional by what
+   * it does, only by what it is declared to do.
+   */
+  readonly routeRenders?: Readonly<Record<string, string>>;
 };
 
 export type BehaviorCatalogProblem = {
-  readonly kind: 'unresolved-http' | 'duplicate-behavior' | 'invalid-declared';
+  readonly kind:
+    | 'unresolved-http'
+    | 'duplicate-behavior'
+    | 'invalid-declared'
+    | 'invalid-route-render';
   readonly message: string;
 };
 
@@ -143,8 +161,20 @@ export function buildBehaviorCatalog(
 
   const entries: BehaviorEntry[] = [];
   const problems: BehaviorCatalogProblem[] = [];
-  const add = (id: string, kind: BehaviorKind, filePath?: string) =>
-    entries.push({ id, kind, ...(filePath ? { file: filePath } : {}) });
+  const add = (
+    id: string,
+    kind: BehaviorKind,
+    filePath?: string,
+    renders?: string,
+  ) =>
+    entries.push({
+      id,
+      kind,
+      ...(filePath ? { file: filePath } : {}),
+      ...(renders ? { renders } : {}),
+    });
+  const routeRenders = new Map(Object.entries(options.routeRenders ?? {}));
+  const unmatchedRenders = new Set(routeRenders.keys());
   // A method an insertion yields (`yield* craftMethod('increment', …)`) is a
   // member of its primitive, not a behaviour of its own: it is proved through
   // the primitive that owns it, or the service method that calls it. Listed,
@@ -169,7 +199,21 @@ export function buildBehaviorCatalog(
   for (const node of graph.nodes) {
     if (!owned(node.filePath)) continue;
     if (node.kind === 'route' && node.details?.['hasComponent'] === true) {
-      add(`route:${node.label}`, 'route', file(node));
+      const id = `route:${node.label}`;
+      const tag = routeRenders.get(id);
+      const rendered = stringArray(node.details?.['renderedExceptions']);
+      unmatchedRenders.delete(id);
+      if (tag !== undefined && !rendered.includes(tag))
+        problems.push({
+          kind: 'invalid-route-render',
+          message: `routeRenders['${id}'] says the route renders for '${tag}', but no handler of that route calls renderComponent for it (the graph reads: ${rendered.join(', ') || 'none'}). The route is still owed its activation.`,
+        });
+      add(
+        id,
+        'route',
+        file(node),
+        tag !== undefined && rendered.includes(tag) ? tag : undefined,
+      );
     }
     if (node.kind === 'route-hook') {
       const hook = node.label.slice(node.label.lastIndexOf('.') + 1);
@@ -239,6 +283,12 @@ export function buildBehaviorCatalog(
     }
     add(`declared:${declared.id}`, 'declared', declared.file);
   }
+
+  for (const id of unmatchedRenders)
+    problems.push({
+      kind: 'invalid-route-render',
+      message: `routeRenders['${id}'] names no routed page of the app: fix the id or remove it.`,
+    });
 
   const files = new Map<string, Set<string>>();
   for (const entry of entries) {
@@ -780,6 +830,27 @@ export function behaviorObligationsReport(
         `Behaviour '${id}' was proven on the base and is not any more: the test that covered it was removed or no longer reaches it. Restore the proof, or waive it with a reason.`,
     ),
   ];
+  // A declaration of non-activation that a test contradicts would trade an
+  // activation the route owes for an error page.
+  for (const entry of catalog.behaviors) {
+    if (!entry.renders) continue;
+    const route = entry.id.slice('route:'.length);
+    const [test] = Object.entries(options.traces ?? {})
+      .filter(([, trace]) =>
+        trace.steps.some(
+          (step) =>
+            step.kind === 'route' &&
+            step.detail['outcome'] === 'activated' &&
+            step.detail['behavior'] === route,
+        ),
+      )
+      .map(([name]) => name)
+      .sort();
+    if (test !== undefined)
+      violations.push(
+        `routeRenders['${entry.id}'] says the route renders for '${entry.renders}' instead of activating, but it activated in '${test}'. Remove it from routeRenders: the route is owed its activation.`,
+      );
+  }
   const removed = new Set(ratchet.diff?.removed ?? []);
   const warnings = Object.entries(baseProofs)
     .filter(

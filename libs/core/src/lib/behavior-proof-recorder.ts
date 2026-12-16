@@ -32,6 +32,10 @@ export type ɵBehaviorProofStep =
         outcome: 'activated' | 'failed';
         /** `<collection>:<path>`, the catalog's name for the route. */
         behavior?: string;
+        /** With `rendered`: the exception the route's handler rendered for. */
+        exception?: string;
+        /** A route exception handler's component was mounted. */
+        rendered?: true;
       }>;
     }>
   | Readonly<{
@@ -173,7 +177,8 @@ function record(step: ɵBehaviorProofStep, assertionsBefore?: number): void {
  * functions, typed loaders): both count as failed, never as a success.
  */
 const behaviorProofFnWrapper: FnWrapper = function* (factory, thisArg, args) {
-  if (!recording || outsideProof > 0) return yield* factory.apply(thisArg, args);
+  if (!recording || outsideProof > 0)
+    return yield* factory.apply(thisArg, args);
   let hostTags: readonly string[];
   try {
     hostTags = yield* ɵHostTag();
@@ -198,7 +203,10 @@ const behaviorProofFnWrapper: FnWrapper = function* (factory, thisArg, args) {
   try {
     const result = yield* factory.apply(thisArg, args);
     const session = recording;
-    const succeeded = JSON.stringify([key, { outcome: 'succeeded', ...behavior }]);
+    const succeeded = JSON.stringify([
+      key,
+      { outcome: 'succeeded', ...behavior },
+    ]);
     const alreadySucceeded = session?.steps.has(succeeded) ?? false;
     settle(result);
     // A loader may answer with a promise (a prepared HTTP request): noted as
@@ -242,20 +250,23 @@ function recordFailure(
   assertionsBefore?: number,
 ): void {
   const tag = (error as { _tag?: unknown } | null)?._tag;
-  record({
-    key,
-    kind: 'invocation',
-    detail: {
-      outcome: 'failed',
-      exception:
-        typeof tag === 'string'
-          ? tag
-          : error instanceof Error
-            ? error.name
-            : 'unknown',
-      ...behavior,
+  record(
+    {
+      key,
+      kind: 'invocation',
+      detail: {
+        outcome: 'failed',
+        exception:
+          typeof tag === 'string'
+            ? tag
+            : error instanceof Error
+              ? error.name
+              : 'unknown',
+        ...behavior,
+      },
     },
-  }, assertionsBefore);
+    assertionsBefore,
+  );
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
@@ -280,6 +291,7 @@ export function ɵrecordRouteActivationProof(
     routePath: string;
     routeCollection?: string;
     outcome: 'activated' | 'failed';
+    renderedException?: string;
     guards?: readonly string[];
   }>,
 ): void {
@@ -297,7 +309,13 @@ export function ɵrecordRouteActivationProof(
   record({
     key: `route-activation:${event.routePath.replace(/#\d+/g, '')}`,
     kind: 'route',
-    detail: { outcome: event.outcome, ...(behavior ? { behavior } : {}) },
+    detail: {
+      outcome: event.outcome,
+      ...(behavior ? { behavior } : {}),
+      ...(event.renderedException
+        ? { exception: event.renderedException, rendered: true as const }
+        : {}),
+    },
   });
 }
 

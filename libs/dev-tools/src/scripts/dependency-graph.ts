@@ -2491,6 +2491,43 @@ function routeBuilderCall(element: Node): CallExpression | undefined {
   return undefined;
 }
 
+/**
+ * The exception tags whose handler calls `renderComponent`, in the third
+ * argument of `craftRoute` or in the route's `handleExceptions`. Read from
+ * object literals only: a map or a handler declared elsewhere is left out, so
+ * the graph never claims a render it has not read.
+ */
+function renderedExceptionTags(
+  object: ObjectLiteralExpression,
+  builderCall: CallExpression | undefined,
+): string[] {
+  const tags = new Set<string>();
+  for (const map of [
+    builderCall?.getArguments()[2],
+    object
+      .getProperty('handleExceptions')
+      ?.asKind(SyntaxKind.PropertyAssignment)
+      ?.getInitializer(),
+  ]) {
+    for (const property of map
+      ?.asKind(SyntaxKind.ObjectLiteralExpression)
+      ?.getProperties() ?? []) {
+      if (!Node.isPropertyAssignment(property)) continue;
+      const renders = property
+        .getDescendantsOfKind(SyntaxKind.CallExpression)
+        .some((call) =>
+          /(^|\.)renderComponent$/.test(call.getExpression().getText()),
+        );
+      const name = property.getNameNode();
+      if (renders)
+        tags.add(
+          Node.isStringLiteral(name) ? name.getLiteralText() : name.getText(),
+        );
+    }
+  }
+  return [...tags].sort();
+}
+
 function collectRoutes(
   builder: GraphBuilder,
   sourceFiles: readonly SourceFile[],
@@ -2521,6 +2558,7 @@ function collectRoutes(
           (builderCall ? getStringArgument(builderCall, 0) : undefined) ??
           '<dynamic>';
         const label = `${collectionName}:${path}`;
+        const renderedExceptions = renderedExceptionTags(object, builderCall);
         const route: RouteInfo = {
           node: addNode(
             builder,
@@ -2541,6 +2579,7 @@ function collectRoutes(
                 hasErrorComponent: Boolean(
                   object.getProperty('errorComponent'),
                 ),
+                ...(renderedExceptions.length ? { renderedExceptions } : {}),
               },
             },
             object,

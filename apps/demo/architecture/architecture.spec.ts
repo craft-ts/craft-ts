@@ -351,6 +351,9 @@ describe('demo architecture', () => {
       const appDir = `${rootDir}/apps/demo`;
       const report = behaviorObligationsReport(graph.graph, {
         sourceRoots: ['apps/demo/src'],
+        // A quiet day: the report is always empty, so the route renders the
+        // empty report and never activates. That render is what it owes.
+        routeRenders: { 'route:slowPage:quiet': 'REPORT_EMPTY' },
         base: readBehaviorCatalogAtBase({
           rootDir,
           catalogPath: 'apps/demo/architecture/behaviors.catalog.ts',

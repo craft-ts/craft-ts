@@ -2,8 +2,9 @@
  * Which obligations of the behaviour catalog a test's trace proves.
  *
  * A proof is read from what ran, never from what a test claims: an invocation
- * that succeeded, a server function that answered, a route that activated, a
- * typed exception that surfaced. The trace is the normalised session trace of
+ * that succeeded, a server function that answered, a route that activated (or,
+ * for a route the catalog declares as such, rendered its handler's component
+ * for the declared exception), a typed exception that surfaced. The trace is the normalised session trace of
  * `@craft-ts/session-trace`, taken structurally — dev-tools depends on no
  * other package.
  *
@@ -73,12 +74,17 @@ export function behaviorProofSteps(
   const invoked = new Map<string, string[]>();
   const routes = new Map<string, string[]>();
   const exceptions = new Map<string, string[]>();
+  /** Route id → the exception it renders for instead of activating. */
+  const renders = new Map<string, string>();
   const ids = new Set<string>();
   for (const entry of catalog.behaviors) {
     ids.add(entry.id);
     if (INVOKED_KINDS.has(entry.kind))
       push(invoked, ownerAndName(entry.id), entry.id);
-    if (entry.kind === 'route') push(routes, routePath(entry.id), entry.id);
+    if (entry.kind === 'route') {
+      push(routes, routePath(entry.id), entry.id);
+      if (entry.renders) renders.set(entry.id, entry.renders);
+    }
     if (entry.kind === 'http-exception')
       push(exceptions, entry.id.slice(entry.id.lastIndexOf('#') + 1), entry.id);
   }
@@ -124,22 +130,25 @@ export function behaviorProofSteps(
       const id = `guard:${String(step.detail['behavior'])}`;
       if (ids.has(id)) prove(id, step.key);
     }
-    if (
-      step.kind === 'route' &&
-      step.key.startsWith('route-activation:') &&
-      step.detail['outcome'] === 'activated'
-    ) {
+    if (step.kind === 'route' && step.key.startsWith('route-activation:')) {
       // Named by the runtime as the catalog names it (`coverage:`); a step
       // without the name proves a route only when its path is unique.
       const named = step.detail['behavior'];
-      if (typeof named === 'string') {
-        if (ids.has(`route:${named}`)) prove(`route:${named}`, step.key);
-      } else {
-        prove(
-          unique(routes.get(step.key.slice('route-activation:'.length))),
-          step.key,
-        );
-      }
+      const id =
+        typeof named === 'string'
+          ? `route:${named}`
+          : unique(routes.get(step.key.slice('route-activation:'.length)));
+      if (!id || !ids.has(id)) continue;
+      const tag = renders.get(id);
+      // Each route is proven by the one thing the catalog says it does. A
+      // failure proves nothing by itself: a broken route fails too.
+      const proves =
+        tag === undefined
+          ? step.detail['outcome'] === 'activated'
+          : step.detail['outcome'] === 'failed' &&
+            step.detail['rendered'] === true &&
+            step.detail['exception'] === tag;
+      if (proves) prove(id, step.key);
     }
   }
   return proven;
@@ -161,6 +170,8 @@ export type BehaviorStepMatch =
       behavior: string;
       /** Whether the path alone tells the route, for a step without its name. */
       uniquePath: boolean;
+      /** Shown by the render for this exception, not by an activation. */
+      renders?: string;
     }>
   | Readonly<{ step: 'server-fn'; id: string }>;
 
@@ -203,6 +214,7 @@ export function behaviorStepMatches(
         path: routePath(entry.id),
         behavior: entry.id.slice('route:'.length),
         uniquePath: routes.get(routePath(entry.id)) === 1,
+        ...(entry.renders ? { renders: entry.renders } : {}),
       });
     if (entry.kind === 'server-function')
       matches.set(entry.id, {

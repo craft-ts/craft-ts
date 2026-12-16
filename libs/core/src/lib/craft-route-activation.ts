@@ -10,6 +10,14 @@ export type CraftRouteActivationEvent = Readonly<{
   routeCollection?: string;
   componentName?: string;
   outcome: 'activated' | 'failed';
+  /**
+   * The tag of the exception whose `handleExceptions` handler answered
+   * `renderComponent(...)`, once that component is mounted in the outlet. The
+   * route did not activate (`outcome: 'failed'`), but it did what it declares.
+   * Absent for every other failure: a thrown error, the global error
+   * component, a redirect, a handler's component that could not be loaded.
+   */
+  renderedException?: string;
   /** The guards the route passed before it activated (`canActivate`…). */
   guards?: readonly string[];
   error?: string;
@@ -28,9 +36,7 @@ type CraftRouteActivationTracker = {
   ): CraftRouteActivationEvent;
   waitFor(url: string, timeoutMs?: number): CraftRouteActivationWaiter;
   waitForNext(url: string, timeoutMs?: number): CraftRouteActivationWaiter;
-  subscribe(
-    listener: (event: CraftRouteActivationEvent) => void,
-  ): () => void;
+  subscribe(listener: (event: CraftRouteActivationEvent) => void): () => void;
 };
 
 type PendingActivation = {
@@ -123,7 +129,8 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
         else
           waiter.reject(
             new Error(
-              published.error ?? `Route activation failed for ${published.url}.`,
+              published.error ??
+                `Route activation failed for ${published.url}.`,
             ),
           );
       }
@@ -140,8 +147,7 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
               ? Promise.resolve(currentEvent)
               : Promise.reject(
                   new Error(
-                    currentEvent.error ??
-                      `Route activation failed for ${url}.`,
+                    currentEvent.error ?? `Route activation failed for ${url}.`,
                   ),
                 ),
           cancel: () => undefined,

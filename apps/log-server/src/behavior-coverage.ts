@@ -19,7 +19,13 @@ export const BEHAVIOR_COVERAGE_FILE = '.craft/behavior-coverage.json';
 export type BehaviorStepMatch =
   | Readonly<{ step: 'invocation'; outcome: 'succeeded'; target: string }>
   | Readonly<{ step: 'invocation'; outcome: 'failed'; exception: string }>
-  | Readonly<{ step: 'route'; path: string; behavior?: string; uniquePath?: boolean }>
+  | Readonly<{
+      step: 'route';
+      path: string;
+      behavior?: string;
+      uniquePath?: boolean;
+      renders?: string;
+    }>
   | Readonly<{ step: 'server-fn'; id: string }>;
 
 export type BehaviorCoverageEntry = Readonly<{
@@ -52,15 +58,20 @@ export type AppBehaviorCoverage = Readonly<{
 export type SessionSteps = Readonly<{
   id: string;
   createdAt: string;
-  steps: readonly Pick<SessionTraceStep, 'key' | 'kind' | 'detail' | 'eventId'>[];
+  steps: readonly Pick<
+    SessionTraceStep,
+    'key' | 'kind' | 'detail' | 'eventId'
+  >[];
 }>;
 
 const MAX_OBSERVATIONS = 3;
 
-export function readBehaviorCoverage(appDir: string): Readonly<{
-  app: string;
-  behaviors: readonly BehaviorCoverageEntry[];
-}> | undefined {
+export function readBehaviorCoverage(appDir: string):
+  | Readonly<{
+      app: string;
+      behaviors: readonly BehaviorCoverageEntry[];
+    }>
+  | undefined {
   const path = join(resolve(appDir), BEHAVIOR_COVERAGE_FILE);
   if (!existsSync(path)) return undefined;
   try {
@@ -69,9 +80,11 @@ export function readBehaviorCoverage(appDir: string): Readonly<{
       app?: unknown;
       behaviors?: unknown;
     };
-    if (parsed.version !== 1 || !Array.isArray(parsed.behaviors)) return undefined;
+    if (parsed.version !== 1 || !Array.isArray(parsed.behaviors))
+      return undefined;
     return {
-      app: typeof parsed.app === 'string' ? parsed.app : basename(resolve(appDir)),
+      app:
+        typeof parsed.app === 'string' ? parsed.app : basename(resolve(appDir)),
       behaviors: parsed.behaviors as BehaviorCoverageEntry[],
     };
   } catch {
@@ -84,7 +97,8 @@ export function stepShowsBehavior(
   step: SessionSteps['steps'][number],
 ): boolean {
   if (match.step === 'invocation') {
-    if (step.kind !== 'invocation' || !step.key.startsWith('invocation:')) return false;
+    if (step.kind !== 'invocation' || !step.key.startsWith('invocation:'))
+      return false;
     if (step.detail['outcome'] !== match.outcome) return false;
     // The runtime names each invocation as the catalog does (`cart.add`).
     return 'target' in match
@@ -92,12 +106,21 @@ export function stepShowsBehavior(
       : String(step.detail['exception']) === match.exception;
   }
   if (match.step === 'route') {
-    if (step.kind !== 'route' || step.detail['outcome'] !== 'activated') return false;
+    if (step.kind !== 'route') return false;
+    // A route that never activates is shown by the render it declares.
+    const shown =
+      match.renders === undefined
+        ? step.detail['outcome'] === 'activated'
+        : step.detail['outcome'] === 'failed' &&
+          step.detail['rendered'] === true &&
+          step.detail['exception'] === match.renders;
+    if (!shown) return false;
     // Named as the catalog names it; a session recorded before, by a unique path.
     const named = step.detail['behavior'];
     return typeof named === 'string' && match.behavior !== undefined
       ? named === match.behavior
-      : step.key === `route-activation:${match.path}` && match.uniquePath !== false;
+      : step.key === `route-activation:${match.path}` &&
+          match.uniquePath !== false;
   }
   return (
     step.kind === 'http' &&
@@ -112,7 +135,11 @@ export function behaviorCoverageWithObservations(
   sessions: readonly SessionSteps[],
 ): AppBehaviorCoverage[] {
   const newestFirst = [...sessions].sort((left, right) =>
-    left.createdAt < right.createdAt ? 1 : left.createdAt > right.createdAt ? -1 : 0,
+    left.createdAt < right.createdAt
+      ? 1
+      : left.createdAt > right.createdAt
+        ? -1
+        : 0,
   );
   return apps.map((app) => ({
     app: app.app,
@@ -124,7 +151,11 @@ export function behaviorCoverageWithObservations(
             stepShowsBehavior(behavior.match as BehaviorStepMatch, candidate),
           );
           if (step)
-            observations.push({ sessionId: session.id, createdAt: session.createdAt, eventId: step.eventId });
+            observations.push({
+              sessionId: session.id,
+              createdAt: session.createdAt,
+              eventId: step.eventId,
+            });
           if (observations.length === MAX_OBSERVATIONS) break;
         }
       }

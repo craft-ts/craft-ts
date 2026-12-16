@@ -255,6 +255,30 @@ describe('behaviour proof recording', () => {
     ]);
   });
 
+  it('records the exception a route rendered for, apart from a plain failure', () => {
+    ɵstartBehaviorProofRecording();
+    const tracker = CraftTestBed.runInCraftContext(() =>
+      ɵinjectCraftRouteActivationTracker(),
+    );
+    const quiet = {
+      url: '/quiet',
+      routePath: 'quiet',
+      routeCollection: 'slowPage',
+      outcome: 'failed',
+    } as const;
+    tracker.publish({ ...quiet, error: 'REPORT_EMPTY' });
+    tracker.publish({ ...quiet, renderedException: 'REPORT_EMPTY' });
+    expect(ɵstopBehaviorProofRecording().steps.map((s) => s.detail)).toEqual([
+      { outcome: 'failed', behavior: 'slowPage:quiet' },
+      {
+        outcome: 'failed',
+        behavior: 'slowPage:quiet',
+        exception: 'REPORT_EMPTY',
+        rendered: true,
+      },
+    ]);
+  });
+
   it('records the guards an activated route went through', () => {
     ɵstartBehaviorProofRecording();
     const tracker = CraftTestBed.runInCraftContext(() =>
