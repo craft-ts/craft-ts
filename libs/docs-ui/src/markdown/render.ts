@@ -3,8 +3,8 @@
  *
  * Every block of the tree has exactly one place here, and the place is a
  * component or a sheet class, never a string of HTML: `callout` is a
- * `DocCallout`, `code` is a `DocCode`, a heading is an `h2` carrying a class
- * from the prose sheet.
+ * `DocCallout`, `code` is a `DocCode`, a heading is a `heading()` at its authored
+ * depth, carrying a class from the prose sheet.
  */
 import {
   a,
@@ -13,12 +13,9 @@ import {
   details,
   div,
   h,
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
+  heading,
+  headingRoot,
+  headingSection,
   img,
   li,
   ol,
@@ -96,6 +93,20 @@ export const renderBlocks = (
     renderBlock(block, components, `${path}${index}`),
   );
 
+// A Markdown heading keeps the level its author wrote: it is content, so it opens
+// its own outline and nests down to that level, wherever the page is composed.
+const headingAt = (
+  level: number,
+  props: { readonly id: string; readonly class: unknown },
+  children: CraftNodeChild[],
+): CraftNodeChild =>
+  headingRoot([
+    Array.from({ length: level - 1 }).reduce<CraftNodeChild>(
+      (nested) => headingSection([nested]),
+      heading(props, children),
+    ),
+  ]);
+
 function renderBlock(
   block: Block,
   components: DocComponents,
@@ -115,23 +126,21 @@ function renderBlock(
           '#',
         ),
       ];
-      // A Markdown heading keeps the level its author wrote: it is the one place
-      // where an absolute level is the content, not a composition accident.
-      // One helper per level keeps every class a plain member, so the set of
-      // classes a page can carry stays enumerable.
+      // One class per level, each a plain member, so the set of classes a page
+      // can carry stays enumerable.
       switch (block.level) {
         case 1:
-          return h1({ id: block.id, class: proseUi.h1 }, children);
+          return headingAt(1, { id: block.id, class: proseUi.h1 }, children);
         case 2:
-          return h2({ id: block.id, class: proseUi.h2 }, children);
+          return headingAt(2, { id: block.id, class: proseUi.h2 }, children);
         case 3:
-          return h3({ id: block.id, class: proseUi.h3 }, children);
+          return headingAt(3, { id: block.id, class: proseUi.h3 }, children);
         case 4:
-          return h4({ id: block.id, class: proseUi.h4 }, children);
+          return headingAt(4, { id: block.id, class: proseUi.h4 }, children);
         case 5:
-          return h5({ id: block.id, class: proseUi.h4 }, children);
+          return headingAt(5, { id: block.id, class: proseUi.h4 }, children);
         case 6:
-          return h6({ id: block.id, class: proseUi.h4 }, children);
+          return headingAt(6, { id: block.id, class: proseUi.h4 }, children);
       }
       return null as never;
     }
