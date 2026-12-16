@@ -1,16 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "composite": true,
-    "noEmit": false,
-    "types": [
-      "node",
-      "vitest/globals"
-    ],
+    "types": ["node", "vitest/globals"],
     "module": "esnext",
     "moduleResolution": "bundler"
   },
-  "include": [
-    "architecture/**/*.ts"
-  ]
+  "include": ["architecture/**/*.ts"]
 }

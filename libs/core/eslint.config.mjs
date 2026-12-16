@@ -68,6 +68,13 @@ export default [
     },
   },
   {
+    // Public-surface type tests import `@craft-ts/core` by its published name
+    // on purpose (see tsconfig.public-surface.json): a relative path would
+    // test the sources instead of what a consumer can reach.
+    files: ['**/type-tests/**/*.ts'],
+    rules: { '@nx/enforce-module-boundaries': 'off' },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},

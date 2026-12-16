@@ -84,9 +84,6 @@
     },
     {
       "path": "../../libs/dev-tools"
-    },
-    {
-      "path": "./tsconfig.architecture.json"
     }
   ]
 }
