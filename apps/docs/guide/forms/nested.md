@@ -163,6 +163,26 @@ B is removed, selecting B returns `undefined` and old field bindings cannot
 mutate the remaining items. The positional `selectField(index)` API is unchanged
 when no identifier is configured.
 
+### Reading an exposed form member from a component
+
+A service can expose a field with `craftExpose`. A component then reads it
+through the service shortcut, and a shortcut chain resolves with `yield*`:
+
+```ts
+// In the service:
+yield* craftExpose('fields', board.form.selectFields());
+
+// In a component, binding the field of the row whose id is `id`:
+CraftFieldDirective(function* () {
+  return yield* Board.fields.selectField(id).title();
+});
+```
+
+A call on the chain without `yield*` returns a generator, not a value:
+`Board.fields.selectField(id).title()` is typed `Generator`, so it cannot be
+used as a string or a field. The identifier is resolved when the field is
+written, so a row stays bound after an earlier row is removed.
+
 Use `insertSubFormField` with a `FieldLens` for a derived branch whose value
 is not stored directly. The Mega Form example keeps one array state, renders
 with `forms()` and `items()`, and uses `CraftFieldDirective` on each text input.

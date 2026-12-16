@@ -415,6 +415,18 @@ type DeepInjectPropertyShortcuts<
       : {};
 
 /**
+ * The value whose members a called shortcut exposes. A call that may find
+ * nothing (`selectRow(id)` returns the row or `undefined`) designates the row's
+ * members, as the optional chain `selectRow(id)?.title` does; a call that only
+ * ever returns nothing keeps what it returns.
+ */
+type ShortcutDefinedMembers<Value> = [
+  Exclude<Value, null | undefined>,
+] extends [never]
+  ? Value
+  : Exclude<Value, null | undefined>;
+
+/**
  * The members of a member a shortcut reaches: all of them, bar the brand of a
  * settled read.
  *
@@ -423,10 +435,20 @@ type DeepInjectPropertyShortcuts<
  * (`View.total[brand].exceptions._tag`) intersected with the brand, and the
  * exception codes a `catchNode` reads off `View.total` stopped being the codes.
  *
+ * The validation metadata of a form field (`CRAFT_FIELD_VALIDATION_CASES`,
+ * `CRAFT_FIELD_VALIDATORS`) is carried by the same brand and is left out too:
+ * mapped as a member, its key held a shortcut intersected with the metadata
+ * itself, and a field exposed by `craftExpose` reduced to `never`.
+ *
  * The other symbol keys stay: a shortcut is recognised as a reactive read by
  * the brands of the member it reaches, by the lint rules among others.
  */
-type ShortcutNestedKeys<Value> = Exclude<keyof Value, keyof CraftSettledBrand>;
+type ShortcutNestedKeys<Value> = Exclude<
+  keyof Value,
+  | keyof CraftSettledBrand
+  | typeof CRAFT_FIELD_VALIDATION_CASES
+  | typeof CRAFT_FIELD_VALIDATORS
+>;
 
 type NestedInjectPropertyShortcuts<
   Scope extends ConcreteServiceScope,
@@ -668,7 +690,7 @@ export type NestedYieldPropertyShortcut<
               Metadata,
               Key,
               NestedKey,
-              ResolveGeneratorResult<Result>,
+              ShortcutDefinedMembers<ResolveGeneratorResult<Result>>,
               ShortcutDepthBudget
             >
         : {}
@@ -878,7 +900,7 @@ export type DeepYieldPropertyShortcut<
               Metadata,
               Key,
               NestedKey,
-              ResolveGeneratorResult<Result>,
+              ShortcutDefinedMembers<ResolveGeneratorResult<Result>>,
               Budget
             >
         : {}
