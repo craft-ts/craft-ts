@@ -492,17 +492,35 @@ function resolveRelease(argument) {
   return parseMetadata(output);
 }
 
+/**
+ * The `## <version>` entry is written before the release runs, because
+ * `extract-changelog` refuses to publish without it. It can therefore already
+ * be committed when the manifests are not, and the release has nothing left to
+ * change in CHANGELOG.md.
+ */
+export function changelogIsAlreadyWritten(contents, version) {
+  try {
+    extractChangelogEntry(contents, version);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function releaseChangelogIsAlreadyWritten(version) {
+  return changelogIsAlreadyWritten(
+    readFileSync(join(workspaceRoot, 'CHANGELOG.md'), 'utf8'),
+    version,
+  );
+}
+
 function releaseIsAlreadyPrepared(version) {
   try {
     for (const pkg of releasePackages) {
       const manifest = readJson(join(workspaceRoot, pkg.sourceManifest));
       if (manifest.version !== version) return false;
     }
-    extractChangelogEntry(
-      readFileSync(join(workspaceRoot, 'CHANGELOG.md'), 'utf8'),
-      version,
-    );
-    return true;
+    return releaseChangelogIsAlreadyWritten(version);
   } catch {
     return false;
   }
@@ -840,6 +858,9 @@ async function main(args) {
     'tools/release.mjs',
     'assert-changes',
     ...(releaseIsPrepared ? ['--allow-subset'] : []),
+    ...(releaseChangelogIsAlreadyWritten(release.version)
+      ? ['--changelog-already-written']
+      : []),
   ]);
 
   syncDemoWorkspace(

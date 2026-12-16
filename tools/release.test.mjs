@@ -27,6 +27,7 @@ import {
   filterReleaseChanges,
   parseReleaseVersion,
   releasePackages,
+  assertFileNames,
   releaseTrackedFiles,
   resolveReleaseVersion,
   unpublishedNpmPackPaths,
@@ -188,6 +189,36 @@ test('ignores the generated paths it is given during release validation', () => 
       ['tmp/generated'],
     ),
     ['CHANGELOG.md', 'libs/core/package.json'],
+  );
+});
+
+test('accepts a release whose changelog entry is already committed', () => {
+  const withoutChangelog = releaseTrackedFiles.filter(
+    (path) => path !== 'CHANGELOG.md',
+  );
+
+  // Without the flag the release aborts after its preflight, which is what
+  // broke the 0.14.0 publication: the entry had to exist beforehand, so the
+  // release had nothing left to change in CHANGELOG.md.
+  assert.throws(
+    () => assertFileNames(withoutChangelog),
+    /Release changes must be exactly/,
+  );
+  assert.doesNotThrow(() => assertFileNames(withoutChangelog, false, true));
+
+  // The full set stays valid: a changelog written by the release itself is
+  // still the normal case.
+  assert.doesNotThrow(() => assertFileNames(releaseTrackedFiles, false, true));
+
+  // Relaxing the completeness check must not relax the safety check.
+  assert.throws(
+    () =>
+      assertFileNames(
+        [...withoutChangelog, 'libs/core/src/index.ts'],
+        false,
+        true,
+      ),
+    /unexpected files: libs\/core\/src\/index\.ts/,
   );
 });
 

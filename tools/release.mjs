@@ -581,12 +581,21 @@ function changedFiles(base, head) {
   return filterReleaseChanges([...new Set([...unstaged, ...staged])]).sort();
 }
 
-function assertChangedFiles(base, head, allowSubset = false) {
+function assertChangedFiles(
+  base,
+  head,
+  allowSubset = false,
+  changelogAlreadyWritten = false,
+) {
   const actual = changedFiles(base, head);
-  assertFileNames(actual, allowSubset);
+  assertFileNames(actual, allowSubset, changelogAlreadyWritten);
 }
 
-function assertFileNames(actual, allowSubset = false) {
+export function assertFileNames(
+  actual,
+  allowSubset = false,
+  changelogAlreadyWritten = false,
+) {
   actual = [...new Set(actual)].sort();
   const unexpected = actual.filter(
     (path) => !releaseTrackedFiles.includes(path),
@@ -597,9 +606,22 @@ function assertFileNames(actual, allowSubset = false) {
     );
   }
   if (allowSubset) return;
-  if (JSON.stringify(actual) !== JSON.stringify(releaseTrackedFiles)) {
+  // `extract-changelog` refuses to publish a version with no `## <version>`
+  // heading, so that entry is written before the release runs and can already
+  // be committed. The release then has nothing left to change in CHANGELOG.md,
+  // and requiring it among the changed files aborts a release that is correct.
+  // The entry is optional, not forbidden: a release that writes it itself stays
+  // the normal case.
+  const withoutChangelog = (paths) =>
+    changelogAlreadyWritten
+      ? paths.filter((path) => path !== 'CHANGELOG.md')
+      : paths;
+  if (
+    JSON.stringify(withoutChangelog(actual)) !==
+    JSON.stringify(withoutChangelog(releaseTrackedFiles))
+  ) {
     throw new Error(
-      `Release changes must be exactly ${releaseTrackedFiles.join(', ')}; received ${actual.join(', ') || 'none'}.`,
+      `Release changes must be exactly ${releaseTrackedFiles.join(', ')}${changelogAlreadyWritten ? ' (CHANGELOG.md optional, its entry is already committed)' : ''}; received ${actual.join(', ') || 'none'}.`,
     );
   }
 }
@@ -868,9 +890,19 @@ function main([command, ...args]) {
     case 'assert-group':
       assertReleaseGroup();
       break;
-    case 'assert-changes':
-      assertChangedFiles(args[0], args[1], args.includes('--allow-subset'));
+    case 'assert-changes': {
+      // Options must not land in `base`/`head`: `changedFiles` then reads a
+      // revision range instead of the working copy, and stops looking at the
+      // staged files a release puts there.
+      const revisions = args.filter((argument) => !argument.startsWith('--'));
+      assertChangedFiles(
+        revisions[0],
+        revisions[1],
+        args.includes('--allow-subset'),
+        args.includes('--changelog-already-written'),
+      );
       break;
+    }
     case 'assert-file-list':
       assertFileList(args[0]);
       break;
