@@ -170,6 +170,30 @@ forme des entrées, statuts, adresses, profondeur et taille. Avec une politique,
 les erreurs de query ne sont jamais transférées, et l'échappement
 anti-`</script>` est conservé.
 
+## Enregistrements de session et agents
+
+`@craft-ts/ai` retient, d'après leur nom, les mêmes valeurs que le transfert SSR
+dans les enregistrements et dans `app.state` / `app.diff`, masque les JSON Web
+Tokens, et le signale par `CRAFT_RECORDING_SENSITIVE_WITHHELD`. C'est le même
+filet : un secret sous un autre nom, dans un texte libre ou en argument
+positionnel est enregistré et lu par l'agent.
+
+**Les points de reprise de la reprise guidée gardent l'état et le stockage en
+clair**, sur le disque, pour pouvoir les restaurer.
+
+**Les outils `registry.*` montrent l'état en clair, par conception.** Ils
+n'atteignent une application que si elle importe `@craft-ts/core/devtools`
+(l'entrée principale ne le charge pas, un test l'atteste) : ne pas les brancher
+sur un build de production qui porte de vrais secrets.
+
+**Si une session a été enregistrée avec la 0.13 ou avant**, elle garde ses
+secrets : la mise à jour ne réécrit rien.
+
+- Supprimer `<DEBUG_SESSION_DIR>` (`.debug-sessions` par défaut), les sessions
+  exportées et les enregistrements `__sessions__`.
+- Renouveler tout secret parti chez un agent ou dans un dépôt : un fichier commité
+  reste dans son historique.
+
 ## DOM et HTML
 
 - `safeUrl(value, options?)` — relatif, `http(s)`, `mailto:`, `tel:`.

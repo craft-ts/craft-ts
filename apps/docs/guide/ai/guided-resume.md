@@ -219,6 +219,13 @@ them, and an unreachable catalog only adds a warning.
   argument of a method is recorded and reaches the agent. Keep it out yourself:
   `data-craft-sensitive` on a form field, `transfer: false` on a primitive to
   keep it from `app.state`.
+- **The registry shows live state in clear, by design.** `provideCraftDevTools`
+  also answers `registry.*`, which masks nothing, so never wire it into a
+  production build holding real secrets.
+- **Recordings made with 0.13 or earlier keep their secrets.** Upgrading does
+  not rewrite them: delete `<DEBUG_SESSION_DIR>` (`.debug-sessions` by default),
+  exported session files and `__sessions__` recordings. Rotate a secret that
+  reached an agent or a repository: a committed file stays in its history.
 - **Write barrier.** Once launched, the tab holds writes (`fetch` or
   `XMLHttpRequest` with a body) to another origin than its own or loopback,
   and journals the others; a server function named like a read is counted,
