@@ -36,9 +36,7 @@ type CraftRouteActivationTracker = {
   ): CraftRouteActivationEvent;
   waitFor(url: string, timeoutMs?: number): CraftRouteActivationWaiter;
   waitForNext(url: string, timeoutMs?: number): CraftRouteActivationWaiter;
-  subscribe(
-    listener: (event: CraftRouteActivationEvent) => void,
-  ): () => void;
+  subscribe(listener: (event: CraftRouteActivationEvent) => void): () => void;
 };
 
 type PendingActivation = {
@@ -131,7 +129,8 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
         else
           waiter.reject(
             new Error(
-              published.error ?? `Route activation failed for ${published.url}.`,
+              published.error ??
+                `Route activation failed for ${published.url}.`,
             ),
           );
       }
@@ -148,8 +147,7 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
               ? Promise.resolve(currentEvent)
               : Promise.reject(
                   new Error(
-                    currentEvent.error ??
-                      `Route activation failed for ${url}.`,
+                    currentEvent.error ?? `Route activation failed for ${url}.`,
                   ),
                 ),
           cancel: () => undefined,

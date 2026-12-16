@@ -1943,9 +1943,7 @@ describe('CraftRouterOutlet publishing a change', () => {
     const outlet = setup();
     const meta = makeMeta({ stayMs: 0, blankMs: 0 });
     outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
-    const { seen, stop } = witness(
-      () => String(meta.guardDataSink?.()),
-    );
+    const { seen, stop } = witness(() => String(meta.guardDataSink?.()));
 
     deferred.resolve({
       kind: 'data',

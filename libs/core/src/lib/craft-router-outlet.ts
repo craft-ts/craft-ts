@@ -499,10 +499,7 @@ export class CraftRouterOutletController {
     }
     const component = this.resolveRouteComponent(match);
 
-    if (
-      !meta ||
-      (!meta.match && !meta.guard && !meta.holdUntil)
-    ) {
+    if (!meta || (!meta.match && !meta.guard && !meta.holdUntil)) {
       this.showComponent(
         component,
         this._activeRouteInjector,
@@ -1150,9 +1147,7 @@ function canReuseActivation(
   if (current.route !== next.route) {
     return false;
   }
-  return meta?.holdUntil
-    ? isSameActivation(current, next)
-    : true;
+  return meta?.holdUntil ? isSameActivation(current, next) : true;
 }
 
 function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {
