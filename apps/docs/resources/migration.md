@@ -161,6 +161,74 @@ Upgrade every `@craft-ts/*` package together, then work through the entries
 that apply to your application. Coming from 0.12, apply
 [Upgrading to 0.13](#upgrading-to-0-13) first.
 
+If your server transfers state to the browser, start with the next entry: you
+may have secrets to rotate.
+
+### Security: rotate the secrets that 0.13 wrote into the HTML {#rotate-transferred-secrets}
+
+In 0.13 and earlier, the built-in filter on sensitive names never matched a
+primitive by its own name: a primitive named `token` or `password` was written
+into the HTML in clear. It never recognised camelCase names either:
+`accessToken`, `refreshToken`, `authToken`, `passwordHash`, `clientSecret`,
+`userPassword`, `jwt` and `credentials` were sent, as primitive names and as
+object keys.
+
+This concerns applications whose `transfer.mode` is `'allowlist'` (with a listed
+primitive that has such a name, or holds such a key) or `'legacy'`, and direct
+calls of `captureCraftTransferSnapshot` without a policy. The default, `'deny'`,
+transfers nothing.
+
+1. Find out what **0.13** wrote. In the pages it rendered, look in the snapshot
+   script (`<script id="__CRAFT_TRANSFER__">`) for the values of your listed
+   primitives (of every primitive in `'legacy'` mode), including the fields
+   inside them. A page rendered by 0.14 does not show this: it no longer sends
+   the names it recognises.
+2. If a secret was rendered by 0.13 or earlier, **rotate it** and purge the
+   caches that may hold those pages.
+3. Do not rely on the filter. Use `mode: 'allowlist'`, list only what may be
+   public, and give every listed primitive that can hold a secret a
+   [`transfer.redact`](#transfer-redactors-are-keyed-by-address) entry that
+   removes it (returning `undefined` sends nothing for that primitive).
+4. Check your allowlist again. `transfer.allow` entries are now matched without
+   their `#n` ordinals: an entry that had silently stopped matching in 0.13
+   matches again, so check that every listed primitive may be written into the
+   HTML.
+5. After the upgrade, look at the HTML your server renders, in the same script,
+   for the values of your listed primitives: a secret under a name the filter
+   does not recognise is still sent.
+
+The filter remains a safety net on names, not a protection. It does not look for
+secrets inside values: a secret held under `value`, `data`, `userPass`,
+`accesstoken`, `otp` or inside a text is sent.
+
+#### Fewer primitives are transferred
+
+A primitive whose own name, or one of whose object keys, at any depth, is
+treated as sensitive (`token`, `accessToken`, `password`, `session`, …) now
+stays on the server as a whole. It starts from its initializer or loads again.
+0.13 removed a key such as `token` and sent the rest of the object.
+`CRAFT_TRANSFER_SENSITIVE_WITHHELD` names the primitive and the key, in
+`'legacy'` mode too. If the field is not a secret, rename it: there is no
+exception by name, and `transfer.redact` does not bring a withheld primitive
+back. `tokenExpiresAt`, `passwordPolicy`, `sessionId`, `userSession`, `tokens`,
+`designTokens`, `nextPageToken` and `cookies` still travel.
+
+### Session recordings, guided resume and `page` withhold more
+
+Values whose name says secret are now withheld, including names that 0.13 let
+through (`credentials`, `jwt`, `pwd`, `signingKey`, a bare `session`). A
+primitive, a source and the arguments of a method are judged on their own name,
+not only object keys, and a JSON Web Token is masked whatever its name. So what
+0.13 recorded may now read `[REDACTED]` or `craft-ref:…`, and `page` refuses to
+fill more fields.
+
+- Run your replays, resumes and recipes again. One that relied on such a value
+  can now fail until the live app or a person supplies it.
+- Check the scenarios that compare HTTP bodies exactly: they may no longer
+  match.
+- `CRAFT_RECORDING_SENSITIVE_WITHHELD` names what was left out of a recording.
+  Rename it if it holds nothing secret.
+
 ### `queryParams` only writes its own keys
 
 A `queryParams` used to replace the **whole** query string on every write, so
@@ -381,6 +449,21 @@ component operator:
 
 `withComponentProviders(cb)` is now `withProviders(cb)`, and `withProviders([...])` is `withProviders(() => [...])`; `craft-migrate-components --write` rewrites both.
 
+On a component, what `withProviders` builds changes too:
+
+- Wherever it sits in `.pipe(...)`, `withProviders` builds one stable scope per
+  rendered instance: the list and its order are fixed, and the services stay
+  alive when an input, the template or a host prop changes. Several
+  `withProviders` in a pipe keep their declaration order.
+- A provider that reads a signal in its factory no longer makes the scope
+  reactive: pass a reader (`Input<T>`) in the service's `$provided`, or choose
+  providers with `withDynamicProviders`.
+- An abstract service implemented with an exception raises it as soon as the
+  scope is built; the template no longer has to read the service for the
+  handlers to run.
+- The ESLint rule `craft-ts/require-fixed-component-provider-list` now targets
+  `withProviders`.
+
 ### Route `resolve` is replaced by `holdUntil`
 
 A route no longer awaits a value: it names the query it waits for, and the
@@ -475,6 +558,90 @@ no longer initialization exceptions, so routes and components stop asking for
 handlers that could not run. A handler for a code nothing can produce is a type
 error: delete those handlers, and handle the exception where the outcome is read
 (`exceptions()`, `settled(...)`). See [Exceptions](/guide/concepts/exceptions).
+
+### Behaviour that changes with no compile error
+
+Nothing reports these: check the code that relied on the former behaviour.
+
+- **Primitives are created when `yield*` runs them.** `state`, `query`,
+  `mutation`, `asyncProcess` and `craftMethod` used to be created by the call
+  itself. A call that is never driven by `yield*` or `craftUse(...)` now creates
+  nothing: no loader runs and nothing is registered.
+- **Query reactions follow mutation attempts, not statuses.**
+  `insertReactOnMutation` now runs once per attempt. A query created after a
+  mutation has resolved no longer applies that past result, a `set` or `update`
+  written directly on the mutation no longer runs the reaction, and a streaming
+  mutation runs `update` and `patch` for its first item only.
+- **Bound `value` and `checked` are controlled.** On an element that handles
+  `input` or `change`, the field is put back to the state's value as soon as the
+  handler returns. A handler that writes the bound state later (debounced, or
+  after an `await`) sees the field revert until the write lands: bind the field
+  to a state written at once, and debounce what reads it.
+- **One DOM handler, one publication.** The writes of a handler are batched, and
+  the DOM is updated once it returns, not between two writes. Inside any batch,
+  a value written back to what it was is no longer published.
+- **`insertFormSubmit` ignores a second `submit()`** while the previous one is
+  in flight. `concurrency: 'switch'` keeps the former behaviour.
+- **Nested routes load in parallel.** A child's `canActivate` and `holdUntil`
+  start as soon as the guards of its parent have passed, without waiting for the
+  data of the parent. A route whose guard or data needs what only exists once
+  the parent is displayed sets `resolveAfterParent: true`.
+- **`insertReloadOnFocus` listens through `BrowserWindow.eventTarget()`.** A
+  test that faked `BrowserWindow.onFocus` must fake that instead.
+
+### Stricter types and runtime checks
+
+- **DOM events.** `currentTarget` is typed from the element that carries the
+  handler, and `event.target` is no longer narrowed to that element. Remove
+  `(event: Event)` annotations, which widen `currentTarget` again.
+- **Dependency proofs.** A provided value left open no longer discharges a
+  requirement, a provider whose name widened to `string` proves nothing, and the
+  requirements of a query's generator `params` or `loader` now reach its owner.
+  An application that compiled can now report a missing provider it did miss.
+- **Validators and machines.** `cValidate` must return `CraftException` values
+  or `undefined`; any other value used to be ignored and now throws. In
+  `craftStateMachine`, a step without a context factory no longer exposes
+  `context: unknown`.
+- **Reaction types.** `mutationParams` is no longer wrapped in `NonNullable`,
+  and a literal returned by a state reaction no longer narrows the state it
+  targets.
+- **Component tests check their providers.**
+  `renderCraftComponent(Component, { providers })` refuses at compile time a
+  test that leaves a service of the component unprovided, and names it. Only a
+  fixed list proves a service; a component typed by hand or cast to `never` is
+  not checked.
+
+### New lint and architecture errors
+
+A project that upgrades can fail a check that passed.
+
+- **A primitive read in the component factory that declares it** is refused by
+  `craft-ts/no-component-primitive-read`: the read runs the factory again, which
+  declares a new primitive. Pass the reader to a binding, or declare the
+  primitive in the component's `craftService`. See
+  [Read a component's primitive where it is used](/guide/routing/eslint-rules#no-component-primitive-read).
+- **Abort checks in `query` loaders** are refused by
+  `craft-ts/no-dead-abort-check-in-query-loader`: `abortSignal.aborted`,
+  `reason`, `throwIfAborted()`, and a `finally` around a `yield`, never run once
+  the attempt is aborted. Release from
+  `abortSignal.addEventListener('abort', …)`, with
+  `request.then(release, release)`, or with `Effect.ensuring`.
+- **Other new errors in the `recommended` preset:** `no-attempt-params-replay`,
+  `no-external-state-mutator`, `no-multiple-source-emissions`,
+  `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`,
+  `prefer-boundary-shortcut` (autofix),
+  `require-craft-fields-in-submitted-forms` and `server-function-client-match`.
+  `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check`
+  (autofix) become errors.
+- **Wider rules.** `require-primitive-context` refuses a primitive other than
+  `state` declared inside an insertion, and `no-mirrored-resource-value` also
+  reports a state that copies a mutation or query value through a reaction.
+- **New warnings.** `require-listener-cleanup`, `no-mutation-bound-to-state`
+  and `no-event-started-timer`.
+- **Architecture graph.** The new rule `style-local-axis-bound` is an error and
+  `client-storage-write-ownership` a warning. The graph now reads the exception
+  handlers passed as third argument of `craftRoute`, so findings that were
+  hidden can appear.
 
 ## Upgrading to 0.13
 
