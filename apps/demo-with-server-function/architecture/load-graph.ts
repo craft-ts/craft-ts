@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import {
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
+  collectSchemaAxisBindings,
   createArchitectureGraph,
   mergeStyleDump,
 } from '@craft-ts/dev-tools/architecture-graph';
@@ -37,6 +38,7 @@ export async function loadArchitectureGraph() {
   const graph = analyzeDependencyGraph({
     rootDir: workspaceRoot,
     tsConfigFilePath: 'apps/demo-with-server-function/tsconfig.graph.json',
+    collectors: [collectSchemaAxisBindings],
     middlewareCapabilities: {
       'demo.request-audit': ['personal-data'],
       'demo.effect-audit': ['personal-data'],

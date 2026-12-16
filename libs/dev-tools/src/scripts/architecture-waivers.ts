@@ -38,6 +38,7 @@ export const ARCHITECTURE_RULE_NAMES = [
   'style-obligations-discharged',
   'no-dangling-css-vars',
   'no-global-stylesheet',
+  'state-axis-schema-bound',
   'no-unused-service',
   'fn-wrapper-di',
   'route-needs-stability-test',
@@ -65,6 +66,7 @@ export type ArchitectureWaiverTarget<
   | `client-storage-entry:${string}`
   | `obligation:${string}`
   | `css-var:${string}`
+  | `axis:${string}`
   | `service:${C['services'][number]}`
   | `fn-wrapper:${string}`
   | `route:${string}`

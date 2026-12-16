@@ -24,6 +24,7 @@
     "@craft-ts/core": "^0.13.0",
     "@craft-ts/style": "^0.13.0",
     "@craft-ts/dev-tools": "^0.13.0",
+    "effect": ">=4.0.0-rc.112 || >=4.0.0",
     "tslib": "^2.3.0",
     "vite": "^8.2.2",
     "@playwright/test": ">=1.48.0",
@@ -37,6 +38,9 @@
       "optional": true
     },
     "@craft-ts/core": {
+      "optional": true
+    },
+    "effect": {
       "optional": true
     },
     "vite": {
@@ -64,6 +68,10 @@
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
+    },
+    "./schema-cases": {
+      "types": "./src/lib/schema-cases.d.ts",
+      "default": "./src/lib/schema-cases.js"
     },
     "./review": {
       "types": "./src/lib/review/index.d.ts",

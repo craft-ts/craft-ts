@@ -7,6 +7,7 @@ import { SERVICE_ARCHITECTURE_RULES } from './architecture-service-rules.ts';
 import { STABILITY_ARCHITECTURE_RULES } from './architecture-stability-rules.ts';
 import { FOLDER_LAYOUT_ARCHITECTURE_RULES } from './folder-layout-rule.ts';
 import { clientStorageWriteOwnershipFindings } from './architecture-client-storage.js';
+import { stateAxisSchemaBindingFindings } from './schema-axis-graph.ts';
 import {
   applyArchitectureWaivers,
   type ArchitectureRuleName,
@@ -5123,6 +5124,9 @@ export const DEFAULT_ARCHITECTURE_RULE_SEVERITY: Partial<
   // Runtime wrappers can span many injection contexts. Start opt-in until
   // each finding has been reviewed against the application's injector tree.
   'fn-wrapper-di': 'off',
+  // Needs `collectSchemaAxisBindings`, and most axes show interface state:
+  // an application turns it on and waives those.
+  'state-axis-schema-bound': 'off',
   // New obligations: reported first, raised to `error` once the tests exist.
   'route-needs-stability-test': 'warn',
   'looping-async-process-needs-budget': 'warn',
@@ -5248,6 +5252,7 @@ export function architectureReport(
     ...STABILITY_ARCHITECTURE_RULES,
     ...FOLDER_LAYOUT_ARCHITECTURE_RULES,
     ['client-storage-write-ownership', clientStorageWriteOwnershipFindings],
+    ['state-axis-schema-bound', stateAxisSchemaBindingFindings],
   ] as readonly (readonly [
     string,
     (graph: DependencyGraph) => readonly { target: string; message: string }[],
@@ -5640,3 +5645,4 @@ export {
 } from './architecture-waivers.ts';
 
 export { mergeStyleDump, type StyleDump } from './style-graph.ts';
+export { collectSchemaAxisBindings } from './schema-axis-graph.ts';

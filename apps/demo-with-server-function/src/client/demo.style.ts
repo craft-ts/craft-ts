@@ -287,6 +287,9 @@ export const demoNav = craftStyles('serverDemoNav', {
 /** Which button: the default action, or one that triggers a failure. */
 export const buttonTone = defineStateAxis('demoButton', ['danger']);
 
+/** Whether a product can be bought: the `available` field of the contract. */
+export const availability = defineStateAxis('availability', ['true', 'false']);
+
 /** The layout and the pieces every demo page shares. */
 export const demoPage = craftStyles('serverDemoPage', {
   shell: [
@@ -535,6 +538,7 @@ export const demoPage = craftStyles('serverDemoPage', {
     fontFamily(monospaceStack),
     fontWeight(num(700)),
     color(tone.successText),
+    when(availability.false, [color(tone.muted)]),
   ],
   empty: [
     display.grid,

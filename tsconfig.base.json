@@ -67,6 +67,9 @@
       "@craft-ts/style-testing/review-attest": [
         "./libs/style-testing/src/lib/review-attest.ts"
       ],
+      "@craft-ts/style-testing/schema-cases": [
+        "./libs/style-testing/src/lib/schema-cases.ts"
+      ],
       "@craft-ts/style-testing/digest": [
         "./libs/style-testing/src/lib/digest.ts"
       ],
