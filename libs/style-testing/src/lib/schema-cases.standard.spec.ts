@@ -74,6 +74,8 @@ describe('a schema read back from a CraftTS declaration', () => {
     const { cases } = schemaCases(contract.input);
     derivesTheSame(cases);
     expectTypeOf(cases[0]!.value).toEqualTypeOf<Order>();
+    // `output` is optional on a contract, and typed so.
+    derivesTheSame(schemaCases(contract.output!).cases);
   });
 
   it('is still typed and derivable from a client context', () => {

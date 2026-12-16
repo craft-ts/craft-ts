@@ -247,7 +247,8 @@ const reachesContentCases = (node: Node, seen = new Set<Node>()): boolean => {
 
 /** The `Type` side of the schema an expression holds. */
 const schemaValueType = (expression: Node): Type | undefined => {
-  const type = expression.getType();
+  // A contract's `output` is typed as possibly absent.
+  const type = expression.getType().getNonNullableType();
   const direct = type.getProperty('Type')?.getTypeAtLocation(expression);
   if (direct) return direct;
   // Widened to a Standard Schema: the output type is what is left.
@@ -314,9 +315,42 @@ const fieldAt = (root: Type, path: string, location: Node): Field | string => {
 
 const rootIdentifier = (expression: Node): Node =>
   Node.isPropertyAccessExpression(expression) ||
-  Node.isCallExpression(expression)
+  Node.isCallExpression(expression) ||
+  Node.isNonNullExpression(expression) ||
+  Node.isParenthesizedExpression(expression) ||
+  Node.isAsExpression(expression) ||
+  Node.isSatisfiesExpression(expression)
     ? rootIdentifier(expression.getExpression())
     : expression;
+
+/**
+ * Where the schema expression comes from. A local `const` that only names
+ * another reference is followed; one that builds a value is its own owner.
+ */
+const ownersOf = (expression: Node, seen = new Set<Node>()): readonly Node[] =>
+  declarationsOf(rootIdentifier(expression)).flatMap((declaration) => {
+    const initializer = Node.isVariableDeclaration(declaration)
+      ? declaration.getInitializer()
+      : undefined;
+    if (!initializer || seen.has(declaration) || !isReference(initializer)) {
+      return [declaration];
+    }
+    seen.add(declaration);
+    return ownersOf(initializer, seen);
+  });
+
+/** A name, or a path through one: nothing is called and nothing is built. */
+const isReference = (node: Node): boolean => {
+  if (Node.isIdentifier(node)) return true;
+  return (
+    (Node.isPropertyAccessExpression(node) ||
+      Node.isNonNullExpression(node) ||
+      Node.isParenthesizedExpression(node) ||
+      Node.isAsExpression(node) ||
+      Node.isSatisfiesExpression(node)) &&
+    isReference(node.getExpression())
+  );
+};
 
 const propertyOf = (
   object: ObjectLiteralExpression,
@@ -405,7 +439,7 @@ const bindAxes = (
         reject(field);
         continue;
       }
-      const owners = declarationsOf(rootIdentifier(schema));
+      const owners = ownersOf(schema);
       if (
         !owners.some(fromApplication) ||
         field.declarations.length === 0 ||

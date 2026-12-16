@@ -166,6 +166,50 @@ describe('a linked axis passes', () => {
     ]);
   });
 
+  it('accepts a schema typed as possibly absent, like a contract output', async () => {
+    expect(
+      await messages({
+        'src/api.ts': `
+          import { Schema } from 'effect';
+          import { Order } from './order';
+          export const contract: { output?: typeof Order } = {
+            output: Schema.toStandardSchemaV1(Order),
+          };
+        `,
+        'src/order.spec.ts': spec({
+          imports: `import { contract } from './api';`,
+          schema: 'contract.output!',
+        }),
+      }),
+    ).toEqual([]);
+    expect(
+      await messages({
+        'src/api.ts': `
+          import { Order } from './order';
+          export const contract: { output?: typeof Order } = { output: Order };
+        `,
+        'src/order.spec.ts': spec({
+          imports: `import { contract } from './api';`,
+          schema: 'contract.output',
+        }),
+      }),
+    ).toEqual([]);
+  });
+
+  it('follows a local name given to the application schema', async () => {
+    expect(
+      await messages({
+        'src/order.spec.ts': spec({
+          imports: `
+            import { Order } from './order';
+            const input = Order;
+          `,
+          schema: 'input',
+        }),
+      }),
+    ).toEqual([]);
+  });
+
   it('walks into array items and optional fields', async () => {
     expect(
       await messages({
@@ -276,6 +320,26 @@ describe('a broken link fails', () => {
             });
           `,
           schema: 'Copy',
+        }),
+      }),
+    ).toContain('the application does not declare');
+  });
+
+  it('a local name hides a redeclared schema', async () => {
+    expect(
+      await only({
+        'src/order.spec.ts': spec({
+          imports: `
+            import { Order } from './order';
+            const Copy: Schema.Schema<typeof Order.Type> = Schema.Struct({
+              status: Schema.Literals(['pending', 'paid']),
+              payment: Schema.Literals(['pending', 'paid']),
+              title: Schema.String,
+              lines: Schema.Array(Schema.Struct({ kind: Schema.optional(Schema.Literals(['gift', 'sale'])) })),
+            });
+            const input = Copy;
+          `,
+          schema: 'input',
         }),
       }),
     ).toContain('the application does not declare');
