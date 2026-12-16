@@ -247,26 +247,38 @@ its second argument. The function form now fails the render with
 while a primitive of the same name leaves unredacted is reported as
 `CRAFT_TRANSFER_REDACT_UNMATCHED`.
 
-### A list rendered with other rows drops its transferred values
+### List rows are no longer restored from the server
 
-A value transferred by the server used to go to a primitive by the `#n` creation
-ordinal of its address, or, when the snapshot held a single value, to whichever
-row asked first. A list that the browser rendered with other rows than the server
-could then show one row the data of another.
+The `#n` number of a primitive address only counts creations, so it does not say
+which row an instance belongs to. A list that the browser rendered with other
+items than the server could show one row the data of another.
 
-Now, when the browser creates a different number of instances of a primitive
-than the server held, none of them keeps a transferred value: a `state` goes
-back to its initializer, a resource loads again, and
-`CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged. A list rendered identically on
-both sides is restored as before.
+The browser now takes a transferred value only when all three hold:
 
-Rows are still matched by creation order, not by their `track` key: with the
-same number of rows, other items or another order take the server values by
-position. When rows can differ between server and browser, hold that data in one
-primitive above the repeated part.
+- the server had a single instance of the primitive's declaration (its host
+  chain and name);
+- the browser creates a single one (their `#n` numbers may differ);
+- neither is in a `forNode` row: a lone row counts, and so does content
+  projected into a row.
 
-The transfer snapshot gains an optional `untransferred` list of addresses. There
-is no codemod and no API to change.
+Otherwise nothing is restored: a `state` starts from its initializer, a query or
+another resource loads again, and `CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged,
+even when both sides render the same list. Outside lists, two instances of one
+declaration are not restored either.
+
+The server no longer writes the value of a row into the HTML. The snapshot has a
+new optional `untransferred` list of addresses: each row the policy would have
+sent, and the other unsent instances of a transferred declaration. The browser
+uses it to count the instances of the server.
+
+To keep the transfer, hold that data in one primitive above the repeated part.
+There is no codemod and no API to change.
+
+One limit remains, as in 0.13: the rule counts instances and does not compare
+their inputs. Outside `forNode`, two `ifNode` branches that render the same
+component with different inputs give one instance on each side. If the server
+and the browser do not take the same branch, the browser receives the value of
+the other one. Do not transfer such a primitive.
 
 ### Providers via pipe
 
