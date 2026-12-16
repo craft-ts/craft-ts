@@ -97,6 +97,10 @@ export interface DependencyGraphNodeRegistry {
   'client-function-middleware-misnamed': Record<string, unknown>;
   'fn-wrapper': Record<string, unknown>;
   handshake: Record<string, unknown>;
+  /** A `data-*` axis, added by the opt-in `collectSchemaAxisBindings`. */
+  'state-axis': Record<string, unknown>;
+  /** Says that collector ran, so an empty answer cannot read as a clean one. */
+  'schema-axis-scan': Record<string, unknown>;
   /** A Markdown page, added by the opt-in `createMarkdownDocsCollector`. */
   'doc-page': Record<string, unknown>;
 }

@@ -845,6 +845,14 @@ value from a read of the same client-storage entry and write it back. See
 [Client storage write ownership](/guide/testing/architecture/client-storage-write-ownership)
 for the supported backends, examples, and ways to give the entry one owner.
 
+### `state-axis-schema-bound`: opt-in data coverage of axes
+
+A `data-*` axis that no `schemaCases` binding feeds has variants no derived data
+case covers. The rule is **off by default** and needs the
+`collectSchemaAxisBindings` collector. See
+[State axes fed by schema data](/guide/testing/architecture/state-axis-schema-bound)
+for what makes a binding count and what the rule does not prove.
+
 ### `fn-wrapper-di`: opt-in review of wrapper dependencies
 
 `provideFnWrapper` runs in the injection context of each Craft factory it
