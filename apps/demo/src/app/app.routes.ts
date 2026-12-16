@@ -1,5 +1,6 @@
 import { loadCraftComponent } from '@craft-ts/component';
 import {
+  assertChildRouteMounts,
   assertExhaustiveRouteExceptions,
   craftExceptionHandler,
   craftRoute,
@@ -522,6 +523,8 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
   ),
   /* demo-route-end */
 ]);
+
+assertChildRouteMounts(demoRoutes);
 
 export const demoEnabledRoutePaths: ReadonlySet<string> = new Set(
   demoRoutes.META_PATHS.map(({ path }) => path),

@@ -1,4 +1,8 @@
-import { craftRoutes, assertExhaustiveRouteExceptions } from '@craft-ts/core';
+import {
+  assertChildRouteMounts,
+  craftRoutes,
+  assertExhaustiveRouteExceptions,
+} from '@craft-ts/core';
 
 /** The route table is split by page so each page can load its own route chunk. */
 export const { dashboardRoutes } = craftRoutes('dashboard', [
@@ -60,6 +64,8 @@ export const { dashboardRoutes } = craftRoutes('dashboard', [
       ),
   },
 ]);
+
+assertChildRouteMounts(dashboardRoutes);
 assertExhaustiveRouteExceptions(dashboardRoutes);
 
 // This app navigates from its pages back into the route tree. Keep the registry

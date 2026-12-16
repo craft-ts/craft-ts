@@ -461,6 +461,12 @@ type RouteInfo = {
   sourceFile: SourceFile;
   object: ObjectLiteralExpression;
   builderCall?: CallExpression;
+  /**
+   * `craftRoute(path, def, handlers)`: core merges `handlers` into the
+   * definition as `handleExceptions`, so every pass that reads what a route
+   * declares has to read this argument as well as `object`.
+   */
+  exceptionHandlers?: Node;
   routesName: string;
   collectionName: string;
 };
@@ -1999,7 +2005,12 @@ function linkServiceReferences(builder: GraphBuilder): void {
   }
   const routeByObject = new Map<Node, DependencyGraphNode>();
   for (const routes of builder.routeFiles.values()) {
-    for (const route of routes) routeByObject.set(route.object, route.node);
+    for (const route of routes) {
+      routeByObject.set(route.object, route.node);
+      if (route.exceptionHandlers) {
+        routeByObject.set(route.exceptionHandlers, route.node);
+      }
+    }
   }
   for (const config of builder.appConfigs) {
     ownerByCall.set(config.call, config.node);
@@ -2559,6 +2570,7 @@ function collectRoutes(
           '<dynamic>';
         const label = `${collectionName}:${path}`;
         const renderedExceptions = renderedExceptionTags(object, builderCall);
+        const exceptionHandlers = builderCall?.getArguments()[2];
         const route: RouteInfo = {
           node: addNode(
             builder,
@@ -2587,6 +2599,7 @@ function collectRoutes(
           sourceFile,
           object,
           ...(builderCall ? { builderCall } : {}),
+          ...(exceptionHandlers ? { exceptionHandlers } : {}),
           routesName,
           collectionName,
         };
@@ -4849,6 +4862,15 @@ function identifierText(node: Node | undefined): string | undefined {
   return undefined;
 }
 
+/** The route fields that run code of their own, each a `route-hook` node. */
+const ROUTE_HOOK_NAMES: ReadonlySet<string> = new Set([
+  'canActivate',
+  'canMatch',
+  'holdUntil',
+  'queryParams',
+  'handleExceptions',
+]);
+
 function analyzeRoutes(builder: GraphBuilder): void {
   for (const routeInfos of builder.routeFiles.values()) {
     for (const route of routeInfos) {
@@ -4880,48 +4902,23 @@ function analyzeRoutes(builder: GraphBuilder): void {
           }
         }
       }
-      const imports = findDynamicImportSpecifiers(route.object);
-      for (const specifier of imports) {
-        const target = resolveImportedSource(
-          route.sourceFile,
-          specifier,
-          builder.project,
-        );
-        if (!target) continue;
-        const exportNames = findDynamicImportExportNames(
-          route.object,
-          specifier,
-        );
-        for (const component of builder.components.filter(
-          (candidate) =>
-            candidate.node.filePath === target.getFilePath() &&
-            (exportNames === undefined ||
-              exportNames.length === 0 ||
-              componentExportNames(candidate).some((name) =>
-                exportNames.includes(name),
-              )),
-        )) {
-          addEdge(builder, route.node.id, component.node.id, 'loads', 'ast');
-        }
-        for (const childRoute of builder.routeFiles.get(target.getFilePath()) ??
-          []) {
-          addEdge(builder, route.node.id, childRoute.node.id, 'loads', 'ast');
-        }
+      // A handler's `renderComponent` lazy-loads a component for this route
+      // too, whether it sits in the definition or in the third argument.
+      for (const declaration of [route.object, route.exceptionHandlers]) {
+        if (declaration) linkRouteImports(builder, route, declaration);
       }
+      const hooks = new Map<string, Node>();
       for (const property of route.object.getProperties()) {
         if (!Node.isPropertyAssignment(property)) continue;
         const name = property.getName();
-        if (
-          ![
-            'canActivate',
-            'canMatch',
-            'holdUntil',
-            'queryParams',
-            'handleExceptions',
-          ].includes(name)
-        ) {
-          continue;
-        }
+        if (ROUTE_HOOK_NAMES.has(name)) hooks.set(name, property);
+      }
+      // Same field, same node: moving the handlers from one place to the other
+      // must not change the graph. The argument wins, as it does at runtime.
+      if (route.exceptionHandlers) {
+        hooks.set('handleExceptions', route.exceptionHandlers);
+      }
+      for (const [name, declaration] of hooks) {
         const hook = addNode(
           builder,
           {
@@ -4929,13 +4926,45 @@ function analyzeRoutes(builder: GraphBuilder): void {
             kind: 'route-hook',
             label: `${route.node.label}.${name}`,
             filePath: route.sourceFile.getFilePath(),
-            line: property.getStartLineNumber(),
+            line: declaration.getStartLineNumber(),
           },
-          property,
+          declaration,
         );
         addEdge(builder, route.node.id, hook.id, 'contains', 'ast');
-        collectRouteHookServiceDependencies(builder, hook.id, property);
+        collectRouteHookServiceDependencies(builder, hook.id, declaration);
       }
+    }
+  }
+}
+
+/** The components and child routes a route declaration imports lazily. */
+function linkRouteImports(
+  builder: GraphBuilder,
+  route: RouteInfo,
+  declaration: Node,
+): void {
+  for (const specifier of findDynamicImportSpecifiers(declaration)) {
+    const target = resolveImportedSource(
+      route.sourceFile,
+      specifier,
+      builder.project,
+    );
+    if (!target) continue;
+    const exportNames = findDynamicImportExportNames(declaration, specifier);
+    for (const component of builder.components.filter(
+      (candidate) =>
+        candidate.node.filePath === target.getFilePath() &&
+        (exportNames === undefined ||
+          exportNames.length === 0 ||
+          componentExportNames(candidate).some((name) =>
+            exportNames.includes(name),
+          )),
+    )) {
+      addEdge(builder, route.node.id, component.node.id, 'loads', 'ast');
+    }
+    for (const childRoute of builder.routeFiles.get(target.getFilePath()) ??
+      []) {
+      addEdge(builder, route.node.id, childRoute.node.id, 'loads', 'ast');
     }
   }
 }
@@ -4943,16 +4972,19 @@ function analyzeRoutes(builder: GraphBuilder): void {
 function collectRouteHookServiceDependencies(
   builder: GraphBuilder,
   hookId: string,
-  property: Node,
+  declaration: Node,
 ): void {
   const visitedDeclarations = new Set<string>();
-  const pendingScopes: Node[] = [property];
+  const pendingScopes: Node[] = [declaration];
 
   while (pendingScopes.length > 0) {
     const scope = pendingScopes.shift();
     if (!scope) continue;
 
-    for (const call of scope.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    const calls = scope.getDescendantsOfKind(SyntaxKind.CallExpression);
+    // A handler map can itself be a call: `craftRoute(p, d, handlersFor(x))`.
+    if (Node.isCallExpression(scope)) calls.unshift(scope);
+    for (const call of calls) {
       const httpClientUsage = findCraftHttpClientUsage(call);
       if (httpClientUsage) addHttpClientUsage(builder, hookId, httpClientUsage);
       const temporalUsage = findCraftTemporalUsage(call);
