@@ -165,6 +165,7 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 | `pendingNode({ ssr })`                                     | Declares `block`, `fallback`, or `client` behavior for suspended data   | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftSsrPolicy`, `provideCraftSsrPolicy`                  | Route-level default SSR policy                                          | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftUnhandledSsrResolutionError`, `CraftSsrTimeoutError` | Reports missing policies and timed-out blocking sources                 | [SSR and hydration](/guide/advanced/ssr-hydration) |
+| `CraftTransferRedactor`                                    | Rewrites one value before SSR writes it into the HTML                   | [SSR and hydration](/guide/advanced/ssr-hydration) |
 
 ## Contracts
 
