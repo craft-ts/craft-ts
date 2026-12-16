@@ -1,5 +1,6 @@
 import baseConfig from '../../eslint.config.mjs';
 import craftRules from '../dev-tools/src/eslint-rules/index.cjs';
+import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cjs';
 
 /**
  * The docs components are written with the design system and nothing else, so
@@ -28,4 +29,5 @@ export default [
     files: ['vite.preview.config.ts'],
     rules: { '@nx/enforce-module-boundaries': 'off' },
   },
+  noDomGlobals,
 ];

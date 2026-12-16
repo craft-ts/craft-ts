@@ -23,6 +23,11 @@ import {
 } from './setup-craft-service-test';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
+import { craftComputed } from './craft-computed';
+import {
+  provideReactiveReadObserver,
+  type ReactiveReadEdge,
+} from './reactive-read';
 
 const { InsertSelectSpecHost } = craftService(
   { name: 'InsertSelectSpecHost', providedIn: 'global' },
@@ -614,5 +619,57 @@ describe('previous regressions on insertSelect typings', () => {
     );
     const isOdd = counter.selectValue().isOdd();
     expectTypeOf(isOdd).toEqualTypeOf<boolean>();
+  });
+
+  it('should record the selected entity name in the state read path', () => {
+    const edges: ReactiveReadEdge[] = [];
+
+    runInCraftContext(() => {
+      const cells = craftUse(
+        state(
+          'cells',
+          [{ color: 'white' }],
+          insertSelect('cell', function* ({ state }) {
+            yield* craftComputed('color', function* () {
+              return (yield* state()).color;
+            });
+          }),
+        ),
+      );
+
+      expect(craftUse(cells.selectCell(0)!.color())).toBe('white');
+    }, [provideReactiveReadObserver((edge) => edges.push(edge))]);
+
+    expect(
+      edges
+        .filter(({ dependency }) => dependency.primitive === 'insertSelect')
+        .map(({ dependency }) => dependency.path),
+    ).toEqual(['cell.state']);
+  });
+
+  it('should record the selected property name in the state read path', () => {
+    const edges: ReactiveReadEdge[] = [];
+
+    runInCraftContext(() => {
+      const board = craftUse(
+        state(
+          'board',
+          { cell: { color: 'white' } },
+          insertSelect('cell', function* ({ state }) {
+            yield* craftComputed('color', function* () {
+              return (yield* state()).color;
+            });
+          }),
+        ),
+      );
+
+      expect(craftUse(board.selectCell().color())).toBe('white');
+    }, [provideReactiveReadObserver((edge) => edges.push(edge))]);
+
+    expect(
+      edges
+        .filter(({ dependency }) => dependency.primitive === 'insertSelect')
+        .map(({ dependency }) => dependency.path),
+    ).toEqual(['cell.state']);
   });
 });

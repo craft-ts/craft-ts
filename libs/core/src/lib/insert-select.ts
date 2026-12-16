@@ -284,7 +284,7 @@ function createInsertSelectItemRuntime(
               state: createYieldableReactiveValue(
                 selectedStateSignal,
                 'state',
-                { primitive: 'insertSelect', path: `${name}.state` },
+                { primitive: 'insertSelect', path: `${entityName}.state` },
               ),
               __primitiveKind: primitiveKind,
               set: (newState: unknown) =>
@@ -679,7 +679,7 @@ function createInsertSelectPropertyRuntime(
               state: createYieldableReactiveValue(
                 selectedPropertySignal,
                 'state',
-                { primitive: 'insertSelect', path: `${name}.state` },
+                { primitive: 'insertSelect', path: `${propertyKey}.state` },
               ),
               __primitiveKind: primitiveKind,
               set: (newState: unknown) => {

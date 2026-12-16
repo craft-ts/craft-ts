@@ -1,4 +1,5 @@
 import baseConfig from '../../eslint.config.mjs';
+import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cjs';
 
 export default [
   ...baseConfig,
@@ -17,4 +18,5 @@ export default [
       parser: await import('jsonc-eslint-parser'),
     },
   },
+  noDomGlobals,
 ];

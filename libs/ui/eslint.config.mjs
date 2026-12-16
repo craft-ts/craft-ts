@@ -1,5 +1,6 @@
 import publishedConfig from '../../eslint.published.config.mjs';
 import craftRules from '../dev-tools/src/eslint-rules/index.cjs';
+import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cjs';
 
 /**
  * The preset every published package runs, plus the three that police the
@@ -23,4 +24,5 @@ export default [
       ...craftRules.configs.typedCss.rules,
     },
   },
+  noDomGlobals,
 ];
