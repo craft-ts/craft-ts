@@ -89,6 +89,10 @@ vendor (zod, valibot, objet écrit à la main) est refusé avec une erreur.
 | `clientContext(s).schema`, `craftRequestContext(…).schema` | intact                            |
 | valeur annotée `CraftSchema`                               | `any` (dérivation intacte)        |
 
+Le chemin de lecture depuis un contrat est donc **typé, mais pas sans
+friction** : `output` demande un `!`, et la règle de graphe a d'abord refusé
+cette écriture avant d'être corrigée (avec le `const` local nommant le schema).
+
 `inputSchemas` / `clientContextSchemas` d'une définition serveur sont des
 `readonly CraftSchema[]` élargis. Les références `query`, `mutation` et `state`
 ne réexposent pas leur option `schema`.
@@ -118,17 +122,33 @@ Ne prouve pas :
 - que la matrice est réellement rendue, ni que le spec est inclus par vitest ;
 - les axes déclarés hors du dossier du projet (design system partagé).
 
-Sur les apps du dépôt, aucune liaison n'existe encore : 16 axes (`demo`),
-2 (`demo-with-server-function`), 15 (`debug-session-dashboard`), tous signalés.
+Il ne signale pas non plus **un champ qu'aucun axe ne style** : la règle part
+des axes. La variante `available: false` de `demo.products.list` a été trouvée en
+lisant le contrat, pas par la règle.
+
+`demo-with-server-function` est la seule application câblée : un axe
+(`availability`) lié à `[].available`, deux axes waivés parce que ce sont des
+constantes de vue (`buttonTone`, `linkTone`). Ailleurs, aucune liaison : 16 axes
+(`demo`) et 15 (`debug-session-dashboard`), mesurés avec le collecteur.
 
 ## Résolution de `@craft-ts/dev-tools` dans les suites d'architecture
 
 Le `tsconfig.json` de `demo-with-server-function` ne couvre que `src` : ses
-`paths` ne s'appliquaient pas à `architecture/`. La suite résolvait le paquet
-**publié** 0.13.0, que le lockfile installe pour les paquets MCP ; une règle
-modifiée dans le dépôt n'y tournait jamais. Corrigé par un alias dans
-`vitest.architecture.config.ts`. Les six autres dossiers de `apps/` résolvent la
-source ; `attestation-app` n'a pas été sondée.
+`paths` ne s'appliquaient pas à `architecture/`. Vite résolvait alors
+`node_modules`, avec deux effets selon l'installation :
+
+- `node_modules` antérieur au lockfile (le paquet n'y est pas) : la suite ne se
+  charge pas, `Cannot find package '@craft-ts/dev-tools/architecture-graph'` ;
+- `npm ci` propre : le paquet **publié** 0.13.0, que le lockfile installe pour
+  les paquets MCP, est chargé et la suite passe.
+
+Reproduit sur l'arbre de `main` (7e24f6ae) dans un dossier neuf : résolution vers
+`node_modules/@craft-ts/dev-tools/src/scripts/architecture-graph.js`, 26/26, et
+toujours 26/26 après avoir ajouté un `throw` dans la source du dépôt. La CI part
+du même lockfile ; son journal n'imprime pas le chemin résolu.
+
+Corrigé par un alias dans `vitest.architecture.config.ts`. Les six autres apps et
+`attestation-app` résolvent la source.
 
 ## Reste à faire
 
@@ -138,7 +158,8 @@ source ; `attestation-app` n'a pas été sondée.
    pour l'application qui l'active.
 3. Essai en navigateur avec `collectLayoutDigest` (le prototype n'est testé
    qu'avec une mesure simulée).
-4. Aucune application du dépôt n'utilise encore `schemaCases`.
+4. Signaler un champ à littéraux ou booléen qu'aucun axe ne style (le sens
+   inverse de la règle actuelle).
 
 Les points 1 à 3 ne sont pas contraints par ce qui précède : les cas restent
 des valeurs simples, et le contrôle de graphe n'exécute rien.
