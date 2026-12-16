@@ -1511,6 +1511,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/require-yieldable-reactive-read`: requires Craft reactive readers to be delegated with `yield*` inside generator functions; a named `ifNode` condition callback may return one reader invocation directly
 - `craft-ts/no-craft-computed-in-component`: forbids `craftComputed(...)` in a `craftComponent(...)` factory; expose the derived reader from a `craftService(...)` and keep the component focused on rendering.
 - `craft-ts/no-component-service-binding`: forbids binding a yielded service result in the component factory; read it in the template callback where it is consumed.
+- `craft-ts/no-component-primitive-read`: forbids reading a primitive in the `craftComponent` factory that declares it. See [Read a component's primitive where it is used](#no-component-primitive-read)
 - `craft-ts/require-yieldable-template-method`: requires yieldable Craft method calls in a `craftComponent` template to be delegated with `yield*`, or passed as a reference (`click: counter.increment`)
 - `craft-ts/require-yieldable-insertion-write`: requires `set(...)`, `patch(...)`, and `update(...)` to be delegated with `yield*` when they are used inside a generator method an insertion yields (`yield* craftMethod('name', function* () { ... })`); writes in the insertion body itself, which run once at setup, are not reported
 - `craft-ts/require-assert-exhaustive-route-exceptions`: adds the collection-level `assertExhaustiveRouteExceptions(...)` safety net
@@ -2023,6 +2024,45 @@ export const ItemList = craftComponent('ItemList', function* () {
 
 There is no autofix: moving a derivation requires choosing its service scope
 and updating the service's exposed interface.
+
+## Read a component's primitive where it is used {#no-component-primitive-read}
+
+A component may declare a `state`, a `query`, a `mutation`, an `asyncProcess`,
+`queryParams`, a `craftStateMachine`, a `streamSignal` or one of the Effect
+adapters (`queryEffect`, `mutationEffect`, `asyncProcessEffect`). Its factory is what renders it: a value
+read there makes the factory run again, and each run declares the primitive
+anew. The state goes back to its initial value, and a query loads, changes its
+status and runs the factory again, without end.
+
+`craft-ts/no-component-primitive-read` is an error in the recommended and
+Effect presets. `eslint --fix` does not move the read: only you know which
+binding needs it.
+
+```ts
+// ❌ craft-ts/no-component-primitive-read
+const Users = craftComponent('Users', function* () {
+  const users = yield* query('users', { params: () => true, loader });
+  const status = yield* users.status();
+  return p(status);
+});
+```
+
+```ts
+// ✅ hand the reader to the binding, or read it inside one
+const Users = craftComponent('Users', function* () {
+  const users = yield* query('users', { params: () => true, loader });
+  return [
+    p(users.status),
+    p(function* () {
+      return (yield* users.value())?.length ?? 0;
+    }),
+  ];
+});
+```
+
+`settled(users)` and `craftUse(users.status())` in the factory are reads too.
+When the factory itself needs a value derived from the primitive, declare both
+in the component's `craftService`.
 
 ## Read service values where the template uses them
 

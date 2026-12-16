@@ -4,6 +4,7 @@ import {
   CraftInjector,
   isSignal,
   runInCraftContext,
+  untracked,
 } from './host/craft-compat';
 import {
   craftComputed as createCraftComputed,
@@ -696,12 +697,15 @@ export function craftStateMachine(
     ? maybeInsertion
     : currentStepWithContextFactoryOrInsertion;
 
-  const ref = createStateMachineRef(
-    name,
-    contextFactory,
-    transitions,
-    currentStepWithContextFactory,
-    insertion,
+  // Untracked: creating a primitive never subscribes whoever creates it.
+  const ref = untracked(() =>
+    createStateMachineRef(
+      name,
+      contextFactory,
+      transitions,
+      currentStepWithContextFactory,
+      insertion,
+    ),
   );
 
   return createNamedPrimitiveGen(name, ref);

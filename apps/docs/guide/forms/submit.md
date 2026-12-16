@@ -155,6 +155,11 @@ const submitExceptions = userFormState.form.submitExceptions();
 const aggregatedSubmitExceptions = userFormState.form.exceptions().submit;
 ```
 
+`submitExceptions()`, `hasSubmitExceptions()` and `submitting()` return the
+value at runtime, although their types announce a yieldable reader. Do not
+`yield*` them or give them to `ifNode`: read them with `craftUse(...)`. See
+[insertForm](/guide/forms/#insertform).
+
 ## See Also
 
 - [Forms overview](/guide/forms/)

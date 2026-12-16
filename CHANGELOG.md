@@ -88,6 +88,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 - **Validators and machines:** `cValidate` must return `CraftException` values or `undefined`; any other value used to be ignored and now throws. In `craftStateMachine`, a step without a context factory no longer exposes `context: unknown`.
 - **Reaction types:** `mutationParams` is no longer wrapped in `NonNullable`, and a literal returned by a state reaction no longer narrows the state it targets.
 - **Dead abort checks in `query` loaders are errors:** `recommended`, and with it `effect` and `plainFrontend`, enables `craft-ts/no-dead-abort-check-in-query-loader` as `error`. In generator loaders of `query` and in `queryEffect` loaders, it reports `abortSignal.aborted`, `reason` and `throwIfAborted()`, which never see an abort there, and a `finally` around a `yield`, which is skipped once the attempt is aborted. Release from `abortSignal.addEventListener('abort', …)`, with `request.then(release, release)`, or with `Effect.ensuring`.
+- **Reading a primitive in the component factory that declares it is an error:** `recommended`, and with it `effect` and `plainFrontend`, enables `craft-ts/no-component-primitive-read` as `error`. A factory that reads a `state`, `query`, `mutation`, `asyncProcess`, `queryParams`, `craftStateMachine`, `streamSignal` or Effect adapter it declares (`yield* users.status()`, `settled(users)`, `craftUse(users.status())`) runs again on each change and declares a new one, without end for a query. Pass the reader to a binding (`p(users.status)`), read it inside a binding, or declare the primitive in the component's `craftService`. There is no autofix. No file of this repository is refused.
 - **ESLint:** `recommended` reports more errors, see **Lint and architecture verdicts**.
 
 ### Security
@@ -115,6 +116,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 
 ### Fixed
 
+- **A primitive declared in a component factory no longer subscribes the component:** creating it read reactive values under the render of the factory, which then ran again and declared it again. A `query` or an `asyncProcess` reloaded without end, a `state` lost its value on every update, a `mutation` lost its outcome and a `streamSignal` opened a new stream. Services were not affected. Reading the primitive in that factory still runs it again, see **Breaking changes**.
 - `insertSelect` threw a `ReferenceError` outside a browser (SSR, terminal, text and test hosts), and recorded `.state` instead of `<name>.state` in traces.
 - An exception raised by a `craftGen` program in `params` or `method` threw instead of reaching the resource.
 - Generator loaders: with `methodSchema` or `paramsSchema`, with an `identifier`, or returning a `craftException` themselves, they lost their value type, exceptions or requirements, or did not compile.
@@ -142,7 +144,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 
 A project that upgrades can fail a check that passed.
 
-- **New errors in the ESLint `recommended` preset:** `no-attempt-params-replay`, `no-dead-abort-check-in-query-loader`, `no-external-state-mutator`, `no-multiple-source-emissions`, `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`, `prefer-boundary-shortcut` (autofix), `require-craft-fields-in-submitted-forms` and `server-function-client-match`. `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check` (autofix) become errors.
+- **New errors in the ESLint `recommended` preset:** `no-attempt-params-replay`, `no-component-primitive-read`, `no-dead-abort-check-in-query-loader`, `no-external-state-mutator`, `no-multiple-source-emissions`, `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`, `prefer-boundary-shortcut` (autofix), `require-craft-fields-in-submitted-forms` and `server-function-client-match`. `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check` (autofix) become errors.
 - **Wider rules:** `require-primitive-context` refuses a primitive other than `state` declared inside an insertion (declare it in the service, and cache by key with `identifier` and `insertQueryCache`); `no-mirrored-resource-value` also reports a state that copies a mutation or query value through a reaction.
 - **New warnings:** `require-listener-cleanup`, `no-mutation-bound-to-state` and `no-event-started-timer`. A `plainFrontend` preset adds `no-effect-import-in-frontend`.
 - **Architecture graph:** the new rule `style-local-axis-bound` is an error and `client-storage-write-ownership` a warning. The graph now reads the exception handlers passed as third argument of `craftRoute`, so their services, HTTP calls and lazy imports can raise findings that were hidden.

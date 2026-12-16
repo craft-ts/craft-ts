@@ -9,6 +9,7 @@ import {
   runInCraftContext,
   Signal,
   signal,
+  untracked,
   WritableSignal,
 } from './host/craft-compat';
 import {
@@ -436,9 +437,10 @@ export function queryParams(
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
+  // Untracked: creating a primitive never subscribes whoever creates it.
   return createNamedPrimitiveGen(
     name,
-    createQueryParamsRef(name, config, ...insertions),
+    untracked(() => createQueryParamsRef(name, config, ...insertions)),
   );
 }
 

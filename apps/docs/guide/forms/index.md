@@ -215,6 +215,7 @@ import {
   craftComponent,
   fieldErrorNode,
   form,
+  ifNode,
   input,
   label,
   p,
@@ -236,15 +237,15 @@ import {
 
 type Animal = { name: string; email: string };
 
-const saveAnimal = mutation('saveAnimal', {
-  method: (value: NonNullable<ValidatedFormValue<Animal>>) => value,
-  loader: ({ params }) =>
-    params.email.endsWith('@taken.test')
-      ? craftException({ _tag: 'EMAIL_ALREADY_USED' }, { field: 'email' })
-      : params,
-});
-
 export const AnimalForm = craftComponent('AnimalForm', function* () {
+  const saveAnimal = yield* mutation('saveAnimal', {
+    method: (value: NonNullable<ValidatedFormValue<Animal>>) => value,
+    loader: ({ params }) =>
+      params.email.endsWith('@taken.test')
+        ? craftException({ _tag: 'EMAIL_ALREADY_USED' }, { field: 'email' })
+        : params,
+  });
+
   const animal = yield* state(
     'animalForm',
     { name: '', email: '' } satisfies Animal,
@@ -294,10 +295,9 @@ export const AnimalForm = craftComponent('AnimalForm', function* () {
         { type: 'submit', disabled: animal.form.submitting },
         'Save',
       ),
-      p(function* () {
-        if (!(yield* animal.form.hasSubmitExceptions())) return '';
-        return 'The server rejected this animal.';
-      }),
+      ifNode(saveAnimal.hasException, () =>
+        p('The server rejected this animal.'),
+      ),
     ],
   );
 });
@@ -367,6 +367,18 @@ const emailField = form.selectEmail();
 ```
 
 > Note: It only works with the `state` primitive from now.
+
+> Note: the types of the members of the form tree (`valid`, `value`, `errors`,
+> `submitting`, `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on
+> `form.name`, announce a yieldable reader, but at runtime they return the
+> value. Do not `yield*` them, and do not give them to `ifNode`: both throw.
+> To read one, write `craftUse(form.valid())`: it matches the types and the
+> runtime (`craft-ts/no-craft-use` warns about it). A plain `form.valid()` also
+> returns the value, but `craft-ts/require-yieldable-reactive-read` refuses it.
+> A binding can take the member itself, uncalled: `disabled: form.invalid`.
+> This does not concern `form.isValid`, the named `craftComputed` of an
+> insertion, `state` and `insertSelect`, or `mutation`: those are yieldable
+> readers.
 
 > `insertNoopTypingAnchor` is a special insertion that does not add any logic but allows to anchor the typing of the form field. It is required for the form system to infer the correct types of fields and exceptions. (TS limitations...)
 

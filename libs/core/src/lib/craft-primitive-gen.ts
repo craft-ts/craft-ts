@@ -3,6 +3,7 @@ import {
   inject,
   isSignal,
   runInCraftContext,
+  untracked,
   type Provider,
   type Signal,
 } from './host/craft-compat';
@@ -121,11 +122,12 @@ type StartsOnCall<Ref> = Ref extends { readonly kind: 'mutation' }
  * declares it at the read. A query or asyncProcess whose loader starts when its
  * params resolve at construction does advertise its exceptions.
  */
-type PrimitiveExceptionMarker<Ref> = StartsOnCall<Ref> extends true
-  ? never
-  : [PrimitiveExceptionUnion<Ref>] extends [never]
+type PrimitiveExceptionMarker<Ref> =
+  StartsOnCall<Ref> extends true
     ? never
-    : CraftGenExceptionMarker<PrimitiveExceptionUnion<Ref>>;
+    : [PrimitiveExceptionUnion<Ref>] extends [never]
+      ? never
+      : CraftGenExceptionMarker<PrimitiveExceptionUnion<Ref>>;
 
 /**
  * A generator's `Yielded` is an INFERRED union, and TypeScript subtype-reduces
@@ -397,7 +399,13 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
     markMembers?: boolean;
   },
 ): NamedCraftPrimitiveGen<Name, Ref> {
-  if (options?.markMembers !== false) markNamedReactiveProperties(ref);
+  // Creating a primitive never subscribes whoever creates it: a component
+  // factory runs inside its render effect, and reading a member of a reactive
+  // ref reads its value. A subscription there runs the factory again, which
+  // creates the primitive again — its state lost, its loader restarted.
+  if (options?.markMembers !== false) {
+    untracked(() => markNamedReactiveProperties(ref));
+  }
   const namedRef = isSignal(ref) ? markYieldableValue(ref, name) : ref;
   const gen = (function* () {
     // One object, two roles: the tracked-deps no-op every driver knows, and
@@ -438,7 +446,10 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
     // created at the call; one declared with none takes the ambient one of
     // whoever drives it. The provider lists are read in that same context, so a
     // list may `inject(...)` what the declaration could.
-    const create = (): Ref => build(declared.flatMap((list) => list()));
+    // Untracked for the same reason as in `createNamedPrimitiveGen`: a query
+    // reads its own status while it is built.
+    const create = (): Ref =>
+      untracked(() => build(declared.flatMap((list) => list())));
     const ref = declarationInjector
       ? runInCraftContext(declarationInjector, create)
       : create();
