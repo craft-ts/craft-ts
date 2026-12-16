@@ -23,9 +23,10 @@ export type CraftTransferSnapshot = Readonly<{
   values: Readonly<Record<string, unknown>>;
   queries: Readonly<Record<string, CraftTransferQuerySnapshot>>;
   /**
-   * Addresses the server held under the same declaration as a transferred one,
-   * without sending them. With the keys above, the browser knows every instance
-   * the server had, and never takes one row's value for another's.
+   * Addresses the server held without sending them: the `forNode` rows the
+   * policy would have sent, and the other instances of a transferred
+   * declaration. The browser counts them, so it never takes the value of one
+   * instance for another's.
    */
   untransferred?: readonly string[];
 }>;
@@ -57,6 +58,8 @@ export function captureCraftTransferSnapshot(
   const redactors = redactorsByDeclaration(redact);
   /** Declarations sent to the browser without any redactor of the policy. */
   const unredacted: string[] = [];
+  /** `forNode` rows the policy would have sent. */
+  const rows = new Set<string>();
 
   for (const entry of entries) {
     if (!isTransferable(entry, options.policy, options.legacy, allowed)) {
@@ -73,6 +76,11 @@ export function captureCraftTransferSnapshot(
       continue;
     }
     const declaration = ɵnormalizePrimitiveAddress(entry.address);
+    // No browser can tell which row this is: its value would not be taken.
+    if (entry.repeated?.()) {
+      rows.add(entry.address);
+      continue;
+    }
     const value = readSerializableEntry(
       entry,
       options.policy?.maxDepth ?? Number.POSITIVE_INFINITY,
@@ -104,8 +112,9 @@ export function captureCraftTransferSnapshot(
     .map((entry) => entry.address)
     .filter(
       (address) =>
-        !sentAddresses.has(address) &&
-        sentDeclarations.has(ɵnormalizePrimitiveAddress(address)),
+        rows.has(address) ||
+        (!sentAddresses.has(address) &&
+          sentDeclarations.has(ɵnormalizePrimitiveAddress(address))),
     );
 
   return {
@@ -141,11 +150,8 @@ export function primeCraftTransferSnapshot(
         ),
       ),
     },
-    [
-      ...Object.keys(snapshot.values),
-      ...Object.keys(snapshot.queries),
-      ...(snapshot.untransferred ?? []),
-    ],
+    [...Object.keys(snapshot.values), ...Object.keys(snapshot.queries)],
+    snapshot.untransferred,
   );
 }
 
