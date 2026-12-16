@@ -66,7 +66,7 @@ export default [
   {
     // The test harness starts the library's review server: that server is the
     // boundary the specs prove the app through.
-    files: ['vitest.config.ts', 'test/**/*.ts'],
+    files: ['**/vitest.config.ts', '**/test/**/*.ts'],
     rules: { '@nx/enforce-module-boundaries': 'off' },
   },
   {

@@ -15,7 +15,7 @@ import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cj
 export default [
   ...publishedConfig,
   {
-    files: ['src/**/*.ts'],
+    files: ['**/src/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     plugins: { 'craft-ts': craftRules },
     rules: {
