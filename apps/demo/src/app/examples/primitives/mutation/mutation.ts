@@ -12,7 +12,7 @@ import {
 import {
   withProviders,
   craftService,
-  insertStoragePersister,
+  insertQueryCache,
   craftUnique,
   insertReactOnMutation,
   insertQueryPipe,
@@ -61,7 +61,7 @@ export const { MutationDemoView, provideMutationDemoView } = craftService(
         preservePreviousValue: () => true,
       },
       insertQueryPipe(
-        insertStoragePersister(
+        insertQueryCache(
           craftUnique({
             storeName: 'demo-app',
             key: 'mutation',

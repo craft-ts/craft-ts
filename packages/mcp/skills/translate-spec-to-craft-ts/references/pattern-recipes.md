@@ -3,7 +3,7 @@
 > Composition rule: a primitive takes ONE insertion. When a recipe below lists
 > several insertions for the same primitive, compose them with the primitive's
 > typed pipe, e.g.
-> `query(name, cfg, insertQueryPipe(insertLocalStoragePersister(...), insertReactOnMutation(...), insertReactOnMutation(...)))`.
+> `query(name, cfg, insertQueryPipe(insertQueryCache(...), insertReactOnMutation(...), insertReactOnMutation(...)))`.
 > The nested insertions of `insertSelect` use `craftPipe` with an explicit
 > context: `insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`.
 > Exception: the form-tree helpers stay variadic.
@@ -17,7 +17,7 @@ Use:
 - `query` for the remote collection.
 - `queryParams` when pagination, sort, search, filters, or tabs live in the URL.
 - `insertPaginationPlaceholderData` when page transitions should keep old data visible.
-- `insertLocalStoragePersister` when results or params should survive a refresh.
+- `insertQueryCache` when results or params should survive a refresh.
 
 Default policy:
 - Put `page`, `pageSize`, `search`, `sort`, and filters in `queryParams`.
@@ -118,7 +118,7 @@ Default policy:
 ## Persistence And Cache Reset
 
 Use:
-- `insertLocalStoragePersister` when a specific state or query should survive refreshes.
+- `insertQueryCache` when a specific state or query should survive refreshes.
 - `GlobalPersisterHandlerService` when the requirement says logout, account switch, or privacy reset must clear persisted cache.
 
 Default policy:

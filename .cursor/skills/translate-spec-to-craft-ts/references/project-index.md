@@ -42,7 +42,7 @@ Use this example for:
 - `queryParams` pagination state
 - paged `query`
 - `insertPaginationPlaceholderData`
-- `insertLocalStoragePersister`
+- `insertQueryCache`
 
 ### Full User Management With Services And Primitives
 
@@ -77,5 +77,5 @@ Use this example for:
 ## Notes
 
 - Favor the symbol names from `libs/core/src/index.ts` over older or shorter doc page titles.
-- The public insertion name is `insertLocalStoragePersister`.
+- The public insertion name is `insertQueryCache`.
 - Reach for advanced exports such as `toSource`, `computedSource`, `signalSource`, `linkedSource`, and `resourceById` only when the request is explicitly about infrastructure or source plumbing.

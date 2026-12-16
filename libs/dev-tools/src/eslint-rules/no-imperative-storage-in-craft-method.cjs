@@ -44,7 +44,7 @@ module.exports = {
     schema: [],
     messages: {
       storage:
-        'Direct storage access is forbidden inside a craftMethod. Use insertStoragePersister(...) to persist reactive state, or inject a storage adapter in a craftService for explicit storage operations.',
+        'Direct storage access is forbidden inside a craftMethod. Use insertQueryCache(craftUnique({ storeName, key }), ...) to persist reactive state, or inject a storage adapter in a craftService for explicit storage operations.',
       location:
         'Imperative BrowserLocation.{{method}}(...) is forbidden inside a craftMethod. Use CraftRouter for app navigation, a route guard for access conditions, or inject a location adapter in a craftService for an intentional browser operation.',
     },

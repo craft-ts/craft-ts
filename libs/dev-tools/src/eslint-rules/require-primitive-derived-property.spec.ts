@@ -282,10 +282,10 @@ describe('require-primitive-derived-property', () => {
     const { output, messages } = await lintFixture(
       {
         'src/app/demo.ts': `
-          import { craftComponent, craftComputed, insertStoragePersister, query } from '@craft-ts/core';
+          import { craftComponent, craftComputed, insertQueryCache, query } from '@craft-ts/core';
 
           const Demo = craftComponent('Demo', function* () {
-            const userQuery = yield* query('userQuery', {}, insertStoragePersister(craftUnique({
+            const userQuery = yield* query('userQuery', {}, insertQueryCache(craftUnique({
               key: 'user',
             })));
             const total = craftComputed('total', () => userQuery.value()?.length ?? 0);
@@ -298,10 +298,10 @@ describe('require-primitive-derived-property', () => {
 
     expect(messages).toEqual([]);
     expect(output).toContain(
-      "import { craftComponent, craftComputed, insertStoragePersister, query, insertQueryPipe, craftExpose } from '@craft-ts/core';",
+      "import { craftComponent, craftComputed, insertQueryCache, query, insertQueryPipe, craftExpose } from '@craft-ts/core';",
     );
     expect(output).toContain(
-      "insertQueryPipe(insertStoragePersister(craftUnique({\n              key: 'user',\n            })), function* ({ state }) { yield* craftExpose('total', computed(() => state()?.length ?? 0)); })",
+      "insertQueryPipe(insertQueryCache(craftUnique({\n              key: 'user',\n            })), function* ({ state }) { yield* craftExpose('total', computed(() => state()?.length ?? 0)); })",
     );
     expect(output).toContain("import { computed } from '@angular/core';");
   });

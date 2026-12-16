@@ -1,10 +1,14 @@
-# Persistence
+# Persistence and cache
 
-`insertStoragePersister` saves a primitive's value through the configured storage backend and
-restores it on the next visit — with expiry, background revalidation and a
-validation hook, so stale or corrupt entries don't leak into your app.
+`insertQueryCache` is the one insertion that decides how long a primitive's
+value is **fresh**, how long an unused entry is **kept in memory**, and — when
+you give it an identity — whether the value is **saved to the configured
+storage backend** and restored on the next visit, with expiry, background
+revalidation and a validation hook, so stale or corrupt entries don't leak into
+your app.
 
-**Use it when** a value should survive a reload: a draft, a preference, a list
+**Use it when** a value should be served again instead of fetched again (in
+memory), or should survive a reload (persisted): a draft, a preference, a list
 you'd rather show instantly than fetch again.
 **Not when** the value is sensitive, or when it must be correct rather than fast
 — a restored value is by definition a value from the past.
@@ -12,12 +16,92 @@ you'd rather show instantly than fetch again.
 Works with `state()`, `query()`, `mutation()` and `asyncProcess()`.
 
 ```typescript
-import { craftUnique, insertStoragePersister } from '@craft-ts/core';
+import { craftUnique, insertQueryCache } from '@craft-ts/core';
 ```
 
-Configure the storage backend once in `appConfig`. The default application
-selection remains `localStorage`; a child route, feature or test can select
-`sessionStorage` instead.
+## Two forms, one vocabulary
+
+```typescript
+// In memory only: no identity, no storage.
+insertQueryCache({ staleTime: 60_000, gcTime: 300_000 });
+
+// In memory and persisted: the identity comes first, wrapped in craftUnique.
+insertQueryCache(craftUnique({ storeName: 'app', key: 'users' }), {
+  staleTime: 60_000,
+  gcTime: 300_000,
+  keepStoredFor: 600_000,
+  validate,
+});
+```
+
+The persistence is optional. The identity (`storeName` + `key`) is required
+**only** when you persist, and the static graph requires it to be wrapped in
+`craftUnique`. A call without identity persists nothing and needs no storage
+backend.
+
+::: warning No backward compatibility
+`insertQueryCache` no longer exists: it was merged into `insertQueryCache`,
+which is now the only cache insertion. There is no alias and no deprecated
+re-export. Two names that both said « stale » with different meanings made it
+possible to declare two contradictory `staleTime` on one query; there is now one
+`staleTime`, with one meaning.
+:::
+
+## Migrating from `insertStoragePersister`
+
+Rename the insertion, and rename `cacheTime` to `keepStoredFor`. Nothing else
+changes for a persisted call.
+
+**Before**
+
+```typescript
+insertStoragePersister(craftUnique({ storeName: 'myApp', key: 'user' }), {
+  cacheTime: 10 * 60_000, // delete from the storage after 10 min
+  staleTime: 60_000, // restored value older than 1 min: show, then reload
+});
+```
+
+**After**
+
+```typescript
+insertQueryCache(craftUnique({ storeName: 'myApp', key: 'user' }), {
+  keepStoredFor: 10 * 60_000, // delete from the storage after 10 min
+  staleTime: 60_000, // data older than 1 min: show, then reload
+});
+```
+
+| Before                                             | After                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------ |
+| `insertStoragePersister(identity, opts)`           | `insertQueryCache(identity, opts)`                           |
+| `cacheTime` (drop the stored value)                | `keepStoredFor`                                              |
+| `staleTime` (restored value only)                  | `staleTime` — same meaning, now also for the in-memory entry |
+| `insertQueryCache({ staleTime, gcTime })` (memory) | unchanged                                                    |
+| `insertQueryCache<Params>(options)`                | `insertQueryCache(options)` — the generic is gone            |
+
+A call that composed the old memory `insertQueryCache` **and** the old persister
+on the same query now becomes **one** call:
+
+```typescript
+// Before: two insertions, two staleTime of different meanings
+insertQueryPipe(
+  insertQueryCache({ staleTime: 30_000, gcTime: 300_000 }),
+  insertStoragePersister(craftUnique({ storeName: 'app', key: 'users' }), {
+    staleTime: 60_000,
+    cacheTime: 600_000,
+  }),
+);
+
+// After: one insertion, one staleTime
+insertQueryCache(craftUnique({ storeName: 'app', key: 'users' }), {
+  staleTime: 60_000,
+  gcTime: 300_000,
+  keepStoredFor: 600_000,
+});
+```
+
+Configure the storage backend once in `appConfig`, as before. The default
+application selection remains `localStorage`; a child route, feature or test can
+select `sessionStorage` instead. (Only needed when you persist.)
 
 ```typescript
 import {
@@ -61,7 +145,7 @@ Page.pipe(
 const { myState } = state(
   'myState',
   0,
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myApp',
     key: 'myState',
   })),
@@ -75,10 +159,17 @@ const { myQuery } = query(
       return { data: 'testData' };
     },
   },
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myApp',
     key: 'myQuery',
   })),
+);
+
+// Memory only: nothing is stored, no identity
+const { user } = query(
+  'user',
+  { params: userId, identifier: (id) => id, loader: fetchUser },
+  insertQueryCache({ staleTime: 60_000, gcTime: 5 * 60_000 }),
 );
 ```
 
@@ -92,23 +183,83 @@ can find independent read–modify–write paths, including outside Web Storage.
 
 ## Options
 
-The identity (`storeName` + `key`) is the first argument, wrapped in `craftUnique` so the static graph can guarantee it appears only once. Options are the second argument.
+Without identity, the options are the first (and only) argument. With an
+identity, it is the first argument and the options are the second.
 
-| Option                                     | Type                          | Default     | Description                                                                                                                                                                                    |
-| ------------------------------------------ | ----------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cacheTime`                                | `number`                      | `300000`    | Time in ms after which cached data is deleted from the configured storage backend (garbage collection). Set to `0` to disable expiration.                                                      |
-| `staleTime`                                | `number`                      | `undefined` | Time in ms after which cached data is considered stale. The cached value is still restored immediately, but a background `reload()` is triggered (SWR pattern). Must be less than `cacheTime`. |
-| `validate`                                 | `(value: unknown) => boolean` | `undefined` | Called on the deserialized value before restoring it. Return `false` to discard the entry and load fresh. Useful when the data model has changed.                                              |
-| `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`      | If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Not applicable to `state()`.                                  |
+| Option                                     | Type                          | Default     | Description                                                                                                                                                                                                                           |
+| ------------------------------------------ | ----------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staleTime`                                | `number`                      | `Infinity`  | Time in ms during which the data is **fresh**. Past it, the data is still shown and a background `reload()` is triggered (SWR). It applies to an in-memory entry that is selected again **and** to a value restored from the storage. |
+| `gcTime`                                   | `number`                      | `Infinity`  | Time in ms an entry may stay **unselected** before it is dropped from memory. Needs a query with an `identifier`; without one it throws a `TypeError` at mount.                                                                       |
+| `keepStoredFor`                            | `number`                      | `300000`    | _Persisted only._ Time in ms a stored value is kept. A stored value older than this is deleted from the backend and never restored. Set to `0` to disable expiration. Formerly `cacheTime`.                                           |
+| `enabled`                                  | `boolean`                     | `true`      | _Persisted only._ When `false`, nothing is restored or saved. The in-memory policy (`staleTime`, `gcTime`) still applies.                                                                                                             |
+| `validate`                                 | `(value: unknown) => boolean` | `undefined` | _Persisted only._ Called on the deserialized value before restoring it. Return `false` to discard the entry and load fresh. Useful when the data model has changed.                                                                   |
+| `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`      | _Persisted only._ If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Not applicable to `state()`.                                                       |
 
-## cacheTime vs staleTime
+## keepStoredFor vs staleTime vs gcTime
 
-|                          | Data deleted?                                   | Reload triggered?              |
-| ------------------------ | ----------------------------------------------- | ------------------------------ |
-| **`cacheTime`** exceeded | Yes — entry removed from the configured backend | No                             |
-| **`staleTime`** exceeded | No — data is still restored                     | Yes — `reload()` in background |
+|                              | Data deleted?                                     | Reload triggered?              | Where                         |
+| ---------------------------- | ------------------------------------------------- | ------------------------------ | ----------------------------- |
+| **`staleTime`** exceeded     | No — data is still shown / restored               | Yes — `reload()` in background | memory and restored value     |
+| **`gcTime`** exceeded        | Yes — the unselected entry is dropped from memory | No                             | memory, query with identifier |
+| **`keepStoredFor`** exceeded | Yes — entry removed from the configured backend   | No                             | storage                       |
 
-`cacheTime` always takes priority: if `cacheTime` is exceeded, the entry is discarded entirely, regardless of `staleTime`.
+`keepStoredFor` always takes priority: if it is exceeded, the stored entry is
+discarded entirely, regardless of `staleTime`.
+
+Without `identifier`, a query holds a single entry: freshness follows one
+`loadedAt`, set each time the query reaches `resolved`, so `gcTime` has nothing
+to drop and is refused:
+
+```typescript
+query('settings', { loader }, insertQueryCache({ gcTime: 60_000 }));
+// TypeError: insertQueryCache: `gcTime` needs a query with an `identifier`: …
+```
+
+## Reading freshness: `isFresh`
+
+The insertion publishes `isFresh`, so that other insertions (a reload on focus,
+on reconnect, …) can **do nothing while the data is fresh**.
+
+- `isFresh()` — the data of the primitive. For a query with an `identifier`, the
+  entry currently selected by the params.
+- `isFresh(id)` — one entry of a query with an `identifier`.
+
+It is `false` while nothing was loaded (or restored) yet, and `true` for the
+`staleTime` that follows the last time the data reached `resolved` — or, for a
+restored value, the time it was **stored**. Without `staleTime` the data never
+goes stale. A `state` is never reloaded, so its `isFresh()` is always `true`.
+
+It is a plain read of the clock, not a reactive value: call it at the moment
+you decide whether to reload, not inside a `craftComputed`.
+
+Another insertion added **after** `insertQueryCache` reads it through
+`insertions`:
+
+```typescript
+function* insertReloadWhenStale({ insertions, reload }) {
+  yield* craftMethod('reloadIfStale', () => {
+    if (insertions.isFresh()) return; // fresh: nothing to do
+    craftUse(reload());
+  });
+}
+
+query(
+  'users',
+  { loader },
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 60_000 }), // publishes isFresh
+      insertReloadWhenStale, //                     consumes insertions.isFresh()
+    );
+  },
+);
+```
+
+The consumer must come **after** the cache in the pipe, like any insertion that
+reads a previous one's output. For a query with an `identifier`, `reload` is the
+one of the selected entry: read `insertions.isFresh()` for the selection, or
+`insertions.isFresh(id)` for a specific entry.
 
 ## SWR Pattern (staleTime)
 
@@ -121,11 +272,11 @@ const { userQuery } = query(
     params: () => currentUserId(),
     loader: async ({ params }) => fetchUser(params),
   },
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myApp',
     key: 'user',
   }), {
-    cacheTime: 10 * 60_000,
+    keepStoredFor: 10 * 60_000,
     // delete from the configured backend after 10 min
     staleTime: 60_000,
     // show cached + reload in background after 1 min,
@@ -154,7 +305,7 @@ const { userQuery } = query(
     params: () => currentUserId(),
     loader: async ({ params }) => fetchUser(params),
   },
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myApp',
     key: 'user',
   }), {
@@ -179,11 +330,11 @@ const postsQuery = yield* query(
     identifier: (id) => id,
     loader: async ({ params }) => fetchPost(params),
   },
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myApp',
     key: 'posts',
   }), {
-    cacheTime: 15 * 60_000,
+    keepStoredFor: 15 * 60_000,
     staleTime: 2 * 60_000,
   }),
 );
@@ -191,14 +342,15 @@ const postsQuery = yield* query(
 
 ## Pitfalls
 
-**`staleTime` must be smaller than `cacheTime`.** Otherwise the entry is deleted
+**`staleTime` must be smaller than `keepStoredFor`.** Otherwise the entry is deleted
 before it ever gets a chance to be revalidated.
 
 **A shipped model change invalidates nothing by itself.** Users carry the old
 shape in their configured storage backend. Use `validate` — that is what it is for.
 
 **Restoring a value is not the same as having loaded it.** Check
-`isPlaceHolderData` / the status before treating a restored value as fresh.
+`isPlaceHolderData` / the status — or `isFresh()` — before treating a restored
+value as fresh.
 
 ::: details Managing stored data globally
 Clearing, inspecting or migrating persisted entries across the whole app goes

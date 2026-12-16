@@ -530,12 +530,12 @@ describe('insertions migration — rewrite rules', () => {
 
   it('leaves new-style insertions, identifiers and helper calls alone', () => {
     const input = ts`
-      import { craftMethod, insertStoragePersister, state } from '@craft-ts/core';
+      import { craftMethod, insertQueryCache, state } from '@craft-ts/core';
 
       state('a', 0, function* ({ set }) {
         yield* craftMethod('reset', () => set(0));
       });
-      state('b', 0, insertStoragePersister({ key: 'b' }), myInsertion);
+      state('b', 0, insertQueryCache({ key: 'b' }), myInsertion);
     `;
     const result = migrate(input);
     expect(result.changed).toBe(false);

@@ -13,7 +13,7 @@ import {
 import {
   withProviders,
   craftService,
-  insertStoragePersister,
+  insertQueryCache,
   craftUnique,
   insertSelect,
   insertStatePipe,
@@ -57,7 +57,7 @@ export const { PixelArtView, providePixelArtView } = craftService(
             update(() => ({ activeColor })),
           );
         },
-        insertStoragePersister(
+        insertQueryCache(
           craftUnique({
             key: 'pixel-art-ui-state',
             storeName: 'pixel-art-ui',
@@ -73,7 +73,7 @@ export const { PixelArtView, providePixelArtView } = craftService(
         paintCount: 0,
       })),
       insertStatePipe(
-        insertStoragePersister(
+        insertQueryCache(
           craftUnique({
             key: 'pixel-art-cells-state',
             storeName: 'pixel-art-cells',

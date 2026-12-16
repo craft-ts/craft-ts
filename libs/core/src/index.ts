@@ -182,7 +182,6 @@ export {
   SeededCraftRandomRuntime,
 } from './lib/craft-random-runtime';
 export * from './lib/craft-match';
-export * from './lib/insert-storage-persister';
 export * from './lib/craft-unique';
 export * from './lib/insert-noop-typing-anchor';
 export {
@@ -307,6 +306,7 @@ export * from './lib/util/util';
 export * from './lib/util/util.type';
 export * from './lib/insert-react-on-mutation';
 export * from './lib/insert-reload-on-focus';
+export * from './lib/insert-reload-on';
 export * from './lib/insert-reload-interval';
 export * from './lib/insert-react-on-query';
 export * from './lib/insert-state-react-on-mutation';
@@ -316,6 +316,7 @@ export * from './lib/insert-typed-pipes';
 export * from './lib/insert-pagination-placeholder-data';
 export * from './lib/insert-query-prefetch';
 export * from './lib/insert-query-cache';
+export * from './lib/insert-cumulative-pages';
 export * from './lib/resource-by-id';
 export * from './lib/storage-persister.service';
 export type { PersistedStorageSnapshotEntry } from './lib/persisted-storage-snapshot';

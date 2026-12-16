@@ -17,7 +17,7 @@ import {
 import {
   withProviders,
   craftService,
-  insertStoragePersister,
+  insertQueryCache,
   craftUnique,
   insertPaginationPlaceholderData,
   insertQueryPipe,
@@ -64,7 +64,7 @@ export const { ListWithPaginationView, provideListWithPaginationView } =
           },
         },
         insertQueryPipe(
-          insertStoragePersister(
+          insertQueryCache(
             craftUnique({
               storeName: 'demo-app',
               key: 'list-with-pagination',

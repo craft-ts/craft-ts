@@ -59,8 +59,8 @@ const history = yield* state(
   'history',
   [] as readonly string[],
   insertStatePipe(
-    insertStoragePersister(craftUnique({ storeName: 'chat', key: 'history' }), {
-      cacheTime: 0,
+    insertQueryCache(craftUnique({ storeName: 'chat', key: 'history' }), {
+      keepStoredFor: 0,
     }),
     function* ({ update }) {
       yield* craftMethod('sendMessage', (text: string) =>

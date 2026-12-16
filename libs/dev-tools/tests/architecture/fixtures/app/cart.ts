@@ -1,7 +1,7 @@
 import {
   craftService,
   craftUnique,
-  insertStoragePersister,
+  insertQueryCache,
   state,
 } from '../craft-runtime';
 
@@ -11,7 +11,7 @@ export const { Cart, provideCart } = craftService(
     yield* state(
       'items',
       [],
-      insertStoragePersister(craftUnique({ storeName: 'shop', key: 'cart' })),
+      insertQueryCache(craftUnique({ storeName: 'shop', key: 'cart' })),
     );
   },
 );

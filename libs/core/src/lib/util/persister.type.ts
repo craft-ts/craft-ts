@@ -27,6 +27,8 @@ export interface PersistedQuery {
   staleTime?: number;
   /** Called on the deserialized value before restoring it. Return false to discard and reload fresh. */
   validate?: (value: unknown) => boolean;
+  /** Called with the storage timestamp of a value the persister restored (one call per restored entry; `resourceId` for a query by id). */
+  onRestored?: (restored: { resourceId?: string; timestamp: number }) => void;
 }
 
 export interface PersistedQueryById {
@@ -40,6 +42,8 @@ export interface PersistedQueryById {
   staleTime?: number;
   /** Called on the deserialized value before restoring it. Return false to discard and reload fresh. */
   validate?: (value: unknown) => boolean;
+  /** Called with the storage timestamp of a value the persister restored (one call per restored entry; `resourceId` for a query by id). */
+  onRestored?: (restored: { resourceId?: string; timestamp: number }) => void;
 }
 
 export interface QueriesPersister {

@@ -81,7 +81,7 @@ type MergedIns<Ctx extends { insertions?: any }, I> = MergeOutputs<
  * const users = yield* query(config, function* (context) {
  *   yield* craftPipe(
  *     context,
- *     insertStoragePersister(craftUnique({ storeName: 'app', key: 'users' })),
+ *     insertQueryCache(craftUnique({ storeName: 'app', key: 'users' })),
  *     insertReactOnMutation(deleteUser, { ... }),
  *   );
  * });

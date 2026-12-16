@@ -398,42 +398,55 @@ type QueryConfigBase<
     paramsSchema?: CraftSchema;
     loaderSchema?: CraftSchema;
     schemaValidationPolicy?: SchemaValidationPolicy;
-    /**
-     * A unique identifier for the resource, derived from the params.
-     * It should be a string that uniquely identifies the resource based on the params.
-     */
-    identifier?: (
-      params: NoInfer<NonNullable<StripCraftException<Params>>>,
-    ) => GroupIdentifier;
-    /**
-     * Under the hood, a resource is generated for each new identifier generated when the params source change.
-     *
-     * If the source change, and their is an existing resource with the same identifier, it will be re-used.
-     *
-     * In this case, when the source is an object, an existing resource can be retrieved by the matching his record key with identifier function, but as the reference change it will trigger the loading of the resource again.
-     *
-     * To avoid this, you can use this option to tell how to compare the incoming params with the existing params of the resource.
-     * - 'useIdentifier': will use the identifier function to compare the previous params and the incoming params. This very useful when using pagination.
-     * - 'default' (default value): will use a strict equality check (===) between the previous params and the incoming params.
-     * - (a: Params, b: Params) => boolean: you can provide your own comparison function to compare the previous params and the incoming params. This is useful when you want to compare specific fields of the params.
-     *
-     * Note: if your params is a primitive (string, number, boolean, etc.), you don't need to use this option since the strict equality check will work as expected.
-     *
-     * For **query** that use 'identifier', the default value is 'useIdentifier'
-     *
-     * For **query** that don't use 'identifier', the default value is 'default'
-     */
-    equalParams?: Params extends object
-      ?
-          | 'default'
-          | 'useIdentifier'
-          | ((
-              a: Params,
-              b: Params,
-              identifierFn: (params: Params) => GroupIdentifier,
-            ) => boolean)
-      : never;
-  };
+  } & (
+    | {
+        /**
+         * Without `identifier` the query owns a single resource: there is no
+         * group to compare against, so `equalParams` is refused (type error,
+         * and an explicit error at construction). Use the resource `equal`
+         * option to customise the comparison of a non-grouped query.
+         */
+        identifier?: undefined;
+        equalParams?: never;
+      }
+    | {
+        /**
+         * A unique identifier for the resource, derived from the params.
+         * It should be a string that uniquely identifies the resource based on the params.
+         */
+        identifier: (
+          params: NoInfer<NonNullable<StripCraftException<Params>>>,
+        ) => GroupIdentifier;
+        /**
+         * Under the hood, a resource is generated for each new identifier generated when the params source change.
+         *
+         * If the source change, and their is an existing resource with the same identifier, it will be re-used.
+         *
+         * In this case, when the source is an object, an existing resource can be retrieved by the matching his record key with identifier function, but as the reference change it will trigger the loading of the resource again.
+         *
+         * To avoid this, you can use this option to tell how to compare the incoming params with the existing params of the resource.
+         * - 'useIdentifier' (default value): will use the identifier function to compare the previous params and the incoming params. This very useful when using pagination.
+         * - 'default': will use a strict equality check (===) between the previous params and the incoming params.
+         * - (a: Params, b: Params) => boolean: you can provide your own comparison function to compare the previous params and the incoming params. This is useful when you want to compare specific fields of the params.
+         *
+         * Note: if your params is a primitive (string, number, boolean, etc.), you don't need to use this option since the strict equality check will work as expected.
+         *
+         * **Only valid together with `identifier`**: a query without `identifier`
+         * refuses it (type error, and an explicit error at construction). For a
+         * non-grouped query, customise the comparison with the resource `equal` option.
+         */
+        equalParams?: Params extends object
+          ?
+              | 'default'
+              | 'useIdentifier'
+              | ((
+                  a: Params,
+                  b: Params,
+                  identifierFn: (params: Params) => GroupIdentifier,
+                ) => boolean)
+          : never;
+      }
+  );
 
 export type ResourceLikeExceptions<
   QueryException extends ResourceExceptionConstraints,
@@ -1524,7 +1537,7 @@ export function query<
  *
  * **Caching & Performance:**
  * - Use `preservePreviousValue: () => true` to prevent flickering by keeping previous data while loading
- * - Use `equalParams` to control when queries should re-execute based on params comparison
+ * - Use `equalParams` (only together with `identifier`; refused otherwise) to control when a grouped query re-executes based on params comparison
  *
  * @param name - The query name. Used for host tagging and reactive branding
  *   (`const userQuery = yield* query('userQuery', config)`) and as the
@@ -1538,7 +1551,7 @@ export function query<
  *   - `identifier` (optional): Function to derive a unique ID from params for grouping queries
  *   - `fromResourceById` (optional): Bind to another ResourceByIdRef for derived queries
  *   - `preservePreviousValue` (optional): Function returning boolean to keep previous value while reloading
- *   - `equalParams` (optional): Controls params comparison ('default' | 'useIdentifier' | custom function)
+ *   - `equalParams` (optional, requires `identifier`): Controls params comparison ('useIdentifier' (default) | 'default' | custom function). Refused without `identifier`; use `equal` for a non-grouped query
  *   - Additional ResourceOptions like `equal`, `injector`, etc.
  * @param insertion1 - Optional single insertion factory to add custom methods, computed values or side effects to the query.
  *   The insertion receives a context with resource signals (`state`, `exceptions`, `hasException`, `resource`) and mutators (`set`, `update`, `patch`, `reload`, `cancelLoading`). These methods stay private to insertions unless an insertion publishes them.
@@ -2075,6 +2088,11 @@ function createQueryRef<
 
   const isConnectedToSource = isSignal(queryConfig.method);
   const isUsingIdentifier = 'identifier' in queryConfig;
+  if (!isUsingIdentifier && 'equalParams' in queryConfig) {
+    throw new Error(
+      `query('${name}'): equalParams requires an identifier. Without identifier the query owns a single resource, so there is no group to compare; use the resource \`equal\` option instead.`,
+    );
+  }
   // Filled while the root insertions run: an `insertByIdentifierQuery(...)`
   // insertion yields its per-identifier factories as a request, relayed by
   // whatever composes it (`yield*`, `craftPipe`, typed pipes). Selected
@@ -2261,6 +2279,17 @@ function createQueryRef<
           return parsed.accepted ? parsed.value : undefined;
         }) as typeof queryConfig.params)
       : undefined;
+
+  // `resourceParamsSrc` is typed as the writable signal the query was given:
+  // when `params` is a writable signal, the wrapper keeps its writes, so an
+  // insertion can write the params (`insertCumulativePages`' `extend`).
+  const writableParams = (queryConfig as { params?: unknown }).params;
+  if (wrappedParamsFn && isWritableSignalLike(writableParams)) {
+    Object.assign(wrappedParamsFn, {
+      set: writableParams.set,
+      update: writableParams.update,
+    });
+  }
 
   const wrappedSourceParams =
     isConnectedToSource && queryConfig.method
@@ -3377,4 +3406,17 @@ function createQueryRef<
     {},
     ResourceExceptionConstraints
   >;
+}
+
+function isWritableSignalLike(value: unknown): value is {
+  readonly set: (value: unknown) => void;
+  readonly update: (update: (value: unknown) => unknown) => void;
+} {
+  return (
+    typeof value === 'function' &&
+    'set' in value &&
+    typeof value.set === 'function' &&
+    'update' in value &&
+    typeof value.update === 'function'
+  );
 }

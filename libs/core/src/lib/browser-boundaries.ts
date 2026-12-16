@@ -215,6 +215,13 @@ export interface BrowserDocumentServiceApi {
   visibilityState(): DocumentVisibilityState;
   hasFocus(): boolean;
   isValidSelector(selector: string): boolean;
+  /**
+   * The document as an event source, for events emitted on `document` rather
+   * than on `window` (`visibilitychange`, `selectionchange`). The twin of
+   * `BrowserWindow.eventTarget()`: a test provides a plain `EventTarget`
+   * through `provideCraftPlatform` and dispatches the events itself.
+   */
+  eventTarget(): EventTarget;
 }
 
 export interface BrowserWindowServiceApi {
@@ -920,6 +927,7 @@ const browserDocumentService: BrowserBoundaryService<
     },
     visibilityState: () => getBrowserDocument().visibilityState,
     hasFocus: () => getBrowserDocument().hasFocus(),
+    eventTarget: () => getBrowserDocument(),
     isValidSelector: (selector) => {
       if (typeof document === 'undefined') return true;
       try {
@@ -1166,6 +1174,7 @@ export const BrowserDocument: BrowserBoundaryDsl<
   visibilityState: callBrowserDocument('visibilityState'),
   hasFocus: callBrowserDocument('hasFocus'),
   isValidSelector: callBrowserDocument('isValidSelector'),
+  eventTarget: callBrowserDocument('eventTarget'),
 };
 
 export const BrowserWindow: BrowserBoundaryDsl<
