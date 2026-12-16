@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserCrypto } from './browser-boundaries';
 import { createBrowserPlatform } from './craft-platform';

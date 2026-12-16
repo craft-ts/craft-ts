@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { craftUse } from './craft-use';
 import {
   createBrowserPlatform,

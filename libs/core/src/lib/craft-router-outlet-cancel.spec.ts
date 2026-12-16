@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RouteChainOutcome } from './craft-guard-runtime';
 import { CRAFT_ROUTE_META, type CraftRouteMeta } from './craft-route-meta';

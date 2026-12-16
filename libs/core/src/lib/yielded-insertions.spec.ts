@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+// jsdom only because insert-select.ts reads an undeclared `name`, which resolves
+// to `window.name`: drop this docblock once that defect is fixed.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftComputed } from './craft-computed';

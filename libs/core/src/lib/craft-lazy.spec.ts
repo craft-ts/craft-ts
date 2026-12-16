@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { CraftTestBed } from './host/craft-test-bed';
 import {
   afterEach,

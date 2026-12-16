@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { CraftTitleStrategy } from './host/craft-router-model';
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeAll, describe, expect, it } from 'vitest';
