@@ -149,10 +149,19 @@ module.exports = {
   'craft-ts/require-craft-exception-handler': 'warn',
   'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
   'craft-ts/require-exception-component-di-check': 'warn',
-  // These aggregate proofs are too expensive for broad app configs and can
-  // trigger TS2589 when route graphs are large.
-  'craft-ts/require-child-route-mount-check': 'off',
+  // `assertChildRouteMounts` only reads the parent's own routes, so it is cheap.
+  'craft-ts/require-child-route-mount-check': 'error',
   'craft-ts/require-lazy-load-with-retry': 'warn',
+  // Off because of the rule, not the type cost. Measured with a cascade check
+  // on every collection of apps/demo, demo-effect, demo-with-server-function
+  // and debug-session-dashboard: no TS2589, and tools/check-type-limits.mjs went
+  // from 580 to 582 recursiveTypeRelatedTo events (ceiling 690). Before turning
+  // it on:
+  // - it reports an inline `CanRun<ValidateCascadeRoutesFile<…>>` as missing,
+  //   the form apps/demo uses;
+  // - its autofix writes `<never, Router, …>` with `Router` imported from
+  //   '@angular/router', which does not compile (TS2307), and a check without
+  //   the mount context refuses routes that rely on it (TS2344).
   'craft-ts/require-cascade-route-di-check': 'off',
   'craft-ts/prefer-named-html-helpers': 'error',
   'craft-ts/img-has-alt': 'error',
