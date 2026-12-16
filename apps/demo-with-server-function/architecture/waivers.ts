@@ -9,5 +9,20 @@ import { architectureCatalog } from './catalog';
  */
 export const architectureWaiverList = defineArchitectureWaivers(
   architectureCatalog,
-  [],
+  [
+    {
+      rule: 'state-axis-schema-bound',
+      target:
+        'axis:apps/demo-with-server-function/src/client/demo.style.ts#buttonTone',
+      reason:
+        'Which button this is, written as a constant in the view: no data changes it.',
+    },
+    {
+      rule: 'state-axis-schema-bound',
+      target:
+        'axis:apps/demo-with-server-function/src/client/demo.style.ts#linkTone',
+      reason:
+        'Which status-page link this is, written as a constant in the view: no data changes it.',
+    },
+  ],
 );

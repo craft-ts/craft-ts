@@ -47,6 +47,10 @@
     ],
     "paths": {
       "@craft-ts/component": ["../../libs/component/src/index.ts"],
+      "@craft-ts/style-testing": ["../../libs/style-testing/src/index.ts"],
+      "@craft-ts/style-testing/schema-cases": [
+        "../../libs/style-testing/src/lib/schema-cases.ts"
+      ],
       "@craft-ts/core/testing": ["../../libs/core/src/testing.ts"],
       "@craft-ts/core/devtools": ["../../libs/core/src/devtools.ts"],
       "@craft-ts/core/internal": ["../../libs/core/src/internal.ts"],

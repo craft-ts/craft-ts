@@ -5645,3 +5645,4 @@ export {
 } from './architecture-waivers.ts';
 
 export { mergeStyleDump, type StyleDump } from './style-graph.ts';
+export { collectSchemaAxisBindings } from './schema-axis-graph.ts';

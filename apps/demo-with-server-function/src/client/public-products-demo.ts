@@ -142,10 +142,18 @@ const PublicProductsDemo = craftComponent('PublicProductsDemo', function* () {
                       return `${value.category} · ${value.description}`;
                     }),
                   ]),
-                  span({ class: demoPage.price }, function* () {
-                    const value = yield* product();
-                    return value.available ? `€${value.price}` : 'Unavailable';
-                  }),
+                  span(
+                    {
+                      class: demoPage.price,
+                      'data-availability': function* () {
+                        return String((yield* product()).available);
+                      },
+                    },
+                    function* () {
+                      const value = yield* product();
+                      return value.available ? `€${value.price}` : 'Unavailable';
+                    },
+                  ),
                 ]),
             ),
           ),

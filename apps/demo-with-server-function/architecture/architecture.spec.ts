@@ -16,6 +16,7 @@ import {
   assertPrimitiveLoaderRequirements,
   assertResourceParamsPreferQueryParams,
   assertRouteDiProofs,
+  architectureReport,
   assertServerFunctionArchitecture,
   sensitiveOutputProtectionViolations,
 } from '@craft-ts/dev-tools/architecture-graph';
@@ -293,6 +294,19 @@ describe('architecture', () => {
       waivers: architectureWaiverList,
       allow: ['sendContextToAi'],
     });
+  });
+
+  it('feeds every state axis from the contracts, or says why not', () => {
+    const { violations } = architectureReport(graph.graph, {
+      severity: { 'state-axis-schema-bound': 'error' },
+      waivers: architectureWaiverList,
+    });
+
+    expect(
+      violations.filter(({ rule }) =>
+        ['state-axis-schema-bound', 'architecture-waivers'].includes(rule),
+      ),
+    ).toEqual([]);
   });
 
   it('keeps client and server files in valid server-function families', () => {
