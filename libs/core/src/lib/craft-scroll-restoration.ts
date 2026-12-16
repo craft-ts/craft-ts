@@ -13,7 +13,8 @@ export interface CraftScrollRestorationFeature {
  * scrollable element marked `data-scroll-restoration-id="<unique id>"`. A new
  * navigation to another path scrolls the window to the top (to the `#hash`
  * target when there is one); a change of search params alone keeps the scroll.
- * Positions live in memory, per URL (without its hash).
+ * Positions live in memory, per URL (without its hash). The position is applied
+ * when the route of the new page activates, i.e. once its DOM is in place.
  *
  * ```ts
  * provideCraftRouter(routes, withScrollRestoration())
@@ -51,7 +52,9 @@ export function installCraftScrollRestoration(
   const positions = new Map<string, Map<string, Position>>();
   let pending: Pending | null = null;
   let lastUrl = router.url;
-  let frame: ReturnType<typeof setTimeout> | undefined;
+  // The page whose route activated last: its DOM is in place. The activation
+  // may come before or after the router events of the same navigation.
+  let activatedKey: string | undefined;
 
   const bucket = (key: string) => {
     let entry = positions.get(key);
@@ -99,12 +102,6 @@ export function installCraftScrollRestoration(
     if (hash) doc.getElementById(hash)?.scrollIntoView();
     else win.scrollTo(0, 0);
   };
-  // The page is drawn a moment after its route activates.
-  const applySoon = (): void => {
-    clearTimeout(frame);
-    frame = setTimeout(apply, 0);
-  };
-
   const navigation = router.events.subscribe((event) => {
     if (event.type === 'NavigationStart') {
       // `router.url` still names the page being left (programmatic navigation).
@@ -120,14 +117,19 @@ export function installCraftScrollRestoration(
     pending = history || !samePath || event.url.includes('#')
       ? { key, history, url: event.url }
       : null;
-    if (pending) applySoon();
+    // The activation of a route is published once its page is in the DOM:
+    // that is the moment to restore, whether it came before or after the end
+    // of the navigation. Without a new page (same path), the DOM is already
+    // there.
+    if (pending && (samePath || activatedKey === key)) apply();
   });
   const activation = onActivation((event) => {
-    if (event.outcome === 'activated') applySoon();
+    if (event.outcome !== 'activated') return;
+    activatedKey = keyOf(event.url);
+    apply();
   });
 
   return () => {
-    clearTimeout(frame);
     win.removeEventListener('scroll', onScroll, { capture: true });
     navigation.unsubscribe();
     activation();

@@ -61,11 +61,10 @@ For a focused overview of `craftGen` itself and why it is useful, see
 import {
   craftException,
   craftGen,
-  craftResolve,
+  craftService,
   CraftHttpClient,
   query,
   craftRoute,
-  craftUntilSettled,
 } from '@craft-ts/core';
 import { loadCraftComponent } from '@craft-ts/component';
 
@@ -93,21 +92,27 @@ const noPizzeriaGuard = craftGen(
     },
 );
 
-const { pizzeriaDraftQuery } = query('pizzeriaDraftQuery', {
-  params: () => true,
-  loader: function* () {
-    return yield* CraftHttpClient.get(({ response }) => ({
-      url: '/api/pizzerias/draft',
-      success: response<PizzeriaDraft>(),
-      exceptions: [
-        function* ({ status }) {
-          if (!(yield* status(404))) return;
-          return craftException({ _tag: 'PIZZERIA_DRAFT_UNAVAILABLE' });
-        },
-      ],
-    }));
+// The draft is a query of a service: the route will NAME it, the page will read it.
+const { PizzeriaDraft } = craftService(
+  { name: 'PizzeriaDraft', providedIn: 'global' },
+  function* () {
+    yield* query('pizzeriaDraftQuery', {
+      params: () => true,
+      loader: function* () {
+        return yield* CraftHttpClient.get(({ response }) => ({
+          url: '/api/pizzerias/draft',
+          success: response<PizzeriaDraft>(),
+          exceptions: [
+            function* ({ status }) {
+              if (!(yield* status(404))) return;
+              return craftException({ _tag: 'PIZZERIA_DRAFT_UNAVAILABLE' });
+            },
+          ],
+        }));
+      },
+    });
   },
-});
+);
 
 craftRoute(
   'new',
@@ -118,9 +123,10 @@ craftRoute(
       yield* noPizzeriaGuard();
       return true;
     },
-    resolve: craftResolve(function* () {
-      return yield* craftUntilSettled(pizzeriaDraftQuery);
-    }),
+    // The route names the query it waits for — it does not await it itself.
+    holdUntil: function* () {
+      return (yield* PizzeriaDraft()).pizzeriaDraftQuery;
+    },
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(
         import('./pages/admin-pizzeria-form-page/admin-pizzeria-form-page'),
@@ -128,7 +134,7 @@ craftRoute(
     ),
   },
   {
-    // Resolved centrally — exhaustive over canActivate ∪ canMatch ∪ resolve.
+    // Resolved centrally — exhaustive over canActivate ∪ canMatch ∪ holdUntil.
     NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectTo }) {
       return yield* redirectTo({ to: 'auth/login' });
     }),
@@ -153,13 +159,96 @@ craftRoute(
 //   assertExhaustiveRouteExceptions(adminRoutes);
 ```
 
+## Hold a route until a query is settled: `holdUntil`
+
+A route that needs data before it shows does not write a generator that **waits** for it. It
+**names the query** it waits for, and the outlet mounts the target only once that query has a value.
+
+Before — three layers for one intention: await, judge, then a second way to read the value:
+
+```ts
+const loadReport = craftGen(function* () {
+  const ref = (yield* SlowReport()).slowReport;
+  const report = yield* craftUntilSettled(ref); // 1. wait
+  return report.totalUsers === 0 // 2. judge
+    ? craftException({ _tag: 'REPORT_EMPTY' })
+    : report;
+});
+
+craftRoute('', {
+  ...loadCraftComponent(/* SlowPage */),
+  resolve: craftResolve(loadReport),
+});
+
+// in the component — 3. a second, parallel path to the same data
+const report = yield* injectSlowPageRootResolvedData();
+```
+
+After — one declaration, and the component reads the live query itself:
+
+```ts
+craftRoute(
+  '',
+  {
+    ...loadCraftComponent(/* SlowPage */),
+    holdUntil: function* () {
+      return (yield* SlowReport()).slowReport;
+    },
+  },
+  {
+    // REPORT_EMPTY is a property of the report: the compiler asks what the navigation does.
+    REPORT_EMPTY: craftExceptionHandler(function* ({ renderComponent }) {
+      return renderComponent({ loadComponent: () => import('./empty-report') });
+    }),
+  },
+);
+
+// in the component — the query itself, already settled when it mounts
+const report = yield* slowReport.settledValue();
+```
+
+What this changes:
+
+- **`holdUntil` accepts a query, or a list of queries — nothing else.** Returning a program, a
+  `craftGen` or a value is a type error: one kind of object per field. Several queries are awaited
+  in order, and the exceptions of all of them join the route's union.
+- **The business decision moves into the query's loader.** "An empty report is an error" is a
+  property of the report, so every consumer sees it — not a fallback value injected in the
+  navigation. There is no fallback: the exception reaches `handleExceptions`, where the compiler
+  forces you to say what the navigation does with it.
+- **No data helper is generated.** The route used to publish its result in a generated
+  `injectXxxResolvedData()`; now the component reads the query it already has.
+- **`holdUntil` runs once**, when the route is entered. It is not re-run while the route stays
+  active, exactly like the old `resolve`.
+
+### Migration note — no backward compatibility
+
+`resolve`, `craftResolve` and the generated `injectXxxResolvedData()` helpers are **removed**: a
+route that still writes `resolve` no longer compiles. Migrate each one:
+
+| Before | After |
+| --- | --- |
+| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })` | `holdUntil: function* () { return (yield* Service()).ref; }` |
+| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query |
+| `catchTag('X', …)` giving a fallback value to the resolver | remove it, and handle `X` in `handleExceptions` |
+| `yield* injectXxxResolvedData()` in the component | `yield* ref.settledValue()` on the query |
+| a resolver that computes something that is not a query | move it into a query (or a `craftComputed`) of a service the page reads |
+
+### `noop()` and a held query
+
+A `noop()` handler mounts the target **although the query is in exception**. The guarantee « the
+query is already settled when the page mounts » is then gone, and the page's
+`yield* query.settledValue()` throws `CraftGenShortCircuit`. The types cannot refuse a `noop()`
+there. For a held query, prefer `redirectTo`, `renderComponent`, `stay()` or `globalError()`; use
+`noop()` only if the page reads the query without `settledValue()`.
+
 ## Reactive guards
 
 While a route is active, its `canActivate` invariant stays **under observation** (live guards, on by
 default). If a signal the guard reads changes — e.g. the user logs out and `Auth` becomes `null` —
 the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/concepts/exceptions) with
 `phase: 'active'`, so the target is never left rendered in an incoherent state. The reactive phase
-never re-runs `resolve` (no new pending). Opt out per route with `reactiveGuards: false`.
+never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
 
 ## How composition works
 

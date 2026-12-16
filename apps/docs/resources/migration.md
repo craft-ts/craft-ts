@@ -172,6 +172,27 @@ npx craft-migrate-insertions --project tsconfig.app.json --write
 [Migrating insertions to yields](/guide/migration/insertions-yield) lists what
 the codemod leaves to you.
 
+### `queryParams` only writes its own keys
+
+A `queryParams` used to replace the **whole** query string on every write, so
+two `queryParams` on the same route erased each other, silently. The default is
+now `queryParamsHandling: 'merge'`: a `queryParams` writes only the keys it
+declares, drops one that is back to its fallback value, and leaves every other
+parameter of the URL alone.
+
+Nothing to change unless you relied on the wipe. To keep it, say so:
+
+```typescript
+yield* queryParams('filters', {
+  state: { text: { fallbackValue: '', codec: textCodec } },
+  queryParamsHandling: '', // replace the whole query string
+});
+```
+
+`''` also works per call: `filters.set({ text: 'a' }, { queryParamsHandling: '' })`.
+`'preserve'` still leaves the query string untouched. The router's own
+`navigate` is unchanged: it builds a URL from the query you give it.
+
 ### Components
 
 `craftComponent(name, template)` takes no configuration.

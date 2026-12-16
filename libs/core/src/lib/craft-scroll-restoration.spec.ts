@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CraftRouter } from './craft-router';
+import type { CraftRouteActivationEvent } from './craft-route-activation';
 import type { CraftRouterEvent } from './craft-router-tokens';
 import {
   installCraftScrollRestoration,
@@ -14,6 +15,7 @@ describe('withScrollRestoration (F-12)', () => {
   let url: string;
   let listener: (event: CraftRouterEvent) => void;
   let stop: () => void;
+  let activate: (url?: string) => void;
 
   const navigate = (next: string, trigger?: 'history') => {
     if (trigger !== 'history') listener({ type: 'NavigationStart', url: next });
@@ -21,7 +23,11 @@ describe('withScrollRestoration (F-12)', () => {
     if (trigger === 'history') listener({ type: 'NavigationStart', url: next, trigger });
     listener({ type: 'NavigationEnd', url: next, ...(trigger ? { trigger } : {}) });
   };
-  const tick = () => vi.advanceTimersByTimeAsync(5);
+  // The activation of a route is published once its DOM is in place.
+  const tick = async () => {
+    activate();
+    await vi.advanceTimersByTimeAsync(0);
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -43,7 +49,18 @@ describe('withScrollRestoration (F-12)', () => {
         },
       },
     } as unknown as CraftRouter;
-    stop = installCraftScrollRestoration(router, window, () => () => undefined);
+    let activation: (event: CraftRouteActivationEvent) => void = () => undefined;
+    activate = (at = url) =>
+      activation({
+        activationId: 'a',
+        url: at,
+        routePath: at,
+        outcome: 'activated',
+      });
+    stop = installCraftScrollRestoration(router, window, (listener) => {
+      activation = listener;
+      return () => undefined;
+    });
   });
   afterEach(() => {
     stop();
@@ -64,6 +81,37 @@ describe('withScrollRestoration (F-12)', () => {
 
     navigate('/list', 'history');
     await tick();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 480);
+  });
+
+  it('waits for the activation of the route, not for a delay', async () => {
+    y = 480;
+    window.dispatchEvent(new Event('scroll'));
+    navigate('/detail');
+    activate();
+    navigate('/list', 'history');
+    // The page being left is still on screen: nothing may move, whatever the time.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    // The DOM of the new page is applied, then its route activates.
+    const panel = document.createElement('div');
+    panel.setAttribute('data-scroll-restoration-id', 'panel');
+    Object.defineProperty(panel, 'scrollTop', { configurable: true, writable: true, value: 0 });
+    document.body.append(panel);
+    activate();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 480);
+    panel.remove();
+  });
+
+  it('restores when the activation came before the end of the navigation', () => {
+    y = 480;
+    window.dispatchEvent(new Event('scroll'));
+    navigate('/detail');
+    url = '/list';
+    listener({ type: 'NavigationStart', url, trigger: 'history' });
+    activate();
+    listener({ type: 'NavigationEnd', url, trigger: 'history' });
     expect(scrollTo).toHaveBeenLastCalledWith(0, 480);
   });
 

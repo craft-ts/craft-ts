@@ -26,7 +26,6 @@ import {
   craftExceptionHandler,
   craftExpose,
   craftMethod,
-  craftResolve,
   craftRoute,
   craftRouteTarget,
   craftRoutes,
@@ -34,6 +33,7 @@ import {
   craftSignal,
   craftSleep,
   pathParams,
+  query,
   queryParams,
   withProviders,
 } from '@craft-ts/core';
@@ -142,6 +142,22 @@ const Home = craftComponent('KsHome', () =>
 );
 const NotFound = craftComponent('KsNotFound', () => p({ 'data-page': 'not-found' }, 'not found'));
 
+// --- /invoices/:invoiceId : le loader de la page, nommé par la route --------
+// Équivalent du `loader` TanStack : une query lente que la route attend
+// (`holdUntil`) et que la page lit déjà réglée.
+const { InvoiceLoader } = craftService(
+  { name: 'InvoiceLoader', providedIn: 'global' },
+  function* () {
+    yield* query('invoiceLoader', {
+      params: () => true,
+      loader: function* () {
+        yield* craftSleep(400);
+        return true;
+      },
+    });
+  },
+);
+
 export const { kitchenSinkRoutes } = craftRoutes('kitchenSink', [
   craftRoute('', { ...loadCraftComponent(async () => Home) }),
   craftRoute('invoices', { ...loadCraftComponent(async () => InvoicesPage) }),
@@ -151,10 +167,9 @@ export const { kitchenSinkRoutes } = craftRoutes('kitchenSink', [
     pendingComponent: craftRouteTarget(InvoicePending as never),
     stayMs: 50,
     blankMs: 50,
-    resolve: craftResolve(function* () {
-      yield* craftSleep(400);
-      return true;
-    }),
+    holdUntil: function* () {
+      return (yield* InvoiceLoader()).invoiceLoader;
+    },
   }),
   craftRoute('login', { ...loadCraftComponent(async () => Login) }),
   craftRoute(

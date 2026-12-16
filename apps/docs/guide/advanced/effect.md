@@ -314,7 +314,7 @@ derivation — inside a `craftMethod`, a `params`, or a `state` updater.
 
 ### `runEffect`: the low-level form
 
-Use `runEffect` when an Effect is yielded directly by a guard, resolver or Craft
+Use `runEffect` when an Effect is yielded directly by a guard, a loader or a Craft
 program and you need its typed errors to be visible to Craft:
 
 ```typescript

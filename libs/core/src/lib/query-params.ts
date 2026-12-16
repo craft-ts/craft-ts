@@ -84,6 +84,12 @@ import {
 import type { YieldableInsertionMethods } from './yieldable';
 
 export interface QueryParamsNavigationOptions {
+  /**
+   * How the write treats the other params of the URL. Defaults to `'merge'`:
+   * a `queryParams` only governs its own keys. `'preserve'` keeps the whole
+   * current query string untouched; `''` replaces the whole query string with
+   * this `queryParams`' own keys.
+   */
   queryParamsHandling?: 'merge' | 'preserve' | '';
   onSameUrlNavigation?: 'reload' | 'ignore';
   replaceUrl?: boolean;
@@ -269,7 +275,7 @@ export type QueryParamsConfig<
  *   locatable in snapshots and logs.
  * @param config - Configuration object containing:
  *   - `state`: Record of query parameter configurations, each with `fallbackValue` and `codec`
- *   - `queryParamsHandling` (optional): How to handle existing query params ('merge' | 'preserve' | '')
+ *   - `queryParamsHandling` (optional): How to handle the other query params of the URL: `'merge'` (default, only this `queryParams`' keys are written), `'preserve'` (leave the query string untouched) or `''` (replace the whole query string)
  *   - `onSameUrlNavigation` (optional): Behavior on same URL navigation ('reload' | 'ignore')
  *   - `replaceUrl` (optional): Whether to replace the URL in browser history
  *   - `skipLocationChange` (optional): Whether to skip updating the browser's location
@@ -588,11 +594,13 @@ function createQueryParamsRef<
     queueMicrotask(() => {
       const current = history.get();
       let nextParams = serializedParams as Record<string, string>;
-      if (mergedOptions.queryParamsHandling === 'preserve') {
+      const handling = mergedOptions.queryParamsHandling;
+      if (handling === 'preserve') {
         nextParams = parseSearchParams(current.search);
-      } else if (mergedOptions.queryParamsHandling === 'merge') {
-        // The other params stay; ours are all rewritten, so one back to its
-        // fallback leaves the URL instead of keeping its previous value.
+      } else if (handling !== '') {
+        // Default (`merge`): the other params stay; ours are all rewritten, so
+        // one back to its fallback leaves the URL instead of keeping its
+        // previous value. Only `''` replaces the whole query string.
         const others = parseSearchParams(current.search);
         for (const key of Object.keys(queryParamsConfig)) delete others[key];
         nextParams = { ...others, ...nextParams };

@@ -66,6 +66,7 @@ import {
   craftBatch,
   craftSignal,
   craftWatch,
+  untracked,
   type CraftWritableSignal,
 } from './host/craft-signal';
 import {
@@ -184,7 +185,7 @@ export const ɵinjectCraftSyncTemplateFlush = (): (() => void) =>
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
- * drives canMatch → canActivate → resolve **after** commit.
+ * drives canMatch → canActivate → holdUntil **after** commit.
  */
 export class CraftRouterOutletController {
   name = 'primary';
@@ -251,6 +252,8 @@ export class CraftRouterOutletController {
   private _liveMatch: CraftWritableSignal<CraftMatch> | null = null;
   private _childMatch: CraftWritableSignal<CraftMatch | null> | null = null;
   private _activeRouteInjector: CraftInjector | null = null;
+  /** The outcome of the chain prepared for the activation under way, taken with its injector; consumed once by `runChain`. */
+  private _adoptedOutcome: Promise<unknown> | null = null;
   private _meta: CraftRouteMeta | null = null;
   private _navId = 0;
   private _stayTimer: TemporalTaskHandle | null = null;
@@ -282,15 +285,33 @@ export class CraftRouterOutletController {
       if (event.type === 'NavigationStart')
         this._routeNavigationId = event.navigationId;
     });
-    const matchSignal = ɵinjectCraftChildMatch() ?? ɵinjectCraftMatch();
+    const childMatchSignal = ɵinjectCraftChildMatch();
+    const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
+    if (!childMatchSignal) {
+      // The outlet of the top level: the router prepares a preloaded route under
+      // the injector this outlet will mount it under.
+      this.preparedChains.outletParent = this.rootInjector;
+      this.destroyRef.onDestroy(() => {
+        if (this.preparedChains.outletParent === this.rootInjector) {
+          delete this.preparedChains.outletParent;
+        }
+      });
+    }
     if (matchSignal) {
       this._matchWatch = craftWatch(() => {
         const match = matchSignal();
-        if (match) {
-          this.activateMatch(match, this.rootInjector);
-        } else if (this._match) {
-          this.deactivate();
-        }
+        // The watch depends on the match and on nothing else: an activation
+        // reads and writes the outlet's own signals (`state`, the displayed
+        // component...), and a read tracked here would re-run the activation
+        // each time the chain it starts settles — an error component rendered
+        // for an exception would be activated again, forever.
+        untracked(() => {
+          if (match) {
+            this.activateMatch(match, this.rootInjector);
+          } else if (this._match) {
+            this.deactivate();
+          }
+        });
       });
     }
     this.destroyRef.onDestroy(() => this.destroy());
@@ -314,6 +335,7 @@ export class CraftRouterOutletController {
     this._liveMatch = null;
     this._childMatch = null;
     this._activeRouteInjector = null;
+    this._adoptedOutcome = null;
     this._meta = null;
     this._previousUrl = this.router.url;
     this._pendingDeactivation = true;
@@ -364,15 +386,38 @@ export class CraftRouterOutletController {
     this._previousUrl = previousMatchUrl;
     this.teardown();
     this._match = activated;
-    this._liveMatch = craftSignal(activated);
-    this._childMatch = craftSignal(child);
-    this._activeRouteInjector = createRouteInjector(
-      activated,
-      this._liveMatch,
-      this._childMatch,
-      environmentInjector ?? this.rootInjector,
+    const parent = environmentInjector ?? this.rootInjector;
+    const prepared = takePreparedChain(
       this.preparedChains,
+      activated,
+      this.router.url,
+      Date.now(),
+      isSameActivation,
+      parent,
     );
+    this._adoptedOutcome = prepared?.outcome ?? null;
+    if (prepared?.adopted) {
+      // One instance of what the route provides, one lifetime: the injector the
+      // chain ran in is the one the route renders in.
+      const { liveMatch, childMatch, injector } = prepared.adopted;
+      this._liveMatch = liveMatch;
+      this._childMatch = childMatch;
+      this._activeRouteInjector = injector;
+      craftBatch(() => {
+        liveMatch.set(activated);
+        childMatch.set(child);
+      });
+    } else {
+      this._liveMatch = craftSignal(activated);
+      this._childMatch = craftSignal(child);
+      this._activeRouteInjector = createRouteInjector(
+        activated,
+        this._liveMatch,
+        this._childMatch,
+        parent,
+        this.preparedChains,
+      );
+    }
 
     this.publishViewTransitionPayload();
 
@@ -399,6 +444,7 @@ export class CraftRouterOutletController {
         chains: this.preparedChains,
         url,
         now: Date.now,
+        temporal: this.temporalRuntime,
       },
       this._childMatch?.() ?? null,
       this._activeRouteInjector,
@@ -453,7 +499,10 @@ export class CraftRouterOutletController {
     }
     const component = this.resolveRouteComponent(match);
 
-    if (!meta || (!meta.match && !meta.guard && !meta.resolve)) {
+    if (
+      !meta ||
+      (!meta.match && !meta.guard && !meta.holdUntil)
+    ) {
       this.showComponent(
         component,
         this._activeRouteInjector,
@@ -540,20 +589,22 @@ export class CraftRouterOutletController {
         meta,
         injector,
         phase,
-        phase === 'enter' && meta.resolve
-          ? () => this.prepareDescendants(navId, url)
-          : undefined,
+        (guardData) => {
+          if (this._navId !== navId) return;
+          // The data the guards produced is published before anything that
+          // depends on it starts: the hold of this route and the chains of
+          // the routes below, which would otherwise read what an earlier
+          // activation left in the sink.
+          meta.guardDataSink?.set(guardData);
+          if (phase === 'enter' && meta.holdUntil) {
+            this.prepareDescendants(navId, url);
+          }
+        },
       );
-    const prepared =
-      phase === 'enter'
-        ? takePreparedChain(
-            this.preparedChains,
-            match,
-            url,
-            Date.now(),
-            isSameActivation,
-          )
-        : null;
+    const prepared = (
+      phase === 'enter' ? this._adoptedOutcome : null
+    ) as Promise<RouteChainOutcome> | null;
+    this._adoptedOutcome = null;
     return (
       prepared
         ? prepared.then((outcome) =>
@@ -591,7 +642,6 @@ export class CraftRouterOutletController {
       case 'data':
         craftBatch(() => {
           meta.guardDataSink?.set(outcome.guardData);
-          meta.resolveDataSink?.set(outcome.resolveData);
         });
         this.showTarget(component, meta);
         this.installReactiveGuard(meta, component);
@@ -1068,16 +1118,16 @@ function paramsForActivatedRoute(
  * Whether the live component survives this navigation.
  *
  * Craft reuses a component while its route configuration is the same. A
- * parameter change can rerun guards and resolvers without tearing down the
+ * parameter change can rerun guards and holds without tearing down the
  * component or its local state.
  *
  * Craft keeps the component and lets reactivity carry the new params: the
  * fast-path publishes them on the live match signal, `injectRouteParamsSignal`
  * derives from it, and reactive guards re-evaluate off their own watch.
  *
- * Resolvers have no such reactivity yet — `meta.resolve` runs once, in the
+ * `meta.holdUntil` has no such reactivity yet — it runs once, in the
  * `'enter'` phase — so a route carrying one still gets a full activation
- * instead of silently stale resolve data.
+ * instead of a silently stale hold.
  */
 function canReuseActivation(
   current: CraftMatch,
@@ -1087,7 +1137,9 @@ function canReuseActivation(
   if (current.route !== next.route) {
     return false;
   }
-  return meta?.resolve ? isSameActivation(current, next) : true;
+  return meta?.holdUntil
+    ? isSameActivation(current, next)
+    : true;
 }
 
 function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {

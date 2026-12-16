@@ -6,6 +6,7 @@ import type {
   CraftMatch as RuntimeCraftMatch,
 } from './host/craft-router-runtime';
 import type { CraftSignal, CraftWritableSignal } from './host/craft-signal';
+import type { CraftInjector } from './host/craft-compat';
 import { craftSignal, craftWatch, isCraftSignal } from './host/craft-signal';
 import {
   findUnresolvedLoadChildrenRoute,
@@ -204,17 +205,43 @@ const craftChildMatchService = ɵcraftValueService(
   };
 };
 
+/**
+ * A route level started ahead of its outlet: the injector it runs in, its
+ * signals and, for a level with guards or resolves, the chain's outcome. The
+ * outlet that activates the same route for the same URL under the same parent
+ * adopts the whole level; one that is never adopted is discarded, and its
+ * injector destroyed, once it is too old (see `takePreparedChain`).
+ */
+export interface CraftPreparedRouteChain {
+  readonly url: string;
+  readonly match: CraftMatch;
+  /** `null` for a level without guard or resolve: there is nothing to adopt but its injector. */
+  readonly outcome: Promise<unknown> | null;
+  /** When the chain was started (`Date.now()`). */
+  readonly at: number;
+  /** The injector the chain ran in, and the one an adopting outlet renders with. */
+  readonly injector: CraftInjector;
+  /** The injector `injector` was created under; the adopting outlet must sit under the same one. */
+  readonly parent: CraftInjector;
+  readonly liveMatch: CraftWritableSignal<CraftMatch>;
+  readonly childMatch: CraftWritableSignal<CraftMatch | null>;
+  /** Drops the age limit timer (the level was adopted or is being discarded). */
+  readonly cancelExpiry: () => void;
+}
+
 /** Chains started ahead of their outlet, keyed by the route they will activate. */
 export type CraftPreparedRouteChains = Map<
   CraftCompiledRoute,
-  {
-    readonly url: string;
-    readonly match: CraftMatch;
-    readonly outcome: Promise<unknown>;
-    /** When the chain was started (`Date.now()`). */
-    readonly at: number;
-  }
->;
+  CraftPreparedRouteChain
+> & {
+  /**
+   * The injector the outlet of the top level mounts its route under. The router
+   * prepares the first level of a preload under it, since that is the parent
+   * the outlet will give the route it activates (the injector the router lives
+   * in is not that one: the outlet is a component, under its own injector).
+   */
+  outletParent?: CraftInjector;
+};
 
 const craftPreparedRouteChainsService = ɵcraftValueService(
   { name: 'CraftPreparedRouteChains', providedIn: 'toProvide' },

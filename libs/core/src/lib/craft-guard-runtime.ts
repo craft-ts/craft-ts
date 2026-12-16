@@ -88,16 +88,16 @@ export function evaluateCraftGuardSync(
 // ---------------------------------------------------------------------------
 // Non-blocking route chain driver.
 //
-// Drives a route's `canActivate` → `resolve` chain *after* the URL has committed
+// Drives a route's `canActivate` → `holdUntil` chain *after* the URL has committed
 // (the `CraftRouterOutlet` calls this), routing any `craftException` through the
 // route's exhaustive `handleExceptions` map to a {@link RouteChainOutcome}.
 // It never returns a `CraftGuardResult`/`Observable` — the outlet owns rendering, and
 // mounts the target only on `'data'`/`'noop'`.
 // ---------------------------------------------------------------------------
 
-/** The settled result of a route's guard/resolve chain, consumed by the outlet. */
+/** The settled result of a route's guard/holdUntil chain, consumed by the outlet. */
 export type RouteChainOutcome =
-  | { kind: 'data'; guardData: unknown; resolveData: unknown }
+  | { kind: 'data'; guardData: unknown }
   | { kind: 'redirect'; target: CraftUrlTree | string }
   | {
       kind: 'render';
@@ -124,13 +124,17 @@ export interface CraftRouteChainSteps {
   match?: Generator<unknown, unknown, unknown>;
   /** `canActivate` generator — its success value is the route's guarded data. */
   guard?: Generator<unknown, unknown, unknown>;
-  /** `resolve` generator — its success value is the route's resolved data. */
-  resolve?: Generator<unknown, unknown, unknown>;
   /**
-   * Called once `match` and `guard` have passed, just before `resolve` starts.
-   * The outlet uses it to start the descendants' chains in parallel.
+   * `holdUntil` generator — settles the queries the route names; it yields no
+   * data, only the wait (and the exception that short-circuits the chain).
    */
-  afterGuards?: () => void;
+  holdUntil?: Generator<unknown, unknown, unknown>;
+  /**
+   * Called once `match` and `guard` have passed, just before `holdUntil` starts,
+   * with what the guard produced. The outlet publishes that data, then starts
+   * the descendants' chains in parallel: they may read it.
+   */
+  afterGuards?: (guardData: unknown) => void;
 }
 
 function mapOutcome(
@@ -153,7 +157,7 @@ function mapOutcome(
 
 // Resolves one exception through `handleExceptions`. A generator handler (it
 // `yield*`s craft services before its outcome) is delegated to so its yields
-// reach the driver, exactly like a generator guard/resolve stage.
+// reach the driver, exactly like a generator guard/holdUntil stage.
 function* resolveRouteException(
   exception: AnyCraftException,
   router: CraftRouteRouterLike,
@@ -195,7 +199,7 @@ function* resolveRouteException(
   return mapOutcome(outcome, exception);
 }
 
-// Drives any composing generator (guard, resolve, or exception handler) to a
+// Drives any composing generator (guard, holdUntil, or exception handler) to a
 // settled step, going async only across real `craftUntilSettled`/`craftUntilDefined`
 // awaits — reusing the same pump/await plumbing as the synchronous re-check.
 async function driveStageToSettled(
@@ -266,7 +270,7 @@ async function resolveExceptionOutcome(
   );
 }
 
-// Drives one data stage (guard or resolve): either it yields an outcome to
+// Drives one data stage (guard or holdUntil): either it yields an outcome to
 // short-circuit the whole chain (an exception was handled), or it produces the
 // stage's success data.
 async function driveDataStage(
@@ -303,7 +307,7 @@ async function driveDataStage(
 }
 
 async function driveTracedDataStage(
-  stage: 'match' | 'guard' | 'resolve',
+  stage: 'match' | 'guard' | 'holdUntil',
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   router: CraftRouteRouterLike,
@@ -324,7 +328,7 @@ async function driveTracedDataStage(
 }
 
 /**
- * Drives a route's `canActivate` → `resolve` chain to a {@link RouteChainOutcome}.
+ * Drives a route's `canActivate` → `holdUntil` chain to a {@link RouteChainOutcome}.
  *
  * `phase` is `'enter'` for the initial activation and `'active'` for a reactive
  * guard re-evaluation; it is forwarded to each exception handler so a handler can
@@ -381,14 +385,12 @@ async function runCraftRouteChainAsyncInternal(
       guardData = result.data;
     }
 
-    steps.afterGuards?.();
+    steps.afterGuards?.(guardData);
 
-    let resolveData: unknown;
-
-    if (steps.resolve) {
+    if (steps.holdUntil) {
       const result = await driveTracedDataStage(
-        'resolve',
-        steps.resolve,
+        'holdUntil',
+        steps.holdUntil,
         injector,
         router,
         handleExceptions,
@@ -398,11 +400,9 @@ async function runCraftRouteChainAsyncInternal(
       if ('outcome' in result) {
         return result.outcome;
       }
-
-      resolveData = result.data;
     }
 
-    return { kind: 'data', guardData, resolveData };
+    return { kind: 'data', guardData };
   } catch (error) {
     // A rethrown `craftException` (e.g. the generic `HttpError`) routes through
     // `handleExceptions` when a matching handler exists; anything else (a real

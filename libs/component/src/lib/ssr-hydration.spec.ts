@@ -497,7 +497,7 @@ describe('Craft SSR and hydration', () => {
     expect(lazyLoads).toBe(1);
   });
 
-  it('provides a service to an inline child route through .withProviders', async () => {
+  it('provides a service to a child collection route through .withProviders', async () => {
     const { ChildMarker, provideChildMarker } = craftService(
       { name: 'childMarker', providedIn: 'toProvide' },
       function* () {
@@ -510,15 +510,16 @@ describe('Craft SSR and hydration', () => {
     const parent = craftComponent('NestedParentPage', () =>
       div([p('parent'), CraftRouterOutlet()]),
     );
+    const { nestedChildRoutes } = craftRoutes('nestedChild', [
+      craftRoute('child', {
+        ...loadCraftComponent(async () => child),
+      }).withProviders(() => [provideChildMarker()]),
+    ]);
     const { nestedRoutes } = craftRoutes('nested', [
       {
         path: 'parent',
         ...loadCraftComponent(async () => parent),
-        children: [
-          craftRoute('child', {
-            ...loadCraftComponent(async () => child),
-          }).withProviders(() => [provideChildMarker()]),
-        ],
+        children: nestedChildRoutes.toRoutes(),
       },
     ]);
 

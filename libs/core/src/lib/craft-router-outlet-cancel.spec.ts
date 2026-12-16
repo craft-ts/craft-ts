@@ -35,10 +35,8 @@ function makeMeta(overrides: Partial<CraftRouteMeta> = {}): CraftRouteMeta {
   return {
     match: undefined,
     guard: () => dummyGen(),
-    resolve: () => dummyGen(),
     handleExceptions: {},
     guardDataSink: craftSignal<unknown>(undefined),
-    resolveDataSink: craftSignal<unknown>(undefined),
     exceptionSinks: {},
     pendingComponent: undefined,
     errorComponent: undefined,
@@ -128,7 +126,6 @@ describe('CraftRouterOutlet cancel', () => {
     resolve({
       kind: 'data',
       guardData: undefined,
-      resolveData: undefined,
     });
     await flush();
 

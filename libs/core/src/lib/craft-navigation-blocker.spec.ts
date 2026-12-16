@@ -7,7 +7,29 @@ import { craftSignal } from './host/craft-signal';
 
 class Page {}
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// jsdom traverses the history asynchronously and gives no promise for it: the
+// signal that the Back button landed is the `popstate` event. The router's own
+// listener is registered first, so by the time this one fires the router has
+// already decided (and undone the move if a blocker refused it). The timer is
+// only the bound that turns a missing event into a named failure instead of a
+// hung suite; it is never what the test waits for.
+const popstateAfter = (trigger: () => void, boundMs = 2000) =>
+  new Promise<void>((resolve, reject) => {
+    const onPopState = () => {
+      clearTimeout(bound);
+      resolve();
+    };
+    const bound = setTimeout(() => {
+      window.removeEventListener('popstate', onPopState);
+      reject(
+        new Error(
+          `Expected a "popstate" event within ${boundMs}ms of the history traversal, but none fired.`,
+        ),
+      );
+    }, boundMs);
+    window.addEventListener('popstate', onPopState, { once: true });
+    trigger();
+  });
 
 describe('router.block (F-11)', () => {
   beforeEach(() => {
@@ -24,7 +46,9 @@ describe('router.block (F-11)', () => {
       ],
     });
     const dirty = craftSignal(true);
-    const router = CraftTestBed.runInCraftContext(() => craftUse(CraftRouter()));
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
     const blocker = router.block({ when: () => dirty() });
     return { router, blocker, dirty };
   };
@@ -69,8 +93,7 @@ describe('router.block (F-11)', () => {
     await router.navigateByUrl('/form');
     dirty.set(true);
 
-    window.history.back();
-    await settle();
+    await popstateAfter(() => window.history.back());
     expect(window.location.pathname).toBe('/form');
     expect(router.url).toBe('/form');
     expect(blocker.status()).toBe('blocked');

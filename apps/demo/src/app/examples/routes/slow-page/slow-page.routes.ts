@@ -1,16 +1,13 @@
 import {
   assertExhaustiveRouteExceptions,
-  catchTag,
   craftException,
   craftExceptionHandler,
   craftGen,
-  craftResolve,
   craftRoutes,
   craftService,
   query,
   craftRoute,
   craftSleep,
-  CraftTemporalRuntime,
   retry,
   craftUntilSettled,
   type CanRun,
@@ -18,12 +15,13 @@ import {
   type RouteCheckedDI,
 } from '@craft-ts/core';
 import { loadCraftComponent } from '@craft-ts/component';
+import { SlowReport } from './slow-report';
 
-// --- Slow guard + slow resolve demo (non-blocking outlet) -------------------
+// --- Slow guard + slow holdUntil demo (non-blocking outlet) -------------------
 // Two deliberately slow async steps (~1.5s each) used to showcase
 // `CraftRouterOutlet`: the URL commits immediately, the pending component
 // runs the stay→blank→loader phases, and the target is mounted ONLY once BOTH the guard
-// and the resolve have settled. Both are cached global queries, so the FIRST
+// and the held report have settled. Both are cached global queries, so the FIRST
 // visit is slow (pending UI) and a revisit is instant (warm cache) — use the
 // Clear cache button to replay the pending state.
 //
@@ -42,24 +40,6 @@ const { SlowAccess } = craftService(
   },
 );
 
-const { SlowReport } = craftService(
-  { name: 'SlowReport', providedIn: 'global' },
-  function* () {
-    yield* query('slowReport', {
-      params: () => true,
-      loader: function* () {
-        yield* craftSleep(1500);
-        return {
-          generatedAt: new Date(
-            yield* CraftTemporalRuntime.dateNow(),
-          ).toLocaleTimeString(),
-          totalUsers: 1234,
-        };
-      },
-    });
-  },
-);
-
 // Slow canActivate: suspends ~1.5s until the access check settles, then either
 // allows navigation or short-circuits with a typed NOT_AUTHENTICATED exception
 // routed through `handleExceptions`.
@@ -69,17 +49,6 @@ const slowAccessGuard = craftGen(function* () {
   return access.allowed
     ? access
     : craftException({ _tag: 'NOT_AUTHENTICATED' });
-});
-
-// Slow resolve: suspends ~1.5s until the report loads, then returns it (or a
-// typed REPORT_EMPTY exception — recovered locally below through `catchTag`).
-// The resolved value is consumed via `injectSlowPageRootResolvedData()`.
-const loadSlowReport = craftGen(function* () {
-  const reportRef = (yield* SlowReport()).slowReport;
-  const report = yield* craftUntilSettled(reportRef);
-  return report.totalUsers === 0
-    ? craftException({ _tag: 'REPORT_EMPTY' })
-    : report;
 });
 
 export const { slowPageRoutes } = craftRoutes('slowPage', [
@@ -99,21 +68,42 @@ export const { slowPageRoutes } = craftRoutes('slowPage', [
           retry({ times: 2, backoff: 'linear', delayMs: 250 }),
         );
       },
-      // Slow (~1.5s) — runs after the guard; the target mounts only once settled.
-      // `catchTag` recovers REPORT_EMPTY locally: the code leaves the route's
-      // exception union, so no route handler is required for it.
-      resolve: craftResolve(function* () {
-        return yield* loadSlowReport().pipe(
-          catchTag('REPORT_EMPTY', function* () {
-            return { generatedAt: 'n/a', totalUsers: 0 };
-          }),
-        );
-      }),
+      // Slow (~1.5s) — the route NAMES the query it waits for; the target mounts
+      // only once it is settled, and the page reads that very query
+      // (`yield* slowReport.settledValue()`). This report always finds users, so
+      // only `NOT_AUTHENTICATED` can short-circuit here; the empty report is the
+      // `quiet` route below, whose `handleExceptions` say what that navigation does.
+      holdUntil: function* () {
+        return (yield* SlowReport()).slowReport;
+      },
     },
     {
-      // Exhaustive over canActivate ∪ canMatch ∪ resolve, enforced at the call site.
+      // Exhaustive over canActivate ∪ canMatch ∪ holdUntil, enforced at the call site.
       NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
         return redirectUrl('/login-form');
+      }),
+    },
+  ),
+  // A quiet day: the route holds on a report that is always empty, so the
+  // `REPORT_EMPTY` handler renders the empty-report component — the same
+  // outcome, every time, for whoever navigates here (see the link on the page).
+  craftRoute(
+    'quiet',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./slow-page')).then(
+          ({ default: component }) => component,
+        ),
+      ),
+      holdUntil: function* () {
+        return (yield* SlowReport()).quietReport;
+      },
+    },
+    {
+      REPORT_EMPTY: craftExceptionHandler(function* ({ renderComponent }) {
+        return renderComponent({
+          loadComponent: () => import('./empty-report'),
+        });
       }),
     },
   ),
@@ -123,7 +113,7 @@ export const { slowPageRoutes } = craftRoutes('slowPage', [
 assertExhaustiveRouteExceptions(slowPageRoutes);
 
 // O(1) component DI check for this lazy collection. Keeping the check local
-// avoids expanding the already-deep guard/resolve dependency graph a second
+// avoids expanding the already-deep guard/holdUntil dependency graph a second
 // time while still validating the component contract inferred from the SFC.
 type _CheckSlowPageDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./slow-page'))['default']>,

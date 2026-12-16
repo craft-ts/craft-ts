@@ -8,7 +8,7 @@ renderer, a chart library, an admin-only API client.
 **Not for** a service every route needs — the extra round-trip buys nothing.
 
 `craftLazy(load)` lazily imports a module **on demand** from inside an async craft driver — an
-[`asyncProcess`](/guide/state/async-process) loader, or a route guard/resolver — reusing the
+[`asyncProcess`](/guide/state/async-process) loader, or a route guard — reusing the
 exact same retry + cache-busting engine as route lazy loading
 ([`loadComponent` / `loadChildren`](/guide/routing/route-load-errors)).
 
@@ -61,7 +61,7 @@ interface CraftLazyLoadHelpers {
 
 ::: warning It must run in an async driver
 `craftLazy` awaits its import through the async program pump, so it can only be `yield*`-ed from an
-**`asyncProcess` loader** or a **route guard/resolver**. It cannot be used inside a synchronous
+**`asyncProcess` loader** or a **route guard**. It cannot be used inside a synchronous
 [`craftMethod`](/guide/reactivity/craft-method) (that driver throws on an await request). A `craftMethod`
 may only _trigger_ the enclosing `asyncProcess`.
 :::
@@ -174,20 +174,20 @@ So `searchResult.exception()?._tag` is exactly `'CRAFT_LAZY_LOAD_ERROR' | 'E1' |
 
 ## In routes
 
-Guards and resolvers are async drivers too, so you can `yield* craftLazy(...)` directly inside them.
+Guards are async drivers too, so you can `yield* craftLazy(...)` directly inside them.
 A failed import surfaces as `CRAFT_LAZY_LOAD_ERROR` and flows into the route's
-[exception handlers](/guide/concepts/exceptions), exactly like any other guard/resolver exception:
+[exception handlers](/guide/concepts/exceptions), exactly like any other guard exception:
 
 ```ts
 craftRoute(
   'search',
   {
-    resolve: craftResolve(function* () {
+    canActivate: function* () {
       const { search } = yield* craftLazy(({ withRetry }) =>
         withRetry(import('./search')),
       );
       return yield* search('*');
-    }),
+    },
   },
   {
     CRAFT_LAZY_LOAD_ERROR: craftExceptionHandler(function* ({ redirectTo }) {

@@ -56,7 +56,14 @@ import {
   isCraftScrollRestorationFeature,
 } from './craft-scroll-restoration';
 import type { runCraftRouteChainAsync } from './craft-guard-runtime';
-import { prepareRouteChains } from './craft-route-preload';
+import {
+  discardPreparedChain,
+  prepareRouteChains,
+} from './craft-route-preload';
+import {
+  ɵinjectCraftTemporalRuntime,
+  type CraftTemporalRuntime,
+} from './temporal-runtime';
 import {
   createCraftNavigationGate,
   type CraftNavigationBlocker,
@@ -1048,6 +1055,7 @@ function provideCraftRouterRuntime(
         preparedChains,
         inject(CraftInjector),
         ɵinjectCraftRouteChainRunner(),
+        ɵinjectCraftTemporalRuntime(),
       );
       const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
       if (scrollRestoration && win) {
@@ -1079,6 +1087,7 @@ function createNativeCraftRouter(
   preparedChains: CraftPreparedRouteChains = new Map(),
   rootInjector?: CraftInjector,
   chainRunner?: typeof runCraftRouteChainAsync,
+  temporal?: CraftTemporalRuntime,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1159,6 +1168,11 @@ function createNativeCraftRouter(
     inject(DestroyRef).onDestroy(() => {
       stopIntercepting?.();
       gate.dispose();
+      // A level prepared for a link nobody followed dies with the router.
+      for (const prepared of [...preparedChains.values()]) {
+        discardPreparedChain(prepared);
+      }
+      preparedChains.clear();
     });
   } catch {
     // Created outside an injection context: lives as long as the history.
@@ -1212,7 +1226,7 @@ function createNativeCraftRouter(
     },
     createUrlTree,
     preload: async (input) => {
-      if (!rootInjector || !chainRunner) return;
+      if (!rootInjector || !chainRunner || !temporal) return;
       const target =
         typeof input === 'object' &&
         'to' in input &&
@@ -1230,9 +1244,10 @@ function createNativeCraftRouter(
           chains: preparedChains,
           url: serializeLocation(next),
           now: Date.now,
+          temporal,
         },
         match,
-        rootInjector,
+        preparedChains.outletParent ?? rootInjector,
         false,
       );
     },

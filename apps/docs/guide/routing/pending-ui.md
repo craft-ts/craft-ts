@@ -1,15 +1,15 @@
 # Non-blocking navigation
 
-By default, a slow guard or resolver can leave the current screen unchanged with
+By default, a slow guard or a slow held query (`holdUntil`) can leave the current screen unchanged with
 no feedback. `CraftRouterOutlet()` commits the URL immediately and shows a
 pending component only if the wait is actually noticeable.
 
-**Use it when** guards or resolvers do real work — an HTTP call, a permission
+**Use it when** guards or held queries do real work — an HTTP call, a permission
 check.
 For synchronous routes, the outlet renders the target immediately.
 
 `CraftRouterOutlet()` provides **non-blocking** navigation:
-the URL commits immediately, a pending component appears only if the guard/resolve chain is slow,
+the URL commits immediately, a pending component appears only if the guard/`holdUntil` chain is slow,
 and the target component is mounted **only on success** — never while an exception is being
 resolved.
 
@@ -19,7 +19,7 @@ Call the outlet inside a Craft component tree:
 
 <<< @/tests/snippets/guide/routing/pending-ui/app.spec.ts#app
 
-Routes with no craft guard or resolver render immediately.
+Routes with no craft guard or `holdUntil` render immediately.
 
 ## Lifecycle
 
@@ -127,7 +127,7 @@ craftRoute('user/:userId', {
 The default view-transition feature brackets **only the synchronous URL commit**
 in `document.startViewTransition()`. With the non-blocking outlet that is the
 wrong instant: the target
-component mounts **after** the guard/resolve chain settles, so a shared-element morph captures
+component mounts **after** the guard/`holdUntil` chain settles, so a shared-element morph captures
 `previous page → (stay/loader)` and the real `previous → target` morph is lost — worse, a full-screen
 loader becomes the captured "old" frame.
 

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import {
   CraftRouterLink,
-  craftResolve,
   craftRoute,
   craftRoutes,
+  craftService,
+  craftUse,
   craftSleep,
   provideCraftRouter,
+  query,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { runInCraftContext } from './host-runtime';
@@ -15,6 +17,14 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { loadCraftComponent } from './bridge';
 import { a, div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
+
+// An already-settled query: the hold under test only needs something to name.
+const { PreloadReady } = craftService(
+  { name: 'PreloadReady', providedIn: 'global' },
+  function* () {
+    yield* query('ready', { params: () => true, loader: async () => 'ready' });
+  },
+);
 
 const Shell = craftComponent('PreloadShell', () =>
   div([p('parent'), CraftRouterOutlet({})]),
@@ -47,17 +57,17 @@ describe('router.preload and Link preload (F-13)', () => {
   afterEach(() => vi.useRealTimers());
 
   const slow = (name: string, ms: number) =>
-    craftResolve(function* () {
+    function* () {
       started.push(name);
       yield* craftSleep(ms);
-      return name;
-    });
+      return (yield* PreloadReady()).ready;
+    };
 
   const mount = async () => {
     const { preloadChildRoutes } = craftRoutes('preloadChild', [
       craftRoute('child', {
         ...loadCraftComponent(async () => Leaf),
-        resolve: slow('child', 300),
+        holdUntil: slow('child', 300),
       }),
     ]);
     const { preloadRoutes } = craftRoutes('preload', [
@@ -65,11 +75,11 @@ describe('router.preload and Link preload (F-13)', () => {
       craftRoute('eager', { ...loadCraftComponent(async () => Eager) }),
       craftRoute('other', {
         ...loadCraftComponent(async () => Other),
-        resolve: slow('other', 100),
+        holdUntil: slow('other', 100),
       }),
       craftRoute('parent', {
         ...loadCraftComponent(async () => Shell),
-        resolve: slow('parent', 300),
+        holdUntil: slow('parent', 300),
         children: preloadChildRoutes.toRoutes(),
       } as never),
     ]);
@@ -78,10 +88,11 @@ describe('router.preload and Link preload (F-13)', () => {
     });
     const router = runInCraftContext(
       rendered.injector,
-      () => ɵinjectCraftRouterRuntime()! as never as {
-        preload(url: string): Promise<void>;
-        navigateByUrl(url: string): Promise<boolean>;
-      },
+      () =>
+        ɵinjectCraftRouterRuntime()! as never as {
+          preload(url: string): Promise<void>;
+          navigateByUrl(url: string): Promise<boolean>;
+        },
     );
     await rendered.flush();
     return { rendered, router };
@@ -154,6 +165,78 @@ describe('router.preload and Link preload (F-13)', () => {
     await vi.advanceTimersByTimeAsync(10);
     await rendered.flush();
     expect(started).toEqual(['other']);
+    rendered.destroy();
+  });
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+const adminLoads: string[] = [];
+const { AdminConfig, provideAdminConfig } = craftService(
+  { name: 'AdminConfig', providedIn: 'toProvide' },
+  function* () {
+    yield* query('config', {
+      params: () => 'admin',
+      loader: async ({ params }) => {
+        adminLoads.push(params);
+        return `config:${params}`;
+      },
+    });
+  },
+);
+const AdminPage = craftComponent('PreloadAdminPage', function* () {
+  const { config } = yield* AdminConfig();
+  return p(() => String(craftUse(config.value)));
+});
+const AdminHome = craftComponent('PreloadAdminHome', () => p('home'));
+
+describe('a preloaded route that declares its own providers', () => {
+  beforeEach(() => {
+    adminLoads.length = 0;
+    window.history.replaceState(null, '', '/home');
+  });
+
+  const mount = async () => {
+    const { adminPreloadRoutes } = craftRoutes('adminPreload', [
+      craftRoute('home', { ...loadCraftComponent(async () => AdminHome) }),
+      craftRoute('admin', {
+        ...loadCraftComponent(async () => AdminPage),
+        holdUntil: function* () {
+          return (yield* AdminConfig()).config;
+        },
+      }).withProviders(() => [provideAdminConfig()]),
+    ]);
+    const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+      providers: provideCraftRouter(adminPreloadRoutes.toRoutes()) as never,
+    });
+    const router = runInCraftContext(
+      rendered.injector,
+      () =>
+        ɵinjectCraftRouterRuntime()! as never as {
+          preload(url: string): Promise<void>;
+          navigateByUrl(url: string): Promise<boolean>;
+        },
+    );
+    await rendered.flush();
+    return { rendered, router };
+  };
+
+  it('keeps one instance of the route providers between the preload and the navigation', async () => {
+    const { rendered, router } = await mount();
+    await router.preload('/admin');
+    await settle();
+    expect(adminLoads).toEqual(['admin']);
+
+    const navigation = router.navigateByUrl('/admin');
+    await settle();
+    await navigation;
+    await settle();
+    await rendered.flush();
+    await settle();
+    await rendered.flush();
+
+    expect(adminLoads).toEqual(['admin']);
+    expect(rendered.element.textContent).toBe('config:admin');
     rendered.destroy();
   });
 });

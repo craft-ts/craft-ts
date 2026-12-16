@@ -47,6 +47,7 @@ import {
   type CraftSearchMiddleware,
   type CraftRouteStepFactory,
 } from './craft-route-meta';
+import { craftUntilSettled, type ResourceLike } from './craft-until-settled';
 import { ɵinjectCraftViewTransition } from './craft-view-transition';
 import type { ViewTransitionPayloadDef } from './craft-view-transition';
 import type {
@@ -83,6 +84,7 @@ import type {
 } from './host/craft-router-runtime';
 import { ɵinjectCraftMatch, type CraftUrlTree } from './craft-router-tokens';
 import { craftComputed } from './host/craft-signal';
+import { CraftNotSettled } from './craft-settled';
 import { provideCraftSsrPolicy, type CraftSsrPolicy } from './craft-ssr';
 import {
   ɵcreatePathParamsPrimitive,
@@ -91,6 +93,9 @@ import {
   type PathParamsDefinition,
   type PathParamsRefOf,
 } from './path-params';
+
+/** What a route's guard data sink holds before its guards have produced anything. */
+const GUARD_DATA_NOT_PRODUCED = Symbol('craft-guard-data-not-produced');
 
 type MaybeAsync<T> = T | Promise<T> | Subscribable<T>;
 
@@ -106,10 +111,8 @@ type CraftHostRouteBase = Omit<
   | 'path'
   | 'providers'
   | 'redirectTo'
-  // Craft's `resolve` is a generator factory (see `CraftRouteUxFields`), not
-  // a host resolver map. Left in, the two intersect into
-  // `Record<string, unknown> & CraftRouteResolve`, which no resolve factory
-  // satisfies — and the whole route then stops being a route definition.
+  // A host resolver map has no place on a craft route: a route names the query
+  // it waits for with `holdUntil` (see `CraftRouteUxFields`).
   | 'resolve'
 >;
 type CraftHostRouteProviders = NonNullable<CraftRouteConfig['providers']>;
@@ -245,16 +248,6 @@ type RouteCollectionGuardedDataServiceName<
   Name extends string,
   Path extends string,
 > = `${RouteCollectionServiceName<Name>}${RouteGuardedDataServiceName<Path>}`;
-type RouteResolvedDataServiceName<Path extends string> =
-  `${RouteBaseServiceName<Path>}ResolvedData`;
-type RouteCollectionResolvedDataServiceName<
-  Name extends string,
-  Path extends string,
-> = `${RouteCollectionServiceName<Name>}${RouteResolvedDataServiceName<Path>}`;
-type RouteResolvedDataInjectHelperName<
-  Name extends string,
-  Path extends string,
-> = InjectHelperName<RouteCollectionResolvedDataServiceName<Name, Path>>;
 type ExceptionCodeOf<RouteDefinition> = RouteDefinition extends {
   handleExceptions: infer Handlers;
 }
@@ -388,27 +381,6 @@ type RouteGuardedDataOutput<RouteDefinition> = RouteDefinition extends {
     : [ExtractCanActivateGuardData<Guard>] extends [never]
       ? never
       : Signal<ExtractCanActivateGuardData<Guard>>
-  : never;
-
-// The resolved data a route's `resolve` step produces (its success value with
-// guard-results and exceptions stripped), mirroring `ExtractCanActivateGuardData`.
-type ExtractResolveData<Resolve> = Resolve extends (
-  ...args: any[]
-) => infer Result
-  ? Exclude<
-      UnwrapCanActivateReturn<Result>,
-      CraftGuardResult | AnyCraftException | undefined | null
-    >
-  : never;
-
-type RouteResolvedDataOutput<RouteDefinition> = RouteDefinition extends {
-  resolve?: infer Resolve;
-}
-  ? [Resolve] extends [undefined]
-    ? never
-    : [ExtractResolveData<Resolve>] extends [never]
-      ? never
-      : Signal<ExtractResolveData<Resolve>>
   : never;
 
 type RouteExceptionOutput<RouteDefinition, Code extends string> = Signal<
@@ -749,12 +721,6 @@ type RouteAutoProvidedServiceNames<
           RouteCollectionName,
           RoutePath<RouteDefinition>
         >)
-  | (RouteDefinition extends { resolve: CraftRouteResolve }
-      ? RouteCollectionResolvedDataServiceName<
-          RouteCollectionName,
-          RoutePath<RouteDefinition>
-        >
-      : never)
   | (ExceptionCodeOf<RouteDefinition> extends infer Code extends string
       ? RouteCollectionExceptionServiceName<
           RouteCollectionName,
@@ -898,6 +864,14 @@ type QueryParamsDependenciesFromReturn<Result> = [Result] extends [never]
       >
     >;
 
+// Services a route's `holdUntil` `yield*`s, read off the generator's yields (the
+// returned query itself carries no dependency: it is already a service output).
+type RouteHoldUntilDepsMap<RouteDefinition> = RouteDefinition extends {
+  holdUntil: (...args: any[]) => Generator<infer Yielded, any, any>;
+}
+  ? ServiceDependencyMapFromYielded<Yielded>
+  : {};
+
 type RouteQueryParamsDepsMap<RouteDefinition> = RouteDefinition extends {
   queryParams: (...args: any[]) => infer Result;
 }
@@ -923,6 +897,7 @@ type RouteDepsMap<RouteDefinition> = Simplify<
   MergeObjectUnion<
     | DepsMap<ComponentDepsMap<RouteDefinition>>
     | RouteGuardDepsMap<RouteDefinition>
+    | RouteHoldUntilDepsMap<RouteDefinition>
     | RouteExceptionHandlerDepsMap<RouteDefinition>
     | RouteQueryParamsDepsMap<RouteDefinition>
     | RouteRedirectToDepsMap<RouteDefinition>
@@ -972,6 +947,7 @@ type RouteResolvedMissingProviderMap<
 type RouteHttpDepsMap<RouteDefinition> = HttpDepsMapFromRequests<
   | HttpRequestsFromComponentDeps<ComponentDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteGuardDepsMap<RouteDefinition>>
+  | HttpRequestsFromDepsMap<RouteHoldUntilDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteExceptionHandlerDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteQueryParamsDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteRedirectToDepsMap<RouteDefinition>>
@@ -988,15 +964,17 @@ type ShouldExposeRouteDeps<RouteDefinition> =
     ? true
     : RouteDefinition extends { handleExceptions: object }
       ? true
-      : HasGeneratorGuard<RouteDefinition> extends true
+      : RouteDefinition extends { holdUntil: CraftRouteHoldUntil }
         ? true
-        : RouteDefinition extends { queryParams: RouteQueryParamsFactory }
+        : HasGeneratorGuard<RouteDefinition> extends true
           ? true
-          : keyof RoutePathParamsDefinitions<RouteDefinition> extends never
-            ? HasRedirectToGenerator<RouteDefinition> extends true
-              ? true
-              : false
-            : true;
+          : RouteDefinition extends { queryParams: RouteQueryParamsFactory }
+            ? true
+            : keyof RoutePathParamsDefinitions<RouteDefinition> extends never
+              ? HasRedirectToGenerator<RouteDefinition> extends true
+                ? true
+                : false
+              : true;
 
 export type ResolveCraftRouteComponentDeps<RouteDefinition> = Simplify<
   Omit<
@@ -1121,11 +1099,58 @@ type CraftRouteMetaDataEntry<
     >
 >;
 
-// The optional data step of a route (`craftResolve(...)`), shaped like a guard.
-type CraftRouteResolve = (
+/**
+ * What a route's `holdUntil` names: one query, or a list of queries. Only a
+ * resource (`query` / `mutation` / `asyncProcess` ref) is accepted — the route
+ * waits for it to settle, it does not run a program or judge its value.
+ */
+type CraftRouteHoldUntilTarget = ResourceLike | readonly ResourceLike[];
+
+// The hold of a route: shaped like a guard, but it *returns the query* instead
+// of awaiting it. The `yield*` carries the DI requests (`yield* SlowReport()`),
+// the returned query carries the exceptions (see `RouteExceptionUnion`).
+type CraftRouteHoldUntil = (
   route: CraftRouteSnapshot,
   state: CraftRouterState,
-) => Generator<unknown, unknown, unknown>;
+) => Generator<unknown, CraftRouteHoldUntilTarget, unknown>;
+
+declare const HOLD_UNTIL_MUST_RETURN_A_QUERY: unique symbol;
+
+type HoldUntilReturnOf<Def> = Def extends {
+  holdUntil: (...args: any[]) => Generator<any, infer Target, any>;
+}
+  ? Target
+  : never;
+
+/**
+ * Compile-time check of a route definition's `holdUntil` field: `unknown` when fine, otherwise an object that names what to write.
+ */
+type RouteHoldUntilDefinitionCheck<Def> = 'holdUntil' extends keyof Def
+  ? [HoldUntilReturnOf<Def>] extends [CraftRouteHoldUntilTarget]
+    ? unknown
+    : {
+        readonly [HOLD_UNTIL_MUST_RETURN_A_QUERY]: '`holdUntil` must return a query (or a list of queries): `holdUntil: function* () { return (yield* MyService()).myQuery; }` — name the query, do not await it.';
+      }
+  : unknown;
+
+declare const ROUTE_CHILDREN_MUST_BE_COMPILED: unique symbol;
+
+/**
+ * Compile-time check of a route definition's `children`: only what a
+ * `craftRoutes` compiled (`childRoutes.toRoutes()`) is accepted. A level of
+ * routes is a collection; a `craftRoute(...)` written inline is not one, so its
+ * guards, `holdUntil` and providers would never run.
+ */
+type RouteChildrenDefinitionCheck<Def> = Def extends {
+  children: infer Children;
+}
+  ? [Children] extends [readonly { readonly collection: string }[]]
+    ? unknown
+    : {
+        readonly ERROR_inline_route_children_are_not_compiled: "A level of routes is a craftRoutes collection: declare the children in a neighbouring `const { childRoutes } = craftRoutes('child', [craftRoute(...)])` and write `children: childRoutes.toRoutes()`.";
+        readonly [ROUTE_CHILDREN_MUST_BE_COMPILED]: true;
+      }
+  : unknown;
 
 // Loose runtime type for the merged `handleExceptions` map (the precise, exhaustive
 // shape is enforced by `craftRoute()`'s 3-arg overload at the call site, and by
@@ -1139,7 +1164,13 @@ type CraftRouteHandleExceptions = Record<string, CraftExceptionHandler<any>>;
 // from the compiled Craft route (stashed under `CRAFT_ROUTE_META`) and consumed
 // by the non-blocking `CraftRouterOutlet`.
 type CraftRouteUxFields = {
-  resolve?: CraftRouteResolve;
+  /**
+   * Holds the route's target back until a query is settled: returns the query
+   * (or a list of queries) the target reads, and the outlet mounts the
+   * component only once it has a value. A business exception of the query
+   * flows into `handleExceptions`.
+   */
+  holdUntil?: CraftRouteHoldUntil;
   handleExceptions?: object;
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
@@ -1148,10 +1179,10 @@ type CraftRouteUxFields = {
   pendingMinMs?: number;
   reactiveGuards?: boolean;
   /**
-   * By default a child route's `canActivate` / `resolve` start as soon as the
-   * parent's guards have passed, in parallel with the parent's own `resolve`
-   * (the cost of a nested route is the slowest resolve, not their sum). Set
-   * `true` when this route's guards or resolve need what only exists once the
+   * By default a child route's `canActivate` / `holdUntil` start as soon as the
+   * parent's guards have passed, in parallel with the parent's own `holdUntil`
+   * (the cost of a nested route is the slowest hold, not their sum). Set
+   * `true` when this route's guards or hold need what only exists once the
    * parent is displayed: its resolved data or its component-level providers.
    */
   resolveAfterParent?: boolean;
@@ -1255,7 +1286,7 @@ type AnyCraftRouteHelperDefinition = {
   pathParams?: Record<string, AnyPathParamsDefinition>;
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
-  resolve?: CraftRouteResolve;
+  holdUntil?: CraftRouteHoldUntil;
   withLoaderViewTransitionImage?: ViewTransitionPayloadDef<any>;
   ssr?: CraftSsrPolicy;
 };
@@ -1292,7 +1323,9 @@ type ValidateRoutePathParams<
   [Index in keyof Routes]: Routes[Index] extends {
     path: infer Path extends string;
   }
-    ? Routes[Index] & PathParamsDefinitionCheck<Path, Routes[Index]>
+    ? Routes[Index] &
+        PathParamsDefinitionCheck<Path, Routes[Index]> &
+        RouteChildrenDefinitionCheck<Routes[Index]>
     : Routes[Index];
 };
 
@@ -1311,7 +1344,7 @@ type CraftRouteLoaderHelperConstraint = {
   queryParams?: RouteQueryParamsFactory;
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
-  resolve?: CraftRouteResolve;
+  holdUntil?: CraftRouteHoldUntil;
 };
 
 type ExceptionCode<Exception> = Exception extends {
@@ -1392,9 +1425,9 @@ type RouteHelperShape<RouteDefinition> = RouteDefinition extends {
           ? { canActivate: Guard }
           : {}) &
         (RouteDefinition extends {
-          resolve: infer Resolve extends CraftRouteResolve;
+          holdUntil: infer HoldUntil extends CraftRouteHoldUntil;
         }
-          ? { resolve: Resolve }
+          ? { holdUntil: HoldUntil }
           : {}) &
         (RouteDefinition extends {
           handleExceptions: infer Handlers extends object;
@@ -1517,6 +1550,11 @@ export type AnyCraftRouteDefinition =
   | AnyCraftComponentRouteDefinition
   | AnyCraftLazyRouteDefinition
   | AnyCraftRedirectRouteDefinition;
+
+/** A route compiled by a `craftRoutes` collection, which names itself on it. */
+export type CraftCollectionRoute = CraftCompiledRoute & {
+  readonly collection: string;
+};
 
 type LoadChildrenRoutes<RouteDefinition> = RouteDefinition extends {
   loadChildren: (...args: any[]) => infer Output;
@@ -1956,37 +1994,6 @@ type GuardedDataYieldHelpers<
   >
 >;
 
-// Mirror of `GuardedDataYieldHelpers` for the `resolve` step: generates
-// `injectXxxResolvedData(): Signal<ResolvedData>` for every route with a `resolve`.
-type ResolvedDataInjectHelpers<
-  Name extends string,
-  Routes extends readonly AnyCraftRouteHelperDefinition[],
-> = Simplify<
-  MergeObjectUnion<
-    Routes[number] extends infer RouteDefinition
-      ? RouteDefinition extends { resolve: CraftRouteResolve }
-        ? [RouteResolvedDataOutput<RouteDefinition>] extends [never]
-          ? never
-          : {
-              [Key in RouteResolvedDataInjectHelperName<
-                Name,
-                RoutePath<RouteDefinition>
-              >]: CraftRouteValueServiceApi<
-                RouteCollectionResolvedDataServiceName<
-                  Name,
-                  RoutePath<RouteDefinition>
-                >,
-                RouteResolvedDataOutput<RouteDefinition>
-              >[RouteResolvedDataInjectHelperName<
-                Name,
-                RoutePath<RouteDefinition>
-              >];
-            }
-        : never
-      : never
-  >
->;
-
 type ExceptionInjectHelpers<
   Name extends string,
   Routes extends readonly AnyCraftRouteHelperDefinition[],
@@ -2233,7 +2240,7 @@ export type CraftRoutesApp<
   readonly __craftParentMount?: ParentMount;
   /** @internal phantom property for fast type inference — do not use at runtime */
   readonly _routes: Routes;
-  toRoutes(): CraftCompiledRoute[];
+  toRoutes(): CraftCollectionRoute[];
   /**
    * Full per-route metadata — includes `path`, `queryParams`, and the shape
    * derived from the component's dependencies (`deps`, `missingProvider`, `httpDeps`,
@@ -2291,7 +2298,6 @@ type CraftRoutesSuccessResult<
     PathParamsHelpers<Name, RoutesHelperShape<Routes>> &
     ViewTransitionInjectHelpers<Name, RoutesHelperShape<Routes>> &
     GuardedDataYieldHelpers<Name, RoutesHelperShape<Routes>> &
-    ResolvedDataInjectHelpers<Name, RoutesHelperShape<Routes>> &
     ExceptionInjectHelpers<Name, RoutesHelperShape<Routes>>
 >;
 
@@ -2442,24 +2448,6 @@ function toRouteCollectionGuardedDataServiceName(
   routePath: string,
 ): string {
   return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteGuardedDataServiceName(routePath)}`;
-}
-
-function toRouteResolvedDataServiceName(path: string): string {
-  return `${toRouteBaseServiceName(path)}ResolvedData`;
-}
-
-function toRouteCollectionResolvedDataServiceName(
-  routeCollectionName: string,
-  routePath: string,
-): string {
-  return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteResolvedDataServiceName(routePath)}`;
-}
-
-function toResolvedDataInjectHelperName(
-  routeCollectionName: string,
-  routePath: string,
-): string {
-  return `inject${toRouteCollectionResolvedDataServiceName(routeCollectionName, routePath)}`;
 }
 
 function toRouteCollectionExceptionServiceName(
@@ -2633,11 +2621,11 @@ function executeRoutePathParamsPrimitive<Output>(
 }
 
 /**
- * A route written inline under `children` is not part of the collection: it is
- * not compiled with the collection's route services, but its provider wiring
- * is the same as everywhere else. The wiring of its lazy target and what its
- * `.withProviders(...)` lists become the host route's `providers`; a callback
- * written for a nested route reads no collection helper.
+ * Wires the providers of a route array a `loadChildren` returns, when it is not
+ * a `craftRoutes` result (plain route configs, or `craftRoute(...)` builders):
+ * the wiring of its lazy target and what its `.withProviders(...)` lists
+ * become the route's `providers`. This is the only remaining caller: an inline
+ * `children` is refused by {@link assertCompiledChildren}.
  */
 function compileInlineChild(child: unknown): unknown {
   if (typeof child !== 'object' || child === null) return child;
@@ -2645,7 +2633,6 @@ function compileInlineChild(child: unknown): unknown {
     providers: compiledProviders,
     ɵrouteTargetProviders: routeTargetProviders,
     providersFn,
-    children,
     ...rest
   } = child as {
     providers?: readonly unknown[];
@@ -2653,20 +2640,45 @@ function compileInlineChild(child: unknown): unknown {
     providersFn?: (helpers: Record<string, unknown>) => readonly unknown[];
     children?: unknown;
   } & Record<string, unknown>;
+  assertCompiledChildren(String(rest['path']), rest['children']);
   // A route that is already compiled (`childRoutes.toRoutes()`) carries its
   // real `providers`: they are kept as they are, then what a builder adds.
+  const factoryProviders = providersFn ? providersFn({}) : [];
   const providers = [
     ...(Array.isArray(compiledProviders) ? compiledProviders : []),
     ...(routeTargetProviders ?? []),
-    ...(providersFn ? providersFn({}) : []),
+    ...factoryProviders,
   ];
   return {
     ...rest,
-    ...(Array.isArray(children)
-      ? { children: children.map(compileInlineChild) }
-      : {}),
+    // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
+    ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     ...(providers.length > 0 ? { providers } : {}),
   };
+}
+
+/**
+ * A level of routes is a `craftRoutes` collection: `children` holds what
+ * `childRoutes.toRoutes()` compiled (it names its collection), nothing else.
+ * A route written inline has no collection, so its guard, `holdUntil`, path
+ * params and providers would be dropped without a word: refuse it instead.
+ */
+function assertCompiledChildren(routePath: string, children: unknown): void {
+  if (children === undefined) return;
+  if (!Array.isArray(children)) {
+    throw new Error(
+      `Route "${routePath}" children must be an array of compiled routes: \`children: childRoutes.toRoutes()\`.`,
+    );
+  }
+  for (const child of children) {
+    const collection = (child as { collection?: unknown } | null)?.collection;
+    if (typeof collection !== 'string') {
+      const childPath = (child as { path?: unknown } | null)?.path;
+      throw new Error(
+        `Route "${routePath}" declares the child route "${String(childPath)}" inline in \`children\`: it is not part of a craftRoutes collection, so its guards, holdUntil and providers would never run. Declare it in a neighbouring \`craftRoutes\` and write \`children: childRoutes.toRoutes()\`.`,
+      );
+    }
+  }
 }
 
 function toCraftRouteStepFactory(
@@ -2684,6 +2696,46 @@ function toCraftRouteStepFactory(
       return yield* settlePublicGuardValue(routePath, guardName, yield* result);
     }
     return yield* settlePublicGuardValue(routePath, guardName, result);
+  };
+}
+
+function isResourceLike(value: unknown): value is ResourceLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'status' in value &&
+    'value' in value &&
+    'hasException' in value &&
+    'exceptions' in value
+  );
+}
+
+// `holdUntil` names the query the target needs; the chain waits on it here. The
+// generator is delegated to so its yields (DI requests) reach the driver, then
+// every named query is settled — a business exception short-circuits to the
+// route's `handleExceptions`, exactly like a `craftUntilSettled` in a guard.
+function toHoldUntilStepFactory(
+  routePath: string,
+  holdUntil: CraftRouteHoldUntil | undefined,
+): CraftRouteStepFactory | undefined {
+  if (typeof holdUntil !== 'function') {
+    return undefined;
+  }
+
+  return function* (route, state) {
+    const target: unknown = yield* holdUntil(route, state);
+    const resources: readonly unknown[] = Array.isArray(target)
+      ? target
+      : [target];
+
+    for (const resource of resources) {
+      if (!isResourceLike(resource)) {
+        throw new Error(
+          `Route "${routePath}" holdUntil must return a query (or a list of queries), e.g. \`holdUntil: function* () { return (yield* MyService()).myQuery; }\`.`,
+        );
+      }
+      yield* craftUntilSettled(resource);
+    }
   };
 }
 
@@ -2822,14 +2874,14 @@ function createLoadComponent(
 
 // NOTE: the 3-arg `def` stays constrained to bare `object`. Narrowing its constraint
 // (or intersecting the loader context into the `def` parameter) perturbs `Def`
-// inference for an inline `canActivate`/`resolve` generator — the reachable exception
+// inference for an inline `canActivate`/`holdUntil` generator — the reachable exception
 // union collapses and `handleExceptions` stops being exhaustiveness-checked. So the
 // 3-arg form keeps annotating `helpers` explicitly
 // (`loadComponent: ({ withRetry }: CraftRouteLazyLoadHelpers) => ...`). The 2-arg form
 // has no such generators to infer, so it can carry the loader constraint (below) and
 // type `helpers` for free.
 
-// 3-arg form: the route's guards/resolve can throw — handlers are exhaustive over the
+// 3-arg form: the route's guards/holdUntil can throw — handlers are exhaustive over the
 // reachable codes.
 export function craftRoute<
   const Path extends string,
@@ -2844,7 +2896,10 @@ export function craftRoute<
   >,
 >(
   path: Path,
-  def: CraftRouteDefinitionInput<Def> & PathParamsDefinitionCheck<Path, Def>,
+  def: CraftRouteDefinitionInput<Def> &
+    PathParamsDefinitionCheck<Path, Def> &
+    RouteHoldUntilDefinitionCheck<Def> &
+    RouteChildrenDefinitionCheck<Def>,
   handlers: TypedExceptionHandlers<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>,
     Codes,
@@ -2869,7 +2924,10 @@ export function craftRoute<
   const Def extends CraftRouteLoaderHelperConstraint,
 >(
   path: Path,
-  def: CraftRouteDefinitionInput<Def> & PathParamsDefinitionCheck<Path, Def>,
+  def: CraftRouteDefinitionInput<Def> &
+    PathParamsDefinitionCheck<Path, Def> &
+    RouteHoldUntilDefinitionCheck<Def> &
+    RouteChildrenDefinitionCheck<Def>,
 ): RouteWithProvidersBuilder<Simplify<Def & { path: Path }>>;
 export function craftRoute(
   path: string,
@@ -2962,16 +3020,6 @@ export function craftRoutes<
       registerRouteValueService(serviceName, serviceName, 'yield');
     }
 
-    if (route.resolve !== undefined) {
-      registerRouteValueService(
-        toRouteCollectionResolvedDataServiceName(
-          routeCollectionName,
-          route.path,
-        ),
-        toResolvedDataInjectHelperName(routeCollectionName, route.path),
-      );
-    }
-
     for (const code of Object.keys(route.handleExceptions ?? {})) {
       registerRouteValueService(
         toRouteCollectionExceptionServiceName(
@@ -2994,7 +3042,10 @@ export function craftRoutes<
   const craftedRoutes: CraftRoutesApp<Routes, Name> = {
     name: routeCollectionName,
     _routes: [] as unknown as Routes,
-    toRoutes: () => routes.map((route, index) => toCraftRoute(route, index)),
+    toRoutes: () =>
+      routes.map((route, index) =>
+        toCraftRoute(route, index),
+      ) as CraftCollectionRoute[],
     META_DATA,
     META_PATHS: META_DATA as unknown as CraftRoutesPathRegistry<Routes>,
   };
@@ -3159,37 +3210,24 @@ export function craftRoutes<
       const routeService = routeValueServices.get(guardDataServiceName);
 
       if (routeService) {
-        guardDataSignal = signal<unknown>(undefined);
-        const capturedSignal = guardDataSignal;
+        // Until the guards have produced it the data is not a value: reading it
+        // is a read that cannot settle yet, never `undefined`, nor what an
+        // earlier activation left behind (the sink is overwritten by each).
+        const sink = signal<unknown>(GUARD_DATA_NOT_PRODUCED);
+        guardDataSignal = sink;
+        const produced = craftComputed(() => {
+          const data = sink();
+          if (data === GUARD_DATA_NOT_PRODUCED) {
+            throw new CraftNotSettled(guardDataServiceName);
+          }
+          return data;
+        });
 
         autoProviders.push(
           provideRouteValueService(
             guardDataServiceName,
             routeService,
-            () => capturedSignal,
-          ),
-        );
-      }
-    }
-
-    let resolveDataSignal: WritableSignal<unknown> | null = null;
-
-    if (route.resolve !== undefined) {
-      const resolvedDataServiceName = toRouteCollectionResolvedDataServiceName(
-        routeCollectionName,
-        route.path,
-      );
-      const routeService = routeValueServices.get(resolvedDataServiceName);
-
-      if (routeService) {
-        resolveDataSignal = signal<unknown>(undefined);
-        const capturedSignal = resolveDataSignal;
-
-        autoProviders.push(
-          provideRouteValueService(
-            resolvedDataServiceName,
-            routeService,
-            () => capturedSignal,
+            () => produced,
           ),
         );
       }
@@ -3225,7 +3263,7 @@ export function craftRoutes<
       queryParams: _queryParams,
       pathParams: _pathParams,
       redirectTo,
-      resolve,
+      holdUntil,
       handleExceptions,
       pendingComponent,
       errorComponent,
@@ -3259,7 +3297,7 @@ export function craftRoutes<
     const hasCraftChain =
       canActivate !== undefined ||
       canMatch !== undefined ||
-      resolve !== undefined ||
+      holdUntil !== undefined ||
       retainSearchParams !== undefined ||
       stripSearchParams !== undefined ||
       Object.keys(route.pathParams ?? {}).length > 0;
@@ -3279,14 +3317,13 @@ export function craftRoutes<
             'canActivate',
             canActivate,
           ),
-          resolve: resolve as unknown as CraftRouteMeta['resolve'],
+          holdUntil: toHoldUntilStepFactory(route.path, holdUntil),
           handleExceptions: (handleExceptions ??
             {}) as CraftRouteExceptionHandlerMap,
           pathParams: route.pathParams as
             | Record<string, AnyPathParamsDefinition>
             | undefined,
           guardDataSink: guardDataSignal,
-          resolveDataSink: resolveDataSignal,
           exceptionSinks,
           pendingComponent,
           errorComponent,
@@ -3314,12 +3351,12 @@ export function craftRoutes<
         ? { ...(routeData ?? {}), [CRAFT_ROUTE_META]: craftMeta }
         : routeData;
 
-    const inlineChildren = (hostRoute as { children?: unknown }).children;
+    assertCompiledChildren(
+      route.path,
+      (hostRoute as { children?: unknown }).children,
+    );
     return {
       ...hostRoute,
-      ...(Array.isArray(inlineChildren)
-        ? { children: inlineChildren.map(compileInlineChild) }
-        : {}),
       collection: routeCollectionName,
       ...(mergedData !== undefined ? { data: mergedData } : {}),
       ...(redirectTo !== undefined ? { redirectTo } : {}),
@@ -3331,6 +3368,8 @@ export function craftRoutes<
         autoProviders.length > 0 || resolvedRouteProviders.length
           ? [...autoProviders, ...resolvedRouteProviders]
           : undefined,
+      // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
+      ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     } as CraftCompiledRoute;
   }
 

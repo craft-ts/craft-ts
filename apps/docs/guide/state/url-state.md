@@ -56,6 +56,27 @@ pagination.reset();
 
 `?page=3&showArchived=true` becomes `{ page: 3, showArchived: true }` on load.
 
+## What a write touches in the URL
+
+A `queryParams` governs **only its own keys**. Writing it keeps the other
+parameters of the URL, whoever declared them, so two `queryParams` on the same
+route do not erase each other. A key that goes back to its `fallbackValue`
+leaves the URL.
+
+```typescript
+// URL: /?q=craft
+view.set({ tab: 'visual' }); // /?q=craft&tab=visual
+search.set({ q: '' }); //       /?tab=visual
+```
+
+`queryParamsHandling` changes this, on the declaration or on one call:
+
+| Value | Effect |
+| --- | --- |
+| `'merge'` (default) | Writes the own keys, keeps the others. |
+| `'preserve'` | Leaves the query string untouched. |
+| `''` | Replaces the whole query string with the own keys. |
+
 ## Path parameters
 
 Use `pathParams` for a dynamic segment such as `:userId` or `:page`. Unlike

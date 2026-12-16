@@ -70,7 +70,7 @@ something safe to render, but `browserUrl` keeps the visible URL as the intended
 While Craft is fetching a lazy `loadComponent` / `loadChildren` chunk, including time spent in the
 configured retry strategy, Craft does not currently display the route's `pendingComponent` or another
 dedicated loading component. The pending component starts only after the JavaScript has loaded and the
-route has been activated, while the Craft `canMatch` / `canActivate` / `resolve` chain is running.
+route has been activated, while the Craft `canMatch` / `canActivate` / `holdUntil` chain is running.
 
 Extending the pending timeline to cover slow chunk downloads and retries is planned as a future
 evolution. Until then, the previous route may remain visible while the JavaScript request is pending;
