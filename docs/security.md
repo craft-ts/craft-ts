@@ -63,9 +63,46 @@ Une entrée qui ne désigne rien alors qu'une primitive de même nom reste sur l
 serveur est signalée une fois par `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED`, aussi en
 production : la page s'affiche, mais le navigateur recharge la donnée.
 
+### Caviardage
+
+`transfer.redact` associe une adresse à une fonction qui réécrit la valeur avant
+sa sérialisation ; retourner `undefined` garde la primitive sur le serveur.
+
+```ts
+transfer: {
+  mode: 'allowlist',
+  allow: ['component:App / state:user'],
+  redact: {
+    'component:App / state:user': (value, instanceAddress) => ({
+      ...(value as User),
+      email: undefined,
+    }),
+  },
+},
+```
+
+Comme pour `allow`, les numéros `#n` d'une clé ne comptent pas. Une clé
+s'applique à **toutes** les instances qui partagent la chaîne d'hôtes et le nom ;
+`instanceAddress`, numéros compris, permet de les distinguer pendant ce rendu.
+
+Une clé qui ne désigne aucune primitive alors qu'une primitive de même nom part
+sans caviardage est signalée une fois par `CRAFT_TRANSFER_REDACT_UNMATCHED`. Une
+primitive renommée n'est pas détectée.
+
+L'ancienne forme `redact: (address, value) => …` comparait des adresses à
+numéros et cessait de caviarder sans le dire. Elle est refusée par
+`CRAFT_SECURITY_POLICY_INVALID` : remplacer chaque adresse comparée par une clé.
+
+Indépendamment de `redact`, un filtre intégré garde sur le serveur les
+primitives et les clés d'objet nommées `password`, `secret`, `token`, `apiKey`,
+`authorization`, `cookie`, `session` ou `privateKey` (seuls ou séparés par `_`,
+`-`, `:`). Il ne lit pas les valeurs et ignore les noms composés en camelCase
+(`accessToken`, `sessionId`) : ne pas compter sur lui. Une primitive listée dans
+`allow` qu'il retient est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`.
+
 Le snapshot est validé strictement côté client : version, champs de tête,
 forme des entrées, statuts, adresses, profondeur et taille. Les erreurs de
-query ne sont jamais transférées, les clés au nom sensible sont omises, et
+query ne sont jamais transférées, les noms sensibles sont omis, et
 l'échappement anti-`</script>` est conservé.
 
 ## DOM et HTML

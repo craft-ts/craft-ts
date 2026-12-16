@@ -7,6 +7,12 @@ import {
   primeCraftTransferSnapshot,
   serializeCraftTransferSnapshot,
 } from './craft-transfer-snapshot';
+import {
+  createCraftSecurityPolicy,
+  type CraftTransferPolicy,
+} from './craft-security';
+
+type CraftTransferPolicyInput = Partial<CraftTransferPolicy>;
 
 describe('Craft transfer snapshots', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -202,6 +208,153 @@ function registryOf(...addresses: readonly string[]) {
       name: base.slice(base.lastIndexOf(':') + 1),
       hostTags: base.split(' / ').slice(0, -1),
       read: () => address,
+      write: () => undefined,
+    });
+  }
+  return registry;
+}
+
+describe('Craft transfer redaction', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const capture = (
+    registry: ReturnType<typeof holding>,
+    transfer: CraftTransferPolicyInput = {},
+  ) =>
+    captureCraftTransferSnapshot(registry, {
+      policy: createCraftSecurityPolicy({
+        transfer: { mode: 'legacy', ...transfer },
+      }).transfer,
+    }).values;
+
+  it('keeps redacting when the ordinals of an address change', () => {
+    const registry = holding({
+      'component:App#6 / state:user#2': { email: 'ada@example.com', id: 1 },
+    });
+
+    const values = capture(registry, {
+      redact: {
+        // Written against the render the author read, with other ordinals.
+        'component:App#2 / state:user#1': (value) => ({
+          ...(value as object),
+          email: undefined,
+        }),
+      },
+    });
+
+    expect(JSON.stringify(values)).not.toContain('ada@example.com');
+  });
+
+  it('redacts every instance of a declaration and tells them apart', () => {
+    const registry = holding({
+      'component:Row#2 / state:note#1': 'private 2',
+      'component:Row#3 / state:note#1': 'private 3',
+    });
+    const seen: string[] = [];
+
+    const values = capture(registry, {
+      redact: {
+        'component:Row / state:note': (_value, instanceAddress) => {
+          seen.push(instanceAddress);
+          return '***';
+        },
+      },
+    });
+
+    expect(Object.values(values)).toEqual(['***', '***']);
+    expect(seen).toEqual([
+      'component:Row#2 / state:note#1',
+      'component:Row#3 / state:note#1',
+    ]);
+  });
+
+  it('warns once when a redactor misses a primitive that travels', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const registry = holding({
+      'component:App#2 / component:Shell#3 / state:user#1': 'ada',
+    });
+    const redact = { 'component:App / state:user': () => undefined };
+
+    capture(registry, { redact });
+    capture(registry, { redact });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('CRAFT_TRANSFER_REDACT_UNMATCHED');
+    expect(warn.mock.calls[0][0]).toContain(
+      'replace the key with "component:App / component:Shell / state:user"',
+    );
+  });
+
+  it('stays silent when nothing at risk is left unredacted', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const registry = holding({ 'component:App#2 / state:draft#1': 'd' });
+    const redact = { 'component:Other / state:user': () => undefined };
+
+    capture(registry, { redact });
+    // Same name, but it stays on the server: nothing can leak.
+    captureCraftTransferSnapshot(registry, {
+      policy: {
+        mode: 'allowlist',
+        allow: [],
+        redact: { 'component:Other / state:draft': () => undefined },
+      },
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('refuses the former function form instead of ignoring it', () => {
+    const redact = (() => undefined) as never;
+
+    expect(() =>
+      createCraftSecurityPolicy({ transfer: { redact } }),
+    ).toThrow('CRAFT_SECURITY_POLICY_INVALID');
+    expect(() =>
+      captureCraftTransferSnapshot(holding({}), {
+        policy: { mode: 'legacy', redact },
+      }),
+    ).toThrow('CRAFT_SECURITY_POLICY_INVALID');
+  });
+
+  // Real addresses end in "#n", which hid the name from the built-in filter.
+  it('drops a primitive with a sensitive name from a real address', () => {
+    const registry = holding({
+      'component:App#2 / state:token#1': 's3cr3t-a',
+      'state:password / state:password#1': 's3cr3t-b',
+      'component:App#2 / state:title#1': 'hello',
+    });
+
+    expect(Object.values(capture(registry))).toEqual(['hello']);
+  });
+
+  it('says so when the built-in filter withholds a listed primitive', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const registry = holding({ 'component:App#2 / state:session#1': 'abc' });
+
+    const { values } = captureCraftTransferSnapshot(registry, {
+      policy: {
+        mode: 'allowlist',
+        allow: ['component:App / state:session'],
+      },
+    });
+
+    expect(values).toEqual({});
+    expect(warn.mock.calls[0]?.[0]).toContain(
+      'CRAFT_TRANSFER_SENSITIVE_WITHHELD',
+    );
+  });
+});
+
+function holding(values: Record<string, unknown>) {
+  const { injector } = setupCraftServiceTest();
+  const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
+  for (const [address, value] of Object.entries(values)) {
+    const base = address.replace(/#\d+$/, '');
+    registry.register(base, {
+      kind: 'state',
+      name: base.slice(base.lastIndexOf(':') + 1),
+      hostTags: base.split(' / ').slice(0, -1),
+      read: () => value,
       write: () => undefined,
     });
   }

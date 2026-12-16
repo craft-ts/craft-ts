@@ -6,6 +6,17 @@ import {
 } from './craft-service';
 import { getCurrentCraftInjector } from './host/craft-injector';
 
+/**
+ * Rewrites the value of one primitive before it is written into the HTML.
+ * Returning `undefined` keeps the primitive on the server. `instanceAddress`
+ * carries the `#n` ordinals of this render: it tells two instances apart, but
+ * it is not an identity to compare with an address written in source code.
+ */
+export type CraftTransferRedactor = (
+  value: unknown,
+  instanceAddress: string,
+) => unknown;
+
 export type CraftTransferPolicy = Readonly<{
   /**
    * `deny` ne transfère rien, `allowlist` transfère les adresses déclarées,
@@ -19,7 +30,11 @@ export type CraftTransferPolicy = Readonly<{
    * several instances share them, only an exact address is transferred.
    */
   allow?: readonly string[];
-  redact?: (address: string, value: unknown) => unknown;
+  /**
+   * Redactors by address. The `#n` ordinals of a key are not significant: a
+   * redactor applies to every primitive with that host chain and name.
+   */
+  redact?: Readonly<Record<string, CraftTransferRedactor>>;
   maxBytes?: number;
   maxDepth?: number;
 }>;
@@ -117,6 +132,7 @@ export function validateCraftSecurityPolicy(
       'transfer.mode must be allowlist, deny or legacy.',
     );
   }
+  ɵassertCraftTransferRedact(policy.transfer.redact);
   const positive = (value: number, name: string) => {
     if (!Number.isFinite(value) || value <= 0) {
       throw new CraftSecurityError(
@@ -141,6 +157,26 @@ export function validateCraftSecurityPolicy(
     throw new CraftSecurityError(
       'CRAFT_SECURITY_POLICY_INVALID',
       'transfer.maxDepth must be a positive integer.',
+    );
+  }
+}
+
+/**
+ * A redactor the framework cannot read would leave the data it protects in the
+ * HTML, so any other shape fails the render, type checks or not.
+ *
+ * @internal
+ */
+export function ɵassertCraftTransferRedact(redact: unknown): void {
+  if (redact === undefined) return;
+  if (
+    typeof redact !== 'object' ||
+    redact === null ||
+    Object.values(redact).some((redactor) => typeof redactor !== 'function')
+  ) {
+    throw new CraftSecurityError(
+      'CRAFT_SECURITY_POLICY_INVALID',
+      'transfer.redact must map an address to a redactor: replace `(address, value) => ...` with `{ [address]: (value) => ... }`.',
     );
   }
 }
