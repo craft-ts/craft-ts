@@ -9,6 +9,7 @@ import {
   type Provider,
   Signal,
   WritableSignal,
+  untracked,
 } from './host/craft-compat';
 
 import {
@@ -523,7 +524,9 @@ export function state(
     ? createLazyNamedPrimitiveGen(name, (scopeProviders) =>
         createStateRef(name, config, scopeProviders, ...insertions),
       )
-    : createPrimitiveGen(createStateRef(name, config, [], ...[]));
+    : createPrimitiveGen(
+        untracked(() => createStateRef(name, config, [], ...[])),
+      );
 }
 
 function createStateRef<StateType>(
