@@ -93,7 +93,9 @@ export function normalizeSessionTrace(session: PortableSessionForTrace, options:
       const routePath = cleanAddress(String(payload['routePath'] ?? event['name'] ?? ''));
       // The catalog's name for the route (`<collection>:<path>`), when the runtime gave its collection.
       const behavior = typeof payload['routeCollection'] === 'string' ? { behavior: `${payload['routeCollection']}:${routePath}` } : {};
-      drafts.push(draft(event, { key: `route-activation:${routePath}`, kind: 'route', detail: { outcome: payload['outcome'] ?? event['phase'] ?? null, ...behavior } }));
+      // A route that rendered its handler's component instead of activating.
+      const rendered = typeof payload['renderedException'] === 'string' ? { exception: payload['renderedException'], rendered: true } : {};
+      drafts.push(draft(event, { key: `route-activation:${routePath}`, kind: 'route', detail: { outcome: payload['outcome'] ?? event['phase'] ?? null, ...behavior, ...rendered } }));
     } else if (kind === 'primitive') {
       const state = record(event['state']);
       for (const address of Object.keys(state).sort()) {

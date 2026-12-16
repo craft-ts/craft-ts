@@ -32,6 +32,10 @@ export type ɵBehaviorProofStep =
         outcome: 'activated' | 'failed';
         /** `<collection>:<path>`, the catalog's name for the route. */
         behavior?: string;
+        /** With `rendered`: the exception the route's handler rendered for. */
+        exception?: string;
+        /** A route exception handler's component was mounted. */
+        rendered?: true;
       }>;
     }>
   | Readonly<{
@@ -280,6 +284,7 @@ export function ɵrecordRouteActivationProof(
     routePath: string;
     routeCollection?: string;
     outcome: 'activated' | 'failed';
+    renderedException?: string;
     guards?: readonly string[];
   }>,
 ): void {
@@ -297,7 +302,13 @@ export function ɵrecordRouteActivationProof(
   record({
     key: `route-activation:${event.routePath.replace(/#\d+/g, '')}`,
     kind: 'route',
-    detail: { outcome: event.outcome, ...(behavior ? { behavior } : {}) },
+    detail: {
+      outcome: event.outcome,
+      ...(behavior ? { behavior } : {}),
+      ...(event.renderedException
+        ? { exception: event.renderedException, rendered: true as const }
+        : {}),
+    },
   });
 }
 

@@ -10,6 +10,14 @@ export type CraftRouteActivationEvent = Readonly<{
   routeCollection?: string;
   componentName?: string;
   outcome: 'activated' | 'failed';
+  /**
+   * The tag of the exception whose `handleExceptions` handler answered
+   * `renderComponent(...)`, once that component is mounted in the outlet. The
+   * route did not activate (`outcome: 'failed'`), but it did what it declares.
+   * Absent for every other failure: a thrown error, the global error
+   * component, a redirect, a handler's component that could not be loaded.
+   */
+  renderedException?: string;
   /** The guards the route passed before it activated (`canActivate`…). */
   guards?: readonly string[];
   error?: string;

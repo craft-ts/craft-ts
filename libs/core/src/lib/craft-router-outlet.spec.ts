@@ -21,7 +21,10 @@ import { craftException } from './craft-exception';
 import type { RouteChainOutcome } from './craft-guard-runtime';
 import { ɵinjectCraftGlobalError } from './craft-route-exceptions';
 import { CRAFT_ROUTE_META, type CraftRouteMeta } from './craft-route-meta';
-import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
+import {
+  ɵinjectCraftRouteActivationTracker,
+  type CraftRouteActivationEvent,
+} from './craft-route-activation';
 import {
   craftRouteTarget,
   provideCraftRouteTarget,
@@ -1363,6 +1366,75 @@ describe('CraftRouterOutlet', () => {
 
     outlet.deactivate();
     expect(sink()).toBeNull();
+  });
+
+  describe('says in the activation event which handler component it mounted', () => {
+    const exception = craftException({ _tag: 'REPORT_EMPTY' });
+
+    async function publishedBy(
+      outcome: RouteChainOutcome,
+      meta: CraftRouteMeta = makeMeta(),
+    ) {
+      const { outlet } = setup();
+      const tracker = CraftTestBed.runInCraftContext(() =>
+        ɵinjectCraftRouteActivationTracker(),
+      );
+      const events: CraftRouteActivationEvent[] = [];
+      tracker.subscribe((event) => events.push(event));
+      activate(outlet, meta);
+      deferred.resolve(outcome);
+      await flushChain();
+      return { outlet, events };
+    }
+
+    it('names the exception of a handler that rendered', async () => {
+      const { events } = await publishedBy({
+        kind: 'render',
+        component: { component: ErrCmp },
+        exception,
+      });
+      expect(events).toEqual([
+        expect.objectContaining({
+          outcome: 'failed',
+          renderedException: 'REPORT_EMPTY',
+        }),
+      ]);
+    });
+
+    it('says nothing when the handler component cannot be loaded', async () => {
+      const { events } = await publishedBy({
+        kind: 'render',
+        component: {
+          loadComponent: () => Promise.reject(new Error('chunk gone')),
+        },
+        exception,
+      });
+      expect(events).toEqual([
+        expect.objectContaining({ outcome: 'failed', error: 'chunk gone' }),
+      ]);
+      expect(events[0]).not.toHaveProperty('renderedException');
+    });
+
+    it('says nothing when the fallback error component renders for a crash', async () => {
+      const { outlet, events } = await publishedBy(
+        { kind: 'thrownError', error: exception },
+        makeMeta({ errorComponent: { component: ErrCmp } }),
+      );
+      // A component IS on screen: only the handler's own one counts.
+      expect(outlet.errorComponent()).toBe(ErrCmp);
+      expect(events).toEqual([expect.objectContaining({ outcome: 'failed' })]);
+      expect(events[0]).not.toHaveProperty('renderedException');
+    });
+
+    it('says nothing for a handler that asks for the global error component', async () => {
+      const { outlet, events } = await publishedBy(
+        { kind: 'global', exception },
+        makeMeta({ errorComponent: { component: ErrCmp } }),
+      );
+      expect(outlet.errorComponent()).toBe(ErrCmp);
+      expect(events).toEqual([expect.objectContaining({ outcome: 'failed' })]);
+      expect(events[0]).not.toHaveProperty('renderedException');
+    });
   });
 
   it('noop outcome renders the target', async () => {

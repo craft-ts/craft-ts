@@ -668,7 +668,11 @@ export class CraftRouterOutletController {
         return;
       case 'render':
         meta.exceptionSinks[outcome.exception._tag]?.set(outcome.exception);
-        void this.showErrorComponent(outcome.component, outcome.exception);
+        void this.showErrorComponent(
+          outcome.component,
+          outcome.exception,
+          outcome.exception._tag,
+        );
         return;
       case 'global':
         this.publishGlobalError(outcome.exception);
@@ -787,6 +791,12 @@ export class CraftRouterOutletController {
   private async showErrorComponent(
     input: CraftExceptionComponentInput | null,
     _exception: AnyCraftException | null,
+    /**
+     * Set only when `input` is what the route's own handler asked to render:
+     * the activation event then says so. The fallback error components say
+     * nothing — a route that crashes renders one too.
+     */
+    renderedException?: string,
   ): Promise<void> {
     let resolved: CraftRouteTargetInput | null;
     try {
@@ -820,6 +830,7 @@ export class CraftRouterOutletController {
         this.publishRouteActivation(
           'failed',
           _exception?._tag ?? 'Route activation failed.',
+          component ? renderedException : undefined,
         );
       },
     );
@@ -828,6 +839,7 @@ export class CraftRouterOutletController {
   private publishRouteActivation(
     outcome: 'activated' | 'failed',
     error?: string,
+    renderedException?: string,
   ): void {
     const match = this._match;
     if (!match) return;
@@ -845,6 +857,7 @@ export class CraftRouterOutletController {
       outcome,
       ...(outcome === 'activated' ? passedGuards(this._meta) : {}),
       ...(error ? { error } : {}),
+      ...(renderedException ? { renderedException } : {}),
     });
   }
 

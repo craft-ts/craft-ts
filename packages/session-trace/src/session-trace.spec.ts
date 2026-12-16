@@ -96,6 +96,18 @@ describe('normalizeSessionTrace', () => {
     ]);
   });
 
+  it('keeps the exception a route rendered for, which is not a plain failure', () => {
+    const route = (sequence: number, payload: Event) => ({ id: `r${sequence}`, sequence, kind: 'route-activation', phase: 'failed', name: 'quiet', payload });
+    const trace = normalizeSessionTrace(session([
+      route(1, { routePath: 'quiet', routeCollection: 'slowPage', outcome: 'failed', error: 'REPORT_EMPTY', renderedException: 'REPORT_EMPTY' }),
+      route(2, { routePath: 'quiet', routeCollection: 'slowPage', outcome: 'failed', error: 'REPORT_EMPTY' }),
+    ]));
+    expect(trace.steps.map((item) => item.detail)).toEqual([
+      { outcome: 'failed', behavior: 'slowPage:quiet', exception: 'REPORT_EMPTY', rendered: true },
+      { outcome: 'failed', behavior: 'slowPage:quiet' },
+    ]);
+  });
+
   it('marks an operation without an end as pending', () => {
     const trace = normalizeSessionTrace(session([
       { id: 'a', kind: 'http', phase: 'started', operationId: 'fetch-1', sequence: 1, payload: { method: 'GET', url: 'http://localhost/api/cart?b=1' } },
