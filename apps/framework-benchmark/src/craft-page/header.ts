@@ -52,7 +52,7 @@ const SearchBox = craftComponent('SearchBox', () =>
       *input(event) {
         yield* Page.model.dispatch({
           type: 'search',
-          value: event.target.value,
+          value: event.currentTarget.value,
         });
       },
     }),

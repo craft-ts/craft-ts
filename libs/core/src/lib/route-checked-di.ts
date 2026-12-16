@@ -8,6 +8,10 @@ import type {
   AppConfigProvidedDependencyValuesKey,
   AppConfigProvidedServiceNamesKey,
 } from './craft-app-config';
+import type {
+  IsAnyContract,
+  NamesMatchingProvidedValues,
+} from './provided-value-discharge';
 
 /**
  * `RouteCheckedDI` is a per-route DI validation primitive meant to be used as
@@ -142,8 +146,6 @@ type WidenedProviderNamesError<AvailableProviderNames extends string> =
       ]
     : [];
 
-type IsAnyContract<Value> = 0 extends 1 & Value ? true : false;
-
 type UncomputableContractMessage =
   'The component dependency contract could not be computed; type-safe DI validation is unavailable';
 
@@ -228,25 +230,6 @@ type StripByNames<
 > = Simplify<Omit<MissingProviders, AvailableNames>>;
 
 /**
- * From a `MissingProviderMap`, find entries whose dependency type is
- * structurally assignable from one of the `ProvidedValues` (e.g. `Router`
- * provided by `provideCraftRouter`). Returns the union of those names.
- */
-type NamesMatchingProvidedValues<
-  MissingProviders extends object,
-  ProvidedValues,
-> = {
-  [Name in Extract<keyof MissingProviders, string>]: IsAnyContract<
-    MissingProviders[Name]
-  > extends true
-    ? // `any extends ProvidedValues` holds whatever was provided.
-      never
-    : MissingProviders[Name] extends ProvidedValues
-      ? Name
-      : never;
-}[Extract<keyof MissingProviders, string>];
-
-/**
  * Final missing providers after stripping by name AND by value type.
  * Mirrors the logic of `AppMissingProviderMap` but operates on a flat union
  * of provider names instead of an `AppRoutes` tuple.
@@ -281,8 +264,10 @@ type ResolvedMissing<
  * @template AvailableProviderNames - Union of service names provided by app
  *   config + parent route providers + this component's own providers.
  * @template ProvidedValues - Optional. Union of provided dependency value
- *   types (e.g. `Router` instance from `provideCraftRouter`). Defaults to
- *   `never` (no value-type matching).
+ *   types (e.g. the policy a `provideLayer` supplies). Defaults to `never`
+ *   (no value-type matching). A value discharges only an Effect requirement
+ *   it carries in full; a Craft service leaves by its name, and an open value
+ *   (`{}`, `object`, `Record<string, …>`) discharges nothing.
  * @template Context - Human-readable context used in error messages. Defaults
  *   to `'this component'`. Generators typically pass the component name.
  */

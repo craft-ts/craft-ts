@@ -13,7 +13,7 @@ import { buttonUi } from '@craft-ts/ui/style';
 import { ui } from '../../shared/ui/dashboard.style';
 import { ReplaySession } from '../../shared/state/replay-session';
 import { ReplayState } from '../../shared/state/replay-state';
-import { eventValue, lit } from '../../shared/util/view-helpers';
+import { lit } from '../../shared/util/view-helpers';
 
 /** The sheet where a session is imported from a file or pasted as JSON. */
 export const ImportDialog = craftComponent('ImportDialog', () =>
@@ -44,9 +44,9 @@ export const ImportDialog = craftComponent('ImportDialog', () =>
           value: function* () {
             return yield* (yield* ReplayState()).sessionText();
           },
-          input: function* (event: Event) {
+          input: function* (event) {
             (yield* ReplayState()).imperative.setStates({
-              sessionText: eventValue(event),
+              sessionText: event.currentTarget.value,
             });
           },
           'aria-label': i18n.t('copy.copy025'),

@@ -62,11 +62,6 @@ const MULTI_URL_ATTRIBUTES = new Set(['srcset', 'ping']);
 const BLOCKED_ELEMENTS = new Set(['base', 'meta']);
 
 export type CraftUrlOptions = Readonly<{
-  /**
-   * Origins a resource URL may point to, e.g. `https://cdn.example.com`.
-   * Empty means same-document URLs only.
-   */
-  readonly allowedOrigins?: readonly string[];
   /** Schemes allowed for navigation URLs beyond http(s) and relative URLs. */
   readonly allowedSchemes?: readonly string[];
 }>;
@@ -76,24 +71,39 @@ const PLACEHOLDER_ORIGIN = 'https://craft.invalid';
 
 /** Allows relative URLs and safe schemes, never scriptable ones. */
 export function safeUrl(value: unknown, options: CraftUrlOptions = {}): string {
-  return sanitizeUrl(value, false, options);
+  return sanitizeUrl(value, false, options, undefined);
 }
 
 /**
- * URL helper for resource-bearing attributes. Absolute URLs must match
- * `options.allowedOrigins`; without one, only same-document URLs pass.
+ * URL helper for resource-bearing attributes (`src`, `poster`, `data`…).
+ * Accepts relative and absolute http(s) URLs, never another scheme.
+ *
+ * It declares no origin: which origins a resource may come from is the
+ * security policy's business (`provideCraftSecurityPolicy({ dom:
+ * { allowedResourceOrigins } })`), which the renderer enforces on every
+ * resource attribute. Without a policy entry, only same-document URLs render.
  */
-export function safeResourceUrl(
+export function safeResourceUrl(value: unknown): string {
+  return sanitizeUrl(value, true, {}, undefined);
+}
+
+/**
+ * Resource URL held to an explicit origin list. The renderer calls it with
+ * the origins of the injected security policy.
+ */
+export function ɵsafeResourceUrlWithin(
   value: unknown,
+  allowedOrigins: readonly string[],
   options: CraftUrlOptions = {},
 ): string {
-  return sanitizeUrl(value, true, options);
+  return sanitizeUrl(value, true, options, allowedOrigins);
 }
 
 function sanitizeUrl(
   value: unknown,
   resource: boolean,
   options: CraftUrlOptions,
+  allowedOrigins: readonly string[] | undefined,
 ): string {
   if (value === null || value === undefined || value === '') return '';
   if (typeof value !== 'string') {
@@ -141,8 +151,7 @@ function sanitizeUrl(
       `The ${parsed.protocol} URL scheme is not allowed.`,
     );
   }
-  if (resource && !relative) {
-    const allowedOrigins = options.allowedOrigins ?? [];
+  if (resource && !relative && allowedOrigins !== undefined) {
     if (!allowedOrigins.includes(parsed.origin)) {
       throw new CraftDomSecurityError(
         'CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED',
@@ -153,11 +162,33 @@ function sanitizeUrl(
   return normalized;
 }
 
-/** Validates a `srcset`/`ping` style list of URLs, keeping its descriptors. */
+/**
+ * Validates a `srcset`/`ping` style list of URLs, keeping its descriptors. A
+ * resource list declares no origin either: the renderer holds it to the
+ * policy.
+ */
 export function safeUrlList(
   value: unknown,
   resource: boolean,
   options: CraftUrlOptions = {},
+): string {
+  return sanitizeUrlList(value, resource, options, undefined);
+}
+
+/** `safeUrlList` for a resource list held to the origins of the policy. */
+export function ɵsafeUrlListWithin(
+  value: unknown,
+  allowedOrigins: readonly string[],
+  options: CraftUrlOptions = {},
+): string {
+  return sanitizeUrlList(value, true, options, allowedOrigins);
+}
+
+function sanitizeUrlList(
+  value: unknown,
+  resource: boolean,
+  options: CraftUrlOptions,
+  allowedOrigins: readonly string[] | undefined,
 ): string {
   if (typeof value !== 'string') {
     throw new CraftDomSecurityError(
@@ -171,9 +202,7 @@ export function safeUrlList(
       const trimmed = candidate.trim();
       if (trimmed === '') return '';
       const [url, ...descriptors] = trimmed.split(/\s+/);
-      const safe = resource
-        ? safeResourceUrl(url, options)
-        : safeUrl(url, options);
+      const safe = sanitizeUrl(url, resource, options, allowedOrigins);
       return [safe, ...descriptors].join(' ');
     })
     .filter((candidate) => candidate !== '')
@@ -280,7 +309,15 @@ const RAW_TEXT_ELEMENTS = new Set([
   'math',
 ]);
 
-export type CraftSanitizeHtmlOptions = CraftUrlOptions;
+export type CraftSanitizeHtmlOptions = CraftUrlOptions &
+  Readonly<{
+    /**
+     * Origins the sanitized markup may load resources from. The output is set
+     * as markup and never read back by the renderer, so this is the one place
+     * its origins can be held to a list. Empty means same-document URLs only.
+     */
+    readonly allowedOrigins?: readonly string[];
+  }>;
 
 /**
  * Sanitizes a presentation fragment against a fixed allowlist of elements and
@@ -441,8 +478,9 @@ function renderAttributes(
   element: string,
   attributes: ReadonlyArray<readonly [string, string]>,
   allowed: ReadonlySet<string>,
-  options: CraftUrlOptions,
+  options: CraftSanitizeHtmlOptions,
 ): string {
+  const allowedOrigins = options.allowedOrigins ?? [];
   const rendered: string[] = [];
   let hasBlankTarget = false;
   let relation: string | undefined;
@@ -468,9 +506,14 @@ function renderAttributes(
       const resource = RESOURCE_URL_ATTRIBUTES.has(name);
       try {
         const safe = MULTI_URL_ATTRIBUTES.has(name)
-          ? safeUrlList(value, resource, options)
+          ? sanitizeUrlList(
+              value,
+              resource,
+              options,
+              resource ? allowedOrigins : undefined,
+            )
           : resource
-            ? safeResourceUrl(value, options)
+            ? ɵsafeResourceUrlWithin(value, allowedOrigins, options)
             : safeUrl(value, options);
         if (safe === '') continue;
         rendered.push(` ${name}="${escapeHtmlAttribute(safe)}"`);

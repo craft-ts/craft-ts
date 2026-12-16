@@ -6,6 +6,7 @@ import {
   safeUrlList,
   sanitizedHtml,
   CraftDomSecurityError,
+  ɵsafeResourceUrlWithin,
 } from '../src/lib/security';
 import { createStringDomAdapter } from '../src/lib/render/string-dom';
 import { ɵassertSafeStyleValue as assertSafeStyleValue } from '../src/lib/render/interpreter';
@@ -23,13 +24,13 @@ describe('component security runtime', () => {
   });
 
   it('holds resource URLs to an explicit origin allowlist', () => {
-    expect(() => safeResourceUrl('https://cdn.evil.test/x.js')).toThrow(
+    expect(() => ɵsafeResourceUrlWithin('https://cdn.evil.test/x.js', [])).toThrow(
       CraftDomSecurityError,
     );
     expect(
-      safeResourceUrl('https://cdn.example.test/x.js', {
-        allowedOrigins: ['https://cdn.example.test'],
-      }),
+      ɵsafeResourceUrlWithin('https://cdn.example.test/x.js', [
+        'https://cdn.example.test',
+      ]),
     ).toBe('https://cdn.example.test/x.js');
     expect(safeResourceUrl('/local/x.png')).toBe('/local/x.png');
   });

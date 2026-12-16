@@ -63,7 +63,7 @@ export const DocField = craftComponent(
           : {}),
         ...(invalid ? { 'aria-invalid': 'true' as const } : {}),
         ...(focusOnOpen ? { autofocus: true } : {}),
-        input: (event) => props.edit(event.target.value),
+        input: (event) => props.edit(event.currentTarget.value),
       }),
     ];
     if (hint) {

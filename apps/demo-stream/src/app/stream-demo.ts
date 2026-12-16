@@ -33,13 +33,6 @@ import { provideSearchApi, SearchApi } from './search-api';
 import { demo } from './stream-demo.style';
 import { TraceLog } from './trace-log';
 
-function eventValue(event: Event): string {
-  const target = event.target;
-  return target && 'value' in target && typeof target.value === 'string'
-    ? target.value
-    : '';
-}
-
 export const { StreamDemoView, provideStreamDemoView } = craftService(
   { name: 'streamDemoView', providedIn: 'toProvide' },
   function* () {
@@ -111,8 +104,8 @@ const StreamDemo = craftComponent('StreamDemo', () =>
         type: 'search',
         placeholder: 'dune, earthsea, boom…',
         'aria-label': 'Search books',
-        input: function* (event: Event) {
-          yield* StreamDemoView.type(eventValue(event));
+        input: function* (event) {
+          yield* StreamDemoView.type(event.currentTarget.value);
         },
       }),
       p(['Status: ', span(StreamDemoView.results.status)]),

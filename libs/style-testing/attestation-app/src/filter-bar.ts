@@ -9,7 +9,6 @@ import {
   small,
 } from '@craft-ts/component';
 import { craftComputed, craftService } from '@craft-ts/core';
-import { eventValue } from './annotation-text';
 import { MESSAGES } from './messages';
 import { ReviewPreferences } from './preferences.service';
 import { ReviewFilters } from './review-filters.service';
@@ -80,9 +79,9 @@ export const FilterBarFields = craftComponent('FilterBarFields', function* () {
           return yield* (yield* ReviewFilters()).componentFilter();
         },
         placeholder: 'UserCard',
-        *input(event: Event) {
+        *input(event) {
           yield* (yield* ReviewFilters()).componentFilter.writeFromInput(
-            eventValue(event),
+            event.currentTarget.value,
           );
         },
       }),
@@ -100,9 +99,9 @@ export const FilterBarFields = craftComponent('FilterBarFields', function* () {
           value: function* () {
             return yield* (yield* ReviewFilters()).kindFilter();
           },
-          *change(event: Event) {
+          *change(event) {
             yield* (yield* ReviewFilters()).kindFilter.chooseFromInput(
-              eventValue(event),
+              event.currentTarget.value,
             );
           },
         },
@@ -139,9 +138,9 @@ export const FilterBarFields = craftComponent('FilterBarFields', function* () {
           value: function* () {
             return yield* (yield* ReviewFilters()).stateFilter();
           },
-          *change(event: Event) {
+          *change(event) {
             yield* (yield* ReviewFilters()).stateFilter.chooseFromInput(
-              eventValue(event),
+              event.currentTarget.value,
             );
           },
         },
@@ -189,9 +188,9 @@ export const FilterBarFields = craftComponent('FilterBarFields', function* () {
           value: function* () {
             return yield* (yield* ReviewFilters()).directionFilter();
           },
-          *change(event: Event) {
+          *change(event) {
             yield* (yield* ReviewFilters()).directionFilter.chooseFromInput(
-              eventValue(event),
+              event.currentTarget.value,
             );
           },
         },
@@ -223,8 +222,8 @@ export const FilterBarFields = craftComponent('FilterBarFields', function* () {
           return yield* (yield* ReviewFilters()).textFilter();
         },
         placeholder: 'save',
-        *input(event: Event) {
-          yield* (yield* ReviewFilters()).writeTextFilter(eventValue(event));
+        *input(event) {
+          yield* (yield* ReviewFilters()).writeTextFilter(event.currentTarget.value);
         },
       }),
     ]),

@@ -21,6 +21,11 @@
  * sibling routes proven by a single `ValidateCascadeRoutesFile`. Their budgets
  * are the measured cost plus about 15 %.
  *
+ * Two more cover the providers of an application: how many it can list
+ * (`app-providers`, and a variant led by a provider of a large type), and what
+ * an open value one of them supplies discharges (`empty-provider-refuses`: the
+ * proof must still refuse a service nobody provides, with the exact message).
+ *
  * Usage:
  *   node tools/check-type-budget.mjs            # check every scenario
  *   node tools/check-type-budget.mjs --json     # machine-readable report
@@ -44,8 +49,8 @@ const only = onlyIndex >= 0 ? args[onlyIndex + 1] : undefined;
 // Fixture generation
 // -----------------------------------------------------------------------------
 
-const PREAMBLE = `import { craftComputed, craftService, state, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
-import { craftComponent, div, forNode, p, section, sealComponent, withProviders, type Input } from '../../libs/component/src/index';
+const PREAMBLE = `import { craftComputed, craftService, state, withProviders, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
+import { craftComponent, div, forNode, p, section, sealComponent, type Input } from '../../libs/component/src/index';
 
 const { Counter } = craftService({ name: 'Counter', providedIn: 'toProvide' }, function* () {
   const count = yield* state('count', 0);
@@ -268,6 +273,68 @@ export const firstMissing: Missing[number] = ${messages[0]};`);
   return lines.join('\n');
 }
 
+/**
+ * An application whose `withProviders` lists `count` services, and one route
+ * whose component needs the first of them. The proof reads the names and the
+ * values the application provides, as a route file does. With `wide`, the
+ * list starts with `provideCraftSecurityPolicy`, a provider whose type is
+ * large (the shape that used to hit TS2589 at forty providers).
+ */
+function appProviders(count, { wide }) {
+  const lines = [
+    `import { craftAppConfig, craftExpose, craftRoute, craftRoutes, provideCraftSecurityPolicy, type AppProvidedDependencyValuesOf, type AppProvidedServiceNamesOf, type ValidateCascadeRoutesFile } from '@craft-ts/core';
+import { loadCraftComponent } from '../../libs/component/src/index';`,
+  ];
+  const providers = wide
+    ? [
+        `provideCraftSecurityPolicy({ dom: { allowedResourceOrigins: ['https://example.com'] } })`,
+      ]
+    : [];
+  for (let index = 0; index < count; index += 1) {
+    lines.push(`const { S${index}, provideS${index} } = craftService({ name: 'S${index}', providedIn: 'toProvide' }, function* () {
+  yield* craftExpose('value', () => ${index});
+});`);
+    providers.push(`provideS${index}()`);
+  }
+  lines.push(`const Page = craftComponent('Page', function* () {
+  const service = yield* S0();
+  return p(String(service.value()));
+});
+const app = craftAppConfig().pipe(withProviders(() => [${providers.join(', ')}]));
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute('page', { ...loadCraftComponent(async () => Page) }),
+]);
+type Proof = ValidateCascadeRoutesFile<AppProvidedServiceNamesOf<typeof app>, AppProvidedDependencyValuesOf<typeof app>, typeof appRoutes>;
+${EXACT}
+export const proven: Exact<Proof, true> = true;`);
+  return lines.join('\n');
+}
+
+/**
+ * An application providing a service with no output, and a route whose
+ * component needs a service nobody provides. The open value the first one
+ * supplies must discharge nothing: the proof refuses with the exact message.
+ */
+function emptyProviderRefuses() {
+  return `import { craftAppConfig, craftExpose, craftRoute, craftRoutes, type AppProvidedDependencyValuesOf, type AppProvidedServiceNamesOf, type ValidateCascadeRoutesFile } from '@craft-ts/core';
+import { loadCraftComponent } from '../../libs/component/src/index';
+const { provideEmpty } = craftService({ name: 'Empty', providedIn: 'toProvide' }, function* () {});
+const { Missing } = craftService({ name: 'Missing', providedIn: 'toProvide' }, function* () {
+  yield* craftExpose('value', () => 1);
+});
+const Page = craftComponent('Page', function* () {
+  const service = yield* Missing();
+  return p(String(service.value()));
+});
+const app = craftAppConfig().pipe(withProviders(() => [provideEmpty()]));
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute('page', { ...loadCraftComponent(async () => Page) }),
+]);
+type Proof = ValidateCascadeRoutesFile<AppProvidedServiceNamesOf<typeof app>, AppProvidedDependencyValuesOf<typeof app>, typeof appRoutes>;
+${EXACT}
+export const refuses: Exact<Proof, ['The Missing service is not provided in path: "page"']> = true;`;
+}
+
 /** Typed constants that only compile while the DI proof is exact. */
 function proof(component) {
   return `
@@ -361,6 +428,30 @@ ${proof('Exported')}`,
     depths: [200],
     totalBudget: 7_700_000,
     source: (depth) => flatRoutes(depth),
+  },
+  {
+    name: 'app-providers',
+    description:
+      'an application providing eighty to a hundred and sixty services, proven for one route',
+    depths: [80, 160],
+    perLevelBudget: 2_125,
+    source: (depth) => appProviders(depth, { wide: false }),
+  },
+  {
+    name: 'app-providers-wide',
+    description:
+      'the same application with a wide provider (provideCraftSecurityPolicy) in front (TS2589 from forty providers before)',
+    depths: [80, 160],
+    perLevelBudget: 2_125,
+    source: (depth) => appProviders(depth, { wide: true }),
+  },
+  {
+    name: 'empty-provider-refuses',
+    description:
+      'an application providing a service with no output still refuses a service nobody provides, with the exact message',
+    depths: [1],
+    totalBudget: 1_960_000,
+    source: () => emptyProviderRefuses(),
   },
 ];
 

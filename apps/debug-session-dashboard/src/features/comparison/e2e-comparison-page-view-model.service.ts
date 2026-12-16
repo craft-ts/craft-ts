@@ -76,13 +76,11 @@ function replayFramesOf(
       side: 'baseline',
       label: i18n.t('greenReferenceFrame'),
       src: replayUrl(result.baselineSource),
-      origin: dashboard.origin,
     },
     {
       side: 'observed',
       label: i18n.t('observedRunFrame'),
       src: replayUrl(result.observedSource),
-      origin: dashboard.origin,
     },
   ];
 }

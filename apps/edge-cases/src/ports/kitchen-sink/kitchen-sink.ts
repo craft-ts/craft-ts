@@ -89,7 +89,7 @@ const InvoicesPage = craftComponent('KsInvoices', function* () {
       type: 'search',
       'aria-label': 'filter',
       value: filter,
-      input: (event) => setFilter(event.target.value),
+      input: (event) => setFilter(event.currentTarget.value),
     }),
     p({ class: 'page' }, function* () {
       return `page ${yield* page()}`;

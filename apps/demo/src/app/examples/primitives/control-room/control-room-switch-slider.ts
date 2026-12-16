@@ -17,7 +17,6 @@ import {
   type CraftServiceInput,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
-import { eventValue } from '../../../event-value';
 import { example } from '../../shared/example.style';
 import { controlRoom } from './control-room.style';
 import { ControlRoomView } from './control-room-view.service';
@@ -72,10 +71,9 @@ export const { ControlRoomSliderView, provideControlRoomSliderView } =
     function* (inputs: {
       readonly $provided: { readonly start: CraftServiceInput<number> };
     }) {
-      const initialPosition = (): number | null => null;
       const position = yield* state(
         'position',
-        initialPosition(),
+        null as number | null,
         function* ({ set, state: read }) {
           yield* craftMethod('moveTo', (next: number) => set(next));
           yield* craftComputed('aboveLimit', function* () {
@@ -114,7 +112,7 @@ export const Slider = craftComponent(
             );
           },
           input: function* (event) {
-            yield* ControlRoomSliderView['moveTo'](Number(eventValue(event)));
+            yield* ControlRoomSliderView['moveTo'](Number(event.currentTarget.value));
           },
         }),
       ]),

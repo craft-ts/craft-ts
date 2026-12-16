@@ -92,11 +92,40 @@ type PrimitiveExceptionUnion<Ref> = Ref extends {
   ? Extract<Exception, { readonly _tag: string }>
   : never;
 
-type PrimitiveExceptionMarker<Ref> = [PrimitiveExceptionUnion<Ref>] extends [
-  never,
-]
+/**
+ * Whether a primitive's loader only runs when something calls it, never on
+ * construction: a mutation (`mutate`), a `method`-driven asyncProcess or query
+ * (`method` / `call`), an asyncProcess driven by a source (`source`, run on each
+ * emission). A query always carries `resourceParamsSrc` and `source`, whether
+ * its params or a source drive it: nothing tells the two apart, so a
+ * source-driven query stays counted (an over-approximation, never a missed
+ * exception). An asyncProcess driven by params exposes neither `method` nor
+ * `source`.
+ */
+type StartsOnCall<Ref> = Ref extends { readonly kind: 'mutation' }
+  ? true
+  : Ref extends { readonly method: unknown } | { readonly call: unknown }
+    ? true
+    : Ref extends { readonly resourceParamsSrc: unknown }
+      ? false
+      : Ref extends { readonly source: unknown }
+        ? true
+        : false;
+
+/**
+ * The exceptions a primitive may raise **while its owner is being built**.
+ *
+ * What a loader produces when it only runs on a call (see {@link StartsOnCall})
+ * is not an initialization exception, so such a primitive advertises none.
+ * Whoever reads its outcome (`settled(mutation)`, `mutation.exception()`)
+ * declares it at the read. A query or asyncProcess whose loader starts when its
+ * params resolve at construction does advertise its exceptions.
+ */
+type PrimitiveExceptionMarker<Ref> = StartsOnCall<Ref> extends true
   ? never
-  : CraftGenExceptionMarker<PrimitiveExceptionUnion<Ref>>;
+  : [PrimitiveExceptionUnion<Ref>] extends [never]
+    ? never
+    : CraftGenExceptionMarker<PrimitiveExceptionUnion<Ref>>;
 
 /**
  * A generator's `Yielded` is an INFERRED union, and TypeScript subtype-reduces

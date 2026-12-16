@@ -14,7 +14,7 @@ import { buttonUi } from '@craft-ts/ui/style';
 import { ReplayState, resumeIntent } from '../../shared/state/replay-state';
 import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
-import { eventValue, lit } from '../../shared/util/view-helpers';
+import { lit } from '../../shared/util/view-helpers';
 import { ResumeRequest } from './resume-request.service';
 
 /**
@@ -72,9 +72,9 @@ export const ResumeDialog = craftComponent('ResumeDialog', function* () {
           rows: 4,
           placeholder: i18n.t('copy.copy160'),
           value: resumeIntent,
-          *input(event: Event) {
+          *input(event) {
             (yield* ReplayState()).imperative.setStates({
-              resumeIntent: eventValue(event),
+              resumeIntent: event.currentTarget.value,
             });
           },
         }),

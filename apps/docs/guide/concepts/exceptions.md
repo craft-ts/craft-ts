@@ -174,6 +174,35 @@ When a component's factory — or one of its providers — can raise a
 `craftException`, that code becomes part of the component's **initialization
 exceptions**. It stays attached to the component until something handles it.
 
+An exception that can only surface **when a method is called** is not an
+initialization exception. Initialization is what the service generator runs while
+it is built, so what counts depends on **when the loader runs**:
+
+| Primitive                                   | Its loader runs…                  | Counted |
+| ------------------------------------------- | --------------------------------- | ------- |
+| `query` / `asyncProcess` driven by `params` | when the params resolve, on mount | yes     |
+| `mutation`, `insertFormSubmit`              | on `mutate`                       | no      |
+| `asyncProcess` / `query` with a `method`    | on `method` / `call`              | no      |
+| `asyncProcess` driven by a source           | on each emission                  | no      |
+
+A `mutation` loader (`STORAGE_FULL`, `INVOICE_REJECTED`…), an `asyncProcess`
+`method` and a `query` `method` therefore do not reach the component or its route.
+Read their exceptions where the outcome is read — `exceptions()`,
+`settled(...)` — and handle them there. A `query` driven by a source cannot be
+told apart from a `params` query by its type, so its codes stay counted.
+
+```typescript
+// Before: the route needed a handler that could never run.
+craftRoute('files', { ...loadFilesPage }, {
+  STORAGE_FULL: craftExceptionHandler(function* ({ globalError }) {
+    return globalError();
+  }),
+});
+
+// After: STORAGE_FULL is not an initialization exception; no route handler.
+craftRoute('files', { ...loadFilesPage });
+```
+
 Most of the time what you want is a **fallback to render**, which is
 `catchNode.exhaustive`:
 

@@ -60,7 +60,6 @@ import { groupTemplateReviewCards } from './template-review-groups';
 import {
   MENTION_ID,
   chipFor,
-  eventValue,
   mentionPattern,
   noteForMention,
   proseOf,
@@ -1080,8 +1079,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         },
         insertQueryPipe(
           insertReactOnMutation(decision, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1094,8 +1093,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(reopen, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1108,8 +1107,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(regenerate, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1138,8 +1137,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(applyFolderLayout, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -1152,8 +1151,8 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
               },
           }),
           insertReactOnMutation(templateAgentReview, {
-            update: ({ queryResource, mutationResource }) =>
-              mutationResource.value() ??
+            update: ({ queryResource, mutationValue }) =>
+              mutationValue ??
               queryResource.value() ?? {
                 items: 0,
                 decisions: 0,
@@ -2017,8 +2016,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
       yield* updateMentionPreview(id);
     });
 
-    yield* craftMethod('changeZoomFromEvent', function* (event: Event) {
-      const value = eventValue(event);
+    yield* craftMethod('changeZoom', function* (value: string) {
       if (isZoomMode(value)) yield* applyZoom(value);
     });
 

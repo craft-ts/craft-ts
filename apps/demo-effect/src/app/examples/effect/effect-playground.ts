@@ -123,7 +123,7 @@ const EffectPlaygroundComponent = craftComponent(
           },
           *input(event) {
             yield* (yield* EffectPlaygroundView()).titleInput.setTitle(
-              event.target.value,
+              event.currentTarget.value,
             );
           },
           *keydown(event) {

@@ -1131,6 +1131,125 @@ describe('mutation exceptions', () => {
     });
   });
 
+  describe('insertion context exceptions, aligned on a query', () => {
+    it('reads hasException and exceptions from an insertion, with typed codes', async () => {
+      await runInCraftContext(async () => {
+        const save = craftUse(
+          mutation(
+            'save',
+            {
+              method: (value: string) =>
+                value.length < 3
+                  ? craftException(
+                      { _tag: 'TOO_SHORT' },
+                      { min: 3, received: value.length },
+                    )
+                  : value,
+              loader: async ({ params }) =>
+                params === 'forbidden'
+                  ? craftException(
+                      { _tag: 'FORBIDDEN', scope: 'loader' },
+                      { from: 'loader' as const },
+                    )
+                  : { id: params },
+            },
+            function* ({ hasException, exceptions }) {
+              yield* craftMethod('failure', function* () {
+                const failed = yield* hasException();
+                const current = yield* exceptions();
+                expectTypeOf(failed).toEqualTypeOf<boolean>();
+                expectTypeOf(current.params?.TOO_SHORT).toEqualTypeOf<
+                  { min: number; received: number } | undefined
+                >();
+                expectTypeOf(current.loader?.FORBIDDEN).toEqualTypeOf<
+                  { from: 'loader' } | undefined
+                >();
+                return {
+                  failed,
+                  tooShort: current.params?.TOO_SHORT,
+                  forbidden: current.loader?.FORBIDDEN,
+                  count: current.list.length,
+                };
+              });
+            },
+          ),
+        );
+
+        expect(craftUse(save.failure())).toEqual({
+          failed: false,
+          tooShort: undefined,
+          forbidden: undefined,
+          count: 0,
+        });
+
+        save.mutate('ab');
+        await vi.runAllTimersAsync();
+        expect(craftUse(save.failure())).toEqual({
+          failed: true,
+          tooShort: { min: 3, received: 2 },
+          forbidden: undefined,
+          count: 1,
+        });
+
+        save.mutate('forbidden');
+        await vi.runAllTimersAsync();
+        expect(craftUse(save.failure())).toEqual({
+          failed: true,
+          tooShort: undefined,
+          forbidden: { from: 'loader' },
+          count: 1,
+        });
+
+        save.mutate('fine');
+        await vi.runAllTimersAsync();
+        expect(craftUse(save.failure()).failed).toBe(false);
+      });
+    });
+  });
+
+  describe('insertion context exceptions with an identifier', () => {
+    it('reads hasException and the loader exceptions by identifier', async () => {
+      await runInCraftContext(async () => {
+        const save = craftUse(
+          mutation(
+            'save',
+            {
+              method: (value: string) => value,
+              identifier: (id) => id,
+              loader: async ({ params }) =>
+                params === 'forbidden'
+                  ? craftException(
+                      { _tag: 'FORBIDDEN', scope: 'loader' },
+                      { from: 'loader' as const },
+                    )
+                  : { id: params },
+            },
+            function* ({ hasException, exceptions }) {
+              yield* craftMethod('failure', function* () {
+                const failed = yield* hasException();
+                const current = yield* exceptions();
+                expectTypeOf(failed).toEqualTypeOf<boolean>();
+                return {
+                  failed,
+                  forbidden: current.loader['forbidden']?.FORBIDDEN,
+                  count: current.list.length,
+                };
+              });
+            },
+          ),
+        );
+
+        save.mutate('forbidden');
+        await vi.runAllTimersAsync();
+        expect(craftUse(save.failure())).toEqual({
+          failed: true,
+          forbidden: { from: 'loader' },
+          count: 1,
+        });
+      });
+    });
+  });
+
   it('typing: captures exception returned by method and loader', async () => {
     await runInCraftContext(async () => {
       const shouldFail = signal(true);
