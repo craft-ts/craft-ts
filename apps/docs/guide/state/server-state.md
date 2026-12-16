@@ -27,13 +27,81 @@ yield* on$(request.events$, (event) => {
 });
 ```
 
-The stream is live (no replay). `started` carries an `attemptId`, and an accepted
-loader result emits `resolved` with its value or `failed` with its error after
-publication. Consecutive identical errors have different attempt IDs. For an
-indexed resource, `identifier` also identifies the entry. A stream loader's
-first published item settles its attempt; later stream items continue to update
-the value reader. A superseded or cancelled attempt never publishes a stale
-outcome. Local `set`/`update` and cache restoration are not new attempts.
+The stream is live (no replay). Every attempt has an `attemptId` and a complete
+life cycle: `started`, then **exactly one** of `resolved`, `failed` or
+`cancelled`. Consecutive identical errors have different attempt IDs. For an
+indexed resource, `identifier` also identifies the entry.
+
+Every event also carries the `params` of its attempt: what the loader received
+(after `method`), typed with the business type of the primitive. A `resolved`
+says **what** it answered, a `failed` what it could not do, a `cancelled` what
+it left unsent. The subject of an attempt is part of the log, like its cause.
+
+| Event       | Always carries                        | Also carries | Meaning                                                   |
+| ----------- | ------------------------------------- | ------------ | --------------------------------------------------------- |
+| `started`   | `attemptId`, `params`, `identifier`\* | —            | The loader is about to be called.                         |
+| `resolved`  | `attemptId`, `params`, `identifier`\* | `value`      | The loader result was accepted and published.             |
+| `failed`    | `attemptId`, `params`, `identifier`\* | `error`      | The loader failed and the error was published.            |
+| `cancelled` | `attemptId`, `params`, `identifier`\* | `reason`     | The attempt will never settle. `reason` says why (below). |
+
+\* `identifier` only on an indexed resource. `params` is read-only and is never
+`unknown`: `mutation('send', { method: (order: Order) => order, … })` emits
+`params: Order`.
+
+| `reason`         | The attempt was cancelled because…                                         |
+| ---------------- | -------------------------------------------------------------------------- |
+| `params`         | a newer attempt replaced it: changed parameters, a new call, a `reload()`. |
+| `set`            | a value was written directly (`set`, `update`, cache restoration).         |
+| `cancelLoading`  | `cancelLoading()` was called.                                              |
+| `requestAborted` | the server request that owns the resource was aborted.                     |
+| `destroy`        | the primitive, its indexed entry or its injector was destroyed.            |
+
+`cancelled` only _describes_: it triggers nothing and offers no handle. A
+mutation called twice (`mutate('a')`, `mutate('b')`) emits `started a`,
+`cancelled a` (`params`), `started b`, `resolved b`. A stream loader's first
+published item settles its attempt; later stream items continue to update the
+value reader. A superseded or cancelled attempt never publishes a stale outcome.
+
+### Which request came back
+
+An application that files responses in an indexed cache must know **which**
+request resolved. Re-reading the current demand when the event arrives is wrong
+as soon as the demand moved while the request was in flight: the response is
+filed under the wrong key. Read the answer on the event:
+
+```typescript
+// Before: guesses the request from the state of now.
+yield* on$(details.events$, function* (event) {
+  if (event.type !== 'resolved') return;
+  const which = needsDetail(); // already changed? wrong key
+  yield* update(storeDetail(which, event.value));
+});
+
+// After: the event says what it answered.
+yield* on$(details.events$, function* (event) {
+  if (event.type !== 'resolved') return;
+  yield* update(storeDetail(event.params, event.value));
+});
+```
+
+The same goes for what is in flight: an optimistic update reads
+`event.params` of the `started` of its own mutation, with no extra `state` and
+no `source$` shared between the mutation and that state to remember what was
+sent.
+
+::: warning Params describe, they never trigger
+`event.params` is the past. Feeding it to `mutate`, `call`, `method` or an
+`emit`, or letting it decide a `reload()`, replays the attempt by hand. The
+`craft-ts/no-attempt-params-replay` rule reports it (see
+[ESLint rules](/guide/routing/eslint-rules#no-attempt-params-replay)). Types
+cannot forbid it: the params must stay usable as a key or a label. To run again,
+declare what the resource depends on, or retry with a new gesture.
+:::
+
+`events$` is live: a subscriber that arrives late sees only what happens next. It
+cannot tell whether an attempt is in flight, because the `started` it missed is
+not replayed. To know whether a load is running now, read `isLoading()` or
+`status()`; use `events$` to react to what happened.
 
 Use a derived reader or `toStream(phase)` instead for a UI phase derived from
 several values. Neither case needs a writable `source$` that mirrors status.
@@ -389,6 +457,50 @@ insertQueryPipe(insertQueryCache({ staleTime: 30_000 }), insertReloadOnFocus);
 Nothing changes for a query without `insertQueryCache`: it still reloads on
 every focus. To keep reloading on every focus next to a cache, use
 `staleTime: 0`.
+
+## Not losing an intention while offline
+
+A mutation called without a network would fail and the intention would be
+lost. `insertDeferWhenOffline()` keeps it, shows that it waits, and sends it
+when the connection is back:
+
+```typescript
+const sendMessage = yield* mutation(
+  'sendMessage',
+  {
+    method: (text: string) => ({ text }),
+    identifier: ({ text }) => text,
+    loader: ({ params }) => postMessage(params),
+  },
+  insertDeferWhenOffline(),
+);
+
+sendMessage.isDeferring(); // a message waits for the network
+sendMessage.deferredCount(); // how many
+sendMessage.deferred(); // [{ identifier, params }, …], oldest first
+```
+
+The insertion only **reads**. There is no `flush`, `clear`, `retry` or `remove`:
+the connection coming back is what sends, never a call. The policy is named
+_defer_ because it states what happens to an intention, not how it is stored.
+
+- **The state decides, the event wakes it up.** Whether to defer is read from
+  `BrowserNavigator.onLine()` each time an attempt would start, so an app opened
+  already offline defers too. The `online` event only makes the policy look at
+  that state again; if it still says offline, nothing is sent.
+- **A deferred intention is not an attempt.** `events$` emits nothing for it (no
+  `started` that never settles), and the mutation stays `idle`, so
+  `insertFormSubmit({ concurrency: 'exhaust' })` does not take a wait for the
+  network for a submission in progress. When it is sent, `events$` reports
+  `started`, then its `resolved`, `failed` or `cancelled`. Optimistic updates
+  (`optimisticUpdate`) react to `started`: they apply when the intention is
+  sent, not while it waits.
+- **One intention per identity.** Without `identifier` a mutation keeps a single
+  attempt, so only the latest deferred intention is kept. With an `identifier`,
+  the latest intention of each identifier is kept and sent in the order the
+  intentions were made.
+- **Memory only.** Deferred intentions survive a lost connection, not a page
+  reload. On the server nothing is deferred.
 
 ## Exceptions
 

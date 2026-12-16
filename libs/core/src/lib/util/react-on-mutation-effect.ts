@@ -5,13 +5,11 @@ import {
   runInCraftContext,
 } from '../host/craft-compat';
 import type { ResourceByIdRef } from '../resource-by-id';
-import {
-  ɵsubscribeToResourceAttempts,
-  type ResourceAttemptEvents,
-  type ResourceAttemptWithParams,
+import type {
+  ResourceAttemptEvent,
+  ResourceAttemptEvents,
 } from '../resource-attempt-events';
 import type { CraftResourceRef } from './craft-resource-ref';
-import { unwrapMethodParams } from './method-trigger-nonce';
 import {
   createNestedStateUpdate,
   getNestedStateValue,
@@ -87,10 +85,9 @@ export function reactOnMutationEffect(
         ? undefined
         : mutationResources?.()[identifier];
 
-  function react(
-    { event, params }: ResourceAttemptWithParams,
-    mutationResource: Resource,
-  ) {
+  function react(event: ResourceAttemptEvent, mutationResource: Resource) {
+    // A cancellation describes what happened; nothing reacts to it.
+    if (event.type === 'cancelled') return;
     const reload = options.reload || undefined;
     if (
       event.type === 'started' &&
@@ -115,7 +112,7 @@ export function reactOnMutationEffect(
       const context: Context = {
         queryResource,
         mutationResource,
-        mutationParams: unwrapMethodParams(params),
+        mutationParams: event.params,
         queryIdentifier,
         queryResources,
         mutationIdentifier: event.identifier,
@@ -146,22 +143,18 @@ export function reactOnMutationEffect(
     }
   }
 
-  const subscription = ɵsubscribeToResourceAttempts(
-    mutationTargeted.events$,
-    (details) => {
-      const deliver = () => {
-        if (destroyed) return;
-        const resource = lookup(details.event.identifier);
-        if (resource)
-          runInCraftContext(injector, () => react(details, resource));
-      };
-      if (lookup(details.event.identifier)) deliver();
-      // The first attempt of an indexed resource starts during its creation,
-      // before the register exposes its ref. Preserve event order, even if a
-      // synchronous loader failure also arrives before the entry is installed.
-      else queueMicrotask(deliver);
-    },
-  );
+  const subscription = mutationTargeted.events$.subscribe((event) => {
+    const deliver = () => {
+      if (destroyed) return;
+      const resource = lookup(event.identifier);
+      if (resource) runInCraftContext(injector, () => react(event, resource));
+    };
+    if (lookup(event.identifier)) deliver();
+    // The first attempt of an indexed resource starts during its creation,
+    // before the register exposes its ref. Preserve event order, even if a
+    // synchronous loader failure also arrives before the entry is installed.
+    else queueMicrotask(deliver);
+  });
   inject(DestroyRef).onDestroy(() => {
     destroyed = true;
     subscription.unsubscribe();

@@ -20,8 +20,12 @@ import { CraftResourceRef } from './util/craft-resource-ref';
 import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
+import { unwrapMethodParams } from './util/method-trigger-nonce';
 
-import type { ResourceAttemptChannel } from './resource-attempt-events';
+import type {
+  ResourceAttemptCancellation,
+  ResourceAttemptChannel,
+} from './resource-attempt-events';
 
 export type CraftResourceOptions<Value, Params> = Omit<
   ResourceOptions<Value, Params>,
@@ -64,6 +68,7 @@ export function craftResource<Value, Params>(
   let currentParams: Params | undefined;
   let hasCurrentParams = false;
   let destroyed = false;
+  const destruction = new AbortController();
   let requestVersion = 0;
   let abortController: AbortController | undefined;
   let stopStream: (() => void) | undefined;
@@ -89,6 +94,18 @@ export function craftResource<Value, Params>(
     if (signal) options.attempts?.settle(signal, { error });
   };
 
+  // Aborting an attempt is also the moment it is cancelled: the event is
+  // emitted at the same place, so no abort can go unreported.
+  const abortActiveAttempt = (
+    reason: ResourceAttemptCancellation,
+    abortReason?: unknown,
+  ): void => {
+    const signal = abortController?.signal;
+    if (!signal) return;
+    if (!signal.aborted) abortController?.abort(abortReason);
+    options.attempts?.cancel(signal, reason);
+  };
+
   const startLoad = (params: Params, reload: boolean): void => {
     // A sibling resource can publish its reset before this resource's own
     // cleanup runs. No new work belongs to an injector tree being destroyed.
@@ -99,10 +116,29 @@ export function craftResource<Value, Params>(
     ) {
       if (owner.destroyed) return;
     }
+    // A policy may keep this intention back: nothing starts, nothing is
+    // aborted, no event is emitted and the state is left as it is. The
+    // intention is not an attempt until `launch` starts it.
+    if (
+      (options.loader || options.stream) &&
+      !ɵisCraftRestoringState() &&
+      options.attempts?.holds({
+        params: unwrapMethodParams(params),
+        ...(options.attemptIdentifier === undefined
+          ? {}
+          : { identifier: options.attemptIdentifier }),
+        destroyed: destruction.signal,
+        launch: () => {
+          if (!destroyed) startLoad(params, reload);
+        },
+      })
+    ) {
+      return;
+    }
     const stateBeforeActiveLoad = requestActive
       ? previousRequestState
       : undefined;
-    abortController?.abort();
+    abortActiveAttempt('params');
     stopStream?.();
     stopStream = undefined;
     const controller = new AbortController();
@@ -265,7 +301,7 @@ export function craftResource<Value, Params>(
       previousRequestState = undefined;
       stopStream?.();
       stopStream = undefined;
-      abortController?.abort();
+      abortActiveAttempt('params');
       ++requestVersion;
       craftBatch(() => {
         errorState.set(undefined);
@@ -293,7 +329,7 @@ export function craftResource<Value, Params>(
   let paramsWatch: ReturnType<typeof craftWatch> | undefined;
   const platform = ɵinjectCraftPlatform();
   const abortForRequest = () =>
-    abortController?.abort(platform?.requestSignal?.reason);
+    abortActiveAttempt('requestAborted', platform?.requestSignal?.reason);
   if (platform?.requestSignal) {
     platform.requestSignal.addEventListener('abort', abortForRequest, {
       once: true,
@@ -340,13 +376,14 @@ export function craftResource<Value, Params>(
   const destroy = (): void => {
     if (destroyed) return;
     destroyed = true;
+    destruction.abort();
     requestActive = false;
     previousRequestState = undefined;
     ++requestVersion;
     const releaseStream = stopStream;
     stopStream = undefined;
     runCraftCleanups([
-      () => abortController?.abort(),
+      () => abortActiveAttempt('destroy'),
       () => releaseStream?.(),
       () =>
         craftBatch(() => {
@@ -362,7 +399,7 @@ export function craftResource<Value, Params>(
   const publish = (next: Value | undefined, status: ResourceStatus): void => {
     requestActive = false;
     previousRequestState = undefined;
-    abortController?.abort();
+    abortActiveAttempt('set');
     stopStream?.();
     stopStream = undefined;
     ++requestVersion;
@@ -390,7 +427,7 @@ export function craftResource<Value, Params>(
   const restoreError = (nextError: unknown): void => {
     requestActive = false;
     previousRequestState = undefined;
-    abortController?.abort();
+    abortActiveAttempt('set');
     stopStream?.();
     stopStream = undefined;
     ++requestVersion;
@@ -422,7 +459,7 @@ export function craftResource<Value, Params>(
     const previous = previousRequestState;
     previousRequestState = undefined;
     ++requestVersion;
-    abortController?.abort();
+    abortActiveAttempt('cancelLoading');
     stopStream?.();
     stopStream = undefined;
     craftBatch(() => {
