@@ -58,7 +58,13 @@ module.exports = {
     };
     const memberName = (node) => node?.type === 'MemberExpression' && !node.computed ? node.property.name : node?.type === 'Identifier' ? node.name : undefined;
     const rootName = (node) => node?.type === 'MemberExpression' ? rootName(node.object) : node?.type === 'Identifier' ? node.name : undefined;
-    const chain = (node) => node?.type === 'MemberExpression' && !node.computed ? [...chain(node.object), node.property.name] : node?.type === 'Identifier' ? [node.name] : [];
+    // A chain not rooted at an identifier (`/re/.test(x)`) has no root to match.
+    const chain = (node) => {
+      if (node?.type === 'Identifier') return [node.name];
+      if (node?.type !== 'MemberExpression' || node.computed) return [];
+      const object = chain(node.object);
+      return object.length > 0 ? [...object, node.property.name] : [];
+    };
     const callName = (node) => node?.type === 'CallExpression' ? memberName(node.callee) : undefined;
     const isCraftCall = (node) => node?.type === 'CallExpression' && craftNames.has(rootName(node.callee));
     const isFunction = (node) => node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';

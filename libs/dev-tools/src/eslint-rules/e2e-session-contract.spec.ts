@@ -43,6 +43,8 @@ describe('craft-ts/e2e-session-contract', () => {
       'test.slow();',
       "test.skip(process.env.CI !== undefined, 'lent en CI');",
       'test.skip(({ browserName }) => browserName === "webkit");',
+      "/h[12]/.test('h1');",
+      "make().test('h1');",
       "test.describe('panier', () => {});",
       "test.describe.skip('panier', () => {});",
       "test.describe.only('panier', () => {});",
