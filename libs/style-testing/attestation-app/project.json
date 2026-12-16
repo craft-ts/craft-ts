@@ -25,12 +25,6 @@
         "cwd": "libs/style-testing/attestation-app",
         "command": "eslint ."
       },
-      "inputs": [
-        "{workspaceRoot}/eslint.config.mjs",
-        "{workspaceRoot}/libs/dev-tools/src/eslint-rules/**/*.cjs",
-        "{projectRoot}/eslint.config.mjs",
-        "{projectRoot}/src/**/*.ts"
-      ],
       "cache": true
     },
     "style-check": {
