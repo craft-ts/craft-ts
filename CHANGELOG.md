@@ -20,6 +20,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
   - The rule counts instances and does not compare their inputs: outside `forNode`, two `ifNode` branches rendering one component with different inputs still give one instance on each side. Do not transfer such a primitive.
 - **The transfer allowlist can now send what it did not:** `transfer.allow` entries are matched without their `#n` ordinals. An entry that had silently stopped matching in 0.13 matches again, so check that every listed primitive may be written into the HTML.
 - **Fewer primitives are transferred:** one whose own name, or one of whose object keys, is treated as sensitive (`token`, `accessToken`, `password`, `session`, …, see **Security**) now stays on the server as a whole, and `CRAFT_TRANSFER_SENSITIVE_WITHHELD` reports it. It starts from its initializer or loads again. 0.13 removed a key such as `token` and sent the rest of the object.
+- **Session recordings, guided resume and `page` withhold more:** values whose name says secret, including names that 0.13 let through (`credentials`, `jwt`, `pwd`, `signingKey`, a bare `session`), are now withheld. A primitive, a source and the arguments of a method are judged on their own name, not only object keys, and a JSON Web Token is masked whatever its name. So what 0.13 recorded may now read `[REDACTED]` or `craft-ref:…`, and `page` refuses to fill more fields. A replay, resume or recipe that relied on such a value can now fail until the live app or a person supplies it, and a scenario comparing HTTP bodies exactly may no longer match.
 
 ### ⚠️ Breaking changes
 
@@ -86,6 +87,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 - **Dependency proofs are stricter:** a provided value left open no longer discharges a requirement, a provider whose name widened to `string` proves nothing, and the requirements of a query's generator `params` or `loader` now reach its owner. An application that compiled can now report a missing provider it did miss.
 - **Validators and machines:** `cValidate` must return `CraftException` values or `undefined`; any other value used to be ignored and now throws. In `craftStateMachine`, a step without a context factory no longer exposes `context: unknown`.
 - **Reaction types:** `mutationParams` is no longer wrapped in `NonNullable`, and a literal returned by a state reaction no longer narrows the state it targets.
+- **Dead abort checks in `query` loaders are errors:** `recommended`, and with it `effect` and `plainFrontend`, enables `craft-ts/no-dead-abort-check-in-query-loader` as `error`. In generator loaders of `query` and in `queryEffect` loaders, it reports `abortSignal.aborted`, `reason` and `throwIfAborted()`, which never see an abort there, and a `finally` around a `yield`, which is skipped once the attempt is aborted. Release from `abortSignal.addEventListener('abort', …)`, with `request.then(release, release)`, or with `Effect.ensuring`.
 - **ESLint:** `recommended` reports more errors, see **Lint and architecture verdicts**.
 
 ### Security
@@ -140,7 +142,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 
 A project that upgrades can fail a check that passed.
 
-- **New errors in the ESLint `recommended` preset:** `no-attempt-params-replay`, `no-external-state-mutator`, `no-multiple-source-emissions`, `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`, `prefer-boundary-shortcut` (autofix), `require-craft-fields-in-submitted-forms` and `server-function-client-match`. `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check` (autofix) become errors.
+- **New errors in the ESLint `recommended` preset:** `no-attempt-params-replay`, `no-dead-abort-check-in-query-loader`, `no-external-state-mutator`, `no-multiple-source-emissions`, `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`, `prefer-boundary-shortcut` (autofix), `require-craft-fields-in-submitted-forms` and `server-function-client-match`. `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check` (autofix) become errors.
 - **Wider rules:** `require-primitive-context` refuses a primitive other than `state` declared inside an insertion (declare it in the service, and cache by key with `identifier` and `insertQueryCache`); `no-mirrored-resource-value` also reports a state that copies a mutation or query value through a reaction.
 - **New warnings:** `require-listener-cleanup`, `no-mutation-bound-to-state` and `no-event-started-timer`. A `plainFrontend` preset adds `no-effect-import-in-frontend`.
 - **Architecture graph:** the new rule `style-local-axis-bound` is an error and `client-storage-write-ownership` a warning. The graph now reads the exception handlers passed as third argument of `craftRoute`, so their services, HTTP calls and lazy imports can raise findings that were hidden.

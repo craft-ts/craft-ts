@@ -1,6 +1,6 @@
 # Releasing CraftTS
 
-Nineteen packages share one version and one Git tag. `releasePackages` in
+Twenty-two packages share one version and one Git tag. `releasePackages` in
 [`tools/release.mjs`](tools/release.mjs) is the source of truth for that list —
 `nx.json` (`release.projects`) is aligned on it, and every step below is derived
 from it rather than from a hand-kept enumeration.
@@ -9,15 +9,18 @@ from it rather than from a hand-kept enumeration.
 | --------------------------------- | ------------------------- | -------------------------------- |
 | `@craft-ts/core`                  | `craft-ts-core`           | `libs/core`                      |
 | `@craft-ts/component`             | `craft-ts-component`      | `libs/component`                 |
+| `@craft-ts/ai`                    | `craft-ts-ai`             | `libs/ai`                        |
 | `@craft-ts/effect`                | `craft-ts-effect`         | `libs/effect`                    |
 | `@craft-ts/stream`                | `craft-ts-stream`         | `libs/stream`                    |
 | `@craft-ts/stream-effect`         | `craft-ts-stream-effect`  | `libs/stream-effect`             |
 | `@craft-ts/dev-tools`             | `dev-tools`               | `libs/dev-tools`                 |
 | `@craft-ts/deploy`                | `craft-ts-deploy`         | `libs/deploy`                    |
+| `@craft-ts/attest`                | `craft-ts-attest`         | `libs/attest`                    |
 | `@craft-ts/cli`                   | `craft-ts-cli`            | `libs/cli`                       |
 | `@craft-ts/deploy-alchemy`        | `craft-ts-deploy-alchemy` | `libs/deploy-alchemy`            |
 | `@craft-ts/style`                 | `craft-ts-style`          | `libs/style`                     |
 | `@craft-ts/style-testing`         | `craft-ts-style-testing`  | `libs/style-testing`             |
+| `@craft-ts/ui`                    | `craft-ts-ui`             | `libs/ui`                        |
 | `@craft-ts/i18n`                  | `craft-ts-i18n`           | `libs/i18n`                      |
 | `@craft-ts/i18n-effect`           | `craft-ts-i18n-effect`    | `libs/i18n-effect`               |
 | `@craft-ts/mcp`                   | `mcp`                     | `packages/mcp`                   |
@@ -122,8 +125,8 @@ change; only affected projects and invalidated tasks run again. Do not use
 
 After showing the resolved version, it asks for confirmation and:
 
-1. updates the fifteen package manifests and `CHANGELOG.md`;
-2. rebuilds the fifteen npm packages and the documentation (`docs-herbier`, the
+1. updates the twenty-two package manifests and `CHANGELOG.md`;
+2. rebuilds the twenty-two npm packages and the documentation (`docs-herbier`, the
    site drawn with `@craft-ts/docs-ui`);
 3. mirrors `apps/demo/src` and `apps/demo/public` into `craft-ts-demo`; the
    design system the examples are written with is installed from npm
@@ -133,11 +136,12 @@ After showing the resolved version, it asks for confirmation and:
    release test `keeps @craft-ts/ui installable` fails if `libs/ui` imports
    anything but its peers (`@craft-ts/core`, `@craft-ts/component`,
    `@craft-ts/style`) and its own files;
-4. pins the three CraftTS packages used by the demo (`core`, `component`, and
-   `dev-tools`) to the exact release version;
+4. pins the CraftTS packages used by the demo (`core`, `component`,
+   `dev-tools`, `i18n`, `style`, `ui` and, as a development dependency,
+   `style-testing`) to the exact release version;
 5. mirrors `apps/demo-effect/src` into `craft-ts-demo-effect`;
-6. pins `@craft-ts/core`, `@craft-ts/component`, and `@craft-ts/effect` to the
-   release version, moves `@craft-ts/dev-tools` to `devDependencies`, and sets
+6. pins `@craft-ts/core`, `@craft-ts/component`, `@craft-ts/effect`,
+   `@craft-ts/i18n`, and `@craft-ts/i18n-effect` to the release version, moves `@craft-ts/dev-tools` to `devDependencies`, and sets
    `effect` to the workspace-compatible version range in the frontend Effect
    demo;
 7. removes and ignores the `package-lock.json` files in both demos;
@@ -145,7 +149,7 @@ After showing the resolved version, it asks for confirmation and:
    (`dist/apps/docs-herbier`: the pages, `llms.txt`, `llms-full.txt` and the
    Markdown of each page);
 9. commits the four workspaces;
-10. publishes all fifteen packages to npm;
+10. publishes all twenty-two packages to npm;
 11. pushes `main`, creates and pushes `v<version>`, and creates the GitHub Release;
 12. pushes the documentation and both StackBlitz demo repositories.
 

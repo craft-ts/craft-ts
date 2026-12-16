@@ -381,6 +381,101 @@ component operator:
 
 `withComponentProviders(cb)` is now `withProviders(cb)`, and `withProviders([...])` is `withProviders(() => [...])`; `craft-migrate-components --write` rewrites both.
 
+### Route `resolve` is replaced by `holdUntil`
+
+A route no longer awaits a value: it names the query it waits for, and the
+component reads that query.
+
+```ts
+// Before
+craftRoute('users', {
+  ...loadCraftComponent(() => import('./users')),
+  resolve: craftResolve(function* () {
+    return yield* loadUsers();
+  }),
+});
+// component: injectUsersResolvedData()
+
+// After
+craftRoute('users', {
+  ...loadCraftComponent(() => import('./users')),
+  holdUntil: function* () {
+    return (yield* UsersService()).users;
+  },
+});
+// component: yield* users.settledValue()
+```
+
+The `resolve` route field, the generated `injectXxxResolvedData()` helpers,
+`craftResolve`, `CraftResolveFn` and `CraftResolveResultFn` are removed. No
+codemod rewrites them:
+
+- Replace `resolve` with a `holdUntil` that returns the query, and read it in the
+  component with `settledValue()`.
+- Move a rule such as "an empty report is an error" into the loader of the
+  query: a route can no longer swap an exception for a fallback value.
+- Declare the handlers the compiler asks for: the exceptions of the held query
+  feed `handleExceptions`. A `noop()` handler mounts the target while the query
+  is still in exception.
+
+The target mounts once the query has settled, and pending phases, `stay`,
+redirects and preloading work as before. See
+[Hold a route until a query is settled](/guide/routing/guards#hold-a-route-until-a-query-is-settled-holduntil).
+
+### Inline route children are refused
+
+`children: [craftRoute(...)]` compiled, but the guards, providers and other
+metadata of the child never ran. It is now a type error, and compiling such
+routes throws. Declare the child in its own collection and write
+`children: childRoutes.toRoutes()`. What that child declares now runs, so check
+that it does what you expect. See
+[A route level is a collection](/guide/routing/scaling#a-route-level-is-a-collection-no-inline-children).
+
+### One cache insertion: `insertQueryCache`
+
+`insertStoragePersister` is merged into the new `insertQueryCache`: in memory
+with `insertQueryCache(options?)`, persisted with
+`insertQueryCache(craftUnique({ storeName, key }), options?)`. Rename the
+insertion, and rename `cacheTime` to `keepStoredFor` (default 300000 ms).
+`StoragePersisterIdentity` and `StoragePersisterOptions` are removed.
+
+```ts
+// Before
+insertStoragePersister(craftUnique({ storeName: 'app', key: 'users' }), {
+  staleTime: 30_000,
+  cacheTime: 600_000,
+});
+// After
+insertQueryCache(craftUnique({ storeName: 'app', key: 'users' }), {
+  staleTime: 30_000,
+  keepStoredFor: 600_000,
+});
+```
+
+The storage format is unchanged: keep the same `storeName` and `key` and stored
+values are read back.
+
+Check every `staleTime` you carry over, because it does more: it used to judge
+the restored value only. It now also judges the value in memory, and the reload
+policies (`insertReloadOnFocus`, …) declared after the cache skip reloading
+while the data is fresh. A cache with a `staleTime` declared after a reload
+policy is a type error. See
+[Migrating from `insertStoragePersister`](/guide/state/persistence#migrating-from-insertstoragepersister).
+
+### `equalParams` needs `identifier`
+
+`query` silently ignored `equalParams` without `identifier`. It is now a type
+error and throws at creation. Use `equal` instead.
+
+### Call-driven loaders declare no initialization exceptions
+
+A `mutation`, a `query` or `asyncProcess` driven by `method`, and an
+`asyncProcess` driven by a source run only on a call. Their loader exceptions are
+no longer initialization exceptions, so routes and components stop asking for
+handlers that could not run. A handler for a code nothing can produce is a type
+error: delete those handlers, and handle the exception where the outcome is read
+(`exceptions()`, `settled(...)`). See [Exceptions](/guide/concepts/exceptions).
+
 ## Upgrading to 0.13
 
 Upgrade every `@craft-ts/*` package together, then work through the entries
