@@ -865,22 +865,14 @@ describe('queryParams codecs', () => {
           () => ɵinjectCraftRouterRuntime()!,
         );
         const search = craftUse(
-          queryParams(
-            'search',
-            { state: { q: text } },
-            function* ({ set }) {
-              yield* craftExpose('set', set);
-            },
-          ),
+          queryParams('search', { state: { q: text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
         );
         const view = craftUse(
-          queryParams(
-            'view',
-            { state: { tab: text } },
-            function* ({ set }) {
-              yield* craftExpose('set', set);
-            },
-          ),
+          queryParams('view', { state: { tab: text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
         );
 
         search.set({ q: 'craft' });
@@ -901,13 +893,9 @@ describe('queryParams codecs', () => {
           () => ɵinjectCraftRouterRuntime()!,
         );
         const filters = craftUse(
-          queryParams(
-            'filters',
-            { state: { text } },
-            function* ({ set }) {
-              yield* craftExpose('set', set);
-            },
-          ),
+          queryParams('filters', { state: { text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
         );
 
         await router.navigateByUrl('/?view=visual');
@@ -948,13 +936,9 @@ describe('queryParams codecs', () => {
           () => ɵinjectCraftRouterRuntime()!,
         );
         const filters = craftUse(
-          queryParams(
-            'filters',
-            { state: { text } },
-            function* ({ set }) {
-              yield* craftExpose('set', set);
-            },
-          ),
+          queryParams('filters', { state: { text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
         );
 
         await router.navigateByUrl('/?view=visual');
@@ -973,22 +957,14 @@ describe('queryParams codecs', () => {
           () => ɵinjectCraftHistory()!,
         );
         const search = craftUse(
-          queryParams(
-            'search',
-            { state: { q: text } },
-            function* ({ set }) {
-              yield* craftExpose('set', set);
-            },
-          ),
+          queryParams('search', { state: { q: text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
         );
         const view = craftUse(
-          queryParams(
-            'view',
-            { state: { tab: text } },
-            function* ({ set }) {
-              yield* craftExpose('set', set);
-            },
-          ),
+          queryParams('view', { state: { tab: text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
         );
 
         search.set({ q: 'craft' });

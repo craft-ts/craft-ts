@@ -34,10 +34,14 @@ describe('Craft replay target runtime index', () => {
   });
 
   it('resolves an unregistered DOM descendant through its Craft render parent', () => {
-    document.body.innerHTML = '<button><span><strong>label</strong></span></button>';
+    document.body.innerHTML =
+      '<button><span><strong>label</strong></span></button>';
     const button = document.querySelector('button')!;
     const strong = document.querySelector('strong')!;
-    const unregister = ɵregisterCraftReplayTarget(button, ['Account', 'button']);
+    const unregister = ɵregisterCraftReplayTarget(button, [
+      'Account',
+      'button',
+    ]);
 
     const target = ɵcaptureCraftReplayTarget(strong)!;
 
@@ -52,7 +56,11 @@ describe('Craft replay target runtime index', () => {
   it('keeps a remounted keyed target resolvable without retaining a stale node', () => {
     const first = document.createElement('button');
     document.body.append(first);
-    const unregisterFirst = ɵregisterCraftReplayTarget(first, ['List', 'item:k1', 'button']);
+    const unregisterFirst = ɵregisterCraftReplayTarget(first, [
+      'List',
+      'item:k1',
+      'button',
+    ]);
     const target = ɵcaptureCraftReplayTarget(first)!;
     unregisterFirst();
     first.remove();
@@ -75,9 +83,15 @@ describe('Craft replay target runtime index', () => {
     const first = document.createElement('button');
     const second = document.createElement('button');
     document.body.append(first, second);
-    const unregisterFirst = ɵregisterCraftReplayTarget(first, ['Repeated', 'same']);
+    const unregisterFirst = ɵregisterCraftReplayTarget(first, [
+      'Repeated',
+      'same',
+    ]);
     const target = ɵcaptureCraftReplayTarget(first)!;
-    const unregisterSecond = ɵregisterCraftReplayTarget(second, ['Repeated', 'same']);
+    const unregisterSecond = ɵregisterCraftReplayTarget(second, [
+      'Repeated',
+      'same',
+    ]);
 
     expect(ɵresolveCraftReplayTarget(target)).toEqual({ status: 'ambiguous' });
     unregisterFirst();
