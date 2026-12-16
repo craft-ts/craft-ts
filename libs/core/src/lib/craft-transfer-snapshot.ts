@@ -1,6 +1,7 @@
-import type {
-  CraftPrimitiveEntry,
-  CraftPrimitiveRegistry,
+import {
+  ɵnormalizePrimitiveAddress,
+  type CraftPrimitiveEntry,
+  type CraftPrimitiveRegistry,
 } from './craft-primitive-registry';
 import {
   CraftSecurityError,
@@ -35,8 +36,14 @@ export function captureCraftTransferSnapshot(
   const values: Record<string, unknown> = {};
   const queries: Record<string, CraftTransferQuerySnapshot> = {};
 
-  for (const entry of registry.list()) {
-    if (!isTransferable(entry.address, entry.transfer, options.policy, options.legacy)) {
+  const entries = registry.list();
+  const allowed =
+    options.policy?.mode === 'allowlist'
+      ? resolveAllowlist(entries, options.policy.allow ?? [])
+      : undefined;
+
+  for (const entry of entries) {
+    if (!isTransferable(entry, options.policy, options.legacy, allowed)) {
       continue;
     }
     const value = readSerializableEntry(
@@ -179,16 +186,49 @@ function redactSensitiveWithSeen(
  * atterrir dans le HTML envoyé au navigateur, pas le framework.
  */
 function isTransferable(
-  address: string,
-  transfer: boolean | undefined,
+  entry: CraftPrimitiveEntry,
   policy: CraftTransferPolicy | undefined,
   legacy: boolean | undefined,
+  allowed: ReadonlySet<string> | undefined,
 ): boolean {
-  if (transfer === false) return false;
+  if (entry.transfer === false) return false;
   if (!policy) return legacy !== false;
   if (policy.mode === 'legacy') return true;
   if (policy.mode === 'deny') return false;
-  return (policy.allow ?? []).includes(address);
+  return allowed?.has(entry.address) === true;
+}
+
+/**
+ * The live addresses an allowlist names. The `#n` ordinals of an address count
+ * what was created before it, which differs from one runtime and one framework
+ * version to the next: they cannot be what an entry written in source code
+ * matches on. An entry therefore matches its exact address, or else the one
+ * primitive sharing its ordinal-free address. With several (repeated rows),
+ * none is guessed, as for a replay.
+ */
+function resolveAllowlist(
+  entries: readonly CraftPrimitiveEntry[],
+  allow: readonly string[],
+): ReadonlySet<string> {
+  const exact = new Set(entries.map((entry) => entry.address));
+  const byDeclaration = new Map<string, string[]>();
+  for (const { address } of entries) {
+    const declaration = ɵnormalizePrimitiveAddress(address);
+    const instances = byDeclaration.get(declaration);
+    if (instances) instances.push(address);
+    else byDeclaration.set(declaration, [address]);
+  }
+
+  const allowed = new Set<string>();
+  for (const declared of allow) {
+    if (exact.has(declared)) {
+      allowed.add(declared);
+      continue;
+    }
+    const instances = byDeclaration.get(ɵnormalizePrimitiveAddress(declared));
+    if (instances?.length === 1) allowed.add(instances[0]);
+  }
+  return allowed;
 }
 
 function validateCraftTransferSnapshot(

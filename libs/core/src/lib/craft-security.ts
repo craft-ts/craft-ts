@@ -13,6 +13,11 @@ export type CraftTransferPolicy = Readonly<{
    * une application existante, et signalé par `craft security check`.
    */
   mode: 'allowlist' | 'deny' | 'legacy';
+  /**
+   * Addresses to transfer. Their `#n` creation ordinals are not significant:
+   * an entry names the one primitive with that host chain and name. When
+   * several instances share them, only an exact address is transferred.
+   */
   allow?: readonly string[];
   redact?: (address: string, value: unknown) => unknown;
   maxBytes?: number;

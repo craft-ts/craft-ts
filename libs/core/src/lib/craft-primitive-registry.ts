@@ -216,9 +216,9 @@ class CraftPrimitiveRegistryState {
     const exactReplayAddress = this.replaySnapshotValues.has(address)
       ? address
       : undefined;
-    const normalizedAddress = normalizePrimitiveAddress(address);
+    const normalizedAddress = ɵnormalizePrimitiveAddress(address);
     const hasEquivalentLivePrimitive = [...this.entries.keys()].some(
-      (candidate) => normalizePrimitiveAddress(candidate) === normalizedAddress,
+      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
     );
     // A normalized replay address can identify a primitive only across
     // lifetimes. While an equivalent instance is still registered, the value
@@ -381,18 +381,18 @@ class CraftPrimitiveRegistryState {
   private resolveReplayEntry(address: string): CraftPrimitiveEntry | undefined {
     const exact = this.entries.get(address);
     if (exact) return exact;
-    const normalized = normalizePrimitiveAddress(address);
+    const normalized = ɵnormalizePrimitiveAddress(address);
     const matches = [...this.entries.values()].filter(
-      (entry) => normalizePrimitiveAddress(entry.address) === normalized,
+      (entry) => ɵnormalizePrimitiveAddress(entry.address) === normalized,
     );
     return matches.length === 1 ? matches[0] : undefined;
   }
 
   private resolvePrimedAddress(address: string): string | undefined {
     if (this.primedValues.has(address)) return address;
-    const normalized = normalizePrimitiveAddress(address);
+    const normalized = ɵnormalizePrimitiveAddress(address);
     const matches = [...this.primedValues.keys()].filter(
-      (candidate) => normalizePrimitiveAddress(candidate) === normalized,
+      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalized,
     );
     return matches.length === 1 ? matches[0] : undefined;
   }
@@ -404,9 +404,9 @@ class CraftPrimitiveRegistryState {
 
   private resolveReplaySnapshotAddress(address: string): string | undefined {
     if (this.replaySnapshotValues.has(address)) return address;
-    const normalized = normalizePrimitiveAddress(address);
+    const normalized = ɵnormalizePrimitiveAddress(address);
     const matches = [...this.replaySnapshotValues.keys()].filter(
-      (candidate) => normalizePrimitiveAddress(candidate) === normalized,
+      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalized,
     );
     return matches.length === 1 ? matches[0] : undefined;
   }
@@ -424,7 +424,13 @@ class CraftPrimitiveRegistryState {
   }
 }
 
-function normalizePrimitiveAddress(address: string): string {
+/**
+ * The identity of a primitive across two lifetimes: its host chain and name,
+ * without the creation ordinals. It names a declaration, not an instance.
+ *
+ * @internal
+ */
+export function ɵnormalizePrimitiveAddress(address: string): string {
   return address
     .split(' / ')
     .map((part) => part.replace(/#\d+$/, ''))

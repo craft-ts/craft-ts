@@ -106,4 +106,57 @@ describe('Craft transfer snapshots', () => {
       'plain objects and arrays',
     );
   });
+
+  it('matches an allowlist entry whatever ordinals it was written with', () => {
+    const registry = registryOf(
+      'component:App#2 / route:data#34 / query:users#1',
+      'component:App#2 / route:data#34 / state:draft#1',
+    );
+    for (const entry of [
+      'component:App#6 / route:data#33 / query:users#1',
+      'component:App / route:data / query:users',
+    ]) {
+      const snapshot = captureCraftTransferSnapshot(registry, {
+        policy: { mode: 'allowlist', allow: [entry] },
+      });
+      expect(Object.keys(snapshot.queries)).toEqual([
+        'component:App#2 / route:data#34 / query:users#1',
+      ]);
+      expect(snapshot.values).toEqual({});
+    }
+  });
+
+  it('never guesses between repeated instances', () => {
+    const registry = registryOf(
+      'component:List#1 / component:Row#2 / state:label#1',
+      'component:List#1 / component:Row#3 / state:label#1',
+    );
+    const capture = (entry: string) =>
+      Object.keys(
+        captureCraftTransferSnapshot(registry, {
+          policy: { mode: 'allowlist', allow: [entry] },
+        }).values,
+      );
+
+    expect(capture('component:List / component:Row / state:label')).toEqual([]);
+    expect(
+      capture('component:List#1 / component:Row#3 / state:label#1'),
+    ).toEqual(['component:List#1 / component:Row#3 / state:label#1']);
+  });
 });
+
+function registryOf(...addresses: readonly string[]) {
+  const { injector } = setupCraftServiceTest();
+  const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
+  for (const address of addresses) {
+    const base = address.replace(/#\d+$/, '');
+    registry.register(base, {
+      kind: base.includes('query:') ? 'query' : 'state',
+      name: base.slice(base.lastIndexOf(':') + 1),
+      hostTags: base.split(' / ').slice(0, -1),
+      read: () => address,
+      write: () => undefined,
+    });
+  }
+  return registry;
+}

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { hydrateCraft, renderCraft } from '@craft-ts/component';
+import { provideComponentRegister, runInCraftContext } from '@craft-ts/core';
+import { ɵinjectCraftPrimitiveRegistry } from '@craft-ts/core/internal';
 import { appConfig } from './app/app.config';
 import { DEMO_SECURITY_POLICY } from './app/security-policy';
 
@@ -35,4 +37,57 @@ describe('CraftTS SSR hydration and lazy routes', () => {
 
     hydrated.destroy();
   });
+
+  // Stands for anything that draws an ordinal ahead of the page: a primitive
+  // added to the router chain, another runtime environment, a new host.
+  it('keeps transferring when server and client draw other ordinals', async () => {
+    window.history.replaceState({}, '', '/data');
+    const rendered = await renderCraft({
+      config: drawingOrdinals(appConfig, 3),
+      url: '/data',
+      securityPolicy: DEMO_SECURITY_POLICY,
+    });
+    const transferred = Object.entries(rendered.snapshot.queries);
+    expect(transferred).toEqual([
+      [
+        expect.stringContaining('query:ssrData'),
+        {
+          status: 'resolved',
+          value: expect.objectContaining({ visitors: 1284 }),
+        },
+      ],
+    ]);
+    const [serverAddress, serverQuery] = transferred[0];
+
+    document.body.innerHTML = rendered.html;
+    const hydrated = hydrateCraft({
+      config: drawingOrdinals(appConfig, 7),
+      host: document.querySelector('craft-root') ?? undefined,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const client = runInCraftContext(hydrated.injector, () =>
+      ɵinjectCraftPrimitiveRegistry(),
+    )
+      .list()
+      .find((entry) => entry.name === 'ssrData');
+    expect(client?.address).not.toBe(serverAddress);
+    expect(client?.read()).toEqual(serverQuery.value);
+    expect(hydrated.mismatches).toEqual([]);
+
+    hydrated.destroy();
+  });
 });
+
+function drawingOrdinals(
+  config: { readonly providers: readonly unknown[] },
+  stride: number,
+) {
+  let ordinal = 0;
+  return {
+    providers: [
+      ...config.providers,
+      provideComponentRegister({ next: () => (ordinal += stride) }),
+    ],
+  };
+}
