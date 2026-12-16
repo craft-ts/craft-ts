@@ -32,10 +32,7 @@
       "cache": true
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "options": {
-        "lintFilePatterns": ["apps/demo-stream/src/**/*.ts"]
-      }
+      "executor": "@nx/eslint:lint"
     },
     "build": {
       "executor": "nx:run-commands",
