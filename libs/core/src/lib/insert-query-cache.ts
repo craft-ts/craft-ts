@@ -23,6 +23,7 @@ import {
   type NonYieldableInsertionMethod,
 } from './yieldable';
 import { ɵdeclareFiniteGcTime } from './query-cache-policy';
+import type { BeforeReloadPolicies } from './reload-policy';
 
 type StoragePersisterServiceYield =
   ReturnType<typeof StoragePersister> extends Generator<infer Yielded, any, any>
@@ -107,7 +108,7 @@ export type QueryCacheInsertion<
   Persisted extends boolean,
   Fresh extends boolean,
 > = (
-  context: unknown,
+  context: Fresh extends true ? BeforeReloadPolicies : unknown,
 ) => Generator<
   | PersisterRequest<Persisted>
   | (Fresh extends true

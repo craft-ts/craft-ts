@@ -11,7 +11,51 @@ import type {
   InsertionParams,
   ResourceExceptionConstraints,
 } from './query.core';
+import type { QueryCacheIsFresh } from './insert-query-cache';
+import {
+  ɵinsertionMarker,
+  type CraftInsertionMarkerRequest,
+} from './insertion-marker';
 import { rawReactiveFacade } from './reactive-read';
+import { isNonYieldableInsertionMethod } from './yieldable';
+
+/** Key of {@link ReloadPolicyMarker}; never present at runtime. */
+export const RELOAD_POLICY: unique symbol = Symbol('craft-reload-policy');
+
+/**
+ * The brand every reload policy puts on the outputs of its query. Its value is
+ * the message `insertQueryCache({ staleTime })` shows when it is declared after
+ * a policy (see {@link BeforeReloadPolicies}): a policy only sees the
+ * insertions declared before it, so a cache added after it never reaches it and
+ * its `staleTime` would be ignored in silence.
+ */
+export interface ReloadPolicyMarker {
+  readonly [RELOAD_POLICY]: 'craft-ts: insertQueryCache({ staleTime }) must come before the reload policies (insertReloadOnFocus, insertReloadOnVisible, insertReloadOnReconnect, insertReloadOn, insertReloadInterval), which only see the insertions declared before them: move it above the policy, or its staleTime is ignored';
+}
+
+/** What a reload policy yields to brand its query with {@link ReloadPolicyMarker}. */
+export type ReloadPolicyRequest =
+  CraftInsertionMarkerRequest<ReloadPolicyMarker>;
+
+/**
+ * What a reload policy asks of the insertions declared before it: if one of
+ * them publishes `isFresh` (`insertQueryCache` with a `staleTime`), it is the
+ * `QueryCacheIsFresh` the policy consults before reloading.
+ */
+export type ReloadPolicyPreviousOutputs = {
+  readonly isFresh?: QueryCacheIsFresh;
+};
+
+/**
+ * The context `insertQueryCache({ staleTime })` accepts: one whose previous
+ * insertions carry no {@link ReloadPolicyMarker}. A context that does is
+ * refused, and the error shows the marker's message. A plain structural type,
+ * not a conditional one: the cache stays a non-generic factory the pipes can
+ * infer through.
+ */
+export type BeforeReloadPolicies = {
+  readonly insertions?: { readonly [RELOAD_POLICY]?: never };
+};
 
 /**
  * The context of a query insertion, whichever form the query has: a single
@@ -44,12 +88,14 @@ type ByIdEntries = () => Record<string, { reload(): boolean } | undefined>;
  * Whether `insertQueryCache` (added earlier in the pipe) declares the data
  * still fresh. Without it, or without a `staleTime`, nothing is known to be
  * fresh and the policy reloads. A point-in-time read: never in a computed.
+ * The method is trusted for its brand (`markNonYieldableInsertionMethod`), not
+ * for its name alone.
  */
-function isDataFresh(context: unknown): boolean {
-  const insertions = rawReactiveFacade(
-    (context as { insertions?: unknown }).insertions,
-  ) as { isFresh?: (id?: string) => boolean } | undefined;
-  return typeof insertions?.isFresh === 'function' && insertions.isFresh();
+function isDataFresh(context: {
+  readonly insertions: ReloadPolicyPreviousOutputs;
+}): boolean {
+  const { isFresh } = rawReactiveFacade(context.insertions);
+  return isNonYieldableInsertionMethod(isFresh) && isFresh?.() === true;
 }
 
 /**
@@ -84,7 +130,7 @@ function reloadQuery(context: unknown): boolean {
  * consults the `staleTime` and does nothing while the data is fresh.
  */
 export function ɵrunReloadPolicy(
-  context: unknown,
+  context: { readonly insertions: ReloadPolicyPreviousOutputs },
   attach: (trigger: () => void) => () => void,
   { decide }: { decide?: () => boolean } = {},
 ): void {
@@ -116,13 +162,14 @@ function listen(
  * listener goes through `CraftPlatform.listen`, which is a no-op on the server.
  */
 export function* ɵreloadPolicyOnEvent<TargetYield, DecideYield = never>(
-  context: unknown,
+  context: { readonly insertions: ReloadPolicyPreviousOutputs },
   source: {
     readonly target: () => Generator<TargetYield, EventTarget, unknown>;
     readonly event: string;
     readonly decide?: () => Generator<DecideYield, boolean, unknown>;
   },
-): Generator<TargetYield | DecideYield, void, unknown> {
+): Generator<TargetYield | DecideYield | ReloadPolicyRequest, void, unknown> {
+  yield* ɵinsertionMarker<ReloadPolicyMarker>();
   // No provided platform (a plain browser page): listen on the target itself.
   const platform = ɵinjectCraftPlatform();
   const target = yield* source.target();

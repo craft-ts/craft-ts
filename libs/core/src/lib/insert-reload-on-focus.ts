@@ -4,6 +4,8 @@ import type { ResourceExceptionConstraints } from './query.core';
 import {
   ɵreloadPolicyOnEvent,
   type ReloadPolicyContext,
+  type ReloadPolicyPreviousOutputs,
+  type ReloadPolicyRequest,
 } from './reload-policy';
 
 /**
@@ -37,7 +39,7 @@ export function* insertReloadOnFocus<
   ResourceState extends object | undefined,
   ResourceParams,
   Exceptions extends ResourceExceptionConstraints,
-  PreviousInsertionsOutputs,
+  PreviousInsertionsOutputs extends ReloadPolicyPreviousOutputs,
 >(
   context: ReloadPolicyContext<
     ResourceState,
@@ -45,7 +47,11 @@ export function* insertReloadOnFocus<
     Exceptions,
     PreviousInsertionsOutputs
   >,
-): Generator<GetServiceYields<typeof BrowserWindowService>, void, unknown> {
+): Generator<
+  GetServiceYields<typeof BrowserWindowService> | ReloadPolicyRequest,
+  void,
+  unknown
+> {
   yield* ɵreloadPolicyOnEvent(context, {
     target: () => BrowserWindow.eventTarget(),
     event: 'focus',

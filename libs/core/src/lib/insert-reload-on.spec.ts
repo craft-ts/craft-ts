@@ -441,4 +441,90 @@ describe('reload policies', () => {
         }));
     });
   });
+
+  describe('order of insertQueryCache', () => {
+    const loader = async () => ({ n: 1 });
+    const policies = {
+      focus: insertReloadOnFocus,
+      visible: insertReloadOnVisible,
+    };
+
+    // Types only: the declarations are built, never run.
+    it('refuses a staleTime cache declared after a policy', () => {
+      const declarations = () => [
+        query('focus', { params: () => 'x', loader }, function* (context) {
+          yield* craftPipe(
+            context,
+            insertReloadOnFocus,
+            // @ts-expect-error A policy only sees the insertions before it: the cache must come first.
+            insertQueryCache({ staleTime: 1000 }),
+          );
+        }),
+        query('reconnect', { params: () => 'x', loader }, function* (context) {
+          yield* craftPipe(
+            context,
+            insertReloadOnReconnect,
+            // @ts-expect-error A policy only sees the insertions before it: the cache must come first.
+            insertQueryCache({ staleTime: 1000 }),
+          );
+        }),
+        query('visible', { params: () => 'x', loader }, function* (context) {
+          yield* craftPipe(
+            context,
+            insertReloadOnVisible,
+            // @ts-expect-error A policy only sees the insertions before it: the cache must come first.
+            insertQueryCache({ staleTime: 1000 }),
+          );
+        }),
+        query('source', { params: () => 'x', loader }, function* (context) {
+          yield* craftPipe(
+            context,
+            insertReloadOn(source$('order')),
+            // @ts-expect-error A policy only sees the insertions before it: the cache must come first.
+            insertQueryCache({ staleTime: 1000 }),
+          );
+        }),
+        query(
+          'in-between',
+          { params: () => 'x', loader },
+          insertQueryPipe(
+            policies.focus,
+            insertQueryCache({}),
+            // @ts-expect-error Still after a policy, whatever sits in between.
+            insertQueryCache({ staleTime: 1000 }),
+          ),
+        ),
+        query(
+          'pipe',
+          { params: () => 'x', loader },
+          insertQueryPipe(
+            // @ts-expect-error Same refusal through a two-member pipe, reported on the first member.
+            policies.focus,
+            insertQueryCache({ staleTime: 1000 }),
+          ),
+        ),
+      ];
+      expect(declarations).toBeTypeOf('function');
+    });
+
+    it('accepts the cache before the policies, and a cache without staleTime anywhere', () => {
+      const declarations = () => [
+        query(
+          'ordered',
+          { params: () => 'x', loader },
+          insertQueryPipe(
+            insertQueryCache({ staleTime: 1000 }),
+            policies.focus,
+            policies.visible,
+          ),
+        ),
+        query(
+          'no-stale-time',
+          { params: () => 'x', loader },
+          insertQueryPipe(policies.focus, insertQueryCache({})),
+        ),
+      ];
+      expect(declarations).toBeTypeOf('function');
+    });
+  });
 });
