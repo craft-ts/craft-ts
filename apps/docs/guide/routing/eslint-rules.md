@@ -1425,6 +1425,7 @@ and handling location; vague or empty exemptions fail lint.
 - `craft-ts/require-loop-sleep-or-stop`: requires a `while` / `do` / `for` driven by `yield*` or `true` to suspend on `craftSleep` (cancelled with its owner) or to have a `break`, `return` or `throw`; without either it re-runs as fast as the runtime allows. See [page stability](/guide/testing/page-stability#craft-ts-require-loop-sleep-or-stop)
 - `craft-ts/no-recursive-craft-schedule`: reports a function passed to `schedule(...)` from inside that same function, including direct variable aliases. Use `timer(...)` from `@craft-ts/stream` as the resource `method` to declare recurring query, mutation, or async process triggers. The rule does not autofix because it cannot infer cadence, initial trigger timing, or emitted request parameters; see [the stream migration example](#declare-recurring-resource-triggers-as-streams).
 - `craft-ts/require-generator-resource-loader`: requires `query`, `mutation`, and `asyncProcess` loaders to be generator functions because a plain or async return hides remote dependencies from the resource lifecycle; use `yield*` to keep each suspension tracked
+- `craft-ts/no-dead-abort-check-in-query-loader`: reports `abortSignal.aborted`, `reason` or `throwIfAborted()` read in the body of a `query` generator loader, which is never resumed once aborted; see [the replacement](#do-not-check-for-an-abort-after-the-fact-in-a-query-loader)
 - `craft-ts/no-throw`: forbids `throw` in Craft code because it bypasses the typed resource exception channel, and offers a Quick Fix that returns `craftException({ _tag: 'UNEXPECTED_ERROR' }, { error: ... })`; keep technical boundaries and tests outside this rule when their contracts require thrown errors
 - `craft-ts/no-imperative-craft-resource-trigger`: forbids `query.call(...)`, `mutation.mutate(...)`, and `asyncProcess.method(...)` in a `craftEffect` dependency graph, including through `craftGen(...)`. The graph-wide counterpart, including `state` / `source$` writes, is [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync).
 - `craft-ts/no-attempt-params-replay`: forbids handing the `params` of an `events$` event to `mutate`, `call`, `method` or an `emit`, and forbids letting them decide a `reload()`. They describe what happened; replaying them from a reaction is an imperative retry in disguise. See [Attempt params](#no-attempt-params-replay).
@@ -1756,18 +1757,18 @@ without `--fix`, adapt the paths to the review scope, and remove the temporary
 config afterwards. A zero exit code only means there are no blocking errors;
 read the warnings before finishing the review.
 
-| Rule                                             | Hand-written step                                                                                                                                                                                         | What does it instead                                                                                                                                                                                    |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `craft-ts/no-reactive-navigation`                | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state                                                                           | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions`                                                                                 |
-| `craft-ts/prefer-resource-reload`                | a number only incremented and read by a resource's `params` (attempt, refresh key)                                                                                                                        | the resource's `reload()`, published from its insertion                                                                                                                                                 |
-| `craft-ts/no-delay-relay-primitive`              | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce)                                                                                             | the wait at the start of the consumer's loader: a query drops its running load when its params change                                                                                                   |
-| `craft-ts/prefer-settled-resource-read`          | a derived computation substitutes an empty collection for a resource value that may still be loading                                                                                                      | use `settled(resource)` with `pendingNode` when the view needs real data; keep `value()` for explicit status handling or intentional partial data                                                       |
-| `craft-ts/prefer-resource-default-value`         | a `craftComputed` returning only `resource.value() ?? fallback`                                                                                                                                           | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole                                                                                                                  |
-| `craft-ts/prefer-resource-status-flags`          | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined`                                                                                                       | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained)                                        |
-| `craft-ts/no-mirrored-resource-value`            | a `state` that directly copies a query or process value, or an `insertStateReactOnMutation` / `insertReactOnQuery` that copies the whole mutation or query value | read the resource value where it is needed                                                                                                                                                              |
-| `craft-ts/actions-only-from-gestures`            | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
-| `craft-ts/no-untracked-input-read`               | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                                                |
-| `craft-ts/no-sequential-primitive-actions`       | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                                             |
+| Rule                                       | Hand-written step                                                                                                                                                                                         | What does it instead                                                                                                                                                                                    |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `craft-ts/no-reactive-navigation`          | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state                                                                           | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions`                                                                                 |
+| `craft-ts/prefer-resource-reload`          | a number only incremented and read by a resource's `params` (attempt, refresh key)                                                                                                                        | the resource's `reload()`, published from its insertion                                                                                                                                                 |
+| `craft-ts/no-delay-relay-primitive`        | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce)                                                                                             | the wait at the start of the consumer's loader: a query drops its running load when its params change                                                                                                   |
+| `craft-ts/prefer-settled-resource-read`    | a derived computation substitutes an empty collection for a resource value that may still be loading                                                                                                      | use `settled(resource)` with `pendingNode` when the view needs real data; keep `value()` for explicit status handling or intentional partial data                                                       |
+| `craft-ts/prefer-resource-default-value`   | a `craftComputed` returning only `resource.value() ?? fallback`                                                                                                                                           | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole                                                                                                                  |
+| `craft-ts/prefer-resource-status-flags`    | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined`                                                                                                       | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained)                                        |
+| `craft-ts/no-mirrored-resource-value`      | a `state` that directly copies a query or process value, or an `insertStateReactOnMutation` / `insertReactOnQuery` that copies the whole mutation or query value                                          | read the resource value where it is needed                                                                                                                                                              |
+| `craft-ts/actions-only-from-gestures`      | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
+| `craft-ts/no-untracked-input-read`         | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                                                |
+| `craft-ts/no-sequential-primitive-actions` | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                                             |
 
 ### Declare a state's reaction to a mutation {#prefer-insert-state-react-on-mutation}
 
@@ -2110,6 +2111,40 @@ loader: function* ({ params }) {
 `no-explicit-resource-loader-type` reports only annotations on the loader
 signature. Type annotations for local variables and function contracts outside
 the loader remain allowed.
+
+### Do not check for an abort after the fact in a query loader
+
+An aborted `query` generator loader is never resumed: the code after `yield*`,
+`finally` included, does not run. In the body of that generator
+`abortSignal.aborted` is always `false`.
+
+```ts
+// Incorrect: the camera is never stopped.
+loader: function* ({ abortSignal }) {
+  const stream = yield* craftAwait(openCamera());
+  if (abortSignal.aborted && !isCraftException(stream)) stopCamera(stream);
+  return stream;
+}
+
+// Correct: the release is hooked on the abort, before the first await.
+loader: function* ({ abortSignal }) {
+  const request = openCamera();
+  abortSignal.addEventListener(
+    'abort',
+    () => void request.then(stopCamera, () => undefined),
+    { once: true },
+  );
+  return yield* craftAwait(request);
+}
+```
+
+`no-dead-abort-check-in-query-loader` reports `aborted`, `reason` and
+`throwIfAborted()` read in the loader's own body. It leaves callbacks declared
+in the loader alone, as well as `mutation` and `asyncProcess` loaders, which are
+resumed after an abort. It follows a loader and a config declared in the same
+file; it does not follow the signal into a helper or an imported loader. There
+is no autofix, because only you know what has to be released. See
+[Releasing what a loader acquired](/guide/state/server-state#releasing-what-a-loader-acquired).
 
 ### Keep transport and types honest
 

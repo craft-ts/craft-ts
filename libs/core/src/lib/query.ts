@@ -1535,6 +1535,12 @@ export function query<
  * `abortSignal` is aborted and an active stream is stopped. For queries with an
  * `identifier`, call `select(id).cancelLoading()` to cancel only that instance.
  *
+ * An aborted generator loader is **never resumed**: neither the code after
+ * `yield*` nor a `finally` runs, so reading `abortSignal.aborted` there is dead
+ * code. Pass the signal to the SDK, or release what the loader acquired from a
+ * listener registered before the first await:
+ * `abortSignal.addEventListener('abort', () => void request.then(release, () => undefined), { once: true })`.
+ *
  * **Caching & Performance:**
  * - Use `preservePreviousValue: () => true` to prevent flickering by keeping previous data while loading
  * - Use `equalParams` (only together with `identifier`; refused otherwise) to control when a grouped query re-executes based on params comparison

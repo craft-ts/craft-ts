@@ -1,0 +1,256 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  asyncProcess,
+  craftAwait,
+  craftMethod,
+  craftSignal,
+  craftUse,
+  mutation,
+  query,
+} from '../index';
+import { CraftTestBed } from '../testing';
+
+// What an aborted attempt still executes, per primitive. The recipe documented
+// in `guide/state/server-state.md` and the ESLint rule
+// `no-dead-abort-check-in-query-loader` both rest on these facts.
+
+afterEach(() => CraftTestBed.resetTestingModule());
+
+const macrotask = () => new Promise((resolve) => setTimeout(resolve));
+
+function deferred() {
+  let resolve!: (value: string) => void;
+  const promise = new Promise<string>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+/** A loader that records every part of its own frame that still runs. */
+function tracedLoader() {
+  const steps: string[] = [];
+  const requests: ReturnType<typeof deferred>[] = [];
+  const loader = function* ({ abortSignal }: { abortSignal: AbortSignal }) {
+    const request = deferred();
+    requests.push(request);
+    try {
+      const value = yield* craftAwait(request.promise);
+      steps.push(`resumed, aborted=${abortSignal.aborted}`);
+      return value;
+    } finally {
+      steps.push('finally');
+    }
+  };
+  return { steps, requests, loader };
+}
+
+describe('a query generator loader is never resumed once aborted', () => {
+  function start() {
+    const traced = tracedLoader();
+    const params = craftSignal<string | undefined>('first');
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(query('traced', { params, loader: traced.loader })),
+    );
+    return { ...traced, params, ref };
+  }
+
+  it.each([
+    ['owner destroyed', () => CraftTestBed.resetTestingModule()],
+    [
+      'params cleared',
+      ({ params }: ReturnType<typeof start>) => params.set(undefined),
+    ],
+    [
+      'params replaced',
+      ({ params }: ReturnType<typeof start>) => params.set('second'),
+    ],
+  ])('%s: neither the code after yield* nor finally runs', async (_, abort) => {
+    const run = start();
+    await vi.waitFor(() => expect(run.requests).toHaveLength(1));
+
+    abort(run);
+    run.requests[0].resolve('late');
+    await macrotask();
+
+    expect(run.steps).toEqual([]);
+  });
+
+  it('owner destroyed, with an identifier: same thing', async () => {
+    const { steps, requests, loader } = tracedLoader();
+    CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query('tracedById', {
+          params: () => 'first',
+          identifier: (id) => id,
+          loader,
+        }),
+      ),
+    );
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+
+    CraftTestBed.resetTestingModule();
+    requests[0].resolve('late');
+    await macrotask();
+
+    expect(steps).toEqual([]);
+  });
+
+  it('runs both when the attempt is not aborted', async () => {
+    const run = start();
+    await vi.waitFor(() => expect(run.requests).toHaveLength(1));
+
+    run.requests[0].resolve('value');
+    await macrotask();
+
+    expect(run.steps).toEqual(['resumed, aborted=false', 'finally']);
+  });
+});
+
+describe('mutation and asyncProcess loaders are resumed once aborted', () => {
+  it.each([
+    [
+      'mutation',
+      (loader: ReturnType<typeof tracedLoader>['loader']) => {
+        const ref = craftUse(
+          mutation('tracedSave', { method: (id: string) => id, loader }),
+        );
+        return () => craftUse(ref.mutate('id'));
+      },
+    ],
+    [
+      'asyncProcess',
+      (loader: ReturnType<typeof tracedLoader>['loader']) => {
+        const ref = craftUse(
+          asyncProcess('tracedRun', { method: (id: string) => id, loader }),
+        );
+        return () => craftUse(ref.method('id'));
+      },
+    ],
+  ])('%s: the code after yield* sees the abort', async (_, create) => {
+    const { steps, requests, loader } = tracedLoader();
+    const trigger = CraftTestBed.runInCraftContext(() => create(loader));
+    trigger();
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+
+    CraftTestBed.resetTestingModule();
+    requests[0].resolve('late');
+    await macrotask();
+
+    expect(steps).toEqual(['resumed, aborted=true', 'finally']);
+  });
+});
+
+describe('releasing a resource a query loader acquired', () => {
+  type Stream = { readonly id: string };
+
+  function deferredStream() {
+    let resolve!: (stream: Stream) => void;
+    const promise = new Promise<Stream>((done) => (resolve = done));
+    return { promise, resolve };
+  }
+
+  function start() {
+    const release = vi.fn<(stream: Stream) => void>();
+    const requests: ReturnType<typeof deferredStream>[] = [];
+    const params = craftSignal<string | undefined>('first');
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query(
+          'held',
+          {
+            params,
+            // The recipe of `guide/state/server-state.md`.
+            loader: function* ({ abortSignal }) {
+              const request = deferredStream();
+              requests.push(request);
+              abortSignal.addEventListener(
+                'abort',
+                () => void request.promise.then(release, () => undefined),
+                { once: true },
+              );
+              return yield* craftAwait(request.promise);
+            },
+          },
+          function* ({ reload, set }) {
+            yield* craftMethod('refresh', () => reload());
+            yield* craftMethod('overwrite', () => set({ id: 'manual' }));
+          },
+        ),
+      ),
+    );
+    return { release, requests, params, ref };
+  }
+
+  async function loaded() {
+    const run = start();
+    await vi.waitFor(() => expect(run.requests).toHaveLength(1));
+    run.requests[0].resolve({ id: 'first' });
+    await vi.waitFor(() => expect(craftUse(run.ref.status())).toBe('resolved'));
+    expect(run.release).not.toHaveBeenCalled();
+    return run;
+  }
+
+  it('releases what arrives after the owner is destroyed', async () => {
+    const { release, requests } = start();
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+
+    CraftTestBed.resetTestingModule();
+    expect(release).not.toHaveBeenCalled();
+    requests[0].resolve({ id: 'late' });
+    await macrotask();
+
+    expect(release).toHaveBeenCalledExactlyOnceWith({ id: 'late' });
+  });
+
+  it.each([
+    ['the owner is destroyed', () => CraftTestBed.resetTestingModule()],
+    [
+      'params change',
+      ({ params }: ReturnType<typeof start>) => params.set('second'),
+    ],
+    [
+      'the query reloads',
+      ({ ref }: ReturnType<typeof start>) => craftUse(ref.refresh()),
+    ],
+    [
+      'an insertion writes the value',
+      ({ ref }: ReturnType<typeof start>) => craftUse(ref.overwrite()),
+    ],
+  ])('releases a loaded resource when %s', async (_, abort) => {
+    const run = await loaded();
+
+    abort(run);
+    await macrotask();
+
+    expect(run.release).toHaveBeenCalledExactlyOnceWith({ id: 'first' });
+  });
+
+  it('keeps every entry of an identified query until the owner is destroyed', async () => {
+    const release = vi.fn();
+    const params = craftSignal('first');
+    CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query('heldById', {
+          params,
+          identifier: (id) => id,
+          loader: function* ({ params: id, abortSignal }) {
+            const request = Promise.resolve({ id });
+            abortSignal.addEventListener(
+              'abort',
+              () => void request.then(release, () => undefined),
+              { once: true },
+            );
+            return yield* craftAwait(request);
+          },
+        }),
+      ),
+    );
+    await macrotask();
+    params.set('second');
+    await macrotask();
+    expect(release).not.toHaveBeenCalled();
+
+    CraftTestBed.resetTestingModule();
+    await macrotask();
+
+    expect(release.mock.calls).toEqual([[{ id: 'first' }], [{ id: 'second' }]]);
+  });
+});
