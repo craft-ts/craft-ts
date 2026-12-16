@@ -57,6 +57,7 @@ const noTypeAssertionsInTemplate = require('./no-type-assertions-in-template.cjs
 const noRawForIndex = require('./no-raw-for-index.cjs');
 const noPositionalFormBindingInKeyedRow = require('./no-positional-form-binding-in-keyed-row.cjs');
 const noCraftComputedInComponent = require('./no-craft-computed-in-component.cjs');
+const noComponentPrimitiveRead = require('./no-component-primitive-read.cjs');
 const noComponentServiceBinding = require('./no-component-service-binding.cjs');
 const noExplicitCraftTemplateReturnType = require('./no-explicit-craft-template-return-type.cjs');
 const noExtractedCraftComponentParts = require('./no-extracted-craft-component-parts.cjs');
@@ -252,6 +253,7 @@ const plugin = {
     'no-positional-form-binding-in-keyed-row':
       noPositionalFormBindingInKeyedRow,
     'no-craft-computed-in-component': noCraftComputedInComponent,
+    'no-component-primitive-read': noComponentPrimitiveRead,
     'no-component-service-binding': noComponentServiceBinding,
     'no-explicit-craft-template-return-type': noExplicitCraftTemplateReturnType,
     'no-extracted-craft-component-parts': noExtractedCraftComponentParts,

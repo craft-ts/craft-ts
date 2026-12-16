@@ -5,6 +5,7 @@ module.exports = {
   'craft-ts/no-positional-form-binding-in-keyed-row': 'error',
   'craft-ts/no-craft-computed-in-component': 'error',
   'craft-ts/no-component-service-binding': 'error',
+  'craft-ts/no-component-primitive-read': 'error',
   'craft-ts/require-fixed-component-provider-list': 'error',
   // A warning on purpose: it only fires when independence is proven, and the
   // choice of moving the provider stays with the developer (no autofix).
