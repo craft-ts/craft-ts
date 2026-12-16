@@ -1141,7 +1141,17 @@ describe('transferred values of repeated rows', () => {
             ),
         );
         return craftComponent('RowSlotPage', () =>
-          div(rowBox({ body: content(() => card({ label: items()[0] })) })),
+          div(
+            rowBox({
+              body: content(() =>
+                card({
+                  label: function* () {
+                    return items()[0];
+                  },
+                }),
+              ),
+            }),
+          ),
         );
       },
       ['server'],
@@ -1178,7 +1188,13 @@ describe('transferred values of repeated rows', () => {
           },
         ).pipe(withProviders(({ label }) => [provideSoloView({ label })]));
         return craftComponent('SoloList', () =>
-          ul(solo({ label: items()[0] })),
+          ul(
+            solo({
+              label: function* () {
+                return items()[0];
+              },
+            }),
+          ),
         );
       },
       ['server'],
