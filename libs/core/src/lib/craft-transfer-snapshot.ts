@@ -1,10 +1,13 @@
-import type {
-  CraftPrimitiveEntry,
-  CraftPrimitiveRegistry,
+import {
+  ɵnormalizePrimitiveAddress,
+  type CraftPrimitiveEntry,
+  type CraftPrimitiveRegistry,
 } from './craft-primitive-registry';
 import {
   CraftSecurityError,
+  ɵassertCraftTransferRedact,
   type CraftTransferPolicy,
+  type CraftTransferRedactor,
 } from './craft-security';
 
 export const CRAFT_TRANSFER_SNAPSHOT_VERSION = 1;
@@ -19,6 +22,12 @@ export type CraftTransferSnapshot = Readonly<{
   version: number;
   values: Readonly<Record<string, unknown>>;
   queries: Readonly<Record<string, CraftTransferQuerySnapshot>>;
+  /**
+   * Addresses the server held under the same declaration as a transferred one,
+   * without sending them. With the keys above, the browser knows every instance
+   * the server had, and never takes one row's value for another's.
+   */
+  untransferred?: readonly string[];
 }>;
 
 export type CraftTransferCaptureOptions = Readonly<{
@@ -35,16 +44,42 @@ export function captureCraftTransferSnapshot(
   const values: Record<string, unknown> = {};
   const queries: Record<string, CraftTransferQuerySnapshot> = {};
 
-  for (const entry of registry.list()) {
-    if (!isTransferable(entry.address, entry.transfer, options.policy, options.legacy)) {
+  const entries = registry.list();
+  const allowed =
+    options.policy?.mode === 'allowlist'
+      ? resolveAllowlist(entries, options.policy.allow ?? [])
+      : undefined;
+  if (allowed && options.policy?.allow) {
+    reportUnmatchedEntries(entries, options.policy.allow, allowed);
+  }
+  const redact = options.policy?.redact;
+  ɵassertCraftTransferRedact(redact);
+  const redactors = redactorsByDeclaration(redact);
+  /** Declarations sent to the browser without any redactor of the policy. */
+  const unredacted: string[] = [];
+
+  for (const entry of entries) {
+    if (!isTransferable(entry, options.policy, options.legacy, allowed)) {
       continue;
     }
+    if (SENSITIVE_NAME.test(entry.name)) {
+      // Silent otherwise, although the application asked for this primitive.
+      if (allowed && options.policy?.allow) {
+        warnOnce(
+          options.policy.allow,
+          `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${ɵnormalizePrimitiveAddress(entry.address)}" is listed in transfer.allow, but its name is treated as sensitive: it stays on the server. Remove the entry, or rename the primitive if it holds nothing secret.`,
+        );
+      }
+      continue;
+    }
+    const declaration = ɵnormalizePrimitiveAddress(entry.address);
     const value = readSerializableEntry(
       entry,
       options.policy?.maxDepth ?? Number.POSITIVE_INFINITY,
-      options.policy?.redact,
+      redactors.get(declaration),
     );
     if (value === SKIP_ENTRY) continue;
+    if (!redactors.has(declaration)) unredacted.push(declaration);
     if (entry.kind === 'query') {
       const error = entry.error?.();
       queries[entry.address] = {
@@ -60,11 +95,24 @@ export function captureCraftTransferSnapshot(
       values[entry.address] = value;
     }
   }
+  if (redact) reportUnmatchedRedactors(entries, redact, unredacted);
+
+  const sent = [...Object.keys(values), ...Object.keys(queries)];
+  const sentAddresses = new Set(sent);
+  const sentDeclarations = new Set(sent.map(ɵnormalizePrimitiveAddress));
+  const untransferred = entries
+    .map((entry) => entry.address)
+    .filter(
+      (address) =>
+        !sentAddresses.has(address) &&
+        sentDeclarations.has(ɵnormalizePrimitiveAddress(address)),
+    );
 
   return {
     version: CRAFT_TRANSFER_SNAPSHOT_VERSION,
     values,
     queries,
+    ...(untransferred.length > 0 ? { untransferred } : {}),
   };
 }
 
@@ -84,14 +132,21 @@ export function primeCraftTransferSnapshot(
   // Le filtrage par adresse appartient à la capture : le rejouer ici, avec
   // une politique cliente qui peut différer de celle du rendu, ferait
   // disparaître silencieusement des données légitimement transférées.
-  registry.prime({
-    ...snapshot.values,
-    ...Object.fromEntries(
-      Object.entries(snapshot.queries).flatMap(([address, query]) =>
-        'value' in query ? [[address, query.value]] : [],
+  registry.prime(
+    {
+      ...snapshot.values,
+      ...Object.fromEntries(
+        Object.entries(snapshot.queries).flatMap(([address, query]) =>
+          'value' in query ? [[address, query.value]] : [],
+        ),
       ),
-    ),
-  });
+    },
+    [
+      ...Object.keys(snapshot.values),
+      ...Object.keys(snapshot.queries),
+      ...(snapshot.untransferred ?? []),
+    ],
+  );
 }
 
 /** JSON safe for embedding in an HTML script element. */
@@ -120,7 +175,7 @@ const SKIP_ENTRY = Symbol('skip-transfer-entry');
 function readSerializableEntry(
   entry: CraftPrimitiveEntry,
   maxDepth = Number.POSITIVE_INFINITY,
-  redact?: (address: string, value: unknown) => unknown,
+  redactors: readonly CraftTransferRedactor[] = [],
 ): unknown | typeof SKIP_ENTRY {
   let value: unknown;
   try {
@@ -128,14 +183,17 @@ function readSerializableEntry(
   } catch {
     return SKIP_ENTRY;
   }
-  const safeValue = redactSensitive(entry.address, value);
-  const redacted = redact ? redact(entry.address, safeValue) : safeValue;
+  let redacted = redactSensitive(entry.address, value);
+  for (const redactor of redactors) {
+    redacted = redactor(redacted, entry.address);
+  }
   if (redacted === undefined && value !== undefined) return SKIP_ENTRY;
   assertSerializable(redacted, entry.address, new Set(), 0, maxDepth);
   return redacted;
 }
 
-const SENSITIVE_NAME = /(?:^|[_:-])(pass(?:word)?|secret|token|api[-_]?key|authorization|cookie|session|private[-_]?key)(?:$|[_:-])/i;
+const SENSITIVE_NAME =
+  /(?:^|[_:-])(pass(?:word)?|secret|token|api[-_]?key|authorization|cookie|session|private[-_]?key)(?:$|[_:-])/i;
 
 function redactSensitive(address: string, value: unknown): unknown {
   return redactSensitiveWithSeen(address, value, new Set());
@@ -150,14 +208,14 @@ function redactSensitiveWithSeen(
   if (Array.isArray(value)) {
     if (seen.has(value)) return value;
     seen.add(value);
-    const result = value.map((item) => redactSensitiveWithSeen(address, item, seen));
+    const result = value.map((item) =>
+      redactSensitiveWithSeen(address, item, seen),
+    );
     seen.delete(value);
     return result;
   }
   if (isRecord(value)) {
-    if (
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
+    if (Object.getPrototypeOf(value) !== Object.prototype) {
       return value;
     }
     if (seen.has(value)) return value;
@@ -179,23 +237,146 @@ function redactSensitiveWithSeen(
  * atterrir dans le HTML envoyé au navigateur, pas le framework.
  */
 function isTransferable(
-  address: string,
-  transfer: boolean | undefined,
+  entry: CraftPrimitiveEntry,
   policy: CraftTransferPolicy | undefined,
   legacy: boolean | undefined,
+  allowed: ReadonlySet<string> | undefined,
 ): boolean {
-  if (transfer === false) return false;
+  if (entry.transfer === false) return false;
   if (!policy) return legacy !== false;
   if (policy.mode === 'legacy') return true;
   if (policy.mode === 'deny') return false;
-  return (policy.allow ?? []).includes(address);
+  return allowed?.has(entry.address) === true;
+}
+
+/**
+ * The live addresses an allowlist names. The `#n` ordinals of an address count
+ * what was created before it, which differs from one runtime and one framework
+ * version to the next: they cannot be what an entry written in source code
+ * matches on. An entry therefore matches its exact address, or else the one
+ * primitive sharing its ordinal-free address. With several (repeated rows),
+ * none is guessed, as for a replay.
+ */
+function resolveAllowlist(
+  entries: readonly CraftPrimitiveEntry[],
+  allow: readonly string[],
+): ReadonlySet<string> {
+  const exact = new Set(entries.map((entry) => entry.address));
+  const byDeclaration = new Map<string, string[]>();
+  for (const { address } of entries) {
+    const declaration = ɵnormalizePrimitiveAddress(address);
+    const instances = byDeclaration.get(declaration);
+    if (instances) instances.push(address);
+    else byDeclaration.set(declaration, [address]);
+  }
+
+  const allowed = new Set<string>();
+  for (const declared of allow) {
+    if (exact.has(declared)) {
+      allowed.add(declared);
+      continue;
+    }
+    const instances = byDeclaration.get(ɵnormalizePrimitiveAddress(declared));
+    if (instances?.length === 1) allowed.add(instances[0]);
+  }
+  return allowed;
+}
+
+function redactorsByDeclaration(
+  redact: CraftTransferPolicy['redact'],
+): ReadonlyMap<string, readonly CraftTransferRedactor[]> {
+  const byDeclaration = new Map<string, CraftTransferRedactor[]>();
+  for (const [address, redactor] of Object.entries(redact ?? {})) {
+    const declaration = ɵnormalizePrimitiveAddress(address);
+    const redactors = byDeclaration.get(declaration);
+    if (redactors) redactors.push(redactor);
+    else byDeclaration.set(declaration, [redactor]);
+  }
+  return byDeclaration;
+}
+
+/** Warnings already printed for a policy: a server renders it per request. */
+const reportedByPolicy = new WeakMap<object, Set<string>>();
+
+function warnOnce(owner: object, message: string): void {
+  let reported = reportedByPolicy.get(owner);
+  if (!reported) reportedByPolicy.set(owner, (reported = new Set()));
+  if (reported.has(message)) return;
+  reported.add(message);
+  console.warn(message);
+}
+
+const nameOf = (declaration: string) => declaration.split(' / ').at(-1);
+
+/**
+ * A redactor that stops matching fails nothing and sends the data it was there
+ * to protect. As for the allowlist, a page not rendering its primitive is
+ * normal: a key is reported only when a primitive carrying its name leaves
+ * with no redactor.
+ */
+function reportUnmatchedRedactors(
+  entries: readonly CraftPrimitiveEntry[],
+  redact: Readonly<Record<string, CraftTransferRedactor>>,
+  unredacted: readonly string[],
+): void {
+  const rendered = new Set(
+    entries.map((entry) => ɵnormalizePrimitiveAddress(entry.address)),
+  );
+  for (const key of Object.keys(redact)) {
+    const declaration = ɵnormalizePrimitiveAddress(key);
+    if (rendered.has(declaration)) continue;
+    const exposed = unredacted.find(
+      (candidate) => nameOf(candidate) === nameOf(declaration),
+    );
+    if (exposed === undefined) continue;
+    warnOnce(
+      redact,
+      `CRAFT_TRANSFER_REDACT_UNMATCHED: transfer.redact key "${key}" names no primitive of this render, but one with the same name is sent to the browser unredacted. If it is the one you meant, replace the key with "${exposed}".`,
+    );
+  }
+}
+
+/**
+ * An entry that stops matching costs the transfer without failing anything: the
+ * browser fetches again, then hydration mismatches far from the cause. A page
+ * simply not rendering a listed primitive is normal, so an entry is reported
+ * only when a primitive carrying its name is here and stays on the server.
+ */
+function reportUnmatchedEntries(
+  entries: readonly CraftPrimitiveEntry[],
+  allow: readonly string[],
+  allowed: ReadonlySet<string>,
+): void {
+  const leftBehind = entries
+    .filter((entry) => entry.transfer !== false && !allowed.has(entry.address))
+    .map((entry) => ɵnormalizePrimitiveAddress(entry.address));
+  if (leftBehind.length === 0) return;
+
+  for (const declared of allow) {
+    if (allowed.has(declared)) continue;
+    const declaration = ɵnormalizePrimitiveAddress(declared);
+    const sameName = leftBehind.filter(
+      (candidate) => nameOf(candidate) === nameOf(declaration),
+    );
+    if (sameName.length === 0) continue;
+
+    const repeated = sameName.includes(declaration);
+    const message = repeated
+      ? `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED: transfer.allow entry "${declared}" matches several instances once "#n" ordinals are ignored. None is transferred, so the browser fetches their data again. Repeated instances have no identity shared by server and browser: hold that data in one primitive above the repeated part.`
+      : `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED: transfer.allow entry "${declared}" names no primitive of this render, but one with the same name stays on the server and the browser fetches its data again. If it is the one you meant, replace the entry with "${sameName[0]}".`;
+
+    warnOnce(allow, message);
+  }
 }
 
 function validateCraftTransferSnapshot(
   snapshot: unknown,
   policy?: CraftTransferPolicy,
 ): asserts snapshot is CraftTransferSnapshot {
-  if (!isRecord(snapshot) || snapshot['version'] !== CRAFT_TRANSFER_SNAPSHOT_VERSION) {
+  if (
+    !isRecord(snapshot) ||
+    snapshot['version'] !== CRAFT_TRANSFER_SNAPSHOT_VERSION
+  ) {
     throw new CraftSecurityError(
       'CRAFT_TRANSFER_SNAPSHOT_INVALID',
       'Unsupported or missing transfer snapshot version.',
@@ -203,7 +384,7 @@ function validateCraftTransferSnapshot(
   }
   if (
     Object.keys(snapshot).some(
-      (key) => !['version', 'values', 'queries'].includes(key),
+      (key) => !['version', 'values', 'queries', 'untransferred'].includes(key),
     )
   ) {
     throw new CraftSecurityError(
@@ -217,6 +398,17 @@ function validateCraftTransferSnapshot(
       'The snapshot must contain values and queries objects.',
     );
   }
+  const untransferred = snapshot['untransferred'] ?? [];
+  if (
+    !Array.isArray(untransferred) ||
+    untransferred.some((address) => typeof address !== 'string')
+  ) {
+    throw new CraftSecurityError(
+      'CRAFT_TRANSFER_SNAPSHOT_INVALID',
+      'The untransferred field must be a list of addresses.',
+    );
+  }
+  untransferred.forEach(assertKnownAddress);
   const maxDepth = policy?.maxDepth ?? Number.POSITIVE_INFINITY;
   for (const [address, value] of Object.entries(snapshot['values'])) {
     assertKnownAddress(address);
@@ -231,7 +423,9 @@ function validateCraftTransferSnapshot(
       );
     }
     if (
-      Object.keys(query).some((key) => !['status', 'value', 'error'].includes(key)) ||
+      Object.keys(query).some(
+        (key) => !['status', 'value', 'error'].includes(key),
+      ) ||
       !['idle', 'loading', 'reloading', 'resolved', 'error', 'local'].includes(
         query['status'],
       )

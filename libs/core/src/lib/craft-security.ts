@@ -6,6 +6,17 @@ import {
 } from './craft-service';
 import { getCurrentCraftInjector } from './host/craft-injector';
 
+/**
+ * Rewrites the value of one primitive before it is written into the HTML.
+ * Returning `undefined` keeps the primitive on the server. `instanceAddress`
+ * carries the `#n` ordinals of this render: it tells two instances apart, but
+ * it is not an identity to compare with an address written in source code.
+ */
+export type CraftTransferRedactor = (
+  value: unknown,
+  instanceAddress: string,
+) => unknown;
+
 export type CraftTransferPolicy = Readonly<{
   /**
    * `deny` ne transfère rien, `allowlist` transfère les adresses déclarées,
@@ -13,8 +24,17 @@ export type CraftTransferPolicy = Readonly<{
    * une application existante, et signalé par `craft security check`.
    */
   mode: 'allowlist' | 'deny' | 'legacy';
+  /**
+   * Addresses to transfer. Their `#n` creation ordinals are not significant:
+   * an entry names the one primitive with that host chain and name. When
+   * several instances share them, only an exact address is transferred.
+   */
   allow?: readonly string[];
-  redact?: (address: string, value: unknown) => unknown;
+  /**
+   * Redactors by address. The `#n` ordinals of a key are not significant: a
+   * redactor applies to every primitive with that host chain and name.
+   */
+  redact?: Readonly<Record<string, CraftTransferRedactor>>;
   maxBytes?: number;
   maxDepth?: number;
 }>;
@@ -48,34 +68,36 @@ export type CraftSecurityPolicyInput = Readonly<{
   transfer?: Partial<CraftTransferPolicy>;
 }>;
 
-export const DEFAULT_CRAFT_SECURITY_POLICY: CraftSecurityPolicy = Object.freeze({
-  ssr: Object.freeze({
-    timeoutMs: 5_000,
-    maxHtmlBytes: 2_000_000,
-    sourceTimeoutMs: 5_000,
-  }),
-  dom: Object.freeze({
-    allowUnsafeHtml: false,
-    allowStyleValues: false,
-    allowedResourceOrigins: Object.freeze([]) as readonly string[],
-    allowedUrlSchemes: Object.freeze([
-      'http:',
-      'https:',
-      'mailto:',
-      'tel:',
-    ]) as readonly string[],
-  }),
-  transport: Object.freeze({
-    maxBodyBytes: 1_000_000,
-    maxOutputBytes: 1_000_000,
-    timeoutMs: 10_000,
-  }),
-  transfer: Object.freeze({
-    mode: 'deny',
-    maxBytes: 512_000,
-    maxDepth: 20,
-  }),
-});
+export const DEFAULT_CRAFT_SECURITY_POLICY: CraftSecurityPolicy = Object.freeze(
+  {
+    ssr: Object.freeze({
+      timeoutMs: 5_000,
+      maxHtmlBytes: 2_000_000,
+      sourceTimeoutMs: 5_000,
+    }),
+    dom: Object.freeze({
+      allowUnsafeHtml: false,
+      allowStyleValues: false,
+      allowedResourceOrigins: Object.freeze([]) as readonly string[],
+      allowedUrlSchemes: Object.freeze([
+        'http:',
+        'https:',
+        'mailto:',
+        'tel:',
+      ]) as readonly string[],
+    }),
+    transport: Object.freeze({
+      maxBodyBytes: 1_000_000,
+      maxOutputBytes: 1_000_000,
+      timeoutMs: 10_000,
+    }),
+    transfer: Object.freeze({
+      mode: 'deny',
+      maxBytes: 512_000,
+      maxDepth: 20,
+    }),
+  },
+);
 
 /**
  * Merges an app policy without mutating either the defaults or the input.
@@ -103,15 +125,14 @@ export function createCraftSecurityPolicy(
   });
 }
 
-export function validateCraftSecurityPolicy(
-  policy: CraftSecurityPolicy,
-): void {
+export function validateCraftSecurityPolicy(policy: CraftSecurityPolicy): void {
   if (!['allowlist', 'deny', 'legacy'].includes(policy.transfer.mode)) {
     throw new CraftSecurityError(
       'CRAFT_SECURITY_POLICY_INVALID',
       'transfer.mode must be allowlist, deny or legacy.',
     );
   }
+  ɵassertCraftTransferRedact(policy.transfer.redact);
   const positive = (value: number, name: string) => {
     if (!Number.isFinite(value) || value <= 0) {
       throw new CraftSecurityError(
@@ -131,7 +152,8 @@ export function validateCraftSecurityPolicy(
   }
   if (
     policy.transfer.maxDepth !== undefined &&
-    (!Number.isInteger(policy.transfer.maxDepth) || policy.transfer.maxDepth < 1)
+    (!Number.isInteger(policy.transfer.maxDepth) ||
+      policy.transfer.maxDepth < 1)
   ) {
     throw new CraftSecurityError(
       'CRAFT_SECURITY_POLICY_INVALID',
@@ -140,8 +162,31 @@ export function validateCraftSecurityPolicy(
   }
 }
 
-type SecurityPolicyHelper = () =>
-  Generator<unknown, CraftSecurityPolicy, unknown>;
+/**
+ * A redactor the framework cannot read would leave the data it protects in the
+ * HTML, so any other shape fails the render, type checks or not.
+ *
+ * @internal
+ */
+export function ɵassertCraftTransferRedact(redact: unknown): void {
+  if (redact === undefined) return;
+  if (
+    typeof redact !== 'object' ||
+    redact === null ||
+    Object.values(redact).some((redactor) => typeof redactor !== 'function')
+  ) {
+    throw new CraftSecurityError(
+      'CRAFT_SECURITY_POLICY_INVALID',
+      'transfer.redact must map an address to a redactor: replace `(address, value) => ...` with `{ [address]: (value) => ... }`.',
+    );
+  }
+}
+
+type SecurityPolicyHelper = () => Generator<
+  unknown,
+  CraftSecurityPolicy,
+  unknown
+>;
 const craftSecurityPolicyService = ɵcraftValueService(
   { name: 'CraftSecurityPolicy', providedIn: 'manuallyProvidedAtRoot' },
   (inputs: { $provided: CraftSecurityPolicy }) => inputs.$provided,
@@ -151,10 +196,11 @@ const craftSecurityPolicyService = ɵcraftValueService(
   CRAFT_SECURITY_POLICY_META_DATA: { inject(): CraftSecurityPolicy };
 };
 
-export const CraftSecurityPolicy = craftSecurityPolicyService.CraftSecurityPolicy;
-export const provideCraftSecurityPolicyService =
-  (value: CraftSecurityPolicy): unknown =>
-    craftSecurityPolicyService.provideCraftSecurityPolicy(value);
+export const CraftSecurityPolicy =
+  craftSecurityPolicyService.CraftSecurityPolicy;
+export const provideCraftSecurityPolicyService = (
+  value: CraftSecurityPolicy,
+): unknown => craftSecurityPolicyService.provideCraftSecurityPolicy(value);
 /**
  * The policy each injector resolved. The renderer asks for it on every attribute and every
  * resource it sets: about a thousand times per page, for one answer. An injector's providers
@@ -208,7 +254,8 @@ const craftCspNonceService = ɵcraftValueService(
 };
 
 export const CraftCspNonce = craftCspNonceService.CraftCspNonce;
-export const provideCraftCspNonceService = craftCspNonceService.provideCraftCspNonce;
+export const provideCraftCspNonceService =
+  craftCspNonceService.provideCraftCspNonce;
 export const ɵinjectCraftCspNonce = () => {
   try {
     return craftCspNonceService.CRAFT_CSP_NONCE_META_DATA.inject() as string;
@@ -271,16 +318,15 @@ export function isCraftSecurityExceptionExpired(
   exception: CraftSecurityException,
   now = new Date(),
 ): boolean {
-  return now.getTime() > new Date(`${exception.expires}T23:59:59.999Z`).getTime();
+  return (
+    now.getTime() > new Date(`${exception.expires}T23:59:59.999Z`).getTime()
+  );
 }
 
 export class CraftSecurityError extends Error {
   readonly code: string;
 
-  constructor(
-    code: string,
-    message: string,
-  ) {
+  constructor(code: string, message: string) {
     super(`${code}: ${message}`);
     this.code = code;
     this.name = 'CraftSecurityError';

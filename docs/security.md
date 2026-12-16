@@ -42,20 +42,75 @@ const providers = [
 
 `transfer.mode` vaut :
 
-| mode | effet |
-| --- | --- |
-| `deny` (défaut) | aucune primitive ne voyage |
-| `allowlist` | seules les adresses listées voyagent |
-| `legacy` | tout ce qui est sérialisable voyage — migration uniquement |
+| mode            | effet                                                      |
+| --------------- | ---------------------------------------------------------- |
+| `deny` (défaut) | aucune primitive ne voyage                                 |
+| `allowlist`     | seules les adresses listées voyagent                       |
+| `legacy`        | tout ce qui est sérialisable voyage — migration uniquement |
 
 Pour connaître les adresses à autoriser, rendre une fois en `legacy` et lire
 `snapshot.values` / `snapshot.queries` ; `apps/demo-ssr/src/app/security-policy.ts`
 montre le résultat. Une primitive peut aussi refuser le transfert à la source
 avec `transfer: false`.
 
+Les numéros `#n` d'une adresse ne comptent pas : ils dépendent de tout ce qui a
+été créé avant la primitive, donc de l'environnement d'exécution et de la version
+du framework. Une entrée désigne la primitive qui porte cette chaîne d'hôtes et
+ce nom. Quand plusieurs instances la partagent (les lignes d'une liste), aucune
+n'est devinée : seule une adresse exacte voyage.
+
+Le navigateur n'amorce une primitive que sans ambiguïté : une seule instance de
+chaque côté (les numéros peuvent différer), ou exactement les mêmes adresses des
+deux côtés. Le snapshot liste pour cela dans `untransferred` les instances que le
+serveur détenait sans les envoyer. Une liste que le navigateur rend avec d'autres
+lignes que le serveur ne satisfait pas cette règle : à la fin de la tâche du
+rendu, les valeurs déjà écrites sont reprises (initialiseur, ou rechargement) et
+`CRAFT_TRANSFER_PRIMING_UNMATCHED` le signale.
+
+Une entrée qui ne désigne rien alors qu'une primitive de même nom reste sur le
+serveur est signalée une fois par `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED`, aussi en
+production : la page s'affiche, mais le navigateur recharge la donnée.
+
+### Caviardage
+
+`transfer.redact` associe une adresse à une fonction qui réécrit la valeur avant
+sa sérialisation ; retourner `undefined` garde la primitive sur le serveur.
+
+```ts
+transfer: {
+  mode: 'allowlist',
+  allow: ['component:App / state:user'],
+  redact: {
+    'component:App / state:user': (value, instanceAddress) => ({
+      ...(value as User),
+      email: undefined,
+    }),
+  },
+},
+```
+
+Comme pour `allow`, les numéros `#n` d'une clé ne comptent pas. Une clé
+s'applique à **toutes** les instances qui partagent la chaîne d'hôtes et le nom ;
+`instanceAddress`, numéros compris, permet de les distinguer pendant ce rendu.
+
+Une clé qui ne désigne aucune primitive alors qu'une primitive de même nom part
+sans caviardage est signalée une fois par `CRAFT_TRANSFER_REDACT_UNMATCHED`. Une
+primitive renommée n'est pas détectée.
+
+L'ancienne forme `redact: (address, value) => …` comparait des adresses à
+numéros et cessait de caviarder sans le dire. Elle est refusée par
+`CRAFT_SECURITY_POLICY_INVALID` : remplacer chaque adresse comparée par une clé.
+
+Indépendamment de `redact`, un filtre intégré garde sur le serveur les
+primitives et les clés d'objet nommées `password`, `secret`, `token`, `apiKey`,
+`authorization`, `cookie`, `session` ou `privateKey` (seuls ou séparés par `_`,
+`-`, `:`). Il ne lit pas les valeurs et ignore les noms composés en camelCase
+(`accessToken`, `sessionId`) : ne pas compter sur lui. Une primitive listée dans
+`allow` qu'il retient est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`.
+
 Le snapshot est validé strictement côté client : version, champs de tête,
 forme des entrées, statuts, adresses, profondeur et taille. Les erreurs de
-query ne sont jamais transférées, les clés au nom sensible sont omises, et
+query ne sont jamais transférées, les noms sensibles sont omis, et
 l'échappement anti-`</script>` est conservé.
 
 ## DOM et HTML
@@ -229,15 +284,15 @@ s'applique donc à tout projet CraftTS, y compris ceux créés par `craft new`,
 sans réglage supplémentaire. `craftRules.configs.security` permet de l'appliquer
 seul, sur une lib ou un dossier d'outillage qui ne prend pas `recommended`.
 
-| Règle | Ce qu'elle attrape |
-| --- | --- |
-| `no-raw-user-url` | URL dynamique posée dans `href`/`src`/`srcset`… d'un template, sans `safeUrl` |
-| `no-unsafe-html` | `innerHTML`/`outerHTML`/`srcdoc`, `insertAdjacentHTML`, `eval`, `document.write`, `unsafeHtml` sans exception |
-| `no-unsafe-transfer-state` | `renderCraft` ou `captureCraftTransferSnapshot` sans politique |
-| `require-server-function-timeout` | registre de server functions sans `timeoutMs`/`maxBodyBytes` |
-| `require-route-security-policy` | route sans politique `ssr` **dans un fichier qui en déclare déjà** (option `mode: 'required' \| 'auto' \| 'off'`) |
-| `no-trust-forwarded-headers` | `x-forwarded-*` lu hors du module de frontière proxy (option `allowIn`) |
-| `no-auth-token-in-local-storage` | jeton d'authentification persisté dans le navigateur |
+| Règle                             | Ce qu'elle attrape                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `no-raw-user-url`                 | URL dynamique posée dans `href`/`src`/`srcset`… d'un template, sans `safeUrl`                                     |
+| `no-unsafe-html`                  | `innerHTML`/`outerHTML`/`srcdoc`, `insertAdjacentHTML`, `eval`, `document.write`, `unsafeHtml` sans exception     |
+| `no-unsafe-transfer-state`        | `renderCraft` ou `captureCraftTransferSnapshot` sans politique                                                    |
+| `require-server-function-timeout` | registre de server functions sans `timeoutMs`/`maxBodyBytes`                                                      |
+| `require-route-security-policy`   | route sans politique `ssr` **dans un fichier qui en déclare déjà** (option `mode: 'required' \| 'auto' \| 'off'`) |
+| `no-trust-forwarded-headers`      | `x-forwarded-*` lu hors du module de frontière proxy (option `allowIn`)                                           |
+| `no-auth-token-in-local-storage`  | jeton d'authentification persisté dans le navigateur                                                              |
 
 Deux choix limitent volontairement le bruit : la règle d'URL ne regarde que
 les objets d'attributs passés à un helper d'élément (pas un champ métier

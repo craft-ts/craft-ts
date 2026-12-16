@@ -5,7 +5,7 @@
  * jusqu'au navigateur, tout le reste est rechargé côté client. Une adresse
  * décrit le chemin de la primitive dans l'arbre, elle change donc si ce
  * chemin change — c'est voulu : un nouvel état ne devient pas transférable
- * par accident.
+ * par accident. Les numéros `#n` ne font pas partie de ce chemin.
  */
 import type { CraftSecurityPolicyInput } from '@craft-ts/core';
 

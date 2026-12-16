@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { CraftTransferSnapshot } from '@craft-ts/core';
 import { renderDeferredApi, renderPage } from './server';
 
 describe('CraftTS SSR demo', () => {
@@ -37,6 +38,23 @@ describe('CraftTS SSR demo', () => {
     expect(result.html).not.toContain('Le serveur résout la query');
   });
 
+  // Node, like production: the ordinals drawn here are not the ones a jsdom
+  // render draws, and the allowlist has to name the data all the same.
+  it('transfers the data the allowlist names', async () => {
+    const data = await renderPage(new URL('http://localhost/data'));
+    const staticPage = await renderPage(new URL('http://localhost/static'));
+
+    expect(Object.values(transferSnapshot(data.html).queries)).toEqual([
+      {
+        status: 'resolved',
+        value: expect.objectContaining({ visitors: 1284 }),
+      },
+    ]);
+    expect(Object.values(transferSnapshot(staticPage.html).values)).toEqual([
+      0,
+    ]);
+  });
+
   it('keeps client-only data out of the server query execution', async () => {
     const result = await renderPage(new URL('http://localhost/client-only'));
 
@@ -69,3 +87,10 @@ describe('CraftTS SSR demo', () => {
     });
   });
 });
+
+function transferSnapshot(html: string): CraftTransferSnapshot {
+  const script = /<script id="__CRAFT_TRANSFER__"[^>]*>(.*?)<\/script>/s.exec(
+    html,
+  );
+  return JSON.parse(script?.[1] ?? 'null');
+}

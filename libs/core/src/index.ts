@@ -92,6 +92,7 @@ export {
 export * from './lib/craft-codec';
 export {
   createCraftSecurityPolicy,
+  type CraftTransferRedactor,
   validateCraftSecurityPolicy,
   provideCraftSecurityPolicy,
   assertCraftCspNonce,

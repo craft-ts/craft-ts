@@ -18,9 +18,13 @@ import {
   type CraftServiceInput,
   craftMethod,
   withProviders,
+  runInCraftContext,
 } from '@craft-ts/core';
-import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
-import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  ɵinjectCraftPrimitiveRegistry,
+  ɵinjectCraftRouterRuntime,
+} from '@craft-ts/core/internal';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   button,
   content,
@@ -942,5 +946,149 @@ describe('reactive forNode indexes across SSR and hydration', () => {
       [...host.querySelectorAll('li')].map((row) => row.textContent),
     ).toEqual(['1:3', '2:2', '3:1']);
     hydrated.destroy();
+  });
+});
+
+// Ordinals count what was created before, so a list the browser renders with
+// other items than the server's hands the same addresses to other rows.
+describe('transferred values of repeated rows', () => {
+  // Component names are unique in a page: each app of this suite gets its own.
+  let apps = 0;
+  beforeEach(() => {
+    document.head.replaceChildren();
+    document.body.replaceChildren();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  async function hydrateOtherList(
+    app: (
+      items: ReturnType<typeof craftSignal<string[]>>,
+    ) => CraftComponent<any>,
+    server: string[],
+    client: string[],
+  ) {
+    const items = craftSignal(server);
+    const config = configFor(app(items));
+    const rendered = await renderCraft({
+      config,
+      securityPolicy: { transfer: { mode: 'legacy' } },
+    });
+    items.set(client);
+    document.body.innerHTML = rendered.html;
+    const host = document.querySelector('craft-root')!;
+    const hydrated = hydrateCraft({ config, host });
+    for (let turn = 0; turn < 5; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    const rows = [...host.querySelectorAll('li')].map((li) => li.textContent);
+    const data = runInCraftContext(hydrated.injector, () =>
+      ɵinjectCraftPrimitiveRegistry(),
+    )
+      .list()
+      .map((entry) => entry.read());
+    hydrated.destroy();
+    return { rows, data };
+  }
+
+  function stateRows(items: ReturnType<typeof craftSignal<string[]>>) {
+    const { RowView, provideRowView } = craftService(
+      { name: 'rowView', providedIn: 'toProvide' },
+      function* (inputs: {
+        readonly $provided: { readonly label: CraftServiceInput<string> };
+      }) {
+        yield* state('label', yield* inputs.$provided.label());
+      },
+    );
+    apps += 1;
+    const row = craftComponent(
+      `StateRow${apps}`,
+      function* (_: { readonly label: Input<string> }) {
+        const { label } = yield* RowView();
+        return li(function* () {
+          return yield* label();
+        });
+      },
+    ).pipe(withProviders(({ label }) => [provideRowView({ label })]));
+    return craftComponent(`StateList${apps}`, () =>
+      ul(
+        forNode(items, { track: (item) => item }, (item) =>
+          row({ label: item }),
+        ),
+      ),
+    );
+  }
+
+  function queryRows(items: ReturnType<typeof craftSignal<string[]>>) {
+    const { RowData, provideRowData } = craftService(
+      { name: 'rowData', providedIn: 'toProvide' },
+      function* (inputs: {
+        readonly $provided: { readonly label: CraftServiceInput<string> };
+      }) {
+        const label = yield* inputs.$provided.label();
+        const details = yield* craftPrivate(
+          query('details', {
+            params: () => label,
+            loader: async () => `details of ${label}`,
+          }),
+        );
+        yield* craftComputed('text', function* () {
+          return yield* settled(details);
+        });
+      },
+    );
+    apps += 1;
+    const row = craftComponent(
+      `QueryRow${apps}`,
+      function* (_: { readonly label: Input<string> }) {
+        const { text } = yield* RowData();
+        return li(
+          span(function* () {
+            return String(yield* text());
+          }),
+        ).pipe(pendingNode({ ssr: 'block', fallback: () => p('loading') }));
+      },
+    ).pipe(withProviders(({ label }) => [provideRowData({ label })]));
+    return craftComponent(`QueryList${apps}`, () =>
+      ul(
+        forNode(items, { track: (item) => item }, (item) =>
+          row({ label: item }),
+        ),
+      ),
+    );
+  }
+
+  it('restores each row when both sides render the same list', async () => {
+    const warn = vi.spyOn(console, 'warn');
+
+    const { rows } = await hydrateOtherList(stateRows, ['b', 'c'], ['b', 'c']);
+
+    expect(rows).toEqual(['b', 'c']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('never shows a row the state of another one', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { rows } = await hydrateOtherList(
+      stateRows,
+      ['b', 'c'],
+      ['a', 'b', 'c'],
+    );
+
+    expect(rows).toEqual(['a', 'b', 'c']);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CRAFT_TRANSFER_PRIMING_UNMATCHED'),
+    );
+  });
+
+  it('never shows a row the query result of another one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { rows, data } = await hydrateOtherList(queryRows, ['b'], ['a', 'b']);
+
+    // The data, not the second row: a row the server did not render is missing
+    // from this list after hydration with or without any transfer.
+    expect(rows[0]).toBe('details of a');
+    expect(data).toEqual(['details of a', 'details of b']);
   });
 });
