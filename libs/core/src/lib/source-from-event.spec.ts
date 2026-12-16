@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { CraftTestBed } from './host/craft-test-bed';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { sourceFromEvent, SourceFromEvent } from './source-from-event';

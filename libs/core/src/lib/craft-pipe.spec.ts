@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { computed, Signal, signal } from './host/craft-compat';
 import type { ExtractDeps } from './branded-component/branded-component';
 import { craftException, CraftExceptionResult } from './craft-exception';

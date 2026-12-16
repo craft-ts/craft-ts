@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ResourceLoaderParams } from './host/craft-compat';
 import { afterEach, expect, it, vi } from 'vitest';
 import { craftUnique } from './craft-unique';

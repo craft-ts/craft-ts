@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { CraftTestBed } from '../host/craft-test-bed';
 import { provideCraftRouter } from '../craft-router';
 import { craftService } from '../craft-service';

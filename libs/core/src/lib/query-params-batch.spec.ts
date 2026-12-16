@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftWatch } from './host/craft-signal';
 import { queryParams } from './query-params';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { craftPipe } from './craft-pipe';
 import { craftUse } from './craft-use';
 import {

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Expect } from 'test-type';
 import { CraftTestBed } from './host/craft-test-bed';
