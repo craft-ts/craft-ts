@@ -52,6 +52,9 @@ jobs:
       # published libraries: a count above tools/unsafe-casts-baseline.json fails.
       - run: node --test tools/check-unsafe-casts.test.mjs
       - run: npm run unsafe-casts
+      # A config glob that `nx lint` resolves from the workspace root matches
+      # nothing, and the rule it carried is silently off.
+      - run: npm run eslint:globs
       - run: npx nx format:check --base="$NX_BASE" --head="$NX_HEAD"
       - run: npx nx affected -t lint typecheck typecheck-spec test build --parallel=2 --outputStyle=stream
 

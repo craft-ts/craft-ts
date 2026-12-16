@@ -74,10 +74,5 @@ export default [
     files: ['**/type-tests/**/*.ts'],
     rules: { '@nx/enforce-module-boundaries': 'off' },
   },
-  {
-    files: ['**/*.html'],
-    // Override or add rules here
-    rules: {},
-  },
   noDomGlobals,
 ];
