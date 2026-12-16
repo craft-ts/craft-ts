@@ -96,7 +96,7 @@ describe('DocPage on real pages of apps/docs', () => {
     rendered.destroy();
   });
 
-  it('puts a lesson\'s previous/next links in one row', async () => {
+  it("puts a lesson's previous/next links in one row", async () => {
     const { rendered } = await renderPage('learn/01-first-state.md');
     const row = rendered.element.querySelector('[data-layout="between"]');
     expect(row?.querySelectorAll('a').length).toBe(2);
