@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -b tsconfig.json --pretty false",
+    "eslint:globs": "node tools/check-eslint-globs.mjs",
     "start": "nx serve demo-with-server-function",
     "effect:check": "nx run-many -t effect-check --projects demo-effect,quickstart-effect,demo-with-server-function --output-style=stream",
     "graph:update": "node tools/update-graph.mjs",

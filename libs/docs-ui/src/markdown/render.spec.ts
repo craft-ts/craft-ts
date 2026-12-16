@@ -34,6 +34,33 @@ const renderPage = async (file: string, components: DocComponents = {}) => {
   return { page, rendered };
 };
 
+describe('DocPage headings', () => {
+  it('renders each heading at the level its author wrote, h1 to h6', async () => {
+    const blocks = [1, 6, 3, 2, 5, 4].map((level) => ({
+      t: 'heading' as const,
+      level,
+      id: `level-${level}`,
+      children: [],
+    }));
+    const rendered = await renderCraftComponent(DocPage as never, {
+      props: {
+        blocks: function* () {
+          return blocks;
+        },
+        components: function* () {
+          return {};
+        },
+      } as never,
+    });
+
+    for (const { id, level } of blocks)
+      expect(rendered.element.querySelector(`#${id}`)?.tagName).toBe(
+        `H${level}`,
+      );
+    rendered.destroy();
+  });
+});
+
 describe('DocPage on real pages of apps/docs', () => {
   it('renders local-state.md: callouts, code, links and anchored headings', async () => {
     const { page, rendered } = await renderPage('guide/state/local-state.md');
@@ -47,6 +74,12 @@ describe('DocPage on real pages of apps/docs', () => {
     expect(root.querySelectorAll('pre').length).toBeGreaterThan(3);
     expect(root.querySelector('h1')?.textContent).toContain('Local state');
     expect(root.querySelector('h2[id="the-common-case"]')).not.toBeNull();
+    // Every heading keeps the level its author wrote, at any depth.
+    for (const block of page.blocks)
+      if (block.t === 'heading')
+        expect(root.querySelector(`[id="${block.id}"]`)?.tagName).toBe(
+          `H${block.level}`,
+        );
     expect(
       root.querySelector('a[href="/guide/state/server-state"]')?.textContent,
     ).toBe('query');
@@ -63,7 +96,7 @@ describe('DocPage on real pages of apps/docs', () => {
     rendered.destroy();
   });
 
-  it('puts a lesson\'s previous/next links in one row', async () => {
+  it("puts a lesson's previous/next links in one row", async () => {
     const { rendered } = await renderPage('learn/01-first-state.md');
     const row = rendered.element.querySelector('[data-layout="between"]');
     expect(row?.querySelectorAll('a').length).toBe(2);

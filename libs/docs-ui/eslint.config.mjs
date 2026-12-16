@@ -14,7 +14,7 @@ import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cj
 export default [
   ...baseConfig,
   {
-    files: ['src/**/*.ts'],
+    files: ['**/src/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     plugins: { 'craft-ts': craftRules },
     rules: {
@@ -26,7 +26,7 @@ export default [
   {
     // A relative import that is the point of the file: the preview harness loads the style
     // plugin by path (a Vite config is read before any alias exists).
-    files: ['vite.preview.config.ts'],
+    files: ['**/vite.preview.config.ts'],
     rules: { '@nx/enforce-module-boundaries': 'off' },
   },
   noDomGlobals,

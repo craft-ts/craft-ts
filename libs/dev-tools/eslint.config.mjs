@@ -4,7 +4,7 @@ import noDomGlobals from './src/eslint-rules/no-dom-globals-config.cjs';
 export default [
   ...baseConfig,
   {
-    ignores: ['tests/architecture/fixtures/**'],
+    ignores: ['**/tests/architecture/fixtures/**'],
   },
   {
     files: ['**/*.json'],

@@ -108,7 +108,6 @@ export default [
       '**/src/lib/review/server.ts',
       '**/src/lib/visual-app/playwright.ts',
       '**/src/lib/review/template-agent.ts',
-      '**/attestation-app/src/review-app.ts',
     ],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',
