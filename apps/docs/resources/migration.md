@@ -345,9 +345,8 @@ several places, a `withProviders` imported from another module, and a
 primitives and applications. What changes for code written against the former
 component operator:
 
-- **Import.** `import { withProviders } from '@craft-ts/core'`. The
-  `@craft-ts/component` export remains as a compatibility alias of the same
-  function, marked `@deprecated`. `craft-migrate-components` rewrites
+- **Import.** `import { withProviders } from '@craft-ts/core'`.
+  `@craft-ts/component` no longer exports it. `craft-migrate-components` rewrites
   `withComponentProviders` to the core import; a `withProviders` that is already
   imported from `@craft-ts/component` is not moved by any codemod, so change
   those imports with a search and replace.
