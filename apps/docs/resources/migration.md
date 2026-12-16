@@ -287,8 +287,8 @@ Providers are attached with one operator, `.pipe(withProviders(() => [...]))`
 with the route builder's `.withProviders(...)` on routes. The
 `providers` config key is gone from `state`, `query`, `mutation`,
 `asyncProcess`, `craftMethod`, `craftAppConfig` and route definitions;
-`loadCraftComponent(loader)` no longer takes a providers list. `craftService`
-keeps its own `providers`.
+`loadCraftComponent(loader)` no longer takes a providers list. The `providers`
+key of `craftService` is gone too: pipe what `craftService(...)` returns.
 
 ```ts
 // Primitive — Before
