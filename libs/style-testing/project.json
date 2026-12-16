@@ -57,11 +57,6 @@
     "lint": {
       "executor": "@nx/eslint:lint",
       "options": {
-        "eslintConfig": "libs/style-testing/attestation-app/eslint.config.mjs",
-        "lintFilePatterns": [
-          "libs/style-testing/attestation-app/src/**/*.ts",
-          "libs/style-testing/e2e/**/*.ts"
-        ],
         "maxWarnings": -1
       }
     },
