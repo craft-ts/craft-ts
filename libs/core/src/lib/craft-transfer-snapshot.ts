@@ -41,6 +41,9 @@ export function captureCraftTransferSnapshot(
     options.policy?.mode === 'allowlist'
       ? resolveAllowlist(entries, options.policy.allow ?? [])
       : undefined;
+  if (allowed && options.policy?.allow) {
+    reportUnmatchedEntries(entries, options.policy.allow, allowed);
+  }
 
   for (const entry of entries) {
     if (!isTransferable(entry, options.policy, options.legacy, allowed)) {
@@ -229,6 +232,49 @@ function resolveAllowlist(
     if (instances?.length === 1) allowed.add(instances[0]);
   }
   return allowed;
+}
+
+/** Warnings already printed for an allowlist: a server renders it per request. */
+const reportedByAllowlist = new WeakMap<readonly string[], Set<string>>();
+
+/**
+ * An entry that stops matching costs the transfer without failing anything: the
+ * browser fetches again, then hydration mismatches far from the cause. A page
+ * simply not rendering a listed primitive is normal, so an entry is reported
+ * only when a primitive carrying its name is here and stays on the server.
+ */
+function reportUnmatchedEntries(
+  entries: readonly CraftPrimitiveEntry[],
+  allow: readonly string[],
+  allowed: ReadonlySet<string>,
+): void {
+  const nameOf = (declaration: string) => declaration.split(' / ').at(-1);
+  const leftBehind = entries
+    .filter(
+      (entry) => entry.transfer !== false && !allowed.has(entry.address),
+    )
+    .map((entry) => ɵnormalizePrimitiveAddress(entry.address));
+  if (leftBehind.length === 0) return;
+
+  for (const declared of allow) {
+    if (allowed.has(declared)) continue;
+    const declaration = ɵnormalizePrimitiveAddress(declared);
+    const sameName = leftBehind.filter(
+      (candidate) => nameOf(candidate) === nameOf(declaration),
+    );
+    if (sameName.length === 0) continue;
+
+    const repeated = sameName.includes(declaration);
+    const message = repeated
+      ? `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED: transfer.allow entry "${declared}" matches several instances once "#n" ordinals are ignored. None is transferred, so the browser fetches their data again. Repeated instances have no identity shared by server and browser: hold that data in one primitive above the repeated part.`
+      : `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED: transfer.allow entry "${declared}" names no primitive of this render, but one with the same name stays on the server and the browser fetches its data again. If it is the one you meant, replace the entry with "${sameName[0]}".`;
+
+    let reported = reportedByAllowlist.get(allow);
+    if (!reported) reportedByAllowlist.set(allow, (reported = new Set()));
+    if (reported.has(message)) continue;
+    reported.add(message);
+    console.warn(message);
+  }
 }
 
 function validateCraftTransferSnapshot(

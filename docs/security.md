@@ -53,6 +53,16 @@ Pour connaître les adresses à autoriser, rendre une fois en `legacy` et lire
 montre le résultat. Une primitive peut aussi refuser le transfert à la source
 avec `transfer: false`.
 
+Les numéros `#n` d'une adresse ne comptent pas : ils dépendent de tout ce qui a
+été créé avant la primitive, donc de l'environnement d'exécution et de la version
+du framework. Une entrée désigne la primitive qui porte cette chaîne d'hôtes et
+ce nom. Quand plusieurs instances la partagent (les lignes d'une liste), aucune
+n'est devinée : seule une adresse exacte voyage.
+
+Une entrée qui ne désigne rien alors qu'une primitive de même nom reste sur le
+serveur est signalée une fois par `CRAFT_TRANSFER_ALLOWLIST_UNMATCHED`, aussi en
+production : la page s'affiche, mais le navigateur recharge la donnée.
+
 Le snapshot est validé strictement côté client : version, champs de tête,
 forme des entrées, statuts, adresses, profondeur et taille. Les erreurs de
 query ne sont jamais transférées, les clés au nom sensible sont omises, et

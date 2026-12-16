@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { craftUse } from './craft-use';
 import { CraftPrimitiveRegistry } from './craft-primitive-registry';
 import { setupCraftServiceTest } from './setup-craft-service-test';
@@ -9,6 +9,8 @@ import {
 } from './craft-transfer-snapshot';
 
 describe('Craft transfer snapshots', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('captures state and query metadata and serializes script text safely', () => {
     const { injector } = setupCraftServiceTest();
     const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
@@ -126,7 +128,51 @@ describe('Craft transfer snapshots', () => {
     }
   });
 
+  it('warns once when a listed name is rendered under another path', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const registry = registryOf(
+      'component:App#2 / component:Shell#3 / query:users#1',
+    );
+    const policy = {
+      mode: 'allowlist',
+      allow: ['component:App#2 / query:users#1'],
+    } as const;
+
+    const snapshot = captureCraftTransferSnapshot(registry, { policy });
+    captureCraftTransferSnapshot(registry, { policy });
+
+    expect(snapshot.queries).toEqual({});
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(
+      'CRAFT_TRANSFER_ALLOWLIST_UNMATCHED',
+    );
+    expect(warn.mock.calls[0][0]).toContain(
+      'replace the entry with "component:App / component:Shell / query:users"',
+    );
+  });
+
+  it('stays silent when nothing was meant to travel', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const registry = registryOf('component:App#2 / state:draft#1');
+    const elsewhere = ['component:App / route:data / query:users'];
+
+    for (const policy of [
+      { mode: 'deny', allow: elsewhere },
+      { mode: 'legacy', allow: elsewhere },
+      { mode: 'allowlist' },
+      { mode: 'allowlist', allow: [] },
+      // Another page of the same application: the entry is simply not here.
+      { mode: 'allowlist', allow: elsewhere },
+      { mode: 'allowlist', allow: ['component:App / state:draft'] },
+    ] as const) {
+      captureCraftTransferSnapshot(registry, { policy });
+    }
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('never guesses between repeated instances', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const registry = registryOf(
       'component:List#1 / component:Row#2 / state:label#1',
       'component:List#1 / component:Row#3 / state:label#1',
@@ -139,6 +185,7 @@ describe('Craft transfer snapshots', () => {
       );
 
     expect(capture('component:List / component:Row / state:label')).toEqual([]);
+    expect(warn.mock.calls[0]?.[0]).toContain('matches several instances');
     expect(
       capture('component:List#1 / component:Row#3 / state:label#1'),
     ).toEqual(['component:List#1 / component:Row#3 / state:label#1']);
