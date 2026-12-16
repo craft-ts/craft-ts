@@ -695,8 +695,8 @@ attempt is aborted: the owner is destroyed, `params` change, the query reloads,
 aborted in all these cases, **including after the load succeeded**.
 
 A `query` generator loader is **never resumed once aborted**. Neither the line
-after `yield*` nor a `finally` around it runs, so a check written there is dead
-code:
+after `yield*` nor a `finally` around it runs, so a release written in either
+place is skipped:
 
 ```ts
 // ❌ `aborted` is always false here: an aborted loader never reaches this line.
@@ -705,9 +705,22 @@ loader: function* ({ abortSignal }) {
   if (abortSignal.aborted && !isCraftException(stream)) stopCamera(stream);
   return stream;
 },
+
+// ❌ Runs on success and on a rejected promise, not on abort.
+loader: function* () {
+  const lock = acquireLock();
+  try {
+    return yield* craftAwait(loadReport());
+  } finally {
+    lock.release();
+  }
+},
 ```
 
-Hook the release **on** the abort, before the first `await`:
+Hook the release on something that does not depend on the loader being resumed.
+
+When the loaded value **holds** the resource, release it on the abort, and
+register before the first `await`:
 
 ```ts
 // ✅ Covers an acquisition still in flight and a resource already loaded.
@@ -726,11 +739,32 @@ The promise cannot be cancelled, so a resource still on its way is released when
 it arrives. To give the resource back without leaving the screen, make `params`
 return `undefined`.
 
+When the load only **uses** the resource, release it when the work settles:
+
+```ts
+// ✅ Released once the request settles, aborted or not.
+loader: function* () {
+  const lock = acquireLock();
+  const request = loadReport();
+  void request.then(
+    () => lock.release(),
+    () => lock.release(),
+  );
+  return yield* craftAwait(request);
+},
+```
+
+A `queryEffect` interrupts its Effect instead: a `finally` inside `Effect.gen`
+is skipped too, while `Effect.ensuring` and `Effect.acquireUseRelease` run.
+
 - With an `identifier`, each entry keeps its own attempt: selecting another one
   aborts nothing, and the resources are released with the owner.
-- A `mutation` or `asyncProcess` loader **is** resumed after an abort, because
-  the work it started stays valid: there, reading `abortSignal.aborted` after
-  `yield*` does work.
+- The loader of a retriggered `mutation` or `asyncProcess` run **is** resumed,
+  because the work it started stays valid: there, reading `abortSignal.aborted`
+  after `yield*` does work. Destroying the owner still drops it while it is
+  suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
+- Outside of aborts, a `yield* runEffect(…)` that fails also leaves the loader
+  without running its `catch` or `finally`. The two hooks above are unaffected.
 
-The [`no-dead-abort-check-in-query-loader`](/guide/routing/eslint-rules#do-not-check-for-an-abort-after-the-fact-in-a-query-loader)
-ESLint rule reports the first form.
+The [`no-dead-abort-check-in-query-loader`](/guide/routing/eslint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
+ESLint rule reports both ❌ forms.

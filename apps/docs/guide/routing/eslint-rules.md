@@ -1425,7 +1425,7 @@ and handling location; vague or empty exemptions fail lint.
 - `craft-ts/require-loop-sleep-or-stop`: requires a `while` / `do` / `for` driven by `yield*` or `true` to suspend on `craftSleep` (cancelled with its owner) or to have a `break`, `return` or `throw`; without either it re-runs as fast as the runtime allows. See [page stability](/guide/testing/page-stability#craft-ts-require-loop-sleep-or-stop)
 - `craft-ts/no-recursive-craft-schedule`: reports a function passed to `schedule(...)` from inside that same function, including direct variable aliases. Use `timer(...)` from `@craft-ts/stream` as the resource `method` to declare recurring query, mutation, or async process triggers. The rule does not autofix because it cannot infer cadence, initial trigger timing, or emitted request parameters; see [the stream migration example](#declare-recurring-resource-triggers-as-streams).
 - `craft-ts/require-generator-resource-loader`: requires `query`, `mutation`, and `asyncProcess` loaders to be generator functions because a plain or async return hides remote dependencies from the resource lifecycle; use `yield*` to keep each suspension tracked
-- `craft-ts/no-dead-abort-check-in-query-loader`: reports `abortSignal.aborted`, `reason` or `throwIfAborted()` read in the body of a `query` generator loader, which is never resumed once aborted; see [the replacement](#do-not-check-for-an-abort-after-the-fact-in-a-query-loader)
+- `craft-ts/no-dead-abort-check-in-query-loader`: reports abort checks and `finally` cleanup in the body of a `query` or `queryEffect` loader, which is never resumed once aborted; see [the replacement](#do-not-clean-up-after-the-fact-in-a-query-loader)
 - `craft-ts/no-throw`: forbids `throw` in Craft code because it bypasses the typed resource exception channel, and offers a Quick Fix that returns `craftException({ _tag: 'UNEXPECTED_ERROR' }, { error: ... })`; keep technical boundaries and tests outside this rule when their contracts require thrown errors
 - `craft-ts/no-imperative-craft-resource-trigger`: forbids `query.call(...)`, `mutation.mutate(...)`, and `asyncProcess.method(...)` in a `craftEffect` dependency graph, including through `craftGen(...)`. The graph-wide counterpart, including `state` / `source$` writes, is [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync).
 - `craft-ts/no-attempt-params-replay`: forbids handing the `params` of an `events$` event to `mutate`, `call`, `method` or an `emit`, and forbids letting them decide a `reload()`. They describe what happened; replaying them from a reaction is an imperative retry in disguise. See [Attempt params](#no-attempt-params-replay).
@@ -2112,23 +2112,33 @@ loader: function* ({ params }) {
 signature. Type annotations for local variables and function contracts outside
 the loader remain allowed.
 
-### Do not check for an abort after the fact in a query loader
+### Do not clean up after the fact in a query loader
 
 An aborted `query` generator loader is never resumed: the code after `yield*`,
 `finally` included, does not run. In the body of that generator
 `abortSignal.aborted` is always `false`.
 
 ```ts
-// Incorrect: the camera is never stopped.
+// Incorrect: the camera is never stopped, the lock never released on abort.
 loader: function* ({ abortSignal }) {
-  const stream = yield* craftAwait(openCamera());
-  if (abortSignal.aborted && !isCraftException(stream)) stopCamera(stream);
-  return stream;
+  const lock = acquireLock();
+  try {
+    const stream = yield* craftAwait(openCamera());
+    if (abortSignal.aborted && !isCraftException(stream)) stopCamera(stream);
+    return stream;
+  } finally {
+    lock.release();
+  }
 }
 
-// Correct: the release is hooked on the abort, before the first await.
+// Correct: neither release depends on the loader being resumed.
 loader: function* ({ abortSignal }) {
+  const lock = acquireLock();
   const request = openCamera();
+  void request.then(
+    () => lock.release(),
+    () => lock.release(),
+  );
   abortSignal.addEventListener(
     'abort',
     () => void request.then(stopCamera, () => undefined),
@@ -2138,12 +2148,18 @@ loader: function* ({ abortSignal }) {
 }
 ```
 
-`no-dead-abort-check-in-query-loader` reports `aborted`, `reason` and
-`throwIfAborted()` read in the loader's own body. It leaves callbacks declared
-in the loader alone, as well as `mutation` and `asyncProcess` loaders, which are
-resumed after an abort. It follows a loader and a config declared in the same
-file; it does not follow the signal into a helper or an imported loader. There
-is no autofix, because only you know what has to be released. See
+`no-dead-abort-check-in-query-loader` reports:
+
+- `aborted`, `reason` and `throwIfAborted()` read in the loader's own body;
+- a `finally` whose `try` statement contains a `yield`. It cannot tell whether
+  that `yield` suspends, so it reports every one of them.
+
+It covers `query` and `queryEffect`, including the `Effect.gen` and `Effect.fn`
+generators written in the loader, which are interrupted on abort. It leaves
+callbacks declared in the loader alone, as well as `mutation` and
+`asyncProcess` loaders. It follows a loader and a config declared in the same
+file; it does not follow the signal or the Effect into a helper or an imported
+loader. There is no autofix, because only you know what has to be released. See
 [Releasing what a loader acquired](/guide/state/server-state#releasing-what-a-loader-acquired).
 
 ### Keep transport and types honest

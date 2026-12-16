@@ -1,50 +1,72 @@
 // A `query` generator loader is never resumed once its attempt is aborted: the
 // program driver throws away the generator instead. Whatever its own frame
-// reads on the signal is therefore the "not aborted" answer, every time.
+// reads on the signal is therefore the "not aborted" answer, every time, and a
+// `finally` around one of its suspensions is skipped. An Effect generator run by
+// such a loader is interrupted the same way, which is what `queryEffect` does.
 //
-// `mutation` and `asyncProcess` loaders ARE resumed, so they are left alone, and
-// so is any callback declared in the loader: it can run after the abort.
+// The loader of a retriggered `mutation` / `asyncProcess` run IS resumed, so
+// those are left alone, and so is any callback declared in the loader: it can
+// run after the abort.
+//
+// Interim on the `finally` half: the driver could call `iterator.return()` on
+// cancellation, as `break` does for `for…of`. Revisit this rule if it does.
 
 const ABORT_READS = new Set(['aborted', 'reason', 'throwIfAborted']);
+const EFFECT_GENERATORS = new Set(['gen', 'fn', 'fnUntraced']);
 
 module.exports = {
   meta: {
     type: 'problem',
     docs: {
       description:
-        'Disallow reading abortSignal.aborted, reason, or throwIfAborted() in the body of a query generator loader, which is never resumed once aborted.',
+        'Disallow abort checks and `finally` cleanup in the body of a query or queryEffect loader, which is never resumed once aborted.',
     },
     schema: [],
     messages: {
       deadRead:
-        "`abortSignal.{{property}}` cannot observe an abort here: an aborted `query` generator loader is never resumed, so the code after `yield*` (and `finally`) does not run. To release a resource, hook it on the abort before the first await: abortSignal.addEventListener('abort', () => void request.then(release, () => undefined), { once: true }). To cancel the request itself, pass abortSignal to the SDK.",
+        "`abortSignal.{{property}}` cannot observe an abort here: an aborted `query` loader is never resumed, so the code after `yield*` (and `finally`) does not run. To release a resource, hook it on the abort before the first await: abortSignal.addEventListener('abort', () => void request.then(release, () => undefined), { once: true }). To cancel the request itself, pass abortSignal to the SDK.",
+      deadFinally:
+        "This `finally` is skipped when the attempt is aborted: an aborted `query` loader is never resumed after `yield*`. To release what the load only uses, hook the request itself: `void request.then(release, release)`. To release what the loaded value holds, hook the abort: abortSignal.addEventListener('abort', () => void request.then(release, () => undefined), { once: true }). In an Effect, use Effect.ensuring or Effect.acquireUseRelease, which run on interruption.",
     },
   },
 
   create(context) {
-    const queryBindings = new Set();
-    const namespaces = new Set();
-    const craftGenBindings = new Set();
-    const checkedLoaders = new Set();
+    // Local binding -> exported name, for the two Craft packages.
+    const imports = { core: new Map(), effect: new Map() };
+    const namespaces = { core: new Set(), effect: new Set() };
+    const effectModules = new Set();
+    const loaders = new Set();
+    const suspendingTries = new Set();
 
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== '@craft-ts/core') return;
+        const source = String(node.source.value);
+        const craft = {
+          '@craft-ts/core': 'core',
+          '@craft-ts/effect': 'effect',
+        }[source];
+
         for (const specifier of node.specifiers) {
-          if (specifier.type === 'ImportNamespaceSpecifier') {
-            namespaces.add(specifier.local.name);
-          } else if (specifier.type === 'ImportSpecifier') {
-            const imported = keyName(specifier.imported);
-            if (imported === 'query') queryBindings.add(specifier.local.name);
-            if (imported === 'craftGen') {
-              craftGenBindings.add(specifier.local.name);
-            }
+          const local = specifier.local.name;
+          const imported =
+            specifier.type === 'ImportSpecifier'
+              ? keyName(specifier.imported)
+              : undefined;
+
+          if (craft && imported) imports[craft].set(local, imported);
+          else if (craft) namespaces[craft].add(local);
+          else if (
+            (source === 'effect' && imported === 'Effect') ||
+            source === 'effect/Effect'
+          ) {
+            effectModules.add(local);
           }
         }
       },
 
       CallExpression(node) {
-        if (!isQueryCall(node.callee)) return;
+        const primitive = craftName(node.callee);
+        if (primitive !== 'query' && primitive !== 'queryEffect') return;
 
         // `query(name, config)`; insertions follow and are not the config.
         for (const argument of node.arguments.slice(0, 2)) {
@@ -55,23 +77,79 @@ module.exports = {
             if (property.type !== 'Property' || property.computed) continue;
             if (keyName(property.key) !== 'loader') continue;
 
-            const loader = resolveGenerator(property.value);
-            if (loader && !checkedLoaders.has(loader)) {
-              checkedLoaders.add(loader);
+            const loader =
+              primitive === 'query'
+                ? resolveGenerator(property.value)
+                : resolveFunction(property.value);
+            if (loader && !loaders.has(loader)) {
+              loaders.add(loader);
               checkLoader(loader);
             }
           }
         }
       },
+
+      YieldExpression(node) {
+        for (
+          let current = node.parent;
+          current && !isFunction(current);
+          current = current.parent
+        ) {
+          if (current.type === 'TryStatement') suspendingTries.add(current);
+        }
+      },
+
+      // Last, so that a loader declared before its `query` call is known.
+      'Program:exit'() {
+        for (const statement of suspendingTries) {
+          if (!statement.finalizer) continue;
+          const frame = enclosingFunction(statement);
+          if ([...loaders].some((loader) => isLoaderFrame(frame, loader))) {
+            context.report({
+              node: statement.finalizer,
+              messageId: 'deadFinally',
+            });
+          }
+        }
+      },
     };
 
-    function isQueryCall(callee) {
-      if (callee.type === 'Identifier') return queryBindings.has(callee.name);
+    function craftName(callee) {
+      if (callee.type === 'Identifier') {
+        return imports.core.get(callee.name) ?? imports.effect.get(callee.name);
+      }
+      if (callee.type !== 'MemberExpression') return undefined;
+      const object = callee.object.name;
+      return namespaces.core.has(object) || namespaces.effect.has(object)
+        ? memberName(callee)
+        : undefined;
+    }
+
+    function isEffectGeneratorCall(node) {
+      if (node?.type !== 'CallExpression') return false;
+      // `Effect.gen(...)`, `Effect.fn(...)` and `Effect.fn('name')(...)`.
+      const callee =
+        node.callee.type === 'CallExpression'
+          ? node.callee.callee
+          : node.callee;
       return (
         callee.type === 'MemberExpression' &&
-        namespaces.has(callee.object.name) &&
-        memberName(callee) === 'query'
+        effectModules.has(callee.object.name) &&
+        EFFECT_GENERATORS.has(memberName(callee))
       );
+    }
+
+    // The loader itself, or an Effect generator it builds: both are dropped
+    // together on abort. Any other function can still run afterwards.
+    function isLoaderFrame(frame, loader) {
+      let current = frame;
+      while (current && current !== loader) {
+        if (!current.generator || !isEffectGeneratorCall(current.parent)) {
+          return false;
+        }
+        current = enclosingFunction(current);
+      }
+      return current === loader;
     }
 
     function findVariable(identifier) {
@@ -98,19 +176,36 @@ module.exports = {
       return undefined;
     }
 
-    function resolveGenerator(node) {
+    // The function the loader runs, through the wrappers that keep its frame.
+    function resolveFunction(node) {
       const value = resolveValue(node);
       if (!value) return undefined;
-      if (value.generator) return value;
+      if (isFunction(value)) return value;
       if (value.type !== 'CallExpression') return undefined;
       const { callee } = value;
-      if (callee.type === 'Identifier' && craftGenBindings.has(callee.name)) {
-        return resolveGenerator(value.arguments[0]);
+      const wrapper = craftName(callee);
+      if (wrapper === 'craftGen' || wrapper === 'effectLoader') {
+        return resolveFunction(value.arguments[0]);
+      }
+      if (isEffectGeneratorCall(value)) {
+        return value.arguments.map(resolveFunction).find(Boolean);
       }
       // `craftGen(function* () {}).pipe(…)`
       return memberName(callee) === 'pipe'
-        ? resolveGenerator(callee.object)
+        ? resolveFunction(callee.object)
         : undefined;
+    }
+
+    // A plain `query` loader is only dropped when it is a generator; an `async`
+    // one is resumed. `effectLoader(...)` turns any function into a generator.
+    function resolveGenerator(node) {
+      const value = resolveValue(node);
+      const loader = resolveFunction(node);
+      if (!loader) return undefined;
+      const isEffectLoader =
+        value.type === 'CallExpression' &&
+        craftName(value.callee) === 'effectLoader';
+      return loader.generator || isEffectLoader ? loader : undefined;
     }
 
     function checkLoader(loader) {
@@ -126,7 +221,8 @@ module.exports = {
         for (const reference of findVariable(pattern)?.references ?? []) {
           // Skips the declaration's own write, and every nested callback.
           if (!reference.isRead()) continue;
-          if (enclosingFunction(reference.identifier) !== loader) continue;
+          const frame = enclosingFunction(reference.identifier);
+          if (!isLoaderFrame(frame, loader)) continue;
           use(reference.identifier, kind, loader);
         }
       } else if (pattern.type === 'ObjectPattern') {
@@ -172,9 +268,17 @@ module.exports = {
   },
 };
 
+function isFunction(node) {
+  return (
+    node.type === 'FunctionExpression' ||
+    node.type === 'FunctionDeclaration' ||
+    node.type === 'ArrowFunctionExpression'
+  );
+}
+
 function enclosingFunction(node) {
   let current = node.parent;
-  while (current && !/Function/.test(current.type)) current = current.parent;
+  while (current && !isFunction(current)) current = current.parent;
   return current;
 }
 

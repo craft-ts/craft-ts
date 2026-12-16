@@ -8,6 +8,8 @@ const rule = require('./no-dead-abort-check-in-query-loader.cjs');
 
 const IMPORTS = `import { asyncProcess, craftAwait, craftGen, mutation, query } from '@craft-ts/core';
 import * as craft from '@craft-ts/core';
+import { asyncProcessEffect, effectLoader, mutationEffect, queryEffect, runEffect } from '@craft-ts/effect';
+import { Effect } from 'effect';
 `;
 
 /** A query whose loader has this parameter and runs `body` after its await. */
@@ -216,6 +218,150 @@ describe('no-dead-abort-check-in-query-loader', () => {
     expect(await lint(IMPORTS + code)).toEqual([]);
   });
 
+  /** A query whose loader is exactly this body. */
+  const inQuery = (body: string) =>
+    `query('a', { params, loader: function* ({ abortSignal }) { ${body} } });`;
+
+  /** A queryEffect whose Effect generator is exactly this body. */
+  const inQueryEffect = (body: string) =>
+    `queryEffect('a', { params, loader: ({ abortSignal }) => Effect.gen(function* () { ${body} }) });`;
+
+  const HELD = 'try { yield* craftAwait(request); } finally { release(); }';
+
+  it.each([
+    ['around an await', inQuery(HELD)],
+    [
+      'with a catch',
+      inQuery('try { yield* a(); } catch { b(); } finally { release(); }'),
+    ],
+    [
+      'suspending in the catch',
+      inQuery('try { a(); } catch { yield* b(); } finally { release(); }'),
+    ],
+    [
+      'suspending in the finalizer',
+      inQuery('try { a(); } finally { yield* b(); release(); }'),
+    ],
+    [
+      'suspending in a nested block',
+      inQuery(
+        'try { if (a) { for (const b of c) yield* d(b); } } finally { release(); }',
+      ),
+    ],
+    [
+      'in a local function declaration',
+      `function* load() { ${HELD} } query('a', { params, loader: load });`,
+    ],
+    ['in a queryEffect', inQueryEffect(HELD)],
+    [
+      'in a queryEffect built with Effect.fn',
+      `queryEffect('a', { params, loader: Effect.fn(function* () { ${HELD} }) });`,
+    ],
+    [
+      'in a named Effect.fn',
+      `queryEffect('a', { params, loader: Effect.fn('load')(function* () { ${HELD} }) });`,
+    ],
+    [
+      'in an Effect.gen nested in another',
+      inQueryEffect(`yield* Effect.gen(function* () { ${HELD} });`),
+    ],
+    [
+      'in an Effect yielded by a query',
+      inQuery(`yield* runEffect(Effect.gen(function* () { ${HELD} }));`),
+    ],
+    [
+      'in an effectLoader',
+      `query('a', { params, loader: effectLoader(() => Effect.gen(function* () { ${HELD} })) });`,
+    ],
+  ])('reports a finally %s', async (_, code) => {
+    expect(await lint(IMPORTS + code)).toEqual([['deadFinally', undefined]]);
+  });
+
+  it.each([
+    ['a queryEffect', inQueryEffect('yield* a(); abortSignal.aborted;')],
+    [
+      'the arrow of a queryEffect',
+      `queryEffect('a', { params, loader: ({ abortSignal }) => { abortSignal.aborted; return a; } });`,
+    ],
+    [
+      'the context of an Effect.fn',
+      `queryEffect('a', { params, loader: Effect.fn(function* ({ abortSignal }) { yield* a(); abortSignal.aborted; }) });`,
+    ],
+    [
+      'an effectLoader',
+      `query('a', { params, loader: effectLoader(({ abortSignal }) => Effect.gen(function* () { yield* a(); abortSignal.aborted; })) });`,
+    ],
+  ])('reports a read in %s', async (_, code) => {
+    expect(await lint(IMPORTS + code)).toEqual([['deadRead', 'aborted']]);
+  });
+
+  it.each([
+    ['a try with no suspension', inQuery('try { a(); } finally { b(); }')],
+    [
+      'a finally before the first await',
+      inQuery('try { a(); } finally { b(); } yield* craftAwait(request);'),
+    ],
+    ['a catch without finally', inQuery('try { yield* a(); } catch { b(); }')],
+    [
+      'a finally in an async adapter',
+      inQuery(
+        'yield* craftAwait(async () => { try { await a(); } finally { b(); } });',
+      ),
+    ],
+    [
+      'a finally in a generator declared apart',
+      inQuery(`function* helper() { ${HELD} }`),
+    ],
+    [
+      'a mutation, which is resumed',
+      `mutation('a', { method, loader: function* () { ${HELD} } });`,
+    ],
+    [
+      'an asyncProcess, which is resumed',
+      `asyncProcess('a', { method, loader: function* () { ${HELD} } });`,
+    ],
+    [
+      'a mutationEffect, which is resumed',
+      `mutationEffect('a', { method, loader: () => Effect.gen(function* () { ${HELD} }) });`,
+    ],
+    [
+      'an asyncProcessEffect, which is resumed',
+      `asyncProcessEffect('a', { method, loader: () => Effect.gen(function* () { ${HELD} }) });`,
+    ],
+    [
+      'a mutation using effectLoader',
+      `mutation('a', { method, loader: effectLoader(() => Effect.gen(function* () { ${HELD} })) });`,
+    ],
+    [
+      'Effect.ensuring',
+      inQueryEffect(
+        'yield* a().pipe(Effect.ensuring(Effect.sync(() => abortSignal.aborted)));',
+      ),
+    ],
+    [
+      'the request releasing itself',
+      inQuery(
+        'void request.then(release, release); return yield* craftAwait(request);',
+      ),
+    ],
+  ])('allows %s', async (_, code) => {
+    expect(await lint(IMPORTS + code)).toEqual([]);
+  });
+
+  it('reports the read and the finally of the same block', async () => {
+    const messages = await lint(
+      IMPORTS +
+        inQuery(
+          'try { yield* a(); } finally { if (abortSignal.aborted) b(); }',
+        ),
+    );
+
+    expect(messages).toEqual([
+      ['deadFinally', undefined],
+      ['deadRead', 'aborted'],
+    ]);
+  });
+
   it('ignores a query that is not the Craft one', async () => {
     const messages = await lint(`
       import { query } from './my-query';
@@ -223,6 +369,14 @@ describe('no-dead-abort-check-in-query-loader', () => {
     `);
 
     expect(messages).toEqual([]);
+  });
+
+  it('says what to write instead of a finally', async () => {
+    const [message] = await results(IMPORTS + inQuery(HELD));
+
+    expect(message.message).toContain('request.then(release, release)');
+    expect(message.message).toContain("abortSignal.addEventListener('abort'");
+    expect(message.message).toContain('Effect.ensuring');
   });
 
   it('says what to write instead', async () => {

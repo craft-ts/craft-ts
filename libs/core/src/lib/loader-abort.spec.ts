@@ -4,6 +4,7 @@ import {
   craftAwait,
   craftMethod,
   craftSignal,
+  craftSleep,
   craftUse,
   mutation,
   query,
@@ -138,6 +139,80 @@ describe('mutation and asyncProcess loaders are resumed once aborted', () => {
   });
 });
 
+describe('a retriggered mutation or asyncProcess loader is resumed', () => {
+  it.each([
+    [
+      'mutation',
+      (loader: ReturnType<typeof tracedLoader>['loader']) => {
+        const ref = craftUse(
+          mutation('retriggered', { method: (id: string) => id, loader }),
+        );
+        return (id: string) => craftUse(ref.mutate(id));
+      },
+    ],
+    [
+      'asyncProcess',
+      (loader: ReturnType<typeof tracedLoader>['loader']) => {
+        const ref = craftUse(
+          asyncProcess('rerun', { method: (id: string) => id, loader }),
+        );
+        return (id: string) => craftUse(ref.method(id));
+      },
+    ],
+  ])('%s: the superseded run sees the abort', async (_, create) => {
+    const { steps, requests, loader } = tracedLoader();
+    const trigger = CraftTestBed.runInCraftContext(() => create(loader));
+    trigger('first');
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+
+    trigger('second');
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    requests[0].resolve('late');
+    await macrotask();
+
+    expect(steps).toEqual(['resumed, aborted=true', 'finally']);
+  });
+});
+
+// The signal is not the only thing that drops a loader: destroying the owner
+// also rejects the awaits that registered on it, whatever the primitive.
+describe('destroying the owner during a cancellable await', () => {
+  it.each([
+    ['craftSleep', () => craftSleep(5)],
+    [
+      'craftAwait with a cancel hook',
+      () => craftAwait(new Promise(() => undefined), { cancel: () => {} }),
+    ],
+  ])('%s: a mutation loader is not resumed either', async (_, wait) => {
+    const steps: string[] = [];
+    let started = false;
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        mutation('dropped', {
+          method: (id: string) => id,
+          loader: function* () {
+            started = true;
+            try {
+              yield* wait();
+              steps.push('resumed');
+              return 'done';
+            } finally {
+              steps.push('finally');
+            }
+          },
+        }),
+      ),
+    );
+    craftUse(ref.mutate('id'));
+    await vi.waitFor(() => expect(started).toBe(true));
+
+    CraftTestBed.resetTestingModule();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(steps).toEqual([]);
+  });
+});
+
 describe('releasing a resource a query loader acquired', () => {
   type Stream = { readonly id: string };
 
@@ -253,4 +328,40 @@ describe('releasing a resource a query loader acquired', () => {
 
     expect(release.mock.calls).toEqual([[{ id: 'first' }], [{ id: 'second' }]]);
   });
+});
+
+// A resource the load only uses (a lock, say) is released when the work settles,
+// which the promise knows and the abandoned generator does not.
+describe('releasing what a query loader only uses', () => {
+  it.each(['resolves', 'rejects'] as const)(
+    'releases once the request %s, even after an abort',
+    async (outcome) => {
+      const release = vi.fn();
+      let settle!: () => void;
+      const request = new Promise<string>((resolve, reject) => {
+        settle = () =>
+          outcome === 'resolves' ? resolve('done') : reject(new Error('down'));
+      });
+      let started = false;
+      CraftTestBed.runInCraftContext(() =>
+        craftUse(
+          query('locked', {
+            params: () => true,
+            loader: function* () {
+              started = true;
+              void request.then(release, release);
+              return yield* craftAwait(request);
+            },
+          }),
+        ),
+      );
+      await vi.waitFor(() => expect(started).toBe(true));
+
+      CraftTestBed.resetTestingModule();
+      settle();
+      await macrotask();
+
+      expect(release).toHaveBeenCalledTimes(1);
+    },
+  );
 });

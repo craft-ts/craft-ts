@@ -1540,6 +1540,8 @@ export function query<
  * code. Pass the signal to the SDK, or release what the loader acquired from a
  * listener registered before the first await:
  * `abortSignal.addEventListener('abort', () => void request.then(release, () => undefined), { once: true })`.
+ * This is specific to `query`: the loader of a retriggered `mutation` or
+ * `asyncProcess` run is resumed.
  *
  * **Caching & Performance:**
  * - Use `preservePreviousValue: () => true` to prevent flickering by keeping previous data while loading
