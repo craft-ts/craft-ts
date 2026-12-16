@@ -134,3 +134,15 @@ export function isSensitiveName(name: string, read: () => unknown): boolean {
   // `showPassword: true` or `accessToken: null` can carry no secret.
   return typeof value !== 'boolean' && value !== null;
 }
+
+/**
+ * What a form field says and a state key does not: one-time codes, card and
+ * bank numbers. `otp` or `iban` are too ambiguous as keys, not on an `<input>`.
+ */
+const FIELD_SECRET_NAME =
+  /(?:password|passcode|passwd|mot.?de.?passe|\botp\b|one.?time|2fa|mfa|totp|secret|token|api.?key|cvc|cvv|card.?number|iban)/i;
+
+/** The `name`, `id` or `data-craft-name` of a form field. */
+export function isSensitiveFieldName(name: string): boolean {
+  return FIELD_SECRET_NAME.test(name) || isSensitiveName(name, () => '');
+}

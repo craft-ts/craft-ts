@@ -3,6 +3,8 @@
  * read and act on. Secrets stay with the person: a sensitive field never shows
  * its value and refuses `fill`, so the AI hands that field back instead.
  */
+import { isSensitiveFieldName } from './craft-sensitive-name';
+
 /**
  * Which instance of a repeated control: `track` selects the row, `index` is
  * the control's `index` as `page` reports it (its position among all the
@@ -55,9 +57,6 @@ const DEFAULT_SETTLE_TIMEOUT_MS = 5_000;
 const SENSITIVE_INPUT_TYPES = new Set(['password']);
 const SENSITIVE_AUTOCOMPLETE =
   /(?:^|\s)(?:current-password|new-password|one-time-code|cc-[a-z-]+)(?:\s|$)/i;
-const SENSITIVE_NAME =
-  /(?:password|passcode|passwd|mot.?de.?passe|\botp\b|one.?time|2fa|mfa|totp|secret|token|api.?key|cvc|cvv|card.?number|iban)/i;
-
 export function isSensitiveControl(node: Element): boolean {
   if (node.closest('[data-craft-sensitive]')) return true;
   if (node instanceof HTMLInputElement && SENSITIVE_INPUT_TYPES.has(node.type))
@@ -72,7 +71,7 @@ export function isSensitiveControl(node: Element): boolean {
     node.getAttribute('data-craft-name'),
     node.getAttribute('name'),
     node.id,
-  ].some((name) => name !== null && SENSITIVE_NAME.test(name));
+  ].some((name) => name !== null && isSensitiveFieldName(name));
 }
 
 export function collectCraftPageControls(
