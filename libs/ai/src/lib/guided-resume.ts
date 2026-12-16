@@ -1,10 +1,6 @@
 import { provideAppStart } from '@craft-ts/core';
+import { type SendContextReplayExport } from './send-context-session';
 import {
-  defaultSendContextRedactor,
-  type SendContextReplayExport,
-} from './send-context-session';
-import {
-  ɵisCraftExceptionMarker,
   ɵinjectCraftMethodReplayRegistry,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftRouterRuntime,
@@ -27,6 +23,14 @@ import {
   showResumeNotice,
   validateCheckpoint,
 } from './guided-resume-checkpoints';
+import {
+  AGENT_WITHHELD_NOTICE,
+  agentPrimitiveValue,
+  agentResult,
+  agentRoute,
+  holdsWithheldValue,
+} from './guided-resume-agent-view';
+import { WITHHELD_VALUE } from './debug-session-sensitive';
 import { handOff, parseHandoffRequest } from './guided-resume-handoff';
 import {
   isGuidedResumeNetworkMocked,
@@ -487,7 +491,7 @@ export function diffWithPoint(
       differences.push({
         address,
         status: 'missing',
-        expected: summarize(value),
+        expected: summarize(agentPrimitiveValue(address, value)),
       });
       continue;
     }
@@ -497,15 +501,18 @@ export function diffWithPoint(
       differences.push({
         address,
         status: 'different',
-        expected: summarize(value),
+        expected: summarize(agentPrimitiveValue(address, value)),
         actual: summarize(shown.get(address)),
       });
   }
   const extra = [...live.keys()].filter((address) => !expected.has(address));
   return {
+    ...(holdsWithheldValue(differences)
+      ? { notice: AGENT_WITHHELD_NOTICE }
+      : {}),
     route: {
-      expected: snapshot.route,
-      actual: actualRoute,
+      expected: agentRoute(snapshot.route),
+      actual: agentRoute(actualRoute),
       equal: sameRoute(snapshot.route, actualRoute),
     },
     equal,
@@ -544,16 +551,18 @@ export function ɵreadGuidedResumeState(
   const methods = [
     ...new Set(options.methods.addresses().map(ordinalFree)),
   ].filter(wanted);
+  const shown = Object.fromEntries(
+    primitives
+      .slice(0, MAX_DIFFERENCES)
+      .map(([address, value]) => [
+        address,
+        summarize(path ? readValuePath(value, path) : value),
+      ]),
+  );
   return {
-    route: liveRoute(),
-    primitives: Object.fromEntries(
-      primitives
-        .slice(0, MAX_DIFFERENCES)
-        .map(([address, value]) => [
-          address,
-          summarize(path ? readValuePath(value, path) : value),
-        ]),
-    ),
+    route: agentRoute(liveRoute()),
+    ...(holdsWithheldValue(shown) ? { notice: AGENT_WITHHELD_NOTICE } : {}),
+    primitives: shown,
     ...(primitives.length > MAX_DIFFERENCES
       ? { omittedPrimitives: primitives.length - MAX_DIFFERENCES }
       : {}),
@@ -564,16 +573,11 @@ export function ɵreadGuidedResumeState(
   };
 }
 
-const REDACTED = '[REDACTED]';
-/** What the session capture masking leaves, but an agent must not read either. */
-const AGENT_SECRET_KEY = /credential/i;
-
 /**
  * The live state as the agent may read it (`app/state`, `app/diff`): secrets
  * masked like a session capture, a private primitive (one kept out of
- * transfers) withheld, and of a Craft exception's payload only its message,
- * masked. The recipe runner keeps reading the real values, so a local
- * `unmasked: true` condition still proves a sign-in.
+ * transfers) withheld. The recipe runner keeps reading the real values, so a
+ * local `unmasked: true` condition still proves a sign-in.
  */
 function agentView(
   registry: Pick<DebugSnapshotRestoreOptions['registry'], 'capture' | 'list'>,
@@ -587,48 +591,12 @@ function agentView(
     Object.fromEntries(
       Object.entries(registry.capture()).map(([address, value]) => [
         address,
-        withheld.has(address) ? REDACTED : agentValue(value),
+        withheld.has(address)
+          ? WITHHELD_VALUE
+          : agentPrimitiveValue(address, value),
       ]),
     ),
   );
-}
-
-function agentValue(value: unknown): unknown {
-  if (!ɵisCraftExceptionMarker(value)) return maskSecrets(value);
-  const { payload, ...marker } = value;
-  const message = isRecord(payload) ? payload['message'] : undefined;
-  return {
-    ...marker,
-    payload:
-      typeof payload === 'string'
-        ? maskText(payload)
-        : typeof message === 'string'
-          ? { message: maskText(message) }
-          : REDACTED,
-  };
-}
-
-function maskSecrets(value: unknown): unknown {
-  const visit = (current: unknown): unknown => {
-    if (Array.isArray(current)) return current.map(visit);
-    if (!isRecord(current) || current instanceof Date) return current;
-    return Object.fromEntries(
-      Object.entries(current).map(([key, item]) => [
-        key,
-        AGENT_SECRET_KEY.test(key) ? REDACTED : visit(item),
-      ]),
-    );
-  };
-  // The capture masking returns a copy, without cycles.
-  return visit(defaultSendContextRedactor(value));
-}
-
-/** Secrets and email addresses in a text, masked as in a captured error. */
-function maskText(text: string): string {
-  const masked = defaultSendContextRedactor(new Error(text));
-  return isRecord(masked) && typeof masked['message'] === 'string'
-    ? masked['message']
-    : REDACTED;
 }
 
 function readValuePath(value: unknown, path: string): unknown {
@@ -748,7 +716,7 @@ async function replayMethod(
   return {
     address,
     settled: true,
-    result: summarize(maskSecrets(result)) ?? null,
+    result: summarize(agentResult(address, result)) ?? null,
   };
 }
 
