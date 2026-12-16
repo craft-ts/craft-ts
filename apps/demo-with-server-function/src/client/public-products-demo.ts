@@ -151,7 +151,9 @@ const PublicProductsDemo = craftComponent('PublicProductsDemo', function* () {
                     },
                     function* () {
                       const value = yield* product();
-                      return value.available ? `€${value.price}` : 'Unavailable';
+                      return value.available
+                        ? `€${value.price}`
+                        : 'Unavailable';
                     },
                   ),
                 ]),

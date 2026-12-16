@@ -320,10 +320,13 @@ describe('architecture', () => {
       sourceRoots: ['apps/demo-with-server-function/src'],
       base: readBehaviorCatalogAtBase({
         rootDir,
-        catalogPath: 'apps/demo-with-server-function/architecture/behaviors.catalog.ts',
+        catalogPath:
+          'apps/demo-with-server-function/architecture/behaviors.catalog.ts',
       }),
       waivers: behaviorWaiverList,
-      testFiles: findBehaviorTestFiles(rootDir, ['apps/demo-with-server-function/src']),
+      testFiles: findBehaviorTestFiles(rootDir, [
+        'apps/demo-with-server-function/src',
+      ]),
       // The unit tests leave their proofs in an index out of git (`nx test`
       // runs first); at the base, the index main's last CI run published.
       traces: readBehaviorProofIndex(appDir),

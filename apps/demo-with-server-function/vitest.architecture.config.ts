@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
-  cacheDir: "../../node_modules/.vite/demo-with-server-function-architecture",
+  cacheDir: '../../node_modules/.vite/demo-with-server-function-architecture',
   plugins: [],
   resolve: {
     tsconfigPaths: true,
@@ -17,7 +17,7 @@ export default defineConfig(() => ({
     ],
   },
   test: {
-    name: "demo-with-server-function-architecture",
+    name: 'demo-with-server-function-architecture',
     watch: false,
     globals: true,
     environment: 'node',
