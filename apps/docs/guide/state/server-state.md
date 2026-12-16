@@ -397,7 +397,7 @@ import {
 
 const todos = yield* query(
   'todos',
-  { loader: loadTodos },
+  { params: () => true, loader: loadTodos },
   insertQueryPipe(
     insertQueryCache({ staleTime: 30_000 }),
     insertReloadOnFocus,
@@ -425,7 +425,7 @@ const orderPlaced$ = source$('orderPlaced');
 
 const stock = yield* query(
   'stock',
-  { loader: loadStock },
+  { params: () => true, loader: loadStock },
   insertQueryPipe(
     insertQueryCache({ staleTime: 5_000 }),
     insertReloadOn(orderPlaced$),
