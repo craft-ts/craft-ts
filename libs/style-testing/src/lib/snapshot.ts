@@ -257,7 +257,7 @@ export async function snapshotInPage(options: {
     ) as PageSnapshot['risks'],
     capturedAt: {
       url: location.href,
-      viewport: { width: innerWidth, height: innerHeight },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
       colorScheme: matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
         : 'light',

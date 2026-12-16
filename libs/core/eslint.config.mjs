@@ -1,5 +1,6 @@
 import baseConfig from '../../eslint.config.mjs';
 import craftRules from '../dev-tools/src/eslint-rules/index.cjs';
+import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cjs';
 
 export default [
   ...baseConfig,
@@ -71,4 +72,5 @@ export default [
     // Override or add rules here
     rules: {},
   },
+  noDomGlobals,
 ];
