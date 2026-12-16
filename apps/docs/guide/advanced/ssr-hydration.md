@@ -167,9 +167,22 @@ again, and `CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged. Data that must survive
 hydration belongs in one primitive above the list.
 
 `serializeCraftTransferSnapshot` escapes `<`, `>`, `&`, U+2028, and U+2029, so
-the JSON cannot close its `application/json` script element. Treat the snapshot
-as application data nevertheless: do not place secrets in state that reaches
-the browser.
+the JSON cannot close its `application/json` script element. Escaping hides
+nothing: the snapshot is readable by whoever receives the page, and by any cache
+that stores it.
+
+What keeps a secret out of it is the transfer policy: `transfer.mode: 'deny'`
+(the default) sends nothing, `'allowlist'` sends only the addresses of
+`transfer.allow`, and `transfer.redact` removes what a listed primitive must not
+send.
+
+Craft also holds back primitives and object keys whose **name** looks like a
+secret (`accessToken`, `password`, `clientSecret`), and reports each one with
+`CRAFT_TRANSFER_SENSITIVE_WITHHELD`. This is a last safety net, not a
+protection: it does not look for secrets inside values, and a secret under any
+other name is sent. A
+withheld object key is removed from the object, which is restored without it and
+does not load again. Do not place secrets in state that reaches the browser.
 
 ## Current scope
 

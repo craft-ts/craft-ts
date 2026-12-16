@@ -120,17 +120,48 @@ L'ancienne forme `redact: (address, value) => …` comparait des adresses à
 numéros et cessait de caviarder sans le dire. Elle est refusée par
 `CRAFT_SECURITY_POLICY_INVALID` : remplacer chaque adresse comparée par une clé.
 
-Indépendamment de `redact`, un filtre intégré garde sur le serveur les
-primitives et les clés d'objet nommées `password`, `secret`, `token`, `apiKey`,
-`authorization`, `cookie`, `session` ou `privateKey` (seuls ou séparés par `_`,
-`-`, `:`). Il ne lit pas les valeurs et ignore les noms composés en camelCase
-(`accessToken`, `sessionId`) : ne pas compter sur lui. Une primitive listée dans
-`allow` qu'il retient est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`.
+### Filet sur les noms : ce n'est pas une protection
+
+Ce qui protège un secret, dans l'ordre : `mode: 'deny'` (le défaut, rien ne
+part), une allowlist qui ne liste que ce qui peut être public, puis
+`transfer.redact` pour ce qu'une primitive listée ne doit pas envoyer.
+
+En dernier recours seulement, un filtre intégré retient certaines primitives et
+clés d'objet **d'après leur nom**. Il ne cherche pas de secret dans les valeurs : un secret
+rangé sous `value`, `data`, `userPass`, `accesstoken`, `otp` ou dans une chaîne
+de texte part dans le HTML.
+
+| Retenu                                                                                                                                                           | Transmis                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| noms finissant par `password(s)`, `passwd`, `passcode`, `pwd`, `secret(s)`, `jwt`, `credential(s)`, `cookie`, `token` (`accessToken`, `clientSecret`, `userJWT`) | un mot _sur_ un secret (`tokenExpiresAt`, `tokenId`, `passwordPolicy`, `secretQuestion`, `cookieConsent`) |
+| les mêmes suivis de `answer`, `confirm(ation)`, `digest`, `hash`, `header`, `string`, `value` (`passwordHash`)                                                   | curseurs, annulation, design (`nextPageToken`, `cancellationToken`, `colorToken`)                         |
+| `authTokens`, `accessTokens`, `refreshTokens`, `apiTokens`, `bearerTokens`, `idTokens`, `sessionTokens`                                                          | `tokens` seul, `designTokens`, `maxTokens`                                                                |
+| `apiKey(s)`, `privateKey`, `secretKey`, `secretAccessKey`, `signingKey`, `encryptionKey`                                                                         | `publicKey`, `accessKey`, `sessionKey`, `passKey`                                                         |
+| `authorization`, `proxyAuthorization`                                                                                                                            | `paymentAuthorization`                                                                                    |
+| `pass`, `secret`, `token`, `session`, `cookie`… seuls ou délimités par `_`, `-`, `:` (`session_id`)                                                              | `sessionId`, `userSession`, `currentSession`, `boardingPass`, `cookies`                                   |
+
+Le verdict nom par nom est figé dans
+`libs/core/src/lib/craft-transfer-snapshot.spec.ts`. Pour un nom reconnu par ses
+seuls mots (et non par la dernière ligne du tableau), un booléen ou `null` part
+quand même (`showPassword: true`).
+
+Chaque retenue est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`, une fois
+et non à chaque rendu, en `allowlist` comme en `legacy`. Deux conséquences :
+
+- une primitive retenue n'est pas amorcée : un `state` part de son
+  initialiseur, une ressource recharge ;
+- une **clé** retenue est retirée de l'objet, et l'objet est amorcé sans elle :
+  rien ne recharge. Si le navigateur a besoin du champ, le charger côté client.
+
+Il n'y a pas d'exception par nom : pour faire voyager une valeur retenue à tort,
+renommer la primitive ou la clé. Les noms d'hôtes d'une adresse
+(`component:password-reset`) ne sont examinés que sur la forme délimitée, et
+retiennent alors tout ce qu'ils contiennent.
 
 Le snapshot est validé strictement côté client : version, champs de tête,
-forme des entrées, statuts, adresses, profondeur et taille. Les erreurs de
-query ne sont jamais transférées, les noms sensibles sont omis, et
-l'échappement anti-`</script>` est conservé.
+forme des entrées, statuts, adresses, profondeur et taille. Avec une politique,
+les erreurs de query ne sont jamais transférées, et l'échappement
+anti-`</script>` est conservé.
 
 ## DOM et HTML
 
