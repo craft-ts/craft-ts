@@ -52,12 +52,13 @@ type ForItemFromValue<Value> = [NonNullable<Value>] extends [never]
         ? Item
         : never;
 
-// A source typed `any` opts out of typing: its items are `any`, not `unknown`.
+// A source typed `any` opts out of typing: its items inherit the source's own
+// type instead of degrading to `unknown`. The library itself introduces none.
 type IsAny<Value> = 0 extends 1 & Value ? true : false;
 
 type ForItem<Source> =
   IsAny<Source> extends true
-    ? any
+    ? Source
     : [NonNullable<Source>] extends [never]
       ? unknown
       : ForItemFromValue<Source>;
@@ -69,7 +70,7 @@ type DeepForItemPath<Source> =
 
 type ForItemInput<Source> =
   IsAny<Source> extends true
-    ? InputValue<any>
+    ? InputValue<ForItem<Source>>
     : [Source] extends [DeepYieldableMarker]
       ? DeepYieldableValue<ForItem<Source>, Source, DeepForItemPath<Source>>
       : InputValue<ForItem<Source>>;
