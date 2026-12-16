@@ -560,7 +560,8 @@ export const behaviorCatalog = {
     {
       "id": "route:slowPage:quiet",
       "kind": "route",
-      "file": "apps/demo/src/app/examples/routes/slow-page/slow-page.routes.ts"
+      "file": "apps/demo/src/app/examples/routes/slow-page/slow-page.routes.ts",
+      "renders": "REPORT_EMPTY"
     },
     {
       "id": "route:viewTransitions:",
