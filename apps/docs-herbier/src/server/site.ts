@@ -351,6 +351,10 @@ const guideSidebar: readonly SidebarEntry[] = [
             text: 'Runtime entity names',
             link: '/guide/testing/architecture/runtime-entity-names',
           },
+          {
+            text: 'Schema-bound state axes',
+            link: '/guide/testing/architecture/state-axis-schema-bound',
+          },
         ],
       },
       {

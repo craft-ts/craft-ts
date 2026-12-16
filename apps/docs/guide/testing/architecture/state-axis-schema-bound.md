@@ -43,22 +43,7 @@ There is no autofix: which field drives an axis is an application decision.
 The axes and their bindings come from an opt-in graph collector. It reads the
 spec files under the project directory, so it disables the graph cache.
 
-```typescript
-const graph = analyzeDependencyGraph({
-  tsConfigFilePath: 'tsconfig.graph.json',
-  collectors: [collectSchemaAxisBindings],
-});
-const report = architectureReport(graph, {
-  severity: { 'state-axis-schema-bound': 'error' },
-  waivers: [
-    {
-      rule: 'state-axis-schema-bound',
-      target: 'axis:src/shell.style.ts#drawerState',
-      reason: 'Opened by the user; no data drives it.',
-    },
-  ],
-});
-```
+<<< @/tests/snippets/guide/testing/architecture/state-axis-schema-bound.spec.ts#example
 
 With the rule on and the collector missing, the report fails rather than
 finding nothing.
