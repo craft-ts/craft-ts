@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { craftComponent } from '../component';
-import { provideCraftSecurityPolicy } from '@craft-ts/core';
+import { craftSignal, provideCraftSecurityPolicy } from '@craft-ts/core';
 import { describe, expect, it } from 'vitest';
-import { img } from '../hyperscript';
+import { button, div, img } from '../hyperscript';
 import { safeResourceUrl } from '../security';
 import { renderCraftComponent } from '../testing';
 
@@ -49,8 +49,32 @@ describe('resource origins: the injected policy is the single source of truth', 
     ).rejects.toThrow('CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED');
   });
 
+  it('keeps the policy when a handler rebinds the resource', async () => {
+    // The handler runs in one batch, so the binding re-runs once the handler's
+    // injection context is gone.
+    const source = craftSignal('');
+    const component = craftComponent('rebindAvatar', () =>
+      div([
+        img({ alt: '', src: () => safeResourceUrl(source()) }),
+        button({ type: 'button', click: () => source.set(AVATAR) }, 'show'),
+      ]),
+    );
+    const { nativeElement, destroy } = await renderCraftComponent(component, {
+      providers: [policy(['https://avatars.example.test'])],
+    });
+
+    nativeElement.querySelector('button')?.click();
+
+    expect(nativeElement.querySelector('img')?.getAttribute('src')).toBe(
+      AVATAR,
+    );
+    destroy();
+  });
+
   it('takes no allowedOrigins option', () => {
     // @ts-expect-error the policy is the only place origins are declared
-    safeResourceUrl(AVATAR, { allowedOrigins: ['https://avatars.example.test'] });
+    safeResourceUrl(AVATAR, {
+      allowedOrigins: ['https://avatars.example.test'],
+    });
   });
 });
