@@ -1,6 +1,7 @@
 import {
   DestroyRef,
   craftSignal,
+  craftUntracked,
   createNamedPrimitiveGen,
   CraftInjector,
   type CompleteServiceDependencyMapFromYielded,
@@ -179,7 +180,8 @@ export function streamSignal<const Name extends string, A, Y>(
     },
   };
 
-  if (options.autoStart !== false) start();
+  // Untracked: creating a primitive never subscribes whoever creates it.
+  if (options.autoStart !== false) craftUntracked(start);
 
   return createNamedPrimitiveGen(name, ref);
 }
