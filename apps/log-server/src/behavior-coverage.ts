@@ -19,7 +19,7 @@ export const BEHAVIOR_COVERAGE_FILE = '.craft/behavior-coverage.json';
 export type BehaviorStepMatch =
   | Readonly<{ step: 'invocation'; outcome: 'succeeded'; target: string }>
   | Readonly<{ step: 'invocation'; outcome: 'failed'; exception: string }>
-  | Readonly<{ step: 'route'; path: string; behavior?: string; uniquePath?: boolean }>
+  | Readonly<{ step: 'route'; path: string; behavior?: string; uniquePath?: boolean; renders?: string }>
   | Readonly<{ step: 'server-fn'; id: string }>;
 
 export type BehaviorCoverageEntry = Readonly<{
@@ -92,7 +92,15 @@ export function stepShowsBehavior(
       : String(step.detail['exception']) === match.exception;
   }
   if (match.step === 'route') {
-    if (step.kind !== 'route' || step.detail['outcome'] !== 'activated') return false;
+    if (step.kind !== 'route') return false;
+    // A route that never activates is shown by the render it declares.
+    const shown =
+      match.renders === undefined
+        ? step.detail['outcome'] === 'activated'
+        : step.detail['outcome'] === 'failed' &&
+          step.detail['rendered'] === true &&
+          step.detail['exception'] === match.renders;
+    if (!shown) return false;
     // Named as the catalog names it; a session recorded before, by a unique path.
     const named = step.detail['behavior'];
     return typeof named === 'string' && match.behavior !== undefined

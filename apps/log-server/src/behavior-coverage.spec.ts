@@ -70,6 +70,32 @@ describe('behaviour coverage', () => {
     });
   });
 
+  it('shows a route that never activates by the render it declares, not by a failure', () => {
+    const visit = (eventId: string, detail: Record<string, unknown>) => ({
+      key: 'route-activation:quiet',
+      kind: 'route' as const,
+      detail: { behavior: 'shop:quiet', ...detail },
+      eventId,
+    });
+    const [app] = behaviorCoverageWithObservations(
+      [
+        {
+          app: 'shop',
+          behaviors: [
+            unproven('route:shop:quiet', { step: 'route', path: 'quiet', behavior: 'shop:quiet', renders: 'REPORT_EMPTY' }),
+          ],
+        },
+      ],
+      [
+        session('crashed', '2026-11-03T10:00:00.000Z', [visit('e1', { outcome: 'failed' })]),
+        session('activated', '2026-11-02T10:00:00.000Z', [visit('e2', { outcome: 'activated' })]),
+        session('rendered', '2026-11-01T10:00:00.000Z', [visit('e3', { outcome: 'failed', exception: 'REPORT_EMPTY', rendered: true })]),
+      ],
+    );
+
+    expect(app?.behaviors[0]?.observations.map((observation) => observation.sessionId)).toEqual(['rendered']);
+  });
+
   describe('readBehaviorCoverage', () => {
     const appDir = mkdtempSync(join(tmpdir(), 'behavior-coverage-'));
     afterAll(() => rmSync(appDir, { recursive: true, force: true }));
