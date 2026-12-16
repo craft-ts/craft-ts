@@ -13,7 +13,11 @@ import {
   ɵreloadPolicyOnEvent,
   ɵrunReloadPolicy,
   type ReloadPolicyContext,
+  type ReloadPolicyPreviousOutputs,
+  type ReloadPolicyRequest,
+  type ReloadPolicyMarker,
 } from './reload-policy';
+import { ɵinsertionMarker } from './insertion-marker';
 import type { SourceSubscribe } from './source$';
 
 /**
@@ -43,7 +47,7 @@ export function* insertReloadOnReconnect<
   ResourceState extends object | undefined,
   ResourceParams,
   Exceptions extends ResourceExceptionConstraints,
-  PreviousInsertionsOutputs,
+  PreviousInsertionsOutputs extends ReloadPolicyPreviousOutputs,
 >(
   context: ReloadPolicyContext<
     ResourceState,
@@ -53,7 +57,8 @@ export function* insertReloadOnReconnect<
   >,
 ): Generator<
   | GetServiceYields<typeof BrowserWindowService>
-  | GetServiceYields<typeof BrowserNavigatorService>,
+  | GetServiceYields<typeof BrowserNavigatorService>
+  | ReloadPolicyRequest,
   void,
   unknown
 > {
@@ -89,7 +94,7 @@ export function* insertReloadOnVisible<
   ResourceState extends object | undefined,
   ResourceParams,
   Exceptions extends ResourceExceptionConstraints,
-  PreviousInsertionsOutputs,
+  PreviousInsertionsOutputs extends ReloadPolicyPreviousOutputs,
 >(
   context: ReloadPolicyContext<
     ResourceState,
@@ -97,7 +102,11 @@ export function* insertReloadOnVisible<
     Exceptions,
     PreviousInsertionsOutputs
   >,
-): Generator<GetServiceYields<typeof BrowserDocumentService>, void, unknown> {
+): Generator<
+  GetServiceYields<typeof BrowserDocumentService> | ReloadPolicyRequest,
+  void,
+  unknown
+> {
   yield* ɵreloadPolicyOnEvent(context, {
     target: () => BrowserDocument.eventTarget(),
     event: 'visibilitychange',
@@ -129,7 +138,7 @@ export function insertReloadOn(source: SourceSubscribe<unknown>) {
     ResourceState extends object | undefined,
     ResourceParams,
     Exceptions extends ResourceExceptionConstraints,
-    PreviousInsertionsOutputs,
+    PreviousInsertionsOutputs extends ReloadPolicyPreviousOutputs,
   >(
     context: ReloadPolicyContext<
       ResourceState,
@@ -137,7 +146,8 @@ export function insertReloadOn(source: SourceSubscribe<unknown>) {
       Exceptions,
       PreviousInsertionsOutputs
     >,
-  ): Generator<never, void, unknown> {
+  ): Generator<ReloadPolicyRequest, void, unknown> {
+    yield* ɵinsertionMarker<ReloadPolicyMarker>();
     if (ɵinjectCraftPlatform()?.kind === 'server') return;
     ɵrunReloadPolicy(context, (trigger) => {
       const subscription = source.subscribe(() => trigger());

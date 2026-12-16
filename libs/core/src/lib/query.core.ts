@@ -314,7 +314,7 @@ export type InsertionParams<
   reload: YieldableInsertionWrite<[], boolean>;
   /** Cancels this query's active load without starting another one. */
   cancelLoading: YieldableInsertionWrite<[], boolean>;
-  insertions: keyof PreviousInsertionsOutputs extends string
+  insertions: keyof PreviousInsertionsOutputs extends string | symbol
     ? YieldableInsertionMethods<PreviousInsertionsOutputs>
     : never;
   resource: Omit<
@@ -416,7 +416,7 @@ export type InsertionByIdParams<
     [patchFn: (currentState: ResourceState) => Partial<ResourceState>],
     ResourceState
   >;
-  insertions: keyof PreviousInsertionsOutputs extends string
+  insertions: keyof PreviousInsertionsOutputs extends string | symbol
     ? YieldableInsertionMethods<PreviousInsertionsOutputs>
     : never;
   resourceById: YieldableReactiveSignal<
@@ -478,7 +478,7 @@ export type InsertionStateFactoryContext<StateType, PreviousInsertionsOutputs> =
       [patchFn: (currentState: StateType) => Partial<StateType>],
       StateType
     >;
-    insertions: keyof PreviousInsertionsOutputs extends string
+    insertions: keyof PreviousInsertionsOutputs extends string | symbol
       ? YieldableInsertionMethods<PreviousInsertionsOutputs>
       : never;
   };
@@ -524,7 +524,7 @@ export type InsertionQueryParamsFactoryContext<
     QueryParamsExceptions<QueryParamsType>,
     'exceptions'
   >;
-  insertions: keyof PreviousInsertionsOutputs extends string
+  insertions: keyof PreviousInsertionsOutputs extends string | symbol
     ? YieldableInsertionMethods<PreviousInsertionsOutputs>
     : never;
 };
