@@ -306,9 +306,9 @@ describe('Craft transfer redaction', () => {
   it('refuses the former function form instead of ignoring it', () => {
     const redact = (() => undefined) as never;
 
-    expect(() =>
-      createCraftSecurityPolicy({ transfer: { redact } }),
-    ).toThrow('CRAFT_SECURITY_POLICY_INVALID');
+    expect(() => createCraftSecurityPolicy({ transfer: { redact } })).toThrow(
+      'CRAFT_SECURITY_POLICY_INVALID',
+    );
     expect(() =>
       captureCraftTransferSnapshot(holding({}), {
         policy: { mode: 'legacy', redact },

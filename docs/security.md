@@ -42,11 +42,11 @@ const providers = [
 
 `transfer.mode` vaut :
 
-| mode | effet |
-| --- | --- |
-| `deny` (défaut) | aucune primitive ne voyage |
-| `allowlist` | seules les adresses listées voyagent |
-| `legacy` | tout ce qui est sérialisable voyage — migration uniquement |
+| mode            | effet                                                      |
+| --------------- | ---------------------------------------------------------- |
+| `deny` (défaut) | aucune primitive ne voyage                                 |
+| `allowlist`     | seules les adresses listées voyagent                       |
+| `legacy`        | tout ce qui est sérialisable voyage — migration uniquement |
 
 Pour connaître les adresses à autoriser, rendre une fois en `legacy` et lire
 `snapshot.values` / `snapshot.queries` ; `apps/demo-ssr/src/app/security-policy.ts`
@@ -284,15 +284,15 @@ s'applique donc à tout projet CraftTS, y compris ceux créés par `craft new`,
 sans réglage supplémentaire. `craftRules.configs.security` permet de l'appliquer
 seul, sur une lib ou un dossier d'outillage qui ne prend pas `recommended`.
 
-| Règle | Ce qu'elle attrape |
-| --- | --- |
-| `no-raw-user-url` | URL dynamique posée dans `href`/`src`/`srcset`… d'un template, sans `safeUrl` |
-| `no-unsafe-html` | `innerHTML`/`outerHTML`/`srcdoc`, `insertAdjacentHTML`, `eval`, `document.write`, `unsafeHtml` sans exception |
-| `no-unsafe-transfer-state` | `renderCraft` ou `captureCraftTransferSnapshot` sans politique |
-| `require-server-function-timeout` | registre de server functions sans `timeoutMs`/`maxBodyBytes` |
-| `require-route-security-policy` | route sans politique `ssr` **dans un fichier qui en déclare déjà** (option `mode: 'required' \| 'auto' \| 'off'`) |
-| `no-trust-forwarded-headers` | `x-forwarded-*` lu hors du module de frontière proxy (option `allowIn`) |
-| `no-auth-token-in-local-storage` | jeton d'authentification persisté dans le navigateur |
+| Règle                             | Ce qu'elle attrape                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `no-raw-user-url`                 | URL dynamique posée dans `href`/`src`/`srcset`… d'un template, sans `safeUrl`                                     |
+| `no-unsafe-html`                  | `innerHTML`/`outerHTML`/`srcdoc`, `insertAdjacentHTML`, `eval`, `document.write`, `unsafeHtml` sans exception     |
+| `no-unsafe-transfer-state`        | `renderCraft` ou `captureCraftTransferSnapshot` sans politique                                                    |
+| `require-server-function-timeout` | registre de server functions sans `timeoutMs`/`maxBodyBytes`                                                      |
+| `require-route-security-policy`   | route sans politique `ssr` **dans un fichier qui en déclare déjà** (option `mode: 'required' \| 'auto' \| 'off'`) |
+| `no-trust-forwarded-headers`      | `x-forwarded-*` lu hors du module de frontière proxy (option `allowIn`)                                           |
+| `no-auth-token-in-local-storage`  | jeton d'authentification persisté dans le navigateur                                                              |
 
 Deux choix limitent volontairement le bruit : la règle d'URL ne regarde que
 les objets d'attributs passés à un helper d'élément (pas un champ métier

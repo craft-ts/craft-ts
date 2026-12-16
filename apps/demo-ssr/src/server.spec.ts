@@ -50,7 +50,9 @@ describe('CraftTS SSR demo', () => {
         value: expect.objectContaining({ visitors: 1284 }),
       },
     ]);
-    expect(Object.values(transferSnapshot(staticPage.html).values)).toEqual([0]);
+    expect(Object.values(transferSnapshot(staticPage.html).values)).toEqual([
+      0,
+    ]);
   });
 
   it('keeps client-only data out of the server query execution', async () => {

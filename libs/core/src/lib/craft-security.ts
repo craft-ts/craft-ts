@@ -68,34 +68,36 @@ export type CraftSecurityPolicyInput = Readonly<{
   transfer?: Partial<CraftTransferPolicy>;
 }>;
 
-export const DEFAULT_CRAFT_SECURITY_POLICY: CraftSecurityPolicy = Object.freeze({
-  ssr: Object.freeze({
-    timeoutMs: 5_000,
-    maxHtmlBytes: 2_000_000,
-    sourceTimeoutMs: 5_000,
-  }),
-  dom: Object.freeze({
-    allowUnsafeHtml: false,
-    allowStyleValues: false,
-    allowedResourceOrigins: Object.freeze([]) as readonly string[],
-    allowedUrlSchemes: Object.freeze([
-      'http:',
-      'https:',
-      'mailto:',
-      'tel:',
-    ]) as readonly string[],
-  }),
-  transport: Object.freeze({
-    maxBodyBytes: 1_000_000,
-    maxOutputBytes: 1_000_000,
-    timeoutMs: 10_000,
-  }),
-  transfer: Object.freeze({
-    mode: 'deny',
-    maxBytes: 512_000,
-    maxDepth: 20,
-  }),
-});
+export const DEFAULT_CRAFT_SECURITY_POLICY: CraftSecurityPolicy = Object.freeze(
+  {
+    ssr: Object.freeze({
+      timeoutMs: 5_000,
+      maxHtmlBytes: 2_000_000,
+      sourceTimeoutMs: 5_000,
+    }),
+    dom: Object.freeze({
+      allowUnsafeHtml: false,
+      allowStyleValues: false,
+      allowedResourceOrigins: Object.freeze([]) as readonly string[],
+      allowedUrlSchemes: Object.freeze([
+        'http:',
+        'https:',
+        'mailto:',
+        'tel:',
+      ]) as readonly string[],
+    }),
+    transport: Object.freeze({
+      maxBodyBytes: 1_000_000,
+      maxOutputBytes: 1_000_000,
+      timeoutMs: 10_000,
+    }),
+    transfer: Object.freeze({
+      mode: 'deny',
+      maxBytes: 512_000,
+      maxDepth: 20,
+    }),
+  },
+);
 
 /**
  * Merges an app policy without mutating either the defaults or the input.
@@ -123,9 +125,7 @@ export function createCraftSecurityPolicy(
   });
 }
 
-export function validateCraftSecurityPolicy(
-  policy: CraftSecurityPolicy,
-): void {
+export function validateCraftSecurityPolicy(policy: CraftSecurityPolicy): void {
   if (!['allowlist', 'deny', 'legacy'].includes(policy.transfer.mode)) {
     throw new CraftSecurityError(
       'CRAFT_SECURITY_POLICY_INVALID',
@@ -152,7 +152,8 @@ export function validateCraftSecurityPolicy(
   }
   if (
     policy.transfer.maxDepth !== undefined &&
-    (!Number.isInteger(policy.transfer.maxDepth) || policy.transfer.maxDepth < 1)
+    (!Number.isInteger(policy.transfer.maxDepth) ||
+      policy.transfer.maxDepth < 1)
   ) {
     throw new CraftSecurityError(
       'CRAFT_SECURITY_POLICY_INVALID',
@@ -181,8 +182,11 @@ export function ɵassertCraftTransferRedact(redact: unknown): void {
   }
 }
 
-type SecurityPolicyHelper = () =>
-  Generator<unknown, CraftSecurityPolicy, unknown>;
+type SecurityPolicyHelper = () => Generator<
+  unknown,
+  CraftSecurityPolicy,
+  unknown
+>;
 const craftSecurityPolicyService = ɵcraftValueService(
   { name: 'CraftSecurityPolicy', providedIn: 'manuallyProvidedAtRoot' },
   (inputs: { $provided: CraftSecurityPolicy }) => inputs.$provided,
@@ -192,10 +196,11 @@ const craftSecurityPolicyService = ɵcraftValueService(
   CRAFT_SECURITY_POLICY_META_DATA: { inject(): CraftSecurityPolicy };
 };
 
-export const CraftSecurityPolicy = craftSecurityPolicyService.CraftSecurityPolicy;
-export const provideCraftSecurityPolicyService =
-  (value: CraftSecurityPolicy): unknown =>
-    craftSecurityPolicyService.provideCraftSecurityPolicy(value);
+export const CraftSecurityPolicy =
+  craftSecurityPolicyService.CraftSecurityPolicy;
+export const provideCraftSecurityPolicyService = (
+  value: CraftSecurityPolicy,
+): unknown => craftSecurityPolicyService.provideCraftSecurityPolicy(value);
 /**
  * The policy each injector resolved. The renderer asks for it on every attribute and every
  * resource it sets: about a thousand times per page, for one answer. An injector's providers
@@ -249,7 +254,8 @@ const craftCspNonceService = ɵcraftValueService(
 };
 
 export const CraftCspNonce = craftCspNonceService.CraftCspNonce;
-export const provideCraftCspNonceService = craftCspNonceService.provideCraftCspNonce;
+export const provideCraftCspNonceService =
+  craftCspNonceService.provideCraftCspNonce;
 export const ɵinjectCraftCspNonce = () => {
   try {
     return craftCspNonceService.CRAFT_CSP_NONCE_META_DATA.inject() as string;
@@ -312,16 +318,15 @@ export function isCraftSecurityExceptionExpired(
   exception: CraftSecurityException,
   now = new Date(),
 ): boolean {
-  return now.getTime() > new Date(`${exception.expires}T23:59:59.999Z`).getTime();
+  return (
+    now.getTime() > new Date(`${exception.expires}T23:59:59.999Z`).getTime()
+  );
 }
 
 export class CraftSecurityError extends Error {
   readonly code: string;
 
-  constructor(
-    code: string,
-    message: string,
-  ) {
+  constructor(code: string, message: string) {
     super(`${code}: ${message}`);
     this.code = code;
     this.name = 'CraftSecurityError';

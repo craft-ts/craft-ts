@@ -218,7 +218,8 @@ class CraftPrimitiveRegistryState {
       : undefined;
     const normalizedAddress = ɵnormalizePrimitiveAddress(address);
     const hasEquivalentLivePrimitive = [...this.entries.keys()].some(
-      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
+      (candidate) =>
+        ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
     );
     // A normalized replay address can identify a primitive only across
     // lifetimes. While an equivalent instance is still registered, the value

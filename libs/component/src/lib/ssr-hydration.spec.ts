@@ -961,7 +961,9 @@ describe('transferred values of repeated rows', () => {
   afterEach(() => vi.restoreAllMocks());
 
   async function hydrateOtherList(
-    app: (items: ReturnType<typeof craftSignal<string[]>>) => CraftComponent<any>,
+    app: (
+      items: ReturnType<typeof craftSignal<string[]>>,
+    ) => CraftComponent<any>,
     server: string[],
     client: string[],
   ) {
@@ -1048,7 +1050,9 @@ describe('transferred values of repeated rows', () => {
     ).pipe(withProviders(({ label }) => [provideRowData({ label })]));
     return craftComponent(`QueryList${apps}`, () =>
       ul(
-        forNode(items, { track: (item) => item }, (item) => row({ label: item })),
+        forNode(items, { track: (item) => item }, (item) =>
+          row({ label: item }),
+        ),
       ),
     );
   }

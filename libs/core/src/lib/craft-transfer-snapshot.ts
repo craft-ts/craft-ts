@@ -192,7 +192,8 @@ function readSerializableEntry(
   return redacted;
 }
 
-const SENSITIVE_NAME = /(?:^|[_:-])(pass(?:word)?|secret|token|api[-_]?key|authorization|cookie|session|private[-_]?key)(?:$|[_:-])/i;
+const SENSITIVE_NAME =
+  /(?:^|[_:-])(pass(?:word)?|secret|token|api[-_]?key|authorization|cookie|session|private[-_]?key)(?:$|[_:-])/i;
 
 function redactSensitive(address: string, value: unknown): unknown {
   return redactSensitiveWithSeen(address, value, new Set());
@@ -207,14 +208,14 @@ function redactSensitiveWithSeen(
   if (Array.isArray(value)) {
     if (seen.has(value)) return value;
     seen.add(value);
-    const result = value.map((item) => redactSensitiveWithSeen(address, item, seen));
+    const result = value.map((item) =>
+      redactSensitiveWithSeen(address, item, seen),
+    );
     seen.delete(value);
     return result;
   }
   if (isRecord(value)) {
-    if (
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
+    if (Object.getPrototypeOf(value) !== Object.prototype) {
       return value;
     }
     if (seen.has(value)) return value;
@@ -347,9 +348,7 @@ function reportUnmatchedEntries(
   allowed: ReadonlySet<string>,
 ): void {
   const leftBehind = entries
-    .filter(
-      (entry) => entry.transfer !== false && !allowed.has(entry.address),
-    )
+    .filter((entry) => entry.transfer !== false && !allowed.has(entry.address))
     .map((entry) => ɵnormalizePrimitiveAddress(entry.address));
   if (leftBehind.length === 0) return;
 
@@ -374,7 +373,10 @@ function validateCraftTransferSnapshot(
   snapshot: unknown,
   policy?: CraftTransferPolicy,
 ): asserts snapshot is CraftTransferSnapshot {
-  if (!isRecord(snapshot) || snapshot['version'] !== CRAFT_TRANSFER_SNAPSHOT_VERSION) {
+  if (
+    !isRecord(snapshot) ||
+    snapshot['version'] !== CRAFT_TRANSFER_SNAPSHOT_VERSION
+  ) {
     throw new CraftSecurityError(
       'CRAFT_TRANSFER_SNAPSHOT_INVALID',
       'Unsupported or missing transfer snapshot version.',
@@ -382,8 +384,7 @@ function validateCraftTransferSnapshot(
   }
   if (
     Object.keys(snapshot).some(
-      (key) =>
-        !['version', 'values', 'queries', 'untransferred'].includes(key),
+      (key) => !['version', 'values', 'queries', 'untransferred'].includes(key),
     )
   ) {
     throw new CraftSecurityError(
@@ -422,7 +423,9 @@ function validateCraftTransferSnapshot(
       );
     }
     if (
-      Object.keys(query).some((key) => !['status', 'value', 'error'].includes(key)) ||
+      Object.keys(query).some(
+        (key) => !['status', 'value', 'error'].includes(key),
+      ) ||
       !['idle', 'loading', 'reloading', 'resolved', 'error', 'local'].includes(
         query['status'],
       )
