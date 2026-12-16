@@ -7,6 +7,9 @@ import { Equal, Expect } from 'test-type';
 import { mutation, MutationOutput } from './mutation';
 import { craftException, CraftExceptionResult } from './craft-exception';
 import { craftService } from './craft-service';
+import { craftGen } from './craft-gen';
+import { on$ } from './on$';
+import { source$ } from './source$';
 import type { ExtractDeps } from './branded-component/branded-component';
 import type { GetServiceDependencies } from './craft-service';
 import {
@@ -147,6 +150,41 @@ describe('mutation', () => {
       await vi.runAllTimersAsync();
       expect(craftUse(myMutation.status())).toBe('resolved');
       expect(craftUse(myMutation.value())).toEqual({ searchChange: 'test' });
+    });
+  });
+
+  it('is triggered by a source$ passed directly as the method, not by on$(source, callback)', async () => {
+    await runInCraftContext(async () => {
+      const deleteUserSource = source$<
+        { name: string; id: string },
+        'deleteUserSource'
+      >('deleteUserSource');
+
+      craftUse(
+        // @ts-expect-error TS2769 on$ is typed as a generator, method takes the source itself.
+        mutation('deleteUserWithOn', {
+          method: on$(deleteUserSource, (payload) => payload),
+          loader: async ({ params: user }) => ({ id: (user as { id: string }).id }),
+        }),
+      );
+
+      const deleteUser = craftUse(
+        mutation('deleteUser', {
+          method: deleteUserSource,
+          loader: async ({ params: user }) => {
+            type ExpectUser = Expect<
+              Equal<typeof user, { name: string; id: string }>
+            >;
+            return { id: user.id };
+          },
+        }),
+      );
+
+      expect(craftUse(deleteUser.status())).toBe('idle');
+      deleteUserSource.emit({ name: 'John', id: '5' });
+      await vi.runAllTimersAsync();
+      expect(craftUse(deleteUser.status())).toBe('resolved');
+      expect(craftUse(deleteUser.value())).toEqual({ id: '5' });
     });
   });
 
@@ -1142,6 +1180,63 @@ describe('mutation exceptions', () => {
               }
             >
         )[]
+      >();
+    });
+  });
+
+  it('typing: a generator loader that returns a promise cannot return an exception itself, craftGen can', async () => {
+    await runInCraftContext(async () => {
+      craftUse(
+        mutation('asyncLoader', {
+          method: (value: string) => value,
+          loader: async ({ params }) => {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params };
+          },
+        }),
+      );
+
+      // Returning a plain value next to the exception is inferred whole.
+      craftUse(
+        mutation('plainGeneratorLoader', {
+          method: (value: string) => value,
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return { id: params };
+          },
+        }),
+      );
+
+      // TS2769: the promise member of the generator's result is inferred as
+      // the state alone, so the exception beside it is refused.
+      craftUse(
+        mutation('promiseGeneratorLoader', {
+          method: (value: string) => value,
+          // @ts-expect-error TS2769 No overload matches: use a craftGen, see below.
+          loader: function* ({ params }) {
+            if (!params) return craftException({ _tag: 'EMPTY_ID' });
+            return Promise.resolve({ id: params });
+          },
+        }),
+      );
+
+      const loadUser = craftGen(function* (id: string) {
+        if (!id) return craftException({ _tag: 'EMPTY_ID' });
+        return Promise.resolve({ id });
+      });
+      const viaCraftGen = craftUse(
+        mutation('craftGenLoader', {
+          method: (value: string) => value,
+          loader: function* ({ params }) {
+            return yield* loadUser(params);
+          },
+        }),
+      );
+
+      expectTypeOf(
+        craftUse(viaCraftGen.exceptions()).list,
+      ).toEqualTypeOf<
+        CraftExceptionResult<{ _tag: 'EMPTY_ID'; scope: 'loader' }, undefined>[]
       >();
     });
   });
