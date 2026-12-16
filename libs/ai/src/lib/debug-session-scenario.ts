@@ -1,3 +1,4 @@
+import { namesSensitiveData } from './debug-session-sensitive';
 import type {
   ReplayDifference,
   ReplayTestResult,
@@ -888,6 +889,7 @@ function hasSensitiveKey(value: unknown): boolean {
     ([key, child]) =>
       forbiddenKeys.has(key) ||
       forbiddenPathSegment.test(key) ||
+      namesSensitiveData(key, child) ||
       hasSensitiveKey(child),
   );
 }

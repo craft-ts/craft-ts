@@ -75,6 +75,10 @@ which tab connected most recently.
 | `registry.resource` | Read or mutate `query`, `mutation`, `asyncProcess`, and `queryParams` values |
 | `app.state`         | Read live values and method addresses (apps with the guided resume)          |
 
+The `registry.*` tools show live state **in clear, by design** (`app.state`
+masks by name, they do not): never wire them into a production build holding
+real secrets.
+
 `registry.resource` takes `kind` (`query`, `mutation`, `asyncProcess`,
 `queryParams`), `op` (`get`, `set` with `value`, `update` / `patch` with
 `source`, JavaScript evaluating to `(current) => next` or a partial object) and

@@ -27,6 +27,7 @@ import {
  * const todos = yield* query(
  *   'todos',
  *   {
+ *     params: () => true,
  *     loader: function* () {
  *       return yield* loadTodos(); // readonly Todo[]
  *     },

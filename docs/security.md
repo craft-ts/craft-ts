@@ -120,17 +120,79 @@ L'ancienne forme `redact: (address, value) => …` comparait des adresses à
 numéros et cessait de caviarder sans le dire. Elle est refusée par
 `CRAFT_SECURITY_POLICY_INVALID` : remplacer chaque adresse comparée par une clé.
 
-Indépendamment de `redact`, un filtre intégré garde sur le serveur les
-primitives et les clés d'objet nommées `password`, `secret`, `token`, `apiKey`,
-`authorization`, `cookie`, `session` ou `privateKey` (seuls ou séparés par `_`,
-`-`, `:`). Il ne lit pas les valeurs et ignore les noms composés en camelCase
-(`accessToken`, `sessionId`) : ne pas compter sur lui. Une primitive listée dans
-`allow` qu'il retient est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`.
+### Filet sur les noms : ce n'est pas une protection
+
+Ce qui protège un secret, dans l'ordre : `mode: 'deny'` (le défaut, rien ne
+part), une allowlist qui ne liste que ce qui peut être public, puis
+`transfer.redact` pour ce qu'une primitive listée ne doit pas envoyer.
+
+En dernier recours seulement, un filtre intégré retient certaines primitives
+**d'après leur nom ou celui d'une clé** de leur valeur. Il ne cherche pas de
+secret dans les valeurs : un secret rangé sous `value`, `data`, `userPass`,
+`accesstoken`, `otp` ou dans une chaîne de texte part dans le HTML.
+
+| Retenu                                                                                                                                                           | Transmis                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| noms finissant par `password(s)`, `passwd`, `passcode`, `pwd`, `secret(s)`, `jwt`, `credential(s)`, `cookie`, `token` (`accessToken`, `clientSecret`, `userJWT`) | un mot _sur_ un secret (`tokenExpiresAt`, `tokenId`, `passwordPolicy`, `secretQuestion`, `cookieConsent`) |
+| les mêmes suivis de `answer`, `confirm(ation)`, `digest`, `hash`, `header`, `string`, `value` (`passwordHash`)                                                   | curseurs, annulation, design (`nextPageToken`, `cancellationToken`, `colorToken`)                         |
+| `authTokens`, `accessTokens`, `refreshTokens`, `apiTokens`, `bearerTokens`, `idTokens`, `sessionTokens`                                                          | `tokens` seul, `designTokens`, `maxTokens`                                                                |
+| `apiKey(s)`, `privateKey`, `secretKey`, `secretAccessKey`, `signingKey`, `encryptionKey`                                                                         | `publicKey`, `accessKey`, `sessionKey`, `passKey`                                                         |
+| `authorization`, `proxyAuthorization`                                                                                                                            | `paymentAuthorization`                                                                                    |
+| `pass`, `secret`, `token`, `session`, `cookie`… seuls ou délimités par `_`, `-`, `:` (`session_id`)                                                              | `sessionId`, `userSession`, `currentSession`, `boardingPass`, `cookies`                                   |
+
+Le verdict nom par nom est figé dans
+`libs/core/src/lib/craft-transfer-snapshot.spec.ts`. Pour un nom reconnu par ses
+seuls mots (et non par la dernière ligne du tableau), un booléen ou `null` part
+quand même (`showPassword: true`).
+
+**Le même concept reçoit deux verdicts selon son écriture** : `session_id` est
+retenu, `sessionId` est transmis. Dans une application à session par cookie,
+`sessionId` **est** le secret : ne pas lister la primitive qui le porte, ou le
+retirer avec `transfer.redact`.
+
+Une clé retenue, à n'importe quelle profondeur, garde **toute la primitive** sur
+le serveur : un objet envoyé sans l'un de ses champs paraîtrait complet, et le
+navigateur ne le rechargerait pas. La primitive n'est pas amorcée : un `state`
+part de son initialiseur, une ressource recharge.
+
+Chaque retenue est signalée par `CRAFT_TRANSFER_SENSITIVE_WITHHELD`, qui nomme
+la primitive et, le cas échéant, la clé, sans la valeur ; une fois et non à
+chaque rendu, en `allowlist` comme en `legacy`.
+
+**Si le filtre retient un champ qui n'est pas secret, le renommer : il n'y a pas
+d'exception par nom.** `transfer.redact` s'applique après le filtre et ne peut
+pas faire partir une primitive retenue. Les noms d'hôtes d'une adresse
+(`component:password-reset`) ne sont examinés que sur la forme délimitée, et
+retiennent alors tout ce qu'ils contiennent.
 
 Le snapshot est validé strictement côté client : version, champs de tête,
-forme des entrées, statuts, adresses, profondeur et taille. Les erreurs de
-query ne sont jamais transférées, les noms sensibles sont omis, et
-l'échappement anti-`</script>` est conservé.
+forme des entrées, statuts, adresses, profondeur et taille. Avec une politique,
+les erreurs de query ne sont jamais transférées, et l'échappement
+anti-`</script>` est conservé.
+
+## Enregistrements de session et agents
+
+`@craft-ts/ai` retient, d'après leur nom, les mêmes valeurs que le transfert SSR
+dans les enregistrements et dans `app.state` / `app.diff`, masque les JSON Web
+Tokens, et le signale par `CRAFT_RECORDING_SENSITIVE_WITHHELD`. C'est le même
+filet : un secret sous un autre nom, dans un texte libre ou en argument
+positionnel est enregistré et lu par l'agent.
+
+**Les points de reprise de la reprise guidée gardent l'état et le stockage en
+clair**, sur le disque, pour pouvoir les restaurer.
+
+**Les outils `registry.*` montrent l'état en clair, par conception.** Ils
+n'atteignent une application que si elle importe `@craft-ts/core/devtools`
+(l'entrée principale ne le charge pas, un test l'atteste) : ne pas les brancher
+sur un build de production qui porte de vrais secrets.
+
+**Si une session a été enregistrée avec la 0.13 ou avant**, elle garde ses
+secrets : la mise à jour ne réécrit rien.
+
+- Supprimer `<DEBUG_SESSION_DIR>` (`.debug-sessions` par défaut), les sessions
+  exportées et les enregistrements `__sessions__`.
+- Renouveler tout secret parti chez un agent ou dans un dépôt : un fichier commité
+  reste dans son historique.
 
 ## DOM et HTML
 

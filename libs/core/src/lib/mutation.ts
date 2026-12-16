@@ -1469,6 +1469,12 @@ export function mutation<
  * @remarks
  * **Important:** This function must be called within an injection context.
  *
+ * **Superseded runs:**
+ * Unlike a `query`, retriggering a mutation does not drop the loader of the
+ * previous run: it is resumed after `yield*`, with `abortSignal.aborted` true,
+ * and its result is discarded. Destroying the owner still drops a loader
+ * suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
+ *
  * **Mutation Modes:**
  * - **Method-based:** Define a `method` function that returns params. Call `mutate()` to trigger the operation.
  * - **Source-based:** Use `afterRecomputation()` to bind to a source signal. The mutation executes automatically when the source changes.

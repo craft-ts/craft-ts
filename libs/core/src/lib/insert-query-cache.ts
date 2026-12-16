@@ -165,7 +165,7 @@ export type QueryCacheJudgesFreshness<StaleTime extends number | undefined> = [
  * // In memory and persisted
  * const users = yield* query(
  *   'users',
- *   { loader },
+ *   { params: () => true, loader },
  *   insertQueryCache(craftUnique({ storeName: 'app', key: 'users' }), {
  *     staleTime: 60_000,
  *     keepStoredFor: 600_000,

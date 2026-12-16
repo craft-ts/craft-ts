@@ -9,6 +9,10 @@ import {
   type CraftTransferPolicy,
   type CraftTransferRedactor,
 } from './craft-security';
+import {
+  DELIMITED_SENSITIVE_NAME,
+  isSensitiveName,
+} from './craft-sensitive-name';
 
 export const CRAFT_TRANSFER_SNAPSHOT_VERSION = 1;
 
@@ -60,19 +64,23 @@ export function captureCraftTransferSnapshot(
   const unredacted: string[] = [];
   /** `forNode` rows the policy would have sent. */
   const rows = new Set<string>();
+  // A server copies its policy at each request: only what the application wrote
+  // in it keeps its identity, and lets a warning print once.
+  const warnings =
+    options.policy?.allow ?? options.policy?.redact ?? withheldWithoutList;
 
   for (const entry of entries) {
     if (!isTransferable(entry, options.policy, options.legacy, allowed)) {
       continue;
     }
-    if (SENSITIVE_NAME.test(entry.name)) {
-      // Silent otherwise, although the application asked for this primitive.
-      if (allowed && options.policy?.allow) {
-        warnOnce(
-          options.policy.allow,
-          `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${ɵnormalizePrimitiveAddress(entry.address)}" is listed in transfer.allow, but its name is treated as sensitive: it stays on the server. Remove the entry, or rename the primitive if it holds nothing secret.`,
-        );
-      }
+    if (isSensitiveName(entry.name, () => entry.read())) {
+      const address = ɵnormalizePrimitiveAddress(entry.address);
+      warnOnce(
+        warnings,
+        allowed
+          ? `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${address}" is listed in transfer.allow, but its name is treated as sensitive: it stays on the server. Remove the entry, or rename the primitive if it holds nothing secret.`
+          : `CRAFT_TRANSFER_SENSITIVE_WITHHELD: "${address}" has a name treated as sensitive: it stays on the server. Rename the primitive if it holds nothing secret.`,
+      );
       continue;
     }
     const declaration = ɵnormalizePrimitiveAddress(entry.address);
@@ -85,6 +93,8 @@ export function captureCraftTransferSnapshot(
       entry,
       options.policy?.maxDepth ?? Number.POSITIVE_INFINITY,
       redactors.get(declaration),
+      (withheld) =>
+        warnOnce(warnings, `CRAFT_TRANSFER_SENSITIVE_WITHHELD: ${withheld}`),
     );
     if (value === SKIP_ENTRY) continue;
     if (!redactors.has(declaration)) unredacted.push(declaration);
@@ -182,6 +192,7 @@ function readSerializableEntry(
   entry: CraftPrimitiveEntry,
   maxDepth = Number.POSITIVE_INFINITY,
   redactors: readonly CraftTransferRedactor[] = [],
+  report: (withheld: string) => void,
 ): unknown | typeof SKIP_ENTRY {
   let value: unknown;
   try {
@@ -189,7 +200,8 @@ function readSerializableEntry(
   } catch {
     return SKIP_ENTRY;
   }
-  let redacted = redactSensitive(entry.address, value);
+  let redacted = copyUnlessSensitive(entry.address, value, report);
+  if (redacted === SKIP_ENTRY) return SKIP_ENTRY;
   for (const redactor of redactors) {
     redacted = redactor(redacted, entry.address);
   }
@@ -198,24 +210,46 @@ function readSerializableEntry(
   return redacted;
 }
 
-const SENSITIVE_NAME =
-  /(?:^|[_:-])(pass(?:word)?|secret|token|api[-_]?key|authorization|cookie|session|private[-_]?key)(?:$|[_:-])/i;
-
-function redactSensitive(address: string, value: unknown): unknown {
-  return redactSensitiveWithSeen(address, value, new Set());
-}
-
-function redactSensitiveWithSeen(
+/**
+ * A copy of the value for the redactors, or `SKIP_ENTRY` when it sits under a
+ * sensitive name or holds one. The whole entry then stays on the server: an
+ * object sent without one of its keys looks complete to the browser, which
+ * would not load it again.
+ */
+function copyUnlessSensitive(
   address: string,
   value: unknown,
-  seen: Set<object>,
+  report: (withheld: string) => void,
 ): unknown {
-  if (SENSITIVE_NAME.test(address)) return undefined;
+  const declaration = ɵnormalizePrimitiveAddress(address);
+  // The primitive's own name is judged before. This catches its hosts.
+  if (DELIMITED_SENSITIVE_NAME.test(address)) {
+    report(
+      `"${declaration}" sits under a host with a sensitive name: it stays on the server. Rename the host if it holds nothing secret.`,
+    );
+    return SKIP_ENTRY;
+  }
+  let sensitive = false;
+  const copy = copyWithoutSensitiveKeys(value, new Set(), (key) => {
+    sensitive = true;
+    report(
+      `key "${key}" of "${declaration}" has a name treated as sensitive: the whole primitive stays on the server. Rename the key if it holds nothing secret.`,
+    );
+  });
+  return sensitive ? SKIP_ENTRY : copy;
+}
+
+/** Walks the whole value, so that every key to rename is reported at once. */
+function copyWithoutSensitiveKeys(
+  value: unknown,
+  seen: Set<object>,
+  report: (key: string) => void,
+): unknown {
   if (Array.isArray(value)) {
     if (seen.has(value)) return value;
     seen.add(value);
     const result = value.map((item) =>
-      redactSensitiveWithSeen(address, item, seen),
+      copyWithoutSensitiveKeys(item, seen, report),
     );
     seen.delete(value);
     return result;
@@ -228,8 +262,12 @@ function redactSensitiveWithSeen(
     seen.add(value);
     const result: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
-      if (SENSITIVE_NAME.test(key)) continue;
-      result[key] = redactSensitiveWithSeen(`${address}:${key}`, child, seen);
+      // An undefined field is not sent: it withholds nothing.
+      if (child !== undefined && isSensitiveName(key, () => child)) {
+        report(key);
+        continue;
+      }
+      result[key] = copyWithoutSensitiveKeys(child, seen, report);
     }
     seen.delete(value);
     return result;
@@ -300,6 +338,9 @@ function redactorsByDeclaration(
   }
   return byDeclaration;
 }
+
+/** Warning owner of a policy with neither `allow` nor `redact`. */
+const withheldWithoutList = {};
 
 /** Warnings already printed for a policy: a server renders it per request. */
 const reportedByPolicy = new WeakMap<object, Set<string>>();

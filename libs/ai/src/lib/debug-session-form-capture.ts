@@ -5,6 +5,11 @@ import {
   ɵwasReplayDomEventCaptured,
 } from '@craft-ts/core/internal';
 import { CRAFT_DEBUG_REPLAY_PERSISTENCE_EVENT } from './debug-session-replay-signals';
+import {
+  isSensitiveRecordedField,
+  recordedFieldName,
+  reportWithheld,
+} from './debug-session-sensitive';
 
 export type DebugSessionFormCaptureOptions = Readonly<{
   captureInputValues?: boolean;
@@ -264,11 +269,7 @@ export function connectDebugSessionFormCapture(
       element.getAttribute('data-debug-session-capture-value') === 'true' ||
       element.getAttribute('data-debug-session-capture-sensitive-value') ===
         'true';
-    const sensitive =
-      (element instanceof HTMLInputElement && element.type === 'password') ||
-      /password|secret|token|authorization|cookie/i.test(
-        `${element.getAttribute('name') ?? ''} ${element.id}`,
-      );
+    const sensitive = isSensitiveRecordedField(element);
     const sensitiveCaptureAllowed =
       options.captureSensitiveInputValues === true ||
       element.getAttribute('data-debug-session-capture-sensitive-value') ===
@@ -277,6 +278,8 @@ export function connectDebugSessionFormCapture(
       explicitlyOptedIn && (!sensitive || sensitiveCaptureAllowed)
         ? element.value
         : undefined;
+    if (explicitlyOptedIn && value === undefined && element.value)
+      reportWithheld('form field', recordedFieldName(element));
     const checked =
       explicitlyOptedIn &&
       element instanceof HTMLInputElement &&

@@ -4,6 +4,11 @@ import type {
   SendContextReplaySnapshot,
   SendContextSession,
 } from './send-context-session';
+import {
+  isSensitiveRecordedKey,
+  namesSensitiveData,
+  reportWithheld,
+} from './debug-session-sensitive';
 
 /** Versioned, serializable snapshot for a stable replay restart point. */
 export type ReplaySnapshotV1 = SendContextReplaySnapshot;
@@ -92,12 +97,24 @@ export function createReplaySnapshot(
   // providers. Keeping the whole primitive/storage entry out of a checkpoint
   // makes the snapshot restorable without serializing a redaction marker that
   // would be mistaken for an unusable value.
+  const withheld = (where: string, name: string, value: unknown): boolean => {
+    if (!namesSensitiveData(name, value)) return false;
+    reportWithheld(where, name);
+    return true;
+  };
   const primitives = Object.fromEntries(
     Object.entries(input.primitives)
+      .filter(
+        ([address, value]) =>
+          !withheld('replay checkpoint primitive', address, value),
+      )
       .map(([key, value]) => [key, stripReplaySnapshotSecrets(value)] as const)
       .filter(([, value]) => !containsRedactedValue(value)),
   );
   const storage = input.storage
+    .filter(
+      (entry) => !withheld('replay checkpoint storage', entry.key, entry.value),
+    )
     .map((entry) => stripReplaySnapshotSecrets(entry))
     .filter(
       (entry): entry is (typeof input.storage)[number] =>
@@ -813,14 +830,13 @@ function containsRedactedValue(value: unknown): boolean {
 function stripReplaySnapshotSecrets(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripReplaySnapshotSecrets);
   if (!isRecord(value)) return value;
-  if (
-    Object.keys(value).some((key) =>
-      /password|passwd|secret|token|authorization|cookie|api[-_]?key|private[-_]?key/i.test(
-        key,
-      ),
-    )
-  )
+  const secret = Object.entries(value).find(([key, entry]) =>
+    isSensitiveRecordedKey(key, entry),
+  );
+  if (secret) {
+    reportWithheld('replay checkpoint', secret[0]);
     return '[REDACTED]';
+  }
   return Object.fromEntries(
     Object.entries(value).map(([key, entry]) => [
       key,

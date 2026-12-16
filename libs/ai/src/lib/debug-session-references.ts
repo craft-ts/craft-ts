@@ -1,3 +1,11 @@
+import {
+  isJsonWebToken,
+  isSensitiveRecordedKey,
+  namesSensitiveData,
+  redactSensitiveQuery,
+  reportWithheld,
+} from './debug-session-sensitive';
+
 export interface DebugSessionReference {
   readonly path: string;
   readonly fingerprint: string;
@@ -98,7 +106,14 @@ export function redactDebugSessionReferences(
     return `craft-ref:${fingerprint}`;
   };
   let nesting = 0;
-  const visit = (current: unknown, currentPath: string): unknown => {
+  // `withheld`: an ancestor key is sensitive, so every text and number below is.
+  const visit = (
+    current: unknown,
+    currentPath: string,
+    withheld: boolean,
+  ): unknown => {
+    if (typeof current === 'number' && withheld)
+      return replace(String(current), currentPath);
     if (typeof current === 'string') {
       if (PLACEHOLDER_VALUE.test(current)) return current;
       if (nesting < MAX_NESTED_JSON_DEPTH) {
@@ -108,40 +123,37 @@ export function redactDebugSessionReferences(
         );
         if (nested) {
           nesting += nested.levels;
-          let encoded = visit(nested.value, currentPath);
+          let encoded = visit(nested.value, currentPath, withheld);
           nesting -= nested.levels;
           for (let level = 0; level < nested.levels; level += 1)
             encoded = JSON.stringify(encoded);
           return encoded;
         }
       }
-      if (
-        isReferenceValue(current, currentPath) ||
-        isSensitivePath(currentPath)
-      )
+      if (withheld || isReferenceValue(current, currentPath))
         return replace(current, currentPath);
       return current;
     }
     if (Array.isArray(current)) {
       return current.map((item, index) =>
-        visit(item, `${currentPath}[${index}]`),
+        visit(item, `${currentPath}[${index}]`, withheld),
       );
     }
     if (isRecord(current)) {
       return Object.fromEntries(
-        Object.entries(current).map(([key, item]) => [
-          key,
-          visit(item, `${currentPath}.${escapePathKey(key)}`),
-        ]),
+        Object.entries(current).map(([key, item]) => {
+          const childPath = `${currentPath}.${escapePathKey(key)}`;
+          const sensitive = isSensitivePath(childPath, item);
+          if (sensitive && carriesText(item)) reportWithheld('HTTP body', key);
+          return [key, visit(item, childPath, withheld || sensitive)];
+        }),
       );
     }
     return current;
   };
-  return { value: visit(value, path), refs };
+  return { value: visit(value, path, isSensitivePath(path, value)), refs };
 }
 
-const SENSITIVE_KEY_PATTERN =
-  /password|passwd|secret|token|authorization|cookie|api[-_]?key|private[-_]?key/i;
 const PLACEHOLDER_VALUE = /^craft-ref:[a-f0-9]{16}$/i;
 
 /**
@@ -159,11 +171,25 @@ export function createDebugSessionReferenceRedactor<Context>(
   let salt: string | undefined;
   const fingerprintSensitive = (value: unknown, sessionSalt: string) => {
     const seen = new WeakSet<object>();
-    const visit = (current: unknown): unknown => {
+    const visit = (
+      current: unknown,
+      isSensitive: typeof isSensitiveRecordedKey,
+    ): unknown => {
+      if (typeof current === 'string') {
+        // JSON encoded in a text, on the shared verdict only.
+        const nested = decodeNestedJsonText(current, MAX_NESTED_JSON_DEPTH);
+        if (!nested) return current;
+        const decoded = JSON.stringify(nested.value);
+        let encoded = JSON.stringify(visit(nested.value, namesSensitiveData));
+        if (encoded === decoded) return current;
+        for (let level = 1; level < nested.levels; level += 1)
+          encoded = JSON.stringify(encoded);
+        return encoded;
+      }
       if (Array.isArray(current)) {
         if (seen.has(current)) return current;
         seen.add(current);
-        return current.map(visit);
+        return current.map((item) => visit(item, isSensitive));
       }
       if (!isRecord(current)) return current;
       if (seen.has(current)) return current;
@@ -172,14 +198,22 @@ export function createDebugSessionReferenceRedactor<Context>(
         Object.entries(current).map(([key, entry]) => [
           key,
           typeof entry === 'string' &&
-          SENSITIVE_KEY_PATTERN.test(key) &&
+          isSensitive(key, entry) &&
           !PLACEHOLDER_VALUE.test(entry)
-            ? `craft-ref:${fingerprintDebugSessionReference(entry, sessionSalt)}`
-            : visit(entry),
+            ? reportedReference(key, entry, sessionSalt)
+            : visit(entry, isSensitive),
         ]),
       );
     };
-    return visit(value);
+    return visit(value, isSensitiveRecordedKey);
+  };
+  const reportedReference = (
+    key: string,
+    entry: string,
+    sessionSalt: string,
+  ) => {
+    if (entry) reportWithheld('recorded value', key);
+    return `craft-ref:${fingerprintDebugSessionReference(entry, sessionSalt)}`;
   };
   return {
     redactor: (value, context) =>
@@ -211,7 +245,10 @@ export function redactDebugSessionHeaders(
       normalizeHeaderReference(name, value),
       sessionSalt,
     );
-    if (SENSITIVE_HEADER_PATTERN.test(name) || isReferenceValue(value)) {
+    const sensitive =
+      SENSITIVE_HEADER_PATTERN.test(name) || namesSensitiveData(name, value);
+    if (sensitive) reportWithheld('HTTP header', name);
+    if (sensitive || isReferenceValue(value)) {
       output[name] = `craft-ref:${fingerprint}`;
       refs.push({
         path: `headers.${name.toLowerCase()}`,
@@ -258,7 +295,10 @@ export function redactDebugSessionUrl(
       })
       .join('/');
     for (const [key, value] of [...parsed.searchParams.entries()]) {
-      if (!isReferenceValue(value)) continue;
+      const sensitive =
+        !PLACEHOLDER_VALUE.test(value) && namesSensitiveData(key, value);
+      if (sensitive) reportWithheld('URL parameter', key);
+      if (!sensitive && !isReferenceValue(value)) continue;
       const fingerprint = fingerprintDebugSessionReference(value, sessionSalt);
       refs.push({
         path: `url.search.${escapePathKey(key)}`,
@@ -267,6 +307,10 @@ export function redactDebugSessionUrl(
       });
       parsed.searchParams.set(key, `craft-ref:${fingerprint}`);
     }
+    // Credentials of the URL itself, and the parameters of an OAuth fragment.
+    parsed.username = '';
+    parsed.password = '';
+    parsed.hash = redactSensitiveQuery(parsed.hash);
     const formatted =
       parsed.origin === 'http://craft.invalid'
         ? `${parsed.pathname}${parsed.search}${parsed.hash}`
@@ -287,7 +331,9 @@ export function redactDebugSessionUrlEncoded(
   const params = new URLSearchParams(value);
   const refs: DebugSessionReference[] = [];
   for (const [name, rawValue] of [...params.entries()]) {
-    if (!isReferenceValue(rawValue, `${path}.${escapePathKey(name)}`)) continue;
+    const childPath = `${path}.${escapePathKey(name)}`;
+    if (isSensitivePath(childPath, rawValue)) reportWithheld('form body', name);
+    else if (!isReferenceValue(rawValue, childPath)) continue;
     const fingerprint = fingerprintDebugSessionReference(rawValue, sessionSalt);
     refs.push({
       path: `${path}.${escapePathKey(name)}`,
@@ -300,8 +346,8 @@ export function redactDebugSessionUrlEncoded(
 }
 
 function isReferenceValue(value: string, path = ''): boolean {
-  if (UUID_PATTERN.test(value)) return true;
-  if (isSensitivePath(path)) return true;
+  if (UUID_PATTERN.test(value) || isJsonWebToken(value)) return true;
+  if (isSensitivePath(path, value)) return true;
   if (value.length > 512) return false;
   const field = lastPathKey(path) ?? '';
   // Prose is never an identifier; words joined by dashes (a slug) or by
@@ -360,6 +406,13 @@ function shannonEntropy(value: string): number {
   return entropy;
 }
 
+/** Something a withheld key would actually leave out of the recording. */
+function carriesText(value: unknown): boolean {
+  if (typeof value === 'string')
+    return value !== '' && !PLACEHOLDER_VALUE.test(value);
+  return typeof value === 'number' || (typeof value === 'object' && !!value);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -371,10 +424,11 @@ function escapePathKey(value: string): string {
 }
 
 /** `token`, `accessToken`, `access_token`, `clientSecret`, `client_secret`… */
-function isSensitivePath(path: string): boolean {
+function isSensitivePath(path: string, value: unknown = ''): boolean {
   const key = lastPathKey(path);
   if (key === undefined) return false;
   return (
+    namesSensitiveData(key, value) ||
     /^(?:authorization|cookie|set-cookie|password|passwd|secret|token|api[-_]?key|private[-_]?key)$/i.test(
       key,
     ) ||

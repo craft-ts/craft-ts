@@ -1,4 +1,14 @@
 import {
+  isSensitiveRecordedField,
+  isSensitiveRecordedKey,
+  maskJsonWebTokens,
+  namesSensitiveData,
+  recordedFieldName,
+  redactSensitiveQuery,
+  reportWithheld,
+  WITHHELD_VALUE,
+} from './debug-session-sensitive';
+import {
   activateCraftRandomRuntime,
   behaviorSubject,
   connectCraftReplayTransportCapture,
@@ -499,8 +509,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+/** JSON text nested in a recorded string is followed this many times at most. */
+const MAX_ENCODED_DEPTH = 3;
+
 export function defaultSendContextRedactor(value: unknown): unknown {
+  return redactRecordedValue(value, isSensitiveRecordedKey, 0);
+}
+
+function redactRecordedValue(
+  value: unknown,
+  isSensitive: (key: string, entry: unknown) => boolean,
+  depth: number,
+): unknown {
   const seen = new WeakSet<object>();
+  const withhold = (name: string, entry: unknown): string => {
+    if (
+      entry !== undefined &&
+      entry !== null &&
+      entry !== '' &&
+      entry !== WITHHELD_VALUE
+    )
+      reportWithheld('recorded value', name);
+    return WITHHELD_VALUE;
+  };
   const visit = (current: unknown): unknown => {
     if (current instanceof Error) {
       return {
@@ -509,6 +540,7 @@ export function defaultSendContextRedactor(value: unknown): unknown {
       };
     }
     if (current instanceof Date) return current;
+    if (typeof current === 'string') return redactRecordedText(current, depth);
     if (Array.isArray(current)) {
       if (seen.has(current)) return '[Circular]';
       seen.add(current);
@@ -517,14 +549,36 @@ export function defaultSendContextRedactor(value: unknown): unknown {
     if (!isRecord(current)) return current;
     if (seen.has(current)) return '[Circular]';
     seen.add(current);
+    // Positional arguments carry no name: the method they are given to does.
+    const address = current['address'];
+    const secretCall =
+      typeof address === 'string' &&
+      Array.isArray(current['args']) &&
+      isSensitiveRecordedKey(address);
     return Object.fromEntries(
       Object.entries(current).map(([key, entry]) => {
         const isSafeReferencePlaceholder =
           typeof entry === 'string' && /^craft-ref:[a-f0-9]{16}$/i.test(entry);
-        return /password|passwd|secret|token|authorization|cookie|api[-_]?key|private[-_]?key/i.test(
-          key,
-        ) && !isSafeReferencePlaceholder
-          ? [key, '[REDACTED]']
+        if (isSafeReferencePlaceholder) return [key, entry];
+        if (secretCall && key === 'args')
+          return [
+            key,
+            (entry as unknown[]).map((arg) =>
+              typeof arg === 'boolean' || arg === null
+                ? arg
+                : withhold(address as string, arg),
+            ),
+          ];
+        // A persisted entry: `{ storeName, key, value }` names its value.
+        if (
+          key === 'value' &&
+          typeof current['storeName'] === 'string' &&
+          typeof current['key'] === 'string' &&
+          isSensitive(current['key'], entry)
+        )
+          return [key, withhold(current['key'], entry)];
+        return isSensitive(key, entry)
+          ? [key, withhold(key, entry)]
           : [key, visit(entry)];
       }),
     );
@@ -532,8 +586,48 @@ export function defaultSendContextRedactor(value: unknown): unknown {
   return visit(value);
 }
 
+/** The value a source named after a secret emitted, with or without wrapper. */
+function withholdEmission(payload: unknown, name: string): unknown {
+  if (typeof payload === 'boolean' || payload === null) return payload;
+  reportWithheld('source value', name);
+  if (!isRecord(payload) || !isRecord(payload['replayInvocation']))
+    return WITHHELD_VALUE;
+  return {
+    value: WITHHELD_VALUE,
+    replayInvocation: {
+      ...payload['replayInvocation'],
+      args: [WITHHELD_VALUE],
+    },
+  };
+}
+
+/**
+ * A text keeps its exact form unless something in it has to go: a secret under
+ * a name in JSON it encodes, a token in a URL, or a JSON Web Token.
+ */
+function redactRecordedText(text: string, depth: number): string {
+  if (depth < MAX_ENCODED_DEPTH && /^\s*[[{]/.test(text)) {
+    try {
+      const decoded = JSON.parse(text) as unknown;
+      // Only the shared verdict here: a body was never filtered on the loose
+      // words, and `tokenExpiresAt` or `passwordPolicy` are needed to replay.
+      const redacted = JSON.stringify(
+        redactRecordedValue(decoded, namesSensitiveData, depth + 1),
+      );
+      if (redacted !== JSON.stringify(decoded)) return redacted;
+      return maskJsonWebTokens(text);
+    } catch {
+      // Not JSON after all: treat it as any text.
+    }
+  }
+  const masked = maskJsonWebTokens(text);
+  return /^(?:https?:|wss?:|[/?#])\S*$/i.test(masked)
+    ? redactSensitiveQuery(masked)
+    : masked;
+}
+
 function redactSensitiveText(value: string): string {
-  return value
+  return maskJsonWebTokens(value)
     .replace(
       /((?:password|passwd|secret|token|authorization|cookie|api[-_]?key|private[-_]?key)\s*[:=]\s*)(["']?)[^\s"'&,;]+/gi,
       '$1[REDACTED]',
@@ -722,15 +816,23 @@ export function createSendContextSession(
         timestamp: Date.now(),
         elapsedMs: enriched.elapsedMs ?? session.elapsedTime(),
       };
+      const secretEmission =
+        full.source === 'source$' &&
+        isSensitiveRecordedKey(full.replayAddress ?? full.name ?? '');
       const serialized: SendContextEvent = {
         ...full,
         ...(full.payload !== undefined
           ? {
-              payload: serializeField(full.payload, {
-                kind: full.kind,
-                phase: full.phase,
-                field: 'payload',
-              }),
+              payload: serializeField(
+                secretEmission
+                  ? withholdEmission(full.payload, full.name ?? 'source$')
+                  : full.payload,
+                {
+                  kind: full.kind,
+                  phase: full.phase,
+                  field: 'payload',
+                },
+              ),
             }
           : {}),
         ...(full.response !== undefined
@@ -1084,12 +1186,7 @@ export function provideSendContextSession(
         element instanceof HTMLInputElement ||
         element instanceof HTMLTextAreaElement ||
         element instanceof HTMLSelectElement;
-      const sensitive =
-        form &&
-        ((element instanceof HTMLInputElement && element.type === 'password') ||
-          /password|secret|token|authorization|cookie/i.test(
-            `${element.getAttribute('name') ?? ''} ${element.id}`,
-          ));
+      const sensitive = form && isSensitiveRecordedField(element);
       const event = interaction.event;
       if (ɵwasReplayDomEventCaptured(event)) return next();
       const explicitlyOptedIn =
@@ -1105,6 +1202,14 @@ export function provideSendContextSession(
         form && explicitlyOptedIn && (!sensitive || sensitiveCaptureAllowed)
           ? element.value
           : undefined;
+      if (form && explicitlyOptedIn && value === undefined && element.value)
+        reportWithheld('form field', recordedFieldName(element));
+      // The characters typed in a sensitive field spell its value.
+      const typedSecret =
+        sensitive &&
+        !sensitiveCaptureAllowed &&
+        event instanceof KeyboardEvent &&
+        event.key.length === 1;
       const replayTarget = ɵcaptureCraftReplayTarget(
         element,
         event instanceof MouseEvent
@@ -1163,7 +1268,7 @@ export function provideSendContextSession(
             : {}),
           ...(value === undefined ? {} : { value }),
           ...(target === undefined ? {} : { target }),
-          ...(event instanceof KeyboardEvent
+          ...(event instanceof KeyboardEvent && !typedSecret
             ? { key: event.key, code: event.code }
             : {}),
           ...(event instanceof MouseEvent
@@ -1361,10 +1466,13 @@ function redactReplayUrl(value: string): string {
     url.username = '';
     url.password = '';
     for (const key of [...url.searchParams.keys()]) {
-      if (/password|passwd|secret|token|authorization|cookie|key/i.test(key)) {
-        url.searchParams.set(key, '[REDACTED]');
+      // `key` alone has always been withheld from a recorded URL.
+      if (/key/i.test(key) || isSensitiveRecordedKey(key)) {
+        if (url.searchParams.get(key)) reportWithheld('URL parameter', key);
+        url.searchParams.set(key, WITHHELD_VALUE);
       }
     }
+    url.hash = redactSensitiveQuery(url.hash);
     return url.href;
   } catch {
     return value;

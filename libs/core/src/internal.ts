@@ -25,6 +25,11 @@ export type {
 } from './lib/stream-kernel/craft-stream-carrier';
 export type { CraftStreamPipe as ɵCraftStreamPipe } from './lib/stream-kernel/craft-stream-pipe.generated';
 export { ɵinjectCraftSecurityPolicy } from './lib/craft-security';
+export {
+  isSensitiveName as ɵisSensitiveName,
+  isSensitiveFieldName as ɵisSensitiveFieldName,
+} from './lib/craft-sensitive-name';
+export { isSensitiveControl as ɵisSensitiveControl } from './lib/dev-tools-page-actor';
 export { ɵcreateCraftProgram } from './lib/craft-gen';
 export { ɵretrySchedule } from './lib/craft-program-operators';
 export {

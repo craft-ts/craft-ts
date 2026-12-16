@@ -345,6 +345,20 @@ describe('Craft transfer redaction', () => {
   });
 });
 
+function registryOfQuery(value: unknown) {
+  const { injector } = setupCraftServiceTest();
+  const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
+  registry.register('query:profile', {
+    kind: 'query',
+    name: 'profile',
+    hostTags: [],
+    read: () => value,
+    write: () => undefined,
+    status: () => 'resolved',
+  });
+  return registry;
+}
+
 function holding(values: Record<string, unknown>) {
   const { injector } = setupCraftServiceTest();
   const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
@@ -396,5 +410,307 @@ describe('Craft transfer of repeated instances', () => {
     await Promise.resolve();
 
     expect(value).toBe('initial');
+  });
+});
+
+/**
+ * The verdict of the built-in filter, name by name. Changing what it recognises
+ * means changing a line here: it cannot happen as a side effect of a pattern.
+ */
+const WITHHELD: readonly (readonly [name: string, why: string])[] = [
+  // Already recognised before camelCase names were: they must stay so.
+  ['token', 'bearer value'],
+  ['password', 'password'],
+  ['pass', 'password, when it is the whole word of the name'],
+  ['secret', 'secret'],
+  ['apiKey', 'API key'],
+  ['api_key', 'API key'],
+  ['privateKey', 'private key'],
+  ['authorization', 'Authorization header'],
+  ['cookie', 'cookie string'],
+  ['session', 'session object, bare'],
+  ['session_id', 'recognised so far: nothing that was kept starts to travel'],
+  ['access_token', 'authentication token'],
+  // Tokens
+  ['accessToken', 'authentication token'],
+  ['refreshToken', 'authentication token, long-lived'],
+  ['authToken', 'authentication token'],
+  ['idToken', 'identity token, a signed credential'],
+  ['sessionToken', 'what authenticates a session, unlike its id'],
+  ['csrfToken', 'anti-forgery token, bound to one user'],
+  ['resetToken', 'password reset token'],
+  ['auth.token', 'authentication token, dotted'],
+  ['GITHUB_TOKEN', 'environment style'],
+  ['tokenValue', 'the value of a token is the token'],
+  // Plural tokens only when a word says they authenticate.
+  ['authTokens', 'authentication tokens'],
+  ['accessTokens', 'authentication tokens'],
+  ['refreshTokens', 'authentication tokens'],
+  // Passwords
+  ['userPassword', 'password'],
+  ['newPassword', 'password typed in a form'],
+  ['confirmPassword', 'password typed in a form'],
+  ['password2', 'password typed twice'],
+  ['passwords', 'the fields of a change-password form'],
+  ['passwordHash', 'can be cracked offline'],
+  ['passwordConfirmation', 'password typed in a form'],
+  ['userPwd', 'usual abbreviation'],
+  ['passwd', 'usual abbreviation'],
+  ['passcode', 'password by another name'],
+  // Secrets, keys and credentials
+  ['clientSecret', 'OAuth client secret'],
+  ['secrets', 'a map of secrets'],
+  ['secretAnswer', 'the answer to a recovery question'],
+  ['secretKey', 'signing secret'],
+  ['secretAccessKey', 'cloud provider secret'],
+  ['signingKey', 'signing secret'],
+  ['encryptionKey', 'encryption secret'],
+  ['apiKeys', 'API keys'],
+  ['APIKey', 'API key, acronym casing'],
+  ['jwt', 'signed credential'],
+  ['userJWT', 'signed credential'],
+  ['credential', 'signed credential of identity providers'],
+  ['credentials', 'login and password, or keys'],
+  ['sessionCookie', 'what authenticates a session'],
+  ['proxyAuthorization', 'Proxy-Authorization header'],
+  ['authorizationHeader', 'Authorization header'],
+];
+
+const SENT: readonly (readonly [name: string, why: string])[] = [
+  // Sessions: an identifier or a domain object, not the credential itself.
+  ['sessionId', 'opaque identifier, used in routes and recordings'],
+  ['sessionIds', 'opaque identifiers'],
+  ['userSession', 'domain object; its token fields are filtered one by one'],
+  ['currentSession', 'domain object: recording, course, game…'],
+  ['sessions', 'a list of sessions'],
+  ['sessionKey', 'usually the key of a storage entry'],
+  // Tokens that authenticate nobody.
+  ['tokens', 'design tokens, lexer tokens, LLM usage'],
+  ['designTokens', 'design system'],
+  ['maxTokens', 'LLM setting'],
+  ['colorToken', 'design system'],
+  ['designTokenValue', 'design system'],
+  ['nextPageToken', 'pagination cursor the browser sends back'],
+  ['continuationToken', 'pagination cursor'],
+  ['cancellationToken', 'cancellation handle'],
+  // A word about a secret is not the secret.
+  ['tokenId', 'identifier of a token'],
+  ['tokenExpiresAt', 'date'],
+  ['tokenCount', 'number of tokens'],
+  ['passwordPolicy', 'rules shown to the user'],
+  ['passwordStrength', 'score'],
+  ['secretQuestion', 'the question is shown to the user'],
+  ['cookieConsent', 'consent choice'],
+  ['cookies', 'often consent categories: too ambiguous'],
+  ['credentialId', 'identifier of a credential'],
+  // Homonyms.
+  ['boardingPass', 'a document'],
+  ['passKey', 'WebAuthn: the server side holds no secret'],
+  ['passengers', 'unrelated word'],
+  ['publicKey', 'public by definition'],
+  ['accessKey', 'keyboard shortcut attribute'],
+  ['idempotencyKey', 'request identifier'],
+  ['paymentAuthorization', 'business record'],
+  ['author', 'unrelated word'],
+  // Known misses: transfer.allow and transfer.redact decide for these.
+  ['userPass', 'ambiguous with boardingPass'],
+  ['accesstoken', 'no word boundary to read'],
+  ['otp', 'not recognised'],
+  ['pin', 'ambiguous with a map pin'],
+];
+
+const LEAK = 'LEAKED-VALUE';
+
+// A fresh `redact` per capture: each test sees its warnings printed again.
+const transferred = (values: Record<string, unknown>) =>
+  captureCraftTransferSnapshot(holding(values), {
+    policy: createCraftSecurityPolicy({
+      transfer: { mode: 'legacy', redact: {} },
+    }).transfer,
+  }).values;
+
+describe('Craft transfer built-in filter on names', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const spyWarn = () =>
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  it.each(WITHHELD)('withholds the primitive %s (%s)', (name) => {
+    const warn = spyWarn();
+
+    expect(
+      transferred({ [`component:App#2 / state:${name}#1`]: LEAK }),
+    ).toEqual({});
+    expect(warn.mock.calls).toEqual([
+      [expect.stringContaining('CRAFT_TRANSFER_SENSITIVE_WITHHELD')],
+    ]);
+    expect(warn.mock.calls[0][0]).toContain(`state:${name}`);
+    expect(warn.mock.calls[0][0]).not.toContain(LEAK);
+  });
+
+  // An object sent with a hole looks complete to the browser, which then does
+  // not load it again: the whole primitive stays on the server.
+  it.each(WITHHELD)('withholds a primitive holding the key %s (%s)', (name) => {
+    const warn = spyWarn();
+
+    const values = transferred({
+      'component:App#2 / state:user#1': { id: 1, list: [{ [name]: LEAK }] },
+    });
+
+    expect(values).toEqual({});
+    expect(warn.mock.calls).toEqual([
+      [expect.stringContaining('CRAFT_TRANSFER_SENSITIVE_WITHHELD')],
+    ]);
+    expect(warn.mock.calls[0][0]).toContain(`key "${name}"`);
+    expect(warn.mock.calls[0][0]).not.toContain(LEAK);
+  });
+
+  it.each(SENT)('sends the primitive and the key %s (%s)', (name) => {
+    const warn = spyWarn();
+
+    const values = transferred({
+      [`component:App#2 / state:${name}#1`]: 'public',
+      'component:App#2 / state:user#1': { [name]: 'public' },
+    });
+
+    expect(Object.values(values)).toEqual(['public', { [name]: 'public' }]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('lets a boolean or null travel under a camelCase name', () => {
+    const warn = spyWarn();
+
+    const values = transferred({
+      'component:App#2 / state:showPassword#1': true,
+      'component:App#2 / state:accessToken#1': null,
+      'component:App#2 / state:form#1': { hasSecret: false, authToken: null },
+    });
+
+    expect(Object.values(values)).toEqual([
+      true,
+      null,
+      { hasSecret: false, authToken: null },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('says so for a camelCase primitive listed in transfer.allow', () => {
+    const warn = spyWarn();
+    const policy = {
+      mode: 'allowlist',
+      allow: ['component:App / state:accessToken'],
+    } as const;
+    const registry = holding({ 'component:App#2 / state:accessToken#1': LEAK });
+
+    expect(captureCraftTransferSnapshot(registry, { policy }).values).toEqual(
+      {},
+    );
+    captureCraftTransferSnapshot(registry, { policy });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(
+      'CRAFT_TRANSFER_SENSITIVE_WITHHELD',
+    );
+    expect(warn.mock.calls[0][0]).toContain('is listed in transfer.allow');
+  });
+
+  it('warns once for a server that builds its policy at each request', () => {
+    const warn = spyWarn();
+
+    for (let request = 0; request < 2; request++) {
+      captureCraftTransferSnapshot(
+        holding({ 'component:Server#2 / state:user#1': { authToken: LEAK } }),
+        {
+          policy: createCraftSecurityPolicy({ transfer: { mode: 'legacy' } })
+            .transfer,
+        },
+      );
+    }
+
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('primes nothing from an object holding a withheld key', () => {
+    spyWarn();
+    const snapshot = captureCraftTransferSnapshot(
+      holding({
+        'component:App#2 / state:user#1': { id: 1, accessToken: LEAK },
+      }),
+    );
+    const browser = holding({});
+    let restored: unknown = 'initial';
+    primeCraftTransferSnapshot(browser, snapshot);
+    browser.register('component:App / state:user', {
+      kind: 'state',
+      name: 'user',
+      hostTags: ['component:App'],
+      read: () => restored,
+      write: (value) => {
+        restored = value;
+      },
+    });
+
+    expect(snapshot.values).toEqual({});
+    expect(restored).toBe('initial');
+  });
+
+  it('sends no query status for a value holding a withheld key', () => {
+    const warn = spyWarn();
+    const snapshot = captureCraftTransferSnapshot(
+      registryOfQuery({ user: { id: 1 }, refreshToken: LEAK, password: LEAK }),
+    );
+
+    expect(snapshot).toEqual({ version: 1, values: {}, queries: {} });
+    // Every key to rename is named, not only the first one.
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      expect.stringContaining('key "refreshToken" of "query:profile"'),
+      expect.stringContaining('key "password" of "query:profile"'),
+    ]);
+  });
+
+  it('judges a delimited key by its name alone, unless nothing would be sent', () => {
+    spyWarn();
+
+    expect(
+      transferred({ 'component:App#2 / state:form#1': { token: null } }),
+    ).toEqual({});
+    expect(
+      Object.values(
+        transferred({
+          'component:App#2 / state:form#1': { id: 1, token: undefined },
+        }),
+      ),
+    ).toEqual([{ id: 1, token: undefined }]);
+  });
+
+  it('does not let a redactor bring back a withheld primitive', () => {
+    spyWarn();
+
+    expect(
+      captureCraftTransferSnapshot(
+        holding({
+          'component:App#2 / state:account#1': { id: 1, accessToken: LEAK },
+        }),
+        {
+          policy: createCraftSecurityPolicy({
+            transfer: {
+              mode: 'legacy',
+              redact: { 'component:App / state:account': () => ({ id: 1 }) },
+            },
+          }).transfer,
+        },
+      ).values,
+    ).toEqual({});
+  });
+
+  it('says so when a host name withholds everything under it', () => {
+    const warn = spyWarn();
+
+    expect(
+      transferred({ 'component:password-reset / state:email#1': 'a@b.c' }),
+    ).toEqual({});
+    expect(warn.mock.calls[0]?.[0]).toContain(
+      'CRAFT_TRANSFER_SENSITIVE_WITHHELD',
+    );
   });
 });

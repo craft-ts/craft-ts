@@ -8,6 +8,11 @@ import {
   redactDebugSessionReferences,
   type DebugSessionReference,
 } from './debug-session-references';
+import {
+  isSensitiveRecordedKey,
+  namesSensitiveData,
+  reportWithheld,
+} from './debug-session-sensitive';
 
 export const INITIAL_BROWSER_STORAGE_EVENT = 'browser-storage-initial';
 /** Emitted whenever the origin storage differs from its last capture. */
@@ -101,7 +106,8 @@ export function redactBrowserStorageSnapshotForArchive(
     refs,
   );
   const cookies = snapshot.cookies.map((cookie, index) => {
-    if (!/(?:auth|session|token|secret|csrf)/i.test(cookie.name)) return cookie;
+    if (!isSensitiveStorageName(cookie.name)) return cookie;
+    reportWithheld('cookie', cookie.name);
     const fingerprint = fingerprintDebugSessionReference(cookie.value, salt);
     refs.push({
       path: `storage.cookies[${index}].value`,
@@ -130,11 +136,18 @@ function redactStoragePairs(
   refs: DebugSessionReference[],
 ): BrowserStorageSnapshot['localStorage'] {
   return entries.map(([key, originalValue], index) => {
-    if (!/(?:auth|session|token|secret|csrf)/i.test(key))
-      return [key, originalValue] as const;
+    if (!isSensitiveStorageName(key)) return [key, originalValue] as const;
+    reportWithheld(storeName, key);
     let value = originalValue;
     try {
       const parsed: unknown = JSON.parse(originalValue);
+      // A lone text or number, or an object under a secret's name, is the
+      // secret itself. A stored session keeps its shape for the replay.
+      if (
+        typeof parsed !== 'object' ||
+        (namesSensitiveData(key, parsed) && !/session/i.test(key))
+      )
+        throw new Error('withhold the whole value');
       const redacted = redactDebugSessionReferences(
         parsed,
         salt,
@@ -154,6 +167,14 @@ function redactStoragePairs(
     }
     return [key, value] as const;
   });
+}
+
+/** `auth`, `session` and `csrf` are storage words on top of the shared ones. */
+function isSensitiveStorageName(name: string): boolean {
+  return (
+    /(?:auth|session|token|secret|csrf)/i.test(name) ||
+    isSensitiveRecordedKey(name)
+  );
 }
 
 type CookieSnapshot = Readonly<{

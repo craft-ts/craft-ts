@@ -28,9 +28,7 @@ import {
 const scriptPath = fileURLToPath(import.meta.url);
 const workspaceRoot = resolve(dirname(scriptPath), '..');
 const supportedBumps = new Set(['patch', 'minor', 'major']);
-// Tracked files that the release checks rewrite, restored before the release
-// commit. Every entry must be tracked: `git restore` fails on an unknown path.
-export const releaseCheckArtifacts = [
+const releaseCheckArtifacts = [
   '.craft/review-app-style-graph.json',
   'apps/debug-session-dashboard/architecture/catalog.ts',
   'apps/demo/architecture/catalog.ts',
@@ -38,7 +36,11 @@ export const releaseCheckArtifacts = [
   'apps/demo-with-server-function/architecture/catalog.ts',
   'apps/demo-ssr/architecture/catalog.ts',
   'apps/quickstart-effect/architecture/catalog.ts',
+  'apps/log-server/tsconfig.tsbuildinfo',
   'libs/style-testing/attestation-app/architecture/catalog.ts',
+  'packages/function-registry-mcp/tsconfig.tsbuildinfo',
+  'packages/log-mcp/tsconfig.tsbuildinfo',
+  'packages/session-trace/tsconfig.tsbuildinfo',
 ];
 
 function run(command, args, options = {}) {
@@ -138,18 +140,9 @@ function syncDemoEslint(sourceDemoRoot, targetDemoRoot, targetManifest) {
   }
 
   cpSync(sourceConfig, join(targetDemoRoot, 'eslint.config.mjs'));
-  // In the workspace the rules are read from the dev-tools sources; the
-  // exported demo reads them from the installed package.
-  const rules = readFileSync(
+  cpSync(
     join(sourceDemoRoot, 'craft-eslint-rules.mjs'),
-    'utf8',
-  );
-  writeFileSync(
     join(targetDemoRoot, 'craft-eslint-rules.mjs'),
-    rules.replaceAll(
-      '../../libs/dev-tools/src/eslint-rules/index.cjs',
-      '@craft-ts/dev-tools/eslint-rules',
-    ),
   );
   rmSync(join(targetDemoRoot, 'eslint.config.js'), { force: true });
 
@@ -169,20 +162,14 @@ function syncDemoEslint(sourceDemoRoot, targetDemoRoot, targetManifest) {
 }
 
 /**
- * An exported demo type-checks like the workspace does: `tsc` is TypeScript 7
- * (`@typescript/native`), while `typescript` stays for the tools that need its
- * JavaScript API.
+ * A demo builds with `tsc`, and the package manager links that command to the
+ * last TypeScript it installs: next to `typescript`, the `@typescript/native`
+ * alias (TS 7, a native binary) takes `tsc` over, and a native binary does not
+ * run in StackBlitz. The exported demos only need the JavaScript compiler.
  */
-function syncDemoTypeScript(targetManifest) {
-  const workspaceManifest = readJson(join(workspaceRoot, 'package.json'));
-  targetManifest.devDependencies ??= {};
-  for (const dependency of ['@typescript/native', 'typescript']) {
-    const version = workspaceManifest.devDependencies?.[dependency];
-    if (!version) {
-      throw new Error(`Missing workspace TypeScript dependency: ${dependency}`);
-    }
-    delete targetManifest.dependencies?.[dependency];
-    targetManifest.devDependencies[dependency] = version;
+function dropNativeTypeScript(targetManifest) {
+  for (const field of ['dependencies', 'devDependencies']) {
+    delete targetManifest[field]?.['@typescript/native'];
   }
 }
 
@@ -286,11 +273,9 @@ export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   targetManifest.dependencies['@craft-ts/i18n'] = version;
   targetManifest.dependencies['@craft-ts/style'] = version;
   targetManifest.dependencies['@craft-ts/ui'] = version;
-  targetManifest.dependencies['@craft-ts/ai'] = version;
-  targetManifest.dependencies['@craft-ts/stream'] = version;
   targetManifest.devDependencies ??= {};
   targetManifest.devDependencies['@craft-ts/style-testing'] = version;
-  syncDemoTypeScript(targetManifest);
+  dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
 
   removeDemoPackageLock(targetDemoRoot);
@@ -317,19 +302,6 @@ export function syncEffectDemoWorkspace(
   rmSync(target, { recursive: true, force: true });
   cpSync(source, target, { recursive: true });
 
-  // The sources import `virtual:craft-style.css`, which only the `craftStyle()`
-  // plugin of this configuration provides.
-  const standaloneViteConfig = join(
-    sourceDemoRoot,
-    'vite.config.standalone.ts',
-  );
-  if (!existsSync(standaloneViteConfig)) {
-    throw new Error(
-      `Missing standalone Effect demo Vite config: ${standaloneViteConfig}`,
-    );
-  }
-  cpSync(standaloneViteConfig, join(targetDemoRoot, 'vite.config.ts'));
-
   const workspaceManifest = readJson(join(workspaceRoot, 'package.json'));
   const effectVersion =
     workspaceManifest.dependencies?.effect ??
@@ -354,14 +326,11 @@ export function syncEffectDemoWorkspace(
   targetManifest.dependencies['@craft-ts/effect'] = version;
   targetManifest.dependencies['@craft-ts/i18n'] = version;
   targetManifest.dependencies['@craft-ts/i18n-effect'] = version;
-  targetManifest.dependencies['@craft-ts/stream'] = version;
-  targetManifest.dependencies['@craft-ts/stream-effect'] = version;
-  targetManifest.dependencies['@craft-ts/style'] = version;
   targetManifest.dependencies.effect = effectVersion;
   delete targetManifest.dependencies['@craft-ts/dev-tools'];
   targetManifest.devDependencies['@craft-ts/dev-tools'] = version;
   targetManifest.devDependencies.tslib = '^2.3.0';
-  syncDemoTypeScript(targetManifest);
+  dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
 
   removeDemoPackageLock(targetDemoRoot);

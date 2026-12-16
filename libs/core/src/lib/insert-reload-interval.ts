@@ -27,7 +27,7 @@ import {
  * ```ts
  * const todos = yield* query(
  *   'todos',
- *   { loader: loadTodos },
+ *   { params: () => true, loader: loadTodos },
  *   insertQueryPipe(
  *     insertQueryCache({ staleTime: 10_000 }),
  *     insertReloadInterval(30_000),

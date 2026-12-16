@@ -37,9 +37,11 @@ import type { SourceSubscribe } from './source$';
  * ```ts
  * const todos = yield* query(
  *   'todos',
- *   { loader: loadTodos },
- *   insertQueryCache({ staleTime: 30_000 }),
- *   insertReloadOnReconnect,
+ *   { params: () => true, loader: loadTodos },
+ *   insertQueryPipe(
+ *     insertQueryCache({ staleTime: 30_000 }),
+ *     insertReloadOnReconnect,
+ *   ),
  * );
  * ```
  */
@@ -84,9 +86,11 @@ export function* insertReloadOnReconnect<
  * ```ts
  * const todos = yield* query(
  *   'todos',
- *   { loader: loadTodos },
- *   insertQueryCache({ staleTime: 30_000 }),
- *   insertReloadOnVisible,
+ *   { params: () => true, loader: loadTodos },
+ *   insertQueryPipe(
+ *     insertQueryCache({ staleTime: 30_000 }),
+ *     insertReloadOnVisible,
+ *   ),
  * );
  * ```
  */
@@ -128,7 +132,7 @@ export function* insertReloadOnVisible<
  *
  * const stock = yield* query(
  *   'stock',
- *   { loader: loadStock },
+ *   { params: () => true, loader: loadStock },
  *   insertReloadOn(orderPlaced$),
  * );
  * ```

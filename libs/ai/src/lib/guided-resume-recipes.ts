@@ -1,3 +1,4 @@
+import { maskForAgent, maskTextForAgent } from './guided-resume-agent-view';
 import {
   ɵinjectCraftMethodReplayRegistry,
   ɵinjectCraftPrimitiveRegistry,
@@ -249,7 +250,7 @@ export async function runResumeRecipe(
           supervised: true,
           completedStep: index,
           nextStep: index + 1,
-          variables: context.variables,
+          variables: maskForAgent(context.variables),
           deviations: context.deviations,
         };
     }
@@ -298,7 +299,10 @@ export async function runResumeRecipe(
       context.nextStep,
       Math.max(0, recipe.steps.length - 1),
     );
-    const message = error instanceof Error ? error.message : String(error);
+    // The report and the thread are read by the agent.
+    const message = maskTextForAgent(
+      error instanceof Error ? error.message : String(error),
+    );
     const cleaned = await cleanupRun(recipe, context, runtime);
     await updateRun(runtime.logServerUrl, recipe.id, context.runId, {
       status: 'failed',
@@ -983,7 +987,9 @@ async function cleanupRun(
     } catch (error) {
       results.push({
         ok: false,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: maskTextForAgent(
+          error instanceof Error ? error.message : String(error),
+        ),
       });
     }
   }
