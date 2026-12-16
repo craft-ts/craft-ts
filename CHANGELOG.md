@@ -2,7 +2,7 @@
 
 Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.14" in the documentation (`resources/migration`).
 
-Read two parts before anything else: the changes of behaviour that no compiler reports, and, if your server transfers state to the browser, **Security**: the built-in filter on sensitive names never matched in 0.13, and it still lets camelCase names such as `accessToken` through.
+Read two parts before anything else: the changes of behaviour that no compiler reports, and, if your server transfers state to the browser, **Security**: in 0.13 the built-in filter on sensitive names never matched a primitive by its own name, and never recognised camelCase names such as `accessToken`.
 
 ### ⚠️ Breaking changes: behaviour that changes with no compile error
 
@@ -19,7 +19,7 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 - **List rows are no longer restored from the server:** the `#n` of a primitive address counts creations, so it cannot say which row an instance is, and a list rendered with other items in the browser showed one row the data of another. A transferred value is now taken only when the server had one instance of the declaration, the browser creates one, and neither is in a `forNode` row. Otherwise a `state` starts from its initializer, a query loads again and `CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged, even when both sides render the same list. The server no longer writes row values into the HTML: the snapshot gains an optional `untransferred` list of addresses. A 0.13 browser bundle rejects that field, so deploy server and browser together. To keep the transfer, hold the data in one primitive above the repeated part.
   - The rule counts instances and does not compare their inputs: outside `forNode`, two `ifNode` branches rendering one component with different inputs still give one instance on each side. Do not transfer such a primitive.
 - **The transfer allowlist can now send what it did not:** `transfer.allow` entries are matched without their `#n` ordinals. An entry that had silently stopped matching in 0.13 matches again, so check that every listed primitive may be written into the HTML.
-- **Fewer primitives are transferred:** one whose own name is treated as sensitive (`token`, `password`, `session`, …, see **Security**) now stays on the server. `CRAFT_TRANSFER_SENSITIVE_WITHHELD` reports it in `allowlist` mode; `legacy` mode says nothing.
+- **Fewer values are transferred:** a primitive or an object key whose name is treated as sensitive (`token`, `accessToken`, `password`, `session`, …, see **Security**) now stays on the server, and `CRAFT_TRANSFER_SENSITIVE_WITHHELD` reports it. A withheld primitive starts from its initializer or loads again. A withheld key does not: the object is restored without it.
 
 ### ⚠️ Breaking changes
 
@@ -90,11 +90,12 @@ Read two parts before anything else: the changes of behaviour that no compiler r
 
 ### Security
 
-- **SSR transfer: a primitive named `token` or `password` was written into the HTML in clear.** The built-in filter on sensitive names tested the primitive's address (`component:App#0 / state:token#1`), where the name is followed by `#`, which the filter did not accept as the end of a word. It therefore never matched a primitive by its own name. It now tests the name. Concerned: applications whose `transfer.mode` is `'allowlist'` (with such a primitive listed) or `'legacy'`. The default, `'deny'`, transfers nothing.
-- **The filter is not complete, and this release does not make it so.** It recognises `pass`, `password`, `secret`, `token`, `apiKey` / `api_key`, `privateKey`, `authorization`, `cookie` and `session` when they are the whole name, or a part of it set off by `_`, `-` or `:`. It does **not** recognise `accessToken`, `refreshToken`, `authToken`, `sessionId`, `passwordHash`, `clientSecret`, `userPassword`, `auth.token`, `jwt`, `credentials`, `tokens` or `passwords`, whether they name a primitive or an object key: those are sent.
+- **SSR transfer: a primitive named `token` or `password` was written into the HTML in clear.** The built-in filter on sensitive names tested the primitive's address (`component:App#0 / state:token#1`), where the name is followed by `#`, which the filter did not accept as the end of a word. It therefore never matched a primitive by its own name. It now tests the name. Concerned: applications whose `transfer.mode` is `'allowlist'` (with such a primitive listed) or `'legacy'`, and direct calls of `captureCraftTransferSnapshot` without a policy. The default, `'deny'`, transfers nothing.
+- **SSR transfer: camelCase names were never recognised.** `accessToken`, `refreshToken`, `authToken`, `passwordHash`, `clientSecret`, `userPassword`, `jwt` and `credentials` were sent, as primitive names and as object keys. The filter now also reads the words of a name and judges the last one, so `tokenExpiresAt` or `passwordPolicy` still travel, as do `sessionId`, `userSession`, `tokens`, `designTokens`, `nextPageToken` and `cookies`. Every value it withholds is reported with `CRAFT_TRANSFER_SENSITIVE_WITHHELD`, in `'legacy'` mode and for object keys too.
+- **It remains a safety net on names, not a protection.** It does not look for secrets inside values: a secret held under `value`, `data`, `userPass`, `accesstoken`, `otp` or inside a text is sent. What protects a secret is `transfer.mode: 'deny'` (the default), an explicit allowlist and `transfer.redact`.
 - **What to do:**
   - Do not rely on the filter. Use `mode: 'allowlist'`, list only what may be public, and give every listed primitive that can hold a secret a `transfer.redact` entry that removes it (returning `undefined` sends nothing for that primitive).
-  - Look at the HTML your server renders, in the snapshot script, for the values of your listed primitives.
+  - Look at the HTML your server renders, in the snapshot script, for the values of your listed primitives (of every primitive in `'legacy'` mode), including the fields inside them.
   - If a secret was rendered by 0.13 or earlier, rotate it and purge the caches that may hold those pages.
 
 ### Added
