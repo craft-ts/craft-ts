@@ -26,6 +26,7 @@ import {
   syncBuiltDocumentation,
   syncDemoWorkspace,
   syncEffectDemoWorkspace,
+  trackedArtifacts,
   untrackGeneratedReleaseFiles,
 } from './release-local.mjs';
 
@@ -145,6 +146,62 @@ test('explains how to synchronize a repository with its remote', () => {
       "  git -C '/tmp/craft docs' log --oneline --left-right HEAD...origin/main",
     ].join('\n'),
   );
+});
+
+test('keeps only the tracked release-check artifacts, so one ignored file does not abort the restore', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'craft-release-git-'));
+
+  try {
+    write(join(temporaryRoot, '.gitignore'), '*.tsbuildinfo\n');
+    write(
+      join(temporaryRoot, 'architecture/catalog.ts'),
+      'export const a = 1;\n',
+    );
+    write(join(temporaryRoot, 'tsconfig.tsbuildinfo'), '{}\n');
+    execFileSync('git', ['init', '--quiet', temporaryRoot]);
+    execFileSync('git', ['-C', temporaryRoot, 'add', '--all']);
+    execFileSync('git', [
+      '-C',
+      temporaryRoot,
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.test',
+      'commit',
+      '--quiet',
+      '--message',
+      'initial',
+    ]);
+
+    const artifacts = ['architecture/catalog.ts', 'tsconfig.tsbuildinfo'];
+
+    // The ignored build-info file is dropped; `git restore` would have failed
+    // on it and left the catalogue dirty.
+    assert.deepEqual(trackedArtifacts(temporaryRoot, artifacts), [
+      'architecture/catalog.ts',
+    ]);
+
+    write(
+      join(temporaryRoot, 'architecture/catalog.ts'),
+      'export const a = 2;\n',
+    );
+    execFileSync('git', [
+      '-C',
+      temporaryRoot,
+      'restore',
+      '--worktree',
+      '--',
+      ...trackedArtifacts(temporaryRoot, artifacts),
+    ]);
+    assert.equal(
+      readFileSync(join(temporaryRoot, 'architecture/catalog.ts'), 'utf8'),
+      'export const a = 1;\n',
+    );
+
+    assert.deepEqual(trackedArtifacts(temporaryRoot, []), []);
+  } finally {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  }
 });
 
 test('untracks generated release files without deleting their local copies', () => {
