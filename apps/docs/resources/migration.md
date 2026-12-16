@@ -214,6 +214,50 @@ An origin missing from the policy now fails at render time with
 and its `allowedSchemes` are unchanged, and so is `sanitizedHtml`, whose output
 the renderer does not read back.
 
+### Transfer redactors are keyed by address
+
+This comes after 0.13.0, which still takes the function form.
+
+`transfer.redact` is no longer one `(address, value)` function but a map from
+address to redactor. The function received addresses carrying `#n` creation
+ordinals, so a comparison with an exact address stopped matching as soon as one
+ordinal changed, and the data it protected was written into the HTML without a
+word.
+
+```typescript
+// Before
+provideCraftSecurityPolicy({
+  transfer: {
+    mode: 'allowlist',
+    allow: ['component:App / state:user'],
+    redact: (address, value) =>
+      address === 'component:App#0 / state:user#0'
+        ? { ...(value as User), email: undefined }
+        : value,
+  },
+});
+// After
+provideCraftSecurityPolicy({
+  transfer: {
+    mode: 'allowlist',
+    allow: ['component:App / state:user'],
+    redact: {
+      'component:App / state:user': (value) => ({
+        ...(value as User),
+        email: undefined,
+      }),
+    },
+  },
+});
+```
+
+The `#n` ordinals of a key are ignored: a redactor applies to every instance
+with that host chain and name, and receives the full address of the instance as
+its second argument. The function form now fails the render with
+`CRAFT_SECURITY_POLICY_INVALID`; there is no codemod. A key that matches nothing
+while a primitive of the same name leaves unredacted is reported as
+`CRAFT_TRANSFER_REDACT_UNMATCHED`.
+
 ### Components
 
 `craftComponent(name, template)` takes no configuration.
