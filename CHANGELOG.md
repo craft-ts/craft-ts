@@ -1,4 +1,25 @@
-## Unreleased
+## 0.14.0 (2026-12-16)
+
+Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.14" in the documentation (`resources/migration`).
+
+Read two parts before anything else: the changes of behaviour that no compiler reports, and, if your server transfers state to the browser, **Security**: the built-in filter on sensitive names never matched in 0.13, and it still lets camelCase names such as `accessToken` through.
+
+### ⚠️ Breaking changes: behaviour that changes with no compile error
+
+- **`queryParams` only writes its own keys:** the default is now `queryParamsHandling: 'merge'`. A write used to replace the whole query string, so two `queryParams` of one route erased each other. It now keeps every parameter it does not declare. Code that relied on the wipe to start from a clean URL says so: `queryParamsHandling: ''`, on the `queryParams` or per call (`filters.set(value, { queryParamsHandling: '' })`). The router's `navigate` is unchanged.
+- **Primitives are created when `yield*` runs them:** `state`, `query`, `mutation`, `asyncProcess` and `craftMethod` used to be created by the call itself. A call that is never driven by `yield*` or `craftUse(...)` now creates nothing: no loader runs and nothing is registered.
+- **Query reactions follow mutation attempts, not statuses:** `insertReactOnMutation` used to watch the status and value of the mutation. It now runs once per attempt.
+  - A query created after a mutation has resolved no longer applies that past result.
+  - A `set` or `update` written directly on the mutation no longer runs the reaction.
+  - A streaming mutation runs `update` and `patch` for its first item only.
+- **Bound `value` and `checked` are controlled:** on an element that handles `input` or `change`, the field is put back to the state's value as soon as the handler returns. A handler that ignores or refuses the edit no longer leaves the typed text on screen. A handler that writes the bound state later (debounced, or after an `await`) sees the field revert until the write lands: bind the field to a state written at once, and debounce what reads it.
+- **One DOM handler, one publication:** the writes of a handler are batched, and the DOM is updated once it returns, not between two writes. Inside any batch, a value written back to what it was is no longer published.
+- **`insertFormSubmit` ignores a second `submit()`** while the previous one is in flight. It used to start a new mutation that replaced it; `concurrency: 'switch'` keeps that behaviour.
+- **Nested routes load in parallel:** a child's `canActivate` and `holdUntil` start as soon as the guards of its parent have passed, without waiting for the data of the parent. A route whose guard or data needs what only exists once the parent is displayed sets `resolveAfterParent: true`.
+- **List rows are no longer restored from the server:** the `#n` of a primitive address counts creations, so it cannot say which row an instance is, and a list rendered with other items in the browser showed one row the data of another. A transferred value is now taken only when the server had one instance of the declaration, the browser creates one, and neither is in a `forNode` row. Otherwise a `state` starts from its initializer, a query loads again and `CRAFT_TRANSFER_PRIMING_UNMATCHED` is logged, even when both sides render the same list. The server no longer writes row values into the HTML: the snapshot gains an optional `untransferred` list of addresses. A 0.13 browser bundle rejects that field, so deploy server and browser together. To keep the transfer, hold the data in one primitive above the repeated part.
+  - The rule counts instances and does not compare their inputs: outside `forNode`, two `ifNode` branches rendering one component with different inputs still give one instance on each side. Do not transfer such a primitive.
+- **The transfer allowlist can now send what it did not:** `transfer.allow` entries are matched without their `#n` ordinals. An entry that had silently stopped matching in 0.13 matches again, so check that every listed primitive may be written into the HTML.
+- **Fewer primitives are transferred:** one whose own name is treated as sensitive (`token`, `password`, `session`, …, see **Security**) now stays on the server. `CRAFT_TRANSFER_SENSITIVE_WITHHELD` reports it in `allowlist` mode; `legacy` mode says nothing.
 
 ### ⚠️ Breaking changes
 
@@ -7,14 +28,102 @@
   - Migrate: run `craft-migrate-components --write`, which rewrites `withComponentProviders(` to `withProviders(` and `withProviders([` to `withProviders(() => [`. A list held in a variable becomes `withProviders(() => list)`; route `.withProviders(` calls are unchanged.
   - An abstract service implemented with an exception raises it as soon as the scope is built, whether the provider list was static or built from inputs; the template no longer has to read the service for the handlers to run.
   - ESLint: `craft-ts/require-fixed-component-provider-list` now targets `withProviders`.
-- **Providers via pipe:** one way to attach providers, `.pipe(withProviders(() => [...]))`, exported by `@craft-ts/component` (components, primitives, app) and by `@craft-ts/core` (primitives, app). The callback is read once.
+- **Providers via pipe:** one way to attach providers, `.pipe(withProviders(() => [...]))`, exported by `@craft-ts/core` and shared by components, primitives and applications. `@craft-ts/component` no longer exports `withProviders`: import it from `@craft-ts/core`. No codemod moves an existing `withProviders` import (`craft-migrate-components` only rewrites `withComponentProviders`). There is no function form either: `withProviders(cb)(Component)` becomes `Component.pipe(withProviders(cb))`, and the type parameters are now `<Providers, Input>`. A service counts as provided only through a fixed list (a literal, a tuple or an `as const` constant): a conditional, widened or filtered list proves nothing. The callback is read once.
   - Primitives: `state`, `query`, `mutation`, `asyncProcess` and `craftMethod` lose the `providers: [...]` config key. They are now created lazily, when `yield*` runs them, so the pipe can add providers before creation: `query('users', { ... }).pipe(withProviders(() => [provideUserApi()]))` and `craftMethod('x', fn).pipe(withProviders(() => [...]))`. The services those piped providers satisfy are removed from the host service's dependencies (DI proof at the `yield*`). `providePrimitiveResourceRuntimeObserver(...)` and `provideFnWrapper(...)` go through the same pipe.
   - App: `craftAppConfig({ providers: [...] })` becomes `craftAppConfig().pipe(withProviders(() => [...]))`, or `craftAppConfig({ appStart: { Log } }).pipe(...)`. It can be piped several times from a shared base.
   - Routes: the `providers: [...]` key, the raw `providersFn` key and the second argument of `loadCraftComponent(loader, [providers])` are removed. `loadCraftComponent(loader)` is unary; `craftRoute(path, def, handlers?).withProviders(helpers => [...])` is the only way left.
   - Services: the `providers: [...]` key of `craftService` is removed. A service takes its own providers through `.pipe(withProviders(() => [...]))` on what `craftService(...)` returns: `craftService({ name: 'Checkout', providedIn: 'toProvide' }, function* () { yield* CartApi(); }).pipe(withProviders(() => [provideCartApi()]))`. The services those providers satisfy are removed from the service's dependencies (a fixed list only: a conditional or widened list proves nothing), and the dependencies of the providers themselves are added. It can be piped several times, the lists adding up in order, and is absent from `providedIn: 'abstract'`. A `global` service still cannot yield a `toProvide` one, piped or not. The dependency graph draws a `provides` edge from the service to each piped provider.
   - Unchanged: `provideX({ ... })` for `$provided`.
   - ESLint: the `craft-ts/prefer-inline-route-providers` rule is removed.
-  - Migrate: run `craft-migrate-providers [files] --write` (options `--root`, `--check`, `--fail-on-manual`, `--core-module`). Uncertain cases (a spread in `craftAppConfig`, a route with providers in several places, `withProviders` imported from another module, `loadCraftComponent` outside a route list) are reported as manual diagnostics.
+  - Migrate: run `craft-migrate-providers [files] --write` (options `--root`, `--check`, `--fail-on-manual`, `--core-module`). Uncertain cases (a spread in `craftAppConfig`, a route with providers in several places, `withProviders` imported from another module, `loadCraftComponent` outside a route list) are reported as manual diagnostics. The `providers` key of `craftService` is not covered by the codemod: move it by hand.
+- **Route `resolve` is replaced by `holdUntil`:** a route no longer awaits a value, it names the query it waits for, and the component reads that query. The target mounts once the query has settled, its exceptions feed `handleExceptions` (the compiler checks that each has a handler), and pending phases, `stay`, redirects and preloading work as before.
+
+  ```ts
+  // Before
+  craftRoute('users', {
+    ...loadCraftComponent(() => import('./users')),
+    resolve: craftResolve(function* () {
+      return yield* loadUsers();
+    }),
+  });
+  // component: injectUsersResolvedData()
+
+  // After
+  craftRoute('users', {
+    ...loadCraftComponent(() => import('./users')),
+    holdUntil: function* () {
+      return (yield* UsersService()).users;
+    },
+  });
+  // component: yield* users.settledValue()
+  ```
+
+  Removed with it: the `resolve` route field, the generated `injectXxxResolvedData()` helpers, `craftResolve`, `CraftResolveFn` and `CraftResolveResultFn`. A rule such as "an empty report is an error" moves into the loader of the query, and a route can no longer swap an exception for a fallback value. A `noop()` handler mounts the target while the held query is still in exception.
+
+- **Inline route children are refused:** `children: [craftRoute(...)]` compiled, but the guards, providers and other metadata of the child never ran. Declare the child in its own collection and write `children: childRoutes.toRoutes()`. It is a type error, and compiling such routes throws.
+- **One cache insertion:** `insertStoragePersister` is merged into the new `insertQueryCache`, in memory with `insertQueryCache(options?)`, persisted with `insertQueryCache(craftUnique({ storeName, key }), options?)`. `cacheTime` becomes `keepStoredFor` (default 300000 ms). `StoragePersisterIdentity` and `StoragePersisterOptions` are removed. The storage format is unchanged: keep the same `storeName` and `key` and stored values are read back.
+
+  ```ts
+  // Before
+  insertStoragePersister(craftUnique({ storeName: 'app', key: 'users' }), {
+    staleTime: 30_000,
+    cacheTime: 600_000,
+  });
+  // After
+  insertQueryCache(craftUnique({ storeName: 'app', key: 'users' }), {
+    staleTime: 30_000,
+    keepStoredFor: 600_000,
+  });
+  ```
+
+  Carrying `staleTime` over changes what it does: it used to judge the restored value only. It now also judges the value in memory, and the reload policies (`insertReloadOnFocus`, …) declared after the cache skip reloading while the data is fresh. A cache with a `staleTime` declared after a reload policy is a type error.
+
+- **Transfer redactors are keyed by address:** `transfer.redact` is no longer one `(address, value)` function, whose comparison with an address stopped matching as soon as an ordinal moved, but a map: `redact: { 'component:App / state:user': (value) => ({ ...(value as User), email: undefined }) }`. A redactor applies to every instance with that host chain and name. The function form fails the render with `CRAFT_SECURITY_POLICY_INVALID`; there is no codemod.
+- **Resource origins live in the security policy:** `safeResourceUrl` and `safeUrlList(…, true)` no longer take `allowedOrigins`. List the origins in `provideCraftSecurityPolicy({ dom: { allowedResourceOrigins } })`, which the renderer already enforced. A list that was narrower than the policy no longer restricts anything.
+- **`query` refuses `equalParams` without `identifier`:** it was silently ignored. It is now a type error and throws at creation. Use `equal`.
+- **DOM events:** `currentTarget` is typed from the element that carries the handler (`value`, `checked`, `selectedOptions` without a cast), and `event.target` is no longer narrowed to that element, since any descendant can dispatch. Remove `(event: Event)` annotations, which widen `currentTarget` again.
+- **Initialization exceptions:** what only runs on a call (a `mutation`, a `query` or `asyncProcess` driven by `method`, an `asyncProcess` driven by a source) no longer declares its loader exceptions as initialization exceptions, so routes and components stop asking for handlers that could not run.
+- **Dependency proofs are stricter:** a provided value left open no longer discharges a requirement, a provider whose name widened to `string` proves nothing, and the requirements of a query's generator `params` or `loader` now reach its owner. An application that compiled can now report a missing provider it did miss.
+- **Validators and machines:** `cValidate` must return `CraftException` values or `undefined`; any other value used to be ignored and now throws. In `craftStateMachine`, a step without a context factory no longer exposes `context: unknown`.
+- **Reaction types:** `mutationParams` is no longer wrapped in `NonNullable`, and a literal returned by a state reaction no longer narrows the state it targets.
+- **ESLint:** `recommended` reports more errors, see **Lint and architecture verdicts**.
+
+### Security
+
+- **SSR transfer: a primitive named `token` or `password` was written into the HTML in clear.** The built-in filter on sensitive names tested the primitive's address (`component:App#0 / state:token#1`), where the name is followed by `#`, which the filter did not accept as the end of a word. It therefore never matched a primitive by its own name. It now tests the name. Concerned: applications whose `transfer.mode` is `'allowlist'` (with such a primitive listed) or `'legacy'`. The default, `'deny'`, transfers nothing.
+- **The filter is not complete, and this release does not make it so.** It recognises `pass`, `password`, `secret`, `token`, `apiKey` / `api_key`, `privateKey`, `authorization`, `cookie` and `session` when they are the whole name, or a part of it set off by `_`, `-` or `:`. It does **not** recognise `accessToken`, `refreshToken`, `authToken`, `sessionId`, `passwordHash`, `clientSecret`, `userPassword`, `auth.token`, `jwt`, `credentials`, `tokens` or `passwords`, whether they name a primitive or an object key: those are sent.
+- **What to do:**
+  - Do not rely on the filter. Use `mode: 'allowlist'`, list only what may be public, and give every listed primitive that can hold a secret a `transfer.redact` entry that removes it (returning `undefined` sends nothing for that primitive).
+  - Look at the HTML your server renders, in the snapshot script, for the values of your listed primitives.
+  - If a secret was rendered by 0.13 or earlier, rotate it and purge the caches that may hold those pages.
+
+### Added
+
+- **Query cache and reload policies:** `insertQueryCache` with `staleTime`, `gcTime` (with `identifier`), and, persisted, `keepStoredFor` and `validate`. New `insertReloadOnVisible`, `insertReloadOnReconnect`, `insertReloadOn(source$)` and `insertReloadInterval(ms)`. `insertReloadOnFocus` now works on queries with an `identifier`, and listens through `BrowserWindow.eventTarget()`: a test that faked `BrowserWindow.onFocus` must fake that instead. `insertQueryPrefetch` prefetches query entries.
+- **`insertCumulativePages`:** declarative "load more" on a query with an `identifier`: `pages()`, `items()`, `hasFurtherPages()`, `isExtending()` and `extend`. It cannot be composed with a finite `gcTime`. `parseLinkHeader` reads `Link` pagination headers.
+- **`insertDeferWhenOffline`:** a mutation asked for while offline is kept and sent when the connection returns, with `deferredCount()`, `deferred()` and `isDeferring()`. In memory only.
+- **`events$`** on `query`, `mutation` and `asyncProcess`: every `started` attempt is followed by exactly one `resolved`, `failed` or `cancelled` (with its `reason`), and each event carries the typed `params` of its attempt. In `insertReactOnMutation`, `update` and `patch` receive `mutationValue`, and `reload.onMutationException` receives `mutationError`.
+- **Router:** `holdUntil`; `router.block({ when })` with Back and `beforeunload`; `router.preload` and link `preload: 'intent' | 'render'`; `withScrollRestoration()`; the `retainSearchParams` and `stripSearchParams` route fields; `attemptedUrl` in route exception handlers.
+- **Contracts:** `ContractOf`, `SuccessOf`, `ExceptionsOf`, `ExceptionCodesOf`, `RequirementsOf` and `PendingSourcesOf` read the contract of a program, service, reactive value, resource, stream, component or route (`CraftRouteOf`).
+- **`sourceGroup$`:** one source with a named emitter per emission site.
+- **HTTP:** response decoders receive the `headers` and `status` of the response.
+- **Schema-driven visual cases:** `@craft-ts/style-testing/schema-cases` derives data cases, layout thresholds and seeded samples from an Effect Schema (`effect` is an optional peer). The architecture rule `state-axis-schema-bound` reports the `data-*` axes no schema feeds; it is off by default.
+- **Behaviour proofs:** `routeRenders` declares a route whose intended behaviour is to render a component for an exception, so that it can be proven without ever activating.
+
+### Fixed
+
+- `insertSelect` threw a `ReferenceError` outside a browser (SSR, terminal, text and test hosts), and recorded `.state` instead of `<name>.state` in traces.
+- An exception raised by a `craftGen` program in `params` or `method` threw instead of reaching the resource.
+- Generator loaders: with `methodSchema` or `paramsSchema`, with an `identifier`, or returning a `craftException` themselves, they lost their value type, exceptions or requirements, or did not compile.
+- Form members exposed with `craftExpose` were typed `never` through the service shortcut, and a settled member read through a shortcut lost its exception codes.
+- Route providers holding a Craft service resolved to `any`, which hid missing providers and could end in TS2589.
+- `state` with a configuration typed `any` was typed as an error; `AsEffect` projected every program's errors as `never`.
+- A `renderComponent(...)` answer from a route exception handler could loop forever.
+- A child route could read the guard data of its parent before it was published.
+- Controlled inputs no longer lose IME composition, and a `select` keeps its value when its options arrive later.
+- A throwing watcher no longer aborts the others.
+- `stackedSource` no longer writes `console.log` on every `set`.
+- ESLint autofixes of `global-exception-registry-match` and `prefer-relative-heading` produce code that compiles; `require-interactive-local-name` only checks helpers imported from `@craft-ts/component`; `e2e-session-contract` no longer reads `regex.test()` as a test; `prefer-insert-deep-yieldable` leaves `craftComputed` alone.
 
 ### Type checking
 
@@ -25,6 +134,21 @@
 - **Services with many dependencies:** the dependency map of a service is built by one mapped type over the union of what it yields, instead of a fold over `UnionToTuple` of that union. The fold was quadratic and nested one deferred merge per yielded service: a component using a service that yields about twenty-five services to provide failed with TS2589 and its DI proof read "contract could not be computed". The budget gains a scenario with forty. The nested tree used by the test helpers (`setupCraftServiceTest`) is unchanged.
 - **Component tests check their providers:** `renderCraftComponent(Component, { providers })` refuses at compile time a test that leaves a service of the component unprovided, and names it (`'services to provide': 'Audit'`). The services the component provides itself through `withProviders` are taken into account; only a fixed list proves a service. A component typed by hand or cast to `never` is not checked. `CraftComponentMissingProviders<Component, Providers>` gives the same list. `ProvidedServiceNames` is exported from `@craft-ts/core` and stops unfolding the recursive `CraftServiceProvider` type, which hit TS2589 on a provider typed as `CraftServiceProvider`.
 - **One DI proof per route file:** `ValidateCascadeRoutesFile` matches a `craftComponent` input (a yieldable reader) with the path params and data of its route by the value it reads. It used to compare the generator itself, so every such input was reported as unprovided and the proof could not be used on Craft components. It also visits the routes with a mapped type instead of a recursion that hit TS2589 around 200 routes; `npm run type-budget` now checks a file of 200 routes. The demo proves `app.routes.ts` and `effect-ui.routes.ts` with one alias each instead of 57 hand-written `CanRun<RouteCheckedDI<…>>`, which also listed route providers by hand.
+
+### Lint and architecture verdicts
+
+A project that upgrades can fail a check that passed.
+
+- **New errors in the ESLint `recommended` preset:** `no-attempt-params-replay`, `no-external-state-mutator`, `no-multiple-source-emissions`, `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`, `prefer-boundary-shortcut` (autofix), `require-craft-fields-in-submitted-forms` and `server-function-client-match`. `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check` (autofix) become errors.
+- **Wider rules:** `require-primitive-context` refuses a primitive other than `state` declared inside an insertion (declare it in the service, and cache by key with `identifier` and `insertQueryCache`); `no-mirrored-resource-value` also reports a state that copies a mutation or query value through a reaction.
+- **New warnings:** `require-listener-cleanup`, `no-mutation-bound-to-state` and `no-event-started-timer`. A `plainFrontend` preset adds `no-effect-import-in-frontend`.
+- **Architecture graph:** the new rule `style-local-axis-bound` is an error and `client-storage-write-ownership` a warning. The graph now reads the exception handlers passed as third argument of `craftRoute`, so their services, HTTP calls and lazy imports can raise findings that were hidden.
+
+### Repository (contributors)
+
+- ESLint forbids bare browser globals (`no-restricted-globals`) in the libraries.
+- CI runs `npm run eslint:globs`, which fails on an ESLint glob that matches nothing under `nx lint`, and on a source file no lint target reads. Lint targets cover their whole project, and a change of lint rules invalidates their cache.
+- The tests of `libs/core` run in the `node` environment: a spec that needs a DOM declares `// @vitest-environment jsdom`.
 
 ## 0.13.0 (2026-12-09)
 
