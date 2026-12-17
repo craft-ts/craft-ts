@@ -35,20 +35,6 @@
         "command": "npx tsc -p apps/demo-ecommerce/tsconfig.json --noEmit --pretty false"
       }
     },
-    "effect-check": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/run-effect-tsgo.mjs diagnostics --project apps/demo-ecommerce/tsconfig.json --format text --severity error,warning,message"
-      },
-      "inputs": [
-        "{workspaceRoot}/package.json",
-        "{workspaceRoot}/package-lock.json",
-        "{workspaceRoot}/tsconfig.base.json",
-        "{projectRoot}/tsconfig.json",
-        "{projectRoot}/src/**/*.ts"
-      ],
-      "cache": true
-    },
     "lint": {
       "executor": "@nx/eslint:lint"
     },

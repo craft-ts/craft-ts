@@ -5,44 +5,12 @@
     "target": "es2022",
     "types": ["node", "vitest/globals"],
     "strict": true,
-    "noEmit": true,
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "diagnostics": true,
-        "diagnosticsName": true,
-        "overrides": [
-          {
-            "include": ["src/**/*.ts"],
-            "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"],
-            "options": {
-              "diagnosticSeverity": {
-                "floatingEffect": "error",
-                "missingEffectContext": "error",
-                "missingEffectError": "error",
-                "missingLayerContext": "error",
-                "missingReturnYieldStar": "error",
-                "missingStarInYieldEffectGen": "error",
-                "outdatedApi": "error",
-                "unsafeEffectTypeAssertion": "error",
-                "asyncFunction": "warning",
-                "newPromise": "warning",
-                "nodeBuiltinImport": "warning",
-                "preferSchemaOverJson": "warning"
-              }
-            }
-          }
-        ]
-      }
-    ]
+    "noEmit": true
   },
   "include": ["src/**/*.ts"],
   "references": [
     {
       "path": "../../libs/style"
-    },
-    {
-      "path": "../../libs/effect"
     },
     {
       "path": "../../libs/ai"

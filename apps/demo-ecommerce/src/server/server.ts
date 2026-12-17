@@ -1,7 +1,6 @@
 import { createServer } from '@craft-ts/core/server';
-import { executeEffect } from '@craft-ts/effect';
 import { createServer as createHttpServer } from 'node:http';
-import { createStoreLayer } from './database';
+import { createStoreRepository, StoreRepository } from './database';
 import {
   getCatalog,
   searchCatalog,
@@ -21,6 +20,7 @@ import {
 } from './functions';
 
 export function createDemoApplication(path?: string) {
+  const repository = createStoreRepository(path);
   return createServer({
     functions: [
       getCatalog,
@@ -39,7 +39,13 @@ export function createDemoApplication(path?: string) {
       checkout,
       resetStore,
     ],
-    execute: executeEffect(createStoreLayer(path)).run,
+    runtime: {
+      resolve: <Value>(dependency: object) => {
+        if (dependency !== StoreRepository)
+          throw new Error(`Unknown server dependency: ${String(dependency)}`);
+        return repository as Value;
+      },
+    },
     runtimeOptions: {
       maxBodyBytes: 1_048_576,
       maxOutputBytes: 1_048_576,

@@ -19,12 +19,12 @@ export default [
     },
     plugins: { 'craft-ts': craftRules },
     rules: {
-      ...craftRules.configs.effect.rules,
-      // Effect server adapters run outside Craft's browser temporal/random
+      ...craftRules.configs.recommended.rules,
+      // Server functions run outside Craft's browser temporal/random
       // runtime. Keep the replay boundary checks scoped to Craft modules.
       'craft-ts/no-direct-temporal-globals': 'off',
       'craft-ts/no-direct-random-globals': 'off',
-      // Effect's Node adapter is the boundary where native Promise, throws, and
+      // The Node server is the boundary where native Promise, throws, and
       // runtime-validated assertions are intentionally contained.
       'craft-ts/no-async-await': 'off',
       'craft-ts/no-type-assertions-in-craft-code': 'off',

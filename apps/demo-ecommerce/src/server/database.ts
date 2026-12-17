@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { Context, Effect, Layer } from 'effect';
+import type { ServerFunctionDependency } from '@craft-ts/core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -17,36 +17,27 @@ export class StoreError extends Error {
   readonly _tag = 'StoreError';
 }
 
-export class StoreRepository extends Context.Service<
-  StoreRepository,
-  {
-    readonly read: () => Effect.Effect<StoreData, StoreError>;
-    readonly reset: () => Effect.Effect<StoreData, StoreError>;
-    readonly saveProduct: (
-      product: Product,
-    ) => Effect.Effect<StoreData, StoreError>;
-    readonly deleteProduct: (
-      id: string,
-    ) => Effect.Effect<StoreData, StoreError>;
-    readonly saveCategory: (
-      category: Category,
-    ) => Effect.Effect<StoreData, StoreError>;
-    readonly deleteCategory: (
-      id: string,
-    ) => Effect.Effect<StoreData, StoreError>;
-    /** `priceOf` : le prix d'un produit au moment de payer (la promotion en cours) ; son prix de carte par défaut. */
-    readonly checkout: (
-      lines: readonly CartLine[],
-      priceOf?: (product: Product) => number,
-    ) => Effect.Effect<Order, StoreError>;
-    readonly createCart: () => Effect.Effect<ServerCart, StoreError>;
-    readonly addCartLine: (
-      cartId: string,
-      line: CartLine,
-    ) => Effect.Effect<ServerCart, StoreError>;
-    readonly getCart: (cartId: string) => Effect.Effect<ServerCart, StoreError>;
-  }
->()('ecommerce/StoreRepository') {}
+/** What the server functions read and write; every method is a plain Promise. */
+export type StoreRepositoryService = {
+  readonly read: () => Promise<StoreData>;
+  readonly reset: () => Promise<StoreData>;
+  readonly saveProduct: (product: Product) => Promise<StoreData>;
+  readonly deleteProduct: (id: string) => Promise<StoreData>;
+  readonly saveCategory: (category: Category) => Promise<StoreData>;
+  readonly deleteCategory: (id: string) => Promise<StoreData>;
+  /** `priceOf` : le prix d'un produit au moment de payer (la promotion en cours) ; son prix de carte par défaut. */
+  readonly checkout: (
+    lines: readonly CartLine[],
+    priceOf?: (product: Product) => number,
+  ) => Promise<Order>;
+  readonly createCart: () => Promise<ServerCart>;
+  readonly addCartLine: (cartId: string, line: CartLine) => Promise<ServerCart>;
+  readonly getCart: (cartId: string) => Promise<ServerCart>;
+};
+
+/** Resolved from the server runtime by `withStore`, never imported by a handler. */
+export const StoreRepository: ServerFunctionDependency<StoreRepositoryService> =
+  Object.freeze({ id: 'ecommerce/StoreRepository' });
 
 const databasePath = fileURLToPath(
   new URL('../../data/store.json', import.meta.url),
@@ -62,50 +53,52 @@ function defaultStorePath(): string {
 }
 const cloneInitial = (): StoreData => structuredClone(initialStore);
 
-export function createStoreLayer(path = defaultStorePath()) {
+/** A failure inside a store operation always leaves as a `StoreError`. */
+const asStoreError = (cause: unknown): StoreError =>
+  cause instanceof StoreError ? cause : new StoreError(String(cause));
+
+export function createStoreRepository(
+  path = defaultStorePath(),
+): StoreRepositoryService {
   let writes = Promise.resolve();
-  const update = <A>(
+  const update = async <A>(
     f: (data: StoreData) => { readonly data: StoreData; readonly value: A },
-  ): Effect.Effect<A, StoreError> =>
-    Effect.tryPromise({
-      try: async () => {
-        let result!: A;
-        const next = writes.then(async () => {
-          let data: StoreData;
-          try {
-            data = JSON.parse(await readFile(path, 'utf8')) as StoreData;
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-            data = cloneInitial();
-          }
-          const updated = f(data);
-          await mkdir(dirname(path), { recursive: true });
-          await writeFile(
-            path,
-            `${JSON.stringify(updated.data, null, 2)}\n`,
-            'utf8',
-          );
-          result = updated.value;
-        });
-        writes = next.catch(() => undefined);
-        await next;
-        return result;
-      },
-      catch: (cause) => new StoreError(String(cause)),
+  ): Promise<A> => {
+    let result!: A;
+    const next = writes.then(async () => {
+      let data: StoreData;
+      try {
+        data = JSON.parse(await readFile(path, 'utf8')) as StoreData;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        data = cloneInitial();
+      }
+      const updated = f(data);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(
+        path,
+        `${JSON.stringify(updated.data, null, 2)}\n`,
+        'utf8',
+      );
+      result = updated.value;
     });
-  const read = (): Effect.Effect<StoreData, StoreError> =>
-    Effect.tryPromise({
-      try: async () => {
-        try {
-          return JSON.parse(await readFile(path, 'utf8')) as StoreData;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-            return cloneInitial();
-          throw error;
-        }
-      },
-      catch: (cause) => new StoreError(String(cause)),
-    });
+    writes = next.catch(() => undefined);
+    try {
+      await next;
+    } catch (cause) {
+      throw asStoreError(cause);
+    }
+    return result;
+  };
+  const read = async (): Promise<StoreData> => {
+    try {
+      return JSON.parse(await readFile(path, 'utf8')) as StoreData;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        return cloneInitial();
+      throw asStoreError(error);
+    }
+  };
   const createCart = () =>
     update((data) => {
       const cart: ServerCart = { id: randomUUID(), lines: [] };
@@ -153,7 +146,7 @@ export function createStoreLayer(path = defaultStorePath()) {
       carts[index] = updated;
       return { data: { ...data, carts }, value: updated };
     });
-  const service: StoreRepository['Service'] = {
+  return {
     read,
     createCart,
     addCartLine,
@@ -328,5 +321,4 @@ export function createStoreLayer(path = defaultStorePath()) {
         };
       }),
   };
-  return Layer.succeed(StoreRepository)(service);
 }
