@@ -67,7 +67,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use in async method or query
  * const greetUser = craftUse(asyncProcess({
- *   method: afterRecomputation(fullNameSource, (fullName) => fullName),
+ *   method: fullNameSource,
  *   loader: async ({ params }) => {
  *     return `Hello, ${params}!`;
  *   },
@@ -104,7 +104,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use extracted sources
  * const validateEmail = craftUse(asyncProcess({
- *   method: afterRecomputation(emailSource, (email) => email),
+ *   method: emailSource,
  *   loader: async ({ params }) => {
  *     const response = await fetch('/api/validate-email', {
  *       method: 'POST',
@@ -147,7 +147,7 @@ import { SourceBranded } from './util/util';
  *
  * // Final async method uses fully transformed data
  * const search = craftUse(asyncProcess({
- *   method: afterRecomputation(searchQuerySource, (query) => query),
+ *   method: searchQuerySource,
  *   loader: async ({ params }) => {
  *     const response = await fetch('/api/search', {
  *       method: 'POST',
@@ -225,7 +225,7 @@ import { SourceBranded } from './util/util';
  *
  * // Handle success and errors separately
  * const Processuccess = craftUse(asyncProcess({
- *   method: afterRecomputation(successDataSource, (data) => data),
+ *   method: successDataSource,
  *   loader: async ({ params }) => {
  *     if (!params) return null;
  *     // Process successful data
@@ -234,7 +234,7 @@ import { SourceBranded } from './util/util';
  * }));
  *
  * const logError = craftUse(asyncProcess({
- *   method: afterRecomputation(errorSource, (error) => error),
+ *   method: errorSource,
  *   loader: async ({ params }) => {
  *     if (!params) return null;
  *     // Log error
@@ -265,7 +265,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use formatted value in UI updates
  * const updatePriceDisplay = craftUse(asyncProcess({
- *   method: afterRecomputation(formattedPriceSource, (formatted) => formatted),
+ *   method: formattedPriceSource,
  *   loader: async ({ params }) => {
  *     // Update analytics or external service
  *     await trackPriceView(params);

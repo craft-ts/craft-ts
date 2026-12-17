@@ -10,13 +10,11 @@ import {
 } from '@craft-ts/component';
 import {
   withProviders,
-  afterRecomputation,
   craftMethod,
   craftService,
   on$,
   source$,
   state,
-  craftExpose,
 } from '@craft-ts/core';
 import {
   interval,
@@ -25,6 +23,7 @@ import {
   streamSignal,
   switchMap,
   timer,
+  toChanges,
 } from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -63,21 +62,14 @@ const { CounterView, provideCounterView } = craftService(
     yield* state('count', 0, function* ({ set, update }) {
       yield* craftMethod('addOne', () => update((value) => value + 1));
       yield* craftMethod('subtractOne', () => update((value) => value - 1));
-      yield* craftExpose(
-        'incrementOnTick',
-        afterRecomputation(autoTicks.value, () => update((value) => value + 1)),
+      yield* on$(toChanges(autoTicks.value), () =>
+        update((value) => value + 1),
       );
-      yield* craftExpose(
-        'resetOnCompletion',
-        afterRecomputation(resetCompletion.value, () => set(0)),
-      );
+      yield* on$(toChanges(resetCompletion.value), () => set(0));
     });
     yield* state('isResetting', false, function* ({ set }) {
       yield* on$(resetRequested$, () => set(true));
-      yield* craftExpose(
-        'finishOnCompletion',
-        afterRecomputation(resetCompletion.value, () => set(false)),
-      );
+      yield* on$(toChanges(resetCompletion.value), () => set(false));
     });
 
     yield* craftMethod('resetAfterDelay', function* () {

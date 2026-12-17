@@ -71,7 +71,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use in query for automatic execution
  * const fetchData = craftUse(query({
- *   method: afterRecomputation(countSource, (count) => count),
+ *   method: countSource,
  *   loader: async ({ params }) => {
  *     const response = await fetch(`/api/data/${params}`);
  *     return response.json();
@@ -97,7 +97,7 @@ import { SourceBranded } from './util/util';
  *     const userId = craftSignal('');
  *     // The query runs again whenever `userId` changes
  *     const user = yield* query('user', {
- *       method: afterRecomputation(toSource(userId), (id) => id),
+ *       method: toSource(userId),
  *       loader: async ({ params }) => {
  *         const response = await fetch(`/api/users/${params}`);
  *         return response.json();
@@ -139,7 +139,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use in async method
  * const validateEmail = craftUse(asyncProcess({
- *   method: afterRecomputation(emailSource, (email) => email),
+ *   method: emailSource,
  *   loader: async ({ params }) => {
  *     if (!params) return null;
  *     const response = await fetch('/api/validate-email', {
@@ -173,7 +173,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use in query
  * const searchResults = craftUse(query({
- *   method: afterRecomputation(debouncedSearchSource, (term) => term),
+ *   method: debouncedSearchSource,
  *   loader: async ({ params }) => {
  *     if (!params) return [];
  *     const response = await fetch(`/api/search?q=${params}`);
@@ -197,7 +197,7 @@ import { SourceBranded } from './util/util';
  *   function* () {
  *     const term = craftSignal('');
  *     const results = yield* query('results', {
- *       method: afterRecomputation(toSource(term), (value) => value),
+ *       method: toSource(term),
  *       loader: async ({ params }) => {
  *         const response = await fetch(`/api/search?q=${params}`);
  *         return response.json();
@@ -291,7 +291,7 @@ import { SourceBranded } from './util/util';
  *
  * // Use in mutation
  * const submitInput = craftUse(mutation({
- *   method: afterRecomputation(validInputSource, (data) => data),
+ *   method: validInputSource,
  *   loader: async ({ params }) => {
  *     if (!params) {
  *       throw new Error('Invalid input');

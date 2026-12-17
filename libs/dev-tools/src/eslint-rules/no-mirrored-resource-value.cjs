@@ -14,6 +14,7 @@
  * a legitimate derivation or local data and stays accepted.
  */
 const {
+  bridgedReader,
   calleeName,
   createCoreImportTracker,
   isFunction,
@@ -28,8 +29,6 @@ const {
   findVariable,
 } = require('./craft-handle-utils.cjs');
 const { insertionStatementCalls } = require('./craft-insertion-utils.cjs');
-
-const REACTIONS = new Set(['afterRecomputation', 'on$']);
 
 module.exports = {
   meta: {
@@ -142,9 +141,8 @@ module.exports = {
     function mirroredResource(insertion) {
       if (!isFunction(insertion)) return undefined;
       for (const reaction of insertionStatementCalls(insertion)) {
-        if (!REACTIONS.has(imports.resolve(calleeName(reaction) ?? '')))
-          continue;
-        const source = unwrap(reaction.arguments[0]);
+        if (imports.resolve(calleeName(reaction) ?? '') !== 'on$') continue;
+        const source = bridgedReader(reaction.arguments[0], imports)?.reader;
         if (
           source?.type === 'MemberExpression' &&
           !source.computed &&

@@ -80,10 +80,11 @@ describe('no-reactive-navigation', () => {
     const messages = await lint(
       'no-reactive-navigation',
       `
-      import { afterRecomputation, asyncProcess } from '@craft-ts/core';
+      import { asyncProcess } from '@craft-ts/core';
+      import { toChanges } from '@craft-ts/stream';
       function* body() {
         yield* asyncProcess('leaveWhenSignedIn', {
-          method: afterRecomputation(session, (current) => current),
+          method: toChanges(session),
           loader: function* () {
             void router.navigate({ to: 'dashboard' });
             return {};
@@ -113,6 +114,23 @@ describe('no-reactive-navigation', () => {
     `,
     );
     expect(messages).toHaveLength(2);
+  });
+
+  it('names the reactive value a stream bridge watches, not the bridge', async () => {
+    const messages = await lint(
+      'no-reactive-navigation',
+      `
+      import { on$, state } from '@craft-ts/core';
+      import { toChanges } from '@craft-ts/stream';
+      function* body() {
+        yield* state('x', 0, function* () {
+          yield* on$(toChanges(session), () => navigate({ to: 'login' }));
+        });
+      }
+    `,
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("'session' changed");
   });
 
   it('allows a navigation answering a gesture', async () => {
@@ -218,10 +236,11 @@ describe('no-delay-relay-primitive', () => {
     const messages = await lint(
       'no-delay-relay-primitive',
       `
-      import { afterRecomputation, asyncProcess, craftSleep, query } from '@craft-ts/core';
+      import { asyncProcess, craftSleep, query } from '@craft-ts/core';
+      import { toStream } from '@craft-ts/stream';
       function* body() {
         const debounced = yield* asyncProcess('debounced', {
-          method: afterRecomputation(search, (term) => term.trim()),
+          method: toStream(search),
           loader: function* ({ params }) {
             yield* craftSleep(300);
             return { term: params };
@@ -446,46 +465,50 @@ describe('no-mirrored-resource-value', () => {
     expect(messages).toEqual([]);
   });
 
-  it('reports a state that directly copies a query value', async () => {
-    const messages = await lint(
-      'no-mirrored-resource-value',
-      `
-      import { afterRecomputation, query, state } from '@craft-ts/core';
+  it('reports a state that directly copies a query value, from either bridge', async () => {
+    for (const bridge of ['toChanges', 'toStream']) {
+      const messages = await lint(
+        'no-mirrored-resource-value',
+        `
+      import { on$, query, state } from '@craft-ts/core';
+      import { ${bridge} } from '@craft-ts/stream';
       function* body() {
         const people = yield* query('people', {
           params: search,
           loader: function* ({ params }) { return findPeople(params); },
         });
         yield* state('copy', [], function* ({ set: replace }) {
-          yield* afterRecomputation(people.value, (people) => replace(people));
+          yield* on$(${bridge}(people.value), (people) => replace(people));
         });
       }
     `,
-    );
-    expect(messages[0]).toContain("'copy' copies 'people.value'");
+      );
+      expect(messages[0]).toContain("'copy' copies 'people.value'");
+    }
   });
 
   it('allows a state that accumulates from a non-resource value or ignores the value', async () => {
     const messages = await lint(
       'no-mirrored-resource-value',
       `
-      import { afterRecomputation, mutation, query, state } from '@craft-ts/core';
+      import { mutation, on$, query, state } from '@craft-ts/core';
+      import { toChanges, toStream } from '@craft-ts/stream';
       function* body() {
         const people = yield* query('people', { params: searchParams, loader: function* () { return []; } });
         yield* state('history', [], function* ({ update }) {
-          yield* afterRecomputation(searchParams, ({ searchText }) =>
+          yield* on$(toStream(searchParams), ({ searchText }) =>
             update((current) => [searchText, ...current]),
           );
         });
         const save = yield* mutation('save', { method: (count) => count, loader: async ({ params }) => params });
         yield* state('total', 0, function* ({ update }) {
-          yield* afterRecomputation(save.value, (amount) => update((total) => total + amount));
+          yield* on$(toChanges(save.value), (amount) => update((total) => total + amount));
         });
         yield* state('names', [], function* ({ set }) {
-          yield* afterRecomputation(people.value, (result) => set(result.map((person) => person.name)));
+          yield* on$(toChanges(people.value), (result) => set(result.map((person) => person.name)));
         });
         yield* state('loads', 0, function* ({ update }) {
-          yield* afterRecomputation(people.value, () => update((n) => n + 1));
+          yield* on$(toChanges(people.value), () => update((n) => n + 1));
         });
       }
     `,

@@ -7,7 +7,6 @@ import { craftComputed } from './craft-computed';
 import { state } from './state';
 import { source$ } from './source$';
 import { on$ } from './on$';
-import { afterRecomputation } from './after-recomputation';
 import {
   craftStateMachine,
   initStateMachine,
@@ -163,12 +162,6 @@ const transitions = transitionsSetup(function* (
   return {
     reading: transitionStep(function* () {
       yield* initStateMachine(() => transit());
-
-      yield* afterRecomputation(context.saveStatus, function* (status) {
-        if (status === 'resolved') {
-          yield* transit();
-        }
-      });
     }),
 
     editing: transitionStep(function* () {
@@ -277,17 +270,6 @@ describe('craftStateMachine', () => {
     registry.invoke(address!, undefined, []);
 
     expect(craftUse(machine.currentStep())).toBe('saving');
-  });
-
-  it('reacts to a recomputation registered with afterRecomputation', () => {
-    const machine = CraftTestBed.runInCraftContext(createMachine);
-
-    machine.context.validateEvent.emit({ reason: 'submit' });
-    expect(craftUse(machine.currentStep())).toBe('saving');
-
-    craftUse(machine.context.saveStatus.to('resolved'));
-
-    expect(craftUse(machine.currentStep())).toBe('reading');
   });
 
   it('refuses a transition rejected by a local guard', () => {

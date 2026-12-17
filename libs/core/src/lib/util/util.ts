@@ -25,8 +25,7 @@ export function isSource(value: any): boolean {
  * What an insertion never exposes, even when it is in its exposure record: a
  * value whose static type is `SourceBranded` too, so that `FilterSource` drops
  * it from the exposed type — an `on$` listener, or the reader of
- * `afterRecomputation`, `signalSource`, `computedSource`, `linkedSource`,
- * `toSource`.
+ * `signalSource`, `computedSource`, `linkedSource`, `toSource`.
  *
  * The `source$` family (`source$`, `asReadonly()`, `fromEventToSource$`)
  * carries the runtime brand but not the type brand: an

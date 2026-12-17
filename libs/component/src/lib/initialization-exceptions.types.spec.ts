@@ -1,6 +1,6 @@
 import {
-  afterRecomputation,
   asyncProcess,
+  computedSource,
   craftException,
   craftGen,
   craftService,
@@ -94,7 +94,7 @@ describe('component initialization exceptions', () => {
       function* () {
         const trigger = signalSource<{ name: string }>('trigger');
         yield* asyncProcess('react', {
-          method: afterRecomputation(trigger, ({ name }) => name),
+          method: computedSource(trigger, ({ name }) => name),
           loader: craftGen(function* () {
             yield* guard();
             return 'ran';

@@ -9,7 +9,7 @@
  * Anywhere else (a loader, a craftEffect, a craftComputed, a service body, a
  * reaction or an insertion that targets ANOTHER primitive) the call
  * orchestrates by hand what the target should declare: `params`,
- * `afterRecomputation`, `on$` in its insertion, `insertStateReactOnMutation`.
+ * `on$` in its insertion, `insertStateReactOnMutation`.
  *
  * The rule walks up the enclosing functions of each action call to the first
  * one whose role it knows, and only reports when it is sure: a helper whose
@@ -87,7 +87,7 @@ const WHERE = {
   loader: 'a loader',
   effect: 'a craftEffect',
   computed: 'a craftComputed',
-  reaction: 'a reaction (on$ / afterRecomputation) outside the target',
+  reaction: 'a reaction (on$) outside the target',
   insertion: "another primitive's insertion",
   service: 'a service body',
   craftMethod: 'a craftMethod / craftExpose',
@@ -111,7 +111,7 @@ module.exports = {
     ],
     messages: {
       action:
-        "'{{action}}' is called from {{where}}. Only a user gesture (a template event handler) calls an action, and a primitive writes only its own value from its insertion. Let the primitive that must change declare it: params, afterRecomputation or on$ in its insertion, insertStateReactOnMutation.",
+        "'{{action}}' is called from {{where}}. Only a user gesture (a template event handler) calls an action, and a primitive writes only its own value from its insertion. Let the primitive that must change declare it: params, on$ in its insertion, insertStateReactOnMutation.",
     },
   },
 
@@ -323,7 +323,7 @@ module.exports = {
       }
       if (name === 'craftEffect' || name === 'craftWatch') return 'effect';
       if (name === 'craftComputed') return 'computed';
-      if (name === 'on$' || name === 'afterRecomputation') return 'reaction';
+      if (name === 'on$') return 'reaction';
       if (name === 'craftService') return 'service';
       if (name === 'craftComponent') return 'render';
       if (PRIMITIVES.has(name) && parent.arguments.indexOf(fn) >= 2)

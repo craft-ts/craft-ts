@@ -2,7 +2,7 @@ import { Signal, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { asyncProcess } from './async-process';
 import { CraftResourceStatus } from './util/craft-resource-status';
-import { afterRecomputation } from './after-recomputation';
+import { computedSource } from './computed-source';
 import { signalSource } from './signal-source';
 import { ReadonlySource } from './util/source.type';
 import { craftException, CraftExceptionResult } from './craft-exception';
@@ -98,10 +98,7 @@ describe('AsyncProcess', () => {
       }>('searchSource');
       const myAsyncProcess = craftUse(
         asyncProcess('myAsyncProcess', {
-          method: afterRecomputation(
-            searchSource,
-            (searchConfig) => searchConfig,
-          ),
+          method: computedSource(searchSource, (searchChange) => searchChange),
           loader: async ({ params: { timeToWait, searchChange } }) => {
             expectTypeOf(timeToWait).toEqualTypeOf<number>();
             expectTypeOf(searchChange).toEqualTypeOf<string>();
@@ -442,9 +439,10 @@ describe('AsyncProcess types without identifier', () => {
         function* () {
           const searchChange = craftUse(
             asyncProcess('searchChange', {
-              method: afterRecomputation(searchSource, (searchChange) => {
-                return searchChange;
-              }),
+              method: computedSource(
+                searchSource,
+                (searchChange) => searchChange,
+              ),
               loader: async ({ params: { searchChangeText } }) => {
                 expectTypeOf(searchChangeText).toEqualTypeOf<string>();
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -592,9 +590,7 @@ describe('AsyncProcess types without identifier', () => {
 
       const _AsyncProcessOutput = craftUse(
         asyncProcess('_AsyncProcessOutput', {
-          method: afterRecomputation(searchSource, (searchChange) => {
-            return searchChange;
-          }),
+          method: computedSource(searchSource, (searchChange) => searchChange),
           loader: async ({ params: searchChange }) => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return { searchChangeResult: searchChange.searchChange };
@@ -791,9 +787,10 @@ describe('AsyncProcess types with identifier', () => {
         function* () {
           const searchChange = craftUse(
             asyncProcess('searchChange', {
-              method: afterRecomputation(searchSource, (searchChange) => {
-                return searchChange;
-              }),
+              method: computedSource(
+                searchSource,
+                (searchChange) => searchChange,
+              ),
               identifier: (params) => params.searchChangeText,
               loader: async ({ params: { searchChangeText } }) => {
                 expectTypeOf(searchChangeText).toEqualTypeOf<string>();
@@ -934,9 +931,7 @@ describe('AsyncProcess types with identifier', () => {
 
       const _AsyncProcessOutput = craftUse(
         asyncProcess('_AsyncProcessOutput', {
-          method: afterRecomputation(searchSource, (searchChange) => {
-            return searchChange;
-          }),
+          method: computedSource(searchSource, (searchChange) => searchChange),
           identifier: (params) => params.searchChange,
           loader: async ({ params: searchChange }) => {
             await new Promise((resolve) => setTimeout(resolve, 1000));

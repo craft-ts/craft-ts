@@ -22,7 +22,7 @@ Default: Create one mutation per server intent. Add `identifier` when row-level 
 ### `asyncProcess`
 
 Match: `debounce`, `temporiser`, `retarder`, `valider en asynchrone`, `autosave`, `partager`, `clipboard`, `native API`, `background task`, `processus asynchrone`, `polling`.
-Pair with: `source$`, `afterRecomputation`.
+Pair with: `source$`, `toChanges`.
 Default: Choose this when the flow is asynchronous but is not the canonical server read cache and is not a write that should drive query synchronization.
 
 ### `state`
@@ -40,7 +40,7 @@ Default: Split URL concerns by group when useful. Put `page`, `pageSize`, `sort`
 ### `source$`
 
 Match: `trigger`, `refresh`, `reset`, `bus evenementiel`, `broadcast`, `declencher`, `signal d'action`, `event stream`, `cross feature trigger`.
-Pair with: `on$`, `afterRecomputation`.
+Pair with: `on$`.
 Default: Choose this when the spec describes an event, not a persistent state.
 
 ### `on$`
@@ -149,24 +149,24 @@ Default: Use only as a typing anchor for the form-tree helpers. No longer needed
 
 ## Entity Helpers
 
-| Helper | Match |
-| --- | --- |
-| `addOne` | `add one`, `append`, `insert item`, `push row`, `create local row` |
-| `addMany` | `add several`, `append many`, `bulk insert local items` |
-| `setOne` | `replace one by id`, `sync one entity`, `override row` |
-| `setMany` | `replace several by id`, `merge incoming entities` |
-| `setAll` | `replace whole list`, `reset collection from server` |
-| `updateOne` | `partial update one`, `patch one row`, `edit one entity` |
-| `updateMany` | `partial update several`, `bulk patch` |
-| `upsertOne` | `create or update one`, `insert if missing` |
-| `upsertMany` | `create or update several`, `merge or append` |
-| `removeOne` | `delete one`, `remove one`, `remove row`, `optimistic single delete` |
-| `removeMany` | `delete several`, `bulk delete`, `remove selected`, `optimistic bulk delete` |
-| `removeAll` | `clear list`, `empty collection`, `reset all` |
-| `map` | `transform all`, `recompute whole list`, `toggle all`, `mark all` |
-| `mapOne` | `transform one by id`, `toggle one`, `edit one with custom mapper` |
-| `computedTotal` | `count`, `total`, `number of items` |
-| `computedIds` | `all ids`, `selected ids`, `row ids` |
+| Helper          | Match                                                                        |
+| --------------- | ---------------------------------------------------------------------------- |
+| `addOne`        | `add one`, `append`, `insert item`, `push row`, `create local row`           |
+| `addMany`       | `add several`, `append many`, `bulk insert local items`                      |
+| `setOne`        | `replace one by id`, `sync one entity`, `override row`                       |
+| `setMany`       | `replace several by id`, `merge incoming entities`                           |
+| `setAll`        | `replace whole list`, `reset collection from server`                         |
+| `updateOne`     | `partial update one`, `patch one row`, `edit one entity`                     |
+| `updateMany`    | `partial update several`, `bulk patch`                                       |
+| `upsertOne`     | `create or update one`, `insert if missing`                                  |
+| `upsertMany`    | `create or update several`, `merge or append`                                |
+| `removeOne`     | `delete one`, `remove one`, `remove row`, `optimistic single delete`         |
+| `removeMany`    | `delete several`, `bulk delete`, `remove selected`, `optimistic bulk delete` |
+| `removeAll`     | `clear list`, `empty collection`, `reset all`                                |
+| `map`           | `transform all`, `recompute whole list`, `toggle all`, `mark all`            |
+| `mapOne`        | `transform one by id`, `toggle one`, `edit one with custom mapper`           |
+| `computedTotal` | `count`, `total`, `number of items`                                          |
+| `computedIds`   | `all ids`, `selected ids`, `row ids`                                         |
 
 ## Forms
 
@@ -196,25 +196,31 @@ Default: Connect form submission to the mutation that owns the server write inte
 
 ### Validators
 
-| Validator | Match |
-| --- | --- |
-| `cRequired` | `required`, `mandatory`, `must not be empty` |
-| `cEmail` | `email`, `must be a valid email` |
-| `cMin` | `minimum numeric value`, `at least N`, `lower bound` |
-| `cMax` | `maximum numeric value`, `at most N`, `upper bound` |
-| `cMinLength` | `minimum length`, `at least N characters` |
-| `cMaxLength` | `maximum length`, `no more than N characters` |
-| `cPattern` | `regex`, `format`, `must match pattern` |
-| `cValidate` | `custom validator`, `domain rule`, `business validation` |
+| Validator        | Match                                                             |
+| ---------------- | ----------------------------------------------------------------- |
+| `cRequired`      | `required`, `mandatory`, `must not be empty`                      |
+| `cEmail`         | `email`, `must be a valid email`                                  |
+| `cMin`           | `minimum numeric value`, `at least N`, `lower bound`              |
+| `cMax`           | `maximum numeric value`, `at most N`, `upper bound`               |
+| `cMinLength`     | `minimum length`, `at least N characters`                         |
+| `cMaxLength`     | `maximum length`, `no more than N characters`                     |
+| `cPattern`       | `regex`, `format`, `must match pattern`                           |
+| `cValidate`      | `custom validator`, `domain rule`, `business validation`          |
 | `cAsyncValidate` | `async validator`, `server-side validation`, `check availability` |
 
 ## Event And Source Bridges
 
-### `afterRecomputation`
+### `toChanges`
 
-Match: `auto-trigger from source`, `map source payload before query`, `hidden transformed trigger`, `source-based execution`.
-Pair with: `source$`, `signalSource`, `query`, `mutation`, `asyncProcess`.
-Default: Use this when the spec is about event-driven execution and the payload needs a transformation before reaching the resource.
+Match: `auto-trigger from a reactive value`, `react to a change`, `when X becomes`, `hidden transformed trigger`, `source-based execution`.
+Pair with: `on$`, `state`, `query`, `mutation`, `asyncProcess`.
+Default: Use this when the spec reacts to each change of a reader (a state, a status, a URL param) and the value it holds at the start is not an event. Give it to `on$`, or to the `method` of a resource.
+
+### `toStream`
+
+Match: `react to the value it opens with`, `initial value triggers`, `run once at start then on each change`.
+Pair with: `on$`, `state`, `asyncProcess`.
+Default: Use this when the value a reader holds at the start counts as one of the events (the search a page opens on, the term a process starts with).
 
 ### `fromEventToSource$`
 
@@ -231,19 +237,19 @@ Default: Choose this only if the reducer-style event mapping fits better than `f
 ### `toSource`
 
 Match: `signal to source`, `route signal to event pipeline`, `form signal to auto query`, `debounced signal bridge`.
-Pair with: `afterRecomputation`, `query`, `mutation`, `asyncProcess`.
+Pair with: `computedSource`, `query`, `mutation`, `asyncProcess`.
 Default: Use only when the starting point is already a signal and the next stage expects a source.
 
 ### `computedSource`
 
 Match: `source to source transformation`, `extract field from source`, `format source payload`, `compose source pipeline`.
-Pair with: `afterRecomputation`, `signalSource`.
+Pair with: `toSource`, `signalSource`.
 Default: Use when the spec is explicit about source transformation pipelines.
 
 ### `signalSource`
 
 Match: `source with signal shape`, `event source with set`, `lazy event signal`, `source semantics with preserveLastValue`.
-Pair with: `source$`, `afterRecomputation`, `linkedSource`.
+Pair with: `source$`, `computedSource`, `linkedSource`.
 Default: Choose this only when the implementation specifically wants signal-like source behavior rather than `source$`.
 
 ### `linkedSource`

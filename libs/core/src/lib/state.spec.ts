@@ -2,7 +2,6 @@ import { computed, linkedSignal, Signal, signal } from './host/craft-compat';
 import { withProviders } from './with-providers';
 import { state, StateOutput } from './state';
 import { signalSource } from './signal-source';
-import { afterRecomputation } from './after-recomputation';
 import { Source$, source$ } from './source$';
 import { on$ } from './on$';
 import type { InsertionStateFactoryContext } from './query.core';
@@ -362,73 +361,6 @@ describe('state', () => {
       expect(craftUse(myState())).toBe(2);
       myState.increment();
       expect(craftUse(myState())).toBe(5);
-    });
-  });
-
-  it('methods can be bind to a source, but not exposed', async () => {
-    await runInCraftContext(async () => {
-      const sourceSignal = signalSource<number>('sourceSignal');
-      const myState = craftUse(
-        state('myState', 0, function* ({ set }) {
-          yield* craftExpose(
-            'setValue',
-            afterRecomputation(sourceSignal, (value) => {
-              set(value);
-            }),
-          );
-          yield* craftMethod('reset', () => set(0));
-        }),
-      );
-
-      expect(myState).toBeDefined();
-      expectTypeOf(craftUse(myState())).toEqualTypeOf<number>();
-      expect(craftUse(myState())).toBe(0);
-
-      //@ts-expect-error setValue should not be exposed
-      type _ShouldNotBeExposed = (typeof myState)['setValue'];
-      await vi.runAllTimersAsync();
-
-      sourceSignal.set(34);
-      await vi.runAllTimersAsync();
-      console.log('post myState()', craftUse(myState()));
-      expect(craftUse(myState())).toBe(34);
-
-      myState.reset();
-      await vi.runAllTimersAsync();
-      expect(craftUse(myState())).toBe(0);
-    });
-  });
-
-  it('reacts to a Craft reader passed to afterRecomputation', async () => {
-    await runInCraftContext(async () => {
-      const source = signal<number | undefined>(undefined);
-      const reader = createYieldableReactiveValue(source, 'source');
-      const values: Array<number | undefined> = [];
-      const result = craftUse(
-        state('result', 7, function* ({ set }) {
-          yield* craftExpose(
-            'updateOnRecomputation',
-            afterRecomputation(reader, (value) => {
-              values.push(value);
-              if (value !== undefined) set(value);
-            }),
-          );
-        }),
-      );
-
-      await vi.runAllTimersAsync();
-      expect(values).toEqual([]);
-      expect(craftUse(result())).toBe(7);
-
-      source.set(12);
-      await vi.runAllTimersAsync();
-      source.set(undefined);
-      await vi.runAllTimersAsync();
-      source.set(0);
-      await vi.runAllTimersAsync();
-
-      expect(values).toEqual([12, 0]);
-      expect(craftUse(result())).toBe(0);
     });
   });
 

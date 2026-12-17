@@ -122,14 +122,19 @@ status changes. See [Reacting to an attempt](/guide/state/server-state#reacting-
 ## Recomputations as transition triggers
 
 When a transition is caused by a value derived inside Craft, keep that value in
-the machine. Register `afterRecomputation(...)` in the destination step and
+the machine. Register `on$(toChanges(...), ...)` in the destination step and
 pass the value to `transit(...)`:
 
 ```typescript
 reading: transitionStep(function* () {
-  yield* afterRecomputation(context.saveProfile.status, function* (status) {
-    if (status === 'resolved') yield* transit(status);
-  });
+  yield* on$(
+    toChanges(context.saveProfile.status).pipe(
+      filter((status) => status === 'resolved'),
+    ),
+    function* (status) {
+      yield* transit(status);
+    },
+  );
 }),
 ```
 

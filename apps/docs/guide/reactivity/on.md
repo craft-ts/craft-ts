@@ -400,16 +400,16 @@ console.log(lastClick()); // { x: 150, y: 250 }
 ✅ **Coordinate multiple states** - Use the same source with multiple `on$` calls across different states
 ✅ **Keep callbacks simple** - Focus on state updates, avoid heavy computation
 ✅ **Leverage automatic cleanup** - No need to manually unsubscribe
-✅ **Prefer for side effects** - Use `on$` for actions, `afterRecomputation` for transformations
+✅ **React to a reactive value with a stream** - `on$(toChanges(reader), …)` for each change, `on$(toStream(reader), …)` when the value held now counts too
 
 ❌ **Don't expose complex logic** - Keep the callback focused on state changes
-❌ **Don't use for query/mutation params** - Use `afterRecomputation` instead
+❌ **Don't use for query/mutation params** - Pass the source or the stream as the `method` instead
 ❌ **Don't chain multiple on$ calls** - Keep it simple and flat
 
 ## Related
 
 - [`source$`](/guide/reactivity/source) - Create reactive sources
-- [`afterRecomputation`](/guide/reactivity/after-recomputation) - Transform sources for method parameters
+- [`toChanges` and `toStream`](/guide/reactivity/streams#reactive-values-as-streams) - Turn a reactive value into a stream `on$` can listen to
 - [`state`](/guide/state/local-state) - Create reactive state with insertions
 - [`craftService`](/guide/app/craft-service) - Organize coordinated states inside reusable services
 

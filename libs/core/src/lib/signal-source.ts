@@ -80,7 +80,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  * - **Event buses**: Decoupled event communication
  *
  * **Integration with Queries/Mutations:**
- * - Bind to method using `afterRecomputation(source, callback)`
+ * - Bind it to `method` through `computedSource(source, callback)`, or to a stream of a reactive value (`toChanges(reader)`)
  * - Query/mutation executes automatically when source emits
  * - No manual method exposed (source-based triggering)
  *
@@ -129,7 +129,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     const loadUser = signalSource<string>('loadUser');
  *
  *     const user = yield* query({
- *       method: afterRecomputation(loadUser, (userId) => userId),
+ *       method: computedSource(loadUser, (userId) => userId),
  *       loader: async ({ params }) => {
  *         const response = await fetch(`/api/users/${params}`);
  *         return response.json();
@@ -162,7 +162,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     const submitForm = signalSource<FormData>('submitForm');
  *
  *     const submit = yield* mutation({
- *       method: afterRecomputation(submitForm, (data) => data),
+ *       method: computedSource(submitForm, (data) => data),
  *       loader: async ({ params }) => {
  *         const response = await fetch('/api/submit', {
  *           method: 'POST',
@@ -201,7 +201,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     const reload = signalSource<void>('reload');
  *
  *     const data = yield* query({
- *       method: afterRecomputation(reload, () => ({})),
+ *       method: computedSource(reload, () => ({})),
  *       loader: async () => {
  *         const response = await fetch('/api/data');
  *         return response.json();
@@ -234,7 +234,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     const toggleTodo = signalSource<string>('toggleTodo');
  *
  *     const create = yield* mutation({
- *       method: afterRecomputation(addTodo, (data) => data),
+ *       method: computedSource(addTodo, (data) => data),
  *       loader: async ({ params }) => {
  *         const response = await fetch('/api/todos', {
  *           method: 'POST',
@@ -245,7 +245,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     });
  *
  *     const remove = yield* mutation({
- *       method: afterRecomputation(deleteTodo, (id) => id),
+ *       method: computedSource(deleteTodo, (id) => id),
  *       loader: async ({ params }) => {
  *         await fetch(`/api/todos/${params}`, { method: 'DELETE' });
  *         return { deleted: true };
@@ -253,7 +253,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     });
  *
  *     const toggle = yield* mutation({
- *       method: afterRecomputation(toggleTodo, (id) => id),
+ *       method: computedSource(toggleTodo, (id) => id),
  *       loader: async ({ params }) => {
  *         const response = await fetch(`/api/todos/${params}/toggle`, {
  *           method: 'PATCH',
@@ -342,7 +342,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     const { refreshAllSource } = RefreshCoordinator();
  *
  *     const data = yield* query({
- *       method: afterRecomputation(refreshAllSource, () => ({})),
+ *       method: computedSource(refreshAllSource, () => ({})),
  *       loader: async () => {
  *         const response = await fetch('/api/data');
  *         return response.json();
@@ -392,7 +392,7 @@ export type SignalSource<T> = SignalSourceReader<T> & {
  *     const search = signalSource<SearchParams>('search');
  *
  *     const results = yield* query({
- *       method: afterRecomputation(search, (params) => params),
+ *       method: computedSource(search, (params) => params),
  *       loader: async ({ params }) => {
  *         const queryString = new URLSearchParams({
  *           q: params.query,

@@ -338,10 +338,7 @@ const guideSidebar: readonly SidebarEntry[] = [
         link: '/guide/reactivity/from-event-to-source',
       },
       { text: 'sourceFromEvent', link: '/guide/reactivity/source-from-event' },
-      {
-        text: 'afterRecomputation',
-        link: '/guide/reactivity/after-recomputation',
-      },
+      { text: 'Typed streams', link: '/guide/reactivity/streams' },
     ],
   },
   {

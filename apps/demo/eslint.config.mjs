@@ -63,6 +63,7 @@ export default [
   },
   {
     files: ['**/src/app/examples/effect-ui/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: { 'craft-ts/prefer-browser-boundaries': 'error' },
   },
   {

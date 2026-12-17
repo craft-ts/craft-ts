@@ -6,6 +6,7 @@ import {
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { asyncProcess } from './async-process';
+import { craftExpose } from './craft-primitive-gen';
 import { craftUse } from './craft-use';
 import { mutation } from './mutation';
 import { on$ } from './on$';
@@ -226,5 +227,45 @@ describe('source$ as a resource trigger', () => {
     await vi.waitFor(() =>
       expect(loaded.sort()).toEqual(['mutation:1', 'process:1', 'query:1']),
     );
+  });
+
+  // A stream `method` names no identifier. Its group identifier used to default
+  // to `string`, which typed the process as a grouped one: no `value`,
+  // `status` or `isLoading`, only `select(id)`.
+  it('types an asyncProcess whose method is a stream as a single resource, with or without an insertion', () => {
+    runInCraftContext(owner(), () => {
+      const trigger$ = source$<string, 'trigger$'>('trigger$');
+      const plain = craftUse(
+        asyncProcess('plain', {
+          method: trigger$,
+          loader: function* ({ params }) {
+            return { term: params };
+          },
+        }),
+      );
+      expectTypeOf(plain).toHaveProperty('value');
+      expectTypeOf(plain).toHaveProperty('status');
+      expectTypeOf(plain).toHaveProperty('isLoading');
+      expectTypeOf(plain).not.toHaveProperty('select');
+
+      const inserted = craftUse(
+        asyncProcess(
+          'inserted',
+          {
+            method: trigger$,
+            loader: function* ({ params }) {
+              return { term: params };
+            },
+          },
+          function* () {
+            yield* craftExpose('marker', 'x' as const);
+          },
+        ),
+      );
+      expectTypeOf(inserted).toHaveProperty('value');
+      expectTypeOf(inserted).toHaveProperty('isLoading');
+      expectTypeOf(inserted).not.toHaveProperty('select');
+      expectTypeOf(inserted.marker).toEqualTypeOf<'x'>();
+    });
   });
 });

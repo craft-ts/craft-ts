@@ -11,7 +11,7 @@ const {
   unwrap,
 } = require('./declarative-pattern-utils.cjs');
 
-function isCoreCall(call, name, code) {
+function isImportedCall(call, name, packageName, code) {
   if (call?.callee.type !== 'Identifier') return false;
   return (
     findVariable(call.callee, code)?.defs.some(
@@ -19,9 +19,26 @@ function isCoreCall(call, name, code) {
         type === 'ImportBinding' &&
         node.type === 'ImportSpecifier' &&
         propertyName(node.imported) === name &&
-        parent?.source.value === '@craft-ts/core',
+        parent?.source.value === packageName,
     ) ?? false
   );
+}
+
+const isCoreCall = (call, name, code) =>
+  isImportedCall(call, name, '@craft-ts/core', code);
+
+/** `toStream(x)` / `toChanges(x)`: the reader a reaction watches. */
+function watchedReader(node, code) {
+  const call = unwrap(node);
+  if (
+    call?.type !== 'CallExpression' ||
+    !['toStream', 'toChanges'].some((name) =>
+      isImportedCall(call, name, '@craft-ts/stream', code),
+    )
+  ) {
+    return undefined;
+  }
+  return unwrap(call.arguments[0]);
 }
 
 module.exports = {
@@ -42,8 +59,8 @@ module.exports = {
 
     return {
       CallExpression(node) {
-        if (!isCoreCall(node, 'afterRecomputation', code)) return;
-        const source = unwrap(node.arguments[0]);
+        if (!isCoreCall(node, 'on$', code)) return;
+        const source = watchedReader(node.arguments[0], code);
         if (
           source?.type !== 'MemberExpression' ||
           source.computed ||

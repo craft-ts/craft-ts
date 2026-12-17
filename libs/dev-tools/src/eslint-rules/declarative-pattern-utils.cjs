@@ -8,6 +8,13 @@
  * with or without type information.
  */
 const CORE_PACKAGE = '@craft-ts/core';
+const STREAM_PACKAGE = '@craft-ts/stream';
+
+/**
+ * The bridges that turn a reactive value into a stream: `toStream` emits the
+ * value it holds and each change, `toChanges` only the changes.
+ */
+const REACTIVE_BRIDGES = new Set(['toStream', 'toChanges']);
 
 /** Primitives whose loader runs again when their params change. */
 const RESOURCE_PRIMITIVES = new Set(['query', 'mutation', 'asyncProcess']);
@@ -83,7 +90,7 @@ function walk(node, visitor) {
 }
 
 /**
- * Tracks the local names of `@craft-ts/core` imports, so an aliased import
+ * Tracks the local names of `@craft-ts/core` and `@craft-ts/stream` imports, so an aliased import
  * (`import { query as q }`) is still recognised. Unimported names keep their
  * own spelling: fixtures and re-exports still match.
  */
@@ -91,7 +98,11 @@ function createCoreImportTracker() {
   const aliases = new Map();
   return {
     ImportDeclaration(node) {
-      if (node.source.value !== CORE_PACKAGE) return;
+      if (
+        node.source.value !== CORE_PACKAGE &&
+        node.source.value !== STREAM_PACKAGE
+      )
+        return;
       for (const specifier of node.specifiers) {
         if (specifier.type !== 'ImportSpecifier') continue;
         const imported = propertyName(specifier.imported);
@@ -103,6 +114,19 @@ function createCoreImportTracker() {
       return aliases.get(name) ?? name;
     },
   };
+}
+
+/**
+ * The reactive value a reaction watches: `toStream(x)` / `toChanges(x)` → `x`
+ * and `bridge` the name that was used. `undefined` for any other expression.
+ */
+function bridgedReader(node, imports) {
+  const call = unwrap(node);
+  if (call?.type !== 'CallExpression') return undefined;
+  const bridge = imports.resolve(calleeName(call) ?? '');
+  if (!REACTIVE_BRIDGES.has(bridge)) return undefined;
+  const reader = unwrap(call.arguments[0]);
+  return reader ? { reader, bridge } : undefined;
 }
 
 /** `const x = yield* query(...)` → `{ x: CallExpression }` for every resource primitive in `root`. */
@@ -156,6 +180,7 @@ function yieldedMemberRead(node) {
 module.exports = {
   CORE_PACKAGE,
   RESOURCE_PRIMITIVES,
+  bridgedReader,
   calleeName,
   collectResourceBindings,
   createCoreImportTracker,

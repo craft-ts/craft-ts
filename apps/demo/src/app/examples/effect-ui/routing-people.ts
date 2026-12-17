@@ -32,7 +32,6 @@ import {
   CraftFieldDirective,
   insertForm,
   withProviders,
-  afterRecomputation,
   craftComputed,
   craftService,
   craftSleep,
@@ -40,8 +39,9 @@ import {
   query,
   settled,
   state,
-  craftExpose,
+  on$,
 } from '@craft-ts/core';
+import { toStream } from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 import { EffectPeopleQueryParams } from './routing-people.route';
@@ -57,16 +57,14 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
     // What is typed in the box; the URL only changes on submit.
     yield* state('searchInput', '', insertForm());
     // The history follows the URL, not the submit button: a link or the back
-    // button that lands on a search counts as one too.
+    // button that lands on a search counts as one too. `toStream` rather than
+    // `toChanges`: the search the page opens on is one of them.
     yield* state(
       'searchHistory',
       NO_SEARCHES,
       function* ({ update, state: history }) {
-        yield* craftExpose(
-          'remember',
-          afterRecomputation(searchParams, ({ searchText }) =>
-            update((current) => addSearchToHistory(current, searchText)),
-          ),
+        yield* on$(toStream(searchParams), ({ searchText }) =>
+          update((current) => addSearchToHistory(current, searchText)),
         );
         yield* craftComputed('isNotEmpty', function* () {
           return (yield* history()).length > 0;

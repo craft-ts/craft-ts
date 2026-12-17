@@ -3,7 +3,6 @@
 // through `@craft-ts/core/internal` (see the end of `internal.ts`). Type-only,
 // so nothing of it reaches the JavaScript.
 export type {} from './internal';
-export * from './lib/after-recomputation';
 export {
   CRAFT_DI_DIAGNOSTIC_CODES,
   CRAFT_DI_DIAGNOSTICS,

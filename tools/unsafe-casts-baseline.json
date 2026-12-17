@@ -24,10 +24,10 @@
     "tsExpectError": 0
   },
   "@craft-ts/core": {
-    "any": 1257,
-    "asUnknownAs": 264,
+    "any": 1185,
+    "asUnknownAs": 259,
     "tsIgnore": 0,
-    "tsExpectError": 22
+    "tsExpectError": 11
   },
   "@craft-ts/deploy": {
     "any": 0,

@@ -14,12 +14,14 @@
 ## Read-Only List Page
 
 Use:
+
 - `query` for the remote collection.
 - `queryParams` when pagination, sort, search, filters, or tabs live in the URL.
 - `insertPaginationPlaceholderData` when page transitions should keep old data visible.
 - `insertQueryCache` when results or params should survive a refresh.
 
 Default policy:
+
 - Put `page`, `pageSize`, `search`, `sort`, and filters in `queryParams`.
 - Use `identifier` on the `query` when page or filter combinations should keep independent cached instances.
 - Prefer `currentPageData()` and `currentPageStatus()` when using pagination placeholders.
@@ -27,18 +29,21 @@ Default policy:
 ## Detail Page
 
 Use:
+
 - `query` for the entity detail.
 - `mutation` for update or delete intents.
 - `insertReactOnMutation` on the detail `query` when edits should be reflected immediately.
 - `CraftServiceInput` when the entity id comes from component or route context but does not belong in query params.
 
 Default policy:
+
 - Keep one detail `query` per detail intent.
 - Use `optimisticPatch` when a shallow field like `name`, `status`, or `email` changes.
 
 ## List Page With Single Delete And Bulk Delete
 
 Use:
+
 - one `query` for the list.
 - one `mutation` for single delete.
 - one `mutation` for bulk delete.
@@ -46,6 +51,7 @@ Use:
 - `insertReactOnMutation` on the list `query` for each mutation.
 
 Default policy:
+
 - For single delete, prefer `optimisticUpdate` with `removeOne`.
 - For bulk delete, prefer `optimisticUpdate` with `removeMany`.
 - Enable `reload: { onMutationError: true }` on both optimistic reactions by default.
@@ -55,6 +61,7 @@ Default policy:
 ## Inline Edit Or Create Form
 
 Use:
+
 - `state` plus `insertForm`.
 - `insertSelectFormTree` to target the edited fields.
 - `insertFormAttributes` for validators, disable rules, visibility, or field metadata.
@@ -63,6 +70,7 @@ Use:
 - `insertReactOnMutation` on visible queries when the updated entity is already displayed elsewhere.
 
 Default policy:
+
 - Put synchronous business validation in form validators first.
 - Use `cRequired`, `cEmail`, `cMinLength`, and the other validator helpers before writing custom validators.
 - Keep one mutation per submit intent, not one mutation per field.
@@ -70,11 +78,13 @@ Default policy:
 ## Search Page With URL Filters
 
 Use:
+
 - `queryParams` for the filters.
 - `query` for the result list.
 - the router service when links or navigation must be generated outside a component template.
 
 Default policy:
+
 - Reset `page` to `1` when a search term or filter changes.
 - Keep URL parsing and serialization explicit for each field.
 - Use separate named `queryParams` primitives when the page has several query-params groups.
@@ -82,6 +92,7 @@ Default policy:
 ## Feature Or Page Service
 
 Use:
+
 - `craftService` as the boundary.
 - generated service dependencies for services and tokens.
 - `CraftServiceInput` for non-URL external values.
@@ -90,6 +101,7 @@ Use:
 - `query`, `mutation`, `state`, and `craftComputed` for the actual feature logic.
 
 Default policy:
+
 - Choose a scoped `craftService` for page or route scoped logic.
 - Choose `providedIn: 'root'` for globally shared services.
 - Keep remote state in `query` and `mutation`, not in ad-hoc service fields.
@@ -97,30 +109,36 @@ Default policy:
 ## Smaller Facade Over An Angular Service
 
 Use:
+
 - `craftService` when the facade needs to own primitives or dependencies.
 - a plain adapter when no reactive service boundary is needed.
 
 Default policy:
+
 - Expose only the service surface the feature actually needs.
 - Hide reactive bindings with `on$` when they should not become part of the public API.
 
 ## Event-Driven Execution
 
 Use:
+
 - `source$` or `signalSource` for the trigger.
-- `afterRecomputation` when the trigger payload needs adaptation.
+- `computedSource` when the trigger payload needs adaptation, or `toChanges` / `toStream` when the trigger is a reactive value.
 - source-based `query`, `mutation`, or `asyncProcess` when the resource should run automatically on emission.
 
 Default policy:
+
 - Prefer `source$` for ordinary product flows.
 - Escalate to `toSource`, `computedSource`, or `linkedSource` only when the inputs are already signals or the request is explicitly about source pipelines.
 
 ## Persistence And Cache Reset
 
 Use:
+
 - `insertQueryCache` when a specific state or query should survive refreshes.
 - `GlobalPersisterHandlerService` when the requirement says logout, account switch, or privacy reset must clear persisted cache.
 
 Default policy:
+
 - Persist only the state that improves UX.
 - Clear all persisted cache on user boundary changes when the stored data becomes invalid or sensitive.

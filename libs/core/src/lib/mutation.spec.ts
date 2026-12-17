@@ -1,6 +1,6 @@
 import { Signal, signal, WritableSignal } from './host/craft-compat';
 import { CraftResourceStatus } from './util/craft-resource-status';
-import { afterRecomputation } from './after-recomputation';
+import { computedSource } from './computed-source';
 import { signalSource } from './signal-source';
 import { ReadonlySource } from './util/source.type';
 import { Equal, Expect } from 'test-type';
@@ -106,17 +106,9 @@ describe('mutation', () => {
         searchChange: string;
         timeToWait: number;
       }>('searchSource');
-      const test = afterRecomputation(
-        searchSource,
-        (searchConfig) => searchConfig,
-      );
-      const result = test();
       const myMutation = craftUse(
         mutation('myMutation', {
-          method: afterRecomputation(
-            searchSource,
-            (searchConfig) => searchConfig,
-          ),
+          method: computedSource(searchSource, (searchChange) => searchChange),
           loader: async ({ params: { timeToWait, searchChange } }) => {
             type ExpectTimeToWait = Expect<Equal<typeof timeToWait, number>>;
             type ExpectSearchChange = Expect<
@@ -164,7 +156,9 @@ describe('mutation', () => {
         // @ts-expect-error TS2769 on$ is typed as a generator, method takes the source itself.
         mutation('deleteUserWithOn', {
           method: on$(deleteUserSource, (payload) => payload),
-          loader: async ({ params: user }) => ({ id: (user as { id: string }).id }),
+          loader: async ({ params: user }) => ({
+            id: (user as { id: string }).id,
+          }),
         }),
       );
 
@@ -500,9 +494,10 @@ describe('mutation types without identifier', () => {
         function* () {
           const searchChange = craftUse(
             mutation('searchChange', {
-              method: afterRecomputation(searchSource, (searchChange) => {
-                return searchChange;
-              }),
+              method: computedSource(
+                searchSource,
+                (searchChange) => searchChange,
+              ),
               loader: async ({ params: { searchChangeText } }) => {
                 type ExpectSearchChangeText = Expect<
                   Equal<typeof searchChangeText, string>
@@ -664,9 +659,7 @@ describe('mutation types without identifier', () => {
 
       const _mutationsOutput = craftUse(
         mutation('_mutationsOutput', {
-          method: afterRecomputation(searchSource, (searchChange) => {
-            return searchChange;
-          }),
+          method: computedSource(searchSource, (searchChange) => searchChange),
           loader: async ({ params: searchChange }) => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return { searchChangeResult: searchChange.searchChange };
@@ -867,9 +860,10 @@ describe('mutation types with identifier', () => {
         function* () {
           const searchChange = craftUse(
             mutation('searchChange', {
-              method: afterRecomputation(searchSource, (searchChange) => {
-                return searchChange;
-              }),
+              method: computedSource(
+                searchSource,
+                (searchChange) => searchChange,
+              ),
               identifier: (params) => params.searchChangeText,
               loader: async ({ params: { searchChangeText } }) => {
                 type ExpectSearchChangeText = Expect<
@@ -1009,9 +1003,7 @@ describe('mutation types with identifier', () => {
 
       const _mutationsOutput = craftUse(
         mutation('_mutationsOutput', {
-          method: afterRecomputation(searchSource, (searchChange) => {
-            return searchChange;
-          }),
+          method: computedSource(searchSource, (searchChange) => searchChange),
           identifier: (params) => params.searchChange,
           loader: async ({ params: searchChange }) => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -1352,9 +1344,7 @@ describe('mutation exceptions', () => {
         }),
       );
 
-      expectTypeOf(
-        craftUse(viaCraftGen.exceptions()).list,
-      ).toEqualTypeOf<
+      expectTypeOf(craftUse(viaCraftGen.exceptions()).list).toEqualTypeOf<
         CraftExceptionResult<{ _tag: 'EMPTY_ID'; scope: 'loader' }, undefined>[]
       >();
     });

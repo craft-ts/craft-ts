@@ -1491,7 +1491,7 @@ export function mutation<
  *
  * **Mutation Modes:**
  * - **Method-based:** Define a `method` function that returns params. Call `mutate()` to trigger the operation.
- * - **Source-based:** Use `afterRecomputation()` to bind to a source signal. The mutation executes automatically when the source changes.
+ * - **Source-based:** Bind `method` to a source through `computedSource(source, mapper)`, or to a stream (`method: toChanges(reader)`). The mutation executes automatically each time it emits.
  * - **Resource-based:** Bind to another `ResourceByIdRef` using `fromResourceById` to sync operations.
  *
  * **With Identifier:**
@@ -1516,7 +1516,7 @@ export function mutation<
  *   To attach several insertions, compose them with `insertMutationPipe`:
  *   `mutation('name', config, insertMutationPipe(insertion1, insertion2))` —
  *   each member then also sees the previous members' outputs on `context.insertions`.
- *   Methods bound to a source using `afterRecomputation` (effectRef-like) are not exposed in the output.
+ *   Listeners registered with `on$` (effectRef-like) are not exposed in the output.
  * @returns A single-use primitive generator resolving to a mutation reference
  *   object with:
  *   - `value`: Signal containing the mutation result (undefined if not yet executed)
@@ -1566,7 +1566,7 @@ export function mutation<
  * const updateUserSource = source<{ userId: string, email: string }>();
  *
  *  const updateUser = craftUse(mutation('updateUser', {
- *   method:  afterRecomputation(updateUserSource, (params) => params),
+ *   method:  computedSource(updateUserSource, (params) => params),
  *   loader: async ({ params }) => {
  *     const response = await fetch(`/api/users/${params.userId}`, { method: 'PATCH' });
  *     return response.json();

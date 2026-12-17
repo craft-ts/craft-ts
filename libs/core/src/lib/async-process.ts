@@ -625,7 +625,7 @@ export function asyncProcess<
   State extends object | undefined,
   MethodYielded = never,
   LoaderYielded = never,
-  GroupIdentifier extends string = string,
+  GroupIdentifier = unknown,
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
       | ExtractCraftException<Params>
@@ -686,7 +686,7 @@ export function asyncProcess<
   State extends object | undefined,
   MethodYielded = never,
   LoaderYielded = never,
-  GroupIdentifier extends string = string,
+  GroupIdentifier = unknown,
   InsertionYielded = never,
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
@@ -1066,7 +1066,7 @@ export function asyncProcess<
  * @remarks
  * **Trigger Patterns:**
  * - **Method-based**: Explicit `method` function returns params, called manually
- * - **Source-based**: Bound to a source using `afterRecomputation()`, triggers automatically
+ * - **Source-based**: `method` bound to a source or a stream (`toChanges(reader)`), triggers automatically
  *
  * **Use Cases:**
  * - **Debounced operations**: Search, validation with delay
@@ -1153,7 +1153,7 @@ export function asyncProcess<
  * const delaySource = source<number>();
  *
  * const delay = craftUse(asyncProcess('delay', {
- *   method: afterRecomputation(delaySource, (term) => term),
+ *   method: computedSource(delaySource, (term) => term),
  *   loader: async ({ params }) => {
  *     // Debounce at source level
  *     await new Promise(resolve => setTimeout(resolve, 300));

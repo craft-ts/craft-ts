@@ -93,7 +93,6 @@ describe('the pages of apps/docs, as the site model sees them', () => {
     // The migration notes sit in the Resources sidebar, not under /guide.
     '/guide/migration/insertions-yield',
     '/guide/migration/wave-1-tag-and-provided-in',
-    '/guide/reactivity/streams',
     '/guide/routing/hash-location',
     '/guide/testing/architecture/primitive-method-usage',
     '/guide/testing/architecture/resource-params-query-state',

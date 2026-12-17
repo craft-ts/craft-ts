@@ -139,6 +139,39 @@ runs inside the host's craft context (a returned generator is driven), and a
 stream that ends with a defect or a typed exception is reported to the
 `CraftErrorHandler` — the same path a resource `method` stream uses.
 
+## Reactive values as streams
+
+A `state`, a `queryParams` or a resource reader (`status`, `isLoading`, `value`)
+holds a value. To react when it changes, turn it into a stream and give it to
+`on$`: the listener is released with its host, so there is nothing to close.
+
+| Function            | Emits                                              | Reach for it when…                            |
+| ------------------- | -------------------------------------------------- | --------------------------------------------- |
+| `toChanges(reader)` | each change, **not** the value held when it starts | "the value became X" is the event             |
+| `toStream(reader)`  | the value held when it starts, then each change    | the value it opens with counts as one of them |
+
+<<< @/tests/snippets/guide/reactivity/streams/reactive-values.spec.ts#reactive-values
+
+Both streams are **cold**: each subscription starts its own watch and sees the
+value as it is at that moment. A write of the value the reader already holds,
+and several writes in one batch, emit once at most: a batch that ends where it
+began emits nothing.
+
+A resource's `value` empties when a new run starts, so `toChanges(process.value)`
+also emits that `undefined`. To react to "the run ended", read `status` and keep
+the resolution:
+
+```typescript
+yield* on$(
+  toChanges(delayedReset.status).pipe(filter((status) => status === 'resolved')),
+  () => set(0),
+);
+```
+
+A mutation's or a process's `method` takes a stream too:
+`method: toStream(searchInput.currentTerm)` runs the process with the term the
+page opens with, where `toChanges` would wait for the first edit.
+
 ## Operators
 
 Operators go in `.pipe(...)`, up to **14** per call (nest `.pipe(...).pipe(...)`
