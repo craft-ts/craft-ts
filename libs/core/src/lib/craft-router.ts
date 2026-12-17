@@ -351,7 +351,9 @@ export type CraftRouter = {
    * calls it on hover or focus. A prepared chain is used once, for that URL,
    * for up to 30 seconds. Resolves when the chains have settled; never rejects.
    */
-  preload(input: string | CraftUrlTree | CraftRouterNavigationInput): Promise<void>;
+  preload(
+    input: string | CraftUrlTree | CraftRouterNavigationInput,
+  ): Promise<void>;
   /**
    * Holds back every attempt to leave the current page while `options.when()`
    * is true — links, `navigate`, Back/Forward and (by default) closing the

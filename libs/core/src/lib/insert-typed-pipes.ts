@@ -122,7 +122,9 @@ export function insertByIdentifierQuery<
   // so it works passed directly, delegated with `yield*`, or in any pipe.
   // Typed, the request is the per-identifier outputs marker.
   const insertion = function* () {
-    yield ɵidentifierQueryInsertionRequest(factories) as CraftInsertionMarkerRequest<
+    yield ɵidentifierQueryInsertionRequest(
+      factories,
+    ) as CraftInsertionMarkerRequest<
       IdentifierQueryInsertionOutput<InsertionOutputs<Yielded>>
     >;
   } as unknown as IdentifierQueryInsertionFactory<
@@ -148,7 +150,12 @@ export function insertStatePipe<
   Insertion1Yielded = never,
   Insertion2Yielded = never,
 >(
-  insertion1: InsertionsStateFactory<State, InsertionOutputs<Insertion1Yielded>, {}, Insertion1Yielded>,
+  insertion1: InsertionsStateFactory<
+    State,
+    InsertionOutputs<Insertion1Yielded>,
+    {},
+    Insertion1Yielded
+  >,
   insertion2: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion2Yielded>,
@@ -167,7 +174,12 @@ export function insertStatePipe<
   Insertion2Yielded = never,
   Insertion3Yielded = never,
 >(
-  insertion1: InsertionsStateFactory<State, InsertionOutputs<Insertion1Yielded>, {}, Insertion1Yielded>,
+  insertion1: InsertionsStateFactory<
+    State,
+    InsertionOutputs<Insertion1Yielded>,
+    {},
+    Insertion1Yielded
+  >,
   insertion2: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion2Yielded>,
@@ -193,7 +205,12 @@ export function insertStatePipe<
   Insertion3Yielded = never,
   Insertion4Yielded = never,
 >(
-  insertion1: InsertionsStateFactory<State, InsertionOutputs<Insertion1Yielded>, {}, Insertion1Yielded>,
+  insertion1: InsertionsStateFactory<
+    State,
+    InsertionOutputs<Insertion1Yielded>,
+    {},
+    Insertion1Yielded
+  >,
   insertion2: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion2Yielded>,
@@ -214,7 +231,12 @@ export function insertStatePipe<
   >,
 ): InsertionsStateFactory<
   State,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+  >,
   {},
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
@@ -226,7 +248,12 @@ export function insertStatePipe<
   Insertion4Yielded = never,
   Insertion5Yielded = never,
 >(
-  insertion1: InsertionsStateFactory<State, InsertionOutputs<Insertion1Yielded>, {}, Insertion1Yielded>,
+  insertion1: InsertionsStateFactory<
+    State,
+    InsertionOutputs<Insertion1Yielded>,
+    {},
+    Insertion1Yielded
+  >,
   insertion2: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion2Yielded>,
@@ -248,14 +275,29 @@ export function insertStatePipe<
   insertion5: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
 ): InsertionsStateFactory<
   State,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+  >,
   {},
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
 >;
 export function insertStatePipe<
   State,
@@ -266,7 +308,12 @@ export function insertStatePipe<
   Insertion5Yielded = never,
   Insertion6Yielded = never,
 >(
-  insertion1: InsertionsStateFactory<State, InsertionOutputs<Insertion1Yielded>, {}, Insertion1Yielded>,
+  insertion1: InsertionsStateFactory<
+    State,
+    InsertionOutputs<Insertion1Yielded>,
+    {},
+    Insertion1Yielded
+  >,
   insertion2: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion2Yielded>,
@@ -288,20 +335,43 @@ export function insertStatePipe<
   insertion5: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
 ): InsertionsStateFactory<
   State,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+  >,
   {},
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
 >;
 export function insertStatePipe<
   State,
@@ -313,7 +383,12 @@ export function insertStatePipe<
   Insertion6Yielded = never,
   Insertion7Yielded = never,
 >(
-  insertion1: InsertionsStateFactory<State, InsertionOutputs<Insertion1Yielded>, {}, Insertion1Yielded>,
+  insertion1: InsertionsStateFactory<
+    State,
+    InsertionOutputs<Insertion1Yielded>,
+    {},
+    Insertion1Yielded
+  >,
   insertion2: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion2Yielded>,
@@ -335,26 +410,58 @@ export function insertStatePipe<
   insertion5: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
   insertion7: InsertionsStateFactory<
     State,
     InsertionOutputs<Insertion7Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+      | Insertion6Yielded
+    >,
     Insertion7Yielded
   >,
 ): InsertionsStateFactory<
   State,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+    | Insertion7Yielded
+  >,
   {},
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
+  | Insertion7Yielded
 >;
 export function insertStatePipe(...members: any[]): any {
   return createTypedInsertionPipe(...members);
@@ -516,7 +623,12 @@ export function insertStateMachinePipe<
   Context,
   Steps,
   StepContexts,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+  >,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
 export function insertStateMachinePipe<
@@ -566,15 +678,30 @@ export function insertStateMachinePipe<
     Steps,
     StepContexts,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
 ): StateMachinePipeReturn<
   Context,
   Steps,
   StepContexts,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
 >;
 export function insertStateMachinePipe<
   Context,
@@ -624,7 +751,12 @@ export function insertStateMachinePipe<
     Steps,
     StepContexts,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: StateMachinePipeFactory<
@@ -632,15 +764,33 @@ export function insertStateMachinePipe<
     Steps,
     StepContexts,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
 ): StateMachinePipeReturn<
   Context,
   Steps,
   StepContexts,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
 >;
 export function insertStateMachinePipe<
   Context,
@@ -691,7 +841,12 @@ export function insertStateMachinePipe<
     Steps,
     StepContexts,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: StateMachinePipeFactory<
@@ -699,7 +854,13 @@ export function insertStateMachinePipe<
     Steps,
     StepContexts,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
   insertion7: StateMachinePipeFactory<
@@ -707,15 +868,36 @@ export function insertStateMachinePipe<
     Steps,
     StepContexts,
     InsertionOutputs<Insertion7Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+      | Insertion6Yielded
+    >,
     Insertion7Yielded
   >,
 ): StateMachinePipeReturn<
   Context,
   Steps,
   StepContexts,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+    | Insertion7Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
+  | Insertion7Yielded
 >;
 export function insertStateMachinePipe(...members: any[]): any {
   return createTypedInsertionPipe(...members);
@@ -818,7 +1000,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6?: QueryPipeArgs<
@@ -827,7 +1014,13 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
   insertion7?: QueryPipeArgs<
@@ -836,7 +1029,14 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion7Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+      | Insertion6Yielded
+    >,
     Insertion7Yielded
   >,
 ): QueryPipeReturn<
@@ -844,8 +1044,22 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+    | Insertion7Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
+  | Insertion7Yielded
 >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
@@ -973,7 +1187,12 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+  >,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
 export function insertQueryPipe<
@@ -1028,7 +1247,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
 ): QueryPipeReturn<
@@ -1036,8 +1260,18 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
 >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
@@ -1092,7 +1326,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: QueryPipeArgs<
@@ -1101,7 +1340,13 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
 ): QueryPipeReturn<
@@ -1109,8 +1354,20 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
 >;
 export function insertQueryPipe<
   ResourceState extends object | undefined,
@@ -1166,7 +1423,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: QueryPipeArgs<
@@ -1175,7 +1437,13 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
   insertion7: QueryPipeArgs<
@@ -1184,7 +1452,14 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion7Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+      | Insertion6Yielded
+    >,
     Insertion7Yielded
   >,
 ): QueryPipeReturn<
@@ -1192,8 +1467,22 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+    | Insertion7Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
+  | Insertion7Yielded
 >;
 export function insertQueryPipe<
   GroupIdentifier,
@@ -1324,7 +1613,12 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+  >,
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
 export function insertQueryPipe<
@@ -1380,7 +1674,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
 ): QueryPipeReturn<
@@ -1388,8 +1687,18 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
 >;
 export function insertQueryPipe<
   GroupIdentifier,
@@ -1445,7 +1754,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: QueryPipeArgs<
@@ -1454,7 +1768,13 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
 ): QueryPipeReturn<
@@ -1462,8 +1782,20 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
 >;
 export function insertQueryPipe<
   GroupIdentifier,
@@ -1520,7 +1852,12 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: QueryPipeArgs<
@@ -1529,7 +1866,13 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
   insertion7: QueryPipeArgs<
@@ -1538,7 +1881,14 @@ export function insertQueryPipe<
     ResourceParams,
     Exceptions,
     InsertionOutputs<Insertion7Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+      | Insertion6Yielded
+    >,
     Insertion7Yielded
   >,
 ): QueryPipeReturn<
@@ -1546,8 +1896,22 @@ export function insertQueryPipe<
   ResourceState,
   ResourceParams,
   Exceptions,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded>,
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+    | Insertion7Yielded
+  >,
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
+  | Insertion7Yielded
 >;
 // The identifier overloads must stay after the generic ones: declared first, they
 // become the contextual type of every pipe member, and a mutation reaction in an
@@ -1583,7 +1947,9 @@ export function insertQueryPipe<
   Exceptions,
   IdentifierQueryInsertionOutput<IdentifierOutputs> &
     InsertionOutputs<GlobalYielded>,
-  | CraftInsertionMarkerRequest<IdentifierQueryInsertionOutput<IdentifierOutputs>>
+  | CraftInsertionMarkerRequest<
+      IdentifierQueryInsertionOutput<IdentifierOutputs>
+    >
   | GlobalYielded
 >;
 /** Composes one query-wide insertion before a per-identifier factory. */
@@ -1617,7 +1983,9 @@ export function insertQueryPipe<
   Exceptions,
   IdentifierQueryInsertionOutput<IdentifierOutputs> &
     InsertionOutputs<GlobalYielded>,
-  | CraftInsertionMarkerRequest<IdentifierQueryInsertionOutput<IdentifierOutputs>>
+  | CraftInsertionMarkerRequest<
+      IdentifierQueryInsertionOutput<IdentifierOutputs>
+    >
   | GlobalYielded
 >;
 export function insertQueryPipe(...members: any[]): any {
@@ -1723,7 +2091,12 @@ export function insertQueryParamsPipe<
   >,
 ): QueryParamsPipeFactory<
   QueryParamsType,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+  >,
   {},
   Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded
 >;
@@ -1762,14 +2135,29 @@ export function insertQueryParamsPipe<
   insertion5: QueryParamsPipeFactory<
     QueryParamsType,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
 ): QueryParamsPipeFactory<
   QueryParamsType,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+  >,
   {},
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
 >;
 export function insertQueryParamsPipe<
   QueryParamsType,
@@ -1807,20 +2195,43 @@ export function insertQueryParamsPipe<
   insertion5: QueryParamsPipeFactory<
     QueryParamsType,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: QueryParamsPipeFactory<
     QueryParamsType,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
 ): QueryParamsPipeFactory<
   QueryParamsType,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+  >,
   {},
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
 >;
 export function insertQueryParamsPipe<
   QueryParamsType,
@@ -1859,26 +2270,58 @@ export function insertQueryParamsPipe<
   insertion5: QueryParamsPipeFactory<
     QueryParamsType,
     InsertionOutputs<Insertion5Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+    >,
     Insertion5Yielded
   >,
   insertion6: QueryParamsPipeFactory<
     QueryParamsType,
     InsertionOutputs<Insertion6Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+    >,
     Insertion6Yielded
   >,
   insertion7: QueryParamsPipeFactory<
     QueryParamsType,
     InsertionOutputs<Insertion7Yielded>,
-    InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded>,
+    InsertionOutputs<
+      | Insertion1Yielded
+      | Insertion2Yielded
+      | Insertion3Yielded
+      | Insertion4Yielded
+      | Insertion5Yielded
+      | Insertion6Yielded
+    >,
     Insertion7Yielded
   >,
 ): QueryParamsPipeFactory<
   QueryParamsType,
-  InsertionOutputs<Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded>,
+  InsertionOutputs<
+    | Insertion1Yielded
+    | Insertion2Yielded
+    | Insertion3Yielded
+    | Insertion4Yielded
+    | Insertion5Yielded
+    | Insertion6Yielded
+    | Insertion7Yielded
+  >,
   {},
-  Insertion1Yielded | Insertion2Yielded | Insertion3Yielded | Insertion4Yielded | Insertion5Yielded | Insertion6Yielded | Insertion7Yielded
+  | Insertion1Yielded
+  | Insertion2Yielded
+  | Insertion3Yielded
+  | Insertion4Yielded
+  | Insertion5Yielded
+  | Insertion6Yielded
+  | Insertion7Yielded
 >;
 export function insertQueryParamsPipe(...members: any[]): any {
   return createTypedInsertionPipe(...members);
