@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { craftExpose, craftService } from '@craft-ts/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from './component';
 import { button, input, p } from './hyperscript';
@@ -109,5 +110,27 @@ describe('craftScene', () => {
     await expect(unstable.stabilize()).rejects.toThrow('never-finishes');
     await scene.dispose();
     await unstable.dispose();
+  });
+
+  it('refuses a scene that leaves a service unprovided, like renderCraftComponent', async () => {
+    const { Greeter, provideGreeter } = craftService(
+      { name: 'Greeter', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose('word', 'hello');
+      },
+    );
+    const Greeting = craftComponent('sceneGreeting', function* () {
+      const greeter = yield* Greeter();
+      return p(greeter.word);
+    });
+    await expect(
+      // @ts-expect-error - Greeter is not provided: the options name it.
+      craftScene(Greeting, {}),
+    ).rejects.toThrow();
+    const scene = await craftScene(Greeting, {
+      providers: [provideGreeter()],
+    });
+    expect(scene.nativeElement.textContent).toBe('hello');
+    await scene.dispose();
   });
 });

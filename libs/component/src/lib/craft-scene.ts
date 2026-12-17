@@ -1,5 +1,8 @@
-import { renderCraftComponent, type RenderOptions } from './testing';
-import type { CraftComponent } from './types';
+import {
+  renderCraftComponent,
+  type CraftComponentMissingProviders,
+} from './testing';
+import type { CraftComponent, PropsOf } from './types';
 import type { CraftServiceProvider } from '@craft-ts/core';
 
 export type CraftSceneOptions = Readonly<{
@@ -9,16 +12,42 @@ export type CraftSceneOptions = Readonly<{
   pending?: () => readonly string[];
 }>;
 
+type SceneRenderOptions<Component, Providers> = {
+  props?: PropsOf<Component>;
+  providers?: Providers;
+};
+
+/**
+ * The arguments of {@link renderCraftComponent}, then the scene options: the
+ * services the component leaves to provide are refused the same way.
+ */
+type SceneArgs<Component, Providers> = [
+  CraftComponentMissingProviders<Component, Providers>,
+] extends [never]
+  ? [
+      renderOptions?: SceneRenderOptions<Component, Providers>,
+      scene?: CraftSceneOptions,
+    ]
+  : [
+      renderOptions: SceneRenderOptions<Component, Providers> & {
+        readonly 'services to provide': CraftComponentMissingProviders<
+          Component,
+          Providers
+        >;
+      },
+      scene?: CraftSceneOptions,
+    ];
+
 /** Render and drive a component using its data-craft-name controls. */
 export async function craftScene<
   Component extends CraftComponent<object>,
   const Providers extends readonly CraftServiceProvider[] = [],
->(
-  component: Component,
-  renderOptions: RenderOptions<Component, Providers> = {},
-  options: CraftSceneOptions = {},
-) {
-  const rendered = await renderCraftComponent(component, renderOptions);
+>(component: Component, ...args: SceneArgs<Component, Providers>) {
+  const options: CraftSceneOptions = args[1] ?? {};
+  const rendered = await renderCraftComponent(
+    component,
+    ...([args[0]] as never),
+  );
   let disposed = false;
   const assertOpen = () => {
     if (disposed) throw new Error('craftScene has been disposed.');

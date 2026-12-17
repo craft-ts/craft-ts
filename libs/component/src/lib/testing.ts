@@ -654,7 +654,7 @@ export type CraftComponentMissingProviders<Component, Providers> =
           >
         : never;
 
-export type RenderOptions<Component, Providers> = {
+type RenderOptions<Component, Providers> = {
   props?: PropsOf<Component>;
   providers?: Providers;
 };

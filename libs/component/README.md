@@ -7,8 +7,13 @@ Functional components rendered from typed hyperscript descriptors.
 `craftScene` renders a component and drives uniquely named controls in jsdom. `data-craft-name` is reserved for the Craft dev-tools actor; for isolated tests, attach names to the rendered controls:
 
 ```ts
-import { craftScene } from '@craft-ts/component';
-import { vi } from 'vitest';
+import { button, craftComponent, craftScene } from '@craft-ts/component';
+import { expect, vi } from 'vitest';
+
+let saving = false;
+const Counter = craftComponent('Counter', function* () {
+  return button({ type: 'button', click: () => (saving = true) }, 'Save');
+});
 
 const scene = await craftScene(Counter, {}, {
   advanceTimersByTimeAsync: vi.advanceTimersByTimeAsync,
