@@ -19,10 +19,9 @@ describe('prefer-query-method-over-state-trigger', () => {
     );
   });
 
-  it('reports a state() only used to feed params into queryEffect', async () => {
+  it('reports a state() only used to feed params into query', async () => {
     const { messages } = await lintFixture(`
-      import { state } from '@craft-ts/core';
-      import { queryEffect } from '@craft-ts/effect';
+      import { query, state } from '@craft-ts/core';
 
       function* body() {
         const request = yield* state(
@@ -35,7 +34,7 @@ describe('prefer-query-method-over-state-trigger', () => {
           },
         );
 
-        const profileQuery = yield* queryEffect(
+        const profileQuery = yield* query(
           'profileQuery',
           {
             params: request,
@@ -53,14 +52,13 @@ describe('prefer-query-method-over-state-trigger', () => {
     `);
 
     expect(messages).toEqual([
-      "'request' is only used to feed 'params' into queryEffect(...); it is never read for anything else. Drop the state() and trigger queryEffect directly with its own `method` option instead.",
+      "'request' is only used to feed 'params' into query(...); it is never read for anything else. Drop the state() and trigger query directly with its own `method` option instead.",
     ]);
   });
 
   it('allows the state() when it is also read elsewhere (e.g. displayed in the template)', async () => {
     const { messages } = await lintFixture(`
-      import { state } from '@craft-ts/core';
-      import { queryEffect } from '@craft-ts/effect';
+      import { query, state } from '@craft-ts/core';
 
       function* body() {
         const request = yield* state(
@@ -73,7 +71,7 @@ describe('prefer-query-method-over-state-trigger', () => {
           },
         );
 
-        const profileQuery = yield* queryEffect(
+        const profileQuery = yield* query(
           'profileQuery',
           {
             params: request,
@@ -118,10 +116,10 @@ describe('prefer-query-method-over-state-trigger', () => {
 
   it('allows a query triggered directly with its own method option', async () => {
     const { messages } = await lintFixture(`
-      import { queryEffect } from '@craft-ts/effect';
+      import { query } from '@craft-ts/core';
 
       function* body() {
-        const profileQuery = yield* queryEffect(
+        const profileQuery = yield* query(
           'profileQuery',
           {
             method: (scenario) => scenario,

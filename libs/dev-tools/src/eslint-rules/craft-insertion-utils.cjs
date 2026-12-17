@@ -28,10 +28,6 @@ const PRIMITIVES_WITH_INSERTIONS_FROM_INDEX = {
   asyncProcess: 2,
   queryParams: 2,
   pathParams: 2,
-  // `@craft-ts/effect` adapters forward their insertions to the core primitive.
-  queryEffect: 2,
-  mutationEffect: 2,
-  asyncProcessEffect: 2,
   insertSelect: 1,
   insertSelectResource: 1,
   // Aliases of `insertSelectResource` scoped to a resource kind.
@@ -125,7 +121,8 @@ function lexicalDeclarations(statement, names) {
   }
   if (!node) return;
   if (node.type === 'VariableDeclaration' && node.kind !== 'var') {
-    for (const declarator of node.declarations) patternNames(declarator.id, names);
+    for (const declarator of node.declarations)
+      patternNames(declarator.id, names);
   } else if (
     (node.type === 'FunctionDeclaration' ||
       node.type === 'TSDeclareFunction' ||
@@ -227,7 +224,10 @@ function scopeDeclarations(node) {
             names.set(node.id.name, { kind: 'local', node });
           }
         }
-        if (node.type !== 'ArrowFunctionExpression' && !names.has('arguments')) {
+        if (
+          node.type !== 'ArrowFunctionExpression' &&
+          !names.has('arguments')
+        ) {
           names.set('arguments', { kind: 'local', node });
         }
       }

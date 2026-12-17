@@ -1,9 +1,4 @@
 const CORE_RESOURCE_NAMES = new Set(['asyncProcess', 'mutation', 'query']);
-const EFFECT_RESOURCE_NAMES = new Set([
-  'asyncProcessEffect',
-  'mutationEffect',
-  'queryEffect',
-]);
 
 module.exports = {
   meta: {
@@ -28,11 +23,7 @@ module.exports = {
 
         const source = node.source.value;
         const allowed =
-          source === '@craft-ts/core'
-            ? CORE_RESOURCE_NAMES
-            : source === '@craft-ts/effect'
-              ? EFFECT_RESOURCE_NAMES
-              : undefined;
+          source === '@craft-ts/core' ? CORE_RESOURCE_NAMES : undefined;
         if (!allowed) return;
 
         for (const specifier of node.specifiers) {

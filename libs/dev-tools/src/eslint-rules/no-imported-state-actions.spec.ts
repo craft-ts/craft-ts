@@ -104,7 +104,7 @@ describe(ruleName, () => {
     expect(plugin.configs.recommended.rules[`craft-ts/${ruleName}`]).toBe(
       'error',
     );
-    expect(plugin.configs.effect.rules[`craft-ts/${ruleName}`]).toBe('error');
+    expect(plugin.configs.recommended.rules[`craft-ts/${ruleName}`]).toBe('error');
   });
 });
 

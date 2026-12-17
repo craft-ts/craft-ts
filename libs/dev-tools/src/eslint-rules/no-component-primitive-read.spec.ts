@@ -41,9 +41,9 @@ describe('no-component-primitive-read', () => {
   });
 
   it.each([
-    ['@craft-ts/effect', 'queryEffect'],
-    ['@craft-ts/effect', 'mutationEffect'],
-    ['@craft-ts/effect', 'asyncProcessEffect'],
+    ['@craft-ts/core', 'query'],
+    ['@craft-ts/core', 'mutation'],
+    ['@craft-ts/core', 'asyncProcess'],
     ['@craft-ts/stream', 'streamSignal'],
   ])('covers the primitives of %s: %s', async (module, primitive) => {
     const messages = await lintText(`${IMPORTS}

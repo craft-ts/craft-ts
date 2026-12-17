@@ -108,7 +108,7 @@ describe('no-component-service-binding', () => {
       plugin.configs.recommended.rules['craft-ts/no-component-service-binding'],
     ).toBe('error');
     expect(
-      plugin.configs.effect.rules['craft-ts/no-component-service-binding'],
+      plugin.configs.recommended.rules['craft-ts/no-component-service-binding'],
     ).toBe('error');
   });
 });

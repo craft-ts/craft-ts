@@ -33,7 +33,7 @@ describe(name, () => {
   it('is enabled at error severity in the recommended and effect presets', () => {
     expect(plugin.rules[name]).toBeDefined();
     expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
-    expect(plugin.configs.effect.rules[`craft-ts/${name}`]).toBe('error');
+    expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
   });
 
   it('accepts component-specific input names', async () => {

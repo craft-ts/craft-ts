@@ -61,7 +61,7 @@ describe('no-craft-computed-in-component', () => {
       ],
     ).toBe('error');
     expect(
-      plugin.configs.effect.rules['craft-ts/no-craft-computed-in-component'],
+      plugin.configs.recommended.rules['craft-ts/no-craft-computed-in-component'],
     ).toBe('error');
   });
 });

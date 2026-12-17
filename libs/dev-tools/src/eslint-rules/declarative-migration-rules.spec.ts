@@ -64,7 +64,7 @@ describe('no-sequential-primitive-actions', () => {
   it('advises on a named template handler that mutates then clears another state', async () => {
     const example = `${header}
       import { craftComponent, button } from '@craft-ts/component';
-      import { mutationEffect as makeMutation } from '@craft-ts/effect';
+      import { mutation as makeMutation } from '@craft-ts/core';
       const { TodoView } = craftService({ name: 'todoView', providedIn: 'global' }, function* () {
         yield* makeMutation('save', { method: (title: string) => title, loader: saveTitle });
         yield* state('draft', '', function* ({ set }) {

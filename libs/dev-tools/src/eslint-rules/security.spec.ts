@@ -34,7 +34,7 @@ describe('craft-ts security rules', () => {
       // Ces garde-fous portent sur des vecteurs d'attaque : ils ne sont pas
       // laissés à l'adhésion de chaque projet.
       expect(plugin.configs.recommended.rules[rule]).toBe('error');
-      expect(plugin.configs.effect.rules[rule]).toBe('error');
+      expect(plugin.configs.recommended.rules[rule]).toBe('error');
     }
   });
 

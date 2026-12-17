@@ -129,14 +129,13 @@ describe('require-primitive-derived-property', () => {
     expect(messages).toHaveLength(1);
   });
 
-  it('reports a computed that only depends on a queryEffect in the same component', async () => {
+  it('reports a computed that only depends on a query in the same component', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
-        import { craftComponent, craftComputed } from '@craft-ts/core';
-        import { queryEffect } from '@craft-ts/effect';
+        import { craftComponent, craftComputed, query } from '@craft-ts/core';
 
         const Demo = craftComponent('Demo', function* () {
-          const layerScopeQuery = yield* queryEffect('layerScopeQuery', {
+          const layerScopeQuery = yield* query('layerScopeQuery', {
             params: () => 'route',
             loader: () => loadLayerScope,
           });

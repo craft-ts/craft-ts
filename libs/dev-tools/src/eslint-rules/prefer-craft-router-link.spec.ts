@@ -28,7 +28,7 @@ describe('prefer-craft-router-link', () => {
       plugin.configs.recommended.rules['craft-ts/prefer-craft-router-link'],
     ).toBe('error');
     expect(
-      plugin.configs.effect.rules['craft-ts/prefer-craft-router-link'],
+      plugin.configs.recommended.rules['craft-ts/prefer-craft-router-link'],
     ).toBe('error');
   });
 

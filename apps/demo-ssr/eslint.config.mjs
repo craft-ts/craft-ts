@@ -45,8 +45,6 @@ export default [
       'craft-ts/require-craft-service-input-scope': 'error',
       'craft-ts/require-direct-craft-component-template': 'error',
       'craft-ts/require-reactive-template-bindings': 'error',
-      'craft-ts/no-explicit-effect-type': 'error',
-      'craft-ts/prefer-inline-effect-insertion': 'error',
       'craft-ts/no-explicit-craft-insertion-type': 'error',
       'craft-ts/no-explicit-craft-template-return-type': 'error',
       'craft-ts/no-craft-primitive-type-assertion': 'error',

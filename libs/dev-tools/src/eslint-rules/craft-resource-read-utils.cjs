@@ -11,10 +11,8 @@ const {
 } = require('./declarative-pattern-utils.cjs');
 
 const CORE = '@craft-ts/core';
-const EFFECT = '@craft-ts/effect';
 const RESOURCES = new Map([
   [CORE, new Set(['query', 'mutation', 'asyncProcess'])],
-  [EFFECT, new Set(['queryEffect', 'mutationEffect', 'asyncProcessEffect'])],
 ]);
 
 function importedCall(call, sourceCode) {

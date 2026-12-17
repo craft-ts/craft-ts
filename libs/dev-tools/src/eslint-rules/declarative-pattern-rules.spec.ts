@@ -57,7 +57,7 @@ describe('declarative preset', () => {
     });
     for (const name of Object.keys(plugin.configs.declarative.rules)) {
       expect(plugin.configs.recommended.rules).not.toHaveProperty(name);
-      expect(plugin.configs.effect.rules).not.toHaveProperty(name);
+      expect(plugin.configs.recommended.rules).not.toHaveProperty(name);
     }
   });
 });

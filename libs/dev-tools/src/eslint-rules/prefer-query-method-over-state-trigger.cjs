@@ -1,14 +1,6 @@
 const CORE_PACKAGE = '@craft-ts/core';
-const EFFECT_PACKAGE = '@craft-ts/effect';
 
-const TRIGGER_PRIMITIVES = new Set([
-  'asyncProcess',
-  'asyncProcessEffect',
-  'mutation',
-  'mutationEffect',
-  'query',
-  'queryEffect',
-]);
+const TRIGGER_PRIMITIVES = new Set(['asyncProcess', 'mutation', 'query']);
 
 module.exports = {
   meta: {
@@ -34,10 +26,7 @@ module.exports = {
     return {
       ImportDeclaration(node) {
         if (node.importKind === 'type') return;
-        if (
-          node.source.value !== CORE_PACKAGE &&
-          node.source.value !== EFFECT_PACKAGE
-        ) {
+        if (node.source.value !== CORE_PACKAGE) {
           return;
         }
 

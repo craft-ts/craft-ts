@@ -1,5 +1,4 @@
 const CORE_PACKAGE = '@craft-ts/core';
-const EFFECT_PACKAGE = '@craft-ts/effect';
 const {
   collectPrimitiveMethodUsages,
 } = require('./primitive-method-equivalence.cjs');
@@ -8,11 +7,8 @@ const { insertionYields } = require('./craft-insertion-utils.cjs');
 
 const PRIMITIVES = new Set([
   'asyncProcess',
-  'asyncProcessEffect',
   'mutation',
-  'mutationEffect',
   'query',
-  'queryEffect',
   'queryParams',
   'state',
 ]);
@@ -49,7 +45,7 @@ module.exports = {
       ImportDeclaration(node) {
         if (node.importKind === 'type') return;
         const source = node.source.value;
-        if (source !== CORE_PACKAGE && source !== EFFECT_PACKAGE) return;
+        if (source !== CORE_PACKAGE) return;
 
         for (const specifier of node.specifiers) {
           if (

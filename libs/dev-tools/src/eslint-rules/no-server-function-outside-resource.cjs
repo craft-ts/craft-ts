@@ -1,17 +1,6 @@
-const RESOURCE_PRIMITIVES = new Set([
-  'asyncProcess',
-  'asyncProcessEffect',
-  'mutation',
-  'mutationEffect',
-  'query',
-  'queryEffect',
-]);
+const RESOURCE_PRIMITIVES = new Set(['asyncProcess', 'mutation', 'query']);
 
-const CORE_PACKAGES = new Set([
-  '@craft-ts/core',
-  '@craft-ts/core/server',
-  '@craft-ts/effect',
-]);
+const CORE_PACKAGES = new Set(['@craft-ts/core', '@craft-ts/core/server']);
 
 module.exports = {
   meta: {

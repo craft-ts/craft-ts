@@ -23,26 +23,23 @@ async function lint(code: string): Promise<readonly string[]> {
 }
 
 describe('no-effect-import-in-frontend', () => {
-  it('rejects direct EffectTS and Craft Effect imports', async () => {
+  it('rejects direct EffectTS imports', async () => {
     await expect(
       lint(
-        `import { Effect } from 'effect'; import { queryEffect } from '@craft-ts/effect'; import '@effect/platform';`,
+        `import { Effect } from 'effect'; import '@effect/platform';`,
       ),
-    ).resolves.toHaveLength(3);
+    ).resolves.toHaveLength(2);
   });
 
   it('rejects re-exports and dynamic imports', async () => {
     await expect(
       lint(
-        `export * from '@craft-ts/i18n-effect'; void import('effect/Schema');`,
+        `export * from '@effect/platform'; void import('effect/Schema');`,
       ),
     ).resolves.toHaveLength(2);
   });
 
-  it('rejects the stream/Effect adapter, but not plain @craft-ts/stream', async () => {
-    await expect(
-      lint(`import { fromStream } from '@craft-ts/stream-effect';`),
-    ).resolves.toHaveLength(1);
+  it('does not reject plain @craft-ts/stream', async () => {
     await expect(
       lint(`import { map } from '@craft-ts/stream';`),
     ).resolves.toEqual([]);

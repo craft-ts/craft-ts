@@ -116,11 +116,7 @@ module.exports = {
     }
 
     function isMutation(binding) {
-      return (
-        (binding?.pkg === CORE && binding.name === 'mutation') ||
-        (binding?.pkg === '@craft-ts/effect' &&
-          binding.name === 'mutationEffect')
-      );
+      return binding?.pkg === CORE && binding.name === 'mutation';
     }
 
     function statementsOf(fn) {

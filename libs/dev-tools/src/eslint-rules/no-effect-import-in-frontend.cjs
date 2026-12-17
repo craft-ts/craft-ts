@@ -1,12 +1,6 @@
 'use strict';
 
-const EFFECT_IMPORT_PREFIXES = [
-  'effect',
-  '@effect/',
-  '@craft-ts/effect',
-  '@craft-ts/i18n-effect',
-  '@craft-ts/stream-effect',
-];
+const EFFECT_IMPORT_PREFIXES = ['effect', '@effect/'];
 
 function isEffectImport(source) {
   return EFFECT_IMPORT_PREFIXES.some((prefix) =>
@@ -26,7 +20,7 @@ module.exports = {
     schema: [],
     messages: {
       forbidden:
-        'EffectTS imports are not allowed in the plain frontend. Keep EffectTS in server files or choose the Effect frontend runtime.',
+        'EffectTS imports are not allowed in the frontend. Keep EffectTS in server files.',
     },
   },
 

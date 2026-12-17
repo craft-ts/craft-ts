@@ -139,7 +139,7 @@ describe(name, () => {
 
   it('is enabled at error in the recommended and Effect presets', () => {
     expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
-    expect(plugin.configs.effect.rules[`craft-ts/${name}`]).toBe('error');
+    expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
   });
 });
 

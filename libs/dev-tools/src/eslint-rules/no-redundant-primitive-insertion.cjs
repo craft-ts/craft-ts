@@ -1,18 +1,9 @@
 const { insertionExposures } = require('./craft-insertion-utils.cjs');
 
 const CORE_PACKAGE = '@craft-ts/core';
-const EFFECT_PACKAGE = '@craft-ts/effect';
 const ANGULAR_PACKAGE = '@angular/core';
 
-const PRIMITIVES = new Set([
-  'asyncProcess',
-  'asyncProcessEffect',
-  'computedEffect',
-  'mutation',
-  'mutationEffect',
-  'query',
-  'queryEffect',
-]);
+const PRIMITIVES = new Set(['asyncProcess', 'mutation', 'query']);
 
 const INSERTION_PIPES = new Set([
   'insertAsyncProcessPipe',
@@ -46,11 +37,7 @@ module.exports = {
         if (node.importKind === 'type') return;
 
         const source = node.source.value;
-        if (
-          source !== CORE_PACKAGE &&
-          source !== EFFECT_PACKAGE &&
-          source !== ANGULAR_PACKAGE
-        ) {
+        if (source !== CORE_PACKAGE && source !== ANGULAR_PACKAGE) {
           return;
         }
 
@@ -65,10 +52,7 @@ module.exports = {
           const importedName = getIdentifierName(specifier.imported);
           if (!importedName) continue;
 
-          if (
-            (source === CORE_PACKAGE || source === EFFECT_PACKAGE) &&
-            PRIMITIVES.has(importedName)
-          ) {
+          if (source === CORE_PACKAGE && PRIMITIVES.has(importedName)) {
             primitiveBindings.set(specifier.local.name, importedName);
           }
 

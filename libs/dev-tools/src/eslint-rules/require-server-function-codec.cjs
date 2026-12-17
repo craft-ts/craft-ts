@@ -1,8 +1,4 @@
-const CORE_PACKAGES = new Set([
-  '@craft-ts/core',
-  '@craft-ts/core/server',
-  '@craft-ts/effect',
-]);
+const CORE_PACKAGES = new Set(['@craft-ts/core', '@craft-ts/core/server']);
 
 module.exports = {
   meta: {
