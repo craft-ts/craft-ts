@@ -809,7 +809,6 @@ describe('craftPipe — fn-wrapper interaction', () => {
                 function* () {
                   yield* craftMethod('ok', () => 1);
                 },
-                // eslint-disable-next-line require-yield
                 function* () {
                   throw new Error('member boom');
                 },

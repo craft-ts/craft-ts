@@ -523,7 +523,6 @@ export function insertFormSubmit<
   },
   YieldedOfSource<SubmitSourceById>
 >;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function insertFormSubmit(
   submitCraftResourceInput: any,
   config?: any,

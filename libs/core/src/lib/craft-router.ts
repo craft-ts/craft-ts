@@ -140,7 +140,6 @@ export {
 } from './craft-router-tokens';
 
 // The registry is intentionally empty here and augmented by route declarations.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-empty-interface
 export interface CraftRouterRoutesRegistry {}
 
 type CraftRouterRoutesRegistryKey = Extract<

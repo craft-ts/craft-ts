@@ -1903,8 +1903,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
      * takes the reference back out, because a reference to nothing is worse
      * than none.
      */
-    // Each emit sits in its own branch that returns: one action per call.
-    /* eslint-disable craft-ts/no-imperative-craft-method-actions */
     const trackSelection = yield* craftPrivate(
       craftMethod('trackSelection', function* (paths: readonly string[]) {
         const field = reasonField();
@@ -1998,7 +1996,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
         field.focus();
       }),
     );
-    /* eslint-enable craft-ts/no-imperative-craft-method-actions */
 
     /** Paints the nodes a reference stands for, while it is pointed at. */
     function* updateMentionPreview(id: number | undefined) {

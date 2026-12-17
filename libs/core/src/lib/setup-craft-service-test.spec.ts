@@ -126,7 +126,6 @@ describe('setupCraftServiceTest', () => {
       },
     );
 
-    // eslint-disable-next-line no-constant-condition
     if (false) {
       //@ts-expect-error Counter should remain required because ParentCounter is provided and does not prune its children
       setupCraftServiceTest(RootCounter, {

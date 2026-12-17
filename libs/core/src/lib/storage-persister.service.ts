@@ -11,7 +11,6 @@ import { createStoragePersister } from './local-storage-persister';
 import type { QueriesPersister } from './util/persister.type';
 
 /** The common persistence contract used by storage-backed insertions. */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface, @typescript-eslint/no-empty-object-type
 export interface StoragePersisterApi extends QueriesPersister {}
 
 type StoragePersisterImplementationApi<Name extends string> = CraftServiceApi<
