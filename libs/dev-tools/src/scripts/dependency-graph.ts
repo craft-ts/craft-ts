@@ -283,10 +283,6 @@ const PRIMITIVES = new Set([
   'state',
   'query',
   'mutation',
-  'queryEffect',
-  'computedEffect',
-  'mutationEffect',
-  'asyncProcessEffect',
   'asyncProcess',
   'queryParams',
   'insertSelect',
@@ -301,10 +297,6 @@ const HOST_PRIMITIVES = new Set([
   'state',
   'query',
   'mutation',
-  'queryEffect',
-  'computedEffect',
-  'mutationEffect',
-  'asyncProcessEffect',
   'asyncProcess',
   'queryParams',
   'insertSelect',
@@ -5482,11 +5474,8 @@ function isResourcePrimitive(call: CallExpression): boolean {
   const primitive = primitiveFactoryName(call);
   return (
     primitive === 'query' ||
-    primitive === 'queryEffect' ||
     primitive === 'mutation' ||
-    primitive === 'mutationEffect' ||
-    primitive === 'asyncProcess' ||
-    primitive === 'asyncProcessEffect'
+    primitive === 'asyncProcess'
   );
 }
 
@@ -6831,12 +6820,9 @@ function isLikelyMethod(
   if (
     leaf === 'method' &&
     primitiveId &&
-    [
-      'mutation',
-      'mutationEffect',
-      'asyncProcess',
-      'asyncProcessEffect',
-    ].includes(String(builder.nodes.get(primitiveId)?.details?.['primitive']))
+    ['mutation', 'asyncProcess'].includes(
+      String(builder.nodes.get(primitiveId)?.details?.['primitive']),
+    )
   ) {
     return true;
   }
@@ -7090,12 +7076,7 @@ function resourceLoaderFactory(call: Node): CallExpression | undefined {
       while (parent) {
         if (Node.isCallExpression(parent)) {
           const primitive = primitiveFactoryName(parent);
-          if (
-            primitive === 'query' ||
-            primitive === 'mutation' ||
-            primitive === 'queryEffect' ||
-            primitive === 'mutationEffect'
-          ) {
+          if (primitive === 'query' || primitive === 'mutation') {
             return parent;
           }
         }

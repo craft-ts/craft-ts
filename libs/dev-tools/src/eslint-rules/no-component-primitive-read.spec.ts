@@ -108,7 +108,7 @@ describe('no-component-primitive-read', () => {
 
   it('is enabled in the presets', () => {
     expect(plugin.rules['no-component-primitive-read']).toBe(rule);
-    for (const preset of ['recommended', 'effect']) {
+    for (const preset of ['recommended']) {
       expect(
         plugin.configs[preset].rules['craft-ts/no-component-primitive-read'],
       ).toBe('error');

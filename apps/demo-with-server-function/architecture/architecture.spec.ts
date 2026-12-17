@@ -74,26 +74,6 @@ describe('architecture', () => {
     ).toBe('handshake');
   });
 
-  it('links a server function to its Effect service requirement with proof', () => {
-    const service = graph
-      .nodes('effect-service')
-      .find((node) => node.label === 'UserRepository');
-    expect(service).toBeDefined();
-    const serverPart = graph.graph.nodes.find(
-      (node) =>
-        node.kind === 'server-function-server' &&
-        node.details?.['serverFunctionId'] === 'demo.users.list',
-    );
-    expect(serverPart).toBeDefined();
-    const requirement = graph.graph.edges.find(
-      (edge) => edge.from === serverPart?.id && edge.to === service?.id,
-    );
-    expect(requirement).toMatchObject({
-      kind: 'requires-service',
-      proof: { pattern: 'yield* UserRepository' },
-    });
-  });
-
   it('tracks annotated data to the exposed server-function response', () => {
     const email = graph
       .nodes('data-classification')
@@ -246,19 +226,17 @@ describe('architecture', () => {
     assertMutationHasReactOn(graph.graph, { allow: ['sendContextToAi'] });
   });
 
-  it('requires Effect resource loaders to declare an Effect service boundary', () => {
+  it('requires resource loaders to reach a server function', () => {
     assertPrimitiveLoaderRequirements(graph.graph, {
-      primitives: ['queryEffect', 'mutationEffect'],
+      primitives: ['query', 'mutation'],
       requirements: [
         {
-          label: 'an Effect service',
-          matches: ({ target }) =>
-            target.kind === 'service' &&
-            target.details?.['runtime'] === 'effect',
+          label: 'a server function',
+          matches: ({ edge }) => edge.details?.['serverFunction'] === true,
         },
       ],
       // This query is a local DI-state bridge; usersQuery is the server-state
-      // query and must satisfy the Effect service requirement.
+      // query and must reach a server function.
       allow: ['currentUserQuery'],
     });
   });

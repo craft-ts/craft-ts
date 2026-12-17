@@ -87,9 +87,6 @@ export const NAMED_PRIMITIVE_NAME_ARG: Readonly<Record<string, number>> = {
   craftStateMachine: 0,
   source$: 0,
   fromEventToSource$: 1,
-  queryEffect: 0,
-  mutationEffect: 0,
-  asyncProcessEffect: 0,
 };
 
 /** Primitives whose name argument is optional and may be inserted. */
@@ -812,7 +809,13 @@ function nameEdits(
     const current = literal.getText().slice(1, -1);
     return current === name
       ? []
-      : [{ start: literal.getStart(), end: literal.getEnd(), text: `'${name}'` }];
+      : [
+          {
+            start: literal.getStart(),
+            end: literal.getEnd(),
+            text: `'${name}'`,
+          },
+        ];
   }
   if (isUnnamed(call, primitive)) {
     const first = call.getArguments()[0]!;
@@ -932,10 +935,7 @@ function enclosingFunction(node: Node): Node | undefined {
 }
 
 /** An object-literal method as a function expression with the same signature. */
-function methodAsFunctionText(
-  method: Node,
-  edits: readonly Edit[],
-): string {
+function methodAsFunctionText(method: Node, edits: readonly Edit[]): string {
   if (!Node.isMethodDeclaration(method)) return textWithEdits(method, edits);
   const typeParameters = method
     .getTypeParameters()

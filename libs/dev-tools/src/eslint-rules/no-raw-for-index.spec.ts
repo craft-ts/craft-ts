@@ -139,8 +139,5 @@ describe('no-raw-for-index', () => {
     expect(plugin.configs.recommended.rules['craft-ts/no-raw-for-index']).toBe(
       'error',
     );
-    expect(plugin.configs.recommended.rules['craft-ts/no-raw-for-index']).toBe(
-      'error',
-    );
   });
 });

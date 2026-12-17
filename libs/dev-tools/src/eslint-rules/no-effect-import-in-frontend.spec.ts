@@ -25,17 +25,13 @@ async function lint(code: string): Promise<readonly string[]> {
 describe('no-effect-import-in-frontend', () => {
   it('rejects direct EffectTS imports', async () => {
     await expect(
-      lint(
-        `import { Effect } from 'effect'; import '@effect/platform';`,
-      ),
+      lint(`import { Effect } from 'effect'; import '@effect/platform';`),
     ).resolves.toHaveLength(2);
   });
 
   it('rejects re-exports and dynamic imports', async () => {
     await expect(
-      lint(
-        `export * from '@effect/platform'; void import('effect/Schema');`,
-      ),
+      lint(`export * from '@effect/platform'; void import('effect/Schema');`),
     ).resolves.toHaveLength(2);
   });
 

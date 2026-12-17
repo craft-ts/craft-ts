@@ -3134,12 +3134,9 @@ export function inputActionFormViolations(
       const action = nodesById.get(actionRoot);
       if (
         action?.kind !== 'primitive' ||
-        ![
-          'mutation',
-          'mutationEffect',
-          'asyncProcess',
-          'asyncProcessEffect',
-        ].includes(String(action.details?.['primitive']))
+        !['mutation', 'asyncProcess'].includes(
+          String(action.details?.['primitive']),
+        )
       ) {
         return false;
       }
@@ -3410,11 +3407,7 @@ export function primitiveLoaderRequirementViolations(
     const loaderEdges = graph.edges.filter((edge) => {
       if (edge.from !== primitive.id) return false;
       const role = edge.details?.['resourceRole'];
-      return (
-        role === 'loader' ||
-        (primitive.details?.['primitive'] === 'computedEffect' &&
-          role === 'computed')
-      );
+      return role === 'loader';
     });
     const satisfied = loaderEdges.some((edge) => {
       const target = nodesById.get(edge.to);
@@ -3542,12 +3535,7 @@ export type ResourceParamsStateViolation = {
   path: readonly string[];
 };
 
-const RESOURCE_PARAMS_STATE_PRIMITIVES = [
-  'query',
-  'queryEffect',
-  'asyncProcess',
-  'asyncProcessEffect',
-] as const;
+const RESOURCE_PARAMS_STATE_PRIMITIVES = ['query', 'asyncProcess'] as const;
 
 export function resourceParamsStateViolations(
   graph: DependencyGraph,

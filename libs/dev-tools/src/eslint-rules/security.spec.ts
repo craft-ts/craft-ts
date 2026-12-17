@@ -27,13 +27,12 @@ async function lint(
 }
 
 describe('craft-ts security rules', () => {
-  it('ships inside the recommended and effect presets', () => {
+  it('ships inside the recommended preset', () => {
     const securityRules = Object.keys(plugin.configs.security.rules);
     expect(securityRules).toHaveLength(7);
     for (const rule of securityRules) {
       // Ces garde-fous portent sur des vecteurs d'attaque : ils ne sont pas
       // laissés à l'adhésion de chaque projet.
-      expect(plugin.configs.recommended.rules[rule]).toBe('error');
       expect(plugin.configs.recommended.rules[rule]).toBe('error');
     }
   });

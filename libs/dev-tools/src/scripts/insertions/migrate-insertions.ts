@@ -110,10 +110,6 @@ const INSERTION_ARGUMENTS: Readonly<
   asyncProcess: (args) => args.slice(2),
   queryParams: (args) => args.slice(2),
   pathParams: (args) => args.slice(2),
-  // `@craft-ts/effect` adapters forward their insertions to the core primitive.
-  queryEffect: (args) => args.slice(2),
-  mutationEffect: (args) => args.slice(2),
-  asyncProcessEffect: (args) => args.slice(2),
   insertSubFormField: (args) => args.slice(2),
   insertSelect: (args) => args.slice(1),
   insertSelectResource: (args) => args.slice(1),
@@ -159,9 +155,6 @@ const NAMED_PRIMITIVE_NAME_ARG: Readonly<Record<string, number>> = {
   craftStateMachine: 0,
   source$: 0,
   fromEventToSource$: 1,
-  queryEffect: 0,
-  mutationEffect: 0,
-  asyncProcessEffect: 0,
 };
 
 /** Primitives whose name argument is optional and may be inserted. */
@@ -1848,8 +1841,8 @@ function importTarget(
   }
 
   // The helpers the rewrite adds (craftMethod, craftExpose, craftPrivate…)
-  // are only guaranteed by `@craft-ts/core`: not by `@craft-ts/effect` nor by
-  // a local barrel that happens to re-export `state`.
+  // are only guaranteed by `@craft-ts/core`, not by a local barrel that
+  // happens to re-export `state`.
   return { module: '@craft-ts/core' };
 }
 

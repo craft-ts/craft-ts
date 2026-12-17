@@ -30,9 +30,8 @@ afterEach(async () => {
 });
 
 describe(name, () => {
-  it('is enabled at error severity in the recommended and effect presets', () => {
+  it('is enabled at error severity in the recommended preset', () => {
     expect(plugin.rules[name]).toBeDefined();
-    expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
     expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
   });
 
