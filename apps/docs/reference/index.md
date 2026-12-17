@@ -105,24 +105,25 @@ already receive those methods as arguments — see
 
 ## Services and DI
 
-| Symbol                      | What it does                               | Page                                                |
-| --------------------------- | ------------------------------------------ | --------------------------------------------------- |
-| `craftService`              | Declares a named, scoped service           | [craftService](/guide/app/craft-service)            |
-| `abstract`                  | Declares a contract with no implementation | [Abstract services](/guide/app/abstract-services)   |
-| `X.OmitInputs`              | Opts out of a service's input bindings     | [Public API](/guide/app/expose-api)                 |
-| `onAppStart`                | Startup callback owned by a service        | [App start](/guide/app/app-start)                   |
-| `provideAppStart`           | Startup function outside any service       | [App start](/guide/app/app-start)                   |
-| `CraftInjector`             | The injector type, and its token           | [Service scopes](/guide/app/service-scopes)         |
-| `runInCraftContext`         | Runs a function in an injector's context   | [Service scopes](/guide/app/service-scopes)         |
-| `CraftProviders`            | Providers grouped by a `provide…` helper   | [Service scopes](/guide/app/service-scopes)         |
-| `isCraftDevMode`            | Whether the app runs in development mode   | [Schema validation](/guide/state/schema-validation) |
-| `craftLazy`                 | Defers a service's instantiation           | [Lazy services](/guide/app/lazy-services)           |
-| `craftRegisterFor`          | Registry-driven service resolution         | [Register](/guide/app/register)                     |
-| `provideCraftTargetWrapper` | Wraps craft targets at a provider boundary | [Target wrapper](/guide/app/target-wrapper)         |
-| `provideTemplateTrace`      | Wraps effective template renders           | [Observability](/guide/advanced/observability)      |
-| `provideCraftRouterTrace`   | Wraps Router events and Craft route stages | [Observability](/guide/advanced/observability)      |
-| `provideCraftHttpTrace`     | Wraps CraftHttpClient requests             | [Observability](/guide/advanced/observability)      |
-| `craftAppConfig`            | Application config with the routing graph  | [Routing setup](/guide/routing/setup)               |
+| Symbol                                                                                                       | What it does                                                                                      | Page                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `craftService`                                                                                               | Declares a named, scoped service                                                                  | [craftService](/guide/app/craft-service)                                    |
+| `abstract`                                                                                                   | Declares a contract with no implementation                                                        | [Abstract services](/guide/app/abstract-services)                           |
+| `X.OmitInputs`                                                                                               | Opts out of a service's input bindings                                                            | [Public API](/guide/app/expose-api)                                         |
+| `onAppStart`                                                                                                 | Startup callback owned by a service                                                               | [App start](/guide/app/app-start)                                           |
+| `provideAppStart`                                                                                            | Startup function outside any service                                                              | [App start](/guide/app/app-start)                                           |
+| `CraftInjector`                                                                                              | The injector type, and its token                                                                  | [Service scopes](/guide/app/service-scopes)                                 |
+| `CRAFT_DI_DIAGNOSTIC_CODES`, `CRAFT_DI_DIAGNOSTICS`, `CraftDiDiagnosticCode`, `CraftDiDiagnosticDescription` | The codes the injector puts on its errors, and their causes and fixes (dependency injection only) | [Dependency-injection diagnostics](/guide/diagnostics/dependency-injection) |
+| `runInCraftContext`                                                                                          | Runs a function in an injector's context                                                          | [Service scopes](/guide/app/service-scopes)                                 |
+| `CraftProviders`                                                                                             | Providers grouped by a `provide…` helper                                                          | [Service scopes](/guide/app/service-scopes)                                 |
+| `isCraftDevMode`                                                                                             | Whether the app runs in development mode                                                          | [Schema validation](/guide/state/schema-validation)                         |
+| `craftLazy`                                                                                                  | Defers a service's instantiation                                                                  | [Lazy services](/guide/app/lazy-services)                                   |
+| `craftRegisterFor`                                                                                           | Registry-driven service resolution                                                                | [Register](/guide/app/register)                                             |
+| `provideCraftTargetWrapper`                                                                                  | Wraps craft targets at a provider boundary                                                        | [Target wrapper](/guide/app/target-wrapper)                                 |
+| `provideTemplateTrace`                                                                                       | Wraps effective template renders                                                                  | [Observability](/guide/advanced/observability)                              |
+| `provideCraftRouterTrace`                                                                                    | Wraps Router events and Craft route stages                                                        | [Observability](/guide/advanced/observability)                              |
+| `provideCraftHttpTrace`                                                                                      | Wraps CraftHttpClient requests                                                                    | [Observability](/guide/advanced/observability)                              |
+| `craftAppConfig`                                                                                             | Application config with the routing graph                                                         | [Routing setup](/guide/routing/setup)                                       |
 
 ## Routing
 

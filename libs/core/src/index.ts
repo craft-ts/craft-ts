@@ -4,6 +4,12 @@
 // so nothing of it reaches the JavaScript.
 export type {} from './internal';
 export * from './lib/after-recomputation';
+export {
+  CRAFT_DI_DIAGNOSTIC_CODES,
+  CRAFT_DI_DIAGNOSTICS,
+  type CraftDiDiagnosticCode,
+  type CraftDiDiagnosticDescription,
+} from './lib/diagnostics';
 export * from './lib/app-checked-di';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';

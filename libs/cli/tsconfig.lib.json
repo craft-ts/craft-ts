@@ -20,6 +20,9 @@
       "path": "../attest/tsconfig.lib.json"
     },
     {
+      "path": "../core/tsconfig.lib.json"
+    },
+    {
       "path": "../deploy/tsconfig.lib.json"
     },
     {

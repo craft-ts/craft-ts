@@ -420,6 +420,10 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'Browser DevTools', link: '/guide/advanced/devtools-extension' },
       { text: 'AI agents', link: '/guide/ai/' },
       { text: 'Temporal runtime', link: '/guide/advanced/temporal-runtime' },
+      {
+        text: 'Dependency-injection diagnostics',
+        link: '/guide/diagnostics/dependency-injection',
+      },
     ],
   },
 ];
