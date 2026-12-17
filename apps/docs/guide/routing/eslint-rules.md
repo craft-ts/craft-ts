@@ -18,8 +18,8 @@ The plugin is exposed from `@craft-ts/dev-tools/eslint-rules`.
 
 ## Route app-local links through Craft
 
-`craft-ts/prefer-craft-router-link` is enabled at `error` in the recommended
-and Effect presets, including generated apps. The demo application's client
+`craft-ts/prefer-craft-router-link` is enabled at `error` in the `recommended`
+and `plainFrontend` presets, including generated apps. The demo application's client
 source enables the same rule explicitly. It rejects app-relative `href` values
 on Craft anchors so the router can capture and replay route changes.
 
@@ -62,8 +62,8 @@ button or another action.
 
 ## Keep route state in Craft routing
 
-`craft-ts/no-manual-craft-routing` is enabled at `error` in the recommended
-and Effect presets, including generated apps. It catches browser `location`
+`craft-ts/no-manual-craft-routing` is enabled at `error` in the `recommended`
+and `plainFrontend` presets, including generated apps. It catches browser `location`
 reads of `hash` and `pathname`, hand-parsed hash route checks, same-app writes
 to `location.hash` or `location.href`, `location.assign(...)` / `replace(...)`
 calls to app paths, URL-bearing `history.pushState` / `replaceState` calls, and
@@ -105,7 +105,7 @@ for a separate protocol (such as a worker or iframe) should remain behind that
 protocol's boundary, rather than deciding which app page is active.
 
 `craft-ts/prefer-craft-route-over-page-state` adds a softer warning at `warn`
-in the recommended and Effect presets. A string-valued `state('page', ...)`,
+in the `recommended` and `plainFrontend` presets. A string-valued `state('page', ...)`,
 `state('currentPage', ...)`, `state('activePage', ...)`, or
 `state('routePage', ...)` can duplicate the route table by storing which page
 the URL already selects.
@@ -148,8 +148,8 @@ the active route. The warning has no autofix.
 
 ## Use Craft state and computed values
 
-`craft-ts/no-direct-craft-reactivity` is enabled at `error` in the recommended
-and Effect presets, including generated apps. It rejects imports of the
+`craft-ts/no-direct-craft-reactivity` is enabled at `error` in the `recommended`
+and `plainFrontend` presets, including generated apps. It rejects imports of the
 low-level `craftSignal` factory from `@craft-ts/core` and `ɵcomputed` from `@craft-ts/core/internal`. They
 produce signal-shaped values without the lifecycle, naming, composition, and
 runtime tracking provided by Craft primitives.
@@ -236,7 +236,7 @@ its name. Reading `.length` inside that service's `craftComputed` remains
 valid.
 
 `craft-ts/no-mutable-craft-service-closure-state` is enabled at `error` in the
-recommended and Effect presets, including generated apps. It rejects a local
+`recommended` and `plainFrontend` presets, including generated apps. It rejects a local
 service variable that a `craftExpose(...)` callback assigns, increments, or
 mutates through a property. Those values persist between calls, but ordinary
 JavaScript closures hide their updates from Craft's state graph.
@@ -357,8 +357,8 @@ autofix; the diagnostic names the proof that is missing.
 
 ## Imported state and action references
 
-`craft-ts/no-imported-state-actions` is enabled at `error` in the recommended
-and Effect presets. An imported mutable reference remains outside the current
+`craft-ts/no-imported-state-actions` is enabled at `error` in the `recommended`
+and `plainFrontend` presets. An imported mutable reference remains outside the current
 component or service's dependency graph, even when used from a Craft callback.
 Resolve its owner with `yield*` in the Craft factory and use the yielded value,
 or pass the needed capability to a standalone helper as an explicit input.
@@ -470,7 +470,7 @@ or which resource should own the recurring work. See
 ## Scope-matched craft service inputs
 
 `craft-ts/require-craft-service-input-scope` is enabled at `error` in the
-recommended and Effect presets, including generated apps. It checks that a
+`recommended` and `plainFrontend` presets, including generated apps. It checks that a
 service factory does not take inputs that its scope cannot own:
 
 - `global` factories have no inputs;
@@ -521,7 +521,7 @@ inputs directly to `X(...)`.
 ## Stable providers inside a dynamic scope
 
 `craft-ts/prefer-stable-dynamic-providers` is enabled at `warn` in the
-recommended preset, inherited by the Effect preset and newly generated apps. It
+`recommended` preset, inherited by the `plainFrontend` preset and newly generated apps. It
 is a warning on purpose: it only fires when the independence of a provider is
 proven, and the rule never rewrites your code (no autofix).
 
@@ -564,7 +564,7 @@ from `@craft-ts/component` are recognized.
 ## Fixed component provider lists
 
 `craft-ts/require-fixed-component-provider-list` is enabled at `error` in the
-recommended preset, inherited by the Effect preset and newly generated apps.
+`recommended` preset, inherited by the `plainFrontend` preset and newly generated apps.
 It requires `withProviders` to receive a concise arrow returning a
 literal array with fixed entries and order.
 
@@ -603,8 +603,8 @@ for the service and component example.
 
 ## Components typed by hand
 
-`craft-ts/no-craft-component-return-type` is an error in the recommended and
-Effect presets, including generated apps.
+`craft-ts/no-craft-component-return-type` is an error in the `recommended` and
+`plainFrontend` presets, including generated apps.
 
 Before — the annotation hides the template, and the contracts with it:
 
@@ -638,8 +638,8 @@ inferred type and `sealComponent(...)`. An annotation written directly on a
 
 ## Lazily loaded components in `deferNode`
 
-`craft-ts/prefer-defer-node-pick` is an error in the recommended and Effect
-presets, including generated apps.
+`craft-ts/prefer-defer-node-pick` is an error in the `recommended` and
+`plainFrontend` presets, including generated apps.
 
 Before — the loader selects the component with `.then(...)`:
 
@@ -676,7 +676,7 @@ loaded value itself, and `.pick` does not accept it.
 ## Component inputs with reserved names
 
 `craft-ts/no-reserved-component-input-name` is enabled at `error` in the
-recommended preset, inherited by the Effect preset and newly generated apps.
+`recommended` preset, inherited by the `plainFrontend` preset and newly generated apps.
 A component call sends some keys to its root element instead of the component:
 global DOM properties (`id`, `title`, `slot`, `hidden`, `lang`, `dir`, `class`,
 `style`, …), every `data-*` and `aria-*` attribute, and DOM events (`error`,
@@ -721,7 +721,7 @@ but renaming an input also changes its callers, so choose the name yourself.
 ## Style modules imported with NodeNext
 
 `craft-ts/style-file-boundary` is enabled at `error` in the recommended preset,
-inherited by the Effect preset and newly generated apps. A `*.style.ts` may
+inherited by the `plainFrontend` preset and newly generated apps. A `*.style.ts` may
 import another style module, so a design system can be split across several
 files. Under `"moduleResolution": "NodeNext"` a relative import has to name the
 JavaScript output — `./tokens.style.js` — and the rule accepts that spelling
@@ -773,7 +773,7 @@ export const card = craftStyles('card', { root: [gapProp(gap)] });
 ## Classes from another package's `/style` entry {#external-style-entries}
 
 `craft-ts/no-raw-class` is enabled at `error` in the recommended preset,
-inherited by the Effect preset and newly generated apps. It accepts a class from
+inherited by the `plainFrontend` preset and newly generated apps. It accepts a class from
 a project `*.style` module or from the `/style` entry of a CraftTS package
 (`@craft-ts/ui/style`). A class taken from the `/style` entry of any other
 package — `@acme/kit/style` — stays refused, even when
@@ -978,7 +978,7 @@ which the framework refuses and leaves to the loader.
 
 ### Keep state insertion mutators private
 
-A state insertion receives runtime capabilities such as `set`, `update`, and `reset`. They are private to that insertion: storing one in a service or module variable lets code call the setter outside the owning insertion and bypasses the state API. `craft-ts/no-external-state-mutator` is enabled at `error` in the recommended and effect presets. It follows renamed destructuring (`{ set: write }`), rest/computed context reads, factory aliases (`const makeState = state`), and statically known object/array aliases. There is no autofix because the intended public method name and event boundary are domain-specific.
+A state insertion receives runtime capabilities such as `set`, `update`, and `reset`. They are private to that insertion: storing one in a service or module variable lets code call the setter outside the owning insertion and bypasses the state API. `craft-ts/no-external-state-mutator` is enabled at `error` in the `recommended` and `plainFrontend` presets. It follows renamed destructuring (`{ set: write }`), rest/computed context reads, factory aliases (`const makeState = state`), and statically known object/array aliases. There is no autofix because the intended public method name and event boundary are domain-specific.
 
 Before — the setter escapes through an external binding or array:
 
@@ -1511,8 +1511,8 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 
 ## Put fallbacks after the Craft read
 
-`craft-ts/no-yield-star-nullish-fallback` is an error in the base and Effect
-presets. `yield*` has lower precedence than `??`, so the first example tries to
+`craft-ts/no-yield-star-nullish-fallback` is an error in `recommended` and
+`plainFrontend` presets. `yield*` has lower precedence than `??`, so the first example tries to
 pick an iterable **before** it reads the resource. The lint requires the reader
 origin to be recognizable (a local Craft state/resource or a resource insertion);
 it leaves unrelated generator fallbacks alone. No autofix: it changes behavior.
@@ -1526,7 +1526,7 @@ const items = (yield* todos.value()) ?? [];
 
 ## Avoid nested ternaries in application code
 
-New plain and Effect apps generated by `craft create` enable ESLint's built-in
+New apps generated by `craft create` enable ESLint's built-in
 [`no-nested-ternary`](https://eslint.org/docs/latest/rules/no-nested-ternary)
 at `error` for TypeScript application sources (not tests). Existing apps and
 users of the Craft plugin presets alone are unaffected. A single ternary is
@@ -1589,7 +1589,7 @@ files are skipped. There is no autofix: naming why a site emits is your choice.
 
 ## Review resource and listener lifetimes
 
-These three warnings ship in `recommended` (and therefore in `effect` and
+These three warnings ship in `recommended` (and therefore in
 `plainFrontend`). They point to bugs during loading, teardown or replay, but
 stay advisory: a listener may be managed by another owner, an initial write
 may be intentional, and a one-shot timer may not need to be restored. There
@@ -1744,7 +1744,7 @@ read the warnings before finishing the review.
 ### Declare a state's reaction to a mutation {#prefer-insert-state-react-on-mutation}
 
 `craft-ts/prefer-insert-state-react-on-mutation` is part of `recommended` and
-`effect`, as an **error**. It offers no autofix, because it cannot prove that the
+`plainFrontend`, as an **error**. It offers no autofix, because it cannot prove that the
 state wants only successful loader results: the developer chooses the `filter`.
 It is an error rather than a warning because it costs nothing where the code is
 already declarative, and a warning without autofix is ignored in practice.
@@ -1955,8 +1955,8 @@ route, and UI states before replacing a matching pattern.
 
 ## Keep derived state in services
 
-`craft-ts/no-craft-computed-in-component` is an error in the recommended and
-Effect presets, including generated apps. A component consumes its view service
+`craft-ts/no-craft-computed-in-component` is an error in the `recommended` and
+`plainFrontend` presets, including generated apps. A component consumes its view service
 and renders its readers; the service owns derived values.
 
 Before — the component derives a filtered list from a data service:
@@ -2003,8 +2003,8 @@ read there makes the factory run again, and each run declares the primitive
 anew. The state goes back to its initial value, and a query loads, changes its
 status and runs the factory again, without end.
 
-`craft-ts/no-component-primitive-read` is an error in the recommended and
-Effect presets. `eslint --fix` does not move the read: only you know which
+`craft-ts/no-component-primitive-read` is an error in the `recommended` and
+`plainFrontend` presets. `eslint --fix` does not move the read: only you know which
 binding needs it.
 
 ```ts
@@ -2035,8 +2035,8 @@ in the component's `craftService`.
 
 ## Read service values where the template uses them
 
-`craft-ts/no-component-service-binding` is an error in the recommended and
-Effect presets. It reports a `const` bound to a yielded service result, values
+`craft-ts/no-component-service-binding` is an error in the `recommended` and
+`plainFrontend` presets. It reports a `const` bound to a yielded service result, values
 destructured from that result, and aliases of those values in the
 `craftComponent(...)` factory. Read each service value inside the template
 binding that consumes it.
@@ -2581,7 +2581,7 @@ const { send, updateReplayViewport } = playback;
 const { send, updateReplayViewport } = yield* ReplayPlayback();
 ```
 
-The rule is enabled at `error` in the recommended and Effect presets, so
+The rule is enabled at `error` in the `recommended` and `plainFrontend` presets, so
 generated apps receive it automatically. It reports any temporary whose only
 use is an object destructuring. `eslint --fix` handles adjacent `const`
 declarations; when statements separate them, move the destructuring beside its
@@ -2611,7 +2611,7 @@ replaces the call in place (so argument evaluation order is unchanged), and
 adds parentheses where `yield*` would not parse bare, such as an operand of
 `2 * (yield* CraftRandomRuntime.next())`.
 
-The rule is enabled at `error` in the recommended and Effect presets, so
+The rule is enabled at `error` in the `recommended` and `plainFrontend` presets, so
 generated apps receive it automatically. It stays silent when the handle is
 read more than once, passed to another function, captured by a closure or a
 nested generator, read in a loop, destructured, declared with `let`, or used
@@ -2747,7 +2747,7 @@ file before doing the full refactor.
 
 ### Reactive `forNode` indexes
 
-`craft-ts/no-raw-for-index` is an error in both `recommended` and `effect`,
+`craft-ts/no-raw-for-index` is an error in both `recommended` and `plainFrontend`,
 including generated apps. The render callback receives a reader; calling it
 returns a generator. Neither is a scalar position.
 
@@ -2787,7 +2787,7 @@ action that should subscribe, then read `yield* index()` there.
 ### Positional form bindings in keyed rows
 
 `craft-ts/no-positional-form-binding-in-keyed-row` is an error in `recommended`
-and `effect`. It reports a `CraftFieldDirective` field selected by the index of
+and `plainFrontend`. It reports a `CraftFieldDirective` field selected by the index of
 an inline `forNode` row tracked by an item property. The row can keep its identity
 while the field follows a different item after removal or reordering. Use a
 selector or a writer addressed by the same ID as `track`. There is no autofix.

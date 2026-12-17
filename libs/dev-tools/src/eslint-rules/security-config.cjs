@@ -1,5 +1,5 @@
 /**
- * Préréglage sécurité, inclus dans `recommended` et dans `effect` : ces
+ * Préréglage sécurité, inclus dans `recommended` et dans `plainFrontend` : ces
  * garde-fous portent sur des vecteurs d'attaque, pas sur du style, donc ils
  * s'appliquent par défaut plutôt que sur adhésion.
  */

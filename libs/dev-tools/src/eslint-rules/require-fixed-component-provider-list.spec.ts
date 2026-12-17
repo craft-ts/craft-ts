@@ -299,7 +299,7 @@ describe(name, () => {
     ]);
   });
 
-  it('is exported and enabled at error in the recommended and Effect presets', () => {
+  it('is exported and enabled at error in the recommended preset', () => {
     expect(rule.meta.fixable).toBeUndefined();
     expect(plugin.configs.recommended.rules[`craft-ts/${name}`]).toBe('error');
   });
