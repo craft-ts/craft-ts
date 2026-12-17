@@ -214,10 +214,9 @@ const people = yield* query('people', {
 });
 ```
 
-Nothing in `@craft-ts/core` knows about Effect, and `@craft-ts/effect` ships no
-adapter for this: the whole interop is the Standard Schema spec, which both
-sides already implement. You do not need `@craft-ts/effect` installed to
-validate with Effect Schema.
+Nothing in `@craft-ts/core` knows about Effect, and no adapter is needed: the
+whole interop is the Standard Schema spec, which both sides already implement.
+Effect Schema is a plain schema library for CraftTS.
 
 Failures behave like any other schema failure. Effect's issues become a
 `SCHEMA_VALIDATION_ERROR` on the parse channel — they are never thrown, and
@@ -238,9 +237,8 @@ are **synchronous** stages. They throw if a schema returns a `Promise`:
 A plain Effect schema decodes synchronously, so it is fine at every stage. But
 a schema with an asynchronous transformation is only usable in `loaderSchema`,
 which is the one stage that awaits. If you need to validate against something
-async — a uniqueness check, a remote lookup — do it in the loader as an Effect
-and let its typed error flow through `runEffect`, rather than hiding it in a
-schema.
+async — a uniqueness check, a remote lookup — do it in the loader and return
+a `craftException`, rather than hiding it in a schema.
 
 ### Decoded output, not encoded input
 

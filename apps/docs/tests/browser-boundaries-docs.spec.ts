@@ -26,7 +26,6 @@ describe('docs sidebar', () => {
     expect(Object.keys(sidebar).sort()).toEqual([
       '/guide/',
       '/guide/ai/',
-      '/learn-effect/',
       '/learn/',
       '/reference/',
       '/resources/',

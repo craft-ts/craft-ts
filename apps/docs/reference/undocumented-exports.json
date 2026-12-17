@@ -1743,16 +1743,6 @@
     "mock",
     "setupCraftServiceTest"
   ],
-  "@craft-ts/effect": [
-    "CraftEffectGen",
-    "CraftSyncEffectGen",
-    "EffectExceptionMarkers",
-    "EffectExceptionOf",
-    "EffectLoader",
-    "EffectLoaderParams",
-    "EffectServiceDependencyMap",
-    "TransitionGuardEffectYielded"
-  ],
   "@craft-ts/i18n": [
     "Catalog",
     "CatalogDiagnostic",

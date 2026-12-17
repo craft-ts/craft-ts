@@ -142,11 +142,9 @@ options are separate from the HTTP router options above.
 
 ## Find the pieces
 
-- [`serverFunction`](/learn-effect/09-server-functions)
-- [`craftMiddleware`](/learn-effect/09-server-functions#middleware-and-security)
-- [`clientContext`](/learn-effect/09-server-functions#middleware-and-security)
-- [`craftHandshake`](/learn-effect/09-server-functions#middleware-and-security)
-- [Effect Layers and requirements](/learn-effect/06-layers-routing)
+- `serverFunction`, `craftMiddleware`, `clientContext` and `craftHandshake`:
+  the executable example is
+  [`apps/demo-with-server-function`](https://github.com/craft-ts/craft-ts/tree/main/apps/demo-with-server-function).
 
 Useful search terms are `auth`, `authentication`, `authorization`, `session`,
 `role`, `access policy` and `middleware`.

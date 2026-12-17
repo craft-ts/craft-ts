@@ -141,5 +141,3 @@ covered by the startup parity check. Keep it covered by `npm run i18n:check`,
 which reads the files rather than the runtime.
 
 ## Next
-
-- [With Effect](./effect.md) — the same keys, as an `Effect`.

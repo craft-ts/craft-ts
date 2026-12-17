@@ -36,7 +36,6 @@ const COVERED_PACKAGES = [
   '@craft-ts/style',
   '@craft-ts/i18n',
   '@craft-ts/stream',
-  '@craft-ts/effect',
 ];
 
 /**

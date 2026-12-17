@@ -13,8 +13,6 @@ npm install @craft-ts/core @craft-ts/i18n
 - `@craft-ts/i18n/testing` — catalogue validation, pseudo-locales and edge
   values to test layouts with the longest text each locale produces.
 
-An Effect adapter is available as `@craft-ts/i18n-effect`.
-
 Documentation: [Internationalisation](https://craft-ts.github.io/craft/guide/i18n/).
 
 ## License

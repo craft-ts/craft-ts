@@ -19,8 +19,6 @@ required and must not be introduced just to solve a Craft problem.
    - `craft-ts-routes` — type-safe routes and DI checks
    - `craft-ts-service-migration` — Angular services → `craftService`
    - `migrate-to-craft-ts` — run `craft-migrate`, then finish diagnostics
-   - `craft-ts-effect-v4` — use Effect v4 services, Layers, `queryEffect`, and
-     the synchronous-member declaration (`SyncOp` / `computedEffect`)
    - `craft-ts-style` — the typed design system: sheets, axes, static text
      contrast, the visual matrix, context obligations
    - `craft-ts-i18n` — typed catalogues, locale parity, semantic tokens
@@ -79,7 +77,7 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
   is a compile error. A token may validate or parse its parameter with a
   Standard Schema, and resolve its formatter from a Craft service; a project
   generated with i18n also forbids visible literals in templates. No Effect
-  import — use `@craft-ts/i18n-effect` only inside an Effect program. Load
+  import. Load
   `craft-ts-i18n` before adding a key, a locale or a token.
 - Keep the current view recoverable from the URL: use route `queryParams` or a
   path parameter for the selected item, filters and pagination. Keep drafts and

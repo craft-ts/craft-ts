@@ -54,9 +54,9 @@ Every `@craft-ts/*` package is released together under one version.
 provides functional components, and `@craft-ts/dev-tools` provides the
 codemods and ESLint rules used by the type-safe DI and routing workflow.
 
-Effect is not required. Only the Effect adapters (`@craft-ts/effect`,
-`@craft-ts/stream-effect`, `@craft-ts/i18n-effect`, `@craft-ts/deploy-alchemy`)
-and the server functions of `@craft-ts/core/server` need `effect` installed.
+Effect is not required. Only `@craft-ts/deploy-alchemy` and the server
+functions of `@craft-ts/core/server` need `effect` installed. Effect Schema
+describes contracts as a plain schema library, with no adapter.
 
 ## Quick start
 
@@ -138,12 +138,10 @@ apps/
 │                               (`architecture/` — static graph Vitest suite)
 ├── demo-ecommerce/             a storefront: portable server functions, behaviour
 │                               proofs and mutation testing
-├── demo-effect/                dedicated EffectTS + CraftTS examples
 ├── demo-ssr/                   server-side rendering and hydration
 ├── demo-stream/                typed streams and their observability
 ├── demo-terminal/              the same components rendered in a terminal
 ├── demo-with-server-function/  the server-function proof of concept
-├── quickstart-effect/          minimal executable EffectTS starter
 ├── debug-session-dashboard/    browse and replay recorded debug sessions
 ├── log-server/                 @craft-ts/log-server — local JSONL log ingestion
 ├── framework-benchmark/        rendering compared with React, Vue, Svelte, Solid
@@ -156,14 +154,11 @@ libs/
 │                        harness in /testing, the dev tools in /devtools
 ├── component/           @craft-ts/component — the renderer and typed templates
 ├── stream/              @craft-ts/stream — typed streams
-├── stream-effect/       @craft-ts/stream-effect — streams ⇄ Effect adapters
-├── effect/              @craft-ts/effect — the Effect v4 bridge and adapters
 ├── style/               @craft-ts/style — the typed design system
 ├── style-testing/       @craft-ts/style-testing — the visual scenario matrix
 │                        and the review application
 ├── attest/              @craft-ts/attest — the attestation ledger
 ├── i18n/                @craft-ts/i18n — type-safe, framework-independent i18n
-├── i18n-effect/         @craft-ts/i18n-effect — the Effect adapter for i18n
 ├── dev-tools/           @craft-ts/dev-tools — codemods, ESLint rules, the graph,
 │                        the `craft` binary
 ├── cli/                 @craft-ts/cli — the `craft-ts` binary
@@ -219,26 +214,11 @@ Start the Craft demo:
 npx nx serve demo
 ```
 
-Start the dedicated EffectTS + CraftTS demo:
-
-```bash
-npx nx serve demo-effect
-```
-
 Start the typed streams demo (search, ticker, defect, stream trace):
 
 ```bash
 npx nx serve demo-stream
 ```
-
-Start the minimal EffectTS + CraftTS quickstart:
-
-```bash
-npx nx serve quickstart-effect
-```
-
-The quickstart runs at `http://localhost:4202` and is also the smallest CI
-fixture for the Effect ESLint, EffectTS diagnostics and architecture rules.
 
 The command serves all routes defined in `apps/demo/src/app/app.routes.ts`.
 The demo's type checker runs alongside the Vite server. While it runs, a small
@@ -453,8 +433,7 @@ Every `@craft-ts/*` package listed above is released together, from one local
 command, under a single version and Git tag. `releasePackages` in
 [`tools/release.mjs`](tools/release.mjs) is the source of truth for that list;
 see [RELEASING.md](RELEASING.md). The command versions and builds the packages, publishes to npm, deploys the
-built documentation, and synchronizes the main StackBlitz demo plus the
-dedicated frontend EffectTS demo:
+built documentation, and synchronizes the main StackBlitz demo:
 
 ```bash
 npm run release:local -- patch

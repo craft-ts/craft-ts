@@ -66,8 +66,6 @@ guide (`npx -y @craft-ts/mcp@beta`).
 
 - [`@craft-ts/component`](https://www.npmjs.com/package/@craft-ts/component)
   for selectorless functional components.
-- [`@craft-ts/effect`](https://www.npmjs.com/package/@craft-ts/effect)
-  to run Effect programs and provide Layers from a craft level.
 - [`@craft-ts/dev-tools`](https://www.npmjs.com/package/@craft-ts/dev-tools)
   for codemods, generators and ESLint rules.
 - [`@craft-ts/mcp`](https://www.npmjs.com/package/@craft-ts/mcp)

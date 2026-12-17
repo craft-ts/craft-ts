@@ -27,7 +27,7 @@ tsconfig, then re-run until it reports `clean`.
 
 **The dangerous part of this migration is invisible.**
 
-If your code reads the discriminant in a *value* position, the compiler will
+If your code reads the discriminant in a _value_ position, the compiler will
 point at every site and you cannot get it wrong:
 
 ```ts
@@ -50,12 +50,12 @@ Nothing fails. No test goes red. The capability just stops existing.
 This happened four times inside CraftTS itself while performing this migration,
 each caught late and by accident:
 
-| What broke | How it surfaced |
-|---|---|
+| What broke                                   | How it surfaced                                            |
+| -------------------------------------------- | ---------------------------------------------------------- |
 | route exhaustiveness (`CraftExceptionCodes`) | one dev-tools test that compiles fixtures expected to FAIL |
-| component exception codes | a runtime template test, several commits later |
-| settled exception codes | a type assertion in an unrelated spec |
-| route HTTP dependency derivation | a stale-looking assertion, chased on a hunch |
+| component exception codes                    | a runtime template test, several commits later             |
+| settled exception codes                      | a type assertion in an unrelated spec                      |
+| route HTTP dependency derivation             | a stale-looking assertion, chased on a hunch               |
 
 In every case the whole library suite — 1489 tests — was green.
 
@@ -77,7 +77,7 @@ compiler never reports them.
 Ten such positions existed inside CraftTS. Four were found by accident, over
 several days. The other six took this tool about a second.
 
-And keep at least one test that asserts something must *not* compile
+And keep at least one test that asserts something must _not_ compile
 (`@ts-expect-error`, or a fixture your build is supposed to reject). It is the
 only kind of test that notices a guarantee disappearing.
 
@@ -90,7 +90,7 @@ craftException({ _tag: 'UserNotFound', scope: 'loader' }, payload)
 ```
 
 It says where an exception came from — an origin, not a container or a
-lifetime — so it keeps its name. Only the *service* scope became `providedIn`.
+lifetime — so it keeps its name. Only the _service_ scope became `providedIn`.
 
 Also unchanged: the HTTP client's `{ source: 'code' }` matcher and the `code`
 field of a server response body. Those are the server's vocabulary, not
@@ -103,7 +103,3 @@ None of this costs anything. Measured across the rename:
 - discrimination: **6.8 ns/op** on both sides;
 - test-suite wall time: **+0.02%**;
 - type-check instantiations on the published build: **−0.00%**.
-
-`@craft-ts/effect` is marginally *cheaper* afterwards, because mapping an
-Effect error onto a craft exception stopped being a transposition and became
-the identity — Effect and CraftTS now discriminate on the same field.

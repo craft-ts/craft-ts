@@ -46,14 +46,7 @@ describe('the navigation of the site, on the pages of apps/docs', () => {
       'Resources',
     ]);
     expect(Object.keys(site.sidebar).sort()).toEqual(
-      [
-        '/guide/',
-        '/guide/ai/',
-        '/learn-effect/',
-        '/learn/',
-        '/reference/',
-        '/resources/',
-      ].sort(),
+      ['/guide/', '/guide/ai/', '/learn/', '/reference/', '/resources/'].sort(),
     );
   });
 

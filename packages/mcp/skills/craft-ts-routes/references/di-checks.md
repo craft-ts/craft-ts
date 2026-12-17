@@ -23,7 +23,7 @@ one DI check in every `craftRoutes` file, including collections mounted through 
 - A Craft service leaves the proof by its **name** only (`provide{Name}()` in the app config, an
   ancestor route or the component). A provided value never discharges it, whatever its type.
 - An Effect requirement is discharged by a provided **value** that carries every member of the
-  service (`provideLayer`). An open value (`{}`, `object`, `Record<string, …>`, a weak type, a
+  service. An open value (`{}`, `object`, `Record<string, …>`, a weak type, a
   service's metadata) discharges nothing.
 - A provider with no output still discharges its own name and no other: a service nobody provides
   stays refused (`The B service is not provided in path: "page"`).

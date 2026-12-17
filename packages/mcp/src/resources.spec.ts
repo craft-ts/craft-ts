@@ -8,7 +8,6 @@ describe('loadCraftMcpResources', () => {
     expect(resources.skills.map((skill) => skill.name)).toEqual([
       'craft-ts',
       'craft-ts-architecture-tests',
-      'craft-ts-effect-v4',
       'craft-ts-i18n',
       'craft-ts-routes',
       'craft-ts-service-migration',
