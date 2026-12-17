@@ -32,10 +32,8 @@ const releaseCheckArtifacts = [
   '.craft/review-app-style-graph.json',
   'apps/debug-session-dashboard/architecture/catalog.ts',
   'apps/demo/architecture/catalog.ts',
-  'apps/demo-effect/architecture/catalog.ts',
   'apps/demo-with-server-function/architecture/catalog.ts',
   'apps/demo-ssr/architecture/catalog.ts',
-  'apps/quickstart-effect/architecture/catalog.ts',
   'apps/log-server/tsconfig.tsbuildinfo',
   'libs/style-testing/attestation-app/architecture/catalog.ts',
   'packages/function-registry-mcp/tsconfig.tsbuildinfo',
@@ -275,61 +273,6 @@ export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   targetManifest.dependencies['@craft-ts/ui'] = version;
   targetManifest.devDependencies ??= {};
   targetManifest.devDependencies['@craft-ts/style-testing'] = version;
-  dropNativeTypeScript(targetManifest);
-  writeJson(targetManifestPath, targetManifest);
-
-  removeDemoPackageLock(targetDemoRoot);
-}
-
-export function syncEffectDemoWorkspace(
-  sourceDemoRoot,
-  targetDemoRoot,
-  version,
-) {
-  const targetManifestPath = join(targetDemoRoot, 'package.json');
-  const targetManifest = readJson(targetManifestPath);
-  if (targetManifest.name !== 'craft-ts-demo-effect') {
-    throw new Error(
-      `${targetDemoRoot} is not the craft-ts-demo-effect workspace (received ${targetManifest.name ?? 'no package name'}).`,
-    );
-  }
-
-  const source = join(sourceDemoRoot, 'src');
-  const target = join(targetDemoRoot, 'src');
-  if (!existsSync(source)) {
-    throw new Error(`Missing Effect demo source directory: ${source}`);
-  }
-  rmSync(target, { recursive: true, force: true });
-  cpSync(source, target, { recursive: true });
-
-  const workspaceManifest = readJson(join(workspaceRoot, 'package.json'));
-  const effectVersion =
-    workspaceManifest.dependencies?.effect ??
-    workspaceManifest.devDependencies?.effect;
-  if (!effectVersion) {
-    throw new Error('Missing workspace Effect dependency: effect');
-  }
-
-  targetManifest.dependencies ??= {};
-  targetManifest.devDependencies ??= {};
-  for (const legacyPackage of [
-    '@craft-ng/core',
-    '@craft-ng/component',
-    '@craft-ng/effect',
-    '@craft-ng/dev-tools',
-  ]) {
-    delete targetManifest.dependencies[legacyPackage];
-    delete targetManifest.devDependencies[legacyPackage];
-  }
-  targetManifest.dependencies['@craft-ts/core'] = version;
-  targetManifest.dependencies['@craft-ts/component'] = version;
-  targetManifest.dependencies['@craft-ts/effect'] = version;
-  targetManifest.dependencies['@craft-ts/i18n'] = version;
-  targetManifest.dependencies['@craft-ts/i18n-effect'] = version;
-  targetManifest.dependencies.effect = effectVersion;
-  delete targetManifest.dependencies['@craft-ts/dev-tools'];
-  targetManifest.devDependencies['@craft-ts/dev-tools'] = version;
-  targetManifest.devDependencies.tslib = '^2.3.0';
   dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
 
@@ -589,7 +532,7 @@ function gitTagExists(path, tag) {
   return Boolean(git(path, ['tag', '--list', tag], { capture: true }).trim());
 }
 
-async function askForConfirmation(version, docsRepo, demoRepo, effectDemoRepo) {
+async function askForConfirmation(version, docsRepo, demoRepo) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error('Use --yes when running release:local non-interactively.');
   }
@@ -599,7 +542,7 @@ async function askForConfirmation(version, docsRepo, demoRepo, effectDemoRepo) {
     output: process.stdout,
   });
   const answer = await prompt.question(
-    `\nPublish ${version}, push ${workspaceRoot}, ${docsRepo}, ${demoRepo}, and ${effectDemoRepo}? [y/N] `,
+    `\nPublish ${version}, push ${workspaceRoot}, ${docsRepo}, and ${demoRepo}? [y/N] `,
   );
   prompt.close();
   const value = answer.trim().toLowerCase();
@@ -779,15 +722,10 @@ async function main(args) {
   const demoRepo = resolve(
     process.env.CRAFT_DEMO_REPO ?? join(workspaceRoot, '../craft-ts-demo'),
   );
-  const effectDemoRepo = resolve(
-    process.env.CRAFT_EFFECT_DEMO_REPO ??
-      join(workspaceRoot, '../craft-ts-demo-effect'),
-  );
 
   assertGitWorkspace(workspaceRoot, 'main', 'craft-ts');
   assertGitWorkspace(docsRepo, 'main', 'documentation');
   assertGitWorkspace(demoRepo, 'main', 'StackBlitz demo');
-  assertGitWorkspace(effectDemoRepo, 'main', 'Effect StackBlitz demo');
 
   refreshLockfile();
   // Install exactly what the (refreshed) lockfile says, as CI does.
@@ -814,7 +752,7 @@ async function main(args) {
   if (!dryRun) syncInternalDependencyRanges(release.version);
 
   process.stdout.write(
-    `\nRelease plan\n- version: ${release.version}\n- npm channel: ${release.channel}\n- docs: ${docsRepo}\n- StackBlitz: ${demoRepo}\n- Effect StackBlitz: ${effectDemoRepo}\n`,
+    `\nRelease plan\n- version: ${release.version}\n- npm channel: ${release.channel}\n- docs: ${docsRepo}\n- StackBlitz: ${demoRepo}\n`,
   );
   if (dryRun) {
     run('git', ['restore', '--worktree', '--', 'package-lock.json']);
@@ -825,12 +763,7 @@ async function main(args) {
   run('npm', ['whoami']);
   run('gh', ['auth', 'status']);
   if (!assumeYes) {
-    await askForConfirmation(
-      release.version,
-      docsRepo,
-      demoRepo,
-      effectDemoRepo,
-    );
+    await askForConfirmation(release.version, docsRepo, demoRepo);
   }
 
   if (releaseIsPrepared) {
@@ -868,11 +801,6 @@ async function main(args) {
     demoRepo,
     release.version,
   );
-  syncEffectDemoWorkspace(
-    join(workspaceRoot, 'apps/demo-effect'),
-    effectDemoRepo,
-    release.version,
-  );
   syncBuiltDocumentation(
     join(workspaceRoot, 'dist/apps/docs-herbier'),
     docsRepo,
@@ -898,16 +826,11 @@ async function main(args) {
     demoRepo,
     `chore: sync examples for craft-ts ${release.version}`,
   );
-  const effectDemoChanged = commitAll(
-    effectDemoRepo,
-    `chore: sync Effect examples for craft-ts ${release.version}`,
-  );
 
   process.stdout.write('\nPushing release commits before npm publication...\n');
   if (workspaceChanged) git(workspaceRoot, ['push', 'origin', 'main']);
   if (docsChanged) git(docsRepo, ['push', 'origin', 'main']);
   if (demoChanged) git(demoRepo, ['push', 'origin', 'main']);
-  if (effectDemoChanged) git(effectDemoRepo, ['push', 'origin', 'main']);
 
   const plan = parseMetadata(
     run(
