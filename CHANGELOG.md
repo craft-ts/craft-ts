@@ -1,3 +1,9 @@
+## Unreleased
+
+### Added
+
+- **`checkCraftMachine`:** deterministic, model-based checks of a state machine. Given a `seed`, an `initial` model, a `generate` of commands that draws from a `SeededCraftRandomRuntime`, a `transition` and a synchronous `invariant`, it runs `runs` sequences of `steps` commands and checks the invariant after every one. A failure throws a `CraftMachineCheckError` whose `failure.replay` is the minimized command sequence (it must keep failing the same way, or the way `failureSignature` names); `replayCraftMachine` runs that exact case again. The stream of commands is stable for a given seed and run index.
+
 ## 0.14.0 (2026-12-16)
 
 Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.14" in the documentation (`resources/migration`).
