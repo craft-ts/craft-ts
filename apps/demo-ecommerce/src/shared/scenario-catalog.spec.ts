@@ -52,13 +52,15 @@ describe('e-commerce operation codecs and scenario catalog', () => {
     ).toBe(true);
   });
 
-  it('keeps the inventory in sync with every serverFunction declaration', () => {
+  it('keeps the inventory in sync with every portableServerFunction declaration', () => {
     const source = readFileSync(
       new URL('../server/functions.ts', import.meta.url),
       'utf8',
     );
     // The id may sit on the next line, as the formatter breaks a long call.
-    const declaredIds = [...source.matchAll(/serverFunction\(\s*'([^']+)'/g)]
+    const declaredIds = [
+      ...source.matchAll(/portableServerFunction\(\s*'([^']+)'/g),
+    ]
       .map(([, id]) => id)
       .sort();
     const catalogIds = ecommerceOperations

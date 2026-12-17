@@ -108,6 +108,29 @@ function edgeLabels(
 }
 
 describe('analyzeDependencyGraph reactive granularity', () => {
+  it('models serverFunction and portableServerFunction declared in a functions.ts file alike', async () => {
+    const root = await fixture({
+      'functions.ts': `
+        declare function serverFunction(...args: unknown[]): unknown;
+        declare function portableServerFunction(...args: unknown[]): unknown;
+        serverFunction('shop.legacy', {}, { exposure: 'client' });
+        portableServerFunction('shop.portable', {}, { exposure: 'client' });
+        declare function somethingElse(...args: unknown[]): unknown;
+        somethingElse('shop.ignored', {}, { exposure: 'client' });
+      `,
+    });
+    const graph = await analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: join(root, 'tsconfig.json'),
+    });
+    expect(
+      graph.nodes
+        .filter((node) => node.kind === 'server-function-family')
+        .map((node) => node.details?.['serverFunctionId'])
+        .sort(),
+    ).toEqual(['shop.legacy', 'shop.portable']);
+  });
+
   it('records service requirements declared inside provideFnWrapper callbacks', async () => {
     const root = await fixture({
       'wrapper.ts': `

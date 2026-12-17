@@ -136,7 +136,7 @@ This repository is an npm workspace managed with Nx.
 apps/
 ├── demo/                       examples and integration checks
 │                               (`architecture/` — static graph Vitest suite)
-├── demo-ecommerce/             a storefront: server functions, Effect, behaviour
+├── demo-ecommerce/             a storefront: portable server functions, behaviour
 │                               proofs and mutation testing
 ├── demo-effect/                dedicated EffectTS + CraftTS examples
 ├── demo-ssr/                   server-side rendering and hydration

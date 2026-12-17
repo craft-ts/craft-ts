@@ -9173,7 +9173,9 @@ function collectServerFunctionMiddlewares(
     for (const call of sourceFile.getDescendantsOfKind(
       SyntaxKind.CallExpression,
     )) {
-      if (call.getExpression().getText() !== 'serverFunction') continue;
+      const callee = call.getExpression().getText();
+      if (callee !== 'serverFunction' && callee !== 'portableServerFunction')
+        continue;
       const id = getStringArgument(call, 0);
       if (!id) continue;
       if (

@@ -1,6 +1,6 @@
-# Démo e-commerce CraftTS + Effect
+# Démo e-commerce CraftTS
 
-Application Nx de démonstration : vitrine CraftTS, fonctions serveur typées et opérations métier Effect. Le paiement est fictif et ne demande aucune donnée bancaire.
+Application Nx de démonstration : vitrine CraftTS, fonctions serveur portables (`portableServerFunction`) et opérations métier en Promise. Le paiement est fictif et ne demande aucune donnée bancaire.
 
 ## Lancer
 
@@ -69,7 +69,6 @@ La vitrine ne lit que les catégories et les produits ; les commandes ne sont se
 
 ```bash
 npx nx typecheck demo-ecommerce --skipSync
-npx nx effect-check demo-ecommerce --skipSync
 npx nx lint demo-ecommerce --skipSync
 npx nx test demo-ecommerce --skipSync
 npx nx build demo-ecommerce --skipSync
