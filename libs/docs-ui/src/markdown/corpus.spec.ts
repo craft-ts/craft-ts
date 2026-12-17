@@ -111,11 +111,11 @@ describe('apps/docs corpus', () => {
 
     expect(files.length).toBeGreaterThan(100);
     // What `git grep '^:::'` finds in the tracked pages, before parsing anything.
-    expect(counts.callout.get('tip')).toBe(43);
-    expect(counts.callout.get('warning')).toBe(41);
+    expect(counts.callout.get('tip')).toBe(41);
+    expect(counts.callout.get('warning')).toBe(40);
     expect(counts.details).toBe(25);
     expect(counts.callout.get('info')).toBe(4);
-    expect(counts.callout.get('danger')).toBe(2);
+    expect(counts.callout.get('danger')).toBe(1);
     expect(counts.code).toBeGreaterThan(1000);
     // Every HTML block of the docs is a lesson row or a named component.
     expect(byKind['html-block'] ?? 0).toBe(0);

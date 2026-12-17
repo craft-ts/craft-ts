@@ -38,7 +38,6 @@ export default defineConfig({
       ),
       '@craft-ts/ai/style': path.join(workspaceRoot, 'libs/ai/src/style.ts'),
       '@craft-ts/ai': path.join(workspaceRoot, 'libs/ai/src/index.ts'),
-      '@craft-ts/effect': path.join(workspaceRoot, 'libs/effect/src/index.ts'),
       // The overlay's sheets are written with the style vocabulary.
       '@craft-ts/style': path.join(workspaceRoot, 'libs/style/src/index.ts'),
       'test-type': path.join(workspaceRoot, 'libs/test-type/src/index.ts'),

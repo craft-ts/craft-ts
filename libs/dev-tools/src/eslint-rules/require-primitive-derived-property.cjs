@@ -9,14 +9,6 @@ const PRIMITIVE_IMPORTS = new Map([
       ['state', 'state'],
     ]),
   ],
-  [
-    '@craft-ts/effect',
-    new Map([
-      ['asyncProcessEffect', 'asyncProcess'],
-      ['mutationEffect', 'mutation'],
-      ['queryEffect', 'query'],
-    ]),
-  ],
 ]);
 
 const HOSTS = new Set(['craftComponent', 'craftGen', 'craftService']);

@@ -1,12 +1,6 @@
 const CORE_PACKAGE = '@craft-ts/core';
-const EFFECT_PACKAGE = '@craft-ts/effect';
 
-const RESOURCE_PRIMITIVES = new Set([
-  'query',
-  'queryEffect',
-  'asyncProcess',
-  'asyncProcessEffect',
-]);
+const RESOURCE_PRIMITIVES = new Set(['query', 'asyncProcess']);
 
 module.exports = {
   meta: {
@@ -33,7 +27,7 @@ module.exports = {
       ImportDeclaration(node) {
         if (node.importKind === 'type') return;
         const packageName = node.source.value;
-        if (packageName !== CORE_PACKAGE && packageName !== EFFECT_PACKAGE) {
+        if (packageName !== CORE_PACKAGE) {
           return;
         }
 

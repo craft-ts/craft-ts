@@ -17,9 +17,6 @@ const NAMED_PRIMITIVE_NAME_ARG = {
   craftStateMachine: 0,
   source$: 0,
   fromEventToSource$: 1,
-  queryEffect: 0,
-  mutationEffect: 0,
-  asyncProcessEffect: 0,
 };
 
 function calleeName(call) {
@@ -133,8 +130,7 @@ function enclosingFunction(node) {
 /** `true` when `fn` is the factory given to a `craftService(...)` call. */
 function isServiceFactory(fn) {
   return (
-    fn?.parent?.type === 'CallExpression' &&
-    serviceFactoryOf(fn.parent) === fn
+    fn?.parent?.type === 'CallExpression' && serviceFactoryOf(fn.parent) === fn
   );
 }
 

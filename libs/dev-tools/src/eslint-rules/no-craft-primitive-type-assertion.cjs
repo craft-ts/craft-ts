@@ -7,12 +7,6 @@ const CORE_PRIMITIVE_NAMES = new Set([
   'queryParams',
 ]);
 
-const EFFECT_PRIMITIVE_NAMES = new Set([
-  'queryEffect',
-  'mutationEffect',
-  'asyncProcessEffect',
-]);
-
 module.exports = {
   meta: {
     type: 'problem',
@@ -37,9 +31,7 @@ module.exports = {
         const allowed =
           node.source.value === '@craft-ts/core'
             ? CORE_PRIMITIVE_NAMES
-            : node.source.value === '@craft-ts/effect'
-              ? EFFECT_PRIMITIVE_NAMES
-              : undefined;
+            : undefined;
         if (!allowed) return;
 
         for (const specifier of node.specifiers) {

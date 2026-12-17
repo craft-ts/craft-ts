@@ -8,8 +8,6 @@ const rule = require('./no-dead-abort-check-in-query-loader.cjs');
 
 const IMPORTS = `import { asyncProcess, craftAwait, craftGen, mutation, query } from '@craft-ts/core';
 import * as craft from '@craft-ts/core';
-import { asyncProcessEffect, effectLoader, mutationEffect, queryEffect, runEffect } from '@craft-ts/effect';
-import { Effect } from 'effect';
 `;
 
 /** A query whose loader has this parameter and runs `body` after its await. */
@@ -222,10 +220,6 @@ describe('no-dead-abort-check-in-query-loader', () => {
   const inQuery = (body: string) =>
     `query('a', { params, loader: function* ({ abortSignal }) { ${body} } });`;
 
-  /** A queryEffect whose Effect generator is exactly this body. */
-  const inQueryEffect = (body: string) =>
-    `queryEffect('a', { params, loader: ({ abortSignal }) => Effect.gen(function* () { ${body} }) });`;
-
   const HELD = 'try { yield* craftAwait(request); } finally { release(); }';
 
   it.each([
@@ -252,47 +246,8 @@ describe('no-dead-abort-check-in-query-loader', () => {
       'in a local function declaration',
       `function* load() { ${HELD} } query('a', { params, loader: load });`,
     ],
-    ['in a queryEffect', inQueryEffect(HELD)],
-    [
-      'in a queryEffect built with Effect.fn',
-      `queryEffect('a', { params, loader: Effect.fn(function* () { ${HELD} }) });`,
-    ],
-    [
-      'in a named Effect.fn',
-      `queryEffect('a', { params, loader: Effect.fn('load')(function* () { ${HELD} }) });`,
-    ],
-    [
-      'in an Effect.gen nested in another',
-      inQueryEffect(`yield* Effect.gen(function* () { ${HELD} });`),
-    ],
-    [
-      'in an Effect yielded by a query',
-      inQuery(`yield* runEffect(Effect.gen(function* () { ${HELD} }));`),
-    ],
-    [
-      'in an effectLoader',
-      `query('a', { params, loader: effectLoader(() => Effect.gen(function* () { ${HELD} })) });`,
-    ],
   ])('reports a finally %s', async (_, code) => {
     expect(await lint(IMPORTS + code)).toEqual([['deadFinally', undefined]]);
-  });
-
-  it.each([
-    ['a queryEffect', inQueryEffect('yield* a(); abortSignal.aborted;')],
-    [
-      'the arrow of a queryEffect',
-      `queryEffect('a', { params, loader: ({ abortSignal }) => { abortSignal.aborted; return a; } });`,
-    ],
-    [
-      'the context of an Effect.fn',
-      `queryEffect('a', { params, loader: Effect.fn(function* ({ abortSignal }) { yield* a(); abortSignal.aborted; }) });`,
-    ],
-    [
-      'an effectLoader',
-      `query('a', { params, loader: effectLoader(({ abortSignal }) => Effect.gen(function* () { yield* a(); abortSignal.aborted; })) });`,
-    ],
-  ])('reports a read in %s', async (_, code) => {
-    expect(await lint(IMPORTS + code)).toEqual([['deadRead', 'aborted']]);
   });
 
   it.each([
@@ -319,24 +274,6 @@ describe('no-dead-abort-check-in-query-loader', () => {
     [
       'an asyncProcess, which is resumed',
       `asyncProcess('a', { method, loader: function* () { ${HELD} } });`,
-    ],
-    [
-      'a mutationEffect, which is resumed',
-      `mutationEffect('a', { method, loader: () => Effect.gen(function* () { ${HELD} }) });`,
-    ],
-    [
-      'an asyncProcessEffect, which is resumed',
-      `asyncProcessEffect('a', { method, loader: () => Effect.gen(function* () { ${HELD} }) });`,
-    ],
-    [
-      'a mutation using effectLoader',
-      `mutation('a', { method, loader: effectLoader(() => Effect.gen(function* () { ${HELD} })) });`,
-    ],
-    [
-      'Effect.ensuring',
-      inQueryEffect(
-        'yield* a().pipe(Effect.ensuring(Effect.sync(() => abortSignal.aborted)));',
-      ),
     ],
     [
       'the request releasing itself',
@@ -376,7 +313,6 @@ describe('no-dead-abort-check-in-query-loader', () => {
 
     expect(message.message).toContain('request.then(release, release)');
     expect(message.message).toContain("abortSignal.addEventListener('abort'");
-    expect(message.message).toContain('Effect.ensuring');
   });
 
   it('says what to write instead', async () => {

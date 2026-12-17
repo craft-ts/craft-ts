@@ -125,50 +125,6 @@ export const { Totals } = craftService({ name: 'Totals', providedIn: 'global' },
     expect(output).toContain("craftComputed('sum', () => 42)");
   });
 
-  it('accepts an unnamed computedEffect exposed by an Effect insertion', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { craftExpose, state } from '@craft-ts/core';
-        import { computedEffect } from '@craft-ts/effect';
-
-        const insertion = state('counter', 0, function* ({ state }) {
-          yield* craftExpose('total', computedEffect(function* () { return state(); }));
-        });
-      `,
-    });
-
-    expect(messages).toEqual([]);
-  });
-
-  it('accepts an unnamed computedEffect exposed by a queryEffect insertion', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { craftExpose } from '@craft-ts/core';
-        import { computedEffect, queryEffect } from '@craft-ts/effect';
-
-        const insertion = queryEffect('data', { loader: () => value }, function* ({ resource }) {
-          yield* craftExpose('total', computedEffect(function* () { return resource.value(); }));
-        });
-      `,
-    });
-
-    expect(messages).toEqual([]);
-  });
-
-  it('requires a name for computedEffect outside an insertion', async () => {
-    const { messages } = await lintFixture({
-      'src/app/demo.ts': `
-        import { computedEffect } from '@craft-ts/effect';
-
-        const total = computedEffect(function* () { return 42; });
-      `,
-    });
-
-    expect(messages).toEqual([
-      "computedEffect must be called with a string literal name matching 'total' as the first argument.",
-    ]);
-  });
-
   it('reports a mismatch between property name and first arg', async () => {
     const { messages } = await lintFixture({
       'src/app/demo.ts': `
@@ -277,11 +233,6 @@ async function lintFixture(
     'src/craft-core.d.ts': `
       declare module '@craft-ts/core' {
         export declare function craftComputed(...args: unknown[]): unknown;
-      }
-    `,
-    'src/craft-effect.d.ts': `
-      declare module '@craft-ts/effect' {
-        export declare function computedEffect(...args: unknown[]): unknown;
       }
     `,
     ...files,

@@ -17,9 +17,6 @@
   ],
   "references": [
     {
-      "path": "../effect/tsconfig.lib.json"
-    },
-    {
       "path": "../test-type/tsconfig.lib.json"
     },
     {

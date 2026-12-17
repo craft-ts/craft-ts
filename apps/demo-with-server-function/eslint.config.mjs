@@ -29,7 +29,7 @@ export default [
       'craft-ts': craftRules,
     },
     rules: {
-      ...craftRules.configs.effect.rules,
+      ...craftRules.configs.recommended.rules,
       '@typescript-eslint/no-empty-object-type': 'off',
       // This workspace app is a collection of migration/primitive examples;
       // several intentionally demonstrate the APIs these production rules
@@ -38,7 +38,6 @@ export default [
       'craft-ts/no-ephemeral-template-form-state': 'off',
       'craft-ts/prefer-craft-template-blocks': 'off',
       'craft-ts/prefer-direct-yieldable-callback': 'off',
-      'craft-ts/require-effect-adapters': 'off',
       'craft-ts/require-primitive-derived-property': 'off',
       'craft-ts/require-yieldable-reactive-read': 'off',
       'craft-ts/prefer-route-query-params-for-filter-state': 'off',
@@ -73,7 +72,6 @@ export default [
   {
     files: ['**/src/client/portable-server-function-demo.ts'],
     rules: {
-      'craft-ts/require-effect-adapters': 'off',
       'craft-ts/require-primitive-derived-property': 'off',
       'craft-ts/require-yieldable-reactive-read': 'off',
       'craft-ts/prefer-craft-template-blocks': 'off',

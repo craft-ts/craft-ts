@@ -13,7 +13,7 @@
  * A call is accepted only on evidence:
  * - a reactive read carries the `RAW_REACTIVE_VALUE` / `INPUT_BRAND` brand or
  *   is a `CraftServiceInput`;
- * - `settled(...)` and `syncEffect(...)` are reads by contract;
+ * - `settled(...)` is a read by contract;
  * - `CraftRouter()` and `CraftGlobalError()` are synchronous core capabilities;
  * - an i18n translator or reader carries the `CRAFT_I18N_TRANSLATION` proof:
  *   building a reader yields nothing, and a reader is a pure read when its
@@ -54,10 +54,9 @@ const WRITE_METHODS = new Set([
   'update',
 ]);
 
-// `settled(...)` reads an already-resolved async source; `syncEffect(...)` runs
-// an Effect whose `R` carries `SyncOp`, so the type already proved it cannot
-// suspend. Both are reads, not asynchronous work.
-const ALLOWED_COMPUTED_CALLS = new Set(['settled', 'syncEffect']);
+// `settled(...)` reads an already-resolved async source: a read, not
+// asynchronous work.
+const ALLOWED_COMPUTED_CALLS = new Set(['settled']);
 
 // CraftRouter and CraftGlobalError are synchronous core capabilities with no
 // dependency of their own. Acquiring them is safe in a computed; navigation
@@ -66,7 +65,7 @@ const SYNC_CAPABILITIES = new Set(['CraftRouter', 'CraftGlobalError']);
 
 const COMPUTED_READ_MESSAGES = {
   forbidden:
-    'Craft computed callbacks may only read reactive Craft values or use `settled(...)` / `syncEffect(...)`; `{{call}}` is not allowed because it can write or perform asynchronous work.',
+    'Craft computed callbacks may only read reactive Craft values or use `settled(...)`; `{{call}}` is not allowed because it can write or perform asynchronous work.',
   unprovenService:
     'Craft computed callbacks may only read reactive Craft values; `{{call}}` resolves a service, and nothing proves that resolving it is a pure read. Resolving a service can instantiate its implementation inside the computation, with transitive dependencies such as a craftEffect or a write, and neither its contract nor its dependency map proves that it has none. Resolve it in the enclosing service body (`const value = yield* Service()`) and read that value inside the computed.',
   unprovenTranslationDependency:

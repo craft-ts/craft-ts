@@ -165,10 +165,7 @@ test('release PRs are limited to manifests and changelog', () => {
     'libs/deploy-alchemy/package.json',
     'libs/deploy/package.json',
     'libs/dev-tools/package.json',
-    'libs/effect/package.json',
-    'libs/i18n-effect/package.json',
     'libs/i18n/package.json',
-    'libs/stream-effect/package.json',
     'libs/stream/package.json',
     'libs/style-testing/package.json',
     'libs/style/package.json',
@@ -336,10 +333,6 @@ test('local releases run affected unit tests without E2E', () => {
   assert.match(releaseLocal, /'--target=test'/);
   assert.doesNotMatch(releaseLocal, /'--target=test,e2e'/);
   assert.match(releaseLocal, /'--exclude=docs'/);
-  assert.doesNotMatch(
-    releaseLocal,
-    /run\('npx', \['nx', 'build', 'demo-effect'\]\);/,
-  );
 });
 
 test('local releases pass the candidate version to generated starters', () => {
@@ -368,9 +361,7 @@ test('releases all public CraftTS packages as one fixed group', () => {
       '@craft-ts/core',
       '@craft-ts/component',
       '@craft-ts/ai',
-      '@craft-ts/effect',
       '@craft-ts/stream',
-      '@craft-ts/stream-effect',
       '@craft-ts/dev-tools',
       '@craft-ts/deploy',
       '@craft-ts/attest',
@@ -380,7 +371,6 @@ test('releases all public CraftTS packages as one fixed group', () => {
       '@craft-ts/style-testing',
       '@craft-ts/ui',
       '@craft-ts/i18n',
-      '@craft-ts/i18n-effect',
       '@craft-ts/mcp',
       '@craft-ts/session-trace',
       '@craft-ts/log-server',

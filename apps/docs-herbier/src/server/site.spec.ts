@@ -38,7 +38,6 @@ describe('the navigation of the site, on the pages of apps/docs', () => {
     expect(site.base).toBe('/craft/');
     expect(site.nav.map((entry) => entry.text)).toEqual([
       'Learn',
-      'Learn with Effect',
       'AI agents',
       'Guide',
       'Reference',
@@ -46,14 +45,7 @@ describe('the navigation of the site, on the pages of apps/docs', () => {
       'Resources',
     ]);
     expect(Object.keys(site.sidebar).sort()).toEqual(
-      [
-        '/guide/',
-        '/guide/ai/',
-        '/learn-effect/',
-        '/learn/',
-        '/reference/',
-        '/resources/',
-      ].sort(),
+      ['/guide/', '/guide/ai/', '/learn/', '/reference/', '/resources/'].sort(),
     );
   });
 

@@ -1,6 +1,5 @@
 const COMPONENT_MODULE = '@craft-ts/component';
 const CORE_MODULE = '@craft-ts/core';
-const EFFECT_MODULE = '@craft-ts/effect';
 const STREAM_MODULE = '@craft-ts/stream';
 
 // The primitives a component factory may declare and then read, by package.
@@ -15,10 +14,6 @@ const PRIMITIVES = new Map([
       'queryParams',
       'state',
     ]),
-  ],
-  [
-    EFFECT_MODULE,
-    new Set(['asyncProcessEffect', 'mutationEffect', 'queryEffect']),
   ],
   [STREAM_MODULE, new Set(['streamSignal'])],
 ]);
@@ -44,7 +39,6 @@ module.exports = {
     const imports = {
       [COMPONENT_MODULE]: new Map(),
       [CORE_MODULE]: new Map(),
-      [EFFECT_MODULE]: new Map(),
       [STREAM_MODULE]: new Map(),
     };
 

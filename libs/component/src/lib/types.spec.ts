@@ -6,7 +6,6 @@ import {
   craftRoute,
 } from '@craft-ts/core';
 import { ɵcomputed as computed } from '@craft-ts/core/internal';
-import { Context, Effect, Layer } from 'effect';
 import { expectTypeOf, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
 import {
@@ -29,12 +28,6 @@ import {
   type UnknownComponentDependencies,
   craftUse,
 } from '@craft-ts/core';
-import {
-  ProvidedEffectServicesOfRoute,
-  SyncOp,
-  provideLayer,
-  transitionGuardEffect,
-} from '@craft-ts/effect';
 import { loadCraftComponent } from './bridge';
 import { overrideService } from '@craft-ts/core';
 import { craftComponent } from './component';
@@ -842,130 +835,6 @@ it('propagates a service used by state-machine transitions into the component DI
   >;
   expectTypeOf<_ProvidedCheck>().toEqualTypeOf<true>();
   expectTypeOf<CanRun<_ProvidedCheck>>().toEqualTypeOf<true>();
-});
-
-it('propagates an Effect service used by transitionGuardEffect into the route DI check', () => {
-  type EffectTransitionPolicyShape = {
-    readonly canEnter: () => Effect.Effect<boolean, never, SyncOp>;
-  };
-  class EffectTransitionPolicy extends Context.Service<
-    EffectTransitionPolicy,
-    EffectTransitionPolicyShape
-  >()('types-spec/EffectTransitionPolicy') {}
-
-  const policyLayer = Layer.succeed(EffectTransitionPolicy, {
-    canEnter: () =>
-      Effect.gen(function* () {
-        yield* SyncOp;
-        return true;
-      }),
-  });
-
-  const {
-    EffectStateMachineTransitionDependencyView,
-    provideEffectStateMachineTransitionDependencyView,
-  } = craftService(
-    {
-      name: 'effectStateMachineTransitionDependencyView',
-      providedIn: 'toProvide',
-    },
-    function* () {
-      yield* craftStateMachine(
-        'machine',
-        function* () {
-          return {};
-        },
-        function* (_, transit) {
-          return {
-            idle: transitionStep(function* () {
-              yield* initStateMachine(() =>
-                transit().pipe(
-                  transitionGuardEffect(() =>
-                    Effect.gen(function* () {
-                      yield* SyncOp;
-                      const policy = yield* EffectTransitionPolicy;
-                      return yield* policy.canEnter();
-                    }),
-                  ),
-                ),
-              );
-            }),
-          };
-        },
-        function* () {
-          return { idle: {} };
-        },
-      );
-    },
-  );
-
-  const component = craftComponent(
-    'effectStateMachineTransitionDependency',
-    function* () {
-      yield* EffectStateMachineTransitionDependencyView();
-      return p('machine');
-    },
-  ).pipe(
-    withProviders(() => [provideEffectStateMachineTransitionDependencyView()]),
-  );
-
-  type ComponentDependencies = ComponentDepsOf<typeof component>;
-  type _EffectDependencyWasInferred = Expect<
-    Equal<
-      keyof ComponentDependencies['deps']['effectStateMachineTransitionDependencyView']['dependencies'],
-      'types-spec/EffectTransitionPolicy'
-    >
-  >;
-  type _EffectMissingProviderWasDetected = Expect<
-    Equal<
-      keyof ComponentDependencies['missingProvider'],
-      'types-spec/EffectTransitionPolicy'
-    >
-  >;
-
-  const missingRoutes = craftRoutes('effectGuardMissing', [
-    {
-      path: 'checkout',
-      ...loadCraftComponent(async () => component),
-    },
-  ]);
-  type MissingEffectServices = ProvidedEffectServicesOfRoute<
-    typeof missingRoutes.effectGuardMissingRoutes._routes,
-    'checkout'
-  >;
-  type MissingRouteCheck = RouteCheckedDI<
-    ComponentDependencies,
-    never,
-    MissingEffectServices,
-    'path: "checkout"'
-  >;
-  type _MissingRouteMessage = Expect<
-    Equal<
-      MissingRouteCheck,
-      [
-        'The types-spec/EffectTransitionPolicy service is not provided in path: "checkout"',
-      ]
-    >
-  >;
-  // @ts-expect-error CanRun rejects the route when the Effect Layer is absent.
-  type _MissingCanRun = CanRun<MissingRouteCheck>;
-
-  const providedRoutes = craftRoutes('effectGuardProvided', [
-    craftRoute('checkout', {
-      ...loadCraftComponent(async () => component),
-    }).withProviders(() => [provideLayer(policyLayer)] as const),
-  ]);
-  type ProvidedEffectServices = ProvidedEffectServicesOfRoute<
-    typeof providedRoutes.effectGuardProvidedRoutes._routes,
-    'checkout'
-  >;
-  type ProvidedRouteCheck = RouteCheckedDI<
-    ComponentDependencies,
-    never,
-    ProvidedEffectServices,
-    'path: "checkout"'
-  >;
-  expectTypeOf<CanRun<ProvidedRouteCheck>>().toEqualTypeOf<true>();
 });
 
 it('does not treat unbranded objects as Craft service providers', () => {

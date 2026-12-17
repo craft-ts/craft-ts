@@ -31,13 +31,13 @@ The write has no explicit user action or mutation relationship in its declaratio
 
 ## The intended alternatives
 
-- use `query` / `queryEffect` for reads;
-- use `mutation` / `mutationEffect` for writes;
-- use `asyncProcess` / `asyncProcessEffect` for explicit commands;
+- use `query` for reads;
+- use `mutation` for writes;
+- use `asyncProcess` for explicit commands;
 - keep `craftEffect` for reactive side effects such as logging, focus or
   integration with a non-Craft sink.
 
-The rule protects the semantic boundary, not the use of Effects in general.
+The rule protects the semantic boundary of `craftEffect`.
 
 ## See also
 

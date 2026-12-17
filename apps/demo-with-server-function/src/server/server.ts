@@ -56,9 +56,8 @@ export function createApplication(
     // This demo exercises the core server-middleware engine
     // (`craftMiddleware(...).server(...)`), whose programs are Effects, next to
     // a portable function whose program is a Promise. The registry needs one
-    // function to run them: the body of `executeEffect` from the former
-    // `@craft-ts/effect` (libs/effect/src/lib/server-function-middleware.ts),
-    // which is all that adapter brought here.
+    // function to run them: what `executeEffect` of the former
+    // `@craft-ts/effect` adapter did, and all it brought here.
     execute: (program) => {
       if (!Effect.isEffect(program)) return program;
       return Effect.runPromise(

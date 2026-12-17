@@ -21,11 +21,10 @@ const lint = (body: string) =>
 
 const fixture = (read: string) => `
   import { craftComputed, query as readQuery, state } from '@craft-ts/core';
-  import * as effect from '@craft-ts/effect';
   function* factory() {
     const todos = yield* readQuery('todos', { params: () => true, loader: async () => [] });
     const draft = yield* state('draft', '');
-    yield* effect.queryEffect('status', {}, function* (context) {
+    yield* readQuery('status', { params: () => true, loader: async () => [] }, function* (context) {
       yield* craftComputed('remaining', function* () {
         const list = ${read};
         return list.length;

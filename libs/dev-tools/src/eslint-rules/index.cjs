@@ -139,8 +139,6 @@ const noPositiveTabindex = require('./no-positive-tabindex.cjs');
 const validAria = require('./valid-aria.cjs');
 const roleHasRequiredAria = require('./role-has-required-aria.cjs');
 const targetBlankNoopener = require('./target-blank-noopener.cjs');
-const requireEffectAdapters = require('./require-effect-adapters.cjs');
-const syncEffectBody = require('./sync-effect-body.cjs');
 const requireListenerCleanup = require('./require-listener-cleanup.cjs');
 const noMutationBoundToState = require('./no-mutation-bound-to-state.cjs');
 const noAttemptParamsReplay = require('./no-attempt-params-replay.cjs');
@@ -155,12 +153,9 @@ const onOnlyInInsertions = require('./on-only-in-insertions.cjs');
 const preferCraftLongPress = require('./prefer-craft-long-press.cjs');
 const requireCraftReplayTrigger = require('./require-craft-replay-trigger.cjs');
 const preferCraftPointerGestures = require('./prefer-craft-pointer-gestures.cjs');
-const noEffectOutsideLoaders = require('./no-effect-outside-loaders.cjs');
-const noExplicitEffectType = require('./no-explicit-effect-type.cjs');
 const noExplicitCraftInsertionType = require('./no-explicit-craft-insertion-type.cjs');
 const noCraftPrimitiveTypeAssertion = require('./no-craft-primitive-type-assertion.cjs');
 const preferInsertDeepYieldable = require('./prefer-insert-deep-yieldable.cjs');
-const preferInlineEffectInsertion = require('./prefer-inline-effect-insertion.cjs');
 const preferQueryMethodOverStateTrigger = require('./prefer-query-method-over-state-trigger.cjs');
 const noInjectionToken = require('./no-injection-token.cjs');
 const noAuthoredCraftToken = require('./no-authored-craft-token.cjs');
@@ -330,8 +325,6 @@ const plugin = {
     'valid-aria': validAria,
     'role-has-required-aria': roleHasRequiredAria,
     'target-blank-noopener': targetBlankNoopener,
-    'require-effect-adapters': requireEffectAdapters,
-    'sync-effect-body': syncEffectBody,
     'require-listener-cleanup': requireListenerCleanup,
     'no-mutation-bound-to-state': noMutationBoundToState,
     'no-attempt-params-replay': noAttemptParamsReplay,
@@ -346,14 +339,9 @@ const plugin = {
     'prefer-craft-long-press': preferCraftLongPress,
     'require-craft-replay-trigger': requireCraftReplayTrigger,
     'prefer-craft-pointer-gestures': preferCraftPointerGestures,
-    'no-effect-outside-loaders': noEffectOutsideLoaders,
-    'no-explicit-effect-type': noExplicitEffectType,
     'no-explicit-craft-insertion-type': noExplicitCraftInsertionType,
     'no-craft-primitive-type-assertion': noCraftPrimitiveTypeAssertion,
     'prefer-insert-deep-yieldable': preferInsertDeepYieldable,
-    'prefer-inline-effect-insertion': preferInlineEffectInsertion,
-    // Backwards-compatible alias; use no-effect-outside-loaders in new configs.
-    'no-effect-in-params': noEffectOutsideLoaders,
     'prefer-query-method-over-state-trigger': preferQueryMethodOverStateTrigger,
     'no-injection-token': noInjectionToken,
     'no-authored-craft-token': noAuthoredCraftToken,
@@ -433,18 +421,6 @@ plugin.configs = {
   recommended: {
     plugins: { 'craft-ts': plugin },
     rules: { ...recommendedRules, ...securityRules },
-  },
-  effect: {
-    plugins: { 'craft-ts': plugin },
-    rules: {
-      ...recommendedRules,
-      ...securityRules,
-      'craft-ts/require-effect-adapters': 'error',
-      'craft-ts/sync-effect-body': 'error',
-      'craft-ts/no-effect-outside-loaders': 'error',
-      'craft-ts/no-explicit-effect-type': 'error',
-      'craft-ts/prefer-inline-effect-insertion': 'error',
-    },
   },
   // Apply only to frontend sources using the plain runtime (not the server).
   plainFrontend: {

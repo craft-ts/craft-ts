@@ -154,9 +154,7 @@ The same words are used across the documentation and the error messages.
 ## Coming from Effect
 
 `ContractOf` reads like `Effect<A, E, R>`: success is `A`, exceptions are `E`,
-requirements are `R`. `AsEffect`, from `@craft-ts/effect`, projects a program
-onto `Effect<A, E>` when you want that exact notation — see
-[Effect](/guide/advanced/effect) for the integration. Four things differ:
+requirements are `R`. Four things differ:
 
 - **There is no wrapper type.** You write a plain `function*`; the contract is
   read off its type instead of being the type you write.

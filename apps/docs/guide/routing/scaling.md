@@ -84,7 +84,7 @@ by an ancestor. The proof discharges a requirement in exactly two ways:
 | Requirement                                                 | Discharged by                                                                                                 |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | A Craft service (`craftService`, `abstract<T>()`)           | Its **name**: a `provide{Name}()` in the app config, an ancestor route or the component itself. Nothing else. |
-| An Effect requirement (a layer's service, keyed by its tag) | A provided **value** that carries **every member** of that service: `provideLayer(...)` supplies it.          |
+| An Effect requirement (a layer's service, keyed by its tag) | A provided **value** that carries **every member** of that service.                                           |
 
 What does **not** discharge a requirement:
 

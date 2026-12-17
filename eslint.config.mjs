@@ -87,9 +87,6 @@ export default [
     // their framework boundary; replacing it with `unknown` would reject the
     // valid callback contracts they adapt.
     files: [
-      '**/src/lib/effect-adapter.ts',
-      '**/src/lib/effect-checked-di.ts',
-      '**/src/lib/effect-state-machine.ts',
       '**/src/lib/server-function-middleware.ts',
       '**/src/lib/i18n.ts',
       '**/src/lib/css-vars.ts',

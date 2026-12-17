@@ -47,12 +47,6 @@
     "tsIgnore": 0,
     "tsExpectError": 0
   },
-  "@craft-ts/effect": {
-    "any": 10,
-    "asUnknownAs": 9,
-    "tsIgnore": 0,
-    "tsExpectError": 0
-  },
   "@craft-ts/function-registry-mcp": {
     "any": 0,
     "asUnknownAs": 0,
@@ -70,12 +64,6 @@
     "asUnknownAs": 7,
     "tsIgnore": 0,
     "tsExpectError": 5
-  },
-  "@craft-ts/i18n-effect": {
-    "any": 0,
-    "asUnknownAs": 2,
-    "tsIgnore": 0,
-    "tsExpectError": 0
   },
   "@craft-ts/log-mcp": {
     "any": 0,
@@ -104,12 +92,6 @@
   "@craft-ts/stream": {
     "any": 31,
     "asUnknownAs": 7,
-    "tsIgnore": 0,
-    "tsExpectError": 0
-  },
-  "@craft-ts/stream-effect": {
-    "any": 0,
-    "asUnknownAs": 1,
     "tsIgnore": 0,
     "tsExpectError": 0
   },

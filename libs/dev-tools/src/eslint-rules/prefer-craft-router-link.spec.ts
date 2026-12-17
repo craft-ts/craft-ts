@@ -23,12 +23,9 @@ async function lint(code: string) {
 }
 
 describe('prefer-craft-router-link', () => {
-  it('is enabled by the recommended and effect presets', () => {
+  it('is enabled by the recommended preset', () => {
     expect(
       plugin.configs.recommended.rules['craft-ts/prefer-craft-router-link'],
-    ).toBe('error');
-    expect(
-      plugin.configs.effect.rules['craft-ts/prefer-craft-router-link'],
     ).toBe('error');
   });
 

@@ -155,7 +155,7 @@ module.exports = {
   'craft-ts/require-child-route-mount-check': 'error',
   'craft-ts/require-lazy-load-with-retry': 'warn',
   // Off because of the rule, not the type cost. Measured with a cascade check
-  // on every collection of apps/demo, demo-effect, demo-with-server-function
+  // on every collection of apps/demo, demo-with-server-function
   // and debug-session-dashboard: no TS2589, and tools/check-type-limits.mjs went
   // from 580 to 582 recursiveTypeRelatedTo events (ceiling 690). Before turning
   // it on:

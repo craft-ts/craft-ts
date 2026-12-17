@@ -45,12 +45,11 @@ describe('no-redundant-primitive-insertion', () => {
     ]);
   });
 
-  it('recognizes effect primitives and piped insertion callbacks', async () => {
+  it('recognizes the query primitive and piped insertion callbacks', async () => {
     const { messages } = await lintFixture(`
-      import { craftComputed, insertQueryPipe } from '@craft-ts/core';
-      import { queryEffect } from '@craft-ts/effect';
+      import { craftComputed, insertQueryPipe, query } from '@craft-ts/core';
 
-      queryEffect(
+      query(
         'users',
         {},
         insertQueryPipe(

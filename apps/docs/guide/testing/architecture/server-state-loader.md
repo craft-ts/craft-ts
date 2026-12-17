@@ -22,19 +22,18 @@ missing API call or accidentally replaces a remote source with a fixture. The
 query's loading and cache semantics then give a false impression that the server
 has been consulted.
 
-## Effect applications choose their boundary
+## Applications choose their boundary
 
-An Effect app can use a custom requirement instead of making every loader call
-`CraftHttpClient`:
+An application can use a custom requirement instead of making every loader call
+`CraftHttpClient`, for example to accept server functions only:
 
 ```typescript
 assertPrimitiveLoaderRequirements(graph.graph, {
-  primitives: ['queryEffect', 'mutationEffect'],
+  primitives: ['query', 'mutation'],
   requirements: [
     {
-      label: 'an Effect service',
-      matches: ({ target }) =>
-        target.kind === 'service' && target.details?.runtime === 'effect',
+      label: 'a server function',
+      matches: ({ edge }) => edge.details?.serverFunction === true,
     },
   ],
 });
@@ -47,4 +46,3 @@ server state. Do not disable the rule for every primitive.
 
 - [Which primitive should I use?](/guide/concepts/choose-primitive)
 - [Primitive loader requirements](./primitive-loader-requirements)
-- [Effect integration](/guide/advanced/effect)

@@ -57,14 +57,13 @@ describe('declarative preset', () => {
     });
     for (const name of Object.keys(plugin.configs.declarative.rules)) {
       expect(plugin.configs.recommended.rules).not.toHaveProperty(name);
-      expect(plugin.configs.effect.rules).not.toHaveProperty(name);
     }
   });
 });
 
 describe('prefer-insert-state-react-on-mutation preset', () => {
-  it('is part of recommended and effect, as an error', () => {
-    for (const preset of ['recommended', 'effect']) {
+  it('is part of recommended, as an error', () => {
+    for (const preset of ['recommended']) {
       expect(plugin.configs[preset].rules).toHaveProperty(
         'craft-ts/prefer-insert-state-react-on-mutation',
         'error',

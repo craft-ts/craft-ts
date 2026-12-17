@@ -754,17 +754,12 @@ loader: function* () {
 },
 ```
 
-A `queryEffect` interrupts its Effect instead: a `finally` inside `Effect.gen`
-is skipped too, while `Effect.ensuring` and `Effect.acquireUseRelease` run.
-
 - With an `identifier`, each entry keeps its own attempt: selecting another one
   aborts nothing, and the resources are released with the owner.
 - The loader of a retriggered `mutation` or `asyncProcess` run **is** resumed,
   because the work it started stays valid: there, reading `abortSignal.aborted`
   after `yield*` does work. Destroying the owner still drops it while it is
   suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
-- Outside of aborts, a `yield* runEffect(…)` that fails also leaves the loader
-  without running its `catch` or `finally`. The two hooks above are unaffected.
 
 The [`no-dead-abort-check-in-query-loader`](/guide/routing/eslint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
 ESLint rule reports both ❌ forms.

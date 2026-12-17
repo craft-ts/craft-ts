@@ -50,16 +50,11 @@ export default defineConfig(() => ({
         'libs/style-testing/src/index.ts',
       ),
       '@craft-ts/style': path.join(workspaceRoot, 'libs/style/src/index.ts'),
-      '@craft-ts/i18n-effect': path.join(
-        workspaceRoot,
-        'libs/i18n-effect/src/index.ts',
-      ),
       '@craft-ts/i18n/testing': path.join(
         workspaceRoot,
         'libs/i18n/src/testing.ts',
       ),
       '@craft-ts/i18n': path.join(workspaceRoot, 'libs/i18n/src/index.ts'),
-      '@craft-ts/effect': path.join(workspaceRoot, 'libs/effect/src/index.ts'),
       '@craft-ts/deploy-alchemy': path.join(
         workspaceRoot,
         'libs/deploy-alchemy/src/index.ts',

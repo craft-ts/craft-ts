@@ -44,7 +44,6 @@ A key is its dotted path: `order.total` reaches
   `defineLocale`, `defineLocaleLike`.
 - [Tokens](./tokens.md) — the shipped semantic tokens, and how to add your own.
 - [The runtime](./runtime.md) — `createI18nRuntime`, `t`, `bind`, lazy locales.
-- [With Effect](./effect.md) — `@craft-ts/i18n-effect`.
 
 Two checks belong in CI, and `craft create` wires both:
 

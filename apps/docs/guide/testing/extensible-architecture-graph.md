@@ -142,34 +142,6 @@ return createArchitectureGraph(graph, architectureCatalog);
 This keeps runtime analysis separate from declaration merging. A type import
 cannot accidentally enable an expensive backend analysis or its rules.
 
-## Effect backend
-
-The repository currently includes an Effect adapter. It recognizes Effect
-`Context.Service` declarations and server-function requirements such as:
-
-```typescript
-export class UserRepository extends Context.Service<
-  UserRepository,
-  UserRepositoryShape
->()('demo/UserRepository') {}
-
-export const listUsers = serverFunction('demo.users.list', inputSchema, {
-  exposure: 'client',
-}).handler(({ input }) =>
-  Effect.gen(function* () {
-    const repository = yield* UserRepository;
-    return yield* repository.list(input.filter);
-  }),
-);
-```
-
-The graph exposes `effect-service`, `effect-operation`, and `effect-layer`
-nodes, plus typed `requires-service`, `provided-by-layer`, and
-`composes-layer` relations with source proofs. `Layer.succeed`, `Layer.sync`,
-`Layer.effect`, `Layer.mergeAll`, and `Layer.provide` are followed only when
-their relevant symbols are statically visible. Dynamic composition is marked
-partial or unknown.
-
 ## Sensitive data and output policies
 
 Effect Schema annotations can seed a conservative data-flow graph:

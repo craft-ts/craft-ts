@@ -1,5 +1,14 @@
 import * as path from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { hydrateCraft, renderCraft } from '@craft-ts/component';
 import type { SiteConfig } from '@craft-ts/docs-ui';
 import { appConfig } from './app.config.ts';
@@ -13,11 +22,12 @@ const site: SiteConfig = {
   base: '/craft/',
   nav: [
     { text: 'Learn', link: '/learn/', activeMatch: '^/learn/' },
-    { text: 'Learn with Effect', link: '/learn-effect/', activeMatch: '^/learn-effect/' },
     { text: 'Guide', link: '/guide/', activeMatch: '^/guide/' },
   ],
   sidebar: {
-    '/learn/': [{ text: 'Learn', items: [{ text: 'Overview', link: '/learn/' }] }],
+    '/learn/': [
+      { text: 'Learn', items: [{ text: 'Overview', link: '/learn/' }] },
+    ],
     '/guide/': [
       {
         text: 'Managing state',
@@ -65,16 +75,28 @@ const arrive = async (route: string) => {
   });
   document.body.innerHTML = rendered.html;
   const host = document.querySelector('craft-root') as HTMLElement;
-  const hydrated = hydrateCraft({ config: appConfig, host, props, mode: 'production' });
+  const hydrated = hydrateCraft({
+    config: appConfig,
+    host,
+    props,
+    mode: 'production',
+  });
   return { host, hydrated };
 };
 
 /** The last thing a page change does is move the focus to the page: that is its end. */
 const arrived = () =>
-  vi.waitFor(() => expect(document.activeElement?.id).toBe('main'), { timeout: 5000 });
+  vi.waitFor(() => expect(document.activeElement?.id).toBe('main'), {
+    timeout: 5000,
+  });
 
 const press = (anchor: Element, init: MouseEventInit = {}) => {
-  const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+  const event = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    ...init,
+  });
   anchor.dispatchEvent(event);
   return event;
 };
@@ -117,13 +139,19 @@ describe('moving between pages without a load', () => {
     const before = host.querySelector('main')?.textContent ?? '';
     expect(bar).not.toBeNull();
 
-    const link = host.querySelector('a[href="/craft/guide/state/local-state"]') as HTMLAnchorElement;
+    const link = host.querySelector(
+      'a[href="/craft/guide/state/local-state"]',
+    ) as HTMLAnchorElement;
     expect(link).not.toBeNull();
     const event = press(link);
     await arrived();
 
     expect(event.defaultPrevented).toBe(true);
-    expect(requested.some((url) => url.endsWith('/craft/page-data/guide/state/local-state.json'))).toBe(true);
+    expect(
+      requested.some((url) =>
+        url.endsWith('/craft/page-data/guide/state/local-state.json'),
+      ),
+    ).toBe(true);
     expect(location.pathname).toBe('/craft/guide/state/local-state');
     expect(document.title).toBe('Local state | @craft-ts');
     const after = host.querySelector('main')?.textContent ?? '';
@@ -143,20 +171,33 @@ describe('moving between pages without a load', () => {
     const { host, hydrated } = await arrive('/guide/');
     await flush();
     const guideTitle = host.querySelector('main h1')?.textContent;
-    Object.defineProperty(window, 'scrollY', { value: 240, configurable: true });
+    Object.defineProperty(window, 'scrollY', {
+      value: 240,
+      configurable: true,
+    });
 
-    press(host.querySelector('a[href="/craft/guide/state/local-state"]') as HTMLAnchorElement);
+    press(
+      host.querySelector(
+        'a[href="/craft/guide/state/local-state"]',
+      ) as HTMLAnchorElement,
+    );
     await arrived();
     expect(host.querySelector('main h1')?.textContent).not.toBe(guideTitle);
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
     (window.scrollTo as unknown as ReturnType<typeof vi.fn>).mockClear();
 
     history.back();
-    await vi.waitFor(() => expect(host.querySelector('main h1')?.textContent).toBe(guideTitle), {
-      timeout: 5000,
-    });
+    await vi.waitFor(
+      () => expect(host.querySelector('main h1')?.textContent).toBe(guideTitle),
+      {
+        timeout: 5000,
+      },
+    );
     expect(location.pathname).toBe('/craft/guide/');
-    await vi.waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 240), { timeout: 5000 });
+    await vi.waitFor(
+      () => expect(window.scrollTo).toHaveBeenCalledWith(0, 240),
+      { timeout: 5000 },
+    );
     delete (window as unknown as { scrollY?: number }).scrollY;
     hydrated.destroy();
   });
@@ -165,7 +206,9 @@ describe('moving between pages without a load', () => {
     stubFetch();
     const { host, hydrated } = await arrive('/guide/');
     await flush();
-    const link = host.querySelector('a[href="/craft/guide/state/local-state"]') as HTMLAnchorElement;
+    const link = host.querySelector(
+      'a[href="/craft/guide/state/local-state"]',
+    ) as HTMLAnchorElement;
 
     expect(press(link, { ctrlKey: true }).defaultPrevented).toBe(false);
     expect(press(link, { metaKey: true }).defaultPrevented).toBe(false);
@@ -192,7 +235,9 @@ describe('moving between pages without a load', () => {
     stubFetch();
     const { host, hydrated } = await arrive('/learn/');
     await flush();
-    (host.querySelector('button[aria-keyshortcuts]') as HTMLButtonElement).click();
+    (
+      host.querySelector('button[aria-keyshortcuts]') as HTMLButtonElement
+    ).click();
     await flush();
 
     // A link inside the open dialog: a search result, say.
@@ -210,7 +255,14 @@ describe('moving between pages without a load', () => {
   it('falls back to a load when the page has no data', async () => {
     stubFetch();
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...location, assign, origin: location.origin, pathname: location.pathname, search: '', hash: '' });
+    vi.stubGlobal('location', {
+      ...location,
+      assign,
+      origin: location.origin,
+      pathname: location.pathname,
+      search: '',
+      hash: '',
+    });
     const { host, hydrated } = await arrive('/learn/');
     await flush();
     const missing = document.createElement('a');
@@ -218,32 +270,9 @@ describe('moving between pages without a load', () => {
     host.append(missing);
     press(missing);
     await flush();
-    expect(assign).toHaveBeenCalledWith(expect.stringContaining('/craft/guide/does-not-exist'));
-    hydrated.destroy();
-  });
-
-  it('imposes the dark on the Effect lessons and gives the reader their choice back', async () => {
-    stubFetch();
-    const { host, hydrated } = await arrive('/learn/');
-    await flush();
-    document.documentElement.setAttribute('data-mode', 'light');
-
-    const lesson = document.createElement('a');
-    lesson.href = '/craft/learn-effect/';
-    host.append(lesson);
-    press(lesson);
-    await arrived();
-    expect(document.documentElement.getAttribute('data-mode')).toBe('dark');
-    expect(host.querySelector('button[aria-label^="Switch"]')).toBeNull();
-
-    const back = document.createElement('a');
-    back.href = '/craft/learn/';
-    host.append(back);
-    (document.activeElement as HTMLElement).blur();
-    press(back);
-    await arrived();
-    expect(document.documentElement.getAttribute('data-mode')).toBe('light');
-    expect(host.querySelector('button[aria-label^="Switch"]')).not.toBeNull();
+    expect(assign).toHaveBeenCalledWith(
+      expect.stringContaining('/craft/guide/does-not-exist'),
+    );
     hydrated.destroy();
   });
 });

@@ -9,10 +9,10 @@ const rule = require('./no-type-assertions-in-resource-loader.cjs');
 describe('no-type-assertions-in-resource-loader', () => {
   it('reports assertions used to adapt a query loader promise', async () => {
     const messages = await lint(`
-      import { queryEffect } from '@craft-ts/effect';
+      import { query } from '@craft-ts/core';
 
       declare const request: (id: number) => PromiseLike<string>;
-      queryEffect('todosQuery', {
+      query('todosQuery', {
         method: (id: number) => id,
         loader: ({ params: id }) => request(id) as PromiseLike<string | Error>,
       });
@@ -25,10 +25,10 @@ describe('no-type-assertions-in-resource-loader', () => {
 
   it('allows assertions outside resource loaders', async () => {
     const messages = await lint(`
-      import { mutationEffect } from '@craft-ts/effect';
+      import { mutation } from '@craft-ts/core';
 
       const value = 'todo' as const;
-      mutationEffect('save', {
+      mutation('save', {
         loader: ({ params }: { params: string }) => params,
       });
     `);

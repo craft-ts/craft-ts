@@ -39,10 +39,9 @@ describe('require-generator-resource-loader', () => {
     ]);
   });
 
-  it('allows generator loaders and does not affect effect resources', async () => {
+  it('allows generator loaders', async () => {
     const messages = await lint(`
       import { craftGen, mutation, query } from '@craft-ts/core';
-      import { queryEffect } from '@craft-ts/effect';
 
       query('todos', {
         params: () => 'all',
@@ -57,11 +56,6 @@ describe('require-generator-resource-loader', () => {
       query('wrapped', {
         params: () => 'all',
         loader: craftGen(function* () { return 'all'; }),
-      });
-
-      queryEffect('effectTodos', {
-        method: () => 'all',
-        loader: ({ params }) => Promise.resolve(params),
       });
     `);
 

@@ -1,6 +1,6 @@
 ---
 name: craft-ts-i18n
-description: Build and review type-safe internationalisation in a CraftTS project with @craft-ts/i18n — closed key unions, locale parity, typed message parameters, per-locale plural categories, semantic tokens, the reactive translator, and the @craft-ts/i18n-effect adapter. Use when adding a translation, a locale, a token, or when a translation typecheck or i18n:check fails.
+description: Build and review type-safe internationalisation in a CraftTS project with @craft-ts/i18n — closed key unions, locale parity, typed message parameters, per-locale plural categories, semantic tokens, the reactive translator. Use when adding a translation, a locale, a token, or when a translation typecheck or i18n:check fails.
 ---
 
 # CraftTS type-safe i18n
@@ -8,8 +8,7 @@ description: Build and review type-safe internationalisation in a CraftTS projec
 `@craft-ts/i18n` integrates with CraftTS for DI-aware translation tokens. The
 catalogue remains declarative, and non-DI messages still work with `runtime.t`.
 Use the CraftTS-bound translator whenever a token yields a service. Do not reach
-for Effect to translate a string; use `@craft-ts/i18n-effect` only inside an
-Effect program.
+for Effect to translate a string.
 
 The contract it enforces, all at typecheck time:
 
@@ -194,23 +193,6 @@ translate('order', { placedAt: '2026-08-25T14:30:00Z' });
 `defineToken` takes the same `schema` field and may combine it with
 `resolveFormatter`.
 
-## With Effect
-
-`@craft-ts/i18n-effect` is the adapter, and only the adapter:
-
-- `provideI18nRuntime(runtime)` → `Layer.Layer<I18nEffectService>`;
-- `translateEffect(key, params)` →
-  `Effect.Effect<string, never, I18nEffectService>`.
-
-Same keys, same params, same result as `runtime.t`. Use it inside an Effect
-program; in plain component code, call `t` directly.
-
-**`translateEffect` cannot infer the locales.** It has no value parameter
-carrying them, so called bare its key parameter resolves to `never` and even a
-valid key is rejected. Either pass the type arguments —
-`translateEffect<typeof locales, 'order.total'>(…)` — or bind them once in a
-project-local wrapper, which is the pattern in `/guide/i18n/effect`.
-
 ## Checks
 
 - `npm run i18n:check` — catalogue validity and locale parity, outside the
@@ -221,4 +203,4 @@ Run both after touching `src/i18n/`. A failing parity check names the key and
 the locale; add the key rather than loosening the catalogue type.
 
 Full guide: `/guide/i18n/`, `/guide/i18n/catalog`, `/guide/i18n/tokens`,
-`/guide/i18n/runtime`, `/guide/i18n/effect`.
+`/guide/i18n/runtime`.

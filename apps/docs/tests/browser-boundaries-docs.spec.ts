@@ -26,7 +26,6 @@ describe('docs sidebar', () => {
     expect(Object.keys(sidebar).sort()).toEqual([
       '/guide/',
       '/guide/ai/',
-      '/learn-effect/',
       '/learn/',
       '/reference/',
       '/resources/',
@@ -83,7 +82,6 @@ describe('docs sidebar', () => {
 
     expect(nav.map((entry) => entry.text)).toEqual([
       'Learn',
-      'Learn with Effect',
       'AI agents',
       'Guide',
       'Reference',

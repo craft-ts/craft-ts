@@ -47,7 +47,7 @@ import {
 // short-circuits with the carried craft exception.
 //
 // The bridge lives outside this file on purpose, so `libs/core` keeps no
-// dependency on `effect`: see `@craft-ts/effect`. Core only knows that
+// dependency on `effect`. Core only knows that
 // *something* may claim a yield it does not understand.
 // ---------------------------------------------------------------------------
 

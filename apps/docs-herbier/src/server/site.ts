@@ -29,49 +29,6 @@ const learnSidebar: readonly SidebarEntry[] = [
   },
 ];
 
-const learnEffectSidebar: readonly SidebarEntry[] = [
-  {
-    text: 'Learn with Effect',
-    items: [
-      {
-        text: 'Effect users: start here',
-        link: '/learn-effect/00-start-here',
-      },
-      { text: 'Overview', link: '/learn-effect/' },
-      {
-        text: '1. Start with a Craft component',
-        link: '/learn-effect/01-first-component',
-      },
-      { text: '2. Derive UI state', link: '/learn-effect/02-derive' },
-      {
-        text: '3. Put the domain in Effect',
-        link: '/learn-effect/03-effect-domain',
-      },
-      {
-        text: '4. Load data with Effect',
-        link: '/learn-effect/04-load-data',
-      },
-      {
-        text: '5. Write data with Effect',
-        link: '/learn-effect/05-write-data',
-      },
-      {
-        text: '6. Provide Layers and route the app',
-        link: '/learn-effect/06-layers-routing',
-      },
-      {
-        text: '7. Build forms and validate boundaries',
-        link: '/learn-effect/07-forms-validation',
-      },
-      { text: '8. Test the graph', link: '/learn-effect/08-testing' },
-      {
-        text: '9. Server functions — POC',
-        link: '/learn-effect/09-server-functions',
-      },
-    ],
-  },
-];
-
 const guideSidebar: readonly SidebarEntry[] = [
   { text: 'Guide overview', link: '/guide/' },
   { text: 'Create a project', link: '/guide/create-project' },
@@ -394,7 +351,6 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'The catalogue', link: '/guide/i18n/catalog' },
       { text: 'Tokens', link: '/guide/i18n/tokens' },
       { text: 'The runtime', link: '/guide/i18n/runtime' },
-      { text: 'With Effect', link: '/guide/i18n/effect' },
     ],
   },
   {
@@ -413,7 +369,6 @@ const guideSidebar: readonly SidebarEntry[] = [
     collapsed: true,
     items: [
       { text: 'SSR and hydration', link: '/guide/advanced/ssr-hydration' },
-      { text: 'Effect integration', link: '/guide/advanced/effect' },
       { text: 'Program operators', link: '/guide/advanced/program-operators' },
       { text: 'Pattern matching', link: '/guide/advanced/pattern-matching' },
       { text: 'Observability', link: '/guide/advanced/observability' },
@@ -444,14 +399,6 @@ const resourcesSidebar: readonly SidebarEntry[] = [
         text: 'Insertions expose what they yield',
         link: '/guide/migration/insertions-yield',
       },
-      {
-        text: 'Effect compatibility & maturity',
-        link: '/resources/effect-compatibility',
-      },
-      {
-        text: 'Adopting CraftTS progressively',
-        link: '/resources/effect-adoption',
-      },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
       { text: 'Press kit', link: '/resources/press-kit' },
       { text: 'Backlog', link: '/resources/backlog' },
@@ -480,11 +427,6 @@ const aiAgentsSidebar: readonly SidebarEntry[] = [
 const nav: readonly NavEntry[] = [
   { text: 'Learn', link: '/learn/', activeMatch: '^/learn/' },
   {
-    text: 'Learn with Effect',
-    link: '/learn-effect/',
-    activeMatch: '^/learn-effect/',
-  },
-  {
     text: 'AI agents',
     link: '/guide/ai/',
     activeMatch: '^/guide/ai/|^/resources/ai-agents$',
@@ -507,10 +449,6 @@ const nav: readonly NavEntry[] = [
         link: 'https://www.npmjs.com/package/@craft-ts/dev-tools',
       },
       {
-        text: '@craft-ts/effect',
-        link: 'https://www.npmjs.com/package/@craft-ts/effect',
-      },
-      {
         text: '@craft-ts/style',
         link: 'https://www.npmjs.com/package/@craft-ts/style',
       },
@@ -521,10 +459,6 @@ const nav: readonly NavEntry[] = [
       {
         text: '@craft-ts/i18n',
         link: 'https://www.npmjs.com/package/@craft-ts/i18n',
-      },
-      {
-        text: '@craft-ts/i18n-effect',
-        link: 'https://www.npmjs.com/package/@craft-ts/i18n-effect',
       },
       {
         text: '@craft-ts/mcp',
@@ -539,14 +473,6 @@ const nav: readonly NavEntry[] = [
       { text: 'CraftTS Cloud (early access)', link: '/resources/cloud' },
       { text: 'Examples', link: '/resources/examples' },
       { text: 'Migration', link: '/resources/migration' },
-      {
-        text: 'Effect compatibility & maturity',
-        link: '/resources/effect-compatibility',
-      },
-      {
-        text: 'Adopting CraftTS progressively',
-        link: '/resources/effect-adoption',
-      },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
       { text: 'Press kit', link: '/resources/press-kit' },
       { text: 'Backlog', link: '/resources/backlog' },
@@ -556,7 +482,6 @@ const nav: readonly NavEntry[] = [
 
 const sidebar: SiteConfig['sidebar'] = {
   '/learn/': learnSidebar,
-  '/learn-effect/': learnEffectSidebar,
   '/guide/ai/': aiAgentsSidebar,
   '/guide/': guideSidebar,
   '/reference/': [

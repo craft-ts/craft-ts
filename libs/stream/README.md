@@ -17,8 +17,7 @@ What it provides:
 - stream tracing (`provideStreamTrace`, `traceStreamRoot`), recorded by the
   Craft debug tools.
 
-It does not depend on RxJS or on Effect. Adapters to Effect's `Stream`,
-`Queue` and `PubSub` live in `@craft-ts/stream-effect`.
+It does not depend on RxJS or on Effect.
 
 Documentation: [Streams](https://craft-ts.github.io/craft/guide/reactivity/streams).
 

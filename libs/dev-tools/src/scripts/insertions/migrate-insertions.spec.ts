@@ -1329,31 +1329,30 @@ describe('insertions migration — review regressions', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('imports the helpers from @craft-ts/core, never from @craft-ts/effect', () => {
+  it('imports the helpers from @craft-ts/core, never from a local barrel', () => {
     expect(
       migrate(ts`
-        import { queryEffect } from '@craft-ts/effect';
+        import { query } from './barrel';
 
-        queryEffect('q', config, () => ({ v: 1 }));
+        query('q', config, () => ({ v: 1 }));
       `).text,
     ).toBe(ts`
-      import { queryEffect } from '@craft-ts/effect';
+      import { query } from './barrel';
       import { craftExpose } from '@craft-ts/core';
 
-      queryEffect('q', config, function* () {
+      query('q', config, function* () {
         yield* craftExpose('v', 1);
       });
     `);
     expect(
       migrate(ts`
-        import { queryEffect } from '@craft-ts/effect';
-        import { craftUse } from '@craft-ts/core';
+        import { query, craftUse } from '@craft-ts/core';
 
-        queryEffect('q', config, () => ({ v: 1, f: () => 1 }));
+        query('q', config, () => ({ v: 1, f: () => 1 }));
         craftUse(x);
       `).text,
     ).toContain(
-      "import { craftUse, craftExpose, craftMethod } from '@craft-ts/core';",
+      "import { query, craftUse, craftExpose, craftMethod } from '@craft-ts/core';",
     );
   });
 

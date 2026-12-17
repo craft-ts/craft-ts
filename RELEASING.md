@@ -1,6 +1,6 @@
 # Releasing CraftTS
 
-Twenty-two packages share one version and one Git tag. `releasePackages` in
+Nineteen packages share one version and one Git tag. `releasePackages` in
 [`tools/release.mjs`](tools/release.mjs) is the source of truth for that list —
 `nx.json` (`release.projects`) is aligned on it, and every step below is derived
 from it rather than from a hand-kept enumeration.
@@ -10,9 +10,7 @@ from it rather than from a hand-kept enumeration.
 | `@craft-ts/core`                  | `craft-ts-core`           | `libs/core`                      |
 | `@craft-ts/component`             | `craft-ts-component`      | `libs/component`                 |
 | `@craft-ts/ai`                    | `craft-ts-ai`             | `libs/ai`                        |
-| `@craft-ts/effect`                | `craft-ts-effect`         | `libs/effect`                    |
 | `@craft-ts/stream`                | `craft-ts-stream`         | `libs/stream`                    |
-| `@craft-ts/stream-effect`         | `craft-ts-stream-effect`  | `libs/stream-effect`             |
 | `@craft-ts/dev-tools`             | `dev-tools`               | `libs/dev-tools`                 |
 | `@craft-ts/deploy`                | `craft-ts-deploy`         | `libs/deploy`                    |
 | `@craft-ts/attest`                | `craft-ts-attest`         | `libs/attest`                    |
@@ -22,7 +20,6 @@ from it rather than from a hand-kept enumeration.
 | `@craft-ts/style-testing`         | `craft-ts-style-testing`  | `libs/style-testing`             |
 | `@craft-ts/ui`                    | `craft-ts-ui`             | `libs/ui`                        |
 | `@craft-ts/i18n`                  | `craft-ts-i18n`           | `libs/i18n`                      |
-| `@craft-ts/i18n-effect`           | `craft-ts-i18n-effect`    | `libs/i18n-effect`               |
 | `@craft-ts/mcp`                   | `mcp`                     | `packages/mcp`                   |
 | `@craft-ts/session-trace`         | `session-trace`           | `packages/session-trace`         |
 | `@craft-ts/log-server`            | `log-server`              | `apps/log-server`                |
@@ -30,9 +27,8 @@ from it rather than from a hand-kept enumeration.
 | `@craft-ts/function-registry-mcp` | `function-registry-mcp`   | `packages/function-registry-mcp` |
 | `@craft-ts/graph-mcp`             | `graph-mcp`               | `packages/graph-mcp`             |
 
-For now, releases are run locally from the four Git workspaces: this repository,
-the documentation repository, the main demo repository, and the frontend Effect
-demo repository.
+For now, releases are run locally from the three Git workspaces: this repository,
+the documentation repository, and the main demo repository.
 
 ## One local command
 
@@ -88,7 +84,7 @@ dist-tags are respectively `latest`, `beta`, and `next`.
 
 ## What the command does
 
-Before changing files, the command checks that all four workspaces are clean,
+Before changing files, the command checks that all three workspaces are clean,
 on `main`, and synchronized with `origin/main`. It then re-resolves
 `package-lock.json` (`npm install --package-lock-only`, so a workspace package
 pinned to the previous version does not leave a stale nested copy that
@@ -99,23 +95,23 @@ release tag, and completes the other release gates. E2E tests are temporarily
 disabled in local releases. The release
 package and documentation artifacts are built once, after confirmation, so the
 preview does not build the same artifacts twice. The production preflight keeps
-the application build, including `demo-effect`, as its validation build.
+the application build as its validation build.
 
 The affected comparison base is the latest reachable `v*` Git tag. To override
 it deliberately, set `CRAFT_RELEASE_AFFECTED_BASE` to another commit or tag.
 
-The generated-starter gate keeps all 48 runtime/template combinations in its
+The generated-starter gate keeps all 8 runtime/template combinations in its
 matrix. It remains available as `npm run generated-starters:release`, but is
 currently skipped automatically by `release:local` to keep local releases
-shorter. The full gate runs the install/typecheck/test/build/E2E suite for 13
-representative cells: the six frontend/backend runtime pairs with the complete
-feature profile, plus the remaining seven feature combinations on the minimal
-plain starter. The full 48-cell executable matrix runs locally with
+shorter. The full gate runs the install/typecheck/test/build/E2E suite for 5
+representative cells: the two backend runtimes with the complete feature
+profile, plus the remaining three feature combinations on the minimal
+starter. The full 8-cell executable matrix runs locally with
 `npm run generated-starters:full`; no CI workflow runs it.
 
-Use `npm run generated-starters:check` for the 13-cell executable smoke,
+Use `npm run generated-starters:check` for the 5-cell executable smoke,
 `npm run generated-starters:static` for template-surface validation only, and
-`npm run generated-starters:full` for all 48 cells. Set
+`npm run generated-starters:full` for all 8 cells. Set
 `CRAFT_GENERATED_STARTER_CELL` to a one-based cell number to isolate one cell.
 
 Successful Nx test tasks are cached. If a later test fails and the code is
@@ -125,8 +121,8 @@ change; only affected projects and invalidated tasks run again. Do not use
 
 After showing the resolved version, it asks for confirmation and:
 
-1. updates the twenty-two package manifests and `CHANGELOG.md`;
-2. rebuilds the twenty-two npm packages and the documentation (`docs-herbier`, the
+1. updates the nineteen package manifests and `CHANGELOG.md`;
+2. rebuilds the nineteen npm packages and the documentation (`docs-herbier`, the
    site drawn with `@craft-ts/docs-ui`);
 3. mirrors `apps/demo/src` and `apps/demo/public` into `craft-ts-demo`; the
    design system the examples are written with is installed from npm
@@ -139,22 +135,17 @@ After showing the resolved version, it asks for confirmation and:
 4. pins the CraftTS packages used by the demo (`core`, `component`,
    `dev-tools`, `i18n`, `style`, `ui` and, as a development dependency,
    `style-testing`) to the exact release version;
-5. mirrors `apps/demo-effect/src` into `craft-ts-demo-effect`;
-6. pins `@craft-ts/core`, `@craft-ts/component`, `@craft-ts/effect`,
-   `@craft-ts/i18n`, and `@craft-ts/i18n-effect` to the release version, moves `@craft-ts/dev-tools` to `devDependencies`, and sets
-   `effect` to the workspace-compatible version range in the frontend Effect
-   demo;
-7. removes and ignores the `package-lock.json` files in both demos;
-8. replaces the published documentation with the `docs-herbier` build
+5. removes and ignores the `package-lock.json` file in the demo;
+6. replaces the published documentation with the `docs-herbier` build
    (`dist/apps/docs-herbier`: the pages, `llms.txt`, `llms-full.txt` and the
    Markdown of each page);
-9. commits the four workspaces;
-10. publishes all twenty-two packages to npm;
-11. pushes `main`, creates and pushes `v<version>`, and creates the GitHub Release;
-12. pushes the documentation and both StackBlitz demo repositories.
+7. commits the three workspaces;
+8. publishes all nineteen packages to npm;
+9. pushes `main`, creates and pushes `v<version>`, and creates the GitHub Release;
+10. pushes the documentation and the StackBlitz demo repository.
 
-The demos do not run `npm install` or `npm run build`; StackBlitz performs those
-steps when each project opens.
+The demo does not run `npm install` or `npm run build`; StackBlitz performs those
+steps when the project opens.
 
 ## Required local setup
 
@@ -164,11 +155,9 @@ By default, the workspaces must be siblings:
 craft-ts/
 craft/
 craft-ts-demo/
-craft-ts-demo-effect/
 ```
 
-Custom paths can be supplied with `CRAFT_DOCS_REPO`, `CRAFT_DEMO_REPO`, and
-`CRAFT_EFFECT_DEMO_REPO`.
+Custom paths can be supplied with `CRAFT_DOCS_REPO` and `CRAFT_DEMO_REPO`.
 Before the first release, authenticate once:
 
 ```bash
@@ -178,7 +167,7 @@ gh auth login
 
 The npm account must be allowed to publish every package in the table above —
 in practice, the whole `@craft-ts` scope. The GitHub account must be allowed to
-push all four repositories and create releases.
+push all three repositories and create releases.
 
 ## Safe preview
 
@@ -205,7 +194,7 @@ Reading the names from `releasePackages` keeps this check correct when a package
 is added; a hand-written list is how the previous five-package version of this
 file went stale.
 
-Then open the published documentation and both StackBlitz examples. If a failure
-happens after local commits were created, inspect the four workspaces before
+Then open the published documentation and the StackBlitz example. If a failure
+happens after local commits were created, inspect the three workspaces before
 retrying; do not calculate another bump until every push and npm publication for
 the resolved version has completed.

@@ -36,25 +36,11 @@ export const releasePackages = [
     distRoot: 'dist/libs/ai',
   },
   {
-    key: 'effect',
-    name: '@craft-ts/effect',
-    project: 'craft-ts-effect',
-    sourceManifest: 'libs/effect/package.json',
-    distRoot: 'dist/libs/effect',
-  },
-  {
     key: 'stream',
     name: '@craft-ts/stream',
     project: 'craft-ts-stream',
     sourceManifest: 'libs/stream/package.json',
     distRoot: 'dist/libs/stream',
-  },
-  {
-    key: 'stream_effect',
-    name: '@craft-ts/stream-effect',
-    project: 'craft-ts-stream-effect',
-    sourceManifest: 'libs/stream-effect/package.json',
-    distRoot: 'dist/libs/stream-effect',
   },
   {
     key: 'dev_tools',
@@ -118,13 +104,6 @@ export const releasePackages = [
     project: 'craft-ts-i18n',
     sourceManifest: 'libs/i18n/package.json',
     distRoot: 'dist/libs/i18n',
-  },
-  {
-    key: 'i18n_effect',
-    name: '@craft-ts/i18n-effect',
-    project: 'craft-ts-i18n-effect',
-    sourceManifest: 'libs/i18n-effect/package.json',
-    distRoot: 'dist/libs/i18n-effect',
   },
   {
     key: 'mcp',

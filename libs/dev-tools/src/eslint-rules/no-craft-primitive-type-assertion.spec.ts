@@ -23,14 +23,14 @@ describe('no-craft-primitive-type-assertion', () => {
     expect(messages).toEqual([MESSAGE]);
   });
 
-  it('follows aliases and supports Effect primitives', async () => {
+  it('follows aliases and supports every resource primitive', async () => {
     const messages = await lint(`
       import { query as createQuery } from '@craft-ts/core';
-      import { queryEffect } from '@craft-ts/effect';
+      import { mutation } from '@craft-ts/core';
 
       function* test() {
         const first = createQuery('first', { loader: function* () { return []; } }) as unknown as unknown;
-        const second = queryEffect('second', { loader: () => undefined }) as unknown as Generator<unknown, string, unknown>;
+        const second = mutation('second', { loader: () => undefined }) as unknown as Generator<unknown, string, unknown>;
         yield first;
         yield second;
       }
