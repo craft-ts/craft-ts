@@ -3,18 +3,11 @@ import { resolve } from 'node:path';
 
 const workspaceRoot = resolve(import.meta.dirname, '..');
 const nxBin = resolve(workspaceRoot, 'node_modules/nx/bin/nx.js');
-const craftBin = resolve(
-  workspaceRoot,
-  'dist/libs/dev-tools/src/bin/craft.js',
-);
+const craftBin = resolve(workspaceRoot, 'dist/libs/dev-tools/src/bin/craft.js');
 const graphProjects = [
   {
     project: 'apps/demo/tsconfig.app.json',
     output: 'craft-dependency-graph',
-  },
-  {
-    project: 'apps/demo-effect/tsconfig.graph.json',
-    output: 'craft-dependency-graph.demo-effect',
   },
   {
     project: 'apps/demo-with-server-function/tsconfig.graph.json',

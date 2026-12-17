@@ -21,7 +21,6 @@ const server = await createServer({
       '@craft-ts/core/internal': lib('core', 'src/internal.ts'),
       '@craft-ts/core': lib('core'),
       '@craft-ts/component': lib('component'),
-      '@craft-ts/effect': lib('effect'),
       '@craft-ts/style': lib('style'),
     },
   },

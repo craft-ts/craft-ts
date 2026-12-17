@@ -35,7 +35,6 @@ export default defineConfig({
       ),
       '@craft-ts/ai/style': path.join(workspaceRoot, 'libs/ai/src/style.ts'),
       '@craft-ts/ai': path.join(workspaceRoot, 'libs/ai/src/index.ts'),
-      '@craft-ts/effect': path.join(workspaceRoot, 'libs/effect/src/index.ts'),
       '@craft-ts/style': path.join(workspaceRoot, 'libs/style/src/index.ts'),
       'test-type': path.join(workspaceRoot, 'libs/test-type/src/index.ts'),
     },
@@ -54,7 +53,6 @@ export default defineConfig({
     include: [
       'libs/core/src/**/*.spec.ts',
       'libs/component/src/**/*.spec.ts',
-      'libs/effect/src/**/*.spec.ts',
       'libs/style-testing/attestation-app/src/ide-links.spec.ts',
       'libs/style-testing/attestation-app/src/folder-layout-tree.spec.ts',
       'libs/style-testing/attestation-app/src/tier-legend.style.spec.ts',

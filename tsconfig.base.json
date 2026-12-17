@@ -32,7 +32,6 @@
       "@craft-ts/docs-ui/node": ["./libs/docs-ui/src/node.ts"],
       "@craft-ts/docs-ui/style": ["./libs/docs-ui/src/style.ts"],
       "@craft-ts/docs-ui": ["./libs/docs-ui/src/index.ts"],
-      "@craft-ts/i18n-effect": ["./libs/i18n-effect/src/index.ts"],
       "@craft-ts/core/behavior-proofs-setup": [
         "./libs/core/src/behavior-proofs.vitest-setup.ts"
       ],
@@ -114,9 +113,7 @@
       "@craft-ts/dev-tools/template-migration": [
         "./libs/dev-tools/src/template-migration.ts"
       ],
-      "@craft-ts/effect": ["./libs/effect/src/index.ts"],
       "@craft-ts/stream": ["./libs/stream/src/index.ts"],
-      "@craft-ts/stream-effect": ["./libs/stream-effect/src/index.ts"],
       "@craft-ts/attest": ["./libs/attest/src/index.ts"],
       "@craft-ts/deploy": ["./libs/deploy/src/index.ts"],
       "@craft-ts/cli": ["./libs/cli/src/index.ts"],

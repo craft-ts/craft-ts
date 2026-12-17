@@ -19,19 +19,10 @@
       "path": "./libs/i18n"
     },
     {
-      "path": "./libs/i18n-effect"
-    },
-    {
       "path": "./libs/test-type"
     },
     {
-      "path": "./libs/effect"
-    },
-    {
       "path": "./libs/stream"
-    },
-    {
-      "path": "./libs/stream-effect"
     },
     {
       "path": "./libs/attest"
