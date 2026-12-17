@@ -3,11 +3,6 @@ export const behaviorCatalog = {
   "version": 1,
   "behaviors": [
     {
-      "id": "command:effectServerMiddlewareDemoView.usersQueryClientEffectServerMiddlewareDemo#success",
-      "kind": "command",
-      "file": "apps/demo-with-server-function/src/client/effect-server-middleware-demo.ts"
-    },
-    {
       "id": "command:portableServerFunctionDemoView.usersQueryClientPortableServerFunctionDemo#success",
       "kind": "command",
       "file": "apps/demo-with-server-function/src/client/portable-server-function-demo.ts"
@@ -63,11 +58,6 @@ export const behaviorCatalog = {
       "file": "apps/demo-with-server-function/src/client/app.routes.ts"
     },
     {
-      "id": "route:app:effect-middleware",
-      "kind": "route",
-      "file": "apps/demo-with-server-function/src/client/app.routes.ts"
-    },
-    {
       "id": "route:app:portable",
       "kind": "route",
       "file": "apps/demo-with-server-function/src/client/app.routes.ts"
@@ -101,11 +91,6 @@ export const behaviorCatalog = {
       "id": "server-function:demo.users.authenticated-list",
       "kind": "server-function",
       "file": "apps/demo-with-server-function/src/users/authenticated-list.fn-client.ts"
-    },
-    {
-      "id": "server-function:demo.users.effect-middleware-list",
-      "kind": "server-function",
-      "file": "apps/demo-with-server-function/src/users/effect-middleware-list.fn-client.ts"
     },
     {
       "id": "server-function:demo.users.list",

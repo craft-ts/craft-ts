@@ -1,16 +1,8 @@
-import { Layer } from 'effect';
-import {
-  CurrentUser,
-  type AuthenticatedUser,
-} from '../shared/authenticated-user';
+import type { AuthenticatedUser } from '../shared/authenticated-user';
 
-/** Separate client-side instance of the shared Effect service. */
+/** The user this browser runs as; provided with `provideCurrentUser`. */
 export const clientAuthenticatedUser: AuthenticatedUser = {
   id: 'user-ada',
   databaseId: 'demo-database',
   role: 'admin',
 };
-
-export const ClientCurrentUserLive = Layer.succeed(CurrentUser)(
-  clientAuthenticatedUser,
-);

@@ -36,11 +36,6 @@ const AppShell = craftComponent('AppShell', function* () {
       a('navLinkPortable', { class: demoNav.link }, 'Portable middleware').pipe(
         CraftRouterLink({ to: 'portable' }),
       ),
-      a(
-        'navLinkEffectMiddleware',
-        { class: demoNav.link },
-        'Effect middleware',
-      ).pipe(CraftRouterLink({ to: 'effect-middleware' })),
     ]),
     main(CraftRouterOutlet()),
   ]);

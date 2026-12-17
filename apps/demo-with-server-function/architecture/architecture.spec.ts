@@ -60,7 +60,6 @@ describe('architecture', () => {
     expect(graph.serverFunctionFamilies().map((node) => node.label)).toEqual([
       'demo.products.list',
       'demo.users.authenticated-list',
-      'demo.users.effect-middleware-list',
       'demo.users.list',
       'demo.users.portable-list',
     ]);
@@ -130,7 +129,6 @@ describe('architecture', () => {
         .sort(),
     ).toEqual([
       'demo.admin-only',
-      'demo.effect-audit',
       'demo.matching-user',
       'demo.portable-audit',
       'demo.request-audit',
@@ -140,7 +138,7 @@ describe('architecture', () => {
     const uses = graph.graph.edges.filter(
       (edge) => edge.details?.['boundary'] === 'middleware-uses',
     );
-    expect(uses).toHaveLength(5);
+    expect(uses).toHaveLength(4);
   });
 
   it('distingue la composition par .pipe(...) de celle par .use(...)', () => {
@@ -168,12 +166,12 @@ describe('architecture', () => {
       ),
     ).toBe(false);
 
-    // Les exemples Effect, eux, composent toujours avec `.use(...)`.
-    const effectAudit = graph
+    // Les middleware du moteur du noyau, eux, composent toujours avec `.use(...)`.
+    const requestAudit = graph
       .serverFunctionMiddlewares()
-      .find((node) => node.label === 'demo.effect-audit');
+      .find((node) => node.label === 'demo.request-audit');
     expect(
-      (effectAudit?.details as Record<string, unknown> | undefined)?.[
+      (requestAudit?.details as Record<string, unknown> | undefined)?.[
         'composition'
       ],
     ).toBe('use');

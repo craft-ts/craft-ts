@@ -34,7 +34,6 @@ export default defineCraftDeployment({
       'demo.users.list',
       'demo.users.authenticated-list',
       'demo.users.portable-list',
-      'demo.users.effect-middleware-list',
     ],
   },
   env: [

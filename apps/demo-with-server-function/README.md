@@ -18,7 +18,7 @@ simple user search called from CraftTS
 case called from CraftTS with an authenticated identity
   -> users/authenticated-list.fn-client.ts
   -> users/authenticated-list.fn-serveur.ts
-  -> server-side CurrentUser Effect service + UserRepository
+  -> server-side CurrentSession Effect service + UserRepository
 ```
 
 The default product page shows the shortest path:
@@ -35,7 +35,7 @@ public product catalogue
 The authenticated page shows the complete path:
 
 ```txt
-client-side Effect CurrentUser service
+client-side CurrentUser craft service
   -> role UX check
   -> client facade
   -> HTTP POST /__server-functions
@@ -66,11 +66,12 @@ public data. The `users/list.fn-serveur.ts` case remains a second simple path,
 without identity or authorization, but adds a user filter and a repository
 lookup for comparison.
 
-The `authenticated-list` case is intentionally more complete. The `CurrentUser`
-contract and the `requireAdmin` business effect live in
-`src/shared/authenticated-user.ts`. The frontend and server each provide a
-different instance through a `Layer`, but execute exactly the same Effect
-logic. The frontend immediately blocks users who are not administrators. The
+The `authenticated-list` case is intentionally more complete. The client-side
+`CurrentUser` contract lives in `src/shared/authenticated-user.ts`, in the form
+of `ClaimedUserId` in `src/shared/claimed-user-id.ts`: an abstract craft service
+that the application provides with `provideCurrentUser`. The server resolves its
+own `CurrentSession` Effect service. The frontend immediately blocks users who
+are not administrators. The
 frontend announces a `userId` through the **client context** channel, but that
 value and the client-side role are considered untrusted. The server resolves its
 own `CurrentUser`, checks the `admin` role again, and then verifies that the
@@ -265,12 +266,12 @@ a middleware concern.
 
 ### Which program, which tool
 
-| Program                                   | Composition                                                    | Adapter                                                                                            |
-| ----------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| pure value                                | `mapContext`                                                   | none                                                                                               |
-| Promise                                   | `.pipe(serverLayer(...))`, `flatMapContext`                    | the registry's `execute`, default Promise chain                                                    |
-| `Task`, `TaskEither`, any custom protocol | same, plus a `chain` passed to `flatMapContext`                | `execute` runs it; add `ServerProgramSuccess<A>` to the type so its success channel stays readable |
-| Effect                                    | `craftMiddleware(...).server(...)` or `effectServerMiddleware` | `executeEffect(layer)`                                                                             |
+| Program                                   | Composition                                     | Adapter                                                                                            |
+| ----------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| pure value                                | `mapContext`                                    | none                                                                                               |
+| Promise                                   | `.pipe(serverLayer(...))`, `flatMapContext`     | the registry's `execute`, default Promise chain                                                    |
+| `Task`, `TaskEither`, any custom protocol | same, plus a `chain` passed to `flatMapContext` | `execute` runs it; add `ServerProgramSuccess<A>` to the type so its success channel stays readable |
+| Effect                                    | `craftMiddleware(...).server(...)`              | the registry's `execute`, which runs the program with the request's layer (`src/server/server.ts`) |
 
 The core imports no Effect runtime, and never awaits a program whose protocol it
 was not told about.

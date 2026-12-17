@@ -31,7 +31,6 @@ export default defineConfig({
         'libs/core/src/server.ts',
       ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
-      '@craft-ts/effect': path.join(workspaceRoot, 'libs/effect/src/index.ts'),
       '@craft-ts/dev-tools/architecture-graph': path.join(
         workspaceRoot,
         'libs/dev-tools/src/scripts/architecture-graph.ts',

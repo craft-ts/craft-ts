@@ -9,7 +9,6 @@ import {
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { CraftTestBed } from '@craft-ts/core/testing';
-import { installCraftEffectBridge, provideLayer } from '@craft-ts/effect';
 import {
   afterEach,
   beforeEach,
@@ -20,12 +19,10 @@ import {
   vi,
 } from 'vitest';
 import { provideClaimedUserId } from '../shared/claimed-user-id';
+import { provideCurrentUser } from '../shared/authenticated-user';
 import { AppShell } from './app-shell';
 import { appRoutes } from './app.routes';
-import {
-  clientAuthenticatedUser,
-  ClientCurrentUserLive,
-} from './authenticated-user';
+import { clientAuthenticatedUser } from './authenticated-user';
 
 /**
  * The app as a visitor uses it: the shell, the router and the real demo
@@ -37,12 +34,10 @@ describe('demo with server function pages', () => {
   const serverUrl = inject('demoServerUrl');
   let element: HTMLElement;
   let mounted: { destroy(): void };
-  let disposeBridge: () => void;
 
   beforeEach(() => {
     CraftTestBed.resetTestingModule();
     document.body.replaceChildren();
-    disposeBridge = installCraftEffectBridge();
     CraftTestBed.configureTestingModule({
       providers: [
         provideCraftRouter(appRoutes.toRoutes()),
@@ -52,7 +47,7 @@ describe('demo with server function pages', () => {
           }),
         ),
         provideClaimedUserId(() => clientAuthenticatedUser.id),
-        provideLayer(ClientCurrentUserLive),
+        provideCurrentUser(() => clientAuthenticatedUser),
       ],
     });
     element = document.createElement('div');
@@ -67,7 +62,6 @@ describe('demo with server function pages', () => {
 
   afterEach(() => {
     mounted.destroy();
-    disposeBridge();
     CraftTestBed.resetTestingModule();
   });
 
@@ -134,13 +128,6 @@ describe('demo with server function pages', () => {
       expect(element.textContent).toContain('Grace Hopper');
       expect(element.textContent).not.toContain('Ada Lovelace');
     });
-  });
-
-  it('runs the Effect middleware pipeline', async () => {
-    open('/effect-middleware');
-    await shows('Run the pipeline');
-    await search('effectMiddlewareFilterInput', 'grace');
-    await shows('Grace Hopper');
   });
 
   it.each([

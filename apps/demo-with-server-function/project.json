@@ -44,20 +44,6 @@
         "command": "node_modules/.bin/tsc -b libs/core/tsconfig.lib.json libs/component/tsconfig.lib.json libs/ui/tsconfig.lib.json --force --pretty false"
       }
     },
-    "effect-check": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/run-effect-tsgo.mjs diagnostics --project apps/demo-with-server-function/tsconfig.json --format text --severity error,warning,message"
-      },
-      "inputs": [
-        "{workspaceRoot}/package.json",
-        "{workspaceRoot}/package-lock.json",
-        "{workspaceRoot}/tsconfig.base.json",
-        "{projectRoot}/tsconfig.json",
-        "{projectRoot}/src/**/*.ts"
-      ],
-      "cache": true
-    },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
@@ -69,8 +55,7 @@
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/vitest.config.ts",
-        "{workspaceRoot}/libs/core/src/**/*.ts",
-        "{workspaceRoot}/libs/effect/src/**/*.ts"
+        "{workspaceRoot}/libs/core/src/**/*.ts"
       ],
       "outputs": ["{projectRoot}/.craft/behavior-proofs.json"]
     },

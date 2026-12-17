@@ -1,3 +1,4 @@
+import { abstract, craftService } from '@craft-ts/core';
 import { Context, Data, Effect } from 'effect';
 
 export type UserRole = 'admin' | 'member';
@@ -10,11 +11,15 @@ export type AuthenticatedUser = {
   readonly sessionStatus?: 'active' | 'revoked';
 };
 
-/** Shared Effect service contract. Client and server provide different values. */
-export class CurrentUser extends Context.Service<
-  CurrentUser,
-  AuthenticatedUser
->()('demo/CurrentUser') {}
+/**
+ * The user the browser runs as. A craft service contract that the client
+ * provides in its own way, in the form of `ClaimedUserId` in
+ * `./claimed-user-id.ts`.
+ */
+export const { CurrentUser, provideCurrentUser } = craftService(
+  { name: 'CurrentUser', providedIn: 'abstract' },
+  abstract<AuthenticatedUser>(),
+);
 
 /** Request-scoped server session; null means that authentication is absent. */
 export class CurrentSession extends Context.Service<
@@ -36,19 +41,6 @@ export class SessionRevoked extends Data.TaggedError('SessionRevoked')<{
   readonly message: string;
   readonly authenticatedUserId: string;
 }> {}
-
-/** Shared authorization rule, evaluated against the local CurrentUser service. */
-export const requireAdmin = Effect.gen(function* () {
-  const user = yield* CurrentUser;
-  if (user.role !== 'admin') {
-    return yield* new AdminRequired({
-      message: `Authenticated user "${user.id}" has role "${user.role}"; admin role required.`,
-      authenticatedUserId: user.id,
-      role: user.role,
-    });
-  }
-  return user;
-});
 
 /** Server-only authorization check against the request's verified session. */
 export const requireAdminSession = Effect.gen(function* () {

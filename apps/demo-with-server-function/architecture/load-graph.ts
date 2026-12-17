@@ -41,7 +41,6 @@ export async function loadArchitectureGraph() {
     collectors: [collectSchemaAxisBindings],
     middlewareCapabilities: {
       'demo.request-audit': ['personal-data'],
-      'demo.effect-audit': ['personal-data'],
     },
   });
   writeFileSync(

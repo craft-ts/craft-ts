@@ -97,8 +97,7 @@ exports[`workspace demonstrators > resolves the SSR demo to a stable manifest 1`
       "demo.products.list",
       "demo.users.list",
       "demo.users.authenticated-list",
-      "demo.users.portable-list",
-      "demo.users.effect-middleware-list"
+      "demo.users.portable-list"
     ]
   },
   "name": "demo-ssr",
