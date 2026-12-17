@@ -15,35 +15,31 @@ For coding agents, also install
 
 ## Create a project
 
-Create a framework-independent CraftTS application from scratch. Runtime axes,
-i18n, design-system, typed-CSS, server-function, workspace and reference
+Create a framework-independent CraftTS application from scratch. The backend
+runtime, i18n, design-system, typed-CSS, server-function, workspace and reference
 choices are normalized into one effective configuration:
 
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create my-app
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --effect=v4 --agents=codex,cursor,claude-code
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --effect=none --agents=none
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --effect=none --i18n=none --design-system=none
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --frontend-runtime=effect --backend-runtime=effect --i18n=strict
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --frontend-runtime=plain --backend-runtime=effect
+npx --yes --package @craft-ts/dev-tools@beta craft create my-app --agents=codex,cursor,claude-code
+npx --yes --package @craft-ts/dev-tools@beta craft create my-app --agents=none
+npx --yes --package @craft-ts/dev-tools@beta craft create my-app --i18n=none --design-system=none
+npx --yes --package @craft-ts/dev-tools@beta craft create my-app --backend-runtime=promise --i18n=strict
 npx --yes --package @craft-ts/dev-tools@beta craft create apps/my-app --workspace=nx --references=craft-ts
-npx --yes --package @craft-ts/dev-tools@beta craft create apps/my-app --frontend-runtime=effect --references=all
 ```
 
 In a terminal, creation is interactive by default. The first question asks
 whether the application is frontend-only or full-stack. Full-stack projects
-then choose a backend runtime, with EffectTS recommended; the frontend runtime
-is chosen afterwards. The prompts also cover i18n locales, the design system,
-typed CSS, the workspace, and agent integrations. CraftTS source references
-are enabled automatically, with EffectTS references added whenever EffectTS is
-selected. All closed configuration values use keyboard menus: `↑`/`↓` to move
+get Promise server functions. The prompts also cover i18n locales, the design
+system, typed CSS, the workspace, and agent integrations. CraftTS source
+references are enabled automatically. All closed configuration values use keyboard menus: `↑`/`↓` to move
 and `Enter` to confirm; locales and agent integrations additionally use
 `Space` for multi-selection. Codex is selected by default. Pass
 `--yes` after `create` to disable all prompts, or pass
 `--agents=codex,cursor` / `--agents=none` for scripted agent selection.
 
 The same defaults apply in non-interactive mode. Use `--references=none` to
-opt out, or `--references=craft-ts` / `--references=all` to choose explicitly.
+opt out, or `--references=craft-ts` to choose explicitly.
 
 New standalone projects are initialized with Git. Projects without references
 have no initial commit; projects with references receive the minimal initial
@@ -51,11 +47,10 @@ history required by `git subtree`. The generated `.gitignore` covers
 `node_modules/`, build outputs, and test reports. If the destination is already
 inside another Git repository, no nested repository is created.
 
-Canonical options include `--frontend-runtime=plain|effect`,
-`--backend-runtime=none|promise|effect`, `--effect-scope=none|frontend|backend|both`,
+Canonical options include `--backend-runtime=none|promise`,
 `--i18n=strict|loose|none`, `--design-system=basic|none`, `--workspace=standalone|nx`, and
-`--references=none|craft-ts|all`.
-`--effect=v4|none`, `--locales` and `--default-locale` remain compatible aliases.
+`--references=none|craft-ts`.
+`--locales` and `--default-locale` set the i18n locales.
 `--json` includes the complete effective configuration.
 
 With references enabled, `.references/manifest.json` records the requested ref
@@ -63,8 +58,7 @@ and resolved SHA. The subtrees are read-only context for coding agents: they
 are not installed as application dependencies, and generated TypeScript/Vite
 configuration never points at them. The application uses the published npm
 packages declared in `package.json`. Refresh subtrees with
-`npm run update:references` (or the generated `update:craft-ts`/
-`update:effect-ts` scripts).
+`npm run update:references` (or the generated `update:craft-ts` script).
 
 The starter includes a routed page, a typed API call, flat-config ESLint, unit
 tests, a graph-wide `architecture/` suite, Playwright E2E tests, development

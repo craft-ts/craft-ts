@@ -1,17 +1,13 @@
-export const frontends = ['plain', 'effect'];
-export const backends = ['none', 'promise', 'effect'];
+export const backends = ['none', 'promise'];
 export const features = ['none', 'strict'].flatMap((i18n) =>
   ['none', 'basic'].map((designSystem) => ({ i18n, designSystem })),
 );
 
-export const cells = frontends.flatMap((frontendRuntime) =>
-  backends.flatMap((backendRuntime) =>
-    features.map((feature) => ({
-      frontendRuntime,
-      backendRuntime,
-      ...feature,
-    })),
-  ),
+export const cells = backends.flatMap((backendRuntime) =>
+  features.map((feature) => ({
+    backendRuntime,
+    ...feature,
+  })),
 );
 
 const completeFeatures = {
@@ -19,18 +15,14 @@ const completeFeatures = {
   designSystem: 'basic',
 };
 
-// Six runtime combinations plus the four feature combinations on the minimal
-// plain starter, with the fully-enabled cell shared by both groups.
+// Two runtime combinations plus the four feature combinations on the minimal
+// starter, with the fully-enabled cell shared by both groups.
 export const releaseCells = [
-  ...frontends.flatMap((frontendRuntime) =>
-    backends.map((backendRuntime) => ({
-      frontendRuntime,
-      backendRuntime,
-      ...completeFeatures,
-    })),
-  ),
+  ...backends.map((backendRuntime) => ({
+    backendRuntime,
+    ...completeFeatures,
+  })),
   ...features.slice(0, -1).map((feature) => ({
-    frontendRuntime: 'plain',
     backendRuntime: 'none',
     ...feature,
   })),

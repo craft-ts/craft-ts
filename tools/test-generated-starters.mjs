@@ -53,9 +53,9 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
       'Usage: node tools/test-generated-starters.mjs [--profile=static|smoke|release|full]',
       '       [--jobs=N] [--keep-fixtures]',
       '',
-      'Profiles: static validates all 24 generated surfaces, smoke runs 9 full cells,',
-      'release validates all 24 surfaces and runs the 9-cell release smoke, and',
-      'full runs the complete 24-cell executable matrix.',
+      'Profiles: static validates all 8 generated surfaces, smoke runs 5 full cells,',
+      'release validates all 8 surfaces and runs the 5-cell release smoke, and',
+      'full runs the complete 8-cell executable matrix.',
     ].join('\n'),
   );
   process.exit(0);
@@ -215,8 +215,6 @@ function assertStaticStarter(cell, directory, name) {
     throw new Error(`Missing generated package.json for ${name}`);
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   assertFile(directory, 'AGENTS.md', true, name);
-  const hasEffect =
-    cell.frontendRuntime === 'effect' || cell.backendRuntime === 'effect';
   const hasServer = cell.backendRuntime !== 'none';
 
   assertFile(directory, 'src/i18n/catalog.ts', cell.i18n !== 'none', name);
@@ -234,36 +232,16 @@ function assertStaticStarter(cell, directory, name) {
   );
   assertFile(directory, 'src/app/ui/ui.ts', false, name);
   assertFile(directory, 'scripts/style-check.mjs', true, name);
-  assertFile(directory, 'tsconfig.effect.json', hasEffect, name);
+  assertFile(directory, 'tsconfig.effect.json', false, name);
   assertFile(directory, 'tsconfig.server.json', hasServer, name);
   assertFile(directory, 'src/server/server.ts', hasServer, name);
   assertFile(directory, 'src/server/application.ts', hasServer, name);
   assertFile(directory, 'src/server/node-http.ts', hasServer, name);
   assertFile(directory, 'src/starter.fn-serveur.ts', hasServer, name);
-  assertFile(
-    directory,
-    'src/starter.mw-serveur.ts',
-    cell.backendRuntime === 'effect',
-    name,
-  );
-  assertFile(
-    directory,
-    'src/server/i18n.ts',
-    cell.backendRuntime === 'effect' && cell.i18n !== 'none',
-    name,
-  );
-  assertFile(
-    directory,
-    'src/i18n/effect.ts',
-    cell.frontendRuntime === 'effect' && cell.i18n !== 'none',
-    name,
-  );
-  assertFile(
-    directory,
-    'src/app/domain.ts',
-    cell.frontendRuntime === 'effect' && cell.backendRuntime === 'none',
-    name,
-  );
+  assertFile(directory, 'src/starter.mw-serveur.ts', false, name);
+  assertFile(directory, 'src/server/i18n.ts', false, name);
+  assertFile(directory, 'src/i18n/effect.ts', false, name);
+  assertFile(directory, 'src/app/domain.ts', false, name);
 
   if (cell.i18n === 'none') {
     if (manifest.dependencies?.['@craft-ts/i18n']) {
@@ -277,20 +255,21 @@ function assertStaticStarter(cell, directory, name) {
       `${name}: i18n dependency or scripts missing in enabled variant`,
     );
   }
-  if (
-    hasEffect &&
-    (!manifest.dependencies?.effect ||
-      !manifest.dependencies?.['@craft-ts/effect'])
-  ) {
-    throw new Error(`${name}: Effect dependencies missing in enabled variant`);
-  }
-  if (!hasEffect && manifest.dependencies?.['@craft-ts/effect']) {
-    throw new Error(`${name}: Effect dependency present in disabled variant`);
+  for (const adapter of [
+    '@craft-ts/effect',
+    '@craft-ts/i18n-effect',
+    '@craft-ts/stream-effect',
+  ]) {
+    if (manifest.dependencies?.[adapter]) {
+      throw new Error(
+        `${name}: ${adapter} is no longer a generated dependency`,
+      );
+    }
   }
   // A server imports `@craft-ts/core/server`, which needs `effect` itself.
-  if (Boolean(manifest.dependencies?.effect) !== (hasEffect || hasServer)) {
+  if (Boolean(manifest.dependencies?.effect) !== hasServer) {
     throw new Error(
-      `${name}: effect must be a dependency exactly when Effect or a server is enabled`,
+      `${name}: effect must be a dependency exactly when a server is enabled`,
     );
   }
   if (
@@ -351,8 +330,6 @@ async function runExecutableStarter(cell, directory, name, localRelease) {
     await runAsync('npm', ['run', 'i18n:check'], directory, environment);
     await runAsync('npm', ['run', 'i18n:test'], directory, environment);
   }
-  if (cell.frontendRuntime === 'effect' || cell.backendRuntime === 'effect')
-    await runAsync('npm', ['run', 'effect-check'], directory, environment);
   if (cell.backendRuntime !== 'none')
     await runAsync('npm', ['run', 'server:test'], directory, environment);
   await runAsync('npm', ['run', 'style:check'], directory, environment);
@@ -394,8 +371,6 @@ async function runCell(cell, localRelease) {
     'none',
     '--yes',
     '--json',
-    '--frontend-runtime',
-    cell.frontendRuntime,
     '--backend-runtime',
     cell.backendRuntime,
     '--i18n',

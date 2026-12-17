@@ -13,19 +13,16 @@ For a new framework-independent app, start by asking the user only:
 > What kind of application are you building, and what are its main features?
 > Keep the answer high-level for now; we will refine the details afterwards.
 
-Do not begin by asking whether to use EffectTS. From the application type and
-the main features, infer whether a backend is needed. If it is, propose the
-stack explicitly and ask for confirmation:
+From the application type and the main features, infer whether a backend is
+needed. If it is, propose Promise server functions explicitly and ask for
+confirmation:
 
-> I suggest CraftTS for the frontend and EffectTS v4 for the backend. EffectTS
-> fits this project particularly well because its typed services, Layers and
-> errors align with CraftTS's dependency graph and typed server boundary. Is
-> that stack OK?
+> I suggest CraftTS for the frontend and Promise server functions for the
+> backend. Is that stack OK?
 
-When the user confirms the proposal, use EffectTS for the backend by default.
-If the user rejects it or names another backend, do not silently scaffold an
-EffectTS backend; honour the requested choice, or leave the backend out when
-no alternative is specified.
+When the user confirms the proposal, use Promise server functions. If the user
+rejects it or names another backend, honour the requested choice, or leave the
+backend out when no alternative is specified.
 
 Once the stack is confirmed, create an empty, domain-ready starter with the
 quality surfaces enabled from the beginning:
@@ -33,20 +30,16 @@ quality surfaces enabled from the beginning:
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create <directory> \
   --yes --no-demos --domain app \
-  --frontend-runtime=plain --backend-runtime=effect \
+  --backend-runtime=promise \
   --i18n=strict --design-system=basic --typed-css \
-  --references=all --agents=codex
+  --references=craft-ts --agents=codex
 ```
 
-Replace `--backend-runtime=effect` with the user's explicit backend choice,
-or `--backend-runtime=none` when they decline a backend. When no Effect
-runtime is selected, use `--references=craft-ts` instead of `--references=all`.
-Keep
+Use `--backend-runtime=none` when the user declines a backend. Keep
 `--no-demos`, `--i18n=strict`, `--design-system=basic` and `--typed-css` by
 default for agent-created projects. The starter contains the CraftTS
 architecture and tooling contract, but no prefilled product pages or demo
-content. CraftTS source references are always enabled, and EffectTS references
-are included whenever either runtime uses EffectTS; there is no final reference
+content. CraftTS source references are always enabled; there is no final reference
 confirmation question.
 
 When MCP tools are available, call `get_best_practices` once, then `search_documentation` / `get_skill` instead of inventing APIs.

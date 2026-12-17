@@ -22,19 +22,19 @@ suite that already exists.
 
 ## 1. Bootstrap a new project
 
-Prefer `craft create`, which asks for the application type first, recommends
-EffectTS v4 for a full-stack backend, and then asks for agent integrations. It
+Prefer `craft create`, which asks for the application type first and then asks
+for agent integrations. It
 generates the application, API/page example, routes, ESLint, unit tests,
 architecture suite and Playwright commands together:
 
 ```shell
-npx craft create my-app --effect=none --agents=codex,cursor,claude-code
+npx craft create my-app --agents=codex,cursor,claude-code
 ```
 
-For an Effect v4 starter:
+For a starter with Promise server functions:
 
 ```shell
-npx craft create my-app --effect=v4 --agents=codex
+npx craft create my-app --backend-runtime=promise --agents=codex
 ```
 
 The generated `README.md` is the command contract. The starter's architecture
@@ -81,31 +81,31 @@ with no `insertReactOnMutation`, duplicate `craftUnique`, commented `CanRun`,
 
 Keep the assertion next to a comment that states the **product** invariant.
 
-| Smell | Helper |
-| --- | --- |
-| Duplicate `craftUnique` identity, or a non-literal argument | `assertCraftUnique` |
-| Same HTTP verb+URL from two sites | `assertHttpEndpointUnique` |
-| `craftComputed` calls a method or writes `source$` | `assertCraftComputedPure` |
-| `depends-on` cycle | `assertNoDependencyCycles` |
-| Mutation with no `insertReactOnMutation` | `assertMutationHasReactOn` |
-| The five declarative checks together | `assertDeclarativeArchitecture` |
-| Unarmed `CanRun` / missing route or error-screen proof | `assertRouteDiProofs` |
-| `depends-on` crosses a folder allowlist | `assertPathBoundaries` |
-| Two feature branches leak into each other | `noExclusiveLink` |
-| Persister without `craftUnique` | `assertPersistedPrimitiveHasUnique` |
-| Same `insertSelect` key twice on one host | `assertInsertSelectUnique` |
-| `craftEffect` calls HTTP or a mutation | `assertCraftEffectNoNetwork` |
-| Duplicate `data-craft-name` on interactive elements, or a missing / non-literal first-argument name | `assertInteractiveElementNamed` |
+| Smell                                                                                               | Helper                              |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Duplicate `craftUnique` identity, or a non-literal argument                                         | `assertCraftUnique`                 |
+| Same HTTP verb+URL from two sites                                                                   | `assertHttpEndpointUnique`          |
+| `craftComputed` calls a method or writes `source$`                                                  | `assertCraftComputedPure`           |
+| `depends-on` cycle                                                                                  | `assertNoDependencyCycles`          |
+| Mutation with no `insertReactOnMutation`                                                            | `assertMutationHasReactOn`          |
+| The five declarative checks together                                                                | `assertDeclarativeArchitecture`     |
+| Unarmed `CanRun` / missing route or error-screen proof                                              | `assertRouteDiProofs`               |
+| `depends-on` crosses a folder allowlist                                                             | `assertPathBoundaries`              |
+| Two feature branches leak into each other                                                           | `noExclusiveLink`                   |
+| Persister without `craftUnique`                                                                     | `assertPersistedPrimitiveHasUnique` |
+| Same `insertSelect` key twice on one host                                                           | `assertInsertSelectUnique`          |
+| `craftEffect` calls HTTP or a mutation                                                              | `assertCraftEffectNoNetwork`        |
+| Duplicate `data-craft-name` on interactive elements, or a missing / non-literal first-argument name | `assertInteractiveElementNamed`     |
 
 Custom lookups (`graph.route`, `graph.providedOn`, `outgoing`) are for
 invariants the helpers do not cover.
 
 ## Red flags
 
-| Excuse | Reality |
-| --- | --- |
-| "I'll add a rule for this feature first" | Rules are baseline or anti-regression, not TDD-before-feature. |
-| "Too small to encode" | If it must not recur, it is a rule. |
+| Excuse                                      | Reality                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| "I'll add a rule for this feature first"    | Rules are baseline or anti-regression, not TDD-before-feature.     |
+| "Too small to encode"                       | If it must not recur, it is a rule.                                |
 | "We'll add architecture tests after the PR" | The smell will ship. Encode it now or say you are not encoding it. |
-| "ESLint already covers this" | ESLint is local. The suite is graph-wide. |
-| "The suite is missing, I'll skip it" | Offer the scaffold. Do not pretend the contract exists. |
+| "ESLint already covers this"                | ESLint is local. The suite is graph-wide.                          |
+| "The suite is missing, I'll skip it"        | Offer the scaffold. Do not pretend the contract exists.            |

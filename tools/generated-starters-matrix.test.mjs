@@ -6,45 +6,31 @@ import {
   cells,
   cellsForProfile,
   features,
-  frontends,
   releaseCells,
 } from './generated-starters-matrix.mjs';
 
-test('defines the complete 24-cell starter matrix', () => {
-  assert.equal(frontends.length, 2);
-  assert.equal(backends.length, 3);
+test('defines the complete 8-cell starter matrix', () => {
+  assert.equal(backends.length, 2);
   assert.equal(features.length, 4);
-  assert.equal(cells.length, 24);
-  assert.equal(new Set(cells.map((cell) => JSON.stringify(cell))).size, 24);
+  assert.equal(cells.length, 8);
+  assert.equal(new Set(cells.map((cell) => JSON.stringify(cell))).size, 8);
 });
 
-test('defines the 9-cell release smoke matrix', () => {
-  assert.equal(releaseCells.length, 9);
+test('defines the 5-cell release smoke matrix', () => {
+  assert.equal(releaseCells.length, 5);
   assert.equal(
     new Set(releaseCells.map((cell) => JSON.stringify(cell))).size,
-    9,
+    5,
   );
 
   assert.deepEqual(
-    releaseCells
-      .slice(0, 6)
-      .map(({ frontendRuntime, backendRuntime }) => [
-        frontendRuntime,
-        backendRuntime,
-      ]),
-    [
-      ['plain', 'none'],
-      ['plain', 'promise'],
-      ['plain', 'effect'],
-      ['effect', 'none'],
-      ['effect', 'promise'],
-      ['effect', 'effect'],
-    ],
+    releaseCells.slice(0, 2).map(({ backendRuntime }) => backendRuntime),
+    ['none', 'promise'],
   );
   assert.equal(
     new Set(
       releaseCells
-        .slice(6)
+        .slice(2)
         .map(({ i18n, designSystem }) =>
           JSON.stringify({ i18n, designSystem }),
         ),
@@ -55,5 +41,5 @@ test('defines the 9-cell release smoke matrix', () => {
 
 test('selects a full-matrix cell by its stable one-based index', () => {
   assert.deepEqual(cellsForProfile('full', 1), [cells[0]]);
-  assert.deepEqual(cellsForProfile('static', 24), [cells[23]]);
+  assert.deepEqual(cellsForProfile('static', 8), [cells[7]]);
 });

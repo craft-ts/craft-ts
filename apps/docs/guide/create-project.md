@@ -36,26 +36,15 @@ npx --yes --package @craft-ts/dev-tools@beta craft create my-app
 The generator presents menus in this order:
 
 - the application type: frontend-only or full-stack;
-- for a full-stack app, the backend runtime: `promise` or `effect` (EffectTS
-  v4 is recommended);
-- the frontend runtime: `plain` or `effect`;
 - type-safe i18n, its locales, and its default locale;
 - the design system;
 - typed CSS;
 - a standalone or Nx workspace;
 - integrations for Codex, Cursor, or Claude Code.
 
-The frontend and backend choices are independent. The frontend choice controls
-whether CraftTS's Effect adapter is installed in the browser; the backend
-choice controls only the server functions. To use EffectTS v4 on the backend
-while keeping the browser on base CraftTS, choose `plain` for the frontend and
-`effect` for the backend. This generates no Effect adapter or Effect imports in
-the browser app.
-
-| Frontend choice | Backend choice | Effect adapter in browser |
-| --- | --- | --- |
-| `plain` | `effect` | No |
-| `effect` | `effect` | Yes |
+A full-stack app gets Promise server functions. CraftTS has no Effect adapter:
+loaders, methods and server functions are plain Craft primitives and Promises.
+Effect Schema stays available as a plain schema library to describe contracts.
 
 Use `↑`/`↓` to move and `Enter` to confirm a single choice. For locales and
 agent integrations, use `Space` to select or deselect several items, then
@@ -79,10 +68,8 @@ under `.claude/skills/`.
 When an agent starts a new project, it should first ask what kind of
 application is being built and what its main features are, without collecting
 detailed requirements yet. If those features imply a backend, it should
-propose EffectTS v4 for the backend and explain that its typed services, Layers
-and errors fit CraftTS's typed server boundary. The user can confirm that
-stack, reject it, or name another backend; the agent must not add an EffectTS
-backend after an explicit rejection.
+propose Promise server functions; the user can confirm that stack, reject it, or
+name another backend.
 
 The agent should create a domain-ready but empty starter with the design
 system, typed CSS and strict i18n enabled, and without the explanatory demo
@@ -91,14 +78,12 @@ pages:
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
   --yes --no-demos --domain app \
-  --frontend-runtime=plain --backend-runtime=effect \
+  --backend-runtime=promise \
   --i18n=strict --design-system=basic \
-  --references=all --agents=codex
+  --references=craft-ts --agents=codex
 ```
 
-Use `--backend-runtime=none` when the user declines a backend, or the explicit
-requested backend when it is supported. When no Effect runtime is selected,
-use `--references=craft-ts` instead of `--references=all`. The `--no-demos`
+Use `--backend-runtime=none` when the user declines a backend. The `--no-demos`
 starter still
 contains the architecture/tooling baseline and a domain boundary, but no
 prefilled product pages or demo content.
@@ -121,19 +106,16 @@ During the interactive flow, reference sources are vendored automatically with
 `git subtree`:
 
 - CraftTS sources go into `.references/craft-ts`;
-- EffectTS sources are also vendored when an Effect frontend or backend is
-  selected;
 - the sources are committed in the project repository for agents without
   replacing the installed npm packages.
 
 There is no reference confirmation prompt. The same defaults apply in
-non-interactive mode: CraftTS is vendored, and EffectTS is vendored whenever an
-Effect frontend or backend is selected. Use `--references=none` to opt out, or
-`--references=craft-ts` / `--references=all` to choose explicitly.
+non-interactive mode: CraftTS is vendored. Use `--references=none` to opt out,
+or `--references=craft-ts` to choose explicitly.
 
-The vendored repositories are read-only reference material for coding agents
-only. The generated application always imports the published CraftTS and
-EffectTS npm packages from `package.json`; it does not use `file:` dependencies
+The vendored repository is read-only reference material for coding agents
+only. The generated application always imports the published CraftTS npm
+packages from `package.json`; it does not use `file:` dependencies
 or TypeScript/Vite aliases to the references. Use `npm run update:references`
 to run `git subtree pull` and refresh the recorded source SHA.
 
@@ -144,42 +126,38 @@ with explicit options when the generated configuration must be reproducible:
 
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
-  --yes --effect=none --agents=codex
+  --yes --agents=codex
 ```
 
-For a minimal plain starter:
+For a minimal starter:
 
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
-  --yes --effect=none --i18n=none --design-system=none \
+  --yes --i18n=none --design-system=none \
   --agents=none
 ```
 
-To create a backend-only Effect project and vendor both reference sources:
+To create a project with Promise server functions:
 
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
-  --yes --frontend-runtime=plain --backend-runtime=effect \
-  --references=all
+  --yes --backend-runtime=promise
 ```
 
 The main configuration options are:
 
-| Option               | Values                                | Purpose                                                                   |
-| -------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
-| `--effect`           | `v4`, `none`                          | Select the Effect v4 or plain starter                                     |
-| `--frontend-runtime` | `plain`, `effect`                     | Choose whether to install the Effect adapter in the browser               |
-| `--backend-runtime`  | `none`, `promise`, `effect`           | Choose server functions independently of the frontend                     |
-| `--effect-scope`     | `none`, `frontend`, `backend`, `both` | Set Effect placement                                                      |
-| `--agents`           | comma-separated names or `none`       | Add editor-specific agent integrations; `AGENTS.md` is always generated   |
-| `--i18n`             | `strict`, `loose`, `none`             | Configure type-safe i18n                                                  |
-| `--design-system`    | `basic`, `none`                       | Include the design-system starter                                         |
-| `--workspace`        | `standalone`, `nx`                    | Choose the workspace layout                                               |
-| `--references`       | `none`, `craft-ts`, `all`             | Include source references (default: CraftTS, plus EffectTS when selected) |
-| `--no-demos`         | flag                                  | Generate a domain feature without explanatory demo pages                  |
-| `--domain`           | slug                                  | Name the first domain feature when using `--no-demos`                     |
-| `--force`            | flag                                  | Allow an existing non-empty destination                                   |
-| `--json`             | flag                                  | Print the effective configuration as JSON                                 |
+| Option              | Values                          | Purpose                                                                 |
+| ------------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| `--backend-runtime` | `none`, `promise`               | Choose whether the project has server functions                         |
+| `--agents`          | comma-separated names or `none` | Add editor-specific agent integrations; `AGENTS.md` is always generated |
+| `--i18n`            | `strict`, `loose`, `none`       | Configure type-safe i18n                                                |
+| `--design-system`   | `basic`, `none`                 | Include the design-system starter                                       |
+| `--workspace`       | `standalone`, `nx`              | Choose the workspace layout                                             |
+| `--references`      | `none`, `craft-ts`              | Include the CraftTS source reference (default: `craft-ts`)              |
+| `--no-demos`        | flag                            | Generate a domain feature without explanatory demo pages                |
+| `--domain`          | slug                            | Name the first domain feature when using `--no-demos`                   |
+| `--force`           | flag                            | Allow an existing non-empty destination                                 |
+| `--json`            | flag                            | Print the effective configuration as JSON                               |
 
 Every project styles through `@craft-ts/style`, whatever the options: there is
 no plain-CSS starter and no `src/styles.css`. The element defaults and the app
@@ -198,8 +176,7 @@ pages and name the feature explicitly:
 
 ```bash
 npx --yes --package @craft-ts/dev-tools@beta craft create pet-foster \
-  --yes --no-demos --domain animal --frontend-runtime=effect \
-  --backend-runtime=effect
+  --yes --no-demos --domain animal --backend-runtime=promise
 ```
 
 The generated feature lives under `src/app/features/animal/`. Add a form to
@@ -271,8 +248,8 @@ proven, what comes back as `indeterminate`, and how to close a gap honestly.
 ### Generated architecture rules
 
 The generated `eslint.config.mjs` imports `@craft-ts/dev-tools/eslint-rules`
-and activates the selected `recommended` or `effect` preset. These presets
-enforce the same architecture as the generated project guide:
+and activates the `plainFrontend` preset. This preset
+enforces the same architecture as the generated project guide:
 
 - remote reads and writes stay directly in query or mutation loaders; they
   must not be hidden in `craftMethod`;
@@ -289,11 +266,9 @@ enforce the same architecture as the generated project guide:
 The generated agent skill repeats these boundaries so new features follow the
 same rules. Run `npm run lint` after generation to verify the project.
 
-With a backend, `src/server/application.ts` owns the registry and runtime
-Layer, while `src/server/node-http.ts` is only the Node stream adapter.
-`server.ts` re-exports both for compatibility. In the backend-only Effect
-profile, the browser remains plain CraftTS; Effect services, middleware and
-error projections stay under the server boundary.
+With a backend, `src/server/application.ts` owns the registry, while
+`src/server/node-http.ts` is only the Node stream adapter. `server.ts`
+re-exports both for compatibility.
 
 ## Troubleshooting
 
