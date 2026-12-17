@@ -6,7 +6,28 @@ import type { RenderContext } from './render-context';
 import { executeTemplateCallback } from './template-bindings';
 import type { AsyncStateAnswering, AsyncStateScope } from './async-state-scope';
 
-const notices = new WeakMap<object, CraftSettledReadNotice | null>();
+/**
+ * The notice of a resource is built on the injector of the mount that reads
+ * it, and a service hands every mount the same shortcut object. The cache is
+ * keyed by the injector first: a second mount, or the next SSR request, must
+ * not be served the notice of an injector that is gone.
+ */
+const noticesByInjector = new WeakMap<
+  object,
+  WeakMap<object, CraftSettledReadNotice | null>
+>();
+
+function noticesOf(
+  context: RenderContext,
+): WeakMap<object, CraftSettledReadNotice | null> {
+  const injector = context.injector as object;
+  let notices = noticesByInjector.get(injector);
+  if (!notices) {
+    notices = new WeakMap();
+    noticesByInjector.set(injector, notices);
+  }
+  return notices;
+}
 
 /**
  * The notice behind a resource — its declared name and the signals that carry
@@ -17,6 +38,7 @@ export function noticeOfResource(
   resource: AsyncStateResource,
   context: RenderContext,
 ): CraftSettledReadNotice | undefined {
+  const notices = noticesOf(context);
   const cached = notices.get(resource);
   if (cached !== undefined) return cached ?? undefined;
   const settled = (resource as { readonly settledValue?: unknown })
