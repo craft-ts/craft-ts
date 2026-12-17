@@ -1,3 +1,5 @@
+import type { CraftDiDiagnosticCode } from '../diagnostics';
+
 export type CraftProvider<T = unknown> =
   | { token: object; useValue: T; multi?: boolean; collection?: boolean }
   | {
@@ -73,6 +75,8 @@ export const ɵNOT_FOUND = Symbol('CraftInjector.notFound');
 
 /** A provider factory requested the same provider while it was resolving. */
 export class CraftCircularDependencyError extends Error {
+  readonly code =
+    'CRAFT_DI_CIRCULAR_DEPENDENCY' satisfies CraftDiDiagnosticCode;
   readonly dependencyPath: readonly string[];
 
   constructor(dependencyPath: readonly string[]) {
@@ -103,7 +107,8 @@ export function getCurrentCraftInjector(): CraftInjector {
     injectorStorage?.getStore() ??
     browserInjectorStack[browserInjectorStack.length - 1];
   if (!injector) {
-    throw new Error(
+    throw craftDiError(
+      'CRAFT_DI_NO_INJECTION_CONTEXT',
       'getCurrentCraftInjector() must be called inside an injection context (injector.run()).',
     );
   }
@@ -337,7 +342,10 @@ class NativeCraftInjector implements CraftInjector {
   /** @internal */
   createChildFrom(declarations: Declarations): CraftInjector {
     if (this.isDestroyed) {
-      throw new Error('Cannot create a child of a destroyed Craft injector.');
+      throw craftDiError(
+        'CRAFT_DI_PARENT_INJECTOR_DESTROYED',
+        'Cannot create a child of a destroyed Craft injector.',
+      );
     }
     const child = new NativeCraftInjector(declarations, this, true);
     const last = this.lastChild;
@@ -533,5 +541,13 @@ function missingProviderMessage(token: object): string {
 }
 
 function missingProviderError(token: object): Error {
-  return new Error(missingProviderMessage(token));
+  return craftDiError(
+    'CRAFT_DI_MISSING_PROVIDER',
+    missingProviderMessage(token),
+  );
+}
+
+/** An `Error` carrying the stable code its reference page documents. */
+function craftDiError(code: CraftDiDiagnosticCode, message: string): Error {
+  return Object.assign(new Error(message), { code });
 }
