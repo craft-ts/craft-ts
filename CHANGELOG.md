@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- **`portableServerFunction(...).use(<Effect middleware>)` is refused instead of skipping the handler:** a middleware from `craftMiddleware(...).server(...)` compiled on a portable function, and `invoke` then returned the middleware's own value (`{ value, context }`) in place of the handler's result — the handler never ran, because an Effect middleware never calls `next`. `.use(...)` on a portable builder now takes no argument at compile time (the diagnostic names the remedy) and throws `CRAFT_PORTABLE_SERVER_FUNCTION_USE_REFUSED` at run time for untyped callers. Nothing that worked can break: no middleware ever made this chain run. Compose a portable function with `.pipe(serverLayer(...))`, or declare it with `serverFunction(...).use(...)` to keep an Effect middleware.
 - **An `asyncProcess` whose `method` is a stream keeps its resource members:** with a `source$` or `toStream(…)` as `method`, the process was typed as a grouped one (`select(id)`), and `value`, `status` and `isLoading` were missing from its type.
 
 ## 0.14.0 (2026-12-16)
