@@ -134,7 +134,7 @@ describe('no-raw-for-index', () => {
     ).toHaveLength(0);
   });
 
-  it('is exported and enabled as an error in recommended and Effect presets', () => {
+  it('is exported and enabled as an error in the recommended preset', () => {
     expect(plugin.rules['no-raw-for-index']).toBe(rule);
     expect(plugin.configs.recommended.rules['craft-ts/no-raw-for-index']).toBe(
       'error',
