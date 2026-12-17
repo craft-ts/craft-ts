@@ -71,10 +71,9 @@ export function isPromiseAwaitRequest(
 // resource's `params`) cannot wait for.
 //
 // A bridge registered here claims a yield and answers IN PLACE, so the value
-// travels back into the generator on the same tick. `@craft-ts/effect` uses it
-// for `syncEffect(...)`, whose argument is an Effect the caller declared
-// synchronous; core keeps no dependency on `effect` and only knows that
-// *something* may claim a yield it does not understand.
+// travels back into the generator on the same tick. Core keeps no dependency on
+// `effect` for it and only knows that *something* may claim a yield it does
+// not understand.
 // ---------------------------------------------------------------------------
 
 /** The context a synchronous bridge needs to resolve a foreign yield. */
