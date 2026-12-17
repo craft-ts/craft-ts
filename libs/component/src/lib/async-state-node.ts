@@ -2,7 +2,6 @@ import type {
   CraftSettledBrand,
   CraftSettledCodesOf,
   CraftSettledIdleSourcesOf,
-  CraftSettledReloadSourcesOf,
   CraftSettledSourcesOf,
 } from '@craft-ts/core';
 import type { HandledState } from './pending-node';
@@ -51,9 +50,6 @@ export type AsyncStateNames<Source> = Source extends unknown
 /** The exception codes any of the sources may raise. */
 export type AsyncStateCodes<Source> = Source extends unknown
   ? CraftSettledCodesOf<SettledOf<Source>>
-  : never;
-type AsyncStateReloadNames<Source> = Source extends unknown
-  ? CraftSettledReloadSourcesOf<SettledOf<Source>>
   : never;
 /** The names among the sources that can be idle. */
 export type AsyncStateIdleNames<Source> = Source extends unknown
