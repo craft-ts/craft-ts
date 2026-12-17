@@ -19,25 +19,7 @@ import { asyncStateNode } from '@craft-ts/component';
 
 ## A state, a handler
 
-```typescript
-const Users = craftComponent('users', function* () {
-  const users = yield* query('users', {
-    params: () => search(),
-    loader: async ({ params }) => loadUsers(params),
-  });
-
-  return div([
-    header([
-      asyncStateNode(users, {
-        loading: () => p('Loading…'),
-        reloading: () => p('Refreshing…'),
-        exception: { USERS_DOWN: () => p('The service is down') },
-      }),
-    ]),
-    ul([forNode(users.settledValue, { track: (u) => u.id, empty: () => li('No results') }, (u) => li(function*(){return (yield* u()).name;}))]),
-  ]);
-});
-```
+<<< @/tests/snippets/guide/components/async-state-node.spec.ts#async-state-node
 
 The list reads `users.settledValue`. Without the node, that read would be
 refused. With the node, the component answers `loading`, `reloading` and the exception **where it chooses**.
