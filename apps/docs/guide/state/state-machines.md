@@ -24,7 +24,7 @@ checkCraftMachine({
   runs: 100,
   steps: 30,
   initial: () => ({ count: 0 }),
-  generate: random => random.integer(3),
+  generate: random => Math.floor(random.next() * 3),
   transition: (state, command) => ({ count: state.count + command }),
   invariant: state => {
     if (state.count < 0) throw new Error('count must remain non-negative');
@@ -34,8 +34,10 @@ checkCraftMachine({
 
 A failure exposes `error.failure.replay`; run that exact case with
 `replayCraftMachine(options, error.failure.replay)` while debugging. The random
-stream is stable for the same seed and run index. Generators are plain explicit
-functions, so command domains remain typed and need no schema library.
+stream is stable for the same seed and run index: `random` is the
+`SeededCraftRandomRuntime` that session recordings already use. Generators are
+plain explicit functions, so command domains remain typed and need no schema
+library.
 
 ## A different perspective on transitions
 

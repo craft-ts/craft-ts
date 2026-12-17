@@ -19,7 +19,7 @@ import {
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
-import { checkCraftMachine, CraftMachineRandom } from './craft-machine-check';
+import { checkCraftMachine } from './craft-machine-check';
 
 it('checks a real state machine with a fresh injector and cleanup', () => {
   CraftTestBed.resetTestingModule();
@@ -53,7 +53,7 @@ it('checks a real state machine with a fresh injector and cleanup', () => {
           );
           return { machine, next$: craftUse(machine.context.next$) };
         }),
-      generate: (_random: CraftMachineRandom) => 'advance' as const,
+      generate: () => 'advance' as const,
       transition: ({ machine, next$ }, command) => {
         if (command === 'advance') next$.emit();
         return { machine, next$ };

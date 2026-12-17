@@ -1,29 +1,13 @@
-/** A reproducible command source for model-based state-machine tests. */
-export type CraftMachineCommandGenerator<Command> = (
-  random: CraftMachineRandom,
-) => Command;
+import { SeededCraftRandomRuntime } from './craft-random-runtime';
 
-/** Small deterministic PRNG; identical seeds produce identical command streams. */
-export class CraftMachineRandom {
-  private state: number;
-  constructor(seed: number) {
-    this.state = seed >>> 0 || 0x6d2b79f5;
-  }
-  next(): number {
-    let value = this.state;
-    value ^= value << 13;
-    value ^= value >>> 17;
-    value ^= value << 5;
-    this.state = value >>> 0;
-    return this.state / 0x1_0000_0000;
-  }
-  integer(maxExclusive: number): number {
-    if (!Number.isSafeInteger(maxExclusive) || maxExclusive < 1) {
-      throw new RangeError('maxExclusive must be a positive safe integer');
-    }
-    return Math.floor(this.next() * maxExclusive);
-  }
-}
+/**
+ * A reproducible command source for model-based state-machine tests. It draws
+ * from a {@link SeededCraftRandomRuntime}: identical seeds produce identical
+ * command streams, e.g. `Math.floor(random.next() * 3)` for one of three.
+ */
+export type CraftMachineCommandGenerator<Command> = (
+  random: SeededCraftRandomRuntime,
+) => Command;
 
 type InvariantResult = void | boolean;
 type SyncInvariant<State, Command> = (
@@ -80,7 +64,7 @@ export function checkCraftMachine<State, Command>(
     throw new RangeError('runs and steps must be positive safe integers');
   }
   for (let run = 0; run < runs; run++) {
-    const random = new CraftMachineRandom((options.seed + run) >>> 0);
+    const random = new SeededCraftRandomRuntime((options.seed + run) >>> 0);
     const commands = Array.from({ length: steps }, () =>
       options.generate(random),
     );
