@@ -450,7 +450,12 @@ ${proof('Exported')}`,
     description:
       'an application providing a service with no output still refuses a service nobody provides, with the exact message',
     depths: [1],
-    totalBudget: 1_960_000,
+    // 1_913_047 inst when `@craft-ts/core` still had `after-recomputation.ts`,
+    // 2_167_811 once that module is gone: the case type-checks no new type, it
+    // reads a different module order. Importing only `craft-state-machine-runtime`
+    // from that module's place gives 1_895_675, and the same fixture is 2_167_795
+    // with the asyncProcess `GroupIdentifier` default put back to `string`.
+    totalBudget: 2_220_000,
     source: () => emptyProviderRefuses(),
   },
 ];
