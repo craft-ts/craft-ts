@@ -20,9 +20,11 @@ import { InsertMetaInCraftExceptionIfExists } from './craft-exception';
 import type {
   YieldableInsertionMethods,
   YieldableInvocation,
+  YIELDABLE_METHOD,
 } from './yieldable';
 import type {
   DeepYieldableReactiveValue,
+  RawReactiveProperties,
   YieldableReactiveProperties,
   YieldableReactiveSignal,
   YieldableReactiveValue,
@@ -30,6 +32,51 @@ import type {
 import type { CraftSettledYieldableValue } from './craft-settled';
 import type { CraftInsertionMarkerRequest } from './craft-primitive-gen';
 import { SERVICE_TRACKED_DEPS_REQUEST_MARKER } from './craft-generator-markers';
+
+/** Type-only: travels through InsertionOutputs and composed insertion pipes. */
+declare const RELOAD_INSERTION: unique symbol;
+export interface ReloadInsertion {
+  readonly [RELOAD_INSERTION]: true;
+}
+export type ReloadInsertionRequest =
+  CraftInsertionMarkerRequest<ReloadInsertion>;
+
+// Only the insertion context's own reload write carries this phantom yield.
+// A method named `reload` or another boolean write (cancelLoading) is not proof.
+declare const RELOAD_WRITE: unique symbol;
+export interface ReloadWrite<Name extends string> {
+  readonly [RELOAD_WRITE]: Name;
+}
+type PublishedReloadNames<Member> = Member extends (...args: any[]) => any
+  ? RawReactiveProperties<Member> extends {
+      readonly [YIELDABLE_METHOD]: { readonly yielded?: infer Yields };
+    }
+    ? 0 extends 1 & Yields
+      ? never
+      : Extract<Yields, ReloadWrite<string>>[typeof RELOAD_WRITE]
+    : never
+  : never;
+
+export type ResourceReloadSources<Name extends string, Outputs> = 0 extends 1 &
+  Outputs
+  ? never
+  : Outputs extends ReloadInsertion
+    ? Name
+    : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
+
+// Preserve the reload obligation before the mutation's method projection
+// strips the private invocation yields.
+export type MutationInsertionMethods<
+  Name extends string,
+  Outputs,
+> = YieldableInsertionMethods<Outputs> &
+  ([ResourceReloadSources<Name, Outputs>] extends [never]
+    ? unknown
+    : ReloadInsertion);
+
+export type PublicResourceInsertions<Outputs> = Outputs extends ReloadInsertion
+  ? Omit<Outputs, typeof RELOAD_INSERTION>
+  : Outputs;
 
 /** @internal Marks outputs and factories that belong to one query identifier. */
 export const ɵIDENTIFIER_QUERY_INSERTION = Symbol.for(
@@ -83,9 +130,11 @@ export type GlobalQueryInsertionOutput<Outputs> = Outputs extends {
 }
   ? Omit<
       Outputs,
-      typeof ɵIDENTIFIER_QUERY_INSERTION | keyof PerIdentifierOutputs
+      | typeof ɵIDENTIFIER_QUERY_INSERTION
+      | typeof RELOAD_INSERTION
+      | keyof PerIdentifierOutputs
     >
-  : Omit<Outputs, typeof ɵIDENTIFIER_QUERY_INSERTION>;
+  : Omit<Outputs, typeof ɵIDENTIFIER_QUERY_INSERTION | typeof RELOAD_INSERTION>;
 
 export type PerIdentifierQueryInsertionOutput<Outputs> = Outputs extends {
   readonly [ɵIDENTIFIER_QUERY_INSERTION]: infer PerIdentifierOutputs;
@@ -292,7 +341,8 @@ export type InsertionParams<
   settledState: CraftSettledYieldableValue<
     NonNullable<ResourceState>,
     PrimitiveName,
-    Exceptions['params'] | Exceptions['loader']
+    Exceptions['params'] | Exceptions['loader'],
+    ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>
   >;
   set: YieldableInsertionWrite<[newState: ResourceState], ResourceState>;
   update: YieldableInsertionWrite<
@@ -309,13 +359,18 @@ export type InsertionParams<
    *
    * Private to insertions on purpose: the primitive does not expose `reload`
    * publicly. An insertion that wants a public reload publishes it itself,
-   * `() => ({ reload: () => reload() })`.
+   * `yield* craftMethod('refresh', () => reload())`. The delegated write
+   * also tells the settled reader that this resource can be reloaded.
    */
-  reload: YieldableInsertionWrite<[], boolean>;
+  reload: () => YieldableInvocation<ReloadWrite<PrimitiveName>, boolean>;
   /** Cancels this query's active load without starting another one. */
   cancelLoading: YieldableInsertionWrite<[], boolean>;
-  insertions: keyof PreviousInsertionsOutputs extends string | symbol
-    ? YieldableInsertionMethods<PreviousInsertionsOutputs>
+  insertions: keyof PublicResourceInsertions<PreviousInsertionsOutputs> extends
+    | string
+    | symbol
+    ? YieldableInsertionMethods<
+        PublicResourceInsertions<PreviousInsertionsOutputs>
+      >
     : never;
   resource: Omit<
     YieldableReactiveProperties<
@@ -334,7 +389,8 @@ export type InsertionParams<
     readonly settledValue: CraftSettledYieldableValue<
       NonNullable<ResourceState>,
       PrimitiveName,
-      Exceptions['params'] | Exceptions['loader']
+      Exceptions['params'] | Exceptions['loader'],
+      ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>
     >;
   };
   resourceParamsSrc: YieldableReactiveSignal<
@@ -405,7 +461,8 @@ export type InsertionByIdParams<
   settledState: CraftSettledYieldableValue<
     NonNullable<ResourceState>,
     PrimitiveName,
-    Exceptions['params'] | Exceptions['loader']
+    Exceptions['params'] | Exceptions['loader'],
+    ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>
   >;
   set: YieldableInsertionWrite<[newState: ResourceState], ResourceState>;
   update: YieldableInsertionWrite<
@@ -416,8 +473,12 @@ export type InsertionByIdParams<
     [patchFn: (currentState: ResourceState) => Partial<ResourceState>],
     ResourceState
   >;
-  insertions: keyof PreviousInsertionsOutputs extends string | symbol
-    ? YieldableInsertionMethods<PreviousInsertionsOutputs>
+  insertions: keyof PublicResourceInsertions<PreviousInsertionsOutputs> extends
+    | string
+    | symbol
+    ? YieldableInsertionMethods<
+        PublicResourceInsertions<PreviousInsertionsOutputs>
+      >
     : never;
   resourceById: YieldableReactiveSignal<
     ResourceByIdRef<GroupIdentifier, ResourceState, ResourceParams>,

@@ -1,4 +1,8 @@
-import type { ResourceSnapshot, ResourceStatus, Signal } from '../host/craft-compat';
+import type {
+  ResourceSnapshot,
+  ResourceStatus,
+  Signal,
+} from '../host/craft-compat';
 import type { CraftSettledSignal } from '../craft-settled';
 
 export type CraftResourceRefSpecificState<Value, Params> = {
@@ -16,6 +20,7 @@ export type CraftResourceRef<
   Params,
   Source extends string = string,
   Exceptions = never,
+  ReloadSources extends string = never,
 > = {
   /**
    * Returns undefined when the resource has no resolved value or an exception.
@@ -32,12 +37,13 @@ export type CraftResourceRef<
   set(value: Value | undefined): void;
   update(update: (value: Value | undefined) => Value | undefined): void;
   asReadonly(): Omit<
-    CraftResourceRef<Value, Params, Source, Exceptions>,
+    CraftResourceRef<Value, Params, Source, Exceptions, ReloadSources>,
     'set' | 'update' | 'destroy'
   >;
   readonly settledValue: CraftSettledSignal<
     Exclude<Value, undefined>,
     Source,
-    Exceptions
+    Exceptions,
+    ReloadSources
   >;
 } & CraftResourceRefSpecificState<Value, Params>;

@@ -62,7 +62,7 @@ div([span(teams), span(total)]).pipe(
 ```
 
 One boundary covers every async source in its subtree — the same shape as
-`Suspense`. When each zone deserves its own skeleton, name the sources instead;
+`Suspense`. To choose the skeleton by the source that suspended, name the sources instead;
 the list is checked exhaustively, so a source with no fallback (and a fallback
 for a source that never suspends here) is a compile error:
 
@@ -76,7 +76,66 @@ div([...]).pipe(
 ```
 
 The handler keys are the **query names**, even when the template only ever sees
-a computed derived from them.
+a computed derived from them. This is still **one boundary** with **one slot**:
+skeletons are never shown side by side. While any listed source loads, the
+whole block is replaced by the handler of the first one still loading. When it
+settles, the slot switches to the next one. The block appears once nothing
+below it is loading:
+
+| Moment                            | DOM                                                     |
+| --------------------------------- | ------------------------------------------------------- |
+| `users` and `orders` loading      | `UsersSkeleton`                                         |
+| `users` arrived, `orders` loading | `OrdersSkeleton`                                        |
+| both arrived                      | the block                                               |
+| `users` refetching, then `orders` | `UsersRefresh`, then `OrdersRefresh`, next to the block |
+
+To show one skeleton per section **at the same time**, put one boundary on
+each section instead.
+
+### Handling only some sources here
+
+`pendingNode.exhaustive` must list every source read below it. To handle a few
+sources locally and leave the others to an ancestor, use `pendingNode.only`:
+
+```typescript
+div([span(userName), span(orderCount)])
+  .pipe(
+    pendingNode.only({
+      users: { pending: () => UsersSkeleton(), reloading: () => UsersRefresh() },
+    }),
+  )
+  .pipe(pendingNode.shared(() => Spinner())); // orders, first load and refresh
+```
+
+Unlisted sources keep their obligations: without the outer boundary, the
+component fails with `ERROR_async_source_rendered_outside_a_pendingNode:
+"orders"`. A key that is never read below is still a compile error. A listed
+source without `reloading` sends its refresh to the nearest ancestor slot.
+
+### Two queries, one indicator or independent sections
+
+Use `pendingNode.shared` to supply a single callback for both phases. It
+covers both loading obligations for all sources below it, not exceptions.
+The indicator replaces the block on first load but appears **alongside** the
+existing content during a refresh with retained data.
+
+```typescript
+div([span(userName), span(orderCount)]).pipe(
+  pendingNode.shared(() => Spinner(), { position: 'after' }),
+);
+```
+
+To show the first result as soon as it arrives, use one boundary per section:
+
+```typescript
+div([
+  span(userName).pipe(pendingNode.shared(() => Spinner())),
+  span(orderCount).pipe(pendingNode.shared(() => Spinner())),
+]);
+```
+
+A status binding or `ifNode` condition does not discharge a settled read's
+loading requirements. Use `catchNode` separately for typed exceptions.
 
 ## What the compiler enforces
 
@@ -102,7 +161,19 @@ computeds in one template are all covered by the same rule: every one of them
 needs a boundary above it.
 
 The obligation travels through `forNode`, `ifNode`, `deferNode`, projected content and
-nested elements — anywhere a node can carry children.
+nested elements — anywhere a node can carry children. In `forNode`, the
+collection itself can suspend or raise an exception **before any row exists**.
+A boundary inside a row cannot handle that read:
+
+```typescript
+// Uncovered if returned directly from the component.
+const rows = forNode(users.settledValue, { track: user => user.id }, renderRow);
+
+// Cover the collection, not just its rows (assuming this one exception code).
+return rows
+  .pipe(pendingNode.exhaustive({ users: () => SkeletonList() }))
+  .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() }));
+```
 
 ## Stale-while-revalidate
 
@@ -128,6 +199,83 @@ pendingNode.exhaustive({
 pendingNode({ fallback: () => Skeleton(), reloading: () => Spinner() });
 ```
 
+The nearest boundary with a `reloading` slot for that source owns the
+indicator. A local skeleton can therefore defer refresh UI to an ancestor:
+
+```typescript
+div([span(teams)])
+  .pipe(pendingNode({ fallback: () => Skeleton() }))
+  .pipe(pendingNode({ reloading: () => Spinner() }));
+```
+
+The two slots can return different node types. Reads in either slot need
+coverage **outside** that boundary. Conversely, a refresh-only boundary lets
+an outer skeleton handle the first load. An empty `pendingNode()` satisfies
+neither obligation.
+
+### Showing the refresh indicator somewhere else
+
+A boundary renders its slots before or after its own subtree. To show the
+indicator in a neighbouring area, such as a toolbar or page header, keep the
+`reloading` slot on a common ancestor and render a
+[portal](./portals.md) from it:
+
+```typescript
+div([
+  Toolbar({}),
+  div([span(teams)]).pipe(pendingNode({ fallback: () => Skeleton() })),
+]).pipe(
+  pendingNode({
+    reloading: () => portalNode(() => toolbarStatus(), RefreshIndicator()),
+  }),
+);
+```
+
+`toolbarStatus()` returns the target element, for example from a service that
+owns the layout. The data stays visible in place, the indicator appears in the
+toolbar while `teams` refetches, and the compiler still checks that the reload
+has an owner. A status binding rendered by hand next to the data
+(`span(users.status)`) does not discharge the requirement.
+
+::: warning Do not silence the check with an empty slot
+`reloading: () => []` compiles, because the compiler checks that a slot exists,
+not what it displays. The user then gets no feedback while stale data is
+shown. If the refresh really needs no indicator, remove the reload trigger, or
+render the indicator elsewhere with a portal as above.
+A declarative sibling slot is tracked in [#85](https://github.com/craft-ts/craft-ts/issues/85).
+:::
+
+### When is a refresh indicator required?
+
+A settled read from a `query`, `mutation` or `asyncProcess` carries a separate
+refresh requirement when its insertions declare a trigger:
+
+- `insertReactOnMutation(save, { reload: { onMutationResolved: true } })`,
+  including conditional callbacks and the loading and exception variants;
+- `insertReloadOnFocus`;
+- an exposed `craftMethod` returning or delegating the insertion's `reload()`
+  write, such as `yield* craftMethod('refresh', () => reload())`.
+
+An update-only reaction, `reload: false`, all flags disabled, or a method
+merely _named_ `reload` does not add this requirement. The check is about a
+possible refresh, not whether a callback will return true on this run.
+
+```typescript
+// If users reloads after save, returning this from a component fails:
+// ERROR_async_source_reloaded_without_a_reloading_handler: 'users'
+const rows = forNode(users.settledValue, { track: user => user.id }, renderRow)
+  .pipe(pendingNode({ fallback: () => UsersSkeleton() }));
+
+// Keep the skeleton, and provide the missing indicator on an ancestor.
+return div([rows]).pipe(pendingNode({ reloading: () => p('Refreshing users…') }));
+```
+
+In `pendingNode.exhaustive`, only the sources with a declared trigger need
+`reloading`. A handler for `orders` cannot discharge a `users` refresh. The
+same requirement survives a `craftComputed` derived with `yield* settled(ref)`
+and a service shortcut. `CraftSettledReloadSourcesOf<typeof reader>` exposes
+the inferred names for type tests.
+
 ## Runtime behaviour
 
 While a source is pending, the boundary renders its fallback and detaches the
@@ -147,16 +295,17 @@ settled read hidden inside a lambda (`() => users.settledValue().name`), where
 the brand that carries the obligation is lost. Bind the value **by reference**
 (`span(users.settledValue)`, `span(teams)`) to keep the compile-time guarantee.
 
-## Two boundaries, two obligations
+## Two boundaries, three obligations
 
-A settled read has two exits and each one has its own boundary:
+The two exceptional exits and the non-throwing refresh are independent:
 
-| Exit                            | Thrown                 | Boundary      | Checked at            |
-| ------------------------------- | ---------------------- | ------------- | --------------------- |
-| nothing to show yet             | `CraftNotSettled`      | `pendingNode` | `craftComponent(...)` |
-| the source carries an exception | `CraftGenShortCircuit` | `catchNode`   | `craftComponent(...)` |
+| Exit                            | Thrown                 | Boundary                       | Checked at            |
+| ------------------------------- | ---------------------- | ------------------------------ | --------------------- |
+| nothing to show yet             | `CraftNotSettled`      | `pendingNode` with `fallback`  | `craftComponent(...)` |
+| the source carries an exception | `CraftGenShortCircuit` | `catchNode`                    | `craftComponent(...)` |
+| declared background refresh     | no throw               | `pendingNode` with `reloading` | `craftComponent(...)` |
 
-Both bubble up the node tree until a boundary clears them, and both fail the
+All three bubble up the node tree until a boundary clears them, and fail the
 `craftComponent` template argument when uncovered. A `pendingNode` is not an
 exception boundary — settled exceptions pass straight through it, and vice
 versa.
@@ -180,12 +329,24 @@ payload itself.
 
 ## Current limits
 
-- The by-id forms (`select(...)` / `selectOrCreate(...)`) have no settled read
-  yet: a by-id ref holds one status per group member.
-- A component cannot yet delegate its boundaries to its caller: both checks are
-  enforced on each `craftComponent` template.
-- A settled read hidden inside a lambda loses its brand, and with it both
-  compile-time obligations — the runtime backstops still fire.
+- A parameter change or arbitrary side effect can trigger another load without
+  a declared reload marker. Its indicator works at runtime but is not required
+  statically. Keep literal source names: widened `string` cannot identify a
+  particular source (notably inside some composed insertion callbacks).
+- The compiler checks that a slot exists, not that it returns visible content.
+  Raw `value` reads do not participate. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
+  catches common unguarded bindings, not arbitrary data flow.
+- The boundary observes each active resource instance separately, even when
+  two services use the same name. The last binding leaving a branch releases
+  its observation. Handler keys are still names: two `users` instances in
+  one boundary share the same indicator. Use separate boundaries for separate UI.
+- A component cannot yet delegate its boundaries to its caller: all three checks
+  are enforced on each `craftComponent` template. A child that renders a
+  settled read needs its own `fallback` and, for a reloadable source, its own
+  `reloading` slot. Use a portal to show that indicator outside the child.
+  Delegation to the caller is tracked in [#84](https://github.com/craft-ts/craft-ts/issues/84).
+- Hiding a settled read inside a plain lambda can erase its brand. Suspension
+  and exceptions still have runtime backstops; a missing refresh slot does not.
 
 The pending fallback is announced to assistive tech (`aria-live`, `aria-busy`).
 See [Accessibility](/guide/components/accessibility).

@@ -19,7 +19,7 @@ import {
   isCraftDevelopment,
   type AppSnapshotRegistry,
   type FnFactoryAdapter,
-  type CraftSettledReadObserver,
+  type CraftSettledReadNotice,
   type CraftTargetWrapper,
   type AnyCraftException,
   type FieldExceptionBoundaryRegistration,
@@ -34,6 +34,11 @@ import type { CraftNode } from '../vnode';
 import type { HydrationCursor } from '../hydration';
 import type { CraftSsrCoordinator } from '../ssr-coordinator';
 import type { Renderer } from './host-nodes';
+
+// Each binding owns one subscription per distinct settled reader.
+type SubscribeSettledRead = (
+  notice: CraftSettledReadNotice,
+) => (() => void) | undefined;
 
 export interface RenderContext {
   readonly renderer: Renderer;
@@ -56,7 +61,7 @@ export interface RenderContext {
   /** Nearest `pendingNode` boundary, notified by any binding that suspends. */
   readonly pendingBoundary?: PendingBoundaryRegistration;
   /** Nearest `pendingNode` boundary, notified by every settled read below it. */
-  readonly settledReadObserver?: CraftSettledReadObserver;
+  readonly settledReadObserver?: SubscribeSettledRead;
   readonly handledResourceExceptionCodes?: Set<string>;
   readonly fieldExceptionBoundary?: FieldExceptionBoundaryRegistration;
   /** Lexical context of content declared by the parent component. */
@@ -177,7 +182,7 @@ class RenderEnvironment {
   exceptionBoundary: RenderContext['exceptionBoundary'];
   exceptionBoundaryResolved: RenderContext['exceptionBoundaryResolved'];
   pendingBoundary: PendingBoundaryRegistration | undefined;
-  settledReadObserver: CraftSettledReadObserver | undefined;
+  settledReadObserver: SubscribeSettledRead | undefined;
   handledResourceExceptionCodes: Set<string> | undefined;
   fieldExceptionBoundary: FieldExceptionBoundaryRegistration | undefined;
   declarationContext: RenderContext | undefined;
@@ -269,7 +274,7 @@ class RenderContextState implements RenderContext {
   get pendingBoundary(): PendingBoundaryRegistration | undefined {
     return this.environment.pendingBoundary;
   }
-  get settledReadObserver(): CraftSettledReadObserver | undefined {
+  get settledReadObserver(): SubscribeSettledRead | undefined {
     return this.environment.settledReadObserver;
   }
   get handledResourceExceptionCodes(): Set<string> | undefined {

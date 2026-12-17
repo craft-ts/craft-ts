@@ -179,6 +179,14 @@ route gives, fails with, needs and waits for.
 | `SuccessOf`, `ExceptionsOf`, `ExceptionCodesOf`, `RequirementsOf`, `PendingSourcesOf` | One answer at a time                                          | [Contracts](/guide/concepts/contracts) |
 | `CraftRouteOf`                                                                        | Picks one route of a `craftRoutes` collection for the readers | [Contracts](/guide/concepts/contracts) |
 
+### Background refresh types
+
+| Symbol                                           | What it does                                                                                                                                  | Page                                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `CraftSettledReloadSourcesOf` (`@craft-ts/core`) | Reads the source names requiring refresh UI from a settled reader or computed, e.g. `CraftSettledReloadSourcesOf<typeof users.settledValue>`. | [Pending and reloading](/guide/components/pending-node#when-is-a-refresh-indicator-required) |
+| `ExtractCraftReloadSources` (`@craft-ts/core`)   | Extracts those names from the yielded type of a generator. Returns `never` when no reload source is declared.                                 | [Pending and reloading](/guide/components/pending-node#when-is-a-refresh-indicator-required) |
+| `PendingOnlyCheck` (`@craft-ts/component`)       | Compile-time check of `pendingNode.only`: rejects a key for a source that is never read below.                                                | [Pending and reloading](/guide/components/pending-node#handling-only-some-sources-here)      |
+
 ## Exceptions
 
 | Symbol                             | What it does                             | Page                                                            |

@@ -1,5 +1,7 @@
 import type {
   CraftNodeChildrenDependencies,
+  CraftNodeChildrenPendingSources,
+  CraftNodeChildrenSettledExceptions,
   CraftNodeChildren,
   ForNode,
 } from './render/vnode';
@@ -75,6 +77,28 @@ type ForItemInput<Source> =
       ? DeepYieldableValue<ForItem<Source>, Source, DeepForItemPath<Source>>
       : InputValue<ForItem<Source>>;
 
+// Only the collection binding is evaluated here. Elements of a static array
+// are data, not child bindings until the row template renders them.
+type ForResult<
+  Source,
+  Key,
+  Options extends ForOptions<any, Key>,
+  ItemTemplate extends (...args: any[]) => CraftNodeChildren,
+  Name extends string | undefined = SourceName<Source>,
+> = ForNode<
+  ForItem<Source>,
+  Key,
+  CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>,
+  Name,
+  ReturnType<ItemTemplate>,
+  Options extends { readonly empty?: (...args: any[]) => infer Empty }
+    ? Empty
+    : never,
+  undefined,
+  CraftNodeChildrenPendingSources<Exclude<Source, readonly unknown[]>>,
+  CraftNodeChildrenSettledExceptions<Exclude<Source, readonly unknown[]>>
+>;
+
 export function forNode<
   Name extends string,
   Source extends ForSource,
@@ -88,16 +112,7 @@ export function forNode<
   source: Source & { readonly [YIELDABLE_VALUE]: Name },
   options: Options,
   itemTemplate: ItemTemplate,
-): ForNode<
-  ForItem<Source>,
-  Key,
-  CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>,
-  Name,
-  ReturnType<ItemTemplate>,
-  Options extends { readonly empty?: (...args: any[]) => infer Empty }
-    ? Empty
-    : never
->;
+): ForResult<Source, Key, Options, ItemTemplate, Name>;
 
 export function forNode<
   Source extends ForSource,
@@ -111,16 +126,7 @@ export function forNode<
   source: Source & ForSource,
   options: Options,
   itemTemplate: ItemTemplate,
-): ForNode<
-  ForItem<Source>,
-  Key,
-  CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>,
-  SourceName<Source>,
-  ReturnType<ItemTemplate>,
-  Options extends { readonly empty?: (...args: any[]) => infer Empty }
-    ? Empty
-    : never
->;
+): ForResult<Source, Key, Options, ItemTemplate>;
 
 export function forNode<
   Source extends ForSource,
@@ -134,16 +140,7 @@ export function forNode<
   source: Source & ForSource,
   options: Options,
   itemTemplate: ItemTemplate,
-): ForNode<
-  ForItem<Source>,
-  Key,
-  CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>,
-  SourceName<Source>,
-  ReturnType<ItemTemplate>,
-  Options extends { readonly empty?: (...args: any[]) => infer Empty }
-    ? Empty
-    : never
-> {
+): ForResult<Source, Key, Options, ItemTemplate> {
   const sourceName =
     typeof source === 'function' &&
     typeof (source as { readonly [YIELDABLE_VALUE]?: unknown })[
@@ -177,16 +174,7 @@ export function forNode<
     enumerable: false,
   });
 
-  return node as unknown as ForNode<
-    ForItem<Source>,
-    Key,
-    CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>,
-    SourceName<Source>,
-    ReturnType<ItemTemplate>,
-    Options extends { readonly empty?: (...args: any[]) => infer Empty }
-      ? Empty
-      : never
-  >;
+  return node as unknown as ForResult<Source, Key, Options, ItemTemplate>;
 }
 
 export type { ScheduleForDirective } from './for-scheduling';

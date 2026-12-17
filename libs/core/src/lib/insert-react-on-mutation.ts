@@ -2,17 +2,29 @@ import { WritableSignal } from './host/craft-compat';
 import {
   InsertionParams,
   QueryDeclarativeEffect,
+  type ReloadInsertionRequest,
   ResourceExceptionConstraints,
 } from './query.core';
 import { ResourceByIdRef } from './resource-by-id';
 import { reactOnMutationEffect } from './util/react-on-mutation-effect';
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { InternalType } from './util/types/util.type';
+import type { ReloadQueriesConfig } from './util/types/shared.type';
 import {
   rawReactiveFacade,
   type YieldableReactiveSignal,
   type YieldableReactiveValue,
 } from './reactive-read';
+
+// A conditional callback can request a reload. Disabled or empty options cannot.
+type ReloadTrigger = keyof Exclude<ReloadQueriesConfig<any>, false>;
+type MutationReloadRequest<Reload> = Reload extends object
+  ? [Exclude<Reload[keyof Reload & ReloadTrigger], false | undefined>] extends [
+      never,
+    ]
+    ? never
+    : ReloadInsertionRequest
+  : never;
 
 type PublicMutation = {
   readonly kind: 'mutation';
@@ -292,6 +304,7 @@ export function insertReactOnMutation<
     ResourceExceptionConstraints = ResourceExceptionConstraints,
   QueryExceptions extends
     ResourceExceptionConstraints = ResourceExceptionConstraints,
+  const Reload = unknown,
 >(
   mutation: Mutation,
   mutationEffectOptions: QueryDeclarativeEffect<{
@@ -317,7 +330,7 @@ export function insertReactOnMutation<
       NoInfer<MutationSourceParams>,
       NoInfer<MutationExceptions>
     >;
-  }>,
+  }> & { reload?: Reload },
 ) {
   return function* (
     context:
@@ -348,7 +361,7 @@ export function insertReactOnMutation<
             ? QueryInsertions
             : never;
         },
-  ): Generator<never, void, unknown> {
+  ): Generator<MutationReloadRequest<Reload>, void, unknown> {
     // The subscription belongs to the query's injector; nothing is exposed.
     type RuntimeTargets = Parameters<typeof reactOnMutationEffect>[0];
     reactOnMutationEffect(
