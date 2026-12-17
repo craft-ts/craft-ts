@@ -95,8 +95,6 @@ const demo = definePalette('serverDemo', {
     accentFaint: { light: '#f5f7ff', dark: '#1b2a52' },
     button: { light: '#4665c4', dark: '#9fb5ff' },
     buttonHover: { light: '#3855ad', dark: '#b4c6ff' },
-    danger: { light: '#b8505a', dark: '#a94f55' },
-    dangerHover: { light: '#9e414b', dark: '#c0626a' },
     error: { light: '#fff5f5', dark: '#42252e' },
     success: { light: '#4a9b73', dark: '#52e2ae' },
   },
@@ -108,7 +106,6 @@ const demo = definePalette('serverDemo', {
     accent: { light: '#4a64b8', dark: '#8da8ff' },
     accentStrong: { light: '#3159c8', dark: '#a9bbff' },
     onButton: { light: '#ffffff', dark: '#0b1020' },
-    onDanger: { light: '#ffffff', dark: '#ffffff' },
     error: { light: '#9e414b', dark: '#ffd7d0' },
     success: { light: '#3b7d5c', dark: '#b5f0d0' },
   },
@@ -140,8 +137,6 @@ const tone = cssVars('serverDemo', {
   accentFaint: kind.color(demo.surface.accentFaint, themed),
   button: kind.color(demo.surface.button, themed),
   buttonHover: kind.color(demo.surface.buttonHover, themed),
-  danger: kind.color(demo.surface.danger, themed),
-  dangerHover: kind.color(demo.surface.dangerHover, themed),
   errorSurface: kind.color(demo.surface.error, themed),
   successDot: kind.color(demo.surface.success, themed),
   strong: kind.color(demo.text.strong, themed),
@@ -151,7 +146,6 @@ const tone = cssVars('serverDemo', {
   accent: kind.color(demo.text.accent, themed),
   accentStrong: kind.color(demo.text.accentStrong, themed),
   onButton: kind.color(demo.text.onButton, themed),
-  onDanger: kind.color(demo.text.onDanger, themed),
   errorText: kind.color(demo.text.error, themed),
   successText: kind.color(demo.text.success, themed),
   panelBorder: kind.color(demo.border.panel, themed),
@@ -177,8 +171,6 @@ craftGlobalStyles('serverDemo', {
       set(tone.accentFaint, darkOf(demo.surface.accentFaint)),
       set(tone.button, darkOf(demo.surface.button)),
       set(tone.buttonHover, darkOf(demo.surface.buttonHover)),
-      set(tone.danger, darkOf(demo.surface.danger)),
-      set(tone.dangerHover, darkOf(demo.surface.dangerHover)),
       set(tone.errorSurface, darkOf(demo.surface.error)),
       set(tone.successDot, darkOf(demo.surface.success)),
       set(tone.strong, darkOf(demo.text.strong)),
@@ -283,9 +275,6 @@ export const demoNav = craftStyles('serverDemoNav', {
     when(ariaCurrent.page, [color(tone.accentStrong), bg(tone.accentSoft)]),
   ],
 });
-
-/** Which button: the default action, or one that triggers a failure. */
-export const buttonTone = defineStateAxis('demoButton', ['danger']);
 
 /** Whether a product can be bought: the `available` field of the contract. */
 export const availability = defineStateAxis('availability', ['true', 'false']);
@@ -415,11 +404,6 @@ export const demoPage = craftStyles('serverDemoPage', {
     color(tone.onButton),
     bg(tone.button),
     when(interaction.hover, [bg(tone.buttonHover)]),
-    when(buttonTone.danger, [
-      color(tone.onDanger),
-      bg(tone.danger),
-      when(interaction.hover, [bg(tone.dangerHover)]),
-    ]),
     when(interaction.disabled, [cursor.wait, opacity(num(0.6))]),
     when(bp.roomy, [minBlockSize(unit.px(38))]),
   ],

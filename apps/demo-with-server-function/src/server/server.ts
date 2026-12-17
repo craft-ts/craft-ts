@@ -5,8 +5,7 @@ import {
   createServer,
   type Server,
 } from '@craft-ts/core/server';
-import { executeEffect } from '@craft-ts/effect';
-import { Layer } from 'effect';
+import { Effect, Layer } from 'effect';
 import {
   createServer as createHttpServer,
   type IncomingMessage,
@@ -20,7 +19,6 @@ import {
 import { getAuthenticatedUsers } from '../users/authenticated-list.fn-serveur';
 import { listUsers } from '../users/list.fn-serveur';
 import { portableListUsers } from '../users/portable-list.fn-serveur';
-import { effectMiddlewareListUsers } from '../users/effect-middleware-list.fn-serveur';
 import { listPublicProducts } from '../products/public-products.fn-serveur';
 import { createDemoDatabase, UserRepository } from './database';
 
@@ -54,9 +52,23 @@ export function createApplication(
       listUsers,
       getAuthenticatedUsers,
       portableListUsers,
-      effectMiddlewareListUsers,
     ],
-    execute: executeEffect(runtimeLayer).run,
+    // This demo exercises the core server-middleware engine
+    // (`craftMiddleware(...).server(...)`), whose programs are Effects, next to
+    // a portable function whose program is a Promise. The registry needs one
+    // function to run them: the body of `executeEffect` from the former
+    // `@craft-ts/effect` (libs/effect/src/lib/server-function-middleware.ts),
+    // which is all that adapter brought here.
+    execute: (program) => {
+      if (!Effect.isEffect(program)) return program;
+      return Effect.runPromise(
+        Effect.provide(program, runtimeLayer) as Effect.Effect<
+          unknown,
+          unknown,
+          never
+        >,
+      );
+    },
     runtimeOptions: {
       maxBodyBytes: 1_048_576,
       maxOutputBytes: 1_048_576,

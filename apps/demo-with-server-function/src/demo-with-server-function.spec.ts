@@ -7,7 +7,6 @@ import {
   readServerFunctionFailure,
 } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
-import { type ServerFunctionInput } from '@craft-ts/core/server';
 import {
   assertServerFunctionArchitecture,
   createArchitectureGraph,
@@ -18,21 +17,12 @@ import { dirname, resolve } from 'node:path';
 import { getAuthenticatedUsers } from './users/authenticated-list.fn-client';
 import { getUsers } from './users/list.fn-client';
 import { getPortableUsers } from './users/portable-list.fn-client';
-import { getEffectMiddlewareUsers } from './users/effect-middleware-list.fn-client';
 import { getPublicProducts } from './products/public-products.fn-client';
-import type { effectMiddlewareListUsers as ServerEffectMiddlewareListUsers } from './users/effect-middleware-list.fn-serveur';
 import { provideClaimedUserId } from './shared/claimed-user-id';
 import { demoAuthenticatedUser } from './server/authentication';
 import { listenDemoServer } from './server/server';
 
 const demoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-// Compile-time regression guard: an Effect middleware with no input schema
-// must not widen the server-function contract to `object`.
-const effectMiddlewareInputRegression: ServerFunctionInput<
-  typeof ServerEffectMiddlewareListUsers
-> = { filter: 'ada', simulateError: 'none' };
-void effectMiddlewareInputRegression;
 
 describe('demo with server function', () => {
   beforeEach(() => CraftTestBed.resetTestingModule());
@@ -134,61 +124,6 @@ describe('demo with server function', () => {
       }
       expect(typeof response.auditId).toBe('string');
       expect(response.scanned).toBeGreaterThan(0);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it('calls the Effect middleware example through the same registry', async () => {
-    const server = await listenDemoServer();
-    try {
-      configureServerFunctionTransport(server.url);
-
-      const users = await invokeServerFunction(getEffectMiddlewareUsers, {
-        filter: 'ada',
-        simulateError: 'none',
-      });
-
-      expect(users).toEqual([
-        { id: 1, name: 'Ada Lovelace', email: 'ada@craft.dev' },
-      ]);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it('renders typed server failures from the Effect middleware and handler', async () => {
-    const server = await listenDemoServer();
-    try {
-      configureServerFunctionTransport(server.url);
-
-      const middlewareFailure = await invokeServerFunction(
-        getEffectMiddlewareUsers,
-        { filter: 'ada', simulateError: 'middleware' },
-      );
-      expect(middlewareFailure).toMatchObject({
-        _tag: 'DemoMiddlewareFailure',
-        payload: {
-          _tag: 'DemoMiddlewareFailure',
-          code: 'DEMO_MIDDLEWARE_FAILURE',
-          message: 'The request could not be completed.',
-        },
-      });
-      expect(isCraftException(middlewareFailure)).toBe(true);
-
-      const handlerFailure = await invokeServerFunction(
-        getEffectMiddlewareUsers,
-        { filter: 'ada', simulateError: 'handler' },
-      );
-      expect(handlerFailure).toMatchObject({
-        _tag: 'DemoHandlerFailure',
-        payload: {
-          _tag: 'DemoHandlerFailure',
-          code: 'DEMO_HANDLER_FAILURE',
-          message: 'The request could not be completed.',
-        },
-      });
-      expect(isCraftException(handlerFailure)).toBe(true);
     } finally {
       await server.close();
     }
@@ -388,7 +323,6 @@ describe('demo with server function', () => {
     expect(graph.catalog.serverFunctionFamilies).toEqual([
       'demo.products.list',
       'demo.users.authenticated-list',
-      'demo.users.effect-middleware-list',
       'demo.users.list',
       'demo.users.portable-list',
     ]);

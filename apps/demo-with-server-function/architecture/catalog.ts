@@ -1,12 +1,11 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "8323ba67ec2350b9",
+  "graphHash": "c427f97f76ef6517",
   "routes": [
     "",
     "access-denied",
     "authenticated-list",
-    "effect-middleware",
     "portable",
     "session-required",
     "session-revoked",
@@ -29,7 +28,6 @@ export const architectureCatalog = {
     "UserRepository",
     "appShellView",
     "craftRouterOutletState",
-    "effectServerMiddlewareDemoView",
     "portableServerFunctionDemoView",
     "publicProductsDemoView",
     "serverFunctionDemoView",
@@ -41,7 +39,6 @@ export const architectureCatalog = {
     "AnonymousComponent@withDynamicProviders/operator/craftDirective(withDynamicProviders)/template",
     "AppShell",
     "CraftRouterOutlet",
-    "EffectServerMiddlewareDemo",
     "PortableServerFunctionDemo",
     "PublicProductsDemo",
     "ServerFunctionDemo",
@@ -54,15 +51,11 @@ export const architectureCatalog = {
     "clearAllCache",
     "currentUser",
     "currentUserQuery",
-    "filter",
     "hasProducts",
-    "hasServerError",
-    "hasUsersClientEffectServerMiddlewareDemo",
     "hasUsersClientPortableServerFunctionDemo",
     "hasUsersClientServerFunctionDemo",
     "isAdmin",
     "isEmpty",
-    "isEmptyClientEffectServerMiddlewareDemo",
     "isEmptyClientPortableServerFunctionDemo",
     "normalizedFilter",
     "notFoundClientServerFunctionDemo",
@@ -78,9 +71,6 @@ export const architectureCatalog = {
     "searchInputClientPortableServerFunctionDemo",
     "searchInputClientServerFunctionDemo",
     "searchInputClientSimpleListDemo",
-    "serverError",
-    "serverErrorText",
-    "setEffectMiddlewareFilter",
     "setPortableSearchInputClientPortableServerFunctionDemo",
     "setSearchInputClientServerFunctionDemo",
     "setSearchInputClientSimpleListDemo",
@@ -89,7 +79,6 @@ export const architectureCatalog = {
     "submitSearchClientSimpleListDemo",
     "users",
     "usersFilter",
-    "usersQueryClientEffectServerMiddlewareDemo",
     "usersQueryClientPortableServerFunctionDemo",
     "usersQueryClientServerFunctionDemo",
     "usersQueryClientSimpleListDemo"
@@ -101,22 +90,20 @@ export const architectureCatalog = {
   "serverFunctionFamilies": [
     "demo.products.list",
     "demo.users.authenticated-list",
-    "demo.users.effect-middleware-list",
     "demo.users.list",
     "demo.users.portable-list"
   ],
   "httpEndpoints": [],
   "uniques": [
     "\"demo.products.list\"",
-    "\"demo.users.effect-middleware-list\"",
     "\"demo.users.list\"",
     "\"demo.users.portable-list\""
   ],
   "providers": [
     "ClaimedUserId",
+    "CurrentUser",
     "appShellView",
     "craftRouterOutletState",
-    "effectServerMiddlewareDemoView",
     "portableServerFunctionDemoView",
     "publicProductsDemoView",
     "serverFunctionDemoView",
@@ -126,9 +113,6 @@ export const architectureCatalog = {
   "componentProviders": {
     "AppShell": [
       "appShellView"
-    ],
-    "EffectServerMiddlewareDemo": [
-      "effectServerMiddlewareDemoView"
     ],
     "PortableServerFunctionDemo": [
       "portableServerFunctionDemoView"
@@ -154,18 +138,18 @@ export const architectureCatalog = {
         "file": "apps/demo-with-server-function/src/client/app.config.ts"
       }
     ],
+    "CurrentUser": [
+      {
+        "kind": "app-config",
+        "name": "appConfig",
+        "file": "apps/demo-with-server-function/src/client/app.config.ts"
+      }
+    ],
     "appShellView": [
       {
         "kind": "component",
         "name": "AppShell",
         "file": "apps/demo-with-server-function/src/client/app-shell.ts"
-      }
-    ],
-    "effectServerMiddlewareDemoView": [
-      {
-        "kind": "component",
-        "name": "EffectServerMiddlewareDemo",
-        "file": "apps/demo-with-server-function/src/client/effect-server-middleware-demo.ts"
       }
     ],
     "portableServerFunctionDemoView": [
@@ -210,10 +194,6 @@ export const architectureCatalog = {
         "apps/demo-with-server-function/src/shared/authenticated-user.ts",
         "apps/demo-with-server-function/src/shared/authenticated-user.ts"
       ],
-      "CurrentUser": [
-        "apps/demo-with-server-function/src/shared/authenticated-user.ts",
-        "apps/demo-with-server-function/src/shared/authenticated-user.ts"
-      ],
       "MiddlewareExecutionScope": [
         "libs/core/src/lib/server-function-middleware.ts",
         "libs/core/src/lib/server-function-middleware.ts"
@@ -230,11 +210,11 @@ export const architectureCatalog = {
   "scopes": {
     "appShellView": "toProvide",
     "ClientSession": "global",
-    "effectServerMiddlewareDemoView": "toProvide",
     "portableServerFunctionDemoView": "toProvide",
     "publicProductsDemoView": "toProvide",
     "serverFunctionDemoView": "toProvide",
     "simpleListDemoView": "toProvide",
+    "CurrentUser": "abstract",
     "ClaimedUserId": "abstract",
     "craftRouterOutletState": "toProvide",
     "StorageService": "abstract",

@@ -120,27 +120,6 @@ export const { appRoutes } = craftRoutes('app', [
       }),
     },
   ),
-  craftRoute(
-    'effect-middleware',
-    {
-      ...loadCraftComponent(({ withRetry }) =>
-        withRetry(import('./effect-server-middleware-demo')).then(
-          ({ EffectServerMiddlewareDemo }) => EffectServerMiddlewareDemo,
-        ),
-      ),
-    },
-    {
-      HttpError: craftExceptionHandler(function* ({ globalError }) {
-        return globalError();
-      }),
-      DemoMiddlewareFailure: craftExceptionHandler(function* ({ globalError }) {
-        return globalError();
-      }),
-      DemoHandlerFailure: craftExceptionHandler(function* ({ globalError }) {
-        return globalError();
-      }),
-    },
-  ),
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
@@ -149,7 +128,8 @@ type _CheckServerFunctionDemoDI = RouteCheckedDI<
   ComponentDepsOf<
     (typeof import('./server-function-demo'))['ServerFunctionDemo']
   >,
-  'CraftRouter',
+  // `CurrentUser` is provided by `app.config.ts` with `provideCurrentUser`.
+  'CraftRouter' | 'CurrentUser',
   never,
   'component: server-function-demo'
 >;
@@ -223,17 +203,6 @@ type _CheckPortableServerFunctionDemoDI = RouteCheckedDI<
 >;
 type _CanRunPortableServerFunctionDemo =
   CanRun<_CheckPortableServerFunctionDemoDI>;
-
-type _CheckEffectServerMiddlewareDemoDI = RouteCheckedDI<
-  ComponentDepsOf<
-    (typeof import('./effect-server-middleware-demo'))['EffectServerMiddlewareDemo']
-  >,
-  'CraftRouter',
-  never,
-  'component: effect-server-middleware-demo'
->;
-type _CanRunEffectServerMiddlewareDemo =
-  CanRun<_CheckEffectServerMiddlewareDemoDI>;
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {

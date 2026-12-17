@@ -56,7 +56,6 @@
       "@craft-ts/core/internal": ["../../libs/core/src/internal.ts"],
       "@craft-ts/core/server": ["../../libs/core/src/server.ts"],
       "@craft-ts/core": ["../../libs/core/src/index.ts"],
-      "@craft-ts/effect": ["../../libs/effect/src/index.ts"],
       "@craft-ts/style": ["../../libs/style/src/index.ts"],
       "@craft-ts/dev-tools/architecture-graph": [
         "../../libs/dev-tools/src/scripts/architecture-graph.ts"
@@ -71,9 +70,6 @@
   },
   "include": ["src/**/*.ts"],
   "references": [
-    {
-      "path": "../../libs/effect"
-    },
     {
       "path": "../../libs/core"
     },

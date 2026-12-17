@@ -53,7 +53,6 @@ export default [
     // generator templates as part of their API walkthrough.
     files: [
       '**/src/client/app-shell.ts',
-      '**/src/client/effect-server-middleware-demo.ts',
       '**/src/client/portable-server-function-demo.ts',
       '**/src/client/public-products-demo.ts',
       '**/src/client/server-function-demo.ts',
@@ -72,10 +71,7 @@ export default [
     },
   },
   {
-    files: [
-      '**/src/client/effect-server-middleware-demo.ts',
-      '**/src/client/portable-server-function-demo.ts',
-    ],
+    files: ['**/src/client/portable-server-function-demo.ts'],
     rules: {
       'craft-ts/require-effect-adapters': 'off',
       'craft-ts/require-primitive-derived-property': 'off',
@@ -101,10 +97,7 @@ export default [
   {
     // This example wraps portableServerFunction, which has the same client
     // contract but is deliberately outside the serverFunction-only matcher.
-    files: [
-      '**/effect-middleware-list.fn-client.ts',
-      '**/portable-list.fn-client.ts',
-    ],
+    files: ['**/portable-list.fn-client.ts'],
     rules: {
       'craft-ts/server-function-client-match': 'off',
     },
@@ -121,10 +114,7 @@ export default [
     // The demo's Node server entry is loaded directly by Vite's config. It
     // intentionally imports source libraries by relative path because Nx
     // aliases are unavailable while Vite evaluates its Node config.
-    files: [
-      '**/src/server/**/*.ts',
-      '**/src/users/**/*.ts',
-    ],
+    files: ['**/src/server/**/*.ts', '**/src/users/**/*.ts'],
     rules: {
       '@nx/enforce-module-boundaries': 'off',
     },

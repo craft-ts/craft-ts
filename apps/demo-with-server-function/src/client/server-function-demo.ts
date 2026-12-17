@@ -30,8 +30,9 @@ import {
   craftUse,
   craftPrivate,
   craftExpose,
+  craftException,
 } from '@craft-ts/core';
-import { CurrentUser, requireAdmin } from '../shared/authenticated-user';
+import { CurrentUser } from '../shared/authenticated-user';
 import { getAuthenticatedUsers } from '../users/authenticated-list.fn-client';
 import { demoPage } from './demo.style';
 
@@ -61,7 +62,7 @@ export const { ServerFunctionDemoView, provideServerFunctionDemoView } =
         query('currentUserQuery', {
           params: () => true,
           loader: function* () {
-            return yield* CurrentUser;
+            return yield* CurrentUser();
           },
         }),
       );
@@ -81,7 +82,13 @@ export const { ServerFunctionDemoView, provideServerFunctionDemoView } =
           loader: function* ({ params }) {
             // Contrôle d'UX uniquement : il évite un aller-retour réseau, il
             // n'autorise rien.
-            yield* requireAdmin;
+            const user = yield* CurrentUser();
+            if (user.role !== 'admin') {
+              return craftException(
+                { _tag: 'AdminRequired' },
+                { role: user.role },
+              );
+            }
             // L'identité annoncée ne se recopie plus à la main dans l'input :
             // elle voyage dans le canal `context`, alimenté par la chaîne
             // client déclarée sur la façade.
