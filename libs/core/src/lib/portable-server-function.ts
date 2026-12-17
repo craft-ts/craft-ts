@@ -11,9 +11,6 @@ import {
   flattenMiddlewares,
   type AnyCraftMiddleware,
   type MergedMiddlewareContext,
-  type MiddlewareContextOf,
-  type MiddlewareSchemasOf,
-  type PortableServerMiddleware,
 } from './server-function-middleware';
 import {
   isServerLayer,
@@ -103,6 +100,19 @@ type Fold<
   Context extends MiddlewareContext,
   Added extends MiddlewareContext,
 > = OverwriteContext<Context, Added>;
+
+/**
+ * Le seul argument que `.use(...)` d'une portable accepte : aucun.
+ *
+ * Un middleware Effect (`craftMiddleware(...).server(...)`) ne rend pas la main
+ * à `next` — son `run` est un programme Effect, pas une couche. Le laisser
+ * passer compilait, puis `invoke` rendait la valeur du middleware au lieu du
+ * résultat du handler. La clé impossible à fournir porte le diagnostic : elle
+ * apparaît telle quelle dans le message du compilateur.
+ */
+type PortableUseRefused = {
+  readonly 'craft: an Effect middleware cannot run on a portable server function — compose it with .pipe(serverLayer(...)), or declare the function with serverFunction(...).use(...)': never;
+};
 
 export type PortableServerFunctionBuilder<
   Contract extends ServerFunctionContract<any, any, any>,
@@ -207,19 +217,23 @@ export type PortableServerFunctionBuilder<
     >;
   };
   /**
-   * Compatibilité : le moteur historique de middleware portables. Les nouveaux
-   * exemples composent avec `.pipe(...)`, qui, lui, transmet le contexte typé.
+   * Refus délibéré, gardé en place pour que le compilateur dise pourquoi.
+   *
+   * Un middleware Effect ne peut pas s'exécuter dans la chaîne d'une portable :
+   * `.use(...)` n'accepte donc aucun argument à la compilation et lève à
+   * l'exécution. Composez avec `.pipe(serverLayer(...))`, ou déclarez la
+   * fonction avec `serverFunction(...)` pour garder le middleware Effect.
+   *
+   * @deprecated Jamais appelable ; voir `.pipe(...)`.
    */
-  readonly use: <
-    Middleware extends PortableServerMiddleware<any, any, any, any, any, any>,
-  >(
-    middleware: Middleware,
+  readonly use: (
+    middleware: PortableUseRefused,
   ) => PortableServerFunctionBuilder<
     Contract,
     Pipes,
-    readonly [...Middlewares, Middleware],
-    readonly [...Schemas, ...MiddlewareSchemasOf<Middleware>],
-    OverwriteContext<Context, MiddlewareContextOf<Middleware>>
+    Middlewares,
+    Schemas,
+    Context
   >;
   readonly handler: <Output>(
     handler: PortableServerFunctionHandler<
@@ -323,6 +337,27 @@ export function portableServerFunction(
   ) as never;
 }
 
+/**
+ * Un `.use(...)` qui ne peut pas fonctionner doit se voir : la chaîne portable
+ * appelle `run({ next })`, un middleware Effect ne rappelle jamais `next`, et la
+ * fonction rendrait sa propre valeur sans exécuter le handler.
+ */
+function refuseUse(functionId: string, middleware: unknown): string {
+  const named =
+    typeof middleware === 'object' &&
+    middleware !== null &&
+    typeof (middleware as { id?: unknown }).id === 'string'
+      ? ` (${isServerLayer(middleware) ? 'server layer' : 'Effect middleware'} "${(middleware as { id: string }).id}")`
+      : '';
+  const cause = isServerLayer(middleware)
+    ? 'a server layer goes through .pipe(...), not .use(...)'
+    : 'an Effect middleware never calls next(), so the chain would return its value and skip the handler';
+  return (
+    `CRAFT_PORTABLE_SERVER_FUNCTION_USE_REFUSED: portableServerFunction("${functionId}").use(...)${named} is refused: ${cause}. ` +
+    'Compose a portable function with .pipe(serverLayer(...)), or declare the function with serverFunction(...).use(...) to keep an Effect middleware.'
+  );
+}
+
 /** Une étape de la chaîne, dans l'ordre où elle a été déclarée. */
 type PortableStep = AnyCraftMiddleware | AnyServerLayer;
 
@@ -351,16 +386,8 @@ function createPortableBuilder<
         nextSteps,
       ) as never;
     },
-    use(middleware: AnyCraftMiddleware) {
-      return createPortableBuilder(
-        contract,
-        pipes,
-        [...middlewares, middleware] as readonly [
-          ...Middlewares,
-          typeof middleware,
-        ],
-        [...steps, middleware as AnyCraftMiddleware],
-      ) as never;
+    use(middleware: unknown) {
+      throw new Error(refuseUse(contract.id, middleware));
     },
     handler(handler: PortableServerFunctionHandler<Contract, Pipes, unknown>) {
       return createPortableDefinition(
@@ -378,7 +405,9 @@ function createPortableBuilder<
  * Aplatit les dépendances des middleware sans perdre l'ordre de déclaration,
  * et sans exécuter deux fois un middleware partagé par deux branches.
  */
-function expandSteps(steps: readonly PortableStep[]): readonly ServerChainStep[] {
+function expandSteps(
+  steps: readonly PortableStep[],
+): readonly ServerChainStep[] {
   const seen = new Set<string>();
   const expanded: ServerChainStep[] = [];
   for (const step of steps) {
@@ -439,7 +468,12 @@ function createPortableDefinition<
           exposure,
         ),
         [SERVER_FUNCTION_ERRORS_EXPOSED]: true,
-      } as ExposedServerFunctionDefinition<Contract, Pipes, Output, Middlewares>;
+      } as ExposedServerFunctionDefinition<
+        Contract,
+        Pipes,
+        Output,
+        Middlewares
+      >;
     },
     invoke(input, runtime, clientContext) {
       const resolve: ServerFunctionRequired = (token) => {

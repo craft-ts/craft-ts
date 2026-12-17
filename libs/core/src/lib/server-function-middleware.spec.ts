@@ -10,6 +10,7 @@ import {
   flattenMiddlewares,
   serverFunction,
 } from '@craft-ts/core/server';
+import { runMiddlewareChain } from './server-function-middleware';
 
 class Trace extends Context.Service<Trace, string[]>()(
   'test/yieldable-trace',
@@ -145,6 +146,30 @@ describe('yieldable server middleware', () => {
     );
     expect(() => flattenMiddlewares([audited, other])).toThrow(
       'Duplicate middleware id "test.audit"',
+    );
+  });
+});
+
+describe('yieldable server middleware execution scope', () => {
+  // Pin de la branche `Cyclic middleware execution` : aucun test ne la couvrait.
+  // Un middleware qui s'attend lui-même est un vrai cycle, pas un faux positif.
+  it('refuses a middleware that yields itself', async () => {
+    const runSelf = (): Effect.Effect<{ readonly value: unknown }> =>
+      Effect.gen(function* () {
+        return { value: yield* selfYielding };
+      });
+    const selfYielding = craftMiddleware('test.self-yielding').server(runSelf);
+
+    await expect(
+      Effect.runPromise(
+        runMiddlewareChain(
+          [selfYielding],
+          {},
+          () => 'handler',
+        ) as Effect.Effect<unknown>,
+      ),
+    ).rejects.toThrow(
+      'Cyclic middleware execution involving "test.self-yielding".',
     );
   });
 });
