@@ -380,6 +380,7 @@ export * from './lib/craft-pointer-gestures';
 export * from './lib/craft-replay-transports';
 export { isCraftDevToolingSocket } from './lib/craft-dev-tooling-sockets';
 export * from './lib/craft-state-machine';
+export * from './lib/craft-machine-check';
 export * from './lib/craft-machine-history';
 export type { MachineScope } from './lib/craft-state-machine-runtime';
 export { craftEffect } from './lib/craft-effect';
