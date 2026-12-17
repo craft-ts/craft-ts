@@ -82,7 +82,6 @@ describe('docs sidebar', () => {
 
     expect(nav.map((entry) => entry.text)).toEqual([
       'Learn',
-      'Learn with Effect',
       'AI agents',
       'Guide',
       'Reference',
