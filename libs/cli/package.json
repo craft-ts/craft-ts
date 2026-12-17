@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@craft-ts/attest": "^0.14.0",
+    "@craft-ts/core": "^0.14.0",
     "@craft-ts/deploy": "^0.14.0"
   },
   "peerDependencies": {

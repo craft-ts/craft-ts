@@ -23,6 +23,7 @@ export default defineConfig({
         workspaceRoot,
         'libs/style-testing/src/lib/visual-app/server.ts',
       ),
+      '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
       '@craft-ts/deploy': path.join(workspaceRoot, 'libs/deploy/src/index.ts'),
     },
   },
