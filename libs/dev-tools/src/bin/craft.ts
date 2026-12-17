@@ -20,7 +20,6 @@ import {
 } from '../scripts/routes/verify-routes.js';
 import {
   createCraftProject,
-  createModeFromFlag,
   DEFAULT_CREATE_VIEWPORTS,
   parseCreateAgents,
   type CreateAgent,
@@ -520,10 +519,7 @@ function parseArgs(argv: string[]) {
 
 type CreateArgs = {
   directory?: string;
-  effect?: string;
-  frontendRuntime?: 'plain' | 'effect';
-  backendRuntime?: 'none' | 'promise' | 'effect';
-  effectScope?: 'none' | 'frontend' | 'backend' | 'both';
+  backendRuntime?: 'none' | 'promise';
   agents?: string;
   locales?: string;
   defaultLocale?: string;
@@ -535,11 +531,9 @@ type CreateArgs = {
   viewportSpecs?: readonly string[];
   visualTests?: boolean;
   workspace?: 'standalone' | 'nx';
-  references?: 'none' | 'craft-ts' | 'all';
+  references?: 'none' | 'craft-ts';
   craftTsRef?: string;
-  effectTsRef?: string;
   cloneCraftTs?: boolean;
-  cloneEffectTs?: boolean;
   demoPages?: boolean;
   domain?: string;
   flags: Set<string>;
@@ -551,21 +545,6 @@ const CREATE_APPLICATION_OPTIONS: readonly InteractiveOption<
 >[] = [
   { value: 'frontend', label: 'Frontend-only application' },
   { value: 'full-stack', label: 'Full-stack application' },
-];
-const CREATE_FRONTEND_OPTIONS: readonly InteractiveOption<
-  'plain' | 'effect'
->[] = [
-  { value: 'plain', label: 'Plain CraftTS (no Effect adapter in browser)' },
-  { value: 'effect', label: 'CraftTS + Effect v4 (frontend adapter)' },
-];
-const CREATE_FULL_STACK_BACKEND_OPTIONS: readonly InteractiveOption<
-  'promise' | 'effect'
->[] = [
-  { value: 'promise', label: 'Promise server functions' },
-  {
-    value: 'effect',
-    label: 'EffectTS v4 server functions (backend only; recommended)',
-  },
 ];
 const CREATE_I18N_OPTIONS: readonly InteractiveOption<
   'strict' | 'loose' | 'none'
@@ -615,10 +594,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
   const result: CreateArgs = { flags: new Set(), help: false };
   const values = new Map<string, string>();
   const valueNames = new Set([
-    'effect',
-    'frontend-runtime',
     'backend-runtime',
-    'effect-scope',
     'agents',
     'locales',
     'default-locale',
@@ -628,7 +604,6 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     'workspace',
     'references',
     'craft-ts-ref',
-    'effect-ts-ref',
     'viewports',
     'domain',
   ]);
@@ -642,24 +617,19 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
       continue;
     }
     if (
-      argument === '--no-effect' ||
       argument === '--no-i18n' ||
       argument === '--no-design-system' ||
       argument === '--no-attest' ||
       argument === '--no-visual-tests' ||
       argument === '--no-clone-craft-ts' ||
-      argument === '--no-clone-effect-ts' ||
       argument === '--no-demos'
     ) {
-      if (argument === '--no-effect') setValue('effect', 'none');
-      else if (argument === '--no-i18n') setValue('i18n', 'none');
+      if (argument === '--no-i18n') setValue('i18n', 'none');
       else if (argument === '--no-design-system')
         setValue('design-system', 'none');
       else if (argument === '--no-attest') result.attest = false;
       else if (argument === '--no-visual-tests') result.visualTests = false;
       else if (argument === '--no-clone-craft-ts') result.cloneCraftTs = false;
-      else if (argument === '--no-clone-effect-ts')
-        result.cloneEffectTs = false;
       else result.demoPages = false;
       continue;
     }
@@ -698,13 +668,11 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
       argument === '--attest' ||
       argument === '--visual-tests' ||
       argument === '--clone-craft-ts' ||
-      argument === '--clone-effect-ts' ||
       argument === '--demos'
     ) {
       if (argument === '--attest') result.attest = true;
       else if (argument === '--visual-tests') result.visualTests = true;
       else if (argument === '--clone-craft-ts') result.cloneCraftTs = true;
-      else if (argument === '--clone-effect-ts') result.cloneEffectTs = true;
       else result.demoPages = true;
       continue;
     }
@@ -723,14 +691,9 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
       throw new Error('create accepts one destination directory.');
     result.directory = argument;
   }
-  result.effect = values.get('effect');
-  result.frontendRuntime = values.get(
-    'frontend-runtime',
-  ) as CreateArgs['frontendRuntime'];
   result.backendRuntime = values.get(
     'backend-runtime',
   ) as CreateArgs['backendRuntime'];
-  result.effectScope = values.get('effect-scope') as CreateArgs['effectScope'];
   result.agents = values.get('agents');
   result.locales = values.get('locales');
   result.defaultLocale = values.get('default-locale');
@@ -744,7 +707,6 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
   result.workspace = values.get('workspace') as CreateArgs['workspace'];
   result.references = values.get('references') as CreateArgs['references'];
   result.craftTsRef = values.get('craft-ts-ref');
-  result.effectTsRef = values.get('effect-ts-ref');
   result.viewports = values.get('viewports');
   result.domain = values.get('domain');
   return result;
@@ -888,26 +850,12 @@ async function runCreate(argv: string[]): Promise<number> {
     if (!directory) throw new Error('A destination directory is required.');
     const interactive =
       Boolean(process.stdin.isTTY) && !parsed.flags.has('yes');
-    const legacyMode =
-      parsed.effect === undefined
-        ? undefined
-        : createModeFromFlag(parsed.effect);
     const explicitApplicationKind =
-      parsed.backendRuntime !== undefined
-        ? parsed.backendRuntime === 'none'
-          ? 'frontend'
-          : 'full-stack'
-        : parsed.effectScope !== undefined
-          ? parsed.effectScope === 'backend' || parsed.effectScope === 'both'
-            ? 'full-stack'
-            : 'frontend'
-          : 'frontend';
+      parsed.backendRuntime !== undefined && parsed.backendRuntime !== 'none'
+        ? 'full-stack'
+        : 'frontend';
     const applicationKind =
-      parsed.frontendRuntime === undefined &&
-      parsed.effect === undefined &&
-      parsed.effectScope === undefined &&
-      parsed.backendRuntime === undefined &&
-      interactive
+      parsed.backendRuntime === undefined && interactive
         ? await selectCreateOption(
             readline,
             CREATE_APPLICATION_OPTIONS,
@@ -917,31 +865,7 @@ async function runCreate(argv: string[]): Promise<number> {
         : explicitApplicationKind;
     const backendRuntime =
       parsed.backendRuntime ??
-      (parsed.effectScope !== undefined
-        ? undefined
-        : applicationKind === 'full-stack'
-          ? interactive
-            ? await selectCreateOption(
-                readline,
-                CREATE_FULL_STACK_BACKEND_OPTIONS,
-                'Backend runtime (independent from frontend; ↑/↓ move, Enter confirm):',
-                'effect',
-              )
-            : 'effect'
-          : 'none');
-    const frontendRuntime =
-      parsed.frontendRuntime ??
-      legacyMode ??
-      (parsed.effectScope
-        ? undefined
-        : interactive
-          ? await selectCreateOption(
-              readline,
-              CREATE_FRONTEND_OPTIONS,
-              'Frontend runtime (independent from backend; plain adds no Effect adapter; ↑/↓ move, Enter confirm):',
-              'plain',
-            )
-          : 'plain');
+      (applicationKind === 'full-stack' ? 'promise' : 'none');
     const i18n =
       parsed.i18n ??
       (interactive
@@ -1065,21 +989,10 @@ async function runCreate(argv: string[]): Promise<number> {
       : undefined;
     let references = parsed.references;
     let cloneCraftTs = parsed.cloneCraftTs;
-    let cloneEffectTs = parsed.cloneEffectTs;
-    const effectEnabled =
-      frontendRuntime === 'effect' ||
-      backendRuntime === 'effect' ||
-      (parsed.effectScope !== undefined && parsed.effectScope !== 'none');
-    if (
-      references === undefined &&
-      cloneCraftTs === undefined &&
-      cloneEffectTs === undefined
-    ) {
-      // Agent context is part of the default starter: CraftTS is always
-      // useful, and EffectTS is needed whenever either runtime uses it.
+    if (references === undefined && cloneCraftTs === undefined) {
+      // Agent context is part of the default starter: CraftTS is always useful.
       cloneCraftTs = true;
-      cloneEffectTs = effectEnabled;
-      references = cloneEffectTs ? 'all' : cloneCraftTs ? 'craft-ts' : 'none';
+      references = 'craft-ts';
     }
     let agents: readonly CreateAgent[];
     if (parsed.agents !== undefined) {
@@ -1094,10 +1007,7 @@ async function runCreate(argv: string[]): Promise<number> {
     }
     const result = await createCraftProject({
       directory,
-      mode: legacyMode,
-      frontendRuntime,
       backendRuntime,
-      effectScope: parsed.effectScope,
       agents,
       locales,
       defaultLocale,
@@ -1108,9 +1018,7 @@ async function runCreate(argv: string[]): Promise<number> {
       workspace,
       references,
       craftTsRef: parsed.craftTsRef,
-      effectTsRef: parsed.effectTsRef,
       cloneCraftTs,
-      cloneEffectTs,
       demoPages: parsed.demoPages,
       domain: parsed.domain,
       force: parsed.flags.has('force'),
@@ -1120,10 +1028,7 @@ async function runCreate(argv: string[]): Promise<number> {
     } else {
       console.log(`Created CraftTS app at ${result.directory}`);
       console.log(
-        `Frontend: ${result.frontendRuntime === 'effect' ? 'Effect v4 with CraftTS frontend adapter' : 'plain CraftTS (no Effect frontend adapter)'}`,
-      );
-      console.log(
-        `Backend: ${result.backendRuntime === 'effect' ? 'EffectTS v4 server functions' : result.backendRuntime === 'promise' ? 'Promise server functions' : 'none'}`,
+        `Backend: ${result.backendRuntime === 'promise' ? 'Promise server functions' : 'none'}`,
       );
       console.log(
         `Agents: ${result.agents.length > 0 ? result.agents.join(', ') : 'none'}`,
@@ -1264,11 +1169,7 @@ function printHelp(): void {
   craft route verify [options]
 
 Options:
-  --effect <v4|none>           Select the Effect v4 or plain CraftTS starter
-  --no-effect                  Alias for --effect none
-  --frontend-runtime <plain|effect>
-  --backend-runtime <none|promise|effect>
-  --effect-scope <none|frontend|backend|both>
+  --backend-runtime <none|promise>
   --agents <list>              codex,cursor,claude-code (or none)
   --locales <list>             Comma-separated locales (default: en-US,fr-FR)
   --default-locale <locale>    Initial locale (must be in --locales)
@@ -1285,11 +1186,9 @@ Options:
   --visual-tests / --no-visual-tests
                               Include or omit visual hotspot tests
   --workspace <standalone|nx>
-  --references <none|craft-ts|all> (default: CraftTS, plus EffectTS when selected)
+  --references <none|craft-ts> (default: craft-ts)
   --craft-ts-ref <git-ref>     CraftTS reference tag/commit
-  --effect-ts-ref <git-ref>    EffectTS reference tag/commit
   --clone-craft-ts / --no-clone-craft-ts (legacy subtree aliases)
-  --clone-effect-ts / --no-clone-effect-ts (legacy subtree aliases)
   --no-demos                  Generate a domain feature without demo pages
   --domain <name>             Feature name used by --no-demos (default: feature)
   --force                      Merge into a non-empty destination directory

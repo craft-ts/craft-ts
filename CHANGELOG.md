@@ -1,5 +1,12 @@
 ## Unreleased
 
+### ⚠️ Breaking changes
+
+- **`craft create` no longer generates an Effect project:** the Effect starter is gone, because the packages it depended on are removed (see below). A generated project no longer has `tsconfig.effect.json`, an `effect-check` script, `@effect/tsgo`, or the `craft-ts-effect-v4` agent skill, and its server functions are Promise programs.
+  - CLI: `--effect`, `--no-effect`, `--frontend-runtime`, `--effect-scope`, `--effect-ts-ref`, `--clone-effect-ts` and `--no-clone-effect-ts` no longer exist and are rejected as unknown options. `--backend-runtime` takes `none` or `promise` (a full-stack project is `promise` by default). `--references` takes `none` or `craft-ts`: EffectTS is no longer vendored, and `all` is rejected.
+  - API: `createCraftProject` and `normalizeCreateOptions` lose `mode`, `frontendRuntime`, `effectScope`, `cloneEffectTs` and `effectTsRef`; `createModeFromFlag`, `CreateMode` and `FrontendRuntime` are removed; the result has no `mode` or `frontendRuntime`. `.craft/starter.json` no longer records `frontendRuntime`.
+  - Projects already generated are not touched. **Effect Schema keeps working** in a new project too: `import { Schema } from 'effect'` describes contracts with no adapter, and `@craft-ts/core/server` still needs `effect` installed.
+
 ### Added
 
 - **`checkCraftMachine`:** deterministic, model-based checks of a state machine. Given a `seed`, an `initial` model, a `generate` of commands that draws from a `SeededCraftRandomRuntime`, a `transition` and a synchronous `invariant`, it runs `runs` sequences of `steps` commands and checks the invariant after every one. A failure throws a `CraftMachineCheckError` whose `failure.replay` is the minimized command sequence (it must keep failing the same way, or the way `failureSignature` names); `replayCraftMachine` runs that exact case again. The stream of commands is stable for a given seed and run index.
@@ -155,7 +162,6 @@ A project that upgrades can fail a check that passed.
 - **New errors in the ESLint `recommended` preset:** `no-attempt-params-replay`, `no-component-primitive-read`, `no-dead-abort-check-in-query-loader`, `no-external-state-mutator`, `no-multiple-source-emissions`, `no-positional-form-binding-in-keyed-row`, `no-yield-star-nullish-fallback`, `prefer-boundary-shortcut` (autofix), `require-craft-fields-in-submitted-forms` and `server-function-client-match`. `prefer-insert-state-react-on-mutation` and `require-child-route-mount-check` (autofix) become errors.
 - **Wider rules:** `require-primitive-context` refuses a primitive other than `state` declared inside an insertion (declare it in the service, and cache by key with `identifier` and `insertQueryCache`); `no-mirrored-resource-value` also reports a state that copies a mutation or query value through a reaction.
 - **New warnings:** `require-listener-cleanup`, `no-mutation-bound-to-state` and `no-event-started-timer`. A `plainFrontend` preset adds `no-effect-import-in-frontend`.
-- **Architecture graph:** the new rule `style-local-axis-bound` is an error and `client-storage-write-ownership` a warning. The graph now reads the exception handlers passed as third argument of `craftRoute`, so their services, HTTP calls and lazy imports can raise findings that were hidden.
 
 ### Repository (contributors)
 

@@ -62,7 +62,6 @@ afterEach(async () => {
 });
 
 async function createFixture(
-  mode: 'plain' | 'effect',
   agents: readonly CreateAgent[] = ['codex', 'cursor', 'cloud-code'],
 ) {
   // The real path: on macOS the temporary directory sits behind a symlink,
@@ -72,7 +71,6 @@ async function createFixture(
   return createCraftProject({
     directory: 'starter',
     rootDir: root,
-    mode,
     agents,
   });
 }
@@ -147,20 +145,15 @@ async function generatedTypeScriptSources(
 }
 
 describe('createCraftProject', () => {
-  it.each([
-    { frontendRuntime: 'plain', backendRuntime: 'none' },
-    { frontendRuntime: 'effect', backendRuntime: 'none' },
-    { frontendRuntime: 'plain', backendRuntime: 'effect' },
-  ] as const)(
-    'creates the i18n runtime per application, never per process ($frontendRuntime frontend, $backendRuntime backend)',
-    async ({ frontendRuntime, backendRuntime }) => {
+  it.each([{ backendRuntime: 'none' }, { backendRuntime: 'promise' }] as const)(
+    'creates the i18n runtime per application, never per process ($backendRuntime backend)',
+    async ({ backendRuntime }) => {
       const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-i18n-scope-'));
       temporaryDirectories.push(root);
       const result = await createCraftProject({
         directory: 'starter',
         rootDir: root,
         agents: [],
-        frontendRuntime,
         backendRuntime,
         i18n: 'strict',
       });
@@ -193,11 +186,8 @@ describe('createCraftProject', () => {
     },
   );
 
-  it('normalizes legacy aliases and independent runtime axes', () => {
-    expect(
-      normalizeCreateOptions({ directory: 'starter', mode: 'effect' }),
-    ).toMatchObject({
-      frontendRuntime: 'effect',
+  it('normalizes the defaults and the backend runtime', () => {
+    expect(normalizeCreateOptions({ directory: 'starter' })).toMatchObject({
       backendRuntime: 'none',
       i18n: {
         enabled: true,
@@ -209,12 +199,11 @@ describe('createCraftProject', () => {
     expect(
       normalizeCreateOptions({
         directory: 'starter',
-        frontendRuntime: 'plain',
-        backendRuntime: 'effect',
+        backendRuntime: 'promise',
         i18n: 'none',
         designSystem: 'none',
       }),
-    ).toMatchObject({ frontendRuntime: 'plain', backendRuntime: 'effect' });
+    ).toMatchObject({ backendRuntime: 'promise' });
     expect(
       normalizeCreateOptions({
         directory: 'starter',
@@ -234,8 +223,19 @@ describe('createCraftProject', () => {
       }),
     ).toThrow(/require i18n/);
     expect(() =>
-      normalizeCreateOptions({ directory: 'starter', references: 'all' }),
-    ).toThrow(/EffectTS references require/);
+      normalizeCreateOptions({
+        directory: 'starter',
+        // @ts-expect-error `effect` is no longer a backend runtime.
+        backendRuntime: 'effect',
+      }),
+    ).toThrow(/Unknown backend runtime/);
+    expect(() =>
+      normalizeCreateOptions({
+        directory: 'starter',
+        // @ts-expect-error EffectTS references are no longer vendored.
+        references: 'all',
+      }),
+    ).toThrow(/Unknown references selection/);
   });
 
   it('keeps npm dependencies when a CraftTS source reference is vendored', async () => {
@@ -302,61 +302,6 @@ describe('createCraftProject', () => {
     ).toContain('badge: [');
   });
 
-  it('keeps npm dependencies when both CraftTS and EffectTS references are vendored', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'craft-ts-both-references-'));
-    temporaryDirectories.push(root);
-    for (const name of ['craft-ts', 'effect-ts']) {
-      const reference = join(root, `starter/.references/${name}`);
-      await mkdir(reference, { recursive: true });
-      await writeFile(join(reference, 'README.md'), name);
-    }
-
-    const result = await createCraftProject({
-      directory: 'starter',
-      rootDir: root,
-      agents: ['codex'],
-      frontendRuntime: 'effect',
-      references: 'all',
-      cloneCraftTs: true,
-      cloneEffectTs: true,
-      i18n: 'none',
-      force: true,
-    });
-    const packageJson = JSON.parse(
-      await readFile(join(result.directory, 'package.json'), 'utf8'),
-    ) as {
-      dependencies: Record<string, string>;
-    };
-
-    expect(packageJson.dependencies['effect']).toBe('^4.0.0-rc.112');
-    expect(packageJson.dependencies['@craft-ts/effect']).toBe(devToolsRange);
-    expect(
-      Object.values(packageJson.dependencies).every(
-        (value) => !value.startsWith('file:'),
-      ),
-    ).toBe(true);
-    expect(
-      await readFile(join(result.directory, 'tsconfig.json'), 'utf8'),
-    ).not.toContain('.references/');
-    expect(
-      await readFile(join(result.directory, '.vscode/settings.json'), 'utf8'),
-    ).toContain('files.exclude');
-    expect(
-      await readFile(join(result.directory, '.gitignore'), 'utf8'),
-    ).not.toContain('.references/*');
-    const agents = await readFile(join(result.directory, 'AGENTS.md'), 'utf8');
-    expect(agents).toContain('.references/craft-ts');
-    expect(agents).toContain('.references/effect-ts');
-    expect(agents).toContain('.references/effect-ts/.patterns/effect.md');
-    expect(agents).toContain(
-      'application must always import CraftTS and EffectTS from the npm',
-    );
-    expect(agents).toContain('consult BEFORE writing code');
-    expect(agents.indexOf('Local source references')).toBeLessThan(
-      agents.indexOf('## Workflow'),
-    );
-  });
-
   it('omits disabled feature surfaces and returns the effective config', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-minimal-'));
     temporaryDirectories.push(root);
@@ -367,7 +312,6 @@ describe('createCraftProject', () => {
       i18n: 'none',
       designSystem: 'none',
     });
-    expect(result.frontendRuntime).toBe('plain');
     expect(result.backendRuntime).toBe('none');
     expect(result.config.i18n.enabled).toBe(false);
     await expect(
@@ -388,7 +332,7 @@ describe('createCraftProject', () => {
     ).toContain("craftRoute('services'");
     expect(
       await readFile(join(result.directory, 'AGENTS.md'), 'utf8'),
-    ).toContain('Effect is not selected');
+    ).toContain('CraftTS has no Effect adapter');
   });
 
   it('uses a local delayed welcome response when no backend is configured', async () => {
@@ -415,21 +359,6 @@ describe('createCraftProject', () => {
     expect(api).toContain('title:');
     expect(homePage).toContain('String((yield* welcomeQuery.value())?.title)');
     expect(homePage).toContain('String((yield* welcomeQuery.value())?.body)');
-
-    const effectResult = await createCraftProject({
-      directory: 'effect-starter',
-      rootDir: root,
-      mode: 'effect',
-      agents: [],
-      i18n: 'none',
-      designSystem: 'none',
-    });
-    const effectDomain = await readFile(
-      join(effectResult.directory, 'src/app/domain.ts'),
-      'utf8',
-    );
-    expect(effectDomain).not.toContain("fetch('/api/welcome')");
-    expect(effectDomain).toContain("Effect.sleep('10 millis')");
   });
 
   it('initializes Git and ignores generated local artifacts', async () => {
@@ -460,7 +389,7 @@ describe('createCraftProject', () => {
   });
 
   it('creates a framework-independent plain starter with the complete quality gate', async () => {
-    const result = await createFixture('plain');
+    const result = await createFixture();
     const packageJson = JSON.parse(
       await readFile(join(result.directory, 'package.json'), 'utf8'),
     ) as {
@@ -470,14 +399,13 @@ describe('createCraftProject', () => {
       scripts: Record<string, string>;
     };
 
-    expect(result.mode).toBe('plain');
     expect(packageJson.dependencies['@craft-ts/core']).toBeDefined();
     expect(packageJson.dependencies['@craft-ts/i18n']).toBeDefined();
     expect(packageJson.dependencies['@craft-ts/i18n-effect']).toBeUndefined();
     expect(packageJson.dependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies?.['typescript']).toBe('^6.0.3');
-    // Every variant type-checks with TypeScript 7, Effect or not.
+    // Every variant type-checks with TypeScript 7.
     expect(packageJson.devDependencies?.['@typescript/native']).toBe(
       workspaceTypeScriptNative,
     );
@@ -652,60 +580,54 @@ describe('createCraftProject', () => {
     ).toContain('CraftTS project');
   });
 
-  it.each(['plain', 'effect'] as const)(
-    'enables fixed component provider lists in a generated %s app',
-    async (mode) => {
-      const result = await createFixture(mode, []);
-      const eslint = await localEslint(result.directory);
-      const effective = await eslint.calculateConfigForFile(
-        join(result.directory, 'src/app/home-page.ts'),
-      );
-      expect(
-        effective.rules['craft-ts/require-fixed-component-provider-list'],
-      ).toEqual([2]);
-      expect(
-        effective.rules['craft-ts/prefer-stable-dynamic-providers'],
-      ).toEqual([1]);
-    },
-  );
+  it('enables fixed component provider lists in a generated app', async () => {
+    const result = await createFixture([]);
+    const eslint = await localEslint(result.directory);
+    const effective = await eslint.calculateConfigForFile(
+      join(result.directory, 'src/app/home-page.ts'),
+    );
+    expect(
+      effective.rules['craft-ts/require-fixed-component-provider-list'],
+    ).toEqual([2]);
+    expect(effective.rules['craft-ts/prefer-stable-dynamic-providers']).toEqual(
+      [1],
+    );
+  });
 
-  it.each(['plain', 'effect'] as const)(
-    'lets a generated %s app declare an unused _-prefixed input contract',
-    async (mode) => {
-      const result = await createFixture(mode, []);
-      expect(
-        await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
-      ).toContain(
-        "'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]",
-      );
+  it('lets a generated app declare an unused _-prefixed input contract', async () => {
+    const result = await createFixture([]);
+    expect(
+      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+    ).toContain(
+      "'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]",
+    );
 
-      // A component may declare its inputs before its template reads them.
-      const file = join(result.directory, 'src/app/badge.ts');
-      await writeFile(
-        file,
-        [
-          'export function badge(_inputs: { tone: string }): string {',
-          '  const unread = 1;',
-          "  return 'badge';",
-          '}',
-          '',
-        ].join('\n'),
-      );
-      const [report] = await (
-        await localEslint(result.directory)
-      ).lintFiles([file]);
-      const unused = report.messages.filter(
-        (message) => message.ruleId === '@typescript-eslint/no-unused-vars',
-      );
-      // `_inputs` is ignored; an unprefixed local is still reported.
-      expect(
-        unused.map((message) => /^'([^']+)'/.exec(message.message)?.[1]),
-      ).toEqual(['unread']);
-    },
-  );
+    // A component may declare its inputs before its template reads them.
+    const file = join(result.directory, 'src/app/badge.ts');
+    await writeFile(
+      file,
+      [
+        'export function badge(_inputs: { tone: string }): string {',
+        '  const unread = 1;',
+        "  return 'badge';",
+        '}',
+        '',
+      ].join('\n'),
+    );
+    const [report] = await (
+      await localEslint(result.directory)
+    ).lintFiles([file]);
+    const unused = report.messages.filter(
+      (message) => message.ruleId === '@typescript-eslint/no-unused-vars',
+    );
+    // `_inputs` is ignored; an unprefixed local is still reported.
+    expect(
+      unused.map((message) => /^'([^']+)'/.exec(message.message)?.[1]),
+    ).toEqual(['unread']);
+  });
 
   it('ships a design system the build plugin can actually emit', async () => {
-    const result = await createFixture('plain', ['codex']);
+    const result = await createFixture(['codex']);
     const packageJson = JSON.parse(
       await readFile(join(result.directory, 'package.json'), 'utf8'),
     ) as {
@@ -796,7 +718,7 @@ describe('createCraftProject', () => {
   });
 
   it('generates Claude Code instructions and skills', async () => {
-    const result = await createFixture('plain', ['claude-code']);
+    const result = await createFixture(['claude-code']);
     const instructions = await readFile(
       join(result.directory, 'CLAUDE.md'),
       'utf8',
@@ -823,7 +745,7 @@ describe('createCraftProject', () => {
   });
 
   it('points Claude Code at the graph before a Grep, without blocking it', async () => {
-    const result = await createFixture('plain', ['claude-code']);
+    const result = await createFixture(['claude-code']);
     const settings = JSON.parse(
       await readFile(join(result.directory, '.claude/settings.json'), 'utf8'),
     ) as {
@@ -853,10 +775,10 @@ describe('createCraftProject', () => {
   });
 
   it('names the graph tools at session start for Codex, Cursor and Gemini', async () => {
-    const codex = await createFixture('plain', ['codex']);
-    const cursor = await createFixture('plain', ['cursor']);
+    const codex = await createFixture(['codex']);
+    const cursor = await createFixture(['cursor']);
     // Gemini files are written for the cloud-code agent.
-    const gemini = await createFixture('plain', ['cloud-code']);
+    const gemini = await createFixture(['cloud-code']);
 
     const codexHooks = JSON.parse(
       await readFile(join(codex.directory, '.codex/hooks.json'), 'utf8'),
@@ -890,7 +812,7 @@ describe('createCraftProject', () => {
   });
 
   it('runs the hook script in every agent flavour', async () => {
-    const result = await createFixture('plain', ['claude-code']);
+    const result = await createFixture(['claude-code']);
     const script = join(result.directory, '.claude/hooks/graph-first.mjs');
     // execFileSync throws on a non-zero exit, so a hook that crashes — or that
     // no longer parses — fails the suite instead of failing silently in a
@@ -967,218 +889,6 @@ describe('createCraftProject', () => {
     );
   });
 
-  it('creates an Effect v4 starter with a separate Effect skill and Layer boundary', async () => {
-    const result = await createFixture('effect', ['codex']);
-    const packageJson = JSON.parse(
-      await readFile(join(result.directory, 'package.json'), 'utf8'),
-    ) as {
-      dependencies: Record<string, string>;
-      devDependencies: Record<string, string>;
-    };
-
-    expect(packageJson.dependencies['effect']).toBe('^4.0.0-rc.112');
-    expect(packageJson.dependencies['@craft-ts/effect']).toBeDefined();
-    expect(packageJson.dependencies['@craft-ts/i18n']).toBeDefined();
-    expect(packageJson.dependencies['@craft-ts/i18n-effect']).toBeDefined();
-    expect(packageJson.devDependencies?.['@effect/tsgo']).toBe('^0.24.3');
-    expect(packageJson.devDependencies?.['aria-query']).toBe('^5.3.2');
-    expect(packageJson.devDependencies?.['typescript']).toBe('^6.0.3');
-    // Every variant type-checks with TypeScript 7, Effect or not.
-    expect(packageJson.devDependencies?.['@typescript/native']).toBe(
-      workspaceTypeScriptNative,
-    );
-    expect(
-      await readFile(join(result.directory, 'src/app/domain.ts'), 'utf8'),
-    ).toContain('Layer.succeed');
-    expect(
-      await readFile(join(result.directory, 'tsconfig.effect.json'), 'utf8'),
-    ).toContain('@effect/language-service');
-    const appConfig = await readFile(
-      join(result.directory, 'src/app/app.config.ts'),
-      'utf8',
-    );
-    expect(appConfig).toContain(
-      'Layer.mergeAll(WelcomeRepositoryLive, i18nLayer)',
-    );
-    expect(appConfig).toContain("  withProviders,\n} from '@craft-ts/core';");
-    expect(appConfig).not.toContain('provideCraftRootComponent, withProviders');
-    expect(
-      await readFile(join(result.directory, 'src/i18n/effect.ts'), 'utf8'),
-    ).toContain('translateEffectRaw<AppLocales, Key>');
-    expect(
-      await readFile(join(result.directory, 'src/app/home-page.ts'), 'utf8'),
-    ).toContain("I18n.translate('order.summary'");
-    const homePage = await readFile(
-      join(result.directory, 'src/app/home-page.ts'),
-      'utf8',
-    );
-    expect(homePage).toContain('readWelcomeField');
-    expect(homePage).toContain(
-      "import { craftComputed, craftService, withProviders } from '@craft-ts/core';",
-    );
-    expect(homePage).toContain('welcomeQuery.errorText');
-    expect(homePage).not.toContain('welcomeQuery.errorMessage()');
-    expect(homePage).not.toContain('const welcome =');
-    expect(
-      await readFile(
-        join(result.directory, '.agents/skills/craft-ts-effect-v4/SKILL.md'),
-        'utf8',
-      ),
-    ).toContain('Effect v4');
-    expect(
-      await readFile(
-        join(result.directory, '.agents/skills/craft-ts-effect-v4/SKILL.md'),
-        'utf8',
-      ),
-    ).toContain('Effect.fnUntraced');
-    expect(
-      await readFile(
-        join(result.directory, '.agents/skills/craft-ts-effect-v4/SKILL.md'),
-        'utf8',
-      ),
-    ).toContain('return yield*');
-    expect(
-      await readFile(join(result.directory, 'README.md'), 'utf8'),
-    ).toContain('effect-check');
-    expect(
-      await readFile(
-        join(result.directory, '.github/workflows/ci.yml'),
-        'utf8',
-      ),
-    ).toContain('npm run effect-check');
-    expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
-    ).toContain('craftRules.configs.effect.rules');
-    expect(
-      await readFile(
-        join(result.directory, '.agents/skills/craft-ts-effect-v4/SKILL.md'),
-        'utf8',
-      ),
-    ).toContain('route-level');
-  });
-
-  it('shares Effect i18n helpers with an Effect backend and plain frontend', async () => {
-    const root = await mkdtemp(
-      join(tmpdir(), 'craft-ts-create-backend-effect-'),
-    );
-    temporaryDirectories.push(root);
-    const result = await createCraftProject({
-      directory: 'starter',
-      rootDir: root,
-      agents: [],
-      frontendRuntime: 'plain',
-      backendRuntime: 'effect',
-      i18n: 'strict',
-    });
-
-    expect(result.frontendRuntime).toBe('plain');
-    expect(result.backendRuntime).toBe('effect');
-    const agents = await readFile(join(result.directory, 'AGENTS.md'), 'utf8');
-    expect(agents).toContain('Frontend runtime: **plain**');
-    expect(agents).toContain('Backend runtime: **effect**');
-    expect(agents).toContain('The browser runtime is plain');
-    expect(
-      await readFile(
-        join(result.directory, 'src/server/application.ts'),
-        'utf8',
-      ),
-    ).toContain('executeEffect');
-    expect(
-      await readFile(
-        join(result.directory, 'src/server/application.ts'),
-        'utf8',
-      ),
-    ).toContain('runtimeLayer');
-    const nodeHttp = await readFile(
-      join(result.directory, 'src/server/node-http.ts'),
-      'utf8',
-    );
-    expect(nodeHttp).toContain('new ReadableStream<Uint8Array>');
-    expect(nodeHttp).not.toMatch(/\bas\s+/);
-    expect(
-      await readFile(join(result.directory, 'src/server/server.ts'), 'utf8'),
-    ).not.toContain('IncomingMessage');
-    expect(
-      await readFile(
-        join(result.directory, 'src/starter.fn-serveur.ts'),
-        'utf8',
-      ),
-    ).toContain('ServerFunctionSuccess');
-    expect(
-      await readFile(
-        join(result.directory, 'src/starter.fn-serveur.ts'),
-        'utf8',
-      ),
-    ).toContain('.use(starterMiddleware)');
-    expect(
-      await readFile(join(result.directory, 'src/app/app.ts'), 'utf8'),
-    ).not.toMatch(
-      /@craft-ts\/effect|from ['"]effect['"]|provideLayer|queryEffect/,
-    );
-    expect(
-      await readFile(join(result.directory, 'src/server/i18n.ts'), 'utf8'),
-    ).toContain("from '@craft-ts/i18n-effect'");
-    await expect(
-      readFile(join(result.directory, 'src/i18n/effect.ts'), 'utf8'),
-    ).rejects.toThrow();
-    expect(
-      await readFile(
-        join(result.directory, 'src/server/application.ts'),
-        'utf8',
-      ),
-    ).toContain('Layer.mergeAll(StarterRepositoryLive, serverI18nLayer)');
-    await expect(
-      readFile(join(result.directory, 'src/i18n/effect-layer.ts'), 'utf8'),
-    ).rejects.toThrow();
-  });
-
-  it('uses the Craft query helper for an Effect frontend calling a server function', async () => {
-    const root = await mkdtemp(
-      join(tmpdir(), 'craft-ts-create-effect-frontend-promise-backend-'),
-    );
-    temporaryDirectories.push(root);
-    const result = await createCraftProject({
-      directory: 'starter',
-      rootDir: root,
-      agents: [],
-      frontendRuntime: 'effect',
-      backendRuntime: 'promise',
-      i18n: 'strict',
-    });
-    const homePage = await readFile(
-      join(result.directory, 'src/app/home-page.ts'),
-      'utf8',
-    );
-
-    expect(homePage).toContain(
-      "import { HomePageViewModel } from './home-page.service';",
-    );
-    expect(homePage).not.toContain("import { query } from '@craft-ts/core';");
-    expect(homePage).toContain('yield* welcomeQuery.value()');
-    const homePageService = await readFile(
-      join(result.directory, 'src/app/home-page.service.ts'),
-      'utf8',
-    );
-    expect(homePageService).toContain(
-      "import { craftService, query } from '@craft-ts/core';",
-    );
-    expect(homePageService).toContain(
-      "function* () { return yield* getStarterMessage({ filter: 'starter' }); }",
-    );
-    expect(homePage).not.toContain('queryEffect');
-    expect(homePage).not.toContain('Effect.tryPromise');
-    expect(homePage).not.toContain("from './api'");
-    await expect(
-      readFile(join(result.directory, 'src/app/api.ts'), 'utf8'),
-    ).rejects.toThrow();
-    await expect(
-      readFile(join(result.directory, 'src/app/domain.ts'), 'utf8'),
-    ).rejects.toThrow();
-    expect(
-      await readFile(join(result.directory, 'src/app/app.config.ts'), 'utf8'),
-    ).not.toContain('WelcomeRepositoryLive');
-  });
-
   it('generates the plain server client without a type assertion', async () => {
     const root = await mkdtemp(
       join(tmpdir(), 'craft-ts-create-backend-promise-'),
@@ -1188,7 +898,6 @@ describe('createCraftProject', () => {
       directory: 'starter',
       rootDir: root,
       agents: [],
-      frontendRuntime: 'plain',
       backendRuntime: 'promise',
       i18n: 'none',
       designSystem: 'none',
@@ -1243,7 +952,57 @@ describe('createCraftProject', () => {
     // `@craft-ts/core/server` imports `effect`, an optional peer of core.
     expect(packageJson.dependencies['effect']).toBe('^4.0.0-rc.112');
     expect(packageJson.dependencies['@craft-ts/effect']).toBeUndefined();
+    const agents = await readFile(join(result.directory, 'AGENTS.md'), 'utf8');
+    expect(agents).toContain('Backend runtime: **promise**');
+    const nodeHttp = await readFile(
+      join(result.directory, 'src/server/node-http.ts'),
+      'utf8',
+    );
+    expect(nodeHttp).toContain('new ReadableStream<Uint8Array>');
+    expect(nodeHttp).not.toMatch(/\bas\s+/);
+    expect(
+      await readFile(join(result.directory, 'src/server/server.ts'), 'utf8'),
+    ).not.toContain('IncomingMessage');
+    expect(homePage).toContain('yield* welcomeQuery.value()');
   });
+
+  it.each([{ backendRuntime: 'none' }, { backendRuntime: 'promise' }] as const)(
+    'never emits an Effect adapter ($backendRuntime backend)',
+    async ({ backendRuntime }) => {
+      const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-no-effect-'));
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: ['codex', 'claude-code'],
+        backendRuntime,
+        i18n: 'strict',
+      });
+      const packageJson = await readFile(
+        join(result.directory, 'package.json'),
+        'utf8',
+      );
+      expect(packageJson).not.toMatch(
+        /@craft-ts\/(?:effect|i18n-effect|stream-effect)|@effect\//,
+      );
+      const sources = await generatedTypeScriptSources(result.directory);
+      expect(
+        sources
+          .filter(([, source]) =>
+            /@craft-ts\/(?:effect|i18n-effect|stream-effect)/.test(source),
+          )
+          .map(([file]) => file),
+      ).toEqual([]);
+      for (const absent of [
+        'tsconfig.effect.json',
+        'scripts/run-effect-tsgo.mjs',
+        '.agents/skills/craft-ts-effect-v4/SKILL.md',
+        '.claude/skills/craft-ts-effect-v4/SKILL.md',
+      ]) {
+        expect(existsSync(join(result.directory, absent))).toBe(false);
+      }
+    },
+  );
 
   it('generates explicit locale parity and strict i18n scripts', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-i18n-'));
@@ -1251,7 +1010,6 @@ describe('createCraftProject', () => {
     const result = await createCraftProject({
       directory: 'starter',
       rootDir: root,
-      mode: 'plain',
       agents: [],
       locales: ['en-US', 'fr-FR'],
       defaultLocale: 'fr-FR',
@@ -1540,17 +1298,13 @@ describe('createCraftProject', () => {
  * contrast guarantee at all.
  */
 describe('the contrast guarantee in a generated project', () => {
-  const typedCssStarter = async (
-    workspace: 'standalone' | 'nx',
-    mode: 'plain' | 'effect',
-  ) => {
+  const typedCssStarter = async (workspace: 'standalone' | 'nx') => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-contrast-'));
     temporaryDirectories.push(root);
     return createCraftProject({
       directory: workspace === 'nx' ? 'apps/starter' : 'starter',
       rootDir: root,
       workspace,
-      mode,
       agents: [],
       i18n: 'none',
       designSystem: 'basic',
@@ -1558,15 +1312,10 @@ describe('the contrast guarantee in a generated project', () => {
     });
   };
 
-  it.each([
-    ['standalone', 'plain'],
-    ['standalone', 'effect'],
-    ['nx', 'plain'],
-    ['nx', 'effect'],
-  ] as const)(
-    'generates a named palette and a hovered axis (%s / %s)',
-    async (workspace, mode) => {
-      const result = await typedCssStarter(workspace, mode);
+  it.each(['standalone', 'nx'] as const)(
+    'generates a named palette and a hovered axis (%s)',
+    async (workspace) => {
+      const result = await typedCssStarter(workspace);
       const sheet = await readFile(
         join(result.directory, 'src/app/ui/ui.style.ts'),
         'utf8',
@@ -1584,7 +1333,7 @@ describe('the contrast guarantee in a generated project', () => {
   );
 
   it('runs a real analysis under style:check, not a file-existence test', async () => {
-    const result = await typedCssStarter('standalone', 'plain');
+    const result = await typedCssStarter('standalone');
     const script = await readFile(
       join(result.directory, 'scripts/style-check.mjs'),
       'utf8',
@@ -1603,21 +1352,21 @@ describe('the contrast guarantee in a generated project', () => {
   });
 
   it('switches on the typedCss lint preset', async () => {
-    const withTypedCss = await typedCssStarter('standalone', 'plain');
+    const withTypedCss = await typedCssStarter('standalone');
     expect(
       await readFile(join(withTypedCss.directory, 'eslint.config.mjs'), 'utf8'),
     ).toContain('craftRules.configs.typedCss.rules');
   });
 
   it('writes the dump where style:check looks for it', async () => {
-    const result = await typedCssStarter('standalone', 'plain');
+    const result = await typedCssStarter('standalone');
     expect(
       await readFile(join(result.directory, 'vite.config.ts'), 'utf8'),
     ).toContain("dumpPath: '.craft/style-graph.json'");
   });
 
   it('puts style:check in the generated CI', async () => {
-    const result = await typedCssStarter('standalone', 'plain');
+    const result = await typedCssStarter('standalone');
     expect(
       await readFile(
         join(result.directory, '.github/workflows/ci.yml'),
@@ -1660,7 +1409,7 @@ describe('the contrast guarantee in a generated project', () => {
   });
 
   it('emits an architecture suite that reads the style dump', async () => {
-    const result = await typedCssStarter('standalone', 'plain');
+    const result = await typedCssStarter('standalone');
     const loadGraph = await readFile(
       join(result.directory, 'architecture/load-graph.ts'),
       'utf8',
@@ -1695,209 +1444,178 @@ describe('parseCreateAgents', () => {
   });
 });
 
-it.each(['plain', 'effect'] as const)(
-  'enables reactive forNode index checks in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const config = await readFile(
-      join(result.directory, 'eslint.config.mjs'),
+it('enables reactive forNode index checks in generated apps', async () => {
+  const result = await createFixture();
+  const config = await readFile(
+    join(result.directory, 'eslint.config.mjs'),
+    'utf8',
+  );
+  expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
+  const rules = require('../../eslint-rules/index.cjs');
+  expect(rules.configs.plainFrontend.rules['craft-ts/no-raw-for-index']).toBe(
+    'error',
+  );
+  const eslint = await localEslint(result.directory);
+  const effective = await eslint.calculateConfigForFile('src/app/app.ts');
+  expect(
+    effective.rules['craft-ts/no-positional-form-binding-in-keyed-row'],
+  ).toEqual([2]);
+  expect(
+    await readFile(
+      join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
       'utf8',
-    );
-    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
-    expect(config).toContain(`craftRules.configs.${preset}.rules`);
-    const rules = require('../../eslint-rules/index.cjs');
-    expect(rules.configs[preset].rules['craft-ts/no-raw-for-index']).toBe(
-      'error',
-    );
-    const eslint = await localEslint(result.directory);
-    const effective = await eslint.calculateConfigForFile('src/app/app.ts');
-    expect(
-      effective.rules['craft-ts/no-positional-form-binding-in-keyed-row'],
-    ).toEqual([2]);
-    expect(
-      await readFile(
-        join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
-        'utf8',
+    ),
+  ).toContain('use the same stable ID for forNode track and for writes');
+});
+
+it('requires Craft field bindings for submitted drafts in generated apps', async () => {
+  const result = await createFixture();
+  const eslint = await localEslint(result.directory);
+  const effective = await eslint.calculateConfigForFile('src/app/app.ts');
+  expect(
+    effective.rules['craft-ts/require-craft-fields-in-submitted-forms'],
+  ).toEqual([2]);
+  expect(
+    await readFile(
+      join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
+      'utf8',
+    ),
+  ).toContain('When a form commits a draft on submit');
+});
+
+it('requires generator insertions that never return in generated apps', async () => {
+  const result = await createFixture();
+  const config = await readFile(
+    join(result.directory, 'eslint.config.mjs'),
+    'utf8',
+  );
+  expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
+  const rules = require('../../eslint-rules/index.cjs');
+  expect(
+    rules.configs.plainFrontend.rules['craft-ts/no-insertion-return'],
+  ).toBe('error');
+});
+
+it('keeps state insertion mutators private in generated apps', async () => {
+  const result = await createFixture();
+  const config = await readFile(
+    join(result.directory, 'eslint.config.mjs'),
+    'utf8',
+  );
+  expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
+  const rules = require('../../eslint-rules/index.cjs');
+  expect(
+    rules.configs.plainFrontend.rules['craft-ts/no-external-state-mutator'],
+  ).toBe('error');
+});
+
+it('rejects component inputs named like a host property in generated apps', async () => {
+  const result = await createFixture();
+  const config = await readFile(
+    join(result.directory, 'eslint.config.mjs'),
+    'utf8',
+  );
+  expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
+  const rules = require('../../eslint-rules/index.cjs');
+  expect(
+    rules.configs.plainFrontend.rules[
+      'craft-ts/no-reserved-component-input-name'
+    ],
+  ).toBe('error');
+});
+
+it('enables explicit Craft state checks in generated apps', async () => {
+  const result = await createFixture();
+  const config = await readFile(
+    join(result.directory, 'eslint.config.mjs'),
+    'utf8',
+  );
+  expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
+  const rules = require('../../eslint-rules/index.cjs');
+  expect(
+    rules.configs.plainFrontend.rules['craft-ts/no-implicit-craft-state'],
+  ).toBe('error');
+});
+
+it('inherits the Craft reader fallback rule in generated apps', async () => {
+  const result = await createFixture();
+  const eslint = await localEslint(result.directory);
+  const config = await eslint.calculateConfigForFile('src/app/app.ts');
+  expect(config.rules?.['craft-ts/no-yield-star-nullish-fallback']).toEqual([
+    2,
+  ]);
+  expect(
+    config.rules?.['craft-ts/prefer-settled-resource-read'],
+  ).toBeUndefined();
+});
+
+it('reports nested ternaries but accepts guards and a single ternary in generated apps', async () => {
+  const result = await createFixture();
+  const sourcePath = 'src/app/label-example.ts';
+  const fixture = join(result.directory, sourcePath);
+  // Typed linting builds its program on the first lint, and in single-run
+  // mode (CI=true) never rebuilds it: the file must exist before that.
+  await writeFile(fixture, `export const label = 'ready';\n`);
+  const lint = await localEslint(result.directory);
+  const starterReports = await lint.lintFiles(['src/**/*.ts']);
+  expect(starterReports.length).toBeGreaterThan(0);
+  expect(
+    starterReports.flatMap(({ messages }) =>
+      messages.filter(
+        ({ fatal, ruleId }) => fatal || ruleId === 'no-nested-ternary',
       ),
-    ).toContain('use the same stable ID for forNode track and for writes');
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'requires Craft field bindings for submitted drafts in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const eslint = await localEslint(result.directory);
-    const effective = await eslint.calculateConfigForFile('src/app/app.ts');
-    expect(
-      effective.rules['craft-ts/require-craft-fields-in-submitted-forms'],
-    ).toEqual([2]);
-    expect(
-      await readFile(
-        join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
-        'utf8',
-      ),
-    ).toContain('When a form commits a draft on submit');
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'requires generator insertions that never return in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const config = await readFile(
-      join(result.directory, 'eslint.config.mjs'),
-      'utf8',
+    ),
+  ).toEqual([]);
+  async function diagnostics(source: string) {
+    await writeFile(fixture, source);
+    const [report] = await lint.lintFiles([sourcePath]);
+    expect(report.messages.filter((message) => message.fatal)).toEqual([]);
+    return report.messages.filter(
+      ({ ruleId }) => ruleId === 'no-nested-ternary',
     );
-    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
-    expect(config).toContain(`craftRules.configs.${preset}.rules`);
-    const rules = require('../../eslint-rules/index.cjs');
-    expect(rules.configs[preset].rules['craft-ts/no-insertion-return']).toBe(
-      'error',
-    );
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'keeps state insertion mutators private in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const config = await readFile(
-      join(result.directory, 'eslint.config.mjs'),
-      'utf8',
-    );
-    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
-    expect(config).toContain(`craftRules.configs.${preset}.rules`);
-    const rules = require('../../eslint-rules/index.cjs');
-    expect(
-      rules.configs[preset].rules['craft-ts/no-external-state-mutator'],
-    ).toBe('error');
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'rejects component inputs named like a host property in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const config = await readFile(
-      join(result.directory, 'eslint.config.mjs'),
-      'utf8',
-    );
-    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
-    expect(config).toContain(`craftRules.configs.${preset}.rules`);
-    const rules = require('../../eslint-rules/index.cjs');
-    expect(
-      rules.configs[preset].rules['craft-ts/no-reserved-component-input-name'],
-    ).toBe('error');
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'enables explicit Craft state checks in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const config = await readFile(
-      join(result.directory, 'eslint.config.mjs'),
-      'utf8',
-    );
-    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
-    expect(config).toContain(`craftRules.configs.${preset}.rules`);
-    const rules = require('../../eslint-rules/index.cjs');
-    expect(
-      rules.configs[preset].rules['craft-ts/no-implicit-craft-state'],
-    ).toBe('error');
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'inherits the Craft reader fallback rule in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const eslint = await localEslint(result.directory);
-    const config = await eslint.calculateConfigForFile('src/app/app.ts');
-    expect(config.rules?.['craft-ts/no-yield-star-nullish-fallback']).toEqual([
-      2,
-    ]);
-    expect(
-      config.rules?.['craft-ts/prefer-settled-resource-read'],
-    ).toBeUndefined();
-  },
-);
-
-it.each(['plain', 'effect'] as const)(
-  'reports nested ternaries but accepts guards and a single ternary in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const sourcePath = 'src/app/label-example.ts';
-    const fixture = join(result.directory, sourcePath);
-    // Typed linting builds its program on the first lint, and in single-run
-    // mode (CI=true) never rebuilds it: the file must exist before that.
-    await writeFile(fixture, `export const label = 'ready';\n`);
-    const lint = await localEslint(result.directory);
-    const starterReports = await lint.lintFiles(['src/**/*.ts']);
-    expect(starterReports.length).toBeGreaterThan(0);
-    expect(
-      starterReports.flatMap(({ messages }) =>
-        messages.filter(
-          ({ fatal, ruleId }) => fatal || ruleId === 'no-nested-ternary',
-        ),
-      ),
-    ).toEqual([]);
-    async function diagnostics(source: string) {
-      await writeFile(fixture, source);
-      const [report] = await lint.lintFiles([sourcePath]);
-      expect(report.messages.filter((message) => message.fatal)).toEqual([]);
-      return report.messages.filter(
-        ({ ruleId }) => ruleId === 'no-nested-ternary',
-      );
-    }
-    expect(
-      await diagnostics(`
+  }
+  expect(
+    await diagnostics(`
       export const label = (loading: boolean, failed: boolean) =>
         loading ? 'loading' : failed ? 'failed' : 'ready';
     `),
-    ).toEqual([expect.objectContaining({ severity: 2 })]);
-    expect(
-      await diagnostics(`
+  ).toEqual([expect.objectContaining({ severity: 2 })]);
+  expect(
+    await diagnostics(`
       export function label(loading: boolean, failed: boolean) {
         if (loading) return 'loading';
         return failed ? 'failed' : 'ready';
       }
     `),
-    ).toEqual([]);
-    const effective = await lint.calculateConfigForFile(
-      'src/app/label-example.spec.ts',
-    );
-    expect(effective.rules?.['no-nested-ternary']).toBeUndefined();
-  },
-);
+  ).toEqual([]);
+  const effective = await lint.calculateConfigForFile(
+    'src/app/label-example.spec.ts',
+  );
+  expect(effective.rules?.['no-nested-ternary']).toBeUndefined();
+});
 
-it.each(['plain', 'effect'] as const)(
-  'enables lifecycle review and the right frontend boundary in generated %s apps',
-  async (mode) => {
-    const result = await createFixture(mode);
-    const config = await readFile(
-      join(result.directory, 'eslint.config.mjs'),
-      'utf8',
-    );
-    const preset = mode === 'effect' ? 'effect' : 'plainFrontend';
-    expect(config).toContain(`craftRules.configs.${preset}.rules`);
-    const { configs } = require('../../eslint-rules/index.cjs');
-    expect(configs[preset].rules).toMatchObject({
-      'craft-ts/server-function-client-match': 'error',
-      'craft-ts/prefer-insert-state-react-on-mutation': 'error',
-      'craft-ts/no-attempt-params-replay': 'error',
-      'craft-ts/require-listener-cleanup': 'warn',
-      'craft-ts/no-mutation-bound-to-state': 'warn',
-      'craft-ts/no-event-started-timer': 'warn',
-    });
-    expect(configs[preset].rules['craft-ts/no-effect-import-in-frontend']).toBe(
-      mode === 'plain' ? 'error' : undefined,
-    );
-    expect(
-      configs.recommended.rules['craft-ts/no-effect-import-in-frontend'],
-    ).toBeUndefined();
-    expect(config).toContain("'src/server/**/*.ts'");
-    expect(config).toContain("'src/**/*.fn-serveur.ts'");
-  },
-);
+it('enables lifecycle review and the right frontend boundary in generated apps', async () => {
+  const result = await createFixture();
+  const config = await readFile(
+    join(result.directory, 'eslint.config.mjs'),
+    'utf8',
+  );
+  expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
+  const { configs } = require('../../eslint-rules/index.cjs');
+  expect(configs.plainFrontend.rules).toMatchObject({
+    'craft-ts/server-function-client-match': 'error',
+    'craft-ts/prefer-insert-state-react-on-mutation': 'error',
+    'craft-ts/no-attempt-params-replay': 'error',
+    'craft-ts/require-listener-cleanup': 'warn',
+    'craft-ts/no-mutation-bound-to-state': 'warn',
+    'craft-ts/no-event-started-timer': 'warn',
+  });
+  expect(
+    configs.plainFrontend.rules['craft-ts/no-effect-import-in-frontend'],
+  ).toBe('error');
+  expect(
+    configs.recommended.rules['craft-ts/no-effect-import-in-frontend'],
+  ).toBeUndefined();
+  expect(config).toContain("'src/server/**/*.ts'");
+  expect(config).toContain("'src/**/*.fn-serveur.ts'");
+});
