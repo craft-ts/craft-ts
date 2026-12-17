@@ -22,8 +22,11 @@ import { ɵtrackSettledReads } from './craft-settled';
 import type {
   CraftSettledBrand,
   CraftSettledReadMarkers,
+  SettledOriginsOf,
+  WithSettledOrigins,
   ExtractCraftPendingSources,
   ExtractCraftReloadSources,
+  ExtractCraftIdleSources,
 } from './craft-settled';
 import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
 import {
@@ -49,8 +52,8 @@ type CraftComputedGenerator<This, Yielded, T> = (
 
 /**
  * A computation that read a `settledValue` through `yield* settled(...)` inherits
- * its source's two obligations: the async source must be covered by a
- * `pendingNode`, and its exceptions by a `catchNode`. Both travel as the
+ * its source's two obligations: the async source must be answered by an
+ * `asyncStateNode`, and its exceptions by a `catchNode`. Both travel as the
  * {@link CraftSettledBrand} of the resulting signal, so a template rendering it
  * is checked exactly as if it rendered the `settledValue` itself.
  *
@@ -63,8 +66,10 @@ type SettledBrandFromYielded<Yielded> = [
   : CraftSettledBrand<
       ExtractCraftPendingSources<Yielded>,
       ExtractCraftGenExceptions<Yielded>,
-      ExtractCraftReloadSources<Yielded>
-    >;
+      ExtractCraftReloadSources<Yielded>,
+      ExtractCraftIdleSources<Yielded>
+    > &
+      WithSettledOrigins<SettledOriginsOf<Yielded>>;
 
 export type TrackedCraftComputed<
   Name extends string,
@@ -78,7 +83,9 @@ export type TrackedCraftComputed<
     : CraftSettledReadMarkers<
         ExtractCraftPendingSources<Yielded>,
         ExtractCraftGenExceptions<Yielded>,
-        ExtractCraftReloadSources<Yielded>
+        ExtractCraftReloadSources<Yielded>,
+        ExtractCraftIdleSources<Yielded>,
+        SettledOriginsOf<Yielded>
       >
 > &
   ServiceHelperDependencies<ServiceDependencyMapFromYielded<Yielded>> &

@@ -15,6 +15,10 @@ import type {
   CraftSettledExceptionsOf,
   CraftSettledSourcesOf,
   CraftSettledReloadSourcesOf,
+  CraftSettledIdleSourcesOf,
+  CraftSettledReplacedSourcesOf,
+  WithSettledOrigins,
+  SettledOriginsOf,
 } from '../craft-settled';
 import type {
   REACTIVE_VALUE_TYPE,
@@ -447,6 +451,7 @@ type ShortcutDefinedMembers<Value> = [
 type ShortcutNestedKeys<Value> = Exclude<
   keyof Value,
   | keyof CraftSettledBrand
+  | '__craftSettledOrigins__'
   | typeof CRAFT_FIELD_VALIDATION_CASES
   | typeof CRAFT_FIELD_VALIDATORS
 >;
@@ -744,7 +749,7 @@ type IsMethodShortcutMember<Value> = 0 extends 1 & Value
  */
 /**
  * What a settled read advertises (the async source it waits on, the exceptions
- * it may raise): kept on the shortcut so `pendingNode` / `catchNode` still see
+ * it may raise): kept on the shortcut so `asyncStateNode` / `catchNode` still see
  * it when a template binds the member through its shortcut.
  */
 type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
@@ -754,8 +759,13 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
   : CraftSettledBrand<
       CraftSettledSourcesOf<Value>,
       CraftSettledExceptionsOf<Value>,
-      CraftSettledReloadSourcesOf<Value>
-    >) &
+      CraftSettledReloadSourcesOf<Value>,
+      CraftSettledIdleSourcesOf<Value>,
+      [CraftSettledReplacedSourcesOf<Value>] extends [never]
+        ? string
+        : CraftSettledReplacedSourcesOf<Value>
+    > &
+      WithSettledOrigins<SettledOriginsOf<Value>>) &
   // A form field reached through a shortcut keeps the validation metadata its
   // insertions gave it, which `fieldErrorNode` checks its cases against. The
   // carriers are optional, hence the key guard: without it every value matches.

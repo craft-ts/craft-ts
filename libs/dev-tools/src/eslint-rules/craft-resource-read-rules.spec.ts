@@ -54,7 +54,7 @@ describe('Craft resource fallbacks', () => {
         expect.objectContaining({
           ruleId: settled,
           severity: 1,
-          message: expect.stringContaining('pendingNode'),
+          message: expect.stringContaining('asyncStateNode'),
         }),
       ]);
     },

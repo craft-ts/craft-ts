@@ -28,6 +28,7 @@ import {
   type PublicResourceInsertions,
   type MutationInsertionMethods,
   type ResourceReloadSources,
+  type ResourceIdleSources,
   ResourceExceptionConstraints,
 } from './query.core';
 import {
@@ -646,7 +647,8 @@ export type ResourceLikeMutationRef<
             Params,
             Name,
             ResourceLikeMutationExceptionUnion<MutationException>,
-            ResourceReloadSources<Name, Insertions>
+            ResourceReloadSources<Name, Insertions>,
+            Name
           >,
           'reload'
         >;
@@ -656,13 +658,14 @@ export type ResourceLikeMutationRef<
         hasValue(): boolean;
         /**
          * The settled read: never `undefined`, never a value while an exception
-         * is carried — it suspends instead, to the nearest `pendingNode`.
+         * is carried — it suspends instead, and an `asyncStateNode` answers its state.
          */
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
           Name,
           ResourceLikeMutationExceptionUnion<MutationException>,
-          ResourceReloadSources<Name, Insertions>
+          ResourceReloadSources<Name, Insertions>,
+          ResourceIdleSources<Name, Params, 'trigger'>
         >;
       },
       {
@@ -723,7 +726,8 @@ export type ResourceByIdLikeMutationRef<
           Exclude<Value, undefined>,
           Name,
           ResourceLikeMutationExceptionUnion<MutationException>,
-          ResourceReloadSources<Name, Insertions>
+          ResourceReloadSources<Name, Insertions>,
+          ResourceIdleSources<Name, Params, 'trigger'>
         >;
       } & ResourceLikeMutationExceptions<MutationException, GroupIdentifier>)
     | undefined;
@@ -740,7 +744,8 @@ export type ResourceByIdLikeMutationRef<
       Exclude<Value, undefined>,
       Name,
       ResourceLikeMutationExceptionUnion<MutationException>,
-      ResourceReloadSources<Name, Insertions>
+      ResourceReloadSources<Name, Insertions>,
+      ResourceIdleSources<Name, Params, 'trigger'>
     >;
   } & ResourceLikeMutationExceptions<MutationException, GroupIdentifier>;
 } & MergeObjects<
@@ -982,6 +987,7 @@ export function mutation<
     InsertionOutputs<InsertionYielded>,
     {},
     InsertionYielded,
+    Name,
     Name
   >,
 ): PipeableNamedCraftPrimitiveGen<
@@ -1435,6 +1441,7 @@ export function mutation<
     InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded,
+    Name,
     Name
   >,
 ): PipeableNamedCraftPrimitiveGen<
@@ -2028,6 +2035,8 @@ function createMutationRef<
           // only ever see plain params (no-op for source / params-fn / byId modes).
           const rawParams = unwrapMethodParams(param.params);
           const loaderParam = { ...param, params: rawParams };
+          // A previous refusal must not mask this attempt's loading state.
+          setLoaderException(undefined, getIdentifierFromParams(rawParams));
 
           try {
             const step = await executeGeneratorCompatibleFactoryAsync({
@@ -2626,11 +2635,11 @@ function createMutationRef<
           const params = craftUse(
             publicMutationContext.resourceParamsSrc(),
           ) as any;
-          if (params == null) throw new CraftNotSettled(name);
+          if (params == null) throw new CraftNotSettled(name, 'idle');
           const id = mutationConfig.identifier?.(params);
-          if (id == null) throw new CraftNotSettled(name);
+          if (id == null) throw new CraftNotSettled(name, 'idle');
           const selected = publicMutationContext.select(id);
-          if (!selected) throw new CraftNotSettled(name);
+          if (!selected) throw new CraftNotSettled(name, 'idle');
           return craftUse(selected.settledValue());
         }),
         {

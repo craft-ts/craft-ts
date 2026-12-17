@@ -25,6 +25,7 @@ import {
   InsertionsResourcesFactory,
   type PublicResourceInsertions,
   type ResourceReloadSources,
+  type ResourceIdleSources,
 } from './query.core';
 import {
   executeGeneratorCompatibleFactory,
@@ -236,7 +237,8 @@ export type AsyncProcessRef<
             Params,
             Name,
             ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-            ResourceReloadSources<Name, Insertions>
+            ResourceReloadSources<Name, Insertions>,
+            Name
           >;
           readonly value: Signal<Value | undefined>;
           readonly status: Signal<CraftResourceStatus>;
@@ -244,14 +246,15 @@ export type AsyncProcessRef<
           hasValue(): boolean;
           /**
            * The settled read: never `undefined`, never a value while an
-           * exception is carried — it suspends instead, to the nearest
-           * `pendingNode`.
+           * exception is carried — it suspends instead, and an
+           * `asyncStateNode` answers its state.
            */
           readonly settledValue: CraftSettledSignal<
             Exclude<Value, undefined>,
             Name,
             ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-            ResourceReloadSources<Name, Insertions>
+            ResourceReloadSources<Name, Insertions>,
+            ResourceIdleSources<Name, Params, 'trigger'>
           >;
         } & ResourceLikeAsyncProcessExceptions<AsyncProcessExceptions>
       : {},
@@ -294,7 +297,8 @@ export type AsyncProcessRef<
                   Exclude<Value, undefined>,
                   Name,
                   ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-                  ResourceReloadSources<Name, Insertions>
+                  ResourceReloadSources<Name, Insertions>,
+                  ResourceIdleSources<Name, Params, 'trigger'>
                 >;
               } & ResourceLikeAsyncProcessExceptions<
                 AsyncProcessExceptions,
@@ -310,7 +314,8 @@ export type AsyncProcessRef<
               Exclude<Value, undefined>,
               Name,
               ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
-              ResourceReloadSources<Name, Insertions>
+              ResourceReloadSources<Name, Insertions>,
+              ResourceIdleSources<Name, Params, 'trigger'>
             >;
           } & ResourceLikeAsyncProcessExceptions<
             AsyncProcessExceptions,
@@ -721,6 +726,7 @@ export function asyncProcess<
     InsertionOutputs<InsertionYielded>,
     {},
     InsertionYielded,
+    Name,
     Name
   >,
 ): PipeableNamedCraftPrimitiveGen<
@@ -1335,6 +1341,7 @@ export function asyncProcess<
     InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded,
+    Name,
     Name
   >,
 ): PipeableNamedCraftPrimitiveGen<
@@ -1693,6 +1700,7 @@ function createAsyncProcessRef<
           // only ever see plain params (no-op for source / params-fn / byId modes).
           const rawParams = unwrapMethodParams(param.params);
           const loaderParam = { ...param, params: rawParams };
+          setLoaderException(undefined, getIdentifierFromParams(rawParams));
 
           try {
             const step = await executeGeneratorCompatibleFactoryAsync({
@@ -2274,11 +2282,11 @@ function createAsyncProcessRef<
           const params = craftUse(
             publicAsyncContext.resourceParamsSrc(),
           ) as any;
-          if (params == null) throw new CraftNotSettled(name);
+          if (params == null) throw new CraftNotSettled(name, 'idle');
           const id = AsyncProcessConfig.identifier?.(params);
-          if (id == null) throw new CraftNotSettled(name);
+          if (id == null) throw new CraftNotSettled(name, 'idle');
           const selected = publicAsyncContext.select(id);
-          if (!selected) throw new CraftNotSettled(name);
+          if (!selected) throw new CraftNotSettled(name, 'idle');
           return craftUse(selected.settledValue());
         }),
         {

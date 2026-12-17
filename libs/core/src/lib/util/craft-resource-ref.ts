@@ -21,6 +21,7 @@ export type CraftResourceRef<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
 > = {
   /**
    * Returns undefined when the resource has no resolved value or an exception.
@@ -37,13 +38,21 @@ export type CraftResourceRef<
   set(value: Value | undefined): void;
   update(update: (value: Value | undefined) => Value | undefined): void;
   asReadonly(): Omit<
-    CraftResourceRef<Value, Params, Source, Exceptions, ReloadSources>,
+    CraftResourceRef<
+      Value,
+      Params,
+      Source,
+      Exceptions,
+      ReloadSources,
+      IdleSources
+    >,
     'set' | 'update' | 'destroy'
   >;
   readonly settledValue: CraftSettledSignal<
     Exclude<Value, undefined>,
     Source,
     Exceptions,
-    ReloadSources
+    ReloadSources,
+    IdleSources
   >;
 } & CraftResourceRefSpecificState<Value, Params>;

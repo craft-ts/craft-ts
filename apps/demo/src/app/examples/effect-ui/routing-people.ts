@@ -22,6 +22,7 @@ import {
   label,
   li,
   p,
+  asyncStateNode,
   pendingNode,
   section,
   span,
@@ -147,7 +148,10 @@ const EffectPeople = craftComponent('EffectPeople', () =>
         { class: example.list },
         forNode(
           EffectPeopleView.people.settledValue,
-          { track: (person) => person.id },
+          {
+            track: (person) => person.id,
+            empty: () => li('No matching people'),
+          },
           (person) =>
             li(
               { class: example.item },
@@ -174,9 +178,11 @@ const EffectPeople = craftComponent('EffectPeople', () =>
             ),
         ),
       ),
-    ]).pipe(
-      pendingNode.shared(() => p({ class: example.hint }, 'Loading people…')),
-    ),
+    ]).pipe(pendingNode()),
+    asyncStateNode(EffectPeopleView.people, {
+      loading: () => p({ class: example.hint }, 'Loading people…'),
+      reloading: () => p({ class: example.hint }, 'Loading people…'),
+    }),
   ]),
 ).pipe(withProviders(() => [provideEffectPeopleView()]));
 

@@ -5,7 +5,12 @@ import { insertPaginationPlaceholderData } from './insert-pagination-placeholder
 import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
-import { CraftNotSettled, type CraftSettledSourcesOf } from './craft-settled';
+import {
+  CraftNotSettled,
+  type CraftSettledLoadingSourcesOf,
+  type CraftSettledReplacedSourcesOf,
+  type CraftSettledSourcesOf,
+} from './craft-settled';
 import type { CraftResourceStatus } from './util/craft-resource-status';
 import type { YieldableReactiveValue } from './reactive-read';
 
@@ -43,6 +48,13 @@ describe('insertPaginationPlaceholderData', () => {
       expectTypeOf<
         CraftSettledSourcesOf<typeof finalResult.currentPageStatus>
       >().toEqualTypeOf<'finalResult'>();
+      // The placeholder rows answer `loading`: no asyncStateNode is demanded.
+      expectTypeOf<
+        CraftSettledReplacedSourcesOf<typeof finalResult.currentPageStatus>
+      >().toEqualTypeOf<'finalResult'>();
+      expectTypeOf<
+        CraftSettledLoadingSourcesOf<typeof finalResult.currentPageStatus>
+      >().toEqualTypeOf<never>();
       expectTypeOf(finalResult.isPlaceHolderData).toMatchTypeOf<
         YieldableReactiveValue<boolean>
       >();
@@ -80,9 +92,7 @@ describe('insertPaginationPlaceholderData', () => {
 
       // initialValue is returned instead of undefined before the first load
       expect(craftUse(userQuery.currentPageData())).toEqual([]);
-      expect(() => craftUse(userQuery.currentPageStatus())).toThrow(
-        CraftNotSettled,
-      );
+      expect(craftUse(userQuery.currentPageStatus())).toEqual('loading');
       await vi.advanceTimersByTimeAsync(15000);
       expect(craftUse(userQuery.currentPageData())).toEqual([
         { name: 'User1' },
@@ -93,9 +103,7 @@ describe('insertPaginationPlaceholderData', () => {
       expect(craftUse(userQuery.currentPageData())).toEqual([
         { name: 'User1' },
       ]);
-      expect(() => craftUse(userQuery.currentPageStatus())).toThrow(
-        CraftNotSettled,
-      );
+      expect(craftUse(userQuery.currentPageStatus())).toEqual('loading');
       expect(craftUse(userQuery.currentIdentifier())).toEqual('2');
       await vi.advanceTimersByTimeAsync(7000);
       expect(craftUse(userQuery.currentPageData())).toEqual([

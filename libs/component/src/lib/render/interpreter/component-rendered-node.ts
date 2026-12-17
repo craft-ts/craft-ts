@@ -64,6 +64,7 @@ import {
   renderInOwnInjector,
   traceContext,
 } from './render-context';
+import { AsyncStateScope } from './async-state-scope';
 import {
   type RenderedNode,
   keepCleanupError,
@@ -164,6 +165,7 @@ export class ComponentRenderedNode implements RenderedNode {
       declarationContext: declarationContext ?? context,
       directiveNames: directiveNamesOf(definition),
       traceState: this.traceState,
+      asyncStates: new AsyncStateScope(),
     });
     this.componentRenderContext = componentRenderContext;
     this.hostBindings = hostTarget
@@ -372,6 +374,7 @@ export class ComponentRenderedNode implements RenderedNode {
           this.traceState.renderCount += 1;
           const renderTemplate = () =>
             withCraftRenderContext(renderContext, () => {
+              renderContext.asyncStates?.sweep();
               this.resolvedServices.length = 0;
               return renderCraftComponentTemplate(
                 definition,
@@ -857,6 +860,7 @@ export class ComponentRenderedNode implements RenderedNode {
         ),
         () =>
           withCraftRenderContext(renderContext, () => {
+            renderContext.asyncStates?.sweep();
             this.resolvedServices.length = 0;
             return renderCraftComponentTemplate(
               definition,

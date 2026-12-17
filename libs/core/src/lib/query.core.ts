@@ -41,6 +41,34 @@ export interface ReloadInsertion {
 export type ReloadInsertionRequest =
   CraftInsertionMarkerRequest<ReloadInsertion>;
 
+// Intersecting insertion outputs merges the keys of this private map. Keep
+// mutation activity separate from a query's own (possibly later) refresh.
+declare const MUTATION_ACTIVITY: unique symbol;
+export type MutationActivityRequest<
+  Name extends string,
+  Codes extends string,
+> = [Name] extends [never]
+  ? never
+  : string extends Name
+    ? never
+    : CraftInsertionMarkerRequest<{
+        readonly [MUTATION_ACTIVITY]: Readonly<Record<Name, Codes>>;
+      }>;
+export type MutationOrigins<Outputs> = Outputs extends {
+  readonly [MUTATION_ACTIVITY]: infer Names;
+}
+  ? {
+      [Name in keyof Names & string]:
+        | { readonly mutation: Name }
+        | ([Names[Name]] extends [never]
+            ? never
+            : { readonly write: Name; readonly failure: Names[Name] });
+    }[keyof Names & string]
+  : never;
+export type MutationLinks<Outputs> = [MutationOrigins<Outputs>] extends [never]
+  ? unknown
+  : { readonly __craftSettledOrigins__: MutationOrigins<Outputs> };
+
 // Only the insertion context's own reload write carries this phantom yield.
 // A method named `reload` or another boolean write (cancelLoading) is not proof.
 declare const RELOAD_WRITE: unique symbol;
@@ -64,6 +92,25 @@ export type ResourceReloadSources<Name extends string, Outputs> = 0 extends 1 &
     ? Name
     : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
 
+/**
+ * The sources whose settled read may suspend because the resource has not
+ * started: a query whose `params` can resolve to `undefined`, or one that only
+ * runs when its method is called. A mutation or an async process is idle until
+ * it is triggered, whatever its params.
+ */
+export type ResourceIdleSources<
+  Name extends string,
+  Params,
+  Kind extends 'query' | 'trigger' = 'query',
+  IsMethod = false,
+> = Kind extends 'trigger'
+  ? Name
+  : IsMethod extends true
+    ? Name
+    : undefined extends Params
+      ? Name
+      : never;
+
 // Preserve the reload obligation before the mutation's method projection
 // strips the private invocation yields.
 export type MutationInsertionMethods<
@@ -74,8 +121,10 @@ export type MutationInsertionMethods<
     ? unknown
     : ReloadInsertion);
 
-export type PublicResourceInsertions<Outputs> = Outputs extends ReloadInsertion
-  ? Omit<Outputs, typeof RELOAD_INSERTION>
+export type PublicResourceInsertions<Outputs> = Outputs extends
+  | ReloadInsertion
+  | { readonly [MUTATION_ACTIVITY]: unknown }
+  ? Omit<Outputs, typeof RELOAD_INSERTION | typeof MUTATION_ACTIVITY>
   : Outputs;
 
 /** @internal Marks outputs and factories that belong to one query identifier. */
@@ -132,9 +181,15 @@ export type GlobalQueryInsertionOutput<Outputs> = Outputs extends {
       Outputs,
       | typeof ɵIDENTIFIER_QUERY_INSERTION
       | typeof RELOAD_INSERTION
+      | typeof MUTATION_ACTIVITY
       | keyof PerIdentifierOutputs
     >
-  : Omit<Outputs, typeof ɵIDENTIFIER_QUERY_INSERTION | typeof RELOAD_INSERTION>;
+  : Omit<
+      Outputs,
+      | typeof ɵIDENTIFIER_QUERY_INSERTION
+      | typeof RELOAD_INSERTION
+      | typeof MUTATION_ACTIVITY
+    >;
 
 export type PerIdentifierQueryInsertionOutput<Outputs> = Outputs extends {
   readonly [ɵIDENTIFIER_QUERY_INSERTION]: infer PerIdentifierOutputs;
@@ -334,6 +389,7 @@ export type InsertionParams<
   Exceptions extends ResourceExceptionConstraints,
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
+  Idle extends string = PrimitiveName,
 > = {
   readonly events$: ResourceAttemptEvents<ResourceState, ResourceParams>;
   test: ResourceState;
@@ -342,7 +398,11 @@ export type InsertionParams<
     NonNullable<ResourceState>,
     PrimitiveName,
     Exceptions['params'] | Exceptions['loader'],
-    ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>
+    ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>,
+    Idle,
+    string extends PrimitiveName
+      ? never
+      : MutationOrigins<PreviousInsertionsOutputs>
   >;
   set: YieldableInsertionWrite<[newState: ResourceState], ResourceState>;
   update: YieldableInsertionWrite<
@@ -390,7 +450,11 @@ export type InsertionParams<
       NonNullable<ResourceState>,
       PrimitiveName,
       Exceptions['params'] | Exceptions['loader'],
-      ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>
+      ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>,
+      Idle,
+      string extends PrimitiveName
+        ? never
+        : MutationOrigins<PreviousInsertionsOutputs>
     >;
   };
   resourceParamsSrc: YieldableReactiveSignal<
@@ -455,6 +519,7 @@ export type InsertionByIdParams<
   Exceptions extends ResourceExceptionConstraints,
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
+  Idle extends string = PrimitiveName,
 > = {
   readonly events$: ResourceAttemptEvents<ResourceState, ResourceParams>;
   state: YieldableReactiveValue<ResourceState, 'state'>;
@@ -462,7 +527,11 @@ export type InsertionByIdParams<
     NonNullable<ResourceState>,
     PrimitiveName,
     Exceptions['params'] | Exceptions['loader'],
-    ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>
+    ResourceReloadSources<PrimitiveName, PreviousInsertionsOutputs>,
+    Idle,
+    string extends PrimitiveName
+      ? never
+      : MutationOrigins<PreviousInsertionsOutputs>
   >;
   set: YieldableInsertionWrite<[newState: ResourceState], ResourceState>;
   update: YieldableInsertionWrite<
@@ -617,13 +686,17 @@ export type InsertionResourceFactoryContext<
   Exceptions extends ResourceExceptionConstraints,
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
+  Idle extends string = string extends PrimitiveName
+    ? string
+    : ResourceIdleSources<PrimitiveName, ResourceParams>,
 > = [unknown] extends [GroupIdentifier]
   ? InsertionParams<
       ResourceState,
       ResourceParams,
       Exceptions,
       PreviousInsertionsOutputs,
-      PrimitiveName
+      PrimitiveName,
+      Idle
     >
   : InsertionByIdParams<
       GroupIdentifier & string,
@@ -631,6 +704,7 @@ export type InsertionResourceFactoryContext<
       ResourceParams,
       Exceptions,
       PreviousInsertionsOutputs,
+      PrimitiveName,
       PrimitiveName
     >;
 export type InsertionsResourcesFactory<
@@ -642,6 +716,9 @@ export type InsertionsResourcesFactory<
   PreviousInsertionsOutputs = {},
   Yielded = never,
   PrimitiveName extends string = string,
+  Idle extends string = string extends PrimitiveName
+    ? string
+    : ResourceIdleSources<PrimitiveName, ResourceParams>,
 > = (
   context: InsertionResourceFactoryContext<
     GroupIdentifier,
@@ -649,7 +726,8 @@ export type InsertionsResourcesFactory<
     ResourceParams,
     Exceptions,
     PreviousInsertionsOutputs,
-    PrimitiveName
+    PrimitiveName,
+    Idle
   >,
 ) => Generator<Yielded, void, unknown>;
 

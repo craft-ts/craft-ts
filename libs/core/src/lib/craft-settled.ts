@@ -20,7 +20,7 @@ const CRAFT_NOT_SETTLED = Symbol('craft-not-settled');
  *
  * It is the pending twin of {@link CraftGenShortCircuit}: both are native
  * `throw`s raised during a render pass and caught by the nearest boundary — a
- * `catchNode` for the exception, a `pendingNode` for this one. The dependency
+ * `catchNode` for the exception, an `asyncStateNode` for this one. The dependency
  * on the source's `status` signal is established *before* the throw, so the
  * reading computation re-runs on its own once the source settles.
  */
@@ -28,13 +28,25 @@ export class CraftNotSettled extends Error {
   readonly [CRAFT_NOT_SETTLED] = true;
   /** Name of the async source that is not settled yet (`query` name, …). */
   readonly source: string;
+  /**
+   * Why there is no value: the source is `loading` (it started and has nothing
+   * yet) or `idle` (it has not started — no params yet, never triggered).
+   */
+  readonly reason: 'loading' | 'idle';
 
-  constructor(source: string) {
+  readonly settledNotice?: CraftSettledReadNotice;
+  constructor(
+    source: string,
+    reason: 'loading' | 'idle' = 'loading',
+    settledNotice?: CraftSettledReadNotice,
+  ) {
     super(
-      `Craft async source "${source}" is not settled yet. Wrap the reading template in a pendingNode(...).`,
+      `Craft async source "${source}" is not settled yet. Answer its state with an asyncStateNode(...).`,
     );
     this.name = 'CraftNotSettled';
     this.source = source;
+    this.reason = reason;
+    this.settledNotice = settledNotice;
   }
 }
 
@@ -51,7 +63,7 @@ declare const CRAFT_SETTLED_BRAND: unique symbol;
  * async source the reader depends on and **which** exception codes that source
  * may raise, so both requirements can be enforced by the template type-checker:
  *
- * - `Source` must be covered by a `pendingNode` boundary;
+ * - `Source` must be answered by an `asyncStateNode`;
  * - `Codes` must be covered by a `catchNode` boundary.
  *
  * The brand survives passing the signal by reference (`span(users.settledValue)`)
@@ -63,6 +75,8 @@ export interface CraftSettledBrand<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = string,
+  IdleSources extends string = string,
+  ReplacedSources extends string = string,
 > {
   // Required (never present at runtime) so that extraction is exact: an
   // unbranded signal simply does not match, instead of matching with the
@@ -71,6 +85,15 @@ export interface CraftSettledBrand<
     readonly source: Source;
     readonly exceptions: Exceptions;
     readonly reloading: ReloadSources;
+    /** Sources whose read may suspend because they have not started (idle). */
+    readonly idle: IdleSources;
+    /**
+     * Sources whose own data is replaced while they load: the reader keeps
+     * showing something (a previous page, an initial value), so their
+     * `loading` state is already answered where the data is displayed and
+     * claims no `asyncStateNode`. Their exceptions are still demanded.
+     */
+    readonly replaced: ReplacedSources;
   };
 }
 
@@ -85,15 +108,39 @@ export type CraftSettledSignal<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = never,
-> = Signal<Value> & CraftSettledBrand<Source, Exceptions, ReloadSources>;
+  IdleSources extends string = never,
+> = Signal<Value> &
+  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
 
+/** Preserve associations before a computed merges independent sources and codes. */
+export type SettledOriginsOf<Value> = Value extends {
+  readonly __craftSettledOrigins__: infer Origins;
+}
+  ? Origins
+  : never;
+export type WithSettledOrigins<Origins> = [Origins] extends [never]
+  ? {}
+  : { readonly __craftSettledOrigins__: Origins };
+type ExceptionOrigins<Source, Exceptions> = Exceptions extends {
+  readonly _tag: infer Code extends string;
+}
+  ? { readonly source: Source; readonly code: Code }
+  : never;
 /** Type-only yields carried by a direct settled reader in a generator. */
 export type CraftSettledReadMarkers<
   Source extends string,
   Exceptions,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
+  Origins = never,
 > =
-  | CraftPendingMarker<Source, ReloadSources>
+  | (CraftPendingMarker<Source, ReloadSources, IdleSources> &
+      WithSettledOrigins<
+        | Origins
+        | ([Extract<Origins, { readonly code: string }>] extends [never]
+            ? ExceptionOrigins<Source, Exceptions>
+            : never)
+      >)
   | CraftGenExceptionMarker<Exceptions>;
 
 /** A settled reader that can be consumed directly with `yield* reader()`. */
@@ -102,12 +149,21 @@ export type CraftSettledYieldableValue<
   Source extends string = string,
   Exceptions = never,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
+  Origins = never,
 > = YieldableReactiveValue<
   Value,
   'settledState',
-  CraftSettledReadMarkers<Source, Exceptions, ReloadSources>
+  CraftSettledReadMarkers<
+    Source,
+    Exceptions,
+    ReloadSources,
+    IdleSources,
+    Origins
+  >
 > &
-  CraftSettledBrand<Source, Exceptions, ReloadSources>;
+  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources> &
+  WithSettledOrigins<Origins>;
 
 /** Subset of pending sources that declare a background refresh trigger. */
 export type CraftSettledReloadSourcesOf<Value> =
@@ -116,6 +172,36 @@ export type CraftSettledReloadSourcesOf<Value> =
       ? never
       : Sources
     : never;
+
+/** Subset of pending sources that may be idle: they have not started yet. */
+export type CraftSettledIdleSourcesOf<Value> =
+  Value extends CraftSettledBrand<string, unknown, string, infer Sources>
+    ? string extends Sources
+      ? never
+      : Sources
+    : never;
+
+/** Subset of sources that keep showing replacement data while they load. */
+export type CraftSettledReplacedSourcesOf<Value> = Value extends {
+  readonly [CRAFT_SETTLED_BRAND]: {
+    readonly replaced: infer Sources;
+  };
+}
+  ? Sources extends string
+    ? string extends Sources
+      ? never
+      : Sources
+    : never
+  : never;
+
+/**
+ * The sources a value leaves in `loading` demand: its sources, minus those that
+ * keep showing replacement data while they load.
+ */
+export type CraftSettledLoadingSourcesOf<Value> = Exclude<
+  CraftSettledSourcesOf<Value>,
+  CraftSettledReplacedSourcesOf<Value>
+>;
 
 /** The async source names a value depends on (`never` when it depends on none). */
 export type CraftSettledSourcesOf<Value> = Value extends {
@@ -156,13 +242,22 @@ export type CraftSettledCodesOf<Value> = Extract<
 export interface CraftPendingMarker<
   Source extends string,
   ReloadSources extends string = never,
+  IdleSources extends string = never,
 > {
   readonly __craftPendingSource__: Source;
   readonly __craftReloadSources__: ReloadSources;
+  readonly __craftIdleSources__: IdleSources;
 }
 
 export type ExtractCraftReloadSources<Yielded> =
-  Yielded extends CraftPendingMarker<string, infer Sources>
+  Yielded extends CraftPendingMarker<string, infer Sources, any>
+    ? string extends Sources
+      ? never
+      : Sources
+    : never;
+
+export type ExtractCraftIdleSources<Yielded> =
+  Yielded extends CraftPendingMarker<string, any, infer Sources>
     ? string extends Sources
       ? never
       : Sources
@@ -170,20 +265,20 @@ export type ExtractCraftReloadSources<Yielded> =
 
 /** Extracts the union of async source names advertised by the markers in `Yielded`. */
 export type ExtractCraftPendingSources<Yielded> = [
-  Extract<Yielded, CraftPendingMarker<any, any>>,
+  Extract<Yielded, CraftPendingMarker<any, any, any>>,
 ] extends [never]
   ? never
-  : Extract<Yielded, CraftPendingMarker<any, any>> extends CraftPendingMarker<
-        infer Source,
-        any
-      >
+  : Extract<
+        Yielded,
+        CraftPendingMarker<any, any, any>
+      > extends CraftPendingMarker<infer Source, any, any>
     ? Source
     : never;
 
 /**
  * What a settled read reports about its source to whoever is listening — today
- * a `pendingNode` boundary, which needs a handle on the source's liveness to
- * render a reload indicator.
+ * an `asyncStateNode` or a `pendingNode` boundary, which need a handle on the
+ * source's liveness.
  *
  * A suspension is announced by a `throw`, but a **reload** is not: the stale
  * value is returned and nothing is thrown. Without this channel a boundary
@@ -193,6 +288,9 @@ export interface CraftSettledReadNotice {
   readonly source: string;
   readonly status: Signal<CraftResourceStatus | string>;
   readonly value: Signal<unknown>;
+  /** Present when the read comes from a resource: lets a listener show its exception. */
+  readonly hasException?: Signal<boolean>;
+  readonly exceptions?: Signal<{ readonly list: readonly AnyCraftException[] }>;
 }
 
 export type CraftSettledReadObserver = (notice: CraftSettledReadNotice) => void;
@@ -215,6 +313,25 @@ export function ɵwithSettledReadObserver<T>(
   } finally {
     activeSettledReadObserver = previous;
   }
+}
+
+/**
+ * The notice a settled reader reports about its source, without evaluating
+ * anything the caller would see: the read runs, its outcome (a value, a
+ * suspension, an exception) is dropped, and only the notice is kept.
+ */
+export function ɵsettledNoticeOf(
+  read: () => unknown,
+): CraftSettledReadNotice | undefined {
+  let found: CraftSettledReadNotice | undefined;
+  try {
+    ɵwithSettledReadObserver((notice) => {
+      found ??= notice;
+    }, read);
+  } catch {
+    // A suspended or failed read still reported its source first.
+  }
+  return found;
 }
 
 /** A cached computation may be rendered in multiple boundaries. Record its
@@ -256,7 +373,7 @@ export type SettleableResource = {
  * - throws {@link CraftGenShortCircuit} when the source carries a business
  *   exception — routed to the nearest `catchNode`;
  * - throws {@link CraftNotSettled} while the source has no value to show yet —
- *   routed to the nearest `pendingNode`;
+ *   answered by an `asyncStateNode`;
  * - otherwise returns the resolved value, never `undefined`.
  *
  * A reload that preserves its previous value does **not** suspend: the stale
@@ -272,13 +389,20 @@ export function craftSettledValue<Value>(
   source: string,
   resource: SettleableResource,
 ): CraftSettledSignal<Value> {
-  const notice = { source, status: resource.status, value: resource.value };
+  const notice: CraftSettledReadNotice = {
+    source,
+    status: resource.status,
+    value: resource.value,
+    hasException: resource.hasException,
+    exceptions: resource.exceptions,
+  };
   const read = computed(() => {
     const status = resource.status();
 
     if (resource.hasException()) {
       throw new CraftGenShortCircuit(
         resource.exceptions().list[0] as AnyCraftException,
+        notice,
       );
     }
 
@@ -289,7 +413,11 @@ export function craftSettledValue<Value>(
     const value = resource.value();
 
     if (value === undefined) {
-      throw new CraftNotSettled(source);
+      throw new CraftNotSettled(
+        source,
+        status === 'idle' ? 'idle' : 'loading',
+        notice,
+      );
     }
 
     return value as Value;
@@ -302,10 +430,15 @@ export function craftSettledValue<Value>(
 
 type SettledReaderOf<Ref> = Ref extends {
   settledValue: YieldableReactiveValue<infer Value, any, any> &
-    CraftSettledBrand<infer Source, infer Exceptions, infer ReloadSources>;
+    CraftSettledBrand<
+      infer Source,
+      infer Exceptions,
+      infer ReloadSources,
+      infer IdleSources
+    >;
 }
   ? YieldableReactiveValue<Value> &
-      CraftSettledBrand<Source, Exceptions, ReloadSources>
+      CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>
   : never;
 
 /**
@@ -324,7 +457,7 @@ type SettledReaderOf<Ref> = Ref extends {
  * generator runtime. The additional yielded markers are type-only and make the
  * enclosing `craftComputed`:
  *
- * - depend on the source's pending state — a `pendingNode` becomes mandatory in
+ * - depend on the source's pending state — an `asyncStateNode` becomes mandatory in
  *   any template rendering it;
  * - carry the source's exceptions — a `catchNode` becomes mandatory too.
  */
@@ -336,13 +469,15 @@ export function* settled<
 >(
   resource: Ref,
 ): Generator<
-  | CraftPendingMarker<
+  | CraftSettledReadMarkers<
       SettledReaderOf<Ref> extends CraftSettledBrand<infer Source, any>
         ? Source
         : never,
-      CraftSettledReloadSourcesOf<SettledReaderOf<Ref>>
+      CraftSettledExceptionsOf<SettledReaderOf<Ref>>,
+      CraftSettledReloadSourcesOf<SettledReaderOf<Ref>>,
+      CraftSettledIdleSourcesOf<SettledReaderOf<Ref>>,
+      SettledOriginsOf<Ref['settledValue']>
     >
-  | CraftGenExceptionMarker<CraftSettledExceptionsOf<SettledReaderOf<Ref>>>
   | ReactiveReadRequest,
   SettledReaderOf<Ref> extends YieldableReactiveValue<infer Value>
     ? Value

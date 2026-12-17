@@ -4,6 +4,7 @@ import {
   div,
   li,
   p,
+  asyncStateNode,
   pendingNode,
   section,
   span,
@@ -33,11 +34,11 @@ const USERS: readonly DemoUser[] = [
 ];
 
 /**
- * `settledValue` + `pendingNode` — type-safe suspension.
+ * `settledValue` + `asyncStateNode` — type-safe suspension.
  *
  * The template never sees `undefined`: `settledState()` hands back a resolved
- * value, and the loading state belongs to the `pendingNode`. Removing the
- * boundary below is a **compile error**, not an `undefined` leaking into the
+ * value, and the loading state belongs to the `asyncStateNode`. Removing the
+ * node below is a **compile error**, not an `undefined` leaking into the
  * render.
  */
 export const { PendingNodeDemoView, providePendingNodeDemoView } = craftService(
@@ -78,7 +79,7 @@ export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
   section({ class: pendingDemo.page }, [
     heading('settledValue + pendingNode'),
     p(
-      'The template reads an always-resolved value; the pendingNode owns the loading state.',
+      'The template reads an always-resolved value; the asyncStateNode owns the loading state.',
     ),
     button(
       'reload',
@@ -96,6 +97,11 @@ export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
       },
       'Reload',
     ),
+    asyncStateNode(PendingNodeDemoView.usersComponentPendingNodeDemo, {
+      idle: () => [], // The service calls users immediately on initialization.
+      reloading: () => p('Refreshing teams…'),
+      loading: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
+    }),
     div([
       ul({ class: pendingDemo.list }, [
         li([
@@ -108,11 +114,10 @@ export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
         ),
       ]),
     ]).pipe(
-      // One boundary covers both computeds. Remove this line and
-      // `craftComponent(...)` refuses to compile, naming the "users" source.
-      pendingNode({
-        fallback: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
-      }),
+      // One boundary detaches both computeds while users loads. The node above
+      // answers every state. Remove it and `craftComponent(...)` refuses to
+      // compile, naming the "users" source.
+      pendingNode(),
     ),
   ]),
 ).pipe(withProviders(() => [providePendingNodeDemoView()]));

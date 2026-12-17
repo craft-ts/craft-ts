@@ -38,10 +38,12 @@ module.exports = {
     },
     schema: [],
     messages: {
+      missingEmpty:
+        'A resolved query may contain no rows. Decide what forNode should render with `empty: () => p("No results")` or explicitly `empty: () => []` for an optional list.',
       hiddenSettledRead:
         'Calling `{{resource}}.settledValue()` inside a plain template lambda can lose the source and exception markers. Bind `{{resource}}.settledValue` by reference or use `yield* settled({{resource}})` in a craftComputed.',
       rawResult:
-        'Rendering `{{resource}}.value` bypasses loading and exception checks. Bind `{{resource}}.settledValue` by reference or derive with `yield* settled({{resource}})` in a craftComputed. Cover the result with pendingNode and its exceptions with catchNode, or render the resource state explicitly.',
+        'Rendering `{{resource}}.value` bypasses loading and exception checks. Bind `{{resource}}.settledValue` by reference or derive with `yield* settled({{resource}})` in a craftComputed. Answer its loading, reloading and idle states with an asyncStateNode, its exceptions with an asyncStateNode or a catchNode, or render the resource state explicitly.',
     },
   },
   create(context) {
@@ -109,12 +111,38 @@ module.exports = {
       return arms;
     }
 
+    // A settled list can resolve successfully without any rows. Only require
+    // a decision for an identifiable resource, never an arbitrary local loop.
+    function checkEmpty(call) {
+      const [reader, options] = call.arguments;
+      if (
+        options?.type !== 'ObjectExpression' ||
+        options.properties.some(
+          (property) => property.type === 'SpreadElement',
+        ) ||
+        findProperty(options, 'empty')
+      )
+        return;
+      const binding = importedCall(call, source);
+      if (binding?.pkg !== COMPONENT || binding.name !== 'forNode') return;
+      const chain = reader?.type === 'MemberExpression' && memberChain(reader);
+      if (!chain || chain.path.at(-1) !== 'settledValue') return;
+      const variable = findVariable(chain.root, source);
+      if (
+        (variable && chain.path.length === 1 && isLocalResource(variable)) ||
+        hasSettledBrand(reader.object)
+      ) {
+        context.report({ node: options, messageId: 'missingEmpty' });
+      }
+    }
+
     function inspect(region) {
       const reads = [];
       const managed = new Map();
       walk(region, (node) => {
         if (node.type === 'CallExpression' && isComponentCall(node))
           return false;
+        if (node.type === 'CallExpression') checkEmpty(node);
         if (node.type === 'Property') {
           const key = propertyName(node.key);
           if (HOST_EVENT_NAMES.has(key) || /^on[A-Z]/.test(key)) return false;

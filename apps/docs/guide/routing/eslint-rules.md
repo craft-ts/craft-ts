@@ -1194,14 +1194,14 @@ checks exported arrow functions.
   const pendingStatusMessage = (message: string) => p(message);
 
   // ❌ The annotation erases the concrete node/dependency information.
-  pendingNode({
-    fallback: (): CraftNodeChildren => pendingStatusMessage('Loading…'),
+  asyncStateNode(users, {
+    loading: (): CraftNodeChildren => pendingStatusMessage('Loading…'),
     reloading: (): CraftNodeChildren => pendingStatusMessage('Reloading…'),
   });
 
   // ✅ The concrete `p(...)` node stays visible to Craft's inference.
-  pendingNode({
-    fallback: () => pendingStatusMessage('Loading…'),
+  asyncStateNode(users, {
+    loading: () => pendingStatusMessage('Loading…'),
     reloading: () => pendingStatusMessage('Reloading…'),
   });
   ```
@@ -1793,7 +1793,7 @@ const total = yield* craftComputed('total', function* () {
   const items = (yield* todos.value()) ?? [];
   return items.length;
 });
-// After: read the settled data; render `total` under a pendingNode.
+// After: read the settled data; answer its states with an asyncStateNode.
 const total = yield* craftComputed('total', function* () {
   const items = yield* settled(todos);
   return items.length;
@@ -2486,25 +2486,39 @@ event/output callbacks.
 
 `craft-ts/require-settled-template-read` is an error in `recommended`
 and `plainFrontend`. A raw `value` read does not suspend or carry
-exception codes to the template checker. Even wrapping it in `pendingNode`
-would not make the fallback appear.
+exception codes to the template checker. Even an `asyncStateNode` would not
+see its loading state.
 
 ```ts
 // Incorrect: a pending users query can look like an empty list.
 return forNode(users.value, { track: (user) => user.id }, renderRow);
 
-// Correct: the collection itself is covered before any row exists.
-return forNode(users.settledValue, { track: (user) => user.id }, renderRow)
-  .pipe(pendingNode({ fallback: () => UsersSkeleton() }))
-  .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() }));
+// Incorrect: no decision for a successful, empty list.
+return forNode(users.settledValue, { track: (user) => user.id }, renderRow);
+
+// Correct: both a pending request and a successful empty list are covered.
+return div([
+  asyncStateNode(users, { loading: () => UsersSkeleton() }),
+  forNode(users.settledValue, { track: (user) => user.id, empty: () => p('No users') }, renderRow)
+    .pipe(pendingNode())
+    .pipe(catchNode.exhaustive({ USERS_UNAVAILABLE: () => RetryPanel() })),
+]);
 ```
 
 For derived data, use `yield* settled(users)` in a `craftComputed` and bind
 that computed by reference. A plain lambda such as `p(() => users.settledValue().name)`
 is also flagged because it can hide the source from TypeScript. Pick the actual
 exception codes and UI for the resource. If the query declares a reload trigger,
-add `reloading: () => RefreshIndicator()` to the boundary or an ancestor. There is no `eslint --fix`: automatically switching to a suspending
-read would change what the user sees.
+add `reloading: () => RefreshIndicator()` to the boundary or an ancestor. When
+the indicator belongs somewhere else than around the data, answer the states of
+the settled read with [`asyncStateNode`](../components/async-state-node.md) —
+the read stays `settledValue`, and the rule has nothing to say about it. A raw
+`value` stays flagged even when an `asyncStateNode` names the same resource.
+There is no `eslint --fix`: automatically switching to a suspending
+read would change what the user sees. A direct `forNode` over a recognized
+resource's `settledValue` with literal options needs `empty`. Use `empty: () => []`
+for an intentionally silent result. Ordinary loops, computed aliases and spread
+options are not inferred by this check.
 
 The rule checks references and calls such as `users.value` and
 `yield* users.value()` in the returned HTML bindings, `heading`, `ifNode`

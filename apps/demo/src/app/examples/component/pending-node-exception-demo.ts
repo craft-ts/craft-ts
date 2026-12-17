@@ -1,4 +1,5 @@
 import {
+  asyncStateNode,
   button,
   catchNode,
   craftComponent,
@@ -35,7 +36,7 @@ const pendingStatusMessage = (
  *
  * A settled read has two exits and each one has its own boundary:
  *
- * - nothing to show yet → `CraftNotSettled` → the nearest `pendingNode`;
+ * - nothing to show yet → `CraftNotSettled` → the `asyncStateNode` that answers it;
  * - the source carries a `craftException` → the nearest `catchNode`.
  *
  * Both are compile-time obligations. Drop either `.pipe(...)` below and
@@ -87,7 +88,7 @@ export const pendingNodeExceptionDemo = craftComponent(
     section({ class: pendingDemo.page }, [
       heading('settledValue — the failing path'),
       p(
-        'The same read suspends to the pendingNode, then fails to the catchNode.',
+        'The same read suspends under the pendingNode, is answered by the asyncStateNode, then fails to the catchNode.',
       ),
       div({ class: pendingDemo.actions }, [
         button(
@@ -121,25 +122,20 @@ export const pendingNodeExceptionDemo = craftComponent(
           'Issue (rejected)',
         ),
       ]),
+      asyncStateNode(PendingNodeExceptionDemoView.issue, {
+        idle: () => p('Choose an invoice to issue.'),
+        loading: () =>
+          pendingStatusMessage(pendingDemo.skeleton, 'Waiting for an invoice…'),
+        reloading: () =>
+          pendingStatusMessage(pendingDemo.reloading, 'Re-issuing…'),
+      }),
       div([
         ul({ class: pendingDemo.list }, [
           li(['Invoice: ', strong(PendingNodeExceptionDemoView.issue.summary)]),
         ]),
       ])
+        .pipe(pendingNode())
         .pipe(
-          pendingNode({
-            fallback: () =>
-              pendingStatusMessage(
-                pendingDemo.skeleton,
-                'Waiting for an invoice…',
-              ),
-            reloading: () =>
-              pendingStatusMessage(pendingDemo.reloading, 'Re-issuing…'),
-          }),
-        )
-        .pipe(
-          // The mutation exposes this code at runtime, while its current
-          // settled-value type only carries the pending source.
           catchNode.exhaustive({
             // A catchNode handler receives the exception as `AnyCraftException`:
             // its `code` is known, its payload is not. Reach for `matchNode`

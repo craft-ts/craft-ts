@@ -151,10 +151,15 @@ export class CraftGenShortCircuit extends Error {
   readonly [CRAFT_GEN_SHORT_CIRCUIT] = true as const;
   readonly exception: AnyCraftException;
 
-  constructor(exception: AnyCraftException) {
+  readonly settledNotice?: import('./craft-settled').CraftSettledReadNotice;
+  constructor(
+    exception: AnyCraftException,
+    settledNotice?: import('./craft-settled').CraftSettledReadNotice,
+  ) {
     super(`craftGen short-circuited with exception "${exception._tag}".`);
     this.name = 'CraftGenShortCircuit';
     this.exception = exception;
+    this.settledNotice = settledNotice;
   }
 }
 

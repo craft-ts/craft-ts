@@ -27,7 +27,7 @@ const lint = (body: string, cwd?: string) =>
   );
 
 const fixture = (view: string) => `
-  import { craftComponent as component, p, button, ifNode, forNode, pendingNode } from '@craft-ts/component';
+  import { craftComponent as component, p, button, ifNode, forNode, pendingNode, asyncStateNode } from '@craft-ts/component';
   import { query as load, mutation, asyncProcess } from '@craft-ts/core';
   component('Example', function* () {
     const users = yield* load('users', {});
@@ -56,12 +56,15 @@ describe('require-settled-template-read', () => {
     ['p(function* () { return (yield* save.value())?.id; })', 'save'],
     ['p({title: () => sync.value() ?? "-"})', 'sync'],
     ['forNode(users.value, { track: row => row.id }, row => p(row))', 'users'],
-    [
-      'p(users.value).pipe(pendingNode({fallback: () => p("loading")}))',
-      'users',
-    ],
+    ['p(users.value).pipe(pendingNode())', 'users'],
     ['[p(save.status), p(users.value)]', 'users'],
     ['[button({ click: () => users.status() }), p(users.value)]', 'users'],
+    // An asyncStateNode answers the states of a settled read; it does not make
+    // a raw read safe.
+    [
+      '[asyncStateNode(users, { loading: () => p("loading") }), p(users.value)]',
+      'users',
+    ],
   ])('reports %s and gives the actual reader to bind', (view, resource) => {
     const messages = lint(fixture(view));
     expect(messages).toEqual([
@@ -71,9 +74,28 @@ describe('require-settled-template-read', () => {
         message: expect.stringContaining(`${resource}.settledValue`),
       }),
     ]);
-    expect(messages[0].message).toContain('pendingNode');
+    expect(messages[0].message).toContain('asyncStateNode');
     expect(messages[0].message).toContain('catchNode');
     expect(messages[0].fix).toBeUndefined();
+  });
+
+  it('requires an empty decision for settled lists but not arbitrary loops', () => {
+    const loop = (reader: string, extra = '') =>
+      fixture(
+        `forNode(${reader}, {track: row => row.id${extra}}, row => p(row))`,
+      );
+    expect(lint(loop('users.settledValue'))).toEqual([
+      expect.objectContaining({
+        messageId: 'missingEmpty',
+        message: expect.stringContaining('empty: () => []'),
+      }),
+    ]);
+    expect(lint(loop('users.settledValue', ', empty: () => []'))).toEqual([]);
+    expect(
+      lint(loop('users.settledValue', ', empty: () => p("No results")')),
+    ).toEqual([]);
+    expect(lint(loop('decorations'))).toEqual([]);
+    expect(lint(loop('other.settledValue'))).toEqual([]);
   });
 
   it('rejects a plain callback hiding a settled read', () => {

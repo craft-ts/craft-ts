@@ -4,6 +4,7 @@ import type { SourceBranded } from './util/util';
 import type {
   CraftSettledBrand,
   CraftSettledReadMarkers,
+  SettledOriginsOf,
 } from './craft-settled';
 import {
   ɵinsertionMarker,
@@ -389,9 +390,16 @@ export type YieldableReactiveSignal<
   Value extends CraftSettledBrand<
     infer Source,
     infer Exceptions,
-    infer ReloadSources
+    infer ReloadSources,
+    infer IdleSources
   >
-    ? CraftSettledReadMarkers<Source, Exceptions, ReloadSources>
+    ? CraftSettledReadMarkers<
+        Source,
+        Exceptions,
+        ReloadSources,
+        IdleSources,
+        SettledOriginsOf<Value>
+      >
     : never
 > &
   SignalExtraMembers<Value>;

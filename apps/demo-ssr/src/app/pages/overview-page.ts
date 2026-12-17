@@ -5,17 +5,13 @@ import {
   h2,
   li,
   p,
+  asyncStateNode,
   pendingNode,
   section,
   span,
   ul,
 } from '@craft-ts/component';
-import {
-  withProviders,
-  craftService,
-  CraftRouterLink,
-  craftPrivate,
-} from '@craft-ts/core';
+import { withProviders, craftService, CraftRouterLink } from '@craft-ts/core';
 import { craftComputed, query, settled } from '@craft-ts/core';
 import { page } from './page-layout';
 import { Pipeline } from './pipeline';
@@ -25,14 +21,12 @@ import { page as pageStyle } from '../ssr-lab.style';
 export const { SsrOverviewPageView, provideSsrOverviewPageView } = craftService(
   { name: 'ssrOverviewPageView', providedIn: 'toProvide' },
   function* () {
-    const products = yield* craftPrivate(
-      query('serverFunctionProducts', {
-        params: () => true,
-        loader: function* () {
-          return yield* getPublicProducts({});
-        },
-      }),
-    );
+    const products = yield* query('serverFunctionProducts', {
+      params: () => true,
+      loader: function* () {
+        return yield* getPublicProducts({});
+      },
+    });
     yield* craftComputed('resolvedProducts', function* () {
       return yield* settled(products);
     });
@@ -81,6 +75,12 @@ export const OverviewPage = craftComponent('SsrOverviewPage', () =>
           { class: pageStyle.text },
           'Cette liste appelle la façade produit partagée avec la démo server functions. En SSR, application.invoke est utilisé directement ; après hydratation, le snapshot évite un second appel.',
         ),
+        // Reached by a client navigation, the page has no SSR snapshot:
+        // the list waits for its query here, not in the whole page.
+        asyncStateNode(SsrOverviewPageView.serverFunctionProducts, {
+          loading: () =>
+            p({ class: pageStyle.muted }, 'Chargement des produits…'),
+        }),
         ul({ class: pageStyle.list }, [
           function* () {
             return `Produits rendus : ${(yield* SsrOverviewPageView.resolvedProducts()).length}`;
@@ -89,15 +89,7 @@ export const OverviewPage = craftComponent('SsrOverviewPage', () =>
             const first = (yield* SsrOverviewPageView.resolvedProducts())[0];
             return `Premier produit : ${first?.name ?? 'aucun'}`;
           },
-        ]).pipe(
-          // Reached by a client navigation, the page has no SSR snapshot:
-          // the list waits for its query here, not in the whole page.
-          pendingNode({
-            ssr: 'block',
-            fallback: () =>
-              p({ class: pageStyle.muted }, 'Chargement des produits…'),
-          }),
-        ),
+        ]).pipe(pendingNode({ ssr: 'block' })),
       ]),
     ]),
   ),

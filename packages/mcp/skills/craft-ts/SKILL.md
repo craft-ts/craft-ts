@@ -136,7 +136,7 @@ whole migrated scope. A clean normal lint run is not a substitute.
 - For a nullish fallback, write `(yield* resource.value()) ?? fallback`;
   `yield* resource.value() ?? fallback` falls back on the invocation, not the
   result. When a derived view needs actual data, prefer `settled(resource)`
-  with `pendingNode` and use `catchNode` where it owns failures. Keep `value()`
+  with an `asyncStateNode` answering its states (`pendingNode` only hides the subtree) and use `catchNode` where it owns failures. Keep `value()`
   for views that explicitly handle loading or intentionally show partial data.
 - For a remote form, use the same native `submit` for Enter and click. Keep
   the draft until success; let the draft's insertion react with

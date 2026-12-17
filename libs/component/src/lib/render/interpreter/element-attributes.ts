@@ -497,14 +497,31 @@ export class AttributeBinding {
     this.key = key;
     this.source = source;
     this.context = context;
-    const effectRef = createRenderEffect(context, effectName, () => {
-      const value = resolveTemplateValue(this.source, this.context);
-      if (!this.initialized || !Object.is(this.previous, value)) {
-        this.previous = value;
-        this.initialized = true;
-        if (!this.composing) this.apply();
-      }
-    });
+    const effectRef = createRenderEffect(
+      context,
+      effectName,
+      () => {
+        const value = resolveTemplateValue(this.source, this.context);
+        if (!this.initialized || !Object.is(this.previous, value)) {
+          this.previous = value;
+          this.initialized = true;
+          if (!this.composing) this.apply();
+        }
+      },
+      // A binding that suspends or short-circuits clears what it wrote, so
+      // the DOM never keeps the value of an answer that no longer holds.
+      () => {
+        if (this.initialized)
+          applyAttribute(
+            this.context.renderer,
+            this.element,
+            this.key,
+            undefined,
+            this.context,
+          );
+        this.initialized = false;
+      },
+    );
     const renderer = context.renderer;
     const stops =
       textControl && key === 'value'
@@ -699,6 +716,10 @@ export class HostPropertyBindings {
           previous = value;
           initialized = true;
         }
+      },
+      () => {
+        if (initialized) apply(undefined);
+        initialized = false;
       },
     );
     this.bindings.set(key, { source, effectRef });

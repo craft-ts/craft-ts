@@ -1,7 +1,7 @@
 import { Signal } from './host/craft-compat';
 import { craftComputed } from './craft-computed';
 import { isGenerator } from './craft-generator-runtime';
-import { settled, type CraftSettledBrand } from './craft-settled';
+import type { CraftSettledBrand } from './craft-settled';
 import {
   InsertionByIdParams,
   ResourceExceptionConstraints,
@@ -34,7 +34,10 @@ function* readPaginationReactive<T>(
  *
  * - `currentPageData`: the current page data, or the previous page data while the
  *   next page is loading (placeholder). Never `undefined`: falls back to `initialValue`.
- * - `currentPageStatus`: the `CraftResourceStatus` of the current page.
+ * - `currentPageStatus`: the `CraftResourceStatus` of the current page. It never
+ *   suspends, and its source is declared as *replaced*: the loading state needs no
+ *   `asyncStateNode`, the placeholder rows are its answer. Exceptions are still
+ *   demanded.
  * - `isPlaceHolderData`: whether placeholder (previous page) data is currently shown.
  * - `currentIdentifier`: the identifier of the current page.
  */
@@ -48,7 +51,13 @@ export type PaginationBaseOutputs<
     CraftResourceStatus,
     'currentPageStatus'
   > &
-    CraftSettledBrand<PrimitiveName, SettledExceptions>;
+    CraftSettledBrand<
+      PrimitiveName,
+      SettledExceptions,
+      string,
+      string,
+      PrimitiveName
+    >;
   isPlaceHolderData: Signal<boolean>;
   currentIdentifier: Signal<string>;
 };
@@ -63,7 +72,13 @@ type PublicPaginationBaseOutputs<
     CraftResourceStatus,
     'currentPageStatus'
   > &
-    CraftSettledBrand<PrimitiveName, SettledExceptions>;
+    CraftSettledBrand<
+      PrimitiveName,
+      SettledExceptions,
+      string,
+      string,
+      PrimitiveName
+    >;
   isPlaceHolderData: YieldableReactiveValue<boolean, 'isPlaceHolderData'>;
   currentIdentifier: YieldableReactiveValue<string, 'currentIdentifier'>;
 };
@@ -289,9 +304,8 @@ export function insertPaginationPlaceholderData<
       };
     };
 
-    const showPlaceHolderData = craftUse(craftComputed(
-      'showPlaceHolderData',
-      function* () {
+    const showPlaceHolderData = craftUse(
+      craftComputed('showPlaceHolderData', function* () {
         const { pageKey, hasOwnValue } = yield* currentPageValue();
         if (!pageKey) {
           return false;
@@ -299,81 +313,83 @@ export function insertPaginationPlaceholderData<
         // Placeholder: the page in the URL has nothing of its own yet, and
         // rows from an earlier one are still on screen.
         return !hasOwnValue && lastShownValue !== undefined;
-      },
-    ));
+      }),
+    );
 
-    const currentPageData = craftUse(craftComputed('currentPageData', function* () {
-      const { pageKey, hasOwnValue } = yield* currentPageValue();
-      if (pageKey !== undefined && hasOwnValue) {
-        const settled = (yield* settledState()) as PageState;
-        lastShownValue = settled;
-        return settled;
-      }
-      if (lastShownValue === undefined) {
+    const currentPageData = craftUse(
+      craftComputed('currentPageData', function* () {
+        const { pageKey, hasOwnValue } = yield* currentPageValue();
+        if (pageKey !== undefined && hasOwnValue) {
+          const settled = (yield* settledState()) as PageState;
+          lastShownValue = settled;
+          return settled;
+        }
+        if (lastShownValue === undefined) {
+          const resources = (yield* readPaginationReactive(
+            resourceById,
+          )) as Partial<
+            Record<string, CraftResourceRef<PageState & object, unknown>>
+          >;
+          // A page can change before its rows were read (for example, a store
+          // test can wait only for the loader). Recover the most recently
+          // inserted resolved page so the placeholder still has something to
+          // display while the new page is loading.
+          for (const resource of Object.values(resources).reverse()) {
+            const value = resource?.value();
+            if (value !== undefined) {
+              lastShownValue = value as PageState;
+              break;
+            }
+          }
+        }
+        // Nothing for this page yet: keep what is already on screen instead of
+        // blanking the list, which is the entire point of the placeholder.
+        return lastShownValue ?? config.initialValue;
+      }),
+    );
+
+    const currentPageStatus = craftUse(
+      craftComputed('currentPageStatus', function* () {
+        const page = yield* readPaginationReactive(resourceParamsSrc);
         const resources = (yield* readPaginationReactive(
           resourceById,
         )) as Partial<
           Record<string, CraftResourceRef<PageState & object, unknown>>
         >;
-        // A page can change before its rows were read (for example, a store
-        // test can wait only for the loader). Recover the most recently
-        // inserted resolved page so the placeholder still has something to
-        // display while the new page is loading.
-        for (const resource of Object.values(resources).reverse()) {
-          const value = resource?.value();
-          if (value !== undefined) {
-            lastShownValue = value as PageState;
-            break;
-          }
+        if (page == null) {
+          return 'idle' as const; // avoid to handle the undefined check
         }
-      }
-      // Nothing for this page yet: keep what is already on screen instead of
-      // blanking the list, which is the entire point of the placeholder.
-      return lastShownValue ?? config.initialValue;
-    }));
+        const pageKey = identifier(page);
+        const currentResource = resources[pageKey];
+        const currentExceptions = yield* readPaginationReactive(exceptions);
+        const hasCurrentPageException =
+          Object.keys(currentExceptions.params ?? {}).length > 0 ||
+          currentExceptions.loader?.[pageKey] !== undefined;
 
-    const currentPageStatus = craftUse(craftComputed('currentPageStatus', function* () {
-      const page = yield* readPaginationReactive(resourceParamsSrc);
-      const resources = (yield* readPaginationReactive(
-        resourceById,
-      )) as Partial<
-        Record<string, CraftResourceRef<PageState & object, unknown>>
-      >;
-      if (page == null) {
-        return 'idle' as const; // avoid to handle the undefined check
-      }
-      const pageKey = identifier(page);
-      const currentResource = resources[pageKey];
-      const currentExceptions = yield* readPaginationReactive(exceptions);
-      const hasCurrentPageException =
-        Object.keys(currentExceptions.params ?? {}).length > 0 ||
-        currentExceptions.loader?.[pageKey] !== undefined;
-
-      // Status is also a settled read while the current page has no value.
-      // This makes the status binding suspend during the initial/page load,
-      // while preserving the visible exception status and stale status during
-      // reloads of an already resolved page.
-      if (!hasCurrentPageException && currentResource?.value() === undefined) {
-        yield* settled({ settledValue: settledState });
-      }
-
-      return toCraftStatus(
-        currentResource?.status() ?? 'idle',
-        hasCurrentPageException,
-      );
-    })) as unknown as PaginationBaseOutputs<
+        // The status never suspends: while the current page loads, the rows on
+        // screen are the placeholder, so `loading` is already answered where the
+        // data is displayed. The brand below declares it (the source is
+        // `replaced`) and keeps demanding the exceptions of the page.
+        return toCraftStatus(
+          currentResource?.status() ?? 'idle',
+          hasCurrentPageException,
+        );
+      }),
+    ) as unknown as PaginationBaseOutputs<
       PageState,
       PrimitiveName,
       Exceptions['params'] | Exceptions['loader']
     >['currentPageStatus'];
 
-    const currentIdentifier = craftUse(craftComputed('currentIdentifier', function* () {
-      const page = yield* readPaginationReactive(resourceParamsSrc);
-      if (page == null) {
-        return '';
-      }
-      return identifier(page);
-    }));
+    const currentIdentifier = craftUse(
+      craftComputed('currentIdentifier', function* () {
+        const page = yield* readPaginationReactive(resourceParamsSrc);
+        if (page == null) {
+          return '';
+        }
+        return identifier(page);
+      }),
+    );
 
     const baseOutputs: PaginationBaseOutputs<
       PageState,
@@ -425,9 +441,11 @@ export function insertPaginationPlaceholderData<
      * above four visible rows. `settledState` stays the strict reading for
      * code that must wait for the page it actually asked for.
      */
-    const state = craftUse(craftComputed('state', function* () {
-      return yield* currentPageData();
-    }));
+    const state = craftUse(
+      craftComputed('state', function* () {
+        return yield* currentPageData();
+      }),
+    );
     const set: YieldableInsertionWrite<[PageState], PageState> = function* (
       newValue,
     ) {

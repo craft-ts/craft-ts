@@ -22,13 +22,35 @@ import {
   type TemplateDependencies,
   type TemplateHeadingNeed,
   type TemplateInput,
-  type TemplatePendingSources,
+  type TemplateAsyncSources,
   type TemplateSettledExceptions,
   type ValidComponentFactoryInputs,
 } from './types';
 import type { ComponentNode, CraftNodeChildren } from './render/vnode';
 import type { HostProps } from './hyperscript';
-import type { InitialNames, ReloadNames } from './pending-node';
+import type {
+  DemandsOf,
+  DischargedPairs,
+  HandledPairs,
+  RaisedPairs,
+  ExceptionCodes,
+  DischargedDemands,
+  DoubleHandledCodes,
+  HiddenAnswerLabels,
+  DoubleHandledDemands,
+  HandledCodes,
+  HandledDemands,
+  IdleNames,
+  InitialNames,
+  MutationNames,
+  WritePairs,
+  FailureLabel,
+  ActivityAnswers,
+  WriteAnswers,
+  LocalDemands,
+  LocalPairs,
+  ReloadNames,
+} from './pending-node';
 import { currentCraftRenderContext, ɵComponentVNode } from './render/vnode';
 import { ɵasGeneratorTemplate } from './factory-runtime';
 import { ɵPROVIDERS_CALLBACK } from '@craft-ts/core/internal';
@@ -54,33 +76,107 @@ type ValidDirectComponentTemplate<Template extends ComponentFactory> =
 
 /**
  * A template may only render an async source (`settledValue`, or a
- * `craftComputed` that consumed one with `yield* settled(...)`) from inside a
- * `pendingNode` boundary. Anything left uncovered fails here, on the template
- * argument, naming the sources that have nowhere to show their loading state.
+ * `craftComputed` that consumed one with `yield* settled(...)`) if every state
+ * the read can be in has a handler: an `asyncStateNode` anywhere in the same template. A
+ * `pendingNode` boundary answers nothing: it only detaches the subtree. Anything left uncovered
+ * fails here, on the template argument, naming the sources that have nowhere to
+ * show that state.
  */
 type ValidPendingSources<Template> =
-  IsAny<TemplatePendingSources<Template>> extends true
+  IsAny<TemplateAsyncSources<Template>> extends true
     ? unknown
     : // `string` means the template's children were not narrowed at all (a
       // broadly typed template): there is no source to point at.
-      string extends TemplatePendingSources<Template>
+      string extends TemplateAsyncSources<Template>
       ? unknown
-      : ValidateAsyncSlots<TemplatePendingSources<Template>>;
+      : ValidateAsyncSlots<TemplateAsyncSources<Template>>;
 
-type ValidateAsyncSlots<Sources> = ([InitialNames<Sources>] extends [never]
+/** `users:loading`, `users:reloading`, `users:idle` — one state of one source. */
+type StateLabel<Demand> = Demand extends unknown
+  ? [ReloadNames<Demand>] extends [never]
+    ? [IdleNames<Demand>] extends [never]
+      ? `${Extract<Demand, string>}:loading`
+      : `${IdleNames<Demand>}:idle`
+    : `${ReloadNames<Demand>}:reloading`
+  : never;
+
+type NamesOfDemands<Demand> =
+  | InitialNames<Demand>
+  | ReloadNames<Demand>
+  | IdleNames<Demand>;
+
+type ValidateAsyncSlots<
+  Sources,
+  // What the template asks for, minus what an `asyncStateNode` answers.
+  Remaining = Exclude<DemandsOf<Sources>, HandledDemands<Sources>>,
+  // Every demand the template makes, answered by a boundary or not.
+  Present =
+    | DemandsOf<Sources>
+    | DischargedDemands<Sources>
+    | MutationNames<Sources>,
+  MissingActivity = Exclude<MutationNames<Sources>, ActivityAnswers<Sources>>,
+  Twice =
+    | DoubleHandledDemands<Sources>
+    | Extract<HandledDemands<Sources>, DischargedDemands<Sources>>,
+  Hidden = HiddenAnswerLabels<Sources>,
+  NotRendered = Exclude<
+    NamesOfDemands<HandledDemands<Sources> | LocalDemands<Sources>>,
+    NamesOfDemands<Present>
+  >,
+> = ([MissingActivity] extends [never]
   ? unknown
   : {
-      readonly ERROR_async_source_rendered_outside_a_pendingNode: InitialNames<Sources>;
+      readonly ERROR_displayed_query_mutation_requires_loading_handler: MissingActivity;
     }) &
-  ([ReloadNames<Sources>] extends [never]
+  ([InitialNames<Remaining>] extends [never]
     ? unknown
     : {
-        readonly ERROR_async_source_reloaded_without_a_reloading_handler: ReloadNames<Sources>;
+        readonly ERROR_async_source_loading_without_a_handler: InitialNames<Remaining>;
+      }) &
+  ([ReloadNames<Remaining>] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: ReloadNames<Remaining>;
+      }) &
+  ([IdleNames<Remaining>] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_source_idle_without_a_handler: IdleNames<Remaining>;
+      }) &
+  ([Twice] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_handled_twice: StateLabel<Twice>;
+      }) &
+  ([Hidden] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_answered_inside_a_pendingNode: Hidden;
+      }) &
+  ([NotRendered] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_handled_for_a_source_not_rendered_here: NotRendered;
+      }) &
+  // An idle handler for a source this template renders but that never idles.
+  ([
+    Exclude<
+      IdleNames<HandledDemands<Sources> | LocalDemands<Sources>>,
+      IdleNames<Present> | NotRendered
+    >,
+  ] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_idle_handled_for_a_source_that_is_never_idle: Exclude<
+          IdleNames<HandledDemands<Sources> | LocalDemands<Sources>>,
+          IdleNames<Present> | NotRendered
+        >;
       });
 
 /**
  * A template may only render a value whose settled read can raise an exception
- * from inside a `catchNode`. Anything left uncovered fails here, on the
+ * if the code is handled: from inside a `catchNode`, or by the `exception`
+ * handlers of an `asyncStateNode`. Anything left uncovered fails here, on the
  * template argument, naming the codes with nowhere to be handled.
  */
 type ValidSettledExceptions<Template> =
@@ -88,11 +184,53 @@ type ValidSettledExceptions<Template> =
     ? unknown
     : string extends TemplateSettledExceptions<Template>
       ? unknown
-      : [TemplateSettledExceptions<Template>] extends [never]
+      : IsAny<TemplateAsyncSources<Template>> extends true
         ? unknown
-        : {
-            readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: TemplateSettledExceptions<Template>;
-          };
+        : string extends TemplateAsyncSources<Template>
+          ? unknown
+          : ValidateAsyncExceptions<
+              TemplateSettledExceptions<Template>,
+              TemplateAsyncSources<Template>
+            >;
+
+type ValidateAsyncExceptions<
+  Raised,
+  Sources,
+  MissingWriteFailure = FailureLabel<
+    Exclude<WritePairs<Sources>, WriteAnswers<Sources>>
+  >,
+  Uncaught =
+    | Exclude<Raised, HandledCodes<Sources>>
+    | ExceptionCodes<Exclude<RaisedPairs<Sources>, HandledPairs<Sources>>>,
+  Orphan = ExceptionCodes<
+    Exclude<
+      HandledPairs<Sources> | LocalPairs<Sources>,
+      RaisedPairs<Sources> | DischargedPairs<Sources> | WritePairs<Sources>
+    >
+  >,
+  Twice =
+    | DoubleHandledCodes<Sources>
+    | ExceptionCodes<Extract<HandledPairs<Sources>, DischargedPairs<Sources>>>,
+> = ([MissingWriteFailure] extends [never]
+  ? unknown
+  : {
+      readonly ERROR_displayed_query_mutation_requires_exception_handler: MissingWriteFailure;
+    }) &
+  ([Uncaught] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: Uncaught;
+      }) &
+  ([Orphan] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_handles_exceptions_not_raised_here: Orphan;
+      }) &
+  ([Twice] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_async_state_exception_handled_twice: Twice;
+      });
 
 /**
  * A reusable child may render `heading()` without a local `headingSection` —
@@ -111,6 +249,16 @@ type ValidHeadingNeed<Template> =
         : {
             readonly ERROR_child_heading_rendered_outside_a_headingSection: 'heading-from-child';
           };
+
+/**
+ * Everything `craftComponent(...)` refuses about a template's async sources, as
+ * the error members it would be asked to satisfy. Empty (`unknown`) when the
+ * template is valid. Exposed for the type-level tests.
+ */
+export type ComponentTemplateErrors<Template> = ValidPendingSources<
+  NoInfer<Template>
+> &
+  ValidSettledExceptions<NoInfer<Template>>;
 
 type EmptyComponentMeta = {};
 

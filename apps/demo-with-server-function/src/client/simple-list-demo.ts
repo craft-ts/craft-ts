@@ -12,7 +12,6 @@ import {
   label,
   main,
   p,
-  pendingNode,
   section,
   small,
   span,
@@ -254,15 +253,7 @@ const SimpleListDemo = craftComponent('SimpleListDemo', function* () {
                 ]),
             ),
           ),
-        ]).pipe(
-          pendingNode({
-            fallback: () =>
-              p(
-                { class: demoPage.loading },
-                '⏳ The Effect backend is working…',
-              ),
-          }),
-        ),
+        ]),
       ]),
     ]),
     footer({ class: demoPage.footer }, [

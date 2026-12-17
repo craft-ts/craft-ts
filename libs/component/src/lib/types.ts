@@ -36,7 +36,9 @@ import type { StaticLocatorCriteria } from './locator';
 import type {
   CraftNodeChildren,
   CraftNodeChildrenDependencies,
+  CraftNodeChildrenAsyncSources,
   CraftNodeChildrenPendingSources,
+  DuplicateHandledAmong,
   CraftNodeChildrenHeadingNeed,
   CraftNodeChildrenSettledExceptions,
   CraftNodeChildrenExceptions,
@@ -535,11 +537,24 @@ export type TemplateDependencies<Template> = Template extends (
   ? CraftNodeChildrenDependencies<TemplateChildren<Template>>
   : {};
 
-/** Async sources a template renders without covering them with a `pendingNode`. */
+/** Async sources a template renders that no `asyncStateNode` answers. */
 export type TemplatePendingSources<Template> = Template extends (
   ...args: any[]
 ) => any
   ? CraftNodeChildrenPendingSources<TemplateChildren<Template>>
+  : never;
+
+/**
+ * The whole pending channel of a template: its uncovered demands, plus the
+ * bookkeeping `craftComponent` needs to check them against the `asyncStateNode`s
+ * and the boundaries of the same template (what each answers, and twice).
+ */
+export type TemplateAsyncSources<Template> = Template extends (
+  ...args: never[]
+) => unknown
+  ?
+      | CraftNodeChildrenAsyncSources<TemplateChildren<Template>>
+      | DuplicateHandledAmong<TemplateChildren<Template>>
   : never;
 
 /**
