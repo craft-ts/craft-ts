@@ -55,6 +55,10 @@ jobs:
       # A config glob that `nx lint` resolves from the workspace root matches
       # nothing, and the rule it carried is silently off.
       - run: npm run eslint:globs
+      # No `lint` target fails on a warning, so a rule set to `warn` binds nobody:
+      # a count above tools/lint-warnings-baseline.json fails.
+      - run: node --test tools/check-lint-warnings.test.mjs tools/lint-file.test.mjs
+      - run: npm run lint:warnings
       - run: npx nx format:check --base="$NX_BASE" --head="$NX_HEAD"
       - run: npx nx affected -t lint typecheck typecheck-spec test build --parallel=2 --outputStyle=stream
 

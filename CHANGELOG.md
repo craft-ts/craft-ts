@@ -34,6 +34,12 @@
 - **`portableServerFunction(...).use(<Effect middleware>)` is refused instead of skipping the handler:** a middleware from `craftMiddleware(...).server(...)` compiled on a portable function, and `invoke` then returned the middleware's own value (`{ value, context }`) in place of the handler's result — the handler never ran, because an Effect middleware never calls `next`. `.use(...)` on a portable builder now takes no argument at compile time (the diagnostic names the remedy) and throws `CRAFT_PORTABLE_SERVER_FUNCTION_USE_REFUSED` at run time for untyped callers. Nothing that worked can break: no middleware ever made this chain run. Compose a portable function with `.pipe(serverLayer(...))`, or declare it with `serverFunction(...).use(...)` to keep an Effect middleware.
 - **An `asyncProcess` whose `method` is a stream keeps its resource members:** with a `source$` or `toStream(…)` as `method`, the process was typed as a grouped one (`select(id)`), and `value`, `status` and `isLoading` were missing from its type.
 
+### Repository (contributors)
+
+- **`npm run lint:file -- <path>` lints a file with the ESLint config of its project:** `npx eslint <path>` run from the repository root reads the root config alone, which the projects relax, so it reports errors `nx lint` does not (`no-unused-vars` is an error there and a warning in `libs/component`, `no-explicit-any` runs where the project turns it off).
+- **CI caps the warnings that never fail a lint target:** every `lint` target tolerates warnings, so a rule set to `warn` bound nobody. `npm run lint:warnings` counts, per project, the warnings of `no-unused-vars`, `no-non-null-assertion` and the `craft-ts/*` rules, and fails above `tools/lint-warnings-baseline.json`. The ceiling only goes down: `--update` refuses to raise it.
+- Fifteen `eslint-disable` directives that disabled nothing are removed.
+
 ## 0.14.0 (2026-12-16)
 
 Upgrade all `@craft-ts/*` packages together. The full guide is "Upgrading to 0.14" in the documentation (`resources/migration`).
