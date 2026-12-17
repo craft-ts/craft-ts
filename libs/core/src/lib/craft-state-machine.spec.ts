@@ -19,6 +19,56 @@ import {
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
+import { checkCraftMachine } from './craft-machine-check';
+
+it('checks a real state machine with a fresh injector and cleanup', () => {
+  CraftTestBed.resetTestingModule();
+  try {
+    checkCraftMachine({
+      seed: 1,
+      runs: 1,
+      steps: 2,
+      initial: () =>
+        CraftTestBed.runInCraftContext(() => {
+          const machine = craftUse(
+            craftStateMachine(
+              'checkable',
+              function* () {
+                yield* source$<void, 'next$'>('next$');
+              },
+              function* (context, transit) {
+                return {
+                  ready: transitionStep(function* () {
+                    yield* initStateMachine(() => transit());
+                  }),
+                  done: transitionStep(function* () {
+                    yield* on$(context.next$, () => transit());
+                  }),
+                };
+              },
+              function* () {
+                return {};
+              },
+            ),
+          );
+          return { machine, next$: craftUse(machine.context.next$) };
+        }),
+      generate: () => 'advance' as const,
+      transition: ({ machine, next$ }, command) => {
+        if (command === 'advance') next$.emit();
+        return { machine, next$ };
+      },
+      invariant: ({ machine }) => {
+        const step = CraftTestBed.runInCraftContext(() =>
+          craftUse(machine.currentStep()),
+        );
+        return step === 'done';
+      },
+    });
+  } finally {
+    CraftTestBed.resetTestingModule();
+  }
+});
 
 it('derives named context and does not require each step to expose a view', () => {
   CraftTestBed.runInCraftContext(() => {
