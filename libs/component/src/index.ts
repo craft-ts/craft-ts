@@ -190,6 +190,8 @@ export {
 } from './lib/a11y';
 export * from './lib/a11y-control';
 export * from './lib/testing';
+export { craftScene } from './lib/craft-scene';
+export type { CraftSceneOptions } from './lib/craft-scene';
 export * from './lib/testing-stability';
 export * from './lib/loop-guard-banner';
 export type {

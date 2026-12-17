@@ -3,6 +3,7 @@
 ### Added
 
 - **`checkCraftMachine`:** deterministic, model-based checks of a state machine. Given a `seed`, an `initial` model, a `generate` of commands that draws from a `SeededCraftRandomRuntime`, a `transition` and a synchronous `invariant`, it runs `runs` sequences of `steps` commands and checks the invariant after every one. A failure throws a `CraftMachineCheckError` whose `failure.replay` is the minimized command sequence (it must keep failing the same way, or the way `failureSignature` names); `replayCraftMachine` runs that exact case again. The stream of commands is stable for a given seed and run index.
+- **`craftScene`:** `@craft-ts/component` renders a component in jsdom and drives its uniquely named controls (`data-craft-name`) with `click` and `type`, with no real timer. `stabilize` flushes Craft effects and, given `advanceTimersByTimeAsync`, advances fake timers in bounded 50 ms steps while the work named by `pending` is running; it fails with that work named when the pass limit is reached. `advanceTime` advances time explicitly. It takes the options of `renderCraftComponent`, so a service the component leaves unprovided is still a compile error.
 
 ## 0.14.0 (2026-12-16)
 
