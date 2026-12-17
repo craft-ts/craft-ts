@@ -2,7 +2,6 @@ import type {
   CraftSettledBrand,
   CraftSettledCodesOf,
   CraftSettledIdleSourcesOf,
-  CraftSettledReloadSourcesOf,
   CraftSettledSourcesOf,
 } from '@craft-ts/core';
 import type { HandledState } from './pending-node';
@@ -35,6 +34,11 @@ export type AsyncStateSource = {
   readonly settledValue: CraftSettledBrand<string, any, string, string>;
 };
 
+/** One source, or several — never none: an empty array answers nothing. */
+type AsyncStateSources =
+  | AsyncStateSource
+  | readonly [AsyncStateSource, ...AsyncStateSource[]];
+
 type SettledOf<Source> = Source extends { readonly settledValue: infer Settled }
   ? Settled
   : never;
@@ -46,9 +50,6 @@ export type AsyncStateNames<Source> = Source extends unknown
 /** The exception codes any of the sources may raise. */
 export type AsyncStateCodes<Source> = Source extends unknown
   ? CraftSettledCodesOf<SettledOf<Source>>
-  : never;
-type AsyncStateReloadNames<Source> = Source extends unknown
-  ? CraftSettledReloadSourcesOf<SettledOf<Source>>
   : never;
 /** The names among the sources that can be idle. */
 export type AsyncStateIdleNames<Source> = Source extends unknown
@@ -199,7 +200,7 @@ interface AsyncStateNodeFactory {
    * for a source the template does not render, is a compile error.
    */
   <
-    const Source extends AsyncStateSource | readonly AsyncStateSource[],
+    const Source extends AsyncStateSources,
     const Handlers extends AsyncStateHandlers<
       AsyncStateCodes<Source extends readonly (infer Item)[] ? Item : Source>
     >,
@@ -231,7 +232,7 @@ interface AsyncStateNodeFactory {
    * display the mutation's result.
    */
   observe<
-    const Source extends AsyncStateSource | readonly AsyncStateSource[],
+    const Source extends AsyncStateSources,
     const Handlers extends AsyncStateObserveHandlers<
       AsyncStateCodes<Source extends readonly (infer Item)[] ? Item : Source>
     >,
@@ -277,12 +278,58 @@ function createAsyncStateNode(
   return node;
 }
 
+/**
+ * The type already refuses what has no `settledValue`; this is the same refusal
+ * for what the type cannot see — a JavaScript caller, a cast, or the `!` that
+ * hides the `undefined` of `select(key)` — and it names the way out. Without
+ * it the node was created and answered nothing, in no state, or failed later
+ * with `Cannot read properties of undefined (reading 'settledValue')`.
+ */
+function refusal(api: string, source: unknown): string {
+  if (source === undefined || source === null) {
+    return (
+      `${api}(...) received ${String(source)} as a source. ` +
+      '`select(key)` is undefined until the resource of that key exists: ' +
+      'guard the node with `ifNode(name, () => resource.select(key) !== undefined, () => ' +
+      `${api}(resource.select(key)!, handlers))\`.`
+    );
+  }
+  if (typeof (source as { readonly select?: unknown }).select === 'function') {
+    return (
+      `${api}(...) received a resource with an identifier: it publishes no settled state of its own, ` +
+      'each key has one. Answer one key with `select(key)`, ' +
+      `${api}(resource.select(key)!, handlers), inside an \`ifNode\` that checks \`resource.select(key) !== undefined\`.`
+    );
+  }
+  return (
+    `${api}(...) received a source without a settledValue. ` +
+    'Pass a query, a mutation or an asyncProcess, or `select(key)` of one that has an identifier.'
+  );
+}
+
 function sourcesOf(
+  api: string,
   source: AsyncStateSource | readonly AsyncStateSource[],
 ): readonly AsyncStateSource[] {
-  return Array.isArray(source)
+  const sources = Array.isArray(source)
     ? (source as readonly AsyncStateSource[])
     : [source as AsyncStateSource];
+  if (sources.length === 0) {
+    throw new Error(
+      `CRAFT_ASYNC_STATE_SOURCE_INVALID: ${api}([], ...) received no source, so it would answer nothing. Pass a query, a mutation or an asyncProcess, or drop the node.`,
+    );
+  }
+  for (const candidate of sources) {
+    if (
+      typeof (candidate as { readonly settledValue?: unknown } | undefined)
+        ?.settledValue !== 'function'
+    ) {
+      throw new Error(
+        `CRAFT_ASYNC_STATE_SOURCE_INVALID: ${refusal(api, candidate)}`,
+      );
+    }
+  }
+  return sources;
 }
 
 export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
@@ -292,7 +339,9 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
   ) =>
     createAsyncStateNode(
       'component',
-      sourcesOf(source).map((resource) => targetOf(resource, handlers)),
+      sourcesOf('asyncStateNode', source).map((resource) =>
+        targetOf(resource, handlers),
+      ),
     ),
   {
     observe: (
@@ -301,7 +350,9 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
     ) =>
       createAsyncStateNode(
         'observe',
-        sourcesOf(source).map((resource) => targetOf(resource, handlers)),
+        sourcesOf('asyncStateNode.observe', source).map((resource) =>
+          targetOf(resource, handlers),
+        ),
       ),
   },
 ) as unknown as AsyncStateNodeFactory;

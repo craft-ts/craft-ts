@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  asyncProcess,
   craftSignal,
   insertPaginationPlaceholderData,
   insertReloadOnFocus,
+  mutation,
   query,
 } from '@craft-ts/core';
 import { asyncStateNode, craftComponent, div, ifNode, span } from '../index';
@@ -58,7 +60,7 @@ function answers(key: string, called: Set<string>) {
 }
 
 describe('asyncStateNode on a query with an identifier', () => {
-  it('publishes no settled source of its own: the query as a whole cannot be answered', async () => {
+  it('publishes no settled source of its own: the query as a whole is refused, in every form of call', async () => {
     const page = craftSignal(1);
     const gate = gatedLoader();
     const called = new Set<string>();
@@ -69,15 +71,58 @@ describe('asyncStateNode on a query with an identifier', () => {
         loader: gate.loader,
       });
       expectTypeOf(rows).not.toHaveProperty('settledValue');
-      // @ts-expect-error a query with an identifier has no settledValue
-      const refused = asyncStateNode(rows, answers('query', called));
-      return div([
-        refused as never,
-        span(function* () {
-          const one = rows.select('1');
-          return `key1 ${one ? yield* one.status() : 'absent'}`;
-        }),
-      ]);
+      const grouped = yield* asyncProcess('grouped', {
+        method: (id: string) => id,
+        identifier: (id) => id,
+        loader: async ({ params }) => ({ id: params }),
+      });
+      const saved = yield* mutation('saved', {
+        method: (id: string) => id,
+        identifier: (id) => id,
+        loader: async ({ params }) => ({ id: params }),
+      });
+      expectTypeOf(grouped).not.toHaveProperty('settledValue');
+      expectTypeOf(saved).not.toHaveProperty('settledValue');
+      const handlers = answers('query', called);
+      // Every way to hand over the whole query is a compile error, and the
+      // same call must not be accepted at run time either: it used to answer
+      // nothing, in no state, and say nothing about it.
+      const refused = [
+        // @ts-expect-error a query with an identifier has no settledValue
+        () => asyncStateNode(rows, handlers),
+        // @ts-expect-error the array form takes the same sources
+        () => asyncStateNode([rows], handlers),
+        // @ts-expect-error `observe` reads the same members
+        () => asyncStateNode.observe(rows, handlers),
+        // @ts-expect-error `observe` in its array form
+        () => asyncStateNode.observe([rows], handlers),
+        // @ts-expect-error one whole query among resources spoils the array
+        () => asyncStateNode([rows.select('1')!, rows], handlers),
+        // @ts-expect-error a grouped process has no settledValue either
+        () => asyncStateNode(grouped, handlers),
+        // @ts-expect-error nor a grouped mutation
+        () => asyncStateNode(saved, handlers),
+      ];
+      // The one form the array type used to let through: no source at all.
+      const empty = [
+        // @ts-expect-error an empty array answers nothing
+        () => asyncStateNode([], handlers),
+        // @ts-expect-error nor does an empty `observe`
+        () => asyncStateNode.observe([], handlers),
+      ];
+      for (const call of empty) {
+        expect(call).toThrow(/CRAFT_ASYNC_STATE_SOURCE_INVALID.*no source/s);
+      }
+      for (const call of refused) {
+        expect(call).toThrow(
+          /asyncStateNode.*resource with an identifier.*select\(key\).*ifNode/s,
+        );
+      }
+      expect(called.size).toBe(0);
+      return span(function* () {
+        const one = rows.select('1');
+        return `key1 ${one ? yield* one.status() : 'absent'}`;
+      });
     });
     const {
       nativeElement: el,
@@ -85,16 +130,36 @@ describe('asyncStateNode on a query with an identifier', () => {
       flush,
     } = await renderCraftComponent(app);
     try {
-      // Pinned: the compile error is the only refusal. At runtime the call
-      // answers nothing, in no state, and says nothing about it.
       expect(el.textContent).toBe('key1 loading');
       gate.release(1);
       await flush();
       expect(el.textContent).toBe('key1 resolved');
-      page.set(2);
-      await flush();
-      expect(el.textContent).toBe('key1 resolved');
-      expect(called.size).toBe(0);
+    } finally {
+      destroy();
+    }
+  });
+
+  it('refuses select(key) of a key whose resource does not exist yet, and names the guard', async () => {
+    const page = craftSignal(1);
+    const gate = gatedLoader();
+    const called = new Set<string>();
+    const app = craftComponent('identifierAbsentKey', function* () {
+      const rows = yield* query('rows', {
+        params: () => page(),
+        identifier: (value) => String(value),
+        loader: gate.loader,
+      });
+      // `!` hides the `undefined` from the compiler: key 2 has no resource
+      // until the page reaches it. What is left to say so is the run time.
+      expect(rows.select('2')).toBeUndefined();
+      expect(() =>
+        asyncStateNode(rows.select('2')!, answers('2', called)),
+      ).toThrow(/asyncStateNode.*received undefined.*select\(key\).*ifNode/s);
+      return span('mounted');
+    });
+    const { nativeElement: el, destroy } = await renderCraftComponent(app);
+    try {
+      expect(el.textContent).toBe('mounted');
     } finally {
       destroy();
     }
