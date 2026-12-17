@@ -9,17 +9,17 @@ a refactor:
 
 The same test protects eight different failure modes:
 
-| Rule | If it is missing, this can happen |
-| --- | --- |
-| `assertCraftUnique` | two persisted resources restore from the same storage slot |
-| `assertRuntimeEntityNamesUnique` | replay or dependency override cannot address one service or primitive unambiguously |
-| `assertHttpEndpointUnique` | two services own `GET users` and evolve it differently |
-| `assertCraftComputedPure` | reading a derived value writes state or starts work |
-| `assertNoDependencyCycles` | service construction loops through `A → B → A` |
-| `assertMutationHasReactOn` | a successful write leaves the visible list stale |
-| `assertPrimitiveMethodsUsedOnce` | one exposed method silently serves several call sites and loses their context |
-| `assertNoUnusedPrimitiveMethods` | an exposed method is never called and adds noise to the primitive interface |
-| `assertInputActionForms` | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary |
+| Rule                             | If it is missing, this can happen                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `assertCraftUnique`              | two persisted resources restore from the same storage slot                                                            |
+| `assertRuntimeEntityNamesUnique` | replay or dependency override cannot address one service or primitive unambiguously                                   |
+| `assertHttpEndpointUnique`       | two services own `GET users` and evolve it differently                                                                |
+| `assertCraftComputedPure`        | reading a derived value writes state or starts work                                                                   |
+| `assertNoDependencyCycles`       | service construction loops through `A → B → A`                                                                        |
+| `assertMutationHasReactOn`       | a successful write leaves the visible list stale                                                                      |
+| `assertPrimitiveMethodsUsedOnce` | one exposed method silently serves several call sites and loses their context                                         |
+| `assertNoUnusedPrimitiveMethods` | an exposed method is never called and adds noise to the primitive interface                                           |
+| `assertInputActionForms`         | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary |
 
 The following examples show the actual code shape that each rule rejects.
 
@@ -331,7 +331,7 @@ It does **not** cover every architecture policy. Add focused assertions for:
 - route DI and error-screen proofs: [`assertRouteDiProofs`](./route-di-proofs);
 - route/page file boundaries: [`assertRouteComponentsInSeparateFiles`](./route-component-files);
 - folder ownership: [`assertPathBoundaries`](./path-boundaries);
-- Effect loader boundaries: [`assertPrimitiveLoaderRequirements`](./primitive-loader-requirements);
+- Loader boundaries: [`assertPrimitiveLoaderRequirements`](./primitive-loader-requirements);
 - interactive control names: [`assertInteractiveElementNamed`](./interactive-element-names);
 - `craftEffect` network and imperative-sync constraints: [Effect rules](./craft-effect-network).
 - input-driven mutations and async processes: `assertInputActionForms` (this page).

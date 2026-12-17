@@ -1766,20 +1766,19 @@ describe('server function architecture', () => {
   });
 });
 
-describe('resource loader requirements', () => {
-  it('requires query and mutation loaders to reach HTTP or a server function', async () => {
-    const graph = await graphOf({
-      'users/list.fn-serveur.ts': `
+const loaderRequirementsGraph = () =>
+  graphOf({
+    'users/list.fn-serveur.ts': `
         declare function serverFunction(...values: unknown[]): { handler(value: unknown): unknown };
         export const listUsers = serverFunction('users.list', {}).handler(() => ({ ok: true }));
       `,
-      'users/list.fn-client.ts': `
+    'users/list.fn-client.ts': `
         declare function craftUnique<T>(value: T): T;
         declare function createServerFunctionClient<T>(value: string): unknown;
         import type { listUsers as ServerListUsers } from './list.fn-serveur';
         export const getUsers = createServerFunctionClient<typeof ServerListUsers>(craftUnique('users.list'));
       `,
-      'app.ts': `
+    'app.ts': `
         ${STUBS}
         declare function createServerFunctionClient<T>(value: string): unknown;
         import { getUsers } from './users/list.fn-client';
@@ -1804,7 +1803,11 @@ describe('resource loader requirements', () => {
           },
         );
       `,
-    });
+  });
+
+describe('resource loader requirements', () => {
+  it('requires query and mutation loaders to reach HTTP or a server function', async () => {
+    const graph = await loaderRequirementsGraph();
 
     expect(
       graph.graph.edges.filter(
@@ -1830,58 +1833,27 @@ describe('resource loader requirements', () => {
     );
   });
 
-  it('lets an application define different requirements for Effect resources', async () => {
-    const graph = await graphOf({
-      'app.ts': `
-        ${STUBS}
-        declare function queryEffect(...args: unknown[]): unknown;
-        declare function mutationEffect(...args: unknown[]): unknown;
-        declare function computedEffect<T>(name: string, factory: () => Effect.Effect<T, never, UserApi>): unknown;
-        declare namespace Effect { interface Effect<A, E, R> {} }
-        declare namespace Context { function Service<T, Shape>(): (name: string) => new (...args: never[]) => Shape; }
-        class UserApi extends Context.Service<UserApi, {}>()('UserApi') {}
-        declare function loadAccess(): Effect.Effect<string, never, UserApi>;
-        const { Access } = craftService(
-          { name: 'Access', providedIn: 'global' },
-          function* () {
-            yield* queryEffect('accessQuery', {
-              loader: () => loadAccess(),
-            });
-            yield* mutationEffect('saveAccess', {
-              method: (value: string) => value,
-              loader: () => loadAccess(),
-            });
-            computedEffect('computedAccess', () => loadAccess());
-            yield* queryEffect('localEffect', {
-              loader: () => Promise.resolve('local'),
-            });
-            return {};
-          },
-        );
-      `,
-    });
+  it('lets an application define different requirements for its resources', async () => {
+    const graph = await loaderRequirementsGraph();
     const requirements = {
-      primitives: ['queryEffect', 'mutationEffect'],
+      primitives: ['query', 'mutation'],
       requirements: [
         {
-          label: 'an Effect service',
-          matches: ({ target }: LoaderRequirementContext) =>
-            target.kind === 'service' &&
-            target.details?.['runtime'] === 'effect',
+          label: 'a server function',
+          matches: ({ edge }: LoaderRequirementContext) =>
+            edge.details?.['serverFunction'] === true,
         },
       ],
     } as const;
 
     expect(
-      primitiveLoaderRequirementViolations(graph.graph, requirements).map(
-        (v) => v.label,
-      ),
-    ).toEqual(['localEffect']);
+      primitiveLoaderRequirementViolations(graph.graph, requirements)
+        .map((v) => v.label)
+        .sort(),
+    ).toEqual(['httpUsers', 'localUsers']);
     expect(() =>
       assertPrimitiveLoaderRequirements(graph.graph, requirements),
-    ).toThrow(
-      /queryEffect localEffect loader must depend on an Effect service/,
-    );
+    ).toThrow(/query httpUsers loader must depend on a server function/);
   });
 });
 

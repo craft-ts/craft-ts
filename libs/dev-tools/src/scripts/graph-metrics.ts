@@ -50,26 +50,9 @@ export const METRICS_UNKNOWN_DIAGNOSTIC = 'CRAFT_GRAPH_METRICS_UNKNOWN';
 /** Nodes that are not TypeScript code: never measured, never reported unknown. */
 export const NON_CODE_KINDS: ReadonlySet<string> = new Set(['doc-page']);
 
-/**
- * Effect relations, all read forwards: `owner requires-service service`,
- * `service provided-by-layer layer`, `layer composes-layer layer` — a service
- * depends on the layer that implements it.
- *
- * They stay out of the code slice on purpose, so attestation fingerprints do
- * not move with this module, but they are dependencies for every other
- * question: an Effect service nobody "depends on" would rank as unused.
- */
-export const EFFECT_DEPENDENCY_EDGES: readonly DependencyGraphEdgeKind[] = [
-  'requires-service',
-  'provided-by-layer',
-  'composes-layer',
-];
-
-/** The slice relations plus the Effect ones: what a node's output depends on. */
-export const DEPENDENCY_FORWARD: readonly DependencyGraphEdgeKind[] = [
-  ...PRODUCES_FORWARD,
-  ...EFFECT_DEPENDENCY_EDGES,
-];
+/** What a node's output depends on: the slice relations, read forwards. */
+export const DEPENDENCY_FORWARD: readonly DependencyGraphEdgeKind[] =
+  PRODUCES_FORWARD;
 
 /**
  * Relations that couple two nodes.
@@ -119,7 +102,8 @@ export function cyclomaticDecisionPoints(source: Node): readonly number[] {
         positions.push(node.getStart());
         break;
       case SyntaxKind.BinaryExpression: {
-        const operator = node.asKindOrThrow(SyntaxKind.BinaryExpression)
+        const operator = node
+          .asKindOrThrow(SyntaxKind.BinaryExpression)
           .getOperatorToken();
         if (LOGICAL_OPERATORS.has(operator.getKind())) {
           positions.push(operator.getStart());
@@ -420,8 +404,7 @@ export function graphHotspots(
     .flatMap((node): Hotspot[] => {
       const base = ranked(node);
       if (base.cyclomaticTotal === undefined) return [];
-      const churn =
-        (node.filePath && options.churn?.get(node.filePath)) || 0;
+      const churn = (node.filePath && options.churn?.get(node.filePath)) || 0;
       return [
         {
           ...base,

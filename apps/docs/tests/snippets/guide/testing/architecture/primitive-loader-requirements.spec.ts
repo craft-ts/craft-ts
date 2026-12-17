@@ -7,16 +7,13 @@ import {
 type ArchitectureGraph = ReturnType<typeof createArchitectureGraph>;
 
 // #region example
-export function keepEffectLoadersOnAnEffectBoundary(
-  graph: ArchitectureGraph,
-) {
+export function keepLoadersOnAServerFunction(graph: ArchitectureGraph) {
   assertPrimitiveLoaderRequirements(graph.graph, {
-    primitives: ['queryEffect', 'mutationEffect'],
+    primitives: ['query', 'mutation'],
     requirements: [
       {
-        label: 'an Effect service',
-        matches: ({ target }) =>
-          target.kind === 'service' && target.details?.['runtime'] === 'effect',
+        label: 'a server function',
+        matches: ({ edge }) => edge.details?.['serverFunction'] === true,
       },
     ],
   });
@@ -25,6 +22,6 @@ export function keepEffectLoadersOnAnEffectBoundary(
 
 describe('guide/testing/architecture/primitive-loader-requirements.md #example', () => {
   it('keeps the documented assertion type-safe', () => {
-    expect(keepEffectLoadersOnAnEffectBoundary).toEqual(expect.any(Function));
+    expect(keepLoadersOnAServerFunction).toEqual(expect.any(Function));
   });
 });

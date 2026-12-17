@@ -22,12 +22,6 @@ import {
   buildArchitectureCatalog,
 } from './architecture-graph.js';
 
-import {
-  collectEffectLayers,
-  collectEffectOperationOwners,
-  collectEffectServices,
-  collectEffectServiceUsage,
-} from './effect-dependency-graph.js';
 import providerOperators from '../eslint-rules/component-provider-operators.cjs';
 import { collectDataFlowGraph } from './data-flow-graph.js';
 import { collectClientStorageGraph } from './client-storage-graph.js';
@@ -640,8 +634,7 @@ export function analyzeDependencyGraph(
   analyzeInsertions(builder);
   collectCraftUniques(builder, sourceFiles);
   collectRouteChecks(builder);
-  collectEffectGraph(builder, sourceFiles);
-  linkEffectLoaderRequirements(builder);
+  foldDataFlowGraph(builder, sourceFiles);
 
   mergeCollectorContribution(
     builder,
@@ -5314,7 +5307,6 @@ function addOwnedPrimitive(
     primitive,
     aggregateOwnerId,
   );
-  recordEffectLoaderRequirements(primitiveNode, call, primitive);
   const enclosing = nearestPrimitiveFactory(call);
   const enclosingName = enclosing && primitiveFactoryName(enclosing);
   const parentId =
@@ -5328,118 +5320,6 @@ function addOwnedPrimitive(
   }
   addEdge(builder, parentId, primitiveNode.id, 'contains', 'ast', details);
   return primitiveNode;
-}
-
-function recordEffectLoaderRequirements(
-  primitiveNode: DependencyGraphNode,
-  call: CallExpression,
-  primitive: string,
-): void {
-  if (
-    primitive !== 'queryEffect' &&
-    primitive !== 'mutationEffect' &&
-    primitive !== 'computedEffect'
-  ) {
-    return;
-  }
-
-  const config = call
-    .getArguments()[1]
-    ?.asKind(SyntaxKind.ObjectLiteralExpression);
-  const callbacks: readonly (readonly [string, Node | undefined])[] =
-    primitive === 'computedEffect'
-      ? [['computed', call.getArguments()[1]]]
-      : [
-          [
-            'loader',
-            config
-              ?.getProperty('loader')
-              ?.asKind(SyntaxKind.PropertyAssignment)
-              ?.getInitializer(),
-          ],
-          [
-            'params',
-            config
-              ?.getProperty('params')
-              ?.asKind(SyntaxKind.PropertyAssignment)
-              ?.getInitializer(),
-          ],
-          [
-            'method',
-            config
-              ?.getProperty('method')
-              ?.asKind(SyntaxKind.PropertyAssignment)
-              ?.getInitializer(),
-          ],
-        ];
-
-  for (const [role, callback] of callbacks) {
-    const returnType = callback
-      ?.getType()
-      .getCallSignatures()[0]
-      ?.getReturnType();
-    const effectType =
-      (role === 'computed' || role === 'params') &&
-      returnType?.getSymbol()?.getName() === 'Generator'
-        ? returnType.getTypeArguments()[1]
-        : returnType;
-    const requirementType = effectType?.getTypeArguments()[2];
-    if (!requirementType) continue;
-    const requirements = requirementType.isUnion()
-      ? requirementType.getUnionTypes()
-      : [requirementType];
-    const names = requirements
-      .filter(
-        (type) => !['never', 'unknown', 'undefined'].includes(type.getText()),
-      )
-      .map(
-        (type) =>
-          type.getSymbol()?.getName() ??
-          type.getAliasSymbol()?.getName() ??
-          type.getText().split('.').at(-1),
-      )
-      .filter((name): name is string => Boolean(name));
-    if (names.length > 0) {
-      primitiveNode.details = {
-        ...(primitiveNode.details ?? {}),
-        [`${role}Requirements`]: [...new Set(names)],
-      };
-    }
-  }
-}
-
-function linkEffectLoaderRequirements(builder: GraphBuilder): void {
-  const effectServices = new Map(
-    [...builder.nodes.values()]
-      .filter(
-        (node) =>
-          node.kind === 'service' && node.details?.['runtime'] === 'effect',
-      )
-      .map((node) => [node.label, node]),
-  );
-  for (const primitive of builder.nodes.values()) {
-    if (primitive.kind !== 'primitive') {
-      continue;
-    }
-    for (const role of ['loader', 'params', 'method', 'computed']) {
-      const requirements = primitive.details?.[`${role}Requirements`];
-      if (
-        !Array.isArray(requirements) ||
-        !requirements.every((value) => typeof value === 'string')
-      ) {
-        continue;
-      }
-      for (const requirement of requirements) {
-        const service = effectServices.get(requirement);
-        if (!service) continue;
-        addEdge(builder, primitive.id, service.id, 'depends-on', 'type', {
-          runtime: 'effect',
-          effectRequirement: true,
-          resourceRole: role,
-        });
-      }
-    }
-  }
 }
 
 function collectReactiveBindings(
@@ -8497,116 +8377,15 @@ function mergeCollectorContribution(
 }
 
 // ---------------------------------------------------------------------------
-// Task 3.3 — fold the Effect-service contribution into the graph.
-//
-// The owner of an edge is the component or craft service whose factory call
-// encloses the `effectService(...)` call. A call that sits outside any known
-// consumer is skipped: attaching it to an arbitrary node would draw an edge
-// that is not true.
+// Fold the data-flow contribution into the graph.
 // ---------------------------------------------------------------------------
-function collectEffectGraph(
+function foldDataFlowGraph(
   builder: GraphBuilder,
   sourceFiles: readonly SourceFile[],
 ): void {
-  const services = collectEffectServices(sourceFiles);
   const dataFlow = collectDataFlowGraph(sourceFiles);
   for (const node of dataFlow.nodes) addNode(builder, node);
   for (const edge of dataFlow.edges) {
-    addEdge(
-      builder,
-      edge.from,
-      edge.to,
-      edge.kind,
-      edge.evidence,
-      edge.details,
-      edge.proof,
-    );
-  }
-  if (services.size === 0) return;
-
-  const operationOwners = collectEffectOperationOwners(sourceFiles, services);
-  for (const owner of operationOwners.values()) addNode(builder, owner.node);
-
-  const owners: readonly {
-    start: number;
-    end: number;
-    id: string;
-    file: string;
-  }[] = [
-    ...[...builder.components, ...builder.services].map((owner) => ({
-      start: owner.call.getStart(),
-      end: owner.call.getEnd(),
-      id: owner.node.id,
-      file: owner.call.getSourceFile().getFilePath(),
-    })),
-    ...[...builder.nodes.values()]
-      .filter((node) => node.kind === 'server-function-server')
-      .map((node) => ({
-        start: 0,
-        end: Number.MAX_SAFE_INTEGER,
-        id: node.id,
-        file: node.filePath ?? '',
-      })),
-  ];
-
-  const ownerIdOf = (node: Node): string | undefined => {
-    const file = node.getSourceFile().getFilePath();
-    const start = node.getStart();
-    let best: (typeof owners)[number] | undefined;
-    for (const owner of owners) {
-      if (owner.file !== file) continue;
-      if (owner.start > start || owner.end < start) continue;
-      // Innermost wins, so a service nested in a component is credited.
-      if (!best || owner.end - owner.start < best.end - best.start) {
-        best = owner;
-      }
-    }
-    const enclosingPrimitive = nearestPrimitiveFactory(node);
-    const primitive =
-      enclosingPrimitive && primitiveFactoryName(enclosingPrimitive);
-    if (enclosingPrimitive && primitive && best) {
-      return addPrimitiveNode(builder, enclosingPrimitive, primitive, best.id)
-        .id;
-    }
-    if (best) return best.id;
-    const operation = [...operationOwners.values()]
-      .filter(
-        (candidate) =>
-          candidate.filePath === file &&
-          candidate.start <= start &&
-          candidate.end >= start,
-      )
-      .sort(
-        (left, right) => left.end - left.start - (right.end - right.start),
-      )[0];
-    return operation?.node.id;
-  };
-
-  const contribution = collectEffectServiceUsage(
-    sourceFiles,
-    services,
-    ownerIdOf,
-    true,
-  );
-
-  for (const node of contribution.nodes) {
-    addNode(builder, node);
-  }
-  for (const edge of contribution.edges) {
-    addEdge(
-      builder,
-      edge.from,
-      edge.to,
-      edge.kind,
-      edge.evidence,
-      edge.details,
-      edge.proof,
-    );
-  }
-
-  const layers = collectEffectLayers(sourceFiles, services);
-  for (const node of layers.nodes) addNode(builder, node);
-  for (const edge of layers.edges) {
     addEdge(
       builder,
       edge.from,
@@ -9030,7 +8809,7 @@ type ServerFunctionMiddlewarePart = {
 
 /**
  * Records server-function middleware declared with `craftMiddleware(...)`,
- * `portableServerMiddleware(...)`, or `effectServerMiddleware(...)`, plus
+ * `portableServerMiddleware(...)`, or `serverLayer(...)`, plus
  * the `.use(...)` edges between them and towards the server functions that
  * declare them. Like the server-function boundaries above, this reads source
  * files so a bad boundary fails before any bundle transform.
@@ -9046,7 +8825,6 @@ function collectServerFunctionMiddlewares(
     if (
       declaresApi(sourceFile, 'craftMiddleware') ||
       declaresApi(sourceFile, 'portableServerMiddleware') ||
-      declaresApi(sourceFile, 'effectServerMiddleware') ||
       declaresApi(sourceFile, 'serverLayer')
     )
       continue;
@@ -9226,7 +9004,6 @@ function collectClientFunctionMiddlewares(
     if (
       declaresApi(sourceFile, 'craftMiddleware') ||
       declaresApi(sourceFile, 'portableServerMiddleware') ||
-      declaresApi(sourceFile, 'effectServerMiddleware') ||
       declaresApi(sourceFile, 'serverLayer')
     )
       continue;
@@ -9704,11 +9481,9 @@ function findCraftMiddlewares(
     }
 
     const call = candidates.find((candidate) =>
-      [
-        'craftMiddleware',
-        'portableServerMiddleware',
-        'effectServerMiddleware',
-      ].includes(candidate.getExpression().getText()),
+      ['craftMiddleware', 'portableServerMiddleware'].includes(
+        candidate.getExpression().getText(),
+      ),
     );
     if (!call) continue;
     const id = call
@@ -9718,8 +9493,7 @@ function findCraftMiddlewares(
     const methods = chainedCallMethods(call);
     const constructor = call.getExpression().getText();
     const terminal =
-      constructor === 'portableServerMiddleware' ||
-      constructor === 'effectServerMiddleware'
+      constructor === 'portableServerMiddleware'
         ? ('server' as const)
         : methods.includes('client')
           ? ('client' as const)
