@@ -5202,8 +5202,7 @@ function addSourceInteractions(
       }
       for (const call of node.getDescendantsOfKind(SyntaxKind.CallExpression)) {
         const expression = call.getExpression().getText();
-        if (expression !== 'on$' && expression !== 'afterRecomputation')
-          continue;
+        if (expression !== 'on$') continue;
         if (call.getArguments()[0]?.getText() === name) {
           const primitive = nearestPrimitiveFactory(call);
           addEdge(

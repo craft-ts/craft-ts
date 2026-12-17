@@ -15,8 +15,8 @@ import {
 import type { CraftWritableSignal } from './host/craft-signal';
 
 /**
- * Runtime core of `craftStateMachine`, kept in its own module so `on$` and
- * `afterRecomputation` can register machine callbacks without importing the
+ * Runtime core of `craftStateMachine`, kept in its own module so `on$` can
+ * register machine callbacks without importing the
  * public state-machine surface (which imports them back for its own typing).
  */
 
@@ -150,8 +150,7 @@ export function ɵrunMachineCallback(
 }
 
 /**
- * The value `yield* on$(...)` / `yield* afterRecomputation(...)` /
- * `yield* initStateMachine(...)` resolve to. It yields one tracked-deps request
+ * The value `yield* on$(...)` / `yield* initStateMachine(...)` resolve to. It yields one tracked-deps request
  * (a no-op the craft runtime already understands) so the registration is a
  * regular member of the step generator's yield chain.
  */
@@ -177,19 +176,6 @@ export function ɵregisterMachineSource(
     ɵrunMachineCallback(scope, () => callback(value));
   });
   inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
-  return ɵmachineRegistration();
-}
-
-/** Registration behind `afterRecomputation(signal, callback)` inside a step. */
-export function ɵregisterMachineRecomputation(
-  source: Signal<unknown>,
-  callback: (value: never) => unknown,
-): Generator<unknown, void, unknown> {
-  const scope = ɵrequireMachineScope('afterRecomputation(...)');
-  effect(() => {
-    const value = source();
-    ɵrunMachineCallback(scope, () => callback(value as never));
-  });
   return ɵmachineRegistration();
 }
 

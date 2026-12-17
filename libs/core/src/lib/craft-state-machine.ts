@@ -418,7 +418,7 @@ export function transitionGuard<
 /**
  * Declares how a machine enters one step. The generator runs once, at machine
  * creation, and registers the reactions that may move the machine here
- * (`on$`, `afterRecomputation`, `initStateMachine`).
+ * (`on$`, `initStateMachine`).
  *
  * `transitionStep(...).pipe(transitionGuard(...))` guards every transition
  * declared in that step.

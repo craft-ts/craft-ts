@@ -170,7 +170,7 @@ describe('ProfileEditorStateMachine', () => {
     expect(activeStep(element)).toBe('saving');
 
     // Nothing listens for a "save finished" event: the `reading` step watches
-    // the mutation's own status through afterRecomputation.
+    // the mutation's own status through toChanges.
     await vi.advanceTimersByTimeAsync(700);
     CraftTestBed.tick();
 

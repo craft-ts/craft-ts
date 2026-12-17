@@ -26,16 +26,21 @@ import {
 } from '@craft-ts/component';
 import {
   withProviders,
-  afterRecomputation,
   asyncProcess,
   craftService,
   craftSleep,
   on$,
   state,
-  craftExpose,
   craftMethod,
 } from '@craft-ts/core';
-import { interval, never, switchMap, toStream } from '@craft-ts/stream';
+import {
+  filter,
+  interval,
+  never,
+  switchMap,
+  toChanges,
+  toStream,
+} from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
 
@@ -65,9 +70,14 @@ export const { EffectCounterView, provideEffectCounterView } = craftService(
     yield* state('count', 0, function* ({ set, update }) {
       yield* craftMethod('decrement', () => update((count) => count - 1));
       yield* craftMethod('increment', () => update((count) => count + 1));
-      yield* craftExpose(
-        'resetWhenDelayEnds',
-        afterRecomputation(delayedReset.value, () => set(0)),
+      // The delay ends when the process resolves. Its `value` is no signal of
+      // that: it empties when a run starts, and reacting to that would send
+      // the count back to 0 at the beginning of the delay instead of its end.
+      yield* on$(
+        toChanges(delayedReset.status).pipe(
+          filter((status) => status === 'resolved'),
+        ),
+        () => set(0),
       );
       // The `tick` Subscription: an interval while auto-counting is on. The
       // first tick comes after one period, like `Stream.tick` minus its first.

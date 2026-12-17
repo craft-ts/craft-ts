@@ -96,6 +96,7 @@ export {
   fromSource,
   fromSubscribable,
   of,
+  toChanges,
   toStream,
   toSubscribable,
 } from './lib/sources';

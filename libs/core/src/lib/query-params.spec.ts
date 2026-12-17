@@ -2,7 +2,7 @@
 import { CraftTestBed } from './host/craft-test-bed';
 import { queryParams } from './query-params';
 import { signalSource } from './signal-source';
-import { afterRecomputation } from './after-recomputation';
+import { computedSource } from './computed-source';
 import { craftService } from './craft-service';
 import type { ExtractDeps } from './branded-component/branded-component';
 import type { GetServiceDependencies } from './craft-service';
@@ -511,7 +511,7 @@ describe('queryParams', () => {
 
   it('should not expose methods bind to a source', () => {
     CraftTestBed.runInCraftContext(() => {
-      const mySource = signalSource<number>('mySource');
+      const mySource$ = source$<number, 'mySource$'>('mySource$');
       const myQueryParams = craftUse(
         queryParams(
           'myQueryParams',
@@ -536,7 +536,7 @@ describe('queryParams', () => {
           function* ({ state, set }) {
             yield* craftExpose(
               '_setPage',
-              afterRecomputation(mySource, (newPage: number) => {
+              on$(mySource$, (newPage) => {
                 expectTypeOf(craftUse(state())).toEqualTypeOf<{
                   page: number;
                   pageSize: number;
@@ -1034,8 +1034,8 @@ describe('queryParams codecs', () => {
           queryParams('params', { state: {} }, function* () {
             yield* craftExpose(
               'follow',
-              afterRecomputation(trigger, () => {
-                // listener only
+              computedSource(trigger, () => {
+                // derived reader only
               }),
             );
           }),

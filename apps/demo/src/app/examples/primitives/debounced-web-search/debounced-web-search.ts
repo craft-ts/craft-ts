@@ -17,7 +17,6 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
-  afterRecomputation,
   asyncProcess,
   craftComputed,
   craftException,
@@ -36,6 +35,7 @@ import {
 // Insertion helpers must return a computed signal.
 // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { ɵcomputed as computed } from '@craft-ts/core/internal';
+import { toStream } from '@craft-ts/stream';
 import { StatusComponent } from '../../../ui/status.component';
 import { example } from '../../shared/example.style';
 import { bookSearch } from './debounced-web-search.style';
@@ -179,7 +179,9 @@ export const { DebouncedWebSearchView } = craftService(
     const debouncedSearch = yield* asyncProcess(
       'debouncedSearch',
       {
-        method: afterRecomputation(searchInput.currentTerm, (term) => term),
+        // `toStream`: the term the page opens with starts the first run, which
+        // answers the empty search at once.
+        method: toStream(searchInput.currentTerm),
         loader: function* ({ params }) {
           if (!params) return { term: '' };
 

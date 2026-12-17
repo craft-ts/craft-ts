@@ -178,33 +178,39 @@ describe('no-untracked-input-read', () => {
 describe('prefer-insert-state-react-on-mutation', () => {
   const rule = 'prefer-insert-state-react-on-mutation';
 
-  it('flags a state written from afterRecomputation on a mutation', async () => {
-    const messages = await lint(
-      rule,
-      `${header}
-      import { afterRecomputation, mutation } from '@craft-ts/core';
+  it('flags a state written from the changes of a mutation value, with either bridge', async () => {
+    for (const bridge of ['toChanges', 'toStream']) {
+      const messages = await lint(
+        rule,
+        `${header}
+      import { mutation, on$ } from '@craft-ts/core';
+      import { ${bridge} } from '@craft-ts/stream';
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
         const signIn = yield* mutation('signIn', { method: (x: number) => x, loader: function* ({ params }) { return params; } });
         yield* state('last', 0, function* ({ set }) {
-          yield* afterRecomputation(signIn.value, (value) => set(value ?? 0));
+          yield* on$(${bridge}(signIn.value), (value) => set(value ?? 0));
         });
       });`,
-    );
-    expect(messages).toHaveLength(1);
-    expect(messages[0].message).toContain('insertStateReactOnMutation(signIn');
+      );
+      expect(messages).toHaveLength(1);
+      expect(messages[0].message).toContain(
+        'insertStateReactOnMutation(signIn',
+      );
+    }
   });
 
   it('allows status observers and reactions to grouped mutations', async () => {
     const messages = await lint(
       rule,
       `${header}
-      import { afterRecomputation, mutation } from '@craft-ts/core';
+      import { mutation, on$ } from '@craft-ts/core';
+      import { toChanges } from '@craft-ts/stream';
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
         const save = yield* mutation('save', { method: (id) => id, loader: async ({ params }) => params });
         const grouped = yield* mutation('grouped', { method: (id) => id, identifier: (id) => id, loader: async ({ params }) => params });
         yield* state('last', 0, function* ({ set }) {
-          yield* afterRecomputation(save.status, (status) => set(status === 'loading' ? 1 : 0));
-          yield* afterRecomputation(grouped.value, (value) => set(value));
+          yield* on$(toChanges(save.status), (status) => set(status === 'loading' ? 1 : 0));
+          yield* on$(toChanges(grouped.value), (value) => set(value));
         });
       });`,
     );
@@ -215,15 +221,16 @@ describe('prefer-insert-state-react-on-mutation', () => {
     const messages = await lint(
       rule,
       `${header}
-      import { afterRecomputation, mutation, asyncProcess } from '@craft-ts/core';
+      import { mutation, asyncProcess, on$ } from '@craft-ts/core';
+      import { toChanges } from '@craft-ts/stream';
       const { A } = craftService({ name: 'a', providedIn: 'global' }, function* () {
         const signIn = yield* mutation('signIn', { method: (x: number) => x, loader: function* ({ params }) { return params; } });
         const other = yield* state('other', 0);
         yield* state('last', 0, function* ({ set }) {
-          yield* afterRecomputation(other, (value) => set(value));
+          yield* on$(toChanges(other), (value) => set(value));
         });
         yield* asyncProcess('go', {
-          method: afterRecomputation(signIn.value, (value) => value),
+          method: toChanges(signIn.value),
           loader: function* ({ params }) { return params; },
         });
       });`,

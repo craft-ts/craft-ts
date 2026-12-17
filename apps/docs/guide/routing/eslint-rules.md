@@ -1473,7 +1473,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action
 - `craft-ts/prefer-route-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
 - `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `eslint --fix` does not decide which replacement matches the intent.
-- `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `afterRecomputation(...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
+- `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
 - `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls
 - `craft-ts/require-craft-method-for-yieldable-callback`: requires an event callback in a `craftComponent` template — a DOM event prop (`click`, `change`, `onClick`, …) or a component `Output` — to wrap yieldable Craft method calls in `craftMethod(...)`; render callbacks such as `matchNode` handlers, `forNode` renders or slots are not checked. See [Wrap event callbacks that call yieldable methods](#wrap-event-callbacks-that-call-yieldable-methods)
 - `craft-ts/prefer-direct-yieldable-callback`: replaces a template generator or generator method that only delegates `yield* callback()` with the callback reference itself (`callback` or `object.method`)
@@ -1620,13 +1620,14 @@ for a one-shot listener. The rule cannot prove an external signal is aborted.
 
 ### `no-mutation-bound-to-state`
 
-`afterRecomputation(draft, ...)` also sees the initial or restored value.
-Unless you filter it out, that may write before the user acts:
+`toStream(draft)` emits the value the state starts with, and `toChanges(draft)`
+each value it is later restored to. Bound to a mutation's `method`, either may
+write before the user acts:
 
 ```ts
 // Before: an initial draft can trigger a write.
 yield* mutation('save', {
-  method: afterRecomputation(draft, (value) => value),
+  method: toStream(draft),
   loader: saveDraft,
 });
 
@@ -1730,18 +1731,18 @@ without `--fix`, adapt the paths to the review scope, and remove the temporary
 config afterwards. A zero exit code only means there are no blocking errors;
 read the warnings before finishing the review.
 
-| Rule                                       | Hand-written step                                                                                                                                                                                         | What does it instead                                                                                                                                                                                    |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `craft-ts/no-reactive-navigation`          | navigating from `afterRecomputation`, `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state                                                                           | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions`                                                                                 |
-| `craft-ts/prefer-resource-reload`          | a number only incremented and read by a resource's `params` (attempt, refresh key)                                                                                                                        | the resource's `reload()`, published from its insertion                                                                                                                                                 |
-| `craft-ts/no-delay-relay-primitive`        | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce)                                                                                             | the wait at the start of the consumer's loader: a query drops its running load when its params change                                                                                                   |
-| `craft-ts/prefer-settled-resource-read`    | a derived computation substitutes an empty collection for a resource value that may still be loading                                                                                                      | use `settled(resource)` with `pendingNode` when the view needs real data; keep `value()` for explicit status handling or intentional partial data                                                       |
-| `craft-ts/prefer-resource-default-value`   | a `craftComputed` returning only `resource.value() ?? fallback`                                                                                                                                           | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole                                                                                                                  |
-| `craft-ts/prefer-resource-status-flags`    | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined`                                                                                                       | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained)                                        |
-| `craft-ts/no-mirrored-resource-value`      | a `state` that directly copies a query or process value, or an `insertStateReactOnMutation` / `insertReactOnQuery` that copies the whole mutation or query value                                          | read the resource value where it is needed                                                                                                                                                              |
-| `craft-ts/actions-only-from-gestures`      | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params`, `afterRecomputation` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
-| `craft-ts/no-untracked-input-read`         | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                                                |
-| `craft-ts/no-sequential-primitive-actions` | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                                             |
+| Rule                                       | Hand-written step                                                                                                                                                                                         | What does it instead                                                                                                                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `craft-ts/no-reactive-navigation`          | navigating from `on$`, `craftEffect`, or the loader of a primitive whose `params`/`method` react to state                                                                                                 | a `canActivate` guard reading the value (guards stay live while the page is shown) and a redirect in `handleExceptions`                                                           |
+| `craft-ts/prefer-resource-reload`          | a number only incremented and read by a resource's `params` (attempt, refresh key)                                                                                                                        | the resource's `reload()`, published from its insertion                                                                                                                           |
+| `craft-ts/no-delay-relay-primitive`        | a primitive whose loader only waits and returns its params, read by another primitive's `params` (a debounce)                                                                                             | the wait at the start of the consumer's loader: a query drops its running load when its params change                                                                             |
+| `craft-ts/prefer-settled-resource-read`    | a derived computation substitutes an empty collection for a resource value that may still be loading                                                                                                      | use `settled(resource)` with `pendingNode` when the view needs real data; keep `value()` for explicit status handling or intentional partial data                                 |
+| `craft-ts/prefer-resource-default-value`   | a `craftComputed` returning only `resource.value() ?? fallback`                                                                                                                                           | consider `defaultValue: fallback` when the fallback belongs to the resource as a whole                                                                                            |
+| `craft-ts/prefer-resource-status-flags`    | a `craftComputed` returning `status() === 'loading'`, `=== 'exception'`, or `value() !== undefined`                                                                                                       | consider `isLoading` (also true while reloading), `hasException` (Craft exceptions), or `hasValue` (observe its behavior on error and while values are retained)                  |
+| `craft-ts/no-mirrored-resource-value`      | a `state` that directly copies a query or process value, or an `insertStateReactOnMutation` / `insertReactOnQuery` that copies the whole mutation or query value                                          | read the resource value where it is needed                                                                                                                                        |
+| `craft-ts/actions-only-from-gestures`      | an action called by another primitive: a loader that runs `count.addOne()`, a service body that calls `query.call('')` or subscribes to `keydown` to close a menu, an insertion that writes another state | the primitive that must change declares it: `params` or `on$` in its own insertion, `reload()`; the gesture (a template event handler) calls the action or emits the event itself |
+| `craft-ts/no-untracked-input-read`         | a reactive service input frozen at service creation and used later                                                                                                                                        | pass the reader as params or read it inside the consumer                                                                                                                          |
+| `craft-ts/no-sequential-primitive-actions` | multiple primitive actions in one generator block                                                                                                                                                         | check for derived values or a reaction that belongs to the target primitive                                                                                                       |
 
 ### Declare a state's reaction to a mutation {#prefer-insert-state-react-on-mutation}
 
@@ -1753,13 +1754,13 @@ already declarative, and a warning without autofix is ignored in practice.
 The architecture check `mutation-react-on` accepts a mutation read by a state, so
 following the advice never contradicts it.
 
-Before — a state rewrites itself in `afterRecomputation`:
+Before — a state rewrites itself in an `on$` over the mutation value:
 
 ```typescript
 const signIn = yield* mutation('signIn', { method: login, loader: authenticate });
 yield* state('last', 0, function* ({ set }) {
   // ⚠ prefer-insert-state-react-on-mutation
-  yield* afterRecomputation(signIn.value, (value) => set(value ?? 0));
+  yield* on$(toChanges(signIn.value), (value) => set(value ?? 0));
 });
 ```
 
@@ -1831,7 +1832,7 @@ gesture, or by a primitive writing its own value**.
   action or emits an event (`click: Events.cancelAll$.emit`).
 - A primitive's insertion writes its own value through its context: `set`,
   `update`, `reload`, `cancelLoading`, including from its reactions
-  (`afterRecomputation(delayedReset.value, () => set(0))`).
+  (`on$(toChanges(delayedReset.status).pipe(filter((status) => status === 'resolved')), () => set(0))`).
 - Anywhere else (a loader, a `craftEffect`, a `craftComputed`, a service body,
   a reaction or an insertion that writes _another_ primitive), the call
   orchestrates by hand what the target should declare.
@@ -1905,7 +1906,12 @@ const addLater = yield* asyncProcess('addLater', {
   },
 });
 yield* state('count', 0, function* ({ update }) {
-  yield* afterRecomputation(addLater.value, () => update((n) => n + 1));
+  // `status`, not `value`: the value empties when a run starts, and that is
+  // not the process ending.
+  yield* on$(
+    toChanges(addLater.status).pipe(filter((status) => status === 'resolved')),
+    () => update((n) => n + 1),
+  );
 });
 ```
 
@@ -1914,13 +1920,13 @@ In the auth example, a state insertion previously reacted to changes of the sign
 ```ts
 yield* state('session', noSession(), function* ({ set, update }) {
   yield* craftMethod('signOut', () => set(noSession()));
-  yield* afterRecomputation(signIn.value, (result) =>
+  yield* on$(toChanges(signIn.value), (result) =>
     update((current) => (result?.ok ? result.session : current)),
   );
 });
 // on the sign-in page
 yield* asyncProcess('leaveWhenSignedIn', {
-  method: afterRecomputation(session, (current) => current),
+  method: toChanges(session),
   loader: function* () {
     void router.navigate({ to: 'dashboard' });
     return {};

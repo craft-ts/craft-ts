@@ -12,7 +12,6 @@ import {
 } from '@craft-ts/component';
 import {
   withProviders,
-  afterRecomputation,
   craftComputed,
   craftService,
   craftSleep,
@@ -34,6 +33,7 @@ import {
   craftExpose,
   craftMethod,
 } from '@craft-ts/core';
+import { filter, toChanges } from '@craft-ts/stream';
 import { example } from '../../shared/example.style';
 import { editor } from './editor.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -82,10 +82,7 @@ export const {
         const restore$ = yield* source$<Profile, 'restore$'>('restore$');
 
         const saveProfile = yield* mutation('saveProfile', {
-          method: afterRecomputation(
-            saveRequest$.value,
-            (profile) => profile ?? INITIAL_PROFILE,
-          ),
+          method: saveRequest$,
           loader: function* ({ params }) {
             yield* craftSleep(600, { owner: 'profile-editor-save' });
             return params;
@@ -103,11 +100,8 @@ export const {
           },
           insertQueryPipe(
             insertReactOnMutation(saveProfile, {
-              // The same fallback as the mutation's method: its params are
-              // typed before the first save request, hence `undefined`.
-              optimisticUpdate: ({ mutationParams }) =>
-                mutationParams ?? INITIAL_PROFILE,
-              update: ({ mutationParams }) => mutationParams ?? INITIAL_PROFILE,
+              optimisticUpdate: ({ mutationParams }) => mutationParams,
+              update: ({ mutationParams }) => mutationParams,
               reload: { onMutationException: true },
             }),
             function* ({ resource }) {
@@ -164,11 +158,12 @@ export const {
             yield* initStateMachine(() => transit());
 
             // Leaving `saving` is not an event — it is the mutation settling.
-            afterRecomputation(context.saveProfile.status, function* (status) {
-              if (status === 'resolved') {
-                yield* transit();
-              }
-            });
+            yield* on$(
+              toChanges(context.saveProfile.status).pipe(
+                filter((status) => status === 'resolved'),
+              ),
+              () => transit(),
+            );
 
             yield* on$(context.cancel$, function* () {
               yield* transit();
@@ -180,13 +175,11 @@ export const {
           }),
 
           saving: transitionStep(function* () {
-            afterRecomputation(
-              context.saveProfile.isLoading,
-              function* (isLoading) {
-                if (isLoading) {
-                  yield* transit();
-                }
-              },
+            yield* on$(
+              toChanges(context.saveProfile.isLoading).pipe(
+                filter((isLoading) => isLoading),
+              ),
+              () => transit(),
             );
           }),
         };

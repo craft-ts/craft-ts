@@ -42,7 +42,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  * - Reduces payload size and improves type safety
  *
  * **Integration with Stores:**
- * - Use source in queries/mutations via `afterRecomputation()`
+ * - Bind the source to `method` of a query/mutation through `computedSource(source, mapper)`
  * - Trigger async operations on DOM events
  * - Coordinate multiple components via event sources
  *
@@ -89,7 +89,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  *     const clickSource = sourceFromEvent<MouseEvent>(document, 'click');
  *
  *     const trackClick = yield* mutation({
- *       method: afterRecomputation(clickSource, (event) => ({
+ *       method: computedSource(clickSource, (event) => ({
  *         x: event.clientX,
  *         y: event.clientY,
  *       })),
@@ -132,7 +132,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  *     });
  *
  *     const checkLoadMore = yield* asyncProcess({
- *       method: afterRecomputation(scrollSource, (data) => data),
+ *       method: computedSource(scrollSource, (data) => data),
  *       loader: async ({ params }) => {
  *         const { scrollY, scrollHeight, clientHeight } = params;
  *         const nearBottom = scrollY + clientHeight >= scrollHeight - 100;
@@ -175,7 +175,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  *     });
  *
  *     const results = yield* query({
- *       method: afterRecomputation(inputSource, (term) => term),
+ *       method: computedSource(inputSource, (term) => term),
  *       loader: async ({ params }) => {
  *         if (params.length < 3) return [];
  *
@@ -187,28 +187,6 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  *     return { inputSource, results };
  *   },
  * );
- * ```
- *
- * @example
- * Window resize event updating a state
- * ```ts
- * const resizeSource = sourceFromEvent(window, 'resize', {
- *   computedValue: () => ({
- *     width: window.innerWidth,
- *     height: window.innerHeight,
- *   }),
- * });
- *
- * const dimensions = craftUse(state(
- *   'dimensions',
- *   { width: window.innerWidth, height: window.innerHeight },
- *   function* ({ set }) {
- *     // State updates automatically whenever resizeSource emits
- *     afterRecomputation(resizeSource, (data) => {
- *       set(data);
- *     });
- *   },
- * ));
  * ```
  *
  * @example
@@ -247,7 +225,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  *     );
  *
  *     const handleCustomEvent = yield* asyncProcess({
- *       method: afterRecomputation(customEventSource, (data) => data),
+ *       method: computedSource(customEventSource, (data) => data),
  *       loader: async ({ params }) => {
  *         console.log('Custom event data:', params);
  *         return { processed: true };
@@ -302,7 +280,7 @@ export type SourceFromEvent<T> = SignalSource<T> & {
  *     });
  *
  *     const handleShortcut = yield* asyncProcess({
- *       method: afterRecomputation(keydownSource, (data) => data),
+ *       method: computedSource(keydownSource, (data) => data),
  *       loader: async ({ params }) => {
  *         // Handle Ctrl+S
  *         if (params.ctrlKey && params.key === 's') {

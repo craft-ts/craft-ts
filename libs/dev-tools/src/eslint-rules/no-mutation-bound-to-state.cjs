@@ -1,10 +1,12 @@
 /**
- * `method: afterRecomputation(someState, ...)` runs the mutation with the value
- * the state is created with: on the first load, and again at every load of a
- * persisted or restored state. A write has to start from what happened, not
- * from what the value is.
+ * `method: toStream(someState)` runs the mutation with the value the state is
+ * created with: on the first load, and again at every load of a persisted or
+ * restored state. `toChanges(someState)` skips the first, but still runs for
+ * each restored value. A write has to start from what happened, not from what
+ * the value is.
  */
 const {
+  bridgedReader,
   calleeName,
   createCoreImportTracker,
   findProperty,
@@ -24,7 +26,7 @@ module.exports = {
     schema: [],
     messages: {
       boundToState:
-        "A mutation bound to '{{name}}' runs when '{{name}}' is created, not only when it changes, unless the mapper filters it out. It can resend the restored value on reload. Bind the method to a source$ emitted by the user's action, or call mutate() from the template handler.",
+        "A mutation bound to '{{name}}' runs whenever '{{name}}' takes a value: when it is created with toStream, and again each time a persisted or restored value is loaded. It can resend the restored value on reload. Bind the method to a source$ emitted by the user's action, or call mutate() from the template handler.",
     },
   },
 
@@ -51,17 +53,7 @@ module.exports = {
         if (core.resolve(calleeName(node) ?? '') !== 'mutation') return;
         const method = findProperty(node.arguments[1], 'method');
         const value = method && unwrap(method.value);
-        if (
-          value?.type !== 'CallExpression' ||
-          core.resolve(calleeName(value) ?? '') !== 'afterRecomputation'
-        )
-          return;
-        let [source] = value.arguments;
-        if (
-          source?.type === 'CallExpression' &&
-          core.resolve(calleeName(source) ?? '') === 'toSource'
-        )
-          [source] = source.arguments;
+        const source = bridgedReader(value, core)?.reader;
         if (source?.type !== 'Identifier' || !isState(source)) return;
         context.report({
           node: value,

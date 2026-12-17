@@ -28,7 +28,7 @@ export type StateReactOnMutationContext<
 
 /**
  * Makes a `state` react to each result of a mutation, declaratively: the state
- * says what it becomes, instead of a method or an `afterRecomputation` relay
+ * says what it becomes, instead of a method or an `on$(toChanges(...))` relay
  * writing it by hand. It is the state-side twin of `insertReactOnMutation`
  * (which targets a query) and of `insertReactOnQuery` (state ← query).
  *

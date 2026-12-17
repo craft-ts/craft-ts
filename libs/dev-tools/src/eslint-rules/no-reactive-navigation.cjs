@@ -9,6 +9,7 @@
  */
 const {
   RESOURCE_PRIMITIVES,
+  bridgedReader,
   calleeName,
   createCoreImportTracker,
   findProperty,
@@ -18,12 +19,7 @@ const {
 
 const NAVIGATION_METHODS = new Set(['navigate', 'navigateByUrl']);
 /** Callbacks that run because a reactive value changed. */
-const REACTION_CALLS = new Set([
-  'afterRecomputation',
-  'on$',
-  'craftEffect',
-  'craftWatch',
-]);
+const REACTION_CALLS = new Set(['on$', 'craftEffect', 'craftWatch']);
 /** Config keys that make a loader run again when a value changes. */
 const REACTIVE_TRIGGERS = new Set(['params', 'method']);
 
@@ -37,7 +33,7 @@ module.exports = {
     schema: [],
     messages: {
       reaction:
-        'This navigation runs because {{trigger}} changed. If this is a condition for staying on the page, read it in a canActivate guard and redirect from the route\'s handleExceptions. Keep explicit redirects for workflow transitions.',
+        "This navigation runs because {{trigger}} changed. If this is a condition for staying on the page, read it in a canActivate guard and redirect from the route's handleExceptions. Keep explicit redirects for workflow transitions.",
     },
   },
 
@@ -68,7 +64,8 @@ module.exports = {
         const ancestor = ancestors[index];
         if (isFunction(child)) {
           const found =
-            reactionCallback(ancestor, child) ?? reactiveLoader(ancestors, index, child);
+            reactionCallback(ancestor, child) ??
+            reactiveLoader(ancestors, index, child);
           if (found) return found;
         }
         child = ancestor;
@@ -76,7 +73,7 @@ module.exports = {
       return undefined;
     }
 
-    // `afterRecomputation(session, () => navigate(...))`
+    // `on$(toStream(session), () => navigate(...))`
     function reactionCallback(parent, fn) {
       if (parent.type !== 'CallExpression') return undefined;
       const name = calleeName(parent);
@@ -94,12 +91,12 @@ module.exports = {
       return {
         trigger: watchesItsReads
           ? 'a value it reads'
-          : describe(parent.arguments[0], 'its source'),
+          : describe(watched(parent.arguments[0]), 'its source'),
         where: resolved,
       };
     }
 
-    // `asyncProcess('leave', { method: afterRecomputation(...), loader() { navigate } })`
+    // `asyncProcess('leave', { method: toChanges(...), loader() { navigate } })`
     function reactiveLoader(ancestors, index, fn) {
       const property = ancestors[index];
       if (
@@ -115,7 +112,10 @@ module.exports = {
       if (config?.type !== 'ObjectExpression') return undefined;
       if (primitive?.type !== 'CallExpression') return undefined;
       const primitiveName = calleeName(primitive);
-      if (!primitiveName || !RESOURCE_PRIMITIVES.has(imports.resolve(primitiveName))) {
+      if (
+        !primitiveName ||
+        !RESOURCE_PRIMITIVES.has(imports.resolve(primitiveName))
+      ) {
         return undefined;
       }
       for (const key of REACTIVE_TRIGGERS) {
@@ -123,10 +123,10 @@ module.exports = {
         if (!trigger) continue;
         const value = unwrap(trigger.value);
         // A method that maps call arguments is a gesture, not a reaction.
-        if (key === 'method' && !isReactionCall(value)) continue;
+        if (key === 'method' && !bridgedReader(value, imports)) continue;
         return {
           trigger: describe(
-            key === 'method' ? value.arguments[0] : value,
+            key === 'method' ? bridgedReader(value, imports).reader : value,
             `its ${key}`,
           ),
           where: `the loader of ${imports.resolve(primitiveName)}`,
@@ -135,10 +135,9 @@ module.exports = {
       return undefined;
     }
 
-    function isReactionCall(node) {
-      if (node?.type !== 'CallExpression') return false;
-      const name = calleeName(node);
-      return Boolean(name && REACTION_CALLS.has(imports.resolve(name)));
+    /** The value a reaction watches: the reader behind `toStream(x)`, else the source itself. */
+    function watched(node) {
+      return bridgedReader(node, imports)?.reader ?? node;
     }
 
     function describe(node, fallback) {

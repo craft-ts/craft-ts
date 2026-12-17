@@ -1952,7 +1952,6 @@
     "timer",
     "timestamp",
     "toArray",
-    "toStream",
     "toSubscribable",
     "traceStage",
     "traceStreamRoot",

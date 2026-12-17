@@ -15,7 +15,7 @@ import type { CraftResourceMethodStream } from './resource-method-stream';
 import { fromEventToSource$ } from './from-event-to-source$';
 import { insertSelect } from './insert-select';
 import { insertForm } from './form/insert-form';
-import { afterRecomputation } from './after-recomputation';
+import { computedSource } from './computed-source';
 import { signalSource } from './signal-source';
 
 describe('insertions expose what they yield', () => {
@@ -289,9 +289,7 @@ describe('insertions expose what they yield', () => {
             );
             yield* craftExpose(
               'follow',
-              afterRecomputation(trigger, (value) => {
-                set(value);
-              }),
+              computedSource(trigger, (value) => value),
             );
           }),
         );

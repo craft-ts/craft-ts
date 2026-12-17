@@ -73,7 +73,7 @@ describe('actions-only-from-gestures', () => {
       });
     `);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain('a reaction (on$ / afterRecomputation)');
+    expect(messages[0]).toContain('a reaction (on$)');
   });
 
   it('reports an emission from a craftEffect and from a computed', async () => {
@@ -97,12 +97,13 @@ describe('actions-only-from-gestures', () => {
   it('allows a template event handler and a primitive writing its own value', async () => {
     const messages = await lint(`
       import { button, craftComponent } from '@craft-ts/component';
-      import { afterRecomputation, craftMethod, craftService, on$, state } from '@craft-ts/core';
+      import { craftMethod, craftService, on$, state } from '@craft-ts/core';
+      import { toChanges } from '@craft-ts/stream';
       export const { View } = craftService({ name: 'view' }, function* () {
         const reset = yield* state('reset', 0);
         yield* state('count', 0, function* ({ set, update }) {
           yield* craftMethod('increment', () => update((n) => n + 1));
-          yield* afterRecomputation(reset, () => set(0));
+          yield* on$(toChanges(reset), () => set(0));
           yield* on$(ticks$, () => update((n) => n + 1));
         });
       });

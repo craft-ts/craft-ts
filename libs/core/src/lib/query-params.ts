@@ -286,7 +286,7 @@ export type QueryParamsConfig<
  *   To attach several insertions, compose them with `insertQueryParamsPipe`:
  *   `queryParams('name', config, insertQueryParamsPipe(insertion1, insertion2))` —
  *   each member then also sees the previous members' outputs on `context.insertions`.
- *   Methods bound to a source using `afterRecomputation` (effectRef-like) are not exposed in the output.
+ *   Listeners registered with `on$` (effectRef-like) are not exposed in the output.
  * @returns A single-use primitive generator resolving to a signal returning
  *   the current query parameter state,
  *   extended with:

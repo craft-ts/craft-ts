@@ -2,6 +2,7 @@ import type {
   AnyCraftException,
   CraftGenExceptionMarker,
   CraftPrimitiveGen,
+  Signal,
   Subject,
   Subscribable,
   Unsubscribable,
@@ -97,23 +98,71 @@ type PrimitiveYielded<Ref> =
     ? Yielded
     : never;
 
-/** Emits the current value and every subsequent change of a Craft reactive value. */
-export function toStream<Ref extends YieldableReactiveValue<unknown, string>>(
-  value: Ref,
-): CraftStream<
-  Ref extends YieldableReactiveValue<infer A, string> ? A : never,
-  PrimitiveYielded<Ref>
-> {
+type ReactiveValueOf<Ref> =
+  Ref extends YieldableReactiveValue<infer A, string> ? A : never;
+
+/** What a watch reads: a plain signal, or a craft reader carrying its raw one. */
+type ReactiveValueSource =
+  | Signal<unknown>
+  | { readonly [ɵRAW_REACTIVE_VALUE]: Signal<unknown> };
+
+/**
+ * Watches a reactive value. A watch is an effect: it runs now, then once per
+ * change that survives the batch it is written in — a write of the value it
+ * already holds, or a batch that ends where it began, wakes nothing.
+ * `emitCurrent` decides whether that first run is delivered.
+ */
+function watchReactiveValue(
+  value: ReactiveValueSource,
+  emitCurrent: boolean,
+): CraftStream<unknown, unknown> {
   return createCraftStream((_context, sink) => {
-    const signal = value[
-      ɵRAW_REACTIVE_VALUE
-    ] as () => Ref extends YieldableReactiveValue<infer A, string> ? A : never;
+    // A craft reader carries the signal it reads; a plain signal is its own.
+    const signal =
+      ɵRAW_REACTIVE_VALUE in value ? value[ɵRAW_REACTIVE_VALUE] : value;
+    let starting = true;
     const watch = craftWatch(() => {
-      const current = signal();
-      craftUntracked(() => sink.next(current));
+      const next = signal();
+      if (starting) {
+        starting = false;
+        if (!emitCurrent) return;
+      }
+      craftUntracked(() => sink.next(next));
     });
     return { unsubscribe: () => watch.destroy() };
   });
+}
+
+/**
+ * Emits the current value of a Craft reactive value on subscription, then each
+ * change. Cold: every subscription starts its own watch and sees the value as
+ * it is at that moment. Use {@link toChanges} when the current value is not an
+ * event.
+ */
+export function toStream<Ref extends YieldableReactiveValue<unknown, string>>(
+  value: Ref,
+): CraftStream<ReactiveValueOf<Ref>, PrimitiveYielded<Ref>>;
+export function toStream<A>(value: Signal<A>): CraftStream<A, never>;
+export function toStream(
+  value: ReactiveValueSource,
+): CraftStream<unknown, unknown> {
+  return watchReactiveValue(value, true);
+}
+
+/**
+ * Emits each change of a Craft reactive value, and not the value it holds when
+ * the subscription starts. Cold, like {@link toStream}: it is the stream to
+ * react to "the value became X", where the value it starts with is not a
+ * change.
+ */
+export function toChanges<Ref extends YieldableReactiveValue<unknown, string>>(
+  value: Ref,
+): CraftStream<ReactiveValueOf<Ref>, PrimitiveYielded<Ref>>;
+export function toChanges<A>(value: Signal<A>): CraftStream<A, never>;
+export function toChanges(
+  value: ReactiveValueSource,
+): CraftStream<unknown, unknown> {
+  return watchReactiveValue(value, false);
 }
 
 /**

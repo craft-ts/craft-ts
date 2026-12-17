@@ -17,7 +17,7 @@ const lint = (rule: string, code: string) =>
     { filename: 'feature.ts' },
   );
 
-const header = `import { afterRecomputation, craftEffect, craftService, mutation, source$, state } from '@craft-ts/core';\n`;
+const header = `import { craftEffect, craftService, mutation, source$, state } from '@craft-ts/core';\nimport { toChanges, toStream } from '@craft-ts/stream';\n`;
 const service = (body: string) =>
   `${header}craftService({ name: 's', providedIn: 'global' }, function* () {\n${body}\n});`;
 
@@ -89,10 +89,10 @@ describe('require-listener-cleanup', () => {
 
 describe('no-mutation-bound-to-state', () => {
   const rule = 'no-mutation-bound-to-state';
-  const bound = (declaration: string) =>
+  const bound = (declaration: string, bridge = 'toStream') =>
     service(`const draft = yield* ${declaration};
       yield* mutation('save', {
-        method: afterRecomputation(draft, (value) => value),
+        method: ${bridge}(draft),
         loader: function* ({ params }) { return params; },
       });`);
 
@@ -114,6 +114,16 @@ describe('no-mutation-bound-to-state', () => {
   it('reports a mutation bound to a state', () => {
     expect(
       lint(rule, bound(`state('draft', '')`)).map((each) => each.message),
-    ).toEqual([expect.stringContaining("runs when 'draft' is created")]);
+    ).toEqual([expect.stringContaining("runs whenever 'draft' takes a value")]);
+  });
+
+  // A restored value is a change too: `toChanges` skips the value the state
+  // is created with, not the ones loaded after.
+  it('reports a mutation bound to the changes of a state', () => {
+    expect(
+      lint(rule, bound(`state('draft', '')`, 'toChanges')).map(
+        (each) => each.message,
+      ),
+    ).toEqual([expect.stringContaining("runs whenever 'draft' takes a value")]);
   });
 });
