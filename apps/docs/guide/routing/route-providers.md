@@ -127,6 +127,23 @@ const userId = yield* DemoUserIdParams(); // Signal<string>
 Path parameters are exposed only through the service-shaped `DemoUserIdParams()` helper, so URL
 parameters participate in Craft's normal yieldable DI graph.
 
+## Decode a path parameter with a codec {#path-param-codec}
+
+`pathParams('userId')` reads the segment as a `string`. Give it a `codec` and the route
+decodes it before any page runs: `decode` returns the typed value, or a `craftException` for a
+segment that is not valid (a `decode` that throws becomes a `PathParamDecodeError`). The failure
+reaches the route's `handleExceptions`, so the answer to an invalid id is a redirect, and the page
+never casts anything. `redirectTo({ to })` does the same for a route your app registers, with `to`
+checked against it; the snippet uses `redirectUrl` so that it stands alone.
+
+<<< @/tests/snippets/guide/routing/route-providers/path-param-codec.spec.ts#codec
+
+The service the route provides then yields a `number`, not a `string`: reading it needs no
+`Number(...)`, and `craft-ts/prefer-route-param-codec` reports one that is written anyway. A
+`fallbackValue` in the config keeps the page open with a default instead, and leaves the failure on
+`hasException()` / `exception()`. The longer reference, with a `set` method on the segment, is in
+[URL state](/guide/state/url-state).
+
 ## Pairing with an abstract service
 
 `craftRoute(...).withProviders(...)` shines with `scope: 'abstract'` services. The abstract service
