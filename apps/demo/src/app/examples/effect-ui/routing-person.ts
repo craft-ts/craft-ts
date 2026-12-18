@@ -30,7 +30,7 @@ export const { EffectPersonView, provideEffectPersonView } = craftService(
     const personId = yield* EffectPersonIdPathParams();
     yield* craftComputed('lookup', function* () {
       const id = yield* personId();
-      const person = findPerson(Number(id));
+      const person = findPerson(id);
       return person === undefined
         ? { found: 'no', id, name: '', role: '' }
         : { found: 'yes', id, name: person.name, role: person.role };

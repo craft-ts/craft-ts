@@ -33,6 +33,7 @@ import {
   getCurrentStartCorrelationId,
   isCraftException,
 } from '@craft-ts/core';
+import { relayShownSnapshots } from './send-context-snapshot';
 import {
   createSendContextToAiBuffer,
   type SendContextToAiBuffer,
@@ -329,9 +330,9 @@ export function createAiContextMenuController({
     ...(session?.activeClip ? { activeClipId: session.activeClip.id } : {}),
   });
   if (session) {
-    const subscription = session.snapshot$.subscribe({
-      next: (value) => snapshotSignal.set(value),
-    });
+    const subscription = relayShownSnapshots(session.snapshot$, (value) =>
+      snapshotSignal.set(value),
+    );
     destroyRef.onDestroy(() => subscription.unsubscribe());
   }
 

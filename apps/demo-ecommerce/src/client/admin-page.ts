@@ -113,7 +113,6 @@ export const { AdminView, provideAdminView } = craftService(
   function* () {
     const temporalRuntime = yield* CraftTemporalRuntime();
     const session = yield* Session();
-    const desk = yield* AdminDesk();
     const tokenOf = function* () {
       return (yield* session.currentSession())?.token ?? '';
     };
@@ -215,6 +214,7 @@ export const { AdminView, provideAdminView } = craftService(
     yield* query('adminAction', {
       method: (action: AdminAction) => action,
       loader: function* ({ params: action }) {
+        const desk = yield* AdminDesk();
         const token = yield* tokenOf();
         let result: unknown;
         switch (action.type) {
@@ -629,7 +629,9 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   return (yield* desk.categoryDraft())?.name ?? '';
                 },
                 *input(event) {
-                  yield* desk.categoryDraft.edit({ name: event.currentTarget.value });
+                  yield* desk.categoryDraft.edit({
+                    name: event.currentTarget.value,
+                  });
                 },
               }),
             ]),
@@ -882,7 +884,9 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                       return (yield* draft())?.categoryId ?? '';
                     },
                     *change(event) {
-                      yield* draft.edit({ categoryId: event.currentTarget.value });
+                      yield* draft.edit({
+                        categoryId: event.currentTarget.value,
+                      });
                     },
                   },
                   forNode(

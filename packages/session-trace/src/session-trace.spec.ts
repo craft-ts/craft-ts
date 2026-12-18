@@ -358,6 +358,60 @@ describe('normalizeSessionTrace', () => {
     ).toHaveLength(1);
   });
 
+  it('reads the calls of a CraftHttpClient: the value it answered, not a status and a body', () => {
+    const call = (
+      id: string,
+      url: string,
+      response: unknown,
+      phase = 'succeeded',
+    ) => [
+      {
+        kind: 'http',
+        phase: 'started',
+        operationId: id,
+        sequence: Number(id.slice(-1)) * 2,
+        payload: {
+          method: 'POST',
+          url,
+          payload: {},
+          source: 'craft-http-client',
+        },
+      },
+      {
+        kind: 'http',
+        phase,
+        operationId: id,
+        sequence: Number(id.slice(-1)) * 2 + 1,
+        response,
+      },
+    ];
+    const trace = normalizeSessionTrace(
+      session([
+        ...call('c1', '/api/orders', { id: 'o1', total: 4.8 }),
+        // A Craft exception is returned as a value.
+        ...call('c2', '/api/auth/login', {
+          _tag: 'AuthError',
+          payload: { code: 'AUTH_REQUIRED' },
+        }),
+        ...call('c3', '/api/catalog', new Error('offline'), 'failed'),
+      ]),
+    );
+    expect(trace.steps.map((step) => [step.key, step.detail])).toEqual([
+      [
+        'http:POST:/api/orders',
+        { status: null, outcome: 'ok', bodyKeys: ['id', 'total'] },
+      ],
+      [
+        'http:POST:/api/auth/login',
+        { status: null, outcome: 'error', bodyKeys: ['_tag', 'payload'] },
+      ],
+      [
+        'http:POST:/api/catalog',
+        { status: null, outcome: 'error', bodyKeys: [] },
+      ],
+    ]);
+  });
+
   it('numbers participants by first appearance', () => {
     const trace = normalizeSessionTrace(fixture('admin.multicontext'));
     expect(new Set(trace.steps.map((item) => item.participant))).toEqual(
