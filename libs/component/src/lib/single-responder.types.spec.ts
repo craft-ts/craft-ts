@@ -1,5 +1,10 @@
 import {
+  craftEntityCache,
   craftException,
+  craftService,
+  insertEntityCache,
+  insertQueryPipe,
+  insertReloadInterval,
   insertPaginationPlaceholderData,
   query,
 } from '@craft-ts/core';
@@ -12,6 +17,7 @@ import {
   footer,
   forNode,
   header,
+  ifNode,
   p,
   pendingNode,
   span,
@@ -290,6 +296,110 @@ describe('single responder: replacement data answers loading by itself', () => {
       ]);
     };
     expectTypeOf<Errors<typeof _failing>>().toEqualTypeOf<{
+      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
+    }>();
+  });
+});
+
+describe('single responder: a seeded entity answers loading, not the exceptions', () => {
+  const { Rows } = craftService(
+    { name: 'Rows', providedIn: 'toProvide' },
+    function* () {
+      yield* craftEntityCache<{ id: number }>('rows', { id: (row) => row.id });
+    },
+  );
+  const loadRow = async () => ({ id: 1 });
+  const loadRowOrFail = async () =>
+    Math.random() > 0.5 ? craftException({ _tag: 'A' }) : { id: 1 };
+
+  it('demands no loading handler for the entity', () => {
+    const _seeded = function* () {
+      const row = yield* query(
+        'row',
+        { params: () => 1, loader: loadRow },
+        insertEntityCache(Rows, { entity: ({ params }) => params }),
+      );
+      return div([ifNode(row.entity, () => span('known'))]);
+    };
+    expectTypeOf<Errors<typeof _seeded>>().toEqualTypeOf<unknown>();
+  });
+
+  it('still demands the exception codes of its query, like the placeholder of a page', () => {
+    // The seed answers `loading`, never an exception: the query may fail while
+    // the cached version is on screen, so a template that binds `entity` must
+    // answer the codes of its query.
+    const _entityAlone = function* () {
+      const row = yield* query(
+        'row',
+        { params: () => 1, loader: loadRowOrFail },
+        insertEntityCache(Rows, { entity: ({ params }) => params }),
+      );
+      return div([ifNode(row.entity, () => span('known'))]);
+    };
+    expectTypeOf<Errors<typeof _entityAlone>>().toEqualTypeOf<{
+      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
+    }>();
+
+    // Inside an `insertQueryPipe` the codes reach `entity` too; only the name
+    // of the query does not (see the spec of the insertion).
+    const _piped = function* () {
+      const row = yield* query(
+        'row',
+        { params: () => 1, loader: loadRowOrFail },
+        insertQueryPipe(
+          insertReloadInterval(1000),
+          insertEntityCache(Rows, { entity: ({ params }) => params }),
+        ),
+      );
+      return div([ifNode(row.entity, () => span('known'))]);
+    };
+    expectTypeOf<Errors<typeof _piped>>().toEqualTypeOf<{
+      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
+    }>();
+
+    // A query with an identifier takes the same insertion.
+    const _byId = function* () {
+      const rows = yield* query(
+        'row',
+        {
+          params: () => 1,
+          identifier: (id: number) => `${id}`,
+          loader: loadRowOrFail,
+        },
+        insertEntityCache(Rows, { entity: ({ params }) => params }),
+      );
+      return div([ifNode(rows.entity, () => span('known'))]);
+    };
+    expectTypeOf<Errors<typeof _byId>>().toEqualTypeOf<{
+      readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
+    }>();
+
+    const _answered = function* () {
+      const row = yield* query(
+        'row',
+        { params: () => 1, loader: loadRowOrFail },
+        insertEntityCache(Rows, { entity: ({ params }) => params }),
+      );
+      return div([
+        asyncStateNode(row, { exception: { A: () => span('down') } }),
+        ifNode(row.entity, () => span('known')),
+      ]);
+    };
+    expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
+
+    const _settledToo = function* () {
+      const row = yield* query(
+        'row',
+        { params: () => 1, loader: loadRowOrFail },
+        insertEntityCache(Rows, { entity: ({ params }) => params }),
+      );
+      return div([
+        ifNode(row.entity, () => span('known')),
+        ifNode(row.settledValue, () => span('settled')),
+      ]);
+    };
+    expectTypeOf<Errors<typeof _settledToo>>().toMatchObjectType<{
+      readonly ERROR_async_source_loading_without_a_handler: 'row';
       readonly ERROR_settled_read_exception_not_caught_by_a_catchNode: 'A';
     }>();
   });
