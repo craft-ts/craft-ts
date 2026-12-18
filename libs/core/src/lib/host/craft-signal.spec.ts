@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  craftBatch,
   craftComputed,
   craftLinkedSignal,
   craftSignal,
@@ -158,5 +159,72 @@ describe('craftWatch failure isolation', () => {
     run.mockClear();
     source.set(1);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('a batch ended inside a running effect', () => {
+  it('lets the effects queued behind it run after it, so none of their writes is lost to it', () => {
+    const trigger = craftSignal(0);
+    const page = craftSignal('home');
+    const other = craftSignal(0);
+    const seen: string[] = [];
+    // The first subscriber of `trigger` reads the page, then ends a batch of
+    // its own (a renderer patching a child's inputs does exactly that).
+    craftWatch(() => {
+      trigger();
+      seen.push(page());
+      craftBatch(() => other.set(untracked(() => other()) + 1));
+    });
+    // The second one, queued behind it by the same write, moves the page.
+    craftWatch(() => {
+      if (trigger() === 1) page.set('admin');
+    });
+    seen.length = 0;
+
+    trigger.set(1);
+
+    // The first one reads the page again: it saw it move, not only the old value.
+    expect(seen.at(-1)).toBe('admin');
+  });
+
+  it('drains its queue after the effect returns, not before the batch does', () => {
+    const trigger = craftSignal(0);
+    const other = craftSignal(0);
+    const order: string[] = [];
+    craftWatch(() => {
+      if (trigger() === 0) return;
+      order.push('first starts');
+      craftBatch(() => other.set(1));
+      order.push('first returns');
+    });
+    craftWatch(() => {
+      if (other() === 1) order.push('second runs');
+    });
+
+    trigger.set(1);
+
+    expect(order).toEqual(['first starts', 'first returns', 'second runs']);
+  });
+
+  it('still drains at the end of a batch ended outside any effect', () => {
+    const value = craftSignal(0);
+    const seen: number[] = [];
+    craftWatch(() => {
+      seen.push(value());
+    });
+
+    craftBatch(() => value.set(1));
+
+    expect(seen).toEqual([0, 1]);
+  });
+
+  it('drains the batches of a first run at once, as a component rendering reads what it wrote', () => {
+    const value = craftSignal(0);
+    const seen: number[] = [];
+    craftWatch(() => {
+      craftBatch(() => value.set(1));
+      seen.push(untracked(() => value()));
+    });
+    expect(seen).toEqual([1]);
   });
 });
