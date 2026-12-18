@@ -120,7 +120,7 @@ export async function recordVisitByHand(
 
 /**
  * A purchase abandoned as a person abandons one: the order is sent, its answer
- * never comes (the server function is held back), and the tab is closed. The
+ * never comes (POST /api/orders is held back), and the tab is closed. The
  * recording ends on a request with no result. Returns the archived session id.
  */
 export async function recordAbandonedPurchase(
@@ -132,10 +132,8 @@ export async function recordAbandonedPurchase(
   const person = await browser.newContext({ baseURL });
   const page = await person.newPage();
   // Held, never answered: the order is still on its way when the tab closes.
-  await page.route('**/__server-functions*', (route) =>
-    route.request().postData()?.includes('ecommerce.checkout')
-      ? undefined
-      : route.continue(),
+  await page.route('**/api/orders', (route) =>
+    route.request().method() === 'POST' ? undefined : route.continue(),
   );
   await page.goto('/catalogue');
   await page.getByRole('button', { name: '+ Ajouter' }).first().click();
@@ -146,7 +144,9 @@ export async function recordAbandonedPurchase(
   ).toBeEnabled();
   await page.waitForLoadState('networkidle');
   const order = page.waitForRequest(
-    (request) => request.postData()?.includes('ecommerce.checkout') ?? false,
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === '/api/orders',
   );
   await page.getByRole('button', { name: 'Confirmer la commande' }).click();
   await order;

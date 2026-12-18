@@ -12,9 +12,9 @@ import type { AccountSession } from './accounts.ts';
 import type { Promotion } from './promotion.ts';
 import { initialStore } from './model.ts';
 
-/** A bidirectional contract between a business value and the JSON text sent by
- * this demo's server functions. The outer server-function protocol transports
- * this text as a JSON string, so mocks must use `encode`, not a raw object. */
+/** A bidirectional contract between a business value and the JSON text this
+ * demo's HTTP routes answer. A recorded or mocked response replaces the live
+ * body as that text, so mocks must use `encode`, not a raw object. */
 export type JsonTextCodec<Value> = Readonly<{
   encode(value: Value): string;
   decode(transport: string): Value;
@@ -115,6 +115,9 @@ const accountSession = Schema.Struct({
 }) satisfies Schema.Schema<AccountSession>;
 const okResult = Schema.Struct({ ok: Schema.Boolean });
 
+/** What the HTTP routes accept in a request body, validated at the boundary. */
+export const ecommerceInputSchemas = { category, product, cartLine } as const;
+
 export const ecommerceCodecs = {
   catalog: jsonTextCodec(catalog),
   products: jsonTextCodec<Product[]>(
@@ -148,6 +151,9 @@ const accountRoutes = ['/connexion', '/admin'] as const;
 
 type EcommerceOperation = Readonly<{
   operationId: string;
+  /** The HTTP route that serves the operation: `METHOD /path`, as declared in
+   * `server/routes.ts` (`:name` marks a path parameter). */
+  endpoint: string;
   title: string;
   route: string;
   routes: readonly string[];
@@ -156,14 +162,15 @@ type EcommerceOperation = Readonly<{
   exposedErrors: readonly string[];
 }>;
 
-/** Complete boundary inventory for the e-commerce pilot. These ids are the
- * same ids used by serverFunction declarations and recipe network matching.
+/** Complete boundary inventory for the e-commerce pilot: one entry per HTTP
+ * route of `server/routes.ts`, whose `endpoint` is the call recipes match.
  * `route` is the page that owns the operation; `routes` lists every page that
  * may call it (the primary route included), so a page-scoped mock profile
  * knows every call it must answer. */
 export const ecommerceOperations = [
   {
     operationId: 'ecommerce.catalog',
+    endpoint: 'GET /api/catalog',
     title: 'Lire le catalogue public',
     route: '/',
     routes: shopRoutes,
@@ -173,6 +180,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.catalog.search',
+    endpoint: 'GET /api/catalog/search',
     title: 'Rechercher des produits',
     route: '/catalogue',
     routes: ['/catalogue'],
@@ -182,6 +190,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.cart.create',
+    endpoint: 'POST /api/carts',
     title: 'Créer un panier serveur',
     route: '/panier',
     routes: shopRoutes,
@@ -191,6 +200,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.cart.addLine',
+    endpoint: 'POST /api/carts/:id/lines',
     title: 'Modifier une ligne du panier',
     route: '/panier',
     routes: shopRoutes,
@@ -200,6 +210,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.cart.get',
+    endpoint: 'GET /api/carts/:id',
     title: 'Lire un panier serveur',
     route: '/panier',
     routes: shopRoutes,
@@ -209,6 +220,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.auth.login',
+    endpoint: 'POST /api/auth/login',
     title: 'Ouvrir une session',
     route: '/connexion',
     routes: accountRoutes,
@@ -219,6 +231,7 @@ export const ecommerceOperations = [
   // The app shell reads the current session on every page.
   {
     operationId: 'ecommerce.auth.me',
+    endpoint: 'GET /api/auth/me',
     title: 'Lire la session courante',
     route: '/connexion',
     routes: allRoutes,
@@ -228,6 +241,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.auth.logout',
+    endpoint: 'POST /api/auth/logout',
     title: 'Fermer une session',
     route: '/connexion',
     routes: accountRoutes,
@@ -237,6 +251,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.admin.overview',
+    endpoint: 'GET /api/admin/overview',
     title: 'Lire l’administration',
     route: '/admin',
     routes: ['/admin'],
@@ -246,6 +261,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.product.save',
+    endpoint: 'PUT /api/products/:id',
     title: 'Enregistrer un produit',
     route: '/admin',
     routes: ['/admin'],
@@ -255,6 +271,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.product.delete',
+    endpoint: 'DELETE /api/products/:id',
     title: 'Supprimer un produit',
     route: '/admin',
     routes: ['/admin'],
@@ -264,6 +281,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.category.save',
+    endpoint: 'PUT /api/categories/:id',
     title: 'Enregistrer une catégorie',
     route: '/admin',
     routes: ['/admin'],
@@ -273,6 +291,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.category.delete',
+    endpoint: 'DELETE /api/categories/:id',
     title: 'Supprimer une catégorie',
     route: '/admin',
     routes: ['/admin'],
@@ -282,6 +301,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.checkout',
+    endpoint: 'POST /api/orders',
     title: 'Valider une commande fictive',
     route: '/paiement',
     routes: ['/paiement'],
@@ -291,6 +311,7 @@ export const ecommerceOperations = [
   },
   {
     operationId: 'ecommerce.reset',
+    endpoint: 'POST /api/admin/reset',
     title: 'Réinitialiser le magasin de démo',
     route: '/admin',
     routes: ['/admin'],
