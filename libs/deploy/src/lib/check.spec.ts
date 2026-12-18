@@ -219,11 +219,14 @@ describe('checkCraftDeployment', () => {
     it('refuses a missing source path at any time', () => {
       const diagnostics = checkCraftDeployment({
         rootDir: workspace.root,
-        definition: { ...definition, functions: { entry: 'src/server.ts' } },
+        definition: {
+          ...definition,
+          server: { ...definition.server, source: 'src/server.ts' },
+        },
       }).diagnostics;
 
       expect(find(diagnostics, 'CRAFT_DEPLOY_PATH_MISSING')).toContainEqual(
-        expect.objectContaining({ severity: 'error', path: 'functions.entry' }),
+        expect.objectContaining({ severity: 'error', path: 'server.source' }),
       );
     });
   });
@@ -320,37 +323,5 @@ describe('checkCraftDeployment', () => {
         expect.objectContaining({ provider: 'github-pages', runtime: 'node' }),
       ]);
     });
-  });
-
-  it('warns about a server-function identifier absent from the registry', () => {
-    workspace.write(
-      'src/server.ts',
-      `export const functions = ['demo.users.list'];\n`,
-    );
-
-    const diagnostics = checkCraftDeployment({
-      rootDir: workspace.root,
-      definition: {
-        name: 'demo',
-        runtime: 'node',
-        platform: 'docker',
-        server: {
-          entry: 'dist/server.js',
-          healthPath: '/health',
-          readyPath: '/ready',
-        },
-        functions: {
-          entry: 'src/server.ts',
-          ids: ['demo.users.list', 'demo.users.remove'],
-        },
-      },
-    }).diagnostics;
-
-    expect(find(diagnostics, 'CRAFT_DEPLOY_FUNCTION_ID_UNKNOWN')).toEqual([
-      expect.objectContaining({
-        severity: 'warning',
-        path: 'functions.ids[1]',
-      }),
-    ]);
   });
 });

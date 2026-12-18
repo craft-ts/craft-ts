@@ -101,20 +101,6 @@ An environment variable carries a value.
 - **Cause** — The manifest is committed and read by every provider, so it declares names and requirements only.
 - **Fix** — Remove the value and provide it through the CI or the provider secret store.
 
-### `CRAFT_DEPLOY_FUNCTION_ID_DUPLICATE`
-
-A server-function identifier is declared twice.
-
-- **Cause** — The identifier is the routing key of the protocol, so a duplicate makes the exposed contract ambiguous.
-- **Fix** — Keep one declaration per identifier.
-
-### `CRAFT_DEPLOY_FUNCTION_ID_UNKNOWN`
-
-A declared server-function identifier is not in the registry entry.
-
-- **Cause** — The identifier does not appear in the module graph of `functions.entry`.
-- **Fix** — Register the function in the entry, or remove the identifier from the manifest.
-
 ### `CRAFT_DEPLOY_HEALTH_PATH_MISSING`
 
 The health route is not served by the SSR entry.

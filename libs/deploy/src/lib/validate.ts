@@ -300,45 +300,13 @@ export function validateCraftDeploymentDefinition(
     }
   }
 
-  const functions = value['functions'];
-  if (functions !== undefined) {
-    if (!isRecord(functions)) {
-      invalid('functions', 'Use an object with an `entry`.');
-    } else {
-      if (!isNonEmptyString(functions['entry'])) {
-        missing(
-          'functions.entry',
-          'Declare the module building the server-function registry.',
-        );
-      }
-      const basePath = functions['basePath'];
-      if (basePath !== undefined) {
-        if (!isNonEmptyString(basePath)) {
-          invalid('functions.basePath', 'Use an absolute HTTP path.');
-        } else if (!basePath.startsWith('/')) {
-          invalid('functions.basePath', 'Start the path with `/`.');
-        }
-      }
-      const ids = functions['ids'];
-      if (ids !== undefined && !isStringArray(ids)) {
-        invalid('functions.ids', 'Use an array of identifiers.');
-      } else {
-        const seen = new Set<string>();
-        for (const [index, id] of (
-          (ids ?? []) as readonly string[]
-        ).entries()) {
-          if (seen.has(id)) {
-            report({
-              code: 'CRAFT_DEPLOY_FUNCTION_ID_DUPLICATE',
-              path: `functions.ids[${index}]`,
-              message: `The server-function identifier \`${id}\` is declared twice.`,
-              fix: 'Keep one declaration per identifier.',
-            });
-          }
-          seen.add(id);
-        }
-      }
-    }
+  // `functions` was removed: a manifest still carrying it is refused, since
+  // ignoring it would silently drop what the author believes is deployed.
+  if (value['functions'] !== undefined) {
+    invalid(
+      'functions',
+      'Remove `functions`: the deployment manifest no longer declares server functions.',
+    );
   }
 
   const env = value['env'];

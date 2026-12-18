@@ -13,8 +13,6 @@ export type {
   CraftDeploymentClient,
   CraftDeploymentDefinition,
   CraftDeploymentEnvironmentVariable,
-  CraftDeploymentFunctions,
-  CraftDeploymentFunctionsInput,
   CraftDeploymentLambda,
   CraftDeploymentLambdaInput,
   CraftDeploymentManifest,

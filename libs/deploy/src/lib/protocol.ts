@@ -3,15 +3,12 @@ import {
   CRAFT_DEPLOYMENT_PROTOCOL_VERSION,
   type CraftDeploymentArtifact,
   type CraftDeploymentDefinition,
-  type CraftDeploymentFunctions,
   type CraftDeploymentManifest,
 } from './manifest.js';
 import { validateCraftDeploymentDefinition } from './validate.js';
 
 /** Document served for unknown paths when the static mode is `spa`. */
 const DEFAULT_SPA_FALLBACK = 'index.html';
-/** HTTP prefix the server-function registry is mounted on. */
-const DEFAULT_FUNCTIONS_BASE_PATH = '/api';
 
 /**
  * Applies every default of the CraftTS tooling and produces the artefact form
@@ -29,9 +26,6 @@ export function resolveCraftDeploymentManifest(
     environment: definition.environment ?? 'production',
     platform: definition.platform,
     env: definition.env ?? [],
-    ...(definition.functions
-      ? { functions: resolveFunctions(definition.functions) }
-      : {}),
   };
 
   if (definition.runtime === 'static') {
@@ -109,16 +103,6 @@ export function resolveCraftDeploymentManifest(
       definition.client?.outDir,
       lambda.entry,
     ),
-  };
-}
-
-function resolveFunctions(
-  functions: NonNullable<CraftDeploymentDefinition['functions']>,
-): CraftDeploymentFunctions {
-  return {
-    entry: functions.entry,
-    basePath: functions.basePath ?? DEFAULT_FUNCTIONS_BASE_PATH,
-    ids: functions.ids ?? [],
   };
 }
 

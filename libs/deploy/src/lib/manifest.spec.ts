@@ -65,7 +65,7 @@ describe('resolveCraftDeploymentManifest', () => {
     });
   });
 
-  it('applies the static and functions defaults', () => {
+  it('applies the static defaults', () => {
     const manifest = resolveCraftDeploymentManifest(
       defineCraftDeployment({
         name: 'demo',
@@ -73,7 +73,6 @@ describe('resolveCraftDeploymentManifest', () => {
         platform: 'github-pages',
         static: { mode: 'spa' },
         client: { build: 'vite build', outDir: 'dist' },
-        functions: { entry: 'src/server.ts' },
       }),
     );
 
@@ -82,11 +81,6 @@ describe('resolveCraftDeploymentManifest', () => {
       fallback: 'index.html',
       routes: [],
       serverRoutes: [],
-    });
-    expect(manifest.functions).toEqual({
-      entry: 'src/server.ts',
-      basePath: '/api',
-      ids: [],
     });
   });
 
@@ -151,6 +145,25 @@ describe('parseCraftDeploymentManifest', () => {
 
     expect(parsed.diagnostics.map((d) => d.code)).toContain(
       'CRAFT_DEPLOY_MANIFEST_MISSING_FIELD',
+    );
+  });
+
+  it('refuses a serialised manifest that still declares functions', () => {
+    const manifest = resolveCraftDeploymentManifest(nodeDefinition);
+    const parsed = parseCraftDeploymentManifest(
+      JSON.stringify({
+        ...manifest,
+        functions: { entry: 'src/server.ts', basePath: '/api', ids: [] },
+      }),
+    );
+
+    expect(parsed.manifest).toBeNull();
+    expect(parsed.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'CRAFT_DEPLOY_MANIFEST_INVALID_FIELD',
+        severity: 'error',
+        path: 'functions',
+      }),
     );
   });
 
