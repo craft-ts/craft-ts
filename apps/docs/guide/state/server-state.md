@@ -461,6 +461,38 @@ of page stays: the server stopped listing it on this page, not forgot it.
 With an `identifier`, every entry of the query writes the cache, not only the
 selected one.
 
+### Keeping the cache between visits
+
+`craftEntityCache` takes a third argument that keeps the cache in the storage
+the application chose, so the next visit starts from the entities of this one:
+
+<<< @/tests/snippets/guide/state/entity-cache/stored-users-cache.ts#stored-users-cache
+
+There is no `storage` option. The insertion reads the abstract
+`StoragePersister`, which the application provides **once**
+(`LocalStoragePersister` or `SessionStoragePersister`):
+
+<<< @/tests/snippets/guide/state/entity-cache/stored-users-cache.ts#provide-persistence
+
+Without that provider the service that declares the cache has an unprovided
+dependency, and a route or a component that uses it does not compile
+(`The StoragePersister service is not provided in path: "…"`).
+
+- **What is kept:** the whole cache, as JSON (entities must be serializable),
+  each time a query changes it, and nothing before a query wrote. It expires as
+  one: `keepStoredFor` (5 minutes by default) counts from the last change.
+- **What a restored entity is:** a seed, like any cached one. A detail shows it
+  while its query loads, and the loader still runs. It never gives a query a
+  value or a status (a list still loads its own rows), and it never replaces an
+  entity that a query received since.
+- **On the server:** nothing is kept and nothing is read, and the persister is
+  not asked for. On a server platform the storage is a memory one, thrown away
+  with the request; without a platform and without a `window`, the browser
+  boundary refuses (`Browser boundary "window" is not available outside a
+browser environment.`). The insertion does nothing in both.
+- Do not add `insertQueryCache(craftUnique(...))` to the queries of the same
+  entities: the cache is their shared copy.
+
 ### `asyncStateNode`
 
 The seed answers `loading` where the data is displayed, as the rows of

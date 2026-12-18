@@ -329,9 +329,16 @@ export {
   type CraftEntityCache,
   type CraftEntityCacheOptions,
   type EntityCacheId,
+  type EntityCacheInsertion,
+  type EntityCacheInsertionContext,
+  type EntityCacheStorageRequest,
   type EntityCacheMerge,
 } from './lib/craft-entity-cache';
 export { insertEntityCache } from './lib/insert-entity-cache';
+export {
+  insertEntityCacheStorage,
+  type EntityCacheStorageOptions,
+} from './lib/insert-entity-cache-storage';
 export * from './lib/insert-query-prefetch';
 export * from './lib/insert-cancel-on-leave';
 export * from './lib/insert-query-cache';
