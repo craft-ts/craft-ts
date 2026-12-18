@@ -1,3 +1,67 @@
+## 0.15.0 (2026-12-18)
+
+### 🚀 Features
+
+- require independent template coverage for declared resource reloads ([6199a9b3d](https://github.com/craft-ts/craft-ts/commit/6199a9b3d))
+- **cli:** add craft-ts di-diagnostics for the dependency-injection codes ([80d5d5e68](https://github.com/craft-ts/craft-ts/commit/80d5d5e68))
+- **component:** add deterministic craftScene test API ([16674062d](https://github.com/craft-ts/craft-ts/commit/16674062d))
+- **component:** share one pending indicator across initial loads and refreshes ([ccffddf42](https://github.com/craft-ts/craft-ts/commit/ccffddf42))
+- **component:** add pendingNode.only and switch exhaustive skeletons to the next pending source ([424206ab8](https://github.com/craft-ts/craft-ts/commit/424206ab8))
+- **component:** asyncStateNode and the idle obligation ([#123](https://github.com/craft-ts/craft-ts/pull/123))
+- **core:** add generated state machine checks ([fcb2fd117](https://github.com/craft-ts/craft-ts/commit/fcb2fd117))
+- **core:** give the injector's four errors a stable CRAFT_DI_* code ([2a3386a33](https://github.com/craft-ts/craft-ts/commit/2a3386a33))
+- **core:** insertCancelOnLeave, a switchMap per key for an indexed query ([1acf7b289](https://github.com/craft-ts/craft-ts/commit/1acf7b289))
+- **core:** craftEntityCache and insertEntityCache ([8447c91e2](https://github.com/craft-ts/craft-ts/commit/8447c91e2))
+- **core:** insertEntityCacheStorage ([506794fb0](https://github.com/craft-ts/craft-ts/commit/506794fb0))
+- ⚠️  **core:** route query params are definitions read by yield*, an array per route ([3bf3954b2](https://github.com/craft-ts/craft-ts/commit/3bf3954b2))
+- **core:** add query method settlement hook ([b2a3293da](https://github.com/craft-ts/craft-ts/commit/b2a3293da))
+- **demo:** share entities between a list and a detail with craftEntityCache ([00add311e](https://github.com/craft-ts/craft-ts/commit/00add311e))
+- ⚠️  **deploy:** remove the `functions` field from the deployment manifest ([e0c7de897](https://github.com/craft-ts/craft-ts/commit/e0c7de897))
+- ⚠️  **dev-tools:** craft create no longer generates an Effect project ([49477b3f2](https://github.com/craft-ts/craft-ts/commit/49477b3f2))
+- **dev-tools:** lint a service read hoisted away from its loader, and a cast of a route parameter ([783e09ecb](https://github.com/craft-ts/craft-ts/commit/783e09ecb))
+- **dev-tools:** prefer-insert-entity-cache ([afadfa46d](https://github.com/craft-ts/craft-ts/commit/afadfa46d))
+- ⚠️  **stream:** toChanges, and remove afterRecomputation ([69c21b386](https://github.com/craft-ts/craft-ts/commit/69c21b386))
+
+### 🩹 Fixes
+
+- scope reload subscriptions to live readers and isolate registry snapshots ([3a7f0aa85](https://github.com/craft-ts/craft-ts/commit/3a7f0aa85))
+- **ai:** the chat no longer redraws on the recorder's own performance events ([85238a77e](https://github.com/craft-ts/craft-ts/commit/85238a77e))
+- **component:** respect virtual time budget and allow named intermediate work ([62115980f](https://github.com/craft-ts/craft-ts/commit/62115980f))
+- **component:** keep craftScene to the renderCraftComponent contract ([939f70d70](https://github.com/craft-ts/craft-ts/commit/939f70d70))
+- **component:** track settled list reads and delegate refetch UI to ancestors ([f5ce6d596](https://github.com/craft-ts/craft-ts/commit/f5ce6d596))
+- **component:** refuse an asyncStateNode source that cannot answer, and correct the effect changelog sentence ([f38663a6a](https://github.com/craft-ts/craft-ts/commit/f38663a6a))
+- **core:** preserve machine check failure signatures ([60960ff2b](https://github.com/craft-ts/craft-ts/commit/60960ff2b))
+- **core:** keep check errors compatible with erasable syntax ([424d347ff](https://github.com/craft-ts/craft-ts/commit/424d347ff))
+- **core:** refuse an Effect middleware on a portable server function ([0dc36a88d](https://github.com/craft-ts/craft-ts/commit/0dc36a88d))
+- **core:** strip the route helper names only from what the providers yield ([7a601b827](https://github.com/craft-ts/craft-ts/commit/7a601b827))
+- **core:** a batch ended inside a re-running effect no longer runs the other effects inside it ([f6c963597](https://github.com/craft-ts/craft-ts/commit/f6c963597))
+- **core:** registry wrapper reads the primitive runtime context without throwing ([7620ec4a8](https://github.com/craft-ts/craft-ts/commit/7620ec4a8))
+- **core:** record settled method query invocations ([3485c5222](https://github.com/craft-ts/craft-ts/commit/3485c5222))
+- **core:** typecheck cancellation proof test ([a35ff8d43](https://github.com/craft-ts/craft-ts/commit/a35ff8d43))
+- **core:** prevent reactive query call loops ([b509a4b31](https://github.com/craft-ts/craft-ts/commit/b509a4b31))
+- **dashboard:** prevent replay source query loop ([6bc1f8714](https://github.com/craft-ts/craft-ts/commit/6bc1f8714))
+- **demo:** render people search results under a settled loading boundary ([9d56d9490](https://github.com/craft-ts/craft-ts/commit/9d56d9490))
+- **demo:** close the effect-ui prefer-browser-boundaries block to specs ([d7490a4ad](https://github.com/craft-ts/craft-ts/commit/d7490a4ad))
+- **demo:** build the local types from the tsconfig references ([7673fc39a](https://github.com/craft-ts/craft-ts/commit/7673fc39a))
+- **dev-tools:** the architecture graph sees portableServerFunction in a functions.ts file ([ee135396a](https://github.com/craft-ts/craft-ts/commit/ee135396a))
+- **dev-tools:** let a list item hand its data to one action, and refuse closest() in template handlers ([e55a66fad](https://github.com/craft-ts/craft-ts/commit/e55a66fad))
+- **release:** point the lockfile at the published dev-tools 0.14.0 ([13fb643b1](https://github.com/craft-ts/craft-ts/commit/13fb643b1))
+- **release:** change only the dev-tools entry of the lockfile ([e5bf47a29](https://github.com/craft-ts/craft-ts/commit/e5bf47a29))
+- **session-trace:** read the calls of a CraftHttpClient, recorded as their decoded value ([cef576f46](https://github.com/craft-ts/craft-ts/commit/cef576f46))
+- **style:** create the folder of the style graph dump before writing it ([160a32c28](https://github.com/craft-ts/craft-ts/commit/160a32c28))
+
+### ⚠️  Breaking Changes
+
+- **core:** route query params are definitions read by yield*, an array per route  ([3bf3954b2](https://github.com/craft-ts/craft-ts/commit/3bf3954b2))
+- **deploy:** remove the `functions` field from the deployment manifest  ([e0c7de897](https://github.com/craft-ts/craft-ts/commit/e0c7de897))
+- **stream:** toChanges, and remove afterRecomputation  ([69c21b386](https://github.com/craft-ts/craft-ts/commit/69c21b386))
+- **dev-tools:** craft create no longer generates an Effect project  ([49477b3f2](https://github.com/craft-ts/craft-ts/commit/49477b3f2))
+
+### ❤️ Thank You
+
+- Romain
+- RomainDood
+
 ## Unreleased
 
 ### ⚠️ Breaking changes
