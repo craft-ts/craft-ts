@@ -905,12 +905,16 @@ type RouteDepsMap<RouteDefinition> = Simplify<
   >
 >;
 
+// What the route provides to the components it renders, and to its children.
+// The route-base helper names (`QueryParams`, `<Param>Params`, …) are not part
+// of it: they only name what the `.withProviders(...)` callback may yield, so a
+// component needing a service that merely bears such a name is still missing
+// it. See `RouteProvidersYieldedNames`.
 type RouteSelfProvidedServiceNames<
   RouteDefinition,
   RouteCollectionName extends string,
 > =
   | RouteAutoProvidedServiceNames<RouteDefinition, RouteCollectionName>
-  | RouteSelfProvidedBaseNames<RouteDefinition>
   | RouteProvidedServiceNames<
       RouteDefinition extends { providers: infer Providers } ? Providers : never
     >
@@ -929,6 +933,8 @@ type RouteResolvedDepsMap<
     RouteDepsMap<RouteDefinition>,
     | InheritedServiceNames
     | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+    // Satisfied by the route itself: the helpers of `.withProviders(...)`.
+    | RouteSelfProvidedBaseNames<RouteDefinition>
   >
 >;
 

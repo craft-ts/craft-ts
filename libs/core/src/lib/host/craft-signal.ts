@@ -113,6 +113,7 @@ function publishBox<T>(
   }
   slot.ɵbox = { value: next };
   slot.ɵraw(slot.ɵbox);
+  drainHeldBatchEnds();
   raiseWatcherFailures();
 }
 
@@ -304,7 +305,7 @@ export function craftWatch(
   let starting = true;
   let startFailure: { readonly error: unknown } | undefined;
   const destroy = untracked(() =>
-    effect(() => {
+    createEffect(() => {
       runningWatchers++;
       try {
         return fn();
@@ -335,10 +336,46 @@ export function craftWatch(
 export function ɵcraftDetachedEffect(fn: () => void): () => void {
   const previous = setActiveSub();
   try {
-    return effect(fn);
+    return createEffect(fn);
   } finally {
     setActiveSub(previous);
   }
+}
+
+// Effects RE-running right now, at any depth of the stack.
+//
+// alien-signals runs them from a flush that loops over its queue, and does not
+// queue a running effect for a write to a signal it has already read (it would
+// loop on itself): the update is dropped, and nothing draws it until another
+// change reaches that effect. So no other effect may run *inside* a running
+// one. A `craftBatch` ended there used to do exactly that (`endBatch()` drains
+// the queue): the router's watch, queued behind the outlet's render, committed
+// the next page from inside it, and the outlet never drew it.
+//
+// The contract: a `craftBatch` ended inside an effect that re-runs from a flush
+// drains its queue AFTER that effect returns, not before the batch returns
+// (`craft-signal.spec.ts`, "a batch ended inside a running effect").
+//
+// The first run of an effect is not counted: nothing is flushing then, and a
+// component rendering for the first time reads what its own batches wrote
+// (`ssr-hydration.spec.ts`, "blocks for a declared query…" fails otherwise,
+// with an hydration mismatch).
+let flushedRuns = 0;
+
+function createEffect(fn: () => void | (() => void)): () => void {
+  let first = true;
+  const stop = effect(() => {
+    const rerun = !first;
+    first = false;
+    if (rerun) flushedRuns++;
+    try {
+      return fn();
+    } finally {
+      if (rerun) flushedRuns--;
+    }
+  });
+  drainHeldBatchEnds();
+  return stop;
 }
 
 let closingBatch = false;
@@ -351,7 +388,19 @@ let pendingBatchEnds = 0;
 // every startBatch(), even if an effect failed. No work crosses an async turn.
 function closeCraftBatch(): void {
   pendingBatchEnds++;
-  if (closingBatch) return;
+  // Held, as inside a drain: the flush that is running goes on with the queue
+  // once the effect returns, and the ends are balanced when it is over
+  // (`drainHeldBatchEnds`). See `flushedRuns`.
+  if (closingBatch || flushedRuns) return;
+  drainBatchEnds();
+}
+
+/** Balances the batch ends held while effects were running, now that none is. */
+function drainHeldBatchEnds(): void {
+  if (pendingBatchEnds && !closingBatch && !flushedRuns) drainBatchEnds();
+}
+
+function drainBatchEnds(): void {
   closingBatch = true;
   let failed = false;
   let failure: unknown;

@@ -112,7 +112,8 @@ function whoAmIProbe(recorded: Json, holder: string, expectText: string): Json {
     url: `${url.pathname}${url.search}`,
     headers: {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(request.headers?.['authorization'] ? { authorization } : {}),
+      // The archive withholds the credential header: the probe sends the live one.
+      authorization,
     },
     ...(body === undefined ? {} : { body: withToken(body) }),
     expect: { status: 200, match: [expectText] },
