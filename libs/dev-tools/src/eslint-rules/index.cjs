@@ -104,6 +104,7 @@ const noRemoteWorkInCraftMethod = require('./no-remote-work-in-craft-method.cjs'
 const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resource-loader.cjs');
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
 const noImperativeTemplateActionChain = require('./no-imperative-template-action-chain.cjs');
+const noDomClosestInTemplateHandler = require('./no-dom-closest-in-template-handler.cjs');
 const preferRouteQueryParamsForFilterState = require('./prefer-route-query-params-for-filter-state.cjs');
 const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-craft-method.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
@@ -289,6 +290,7 @@ const plugin = {
     'no-type-assertions-in-resource-loader': noTypeAssertionsInResourceLoader,
     'no-explicit-resource-loader-type': noExplicitResourceLoaderType,
     'no-imperative-template-action-chain': noImperativeTemplateActionChain,
+    'no-dom-closest-in-template-handler': noDomClosestInTemplateHandler,
     'prefer-route-query-params-for-filter-state':
       preferRouteQueryParamsForFilterState,
     'no-imperative-storage-in-craft-method': noImperativeStorageInCraftMethod,

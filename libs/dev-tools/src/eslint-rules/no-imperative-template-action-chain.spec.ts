@@ -35,9 +35,22 @@ const TYPED_PRELUDE = `
     };
     readonly save: (id: number) => Generator<unknown, void, unknown>;
   };
+  // What \`deepYieldable(...)\` projects: a reader of one property, marked only
+  // by \`__craftDeepYieldable\` (it carries no RAW_REACTIVE_VALUE brand).
+  type Projection<T> = (() => Generator<unknown, T, unknown>) & {
+    readonly __craftDeepYieldable: true;
+  };
+  declare const Page: {
+    readonly id: Projection<number>;
+    readonly label: Projection<string>;
+  };
   declare function toolbarAction(...args: unknown[]): unknown;
   declare function button(...args: unknown[]): unknown;
 `;
+
+/** The diagnostic names the actions and the declarative form for a list item. */
+const chainMessage = (actions: string): string =>
+  `Template event handlers must not chain imperative Craft actions (${actions}). Emit one source$ event and let query, mutation, and state react through on$. To act on a list item, read it and call one action: \`click: function* () { yield* todos.remove((yield* todo()).id) }\`; never carry the item through the DOM (\`value\` + \`closest\`). Reading a reactive value with yield* is allowed.`;
 
 describe('no-imperative-template-action-chain', () => {
   afterEach(async () => {
@@ -67,7 +80,7 @@ describe('no-imperative-template-action-chain', () => {
     `);
 
     expect(messages).toEqual([
-      'Template event handlers must not chain imperative Craft actions (mutation.mutate, setTitle, query.call). Emit one source$ event and let query, mutation, and state react through on$. Reading a reactive value with yield* is allowed.',
+      chainMessage('mutation.mutate, setTitle, query.call'),
     ]);
   });
 
@@ -102,7 +115,9 @@ describe('no-imperative-template-action-chain', () => {
     `);
 
     expect(messages).toEqual([
-      'Template event handlers must not chain imperative Craft actions (lastActionLabel.recordConfirm, dialogOpen.closeFromConfirmation). Emit one source$ event and let query, mutation, and state react through on$. Reading a reactive value with yield* is allowed.',
+      chainMessage(
+        'lastActionLabel.recordConfirm, dialogOpen.closeFromConfirmation',
+      ),
     ]);
   });
 
@@ -118,6 +133,53 @@ describe('no-imperative-template-action-chain', () => {
     `);
 
     expect(messages).toEqual([]);
+  });
+
+  it('allows a list item to hand its data to one action by reading it', async () => {
+    const messages = await lintTyped(`${TYPED_PRELUDE}
+      declare function forNode(
+        source: unknown,
+        options: unknown,
+        render: (item: Reader<{ id: number }>) => unknown,
+      ): unknown;
+
+      craftComponent('Rows', () => forNode(View.user, { track: (row: { id: number }) => row.id }, (row) =>
+        button({
+          *click() {
+            yield* View.save((yield* row()).id);
+          },
+        }),
+      ));
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('reads a deep-yieldable projection of an item around a single action', async () => {
+    const messages = await lintTyped(`${TYPED_PRELUDE}
+      craftComponent('Demo', () => button({
+        *click() {
+          yield* View.save(yield* Page.id());
+        },
+      }));
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('still counts a service method called beside a projection read', async () => {
+    const messages = await lintTyped(`${TYPED_PRELUDE}
+      craftComponent('Demo', () => button({
+        *click() {
+          yield* View.lastActionLabel.recordConfirm();
+          yield* View.save(yield* Page.id());
+        },
+      }));
+    `);
+
+    expect(messages).toEqual([
+      chainMessage('lastActionLabel.recordConfirm, View.save'),
+    ]);
   });
 
   it('reads a component input around a single action', async () => {

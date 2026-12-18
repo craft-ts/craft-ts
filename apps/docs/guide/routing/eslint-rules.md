@@ -899,6 +899,7 @@ export default [
       'craft-ts/no-craft-primitive-type-assertion': 'error',
       'craft-ts/prefer-insert-deep-yieldable': 'error',
       'craft-ts/no-imperative-template-action-chain': 'error',
+      'craft-ts/no-dom-closest-in-template-handler': 'error',
       'craft-ts/prefer-route-query-params-for-filter-state': 'warn',
       'craft-ts/no-imperative-storage-in-craft-method': 'error',
       'craft-ts/no-transition-actions': 'error',
@@ -1470,7 +1471,8 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-explicit-craft-insertion-type`: forbids explicit parameter and return annotations on the insertions passed to `insert*Pipe` and on the members of `craftPipe(context, ...)`; let the primitive infer the insertion context and what the insertion yields
 - `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract
 - `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly. A property published by `craftComputed(...)` in the primitive's insertion is not reported: a `craftComputed` takes no insertion, so `deepYieldable(...)` at the read site is its form. See [A `craftComputed` is read differently](#a-craftcomputed-is-read-differently)
-- `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action
+- `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
+- `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/prefer-route-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
 - `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `eslint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
@@ -2629,6 +2631,50 @@ The rule requires type information (`parserOptions.projectService` or
 `project`): it identifies yieldable methods and component outputs from their
 types. Without it, the rule reports a single `missingTypeInfo` diagnostic
 instead of checking callbacks.
+
+### Act on a list item without the DOM {#template-item-action}
+
+`no-imperative-template-action-chain` refuses a handler that runs two actions.
+It does not ask for the item's data to travel through the DOM, and
+`no-dom-closest-in-template-handler` refuses that detour: writing the id in a
+`value`, then reading it back with `event.target.closest('button')`, rebuilds
+what the item already holds.
+
+A `forNode` item is a reader. A handler reads it, which is not an action, and
+calls **one** action with what it read:
+
+```ts
+// Before: the id goes into the DOM, then comes back through the Event.
+button(
+  'goToPage',
+  { type: 'button', value: page.key, click: PageList.select },
+  page.label,
+);
+// …and, in the action: event.target.closest('button')?.value
+
+// ❌ no-dom-closest-in-template-handler, inline too
+button({
+  *click(event: Event) {
+    const id = (event.target as Element).closest('button')?.value;
+    yield* current.select(Number(id));
+  },
+});
+```
+
+After:
+
+<<< @/tests/snippets/guide/routing/eslint-rules/item-action.spec.ts#item-action
+
+The action takes the id (`select(id: number)`), not an `Event`, so the same
+method is called from a test, a route or another handler without a DOM. Two
+actions on one gesture are still one `source$` event that each primitive
+reacts to through `on$`.
+
+The rule looks at the handlers written in the template, where it can tell a
+Craft gesture from DOM infrastructure. It does not follow a call into a helper
+function or a module: a `closest` inside `buttonValue(event)` is invisible to
+it, and `.closest` stays legitimate in a document listener, a focus helper or
+a pointer gesture that has no item to read.
 
 ### Destructure directly from `yield*`
 
