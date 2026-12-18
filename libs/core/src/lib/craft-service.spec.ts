@@ -1266,7 +1266,6 @@ describe('service should enable to binding inputs', () => {
       },
     );
 
-    // eslint-disable-next-line no-constant-condition
     if (false) {
       craftUse(
         // @ts-expect-error Provider-scoped services don't accept call-site inputs.

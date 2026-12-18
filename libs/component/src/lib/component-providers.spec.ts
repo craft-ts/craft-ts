@@ -294,7 +294,6 @@ describe('withProviders', () => {
     ]);
     Base.pipe(bound);
 
-    // eslint-disable-next-line no-constant-condition
     if (false) {
       // @ts-expect-error a primitive supplies no component readers.
       state('stateWithoutInputs', 0).pipe(bound);
@@ -361,7 +360,6 @@ describe('withProviders', () => {
       PropsOf<typeof Base>
     >();
     expectTypeOf<PropsOf<typeof _Last>>().toEqualTypeOf<PropsOf<typeof Base>>();
-    // eslint-disable-next-line no-constant-condition
     if (false) {
       const providers = withProviders(() => [providePairAccess(() => denied)]);
       const wrongHandler = catchTag.exhaustive({

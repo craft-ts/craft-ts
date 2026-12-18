@@ -2,7 +2,6 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 // Vite loads this config with Node before workspace aliases are available.
 // The generated app template uses the same source-path import for its plugin.
-// eslint-disable-next-line @nx/enforce-module-boundaries
 import { craftStyle } from '../../style/src/plugin/vite.ts';
 
 const root = import.meta.dirname;

@@ -220,7 +220,6 @@ describe('fromEventToSource$', () => {
 
     // TypeScript should prevent this, but we can verify at runtime
     // that there's no emit method exposed
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect((eventSource$ as any).emit).toBe(undefined);
   });
 

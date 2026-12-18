@@ -9,6 +9,8 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.json --pretty false",
     "eslint:globs": "node tools/check-eslint-globs.mjs",
+    "lint:file": "node tools/lint-file.mjs",
+    "lint:warnings": "node tools/check-lint-warnings.mjs",
     "start": "nx serve demo-with-server-function",
     "graph:update": "node tools/update-graph.mjs",
     "perf:smoke": "node apps/performance-smoke/smoke.test.mjs",
