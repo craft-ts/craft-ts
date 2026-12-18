@@ -529,3 +529,50 @@ describe('resumeTarget and resumeRecordedCall', () => {
     });
   });
 });
+
+describe('a call of a CraftHttpClient', () => {
+  // As `provideCraftHttpTrace` records it: the request context, and the
+  // decoded value the client handed the app (no status, no body wrapper).
+  const call = (sequence: number, request: object, response: unknown) => [
+    {
+      sequence,
+      kind: 'http',
+      phase: 'started',
+      operationId: `op-${sequence}`,
+      name: 'POST',
+      payload: { ...request, source: 'craft-http-client' },
+    },
+    {
+      sequence: sequence + 1,
+      kind: 'http',
+      phase: 'succeeded',
+      operationId: `op-${sequence}`,
+      name: 'POST',
+      response,
+    },
+  ];
+  const archive: ResumeArchive = {
+    events: call(
+      2,
+      {
+        method: 'POST',
+        url: '/api/orders',
+        payload: { lines: [{ productId: 'croissant', quantity: 2 }] },
+      },
+      { id: 'order-1', total: 4.8 },
+    ),
+  };
+
+  it('is recorded with its request payload and the value it answered', () => {
+    expect(resumeRecordedCall(archive, { call: 'POST /api/orders' })).toEqual({
+      sequence: 2,
+      call: 'POST /api/orders',
+      request: {
+        method: 'POST',
+        url: '/api/orders',
+        body: { lines: [{ productId: 'croissant', quantity: 2 }] },
+      },
+      response: { body: { id: 'order-1', total: 4.8 } },
+    });
+  });
+});
