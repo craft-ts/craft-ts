@@ -150,21 +150,6 @@ export type CraftDeploymentLambda = Readonly<{
   permissions: readonly string[];
 }>;
 
-export type CraftDeploymentFunctionsInput = Readonly<{
-  /** Module building the server-function registry. */
-  entry: string;
-  /** HTTP prefix the registry is mounted on. Defaults to `/api`. */
-  basePath?: string;
-  /** Identifiers exposed to clients. */
-  ids?: readonly string[];
-}>;
-
-export type CraftDeploymentFunctions = Readonly<{
-  entry: string;
-  basePath: string;
-  ids: readonly string[];
-}>;
-
 export type CraftDeploymentArtifactInput = Readonly<{
   /** Directory uploaded as-is by a publication provider. */
   publicDir?: string;
@@ -190,7 +175,6 @@ type DefinitionBase = Readonly<{
   /** Target environment, e.g. `production` or `staging`. */
   environment?: string;
   platform: CraftDeploymentPlatform;
-  functions?: CraftDeploymentFunctionsInput;
   env?: readonly CraftDeploymentEnvironmentVariable[];
   artifact?: CraftDeploymentArtifactInput;
 }>;
@@ -252,7 +236,6 @@ type ManifestBase = Readonly<{
   name: string;
   environment: string;
   platform: CraftDeploymentPlatform;
-  functions?: CraftDeploymentFunctions;
   env: readonly CraftDeploymentEnvironmentVariable[];
   artifact: CraftDeploymentArtifact;
 }>;

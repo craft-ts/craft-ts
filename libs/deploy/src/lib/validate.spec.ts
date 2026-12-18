@@ -150,13 +150,20 @@ describe('validateCraftDeploymentDefinition', () => {
     });
   });
 
-  it('refuses a duplicated server-function identifier', () => {
-    const codes = codesOf({
+  it('refuses the removed `functions` field instead of ignoring it', () => {
+    const validation = validateCraftDeploymentDefinition({
       ...nodeManifest,
-      functions: { entry: 'src/server.ts', ids: ['demo.a', 'demo.a'] },
+      functions: { entry: 'src/server.ts', ids: ['demo.a'] },
     });
 
-    expect(codes).toContain('CRAFT_DEPLOY_FUNCTION_ID_DUPLICATE');
+    expect(validation.definition).toBeNull();
+    expect(validation.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'CRAFT_DEPLOY_MANIFEST_INVALID_FIELD',
+        severity: 'error',
+        path: 'functions',
+      }),
+    ]);
   });
 
   it('keeps the definition usable when only semantics are wrong', () => {

@@ -90,16 +90,6 @@ exports[`workspace demonstrators > resolves the SSR demo to a stable manifest 1`
     }
   ],
   "environment": "production",
-  "functions": {
-    "basePath": "/api",
-    "entry": "apps/demo-with-server-function/src/server/server.ts",
-    "ids": [
-      "demo.products.list",
-      "demo.users.list",
-      "demo.users.authenticated-list",
-      "demo.users.portable-list"
-    ]
-  },
   "name": "demo-ssr",
   "platform": "docker",
   "protocolVersion": "1",
