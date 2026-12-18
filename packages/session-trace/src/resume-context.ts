@@ -746,6 +746,8 @@ type Call = {
   status?: number;
   responseBody?: unknown;
   failed?: boolean;
+  /** Recorded by a `CraftHttpClient`: its answer is the decoded value itself. */
+  decoded?: boolean;
 };
 
 /**
@@ -767,12 +769,19 @@ function callsOf(events: readonly Event[]): Map<Event, Call> {
           (payload['body'] === undefined ? 'GET' : 'POST'),
       ).toUpperCase();
       const url = String(payload['url'] ?? '');
-      const requestBody = decodeJson(payload['body']);
+      // A `CraftHttpClient` records its request context (`payload` is the body
+      // it sends) and what it handed the app; a recorded fetch, a `body` and a
+      // `{ status, body }` answer.
+      const decoded = payload['source'] === 'craft-http-client';
+      const requestBody = decodeJson(
+        decoded ? payload['payload'] : payload['body'],
+      );
       const call: Call = {
         sequence: num(event['sequence']),
         name: callName(method, url),
         method,
         url,
+        ...(decoded ? { decoded } : {}),
         ...(payload['headers'] === undefined
           ? {}
           : { headers: payload['headers'] }),
@@ -786,9 +795,14 @@ function callsOf(events: readonly Event[]): Map<Event, Call> {
     if (!call) continue;
     open.delete(key);
     const response = record(event['response']);
-    if (typeof response['status'] === 'number')
-      call.status = response['status'];
-    if ('body' in response) call.responseBody = decodeJson(response['body']);
+    if (call.decoded) {
+      if (event['response'] !== undefined)
+        call.responseBody = decodeJson(event['response']);
+    } else {
+      if (typeof response['status'] === 'number')
+        call.status = response['status'];
+      if ('body' in response) call.responseBody = decodeJson(response['body']);
+    }
     if (event['phase'] === 'failed') call.failed = true;
   }
   return calls;

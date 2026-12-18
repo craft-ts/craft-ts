@@ -232,15 +232,25 @@ function httpStep(
 ): Pick<SessionTraceStep, 'key' | 'kind' | 'detail'> {
   const request = record(start['payload']);
   const response = end ? record(end['response']) : {};
+  // A `CraftHttpClient` records the value it answered, not `{ status, body }`.
+  const decoded = request['source'] === 'craft-http-client';
+  const answer = decoded ? parseJson(end?.['response']) : undefined;
   const method = String(
     request['method'] ?? start['name'] ?? end?.['name'] ?? 'GET',
   ).toUpperCase();
   const path = routePath(String(request['url'] ?? ''));
   const status =
-    typeof response['status'] === 'number' ? response['status'] : null;
+    typeof response['status'] === 'number' && !decoded
+      ? response['status']
+      : null;
+  // A Craft exception is returned as a value, tagged.
+  const returnedException =
+    decoded && typeof record(answer)['_tag'] === 'string';
   const outcome = !end
     ? 'pending'
-    : end['phase'] === 'failed' || (status !== null && status >= 400)
+    : end['phase'] === 'failed' ||
+        returnedException ||
+        (status !== null && status >= 400)
       ? 'error'
       : 'ok';
   return {
@@ -249,7 +259,9 @@ function httpStep(
     detail: {
       status,
       outcome,
-      bodyKeys: Object.keys(record(parseJson(response['body']))).sort(),
+      bodyKeys: Object.keys(
+        record(decoded ? answer : parseJson(response['body'])),
+      ).sort(),
     },
   };
 }
