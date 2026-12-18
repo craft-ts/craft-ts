@@ -1558,6 +1558,9 @@ export function query<
  * status returns to `resolved` or `local` according to its origin. The loader's
  * `abortSignal` is aborted and an active stream is stopped. For queries with an
  * `identifier`, call `select(id).cancelLoading()` to cancel only that instance.
+ * It is an explicit gesture on one key: it cancels and never loads. To cancel
+ * the key you leave and load it again when you come back, compose the query with
+ * `insertCancelOnLeave()`.
  *
  * An aborted generator loader is **never resumed**: neither the code after
  * `yield*` nor a `finally` runs, so reading `abortSignal.aborted` there is dead
