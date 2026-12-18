@@ -6,6 +6,7 @@ import {
   type SendContextTarget,
 } from './send-context-session';
 import {
+  craftSignal,
   provideCraftTemporalRuntime,
   VirtualCraftTemporalRuntime,
 } from '@craft-ts/core';
@@ -25,6 +26,11 @@ const declarationsOf = (className: string): string[] =>
     (rule) =>
       `${rule.conditions.map((point) => `${point.axis}:${point.point}`).join('|')}${rule.pseudoElement ? `::${rule.pseudoElement}` : ''} ${rule.property}: ${rule.value}`,
   );
+
+const snapshotOf = (session: SendContextSession) => ({
+  events: session.events,
+  clips: session.clips,
+});
 
 function createUiContext(
   session: SendContextSession,
@@ -607,6 +613,83 @@ describe('AiSendContextChat', () => {
     expect(prompt).toContain('# Timeline (1 events)');
     expect(prompt).not.toContain('AiSendContextChat');
 
+    rendered.destroy();
+    session.destroy();
+  });
+
+  it('keeps the performance events of the recording out of the timeline, and sums them up in the prompt', async () => {
+    const session = createSendContextSession();
+    session.capture('dom', 'emitted', { name: 'userCard:button:remove:click' });
+    session.capture('performance', 'emitted', { name: 'browser.longtask' });
+    session.capture('performance', 'emitted', { name: 'browser.slow-event' });
+    session.capture('performance', 'emitted', { name: 'browser.heartbeat' });
+    const rendered = await renderChat(createUiContext(session, []));
+
+    const text = rendered.nativeElement.textContent ?? '';
+    expect(text).toContain('Timeline (1)');
+    expect(text).not.toContain('browser.longtask');
+    expect(text).not.toContain('browser.heartbeat');
+
+    // The prompt keeps the stalls, counted once (the three above carry no duration).
+    session.capture('performance', 'emitted', {
+      name: 'browser.longtask',
+      payload: { durationMs: 310.4 },
+    });
+    session.capture('performance', 'emitted', {
+      name: 'browser.slow-event',
+      payload: { durationMs: 95 },
+    });
+    await rendered.flush();
+    (
+      rendered.nativeElement.querySelector(
+        '[data-craft-name="aiCopyPrompt"]',
+      ) as HTMLButtonElement
+    ).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Promise.resolve();
+    await rendered.flush();
+    const prompt = writeText.mock.calls[0][0] as string;
+    expect(prompt).toContain('# Page stalls measured while recording');
+    expect(prompt).toContain('- browser.longtask: 2 (worst 310 ms)');
+    expect(prompt).toContain('- browser.slow-event: 2 (worst 95 ms)');
+    expect(prompt).not.toContain('performance · browser.longtask');
+
+    rendered.destroy();
+    session.destroy();
+  });
+
+  it('builds the row of an event once, however many events follow it', async () => {
+    const session = createSendContextSession();
+    const uiContext = createUiContext(session, []);
+    // The chat reads the session through a signal published on each snapshot,
+    // as `provideSendContextToAi` does.
+    const snapshot = craftSignal(snapshotOf(session));
+    session.snapshot$.subscribe({ next: (value) => snapshot.set(value) });
+    Object.defineProperty(uiContext, 'events', {
+      get: () => snapshot().events,
+    });
+    for (let index = 0; index < 20; index++)
+      session.capture('dom', 'emitted', {
+        name: `page:button:b${index}:click`,
+      });
+    const rendered = await renderChat(uiContext);
+    await rendered.flush();
+    const rowsBuilt = vi.spyOn(Date.prototype, 'toISOString');
+
+    // The overlay's own recording keeps writing performance events: no row.
+    for (let index = 0; index < 10; index++)
+      session.capture('performance', 'emitted', { name: 'browser.longtask' });
+    await rendered.flush();
+    expect(rowsBuilt).toHaveBeenCalledTimes(0);
+
+    // One more event of the page: its own row, not the twenty-one of the list.
+    session.capture('dom', 'emitted', { name: 'page:button:last:click' });
+    await rendered.flush();
+    // One row is two readings of the clock (its time, its title), not forty-two.
+    expect(rowsBuilt).toHaveBeenCalledTimes(2);
+    expect(rendered.nativeElement.textContent).toContain('Timeline (21)');
+
+    rowsBuilt.mockRestore();
     rendered.destroy();
     session.destroy();
   });

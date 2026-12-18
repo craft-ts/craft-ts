@@ -54,12 +54,70 @@ export function safeJson(value: unknown, fallback: string): string {
   }
 }
 
+/** One kind of browser stall the recorder measured: how many, and the worst. */
+export interface SendContextStallSummary {
+  readonly count: number;
+  readonly worstMs: number;
+}
+
+/**
+ * What the recorder measured of the page's responsiveness (`browser.longtask`,
+ * `browser.slow-event`), counted once at send time. The events themselves
+ * stay in the archive; a timeline of them would be the page redrawing itself
+ * over the stalls it is meant to show.
+ */
+export interface SendContextPerformanceSummary {
+  readonly longTasks: SendContextStallSummary;
+  readonly slowEvents: SendContextStallSummary;
+  /** The first and the last stall, as `HH:MM:SS.mmm`. */
+  readonly from: string;
+  readonly to: string;
+}
+
+const stallOf = (
+  events: readonly SendContextEvent[],
+  name: string,
+): SendContextStallSummary => {
+  const named = events.filter((event) => event.name === name);
+  const durations = named.map((event) => {
+    const duration = (event.payload as { durationMs?: unknown } | undefined)
+      ?.durationMs;
+    return typeof duration === 'number' ? duration : 0;
+  });
+  return {
+    count: named.length,
+    worstMs: Math.round(Math.max(0, ...durations)),
+  };
+};
+
+/** The stalls among `events`, or `undefined` when the page had none. */
+export function summarizePerformance(
+  events: readonly SendContextEvent[],
+): SendContextPerformanceSummary | undefined {
+  const longTasks = stallOf(events, 'browser.longtask');
+  const slowEvents = stallOf(events, 'browser.slow-event');
+  if (longTasks.count + slowEvents.count === 0) return undefined;
+  const stalls = events.filter(
+    (event) =>
+      event.name === 'browser.longtask' || event.name === 'browser.slow-event',
+  );
+  const clock = (event: SendContextEvent | undefined) =>
+    new Date(event?.timestamp ?? 0).toISOString().slice(11, 23);
+  return {
+    longTasks,
+    slowEvents,
+    from: clock(stalls[0]),
+    to: clock(stalls.at(-1)),
+  };
+}
+
 export interface SendContextPromptInput {
   readonly instruction: string;
   readonly targets: readonly SendContextTarget[];
   readonly events: readonly SendContextEvent[];
   readonly payload?: SendContextPayload;
   readonly timelineJson?: string;
+  readonly performance?: SendContextPerformanceSummary;
   readonly captures?: {
     readonly component?: unknown;
     readonly page?: unknown;
@@ -78,6 +136,7 @@ export interface SendContextWebhookPayload {
   readonly selectedElements: readonly SendContextTarget[];
   readonly events: readonly SendContextEvent[];
   readonly snapshot: SendContextPayload['snapshot'];
+  readonly performance?: SendContextPerformanceSummary;
   readonly captures: {
     readonly component?: unknown;
     readonly page?: unknown;
@@ -105,6 +164,7 @@ export function buildSendContextWebhookPayload(
     instruction: input.instruction,
     selectedElements: input.targets,
     events: input.events,
+    ...(input.performance ? { performance: input.performance } : {}),
     snapshot: payload?.snapshot ?? [],
     captures: input.captures ?? {},
     ...(component ? { component } : {}),
@@ -157,6 +217,17 @@ export function buildSendContextPrompt(
       '```',
       input.events.map(formatEventLine).join('\n'),
       '```',
+      '',
+    );
+  }
+
+  if (options.includeTimeline && input.performance) {
+    const { longTasks, slowEvents, from, to } = input.performance;
+    sections.push(
+      '# Page stalls measured while recording',
+      `- browser.longtask: ${longTasks.count} (worst ${longTasks.worstMs} ms)`,
+      `- browser.slow-event: ${slowEvents.count} (worst ${slowEvents.worstMs} ms)`,
+      `- between ${from} and ${to}`,
       '',
     );
   }
