@@ -1,5 +1,6 @@
 import { craftSignal, untracked } from './host/craft-signal';
 import { craftExpose, type CraftExposeRequest } from './craft-primitive-gen';
+import type { StoragePersister } from './storage-persister.service';
 
 /** What identifies an entity in the cache. */
 export type EntityCacheId = string | number;
@@ -58,7 +59,54 @@ export interface EntityCacheWriter<Seen> {
   write(versions: readonly Seen[]): void;
   /** Forgets entities. */
   evict(ids: Iterable<EntityCacheId>): void;
+  /**
+   * What the cache held after the last write or eviction a query made, restored
+   * entities included. `undefined` until a query has written: a cache that only
+   * holds what was restored has nothing new to keep. Tracked.
+   */
+  received(): ReadonlyMap<EntityCacheId, Seen> | undefined;
+  /**
+   * Puts back entities that were kept elsewhere. They are a seed: an entity the
+   * cache already holds is more recent and stays, and nothing counts as
+   * received.
+   */
+  restore(entries: Iterable<readonly [EntityCacheId, Seen]>): void;
 }
+
+/**
+ * What an insertion of `craftEntityCache` sees of the cache it is added to:
+ * what queries wrote and a way to put entities back. It never writes a version.
+ */
+export interface EntityCacheInsertionContext {
+  /** The name given to `craftEntityCache`. */
+  readonly name: string;
+  /** What the cache held after the last write of a query; tracked. */
+  received(): ReadonlyMap<EntityCacheId, unknown> | undefined;
+  /** Puts entities back as a seed; an entity already held stays. */
+  restore(entries: Iterable<readonly [EntityCacheId, unknown]>): void;
+}
+
+/**
+ * What reading the abstract `StoragePersister` asks of a service: the
+ * dependency the service that declares the cache then has.
+ */
+export type EntityCacheStorageRequest =
+  ReturnType<typeof StoragePersister> extends Generator<
+    infer Yielded,
+    unknown,
+    unknown
+  >
+    ? Yielded
+    : never;
+
+/**
+ * The insertion of `craftEntityCache` that keeps the cache in the storage the
+ * application chose (see `insertEntityCacheStorage`). It yields the persister
+ * it reads, so a missing provider is a type error where the cache is used.
+ */
+export type EntityCacheInsertion = (
+  context: EntityCacheInsertionContext,
+) => Generator<EntityCacheStorageRequest, void, unknown>;
 
 /** @internal */
 export function ɵentityCacheWriter<Seen>(
@@ -99,15 +147,39 @@ export function craftEntityCache<Entity extends Seen, Seen = Entity>(
   CraftExposeRequest<'entityCache', CraftEntityCache<Entity, Seen>>,
   CraftEntityCache<Entity, Seen>,
   unknown
-> {
+>;
+export function craftEntityCache<Entity extends Seen, Seen = Entity>(
+  name: string,
+  options: CraftEntityCacheOptions<Entity, Seen>,
+  insertion: EntityCacheInsertion,
+): Generator<
+  | CraftExposeRequest<'entityCache', CraftEntityCache<Entity, Seen>>
+  | EntityCacheStorageRequest,
+  CraftEntityCache<Entity, Seen>,
+  unknown
+>;
+export function craftEntityCache<Entity extends Seen, Seen = Entity>(
+  name: string,
+  options: CraftEntityCacheOptions<Entity, Seen>,
+  insertion?: EntityCacheInsertion,
+): Generator<unknown, CraftEntityCache<Entity, Seen>, unknown> {
   const entries = craftSignal<ReadonlyMap<EntityCacheId, Seen>>(new Map());
+  const received = craftSignal<ReadonlyMap<EntityCacheId, Seen> | undefined>(
+    undefined,
+  );
   const merge: EntityCacheMerge<Seen> =
     options.merge ?? (({ incoming }) => incoming);
+
+  const publish = (next: ReadonlyMap<EntityCacheId, Seen>) => {
+    entries.set(next);
+    received.set(next);
+  };
 
   const writer: EntityCacheWriter<Seen> = {
     id: options.id,
     get: (id) => entries().get(id),
     entries,
+    received,
     write(versions) {
       const held = untracked(entries);
       let next: Map<EntityCacheId, Seen> | undefined;
@@ -121,7 +193,7 @@ export function craftEntityCache<Entity extends Seen, Seen = Entity>(
         next ??= new Map(held);
         next.set(id, merged);
       }
-      if (next) entries.set(next);
+      if (next) publish(next);
     },
     evict(ids) {
       const held = untracked(entries);
@@ -131,11 +203,34 @@ export function craftEntityCache<Entity extends Seen, Seen = Entity>(
         next ??= new Map(held);
         next.delete(id);
       }
+      if (next) publish(next);
+    },
+    restore(restored) {
+      const held = untracked(entries);
+      let next: Map<EntityCacheId, Seen> | undefined;
+      for (const [id, entity] of restored) {
+        if ((next ?? held).has(id)) continue;
+        next ??= new Map(held);
+        next.set(id, entity);
+      }
       if (next) entries.set(next);
     },
   };
 
   const cache: CraftEntityCache<Entity, Seen> = { name };
   Object.defineProperty(cache, ɵENTITY_CACHE_WRITER, { value: writer });
-  return craftExpose('entityCache', cache);
+  return (function* () {
+    if (insertion) {
+      yield* insertion({
+        name,
+        received,
+        // What an insertion restores was read back from a storage: the one place
+        // where entities arrive without the type of the cache, written there by
+        // this very cache.
+        restore: (restored) =>
+          writer.restore(restored as Iterable<readonly [EntityCacheId, Seen]>),
+      });
+    }
+    return yield* craftExpose('entityCache', cache);
+  })();
 }
