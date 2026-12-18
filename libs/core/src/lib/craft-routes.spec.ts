@@ -12,7 +12,6 @@ import {
   type CraftRouteConfig,
   type CraftRouterState,
   type CraftUrlSegment,
-  CraftRedirectTree,
 } from './host/craft-router-model';
 
 /**
@@ -58,7 +57,8 @@ import {
   it,
   vi,
 } from 'vitest';
-import { Console, ConsoleService } from './browser-boundaries';
+import { Console } from './browser-boundaries';
+import type { ValidateCascadeRoutesFile } from './route-checked-di';
 import { FN_WRAP_OBSERVER, FN_WRAPPER } from './fn-wrapper';
 import { craftMethod } from './craft-method';
 import {
@@ -70,8 +70,12 @@ import {
   type CraftServiceApi,
 } from './craft-service';
 import { CraftHttpClient, type CraftHttpRequest } from './craft-http-client';
-import { queryParams } from './query-params';
+import {
+  routeQueryParams,
+  type RouteQueryParamsServiceName,
+} from './route-query-params';
 import { pathParams } from './path-params';
+import { craftRouteTarget } from './craft-route-target';
 import {
   CraftRouteYieldHelper,
   craftRoutes,
@@ -483,12 +487,29 @@ beforeEach(() => {
 describe('craftRoutes', () => {
   it('types pathParams keys and decode exceptions against the route path', () => {
     if (false) {
+      const pagePathParam = pathParams('page');
+      expectTypeOf(pagePathParam).toBeFunction();
       craftRoute('page/:page', {
-        pathParams: { page: pathParams('page') },
-      }).withProviders(({ PagePathParams }) => {
-        expectTypeOf(PagePathParams).toBeFunction();
-        return [];
+        pathParams: { page: pagePathParam },
       });
+
+      const lazyPage = (component: Type<unknown>) => ({
+        loadComponent: async () => component,
+      });
+      const lazyPageWithPathParams = craftRoute('page/:page', {
+        ...lazyPage(class Page {}),
+        pathParams: { page: pagePathParam },
+        pendingComponent: craftRouteTarget(null),
+        holdUntil: function* () {
+          return null as never;
+        },
+      });
+      expectTypeOf(lazyPageWithPathParams).toMatchTypeOf<{
+        loadComponent: (...args: any[]) => unknown;
+        path: 'page/:page';
+        pathParams: { page: typeof pagePathParam };
+        pendingComponent: NonNullable<unknown>;
+      }>();
 
       craftRoute(
         'page/:page',
@@ -621,42 +642,37 @@ describe('craftRoutes', () => {
   });
 
   it('creates a route-scoped pathParams primitive and navigates with its codec', async () => {
-    const { playerRoutes, PlayerUsersUserIdPagePagePagePathParams } =
-      craftRoutes('player', [
-        craftRoute('users/:userId/page/:page', {
-          loadComponent: async () => null as unknown as Type<unknown>,
-          pathParams: {
-            page: pathParams(
-              'page',
-              {
-                fallbackValue: 1,
-                codec: {
-                  decode: (raw: string) => {
-                    if (!/^\d+$/.test(raw)) {
-                      return craftException(
-                        { _tag: 'INVALID_PAGE', scope: 'parse' },
-                        { raw },
-                      );
-                    }
-                    return Number(raw);
-                  },
-                  encode: (value: number) => String(value),
-                },
-              },
-              function* ({ value, set }) {
-                yield* craftMethod('nextPage', function* () {
-                  const current = value();
-                  if (isCraftException(current)) return current;
-                  return yield* set(current + 1);
-                });
-              },
-            ),
+    const pagePathParam = pathParams(
+      'page',
+      {
+        fallbackValue: 1,
+        codec: {
+          decode: (raw: string) => {
+            if (!/^\d+$/.test(raw)) {
+              return craftException(
+                { _tag: 'INVALID_PAGE', scope: 'parse' },
+                { raw },
+              );
+            }
+            return Number(raw);
           },
-        }).withProviders(({ PagePathParams }) => {
-          expectTypeOf(PagePathParams).toBeFunction();
-          return [];
-        }),
-      ]);
+          encode: (value: number) => String(value),
+        },
+      },
+      function* ({ value, set }) {
+        yield* craftMethod('nextPage', function* () {
+          const current = value();
+          if (isCraftException(current)) return current;
+          return yield* set(current + 1);
+        });
+      },
+    );
+    const { playerRoutes } = craftRoutes('player', [
+      craftRoute('users/:userId/page/:page', {
+        loadComponent: async () => null as unknown as Type<unknown>,
+        pathParams: { page: pagePathParam },
+      }),
+    ]);
 
     const routeConfig = playerRoutes.toRoutes()[0];
     const activatedRoute = createActivatedRouteStub({
@@ -672,10 +688,7 @@ describe('craftRoutes', () => {
       routeConfig.path,
       '/users/42/page/invalid',
     );
-    const page = resolveRouteYield(
-      PlayerUsersUserIdPagePagePagePathParams(),
-      injector,
-    );
+    const page = resolveRouteYield(pagePathParam(), injector);
 
     expect(craftUse(page.value())).toBe(1);
     expect(craftUse(page.hasException())).toBe(true);
@@ -687,13 +700,11 @@ describe('craftRoutes', () => {
   });
 
   it('keeps path parameters as strings when no codec is declared', async () => {
-    const { rawRoutes, RawItemsSlugSlugPathParams } = craftRoutes('raw', [
+    const slugPathParam = pathParams('slug');
+    const { rawRoutes } = craftRoutes('raw', [
       craftRoute('items/:slug', {
         loadComponent: async () => null as unknown as Type<unknown>,
-        pathParams: { slug: pathParams('slug') },
-      }).withProviders(({ SlugPathParams }) => {
-        expectTypeOf(SlugPathParams).toBeFunction();
-        return [];
+        pathParams: { slug: slugPathParam },
       }),
     ]);
     const route = rawRoutes.toRoutes()[0];
@@ -710,7 +721,7 @@ describe('craftRoutes', () => {
       route.path,
       '/items/first',
     );
-    const slug = resolveRouteYield(RawItemsSlugSlugPathParams(), injector);
+    const slug = resolveRouteYield(slugPathParam(), injector);
 
     expect(craftUse(slug.value())).toBe('first');
     resolveRouteYield(slug.set('second'), injector);
@@ -792,99 +803,86 @@ describe('craftRoutes', () => {
     expect(normalizedException.scope).toBe('parse');
   });
 
-  it('should expose typed yield helpers for route queryParams', () => {
-    const listQueryParams = () =>
-      craftUse(
-        queryParams(
-          'listQueryParams',
-          {
-            state: {
-              page: {
-                fallbackValue: 1,
-                codec: {
-                  decode: (value: string) => parseInt(value, 10),
-                  encode: (value: number) => String(value),
-                },
-              },
-              pageSize: {
-                fallbackValue: 10,
-                codec: {
-                  decode: (value: string) => parseInt(value, 10),
-                  encode: (value: number) => String(value),
-                },
-              },
-            },
+  it('should type a routeQueryParams definition by its service name and the keys it owns', () => {
+    const listQueryParams = routeQueryParams('list', {
+      state: {
+        page: {
+          fallbackValue: 1,
+          codec: {
+            decode: (value: string) => parseInt(value, 10),
+            encode: (value: number) => String(value),
           },
-          function* ({ set, update, patch, reset }) {
-            yield* craftExpose('set', set);
-            yield* craftExpose('update', update);
-            yield* craftExpose('patch', patch);
-            yield* craftExpose('reset', reset);
+        },
+        pageSize: {
+          fallbackValue: 10,
+          codec: {
+            decode: (value: string) => parseInt(value, 10),
+            encode: (value: number) => String(value),
           },
-        ),
-      );
+        },
+      },
+    });
+
+    expectTypeOf<
+      RouteQueryParamsServiceName<'list'>
+    >().toEqualTypeOf<'ListQueryParams'>();
+    expectTypeOf(listQueryParams).toBeFunction();
 
     const routes = craftRoutes('player', [
       {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
-        queryParams: listQueryParams,
+        queryParams: [listQueryParams],
       },
     ]);
 
-    expectTypeOf(routes.PlayerListQueryParams).toEqualTypeOf<
-      CraftRouteYieldHelper<
-        'PlayerListQueryParams',
-        ReturnType<typeof listQueryParams>
-      >
+    type ListEntry = (typeof routes.playerRoutes.META_DATA)[0];
+    expectTypeOf<keyof ListEntry['queryParams']>().toEqualTypeOf<
+      'page' | 'pageSize'
     >();
-    // @ts-expect-error route query params use the yieldable service name
-    routes.injectPlayerListQueryParams;
+    // The collection no longer publishes a helper to read them: the definition is read.
+    // @ts-expect-error read the definition itself, `yield* listQueryParams()`
+    routes.PlayerListQueryParams;
   });
 
   it('should yield route queryParams and keep them reactive with router updates', async () => {
     vi.useFakeTimers();
 
     try {
-      const { playerRoutes: appRoutes, PlayerListQueryParams } = craftRoutes(
-        'player',
-        [
-          {
-            path: 'list',
-            loadComponent: async () => null as unknown as Type<unknown>,
-            queryParams: function* () {
-              const pagination = yield* queryParams(
-                'pagination',
-                {
-                  state: {
-                    page: {
-                      fallbackValue: 1,
-                      codec: {
-                        decode: (value: string) => parseInt(value, 10),
-                        encode: (value: number) => String(value),
-                      },
-                    },
-                    pageSize: {
-                      fallbackValue: 10,
-                      codec: {
-                        decode: (value: string) => parseInt(value, 10),
-                        encode: (value: number) => String(value),
-                      },
-                    },
-                  },
-                },
-                function* ({ set, update, patch, reset }) {
-                  yield* craftExpose('set', set);
-                  yield* craftExpose('update', update);
-                  yield* craftExpose('patch', patch);
-                  yield* craftExpose('reset', reset);
-                },
-              );
-              return pagination;
+      const listQueryParams = routeQueryParams(
+        'pagination',
+        {
+          state: {
+            page: {
+              fallbackValue: 1,
+              codec: {
+                decode: (value: string) => parseInt(value, 10),
+                encode: (value: number) => String(value),
+              },
+            },
+            pageSize: {
+              fallbackValue: 10,
+              codec: {
+                decode: (value: string) => parseInt(value, 10),
+                encode: (value: number) => String(value),
+              },
             },
           },
-        ],
+        },
+        function* ({ set, update, patch, reset }) {
+          yield* craftExpose('set', set);
+          yield* craftExpose('update', update);
+          yield* craftExpose('patch', patch);
+          yield* craftExpose('reset', reset);
+        },
       );
+      const { playerRoutes: appRoutes } = craftRoutes('player', [
+        {
+          path: 'list',
+          loadComponent: async () => null as unknown as Type<unknown>,
+          queryParams: [listQueryParams],
+        },
+      ]);
       const compiledRoutes = appRoutes.toRoutes();
 
       await CraftTestBed.configureTestingModule({
@@ -905,48 +903,48 @@ describe('craftRoutes', () => {
         CraftTestBed.inject(CraftInjector),
         routeConfig.path,
       );
-      const routeQueryParams = resolveRouteYield(
-        runInCraftContext(injector, () => PlayerListQueryParams()),
+      const address = resolveRouteYield(
+        runInCraftContext(injector, () => listQueryParams()),
         injector,
       );
 
-      expect(craftUse(routeQueryParams.page())).toBe(2);
-      expect(craftUse(routeQueryParams.pageSize())).toBe(10);
+      expect(craftUse(address.page())).toBe(2);
+      expect(craftUse(address.pageSize())).toBe(10);
 
-      routeQueryParams.set({
+      address.set({
         page: 5,
         pageSize: 50,
       });
       await vi.runAllTimersAsync();
-      expect(craftUse(routeQueryParams.page())).toBe(5);
-      expect(craftUse(routeQueryParams.pageSize())).toBe(50);
+      expect(craftUse(address.page())).toBe(5);
+      expect(craftUse(address.pageSize())).toBe(50);
       expect(router.url).toContain('page=5');
       expect(router.url).toContain('pageSize=50');
 
-      routeQueryParams.update((current) => ({
+      address.update((current) => ({
         ...current,
         page: current.page + 1,
       }));
       await vi.runAllTimersAsync();
-      expect(craftUse(routeQueryParams.page())).toBe(6);
+      expect(craftUse(address.page())).toBe(6);
       expect(router.url).toContain('page=6');
 
-      routeQueryParams.patch({
+      address.patch({
         pageSize: 25,
       });
       await vi.runAllTimersAsync();
-      expect(craftUse(routeQueryParams.pageSize())).toBe(25);
+      expect(craftUse(address.pageSize())).toBe(25);
       expect(router.url).toContain('pageSize=25');
 
       await router.navigateByUrl('/list?page=3&pageSize=20');
       await vi.runAllTimersAsync();
-      expect(craftUse(routeQueryParams.page())).toBe(3);
-      expect(craftUse(routeQueryParams.pageSize())).toBe(20);
+      expect(craftUse(address.page())).toBe(3);
+      expect(craftUse(address.pageSize())).toBe(20);
 
-      routeQueryParams.reset();
+      address.reset();
       await vi.runAllTimersAsync();
-      expect(craftUse(routeQueryParams.page())).toBe(1);
-      expect(craftUse(routeQueryParams.pageSize())).toBe(10);
+      expect(craftUse(address.page())).toBe(1);
+      expect(craftUse(address.pageSize())).toBe(10);
       expect(router.url).toBe('/list');
     } finally {
       vi.useRealTimers();
@@ -963,29 +961,27 @@ describe('craftRoutes', () => {
           loadComponent: async () => null as unknown as Type<unknown>,
         },
       ]);
-      const { parentRoutes, ParentLayoutQueryParams } = craftRoutes('parent', [
+      const layoutQueryParams = routeQueryParams(
+        'pagination',
+        {
+          state: {
+            page: {
+              fallbackValue: 1,
+              codec: {
+                decode: (value: string) => parseInt(value, 10),
+                encode: (value: number) => String(value),
+              },
+            },
+          },
+        },
+        function* ({ patch }) {
+          yield* craftExpose('patch', patch);
+        },
+      );
+      const { parentRoutes } = craftRoutes('parent', [
         {
           path: 'layout',
-          queryParams: function* () {
-            const pagination = yield* queryParams(
-              'pagination',
-              {
-                state: {
-                  page: {
-                    fallbackValue: 1,
-                    codec: {
-                      decode: (value: string) => parseInt(value, 10),
-                      encode: (value: number) => String(value),
-                    },
-                  },
-                },
-              },
-              function* ({ patch }) {
-                yield* craftExpose('patch', patch);
-              },
-            );
-            return pagination;
-          },
+          queryParams: [layoutQueryParams],
           loadChildren: () => childRoutes.childRoutes,
         },
       ]);
@@ -1015,19 +1011,19 @@ describe('craftRoutes', () => {
         parentInjector,
         childRouteConfig.path,
       );
-      const routeQueryParams = resolveRouteYield(
-        runInCraftContext(childInjector, () => ParentLayoutQueryParams()),
+      const address = resolveRouteYield(
+        runInCraftContext(childInjector, () => layoutQueryParams()),
         childInjector,
       );
 
-      expect(craftUse(routeQueryParams.page())).toBe(4);
+      expect(craftUse(address.page())).toBe(4);
 
-      routeQueryParams.patch({
+      address.patch({
         page: 5,
       });
       await vi.runAllTimersAsync();
 
-      expect(craftUse(routeQueryParams.page())).toBe(5);
+      expect(craftUse(address.page())).toBe(5);
       expect(router.url).toContain('page=5');
     } finally {
       vi.useRealTimers();
@@ -1505,7 +1501,7 @@ describe('craftRoutes', () => {
     ]);
 
     expect(childRoutes.ChildTeamIdParams).toBeTypeOf('function');
-    type LazyHelperShouldStayLocal =
+    type _LazyHelperShouldStayLocal =
       // @ts-expect-error lazy child helpers should stay scoped to the lazy routes module
       typeof parentRoutes.ParentTeamIdParams;
   });
@@ -2468,18 +2464,18 @@ describe('craftRoutes', () => {
     ]);
   });
 
-  it('should treat auto-provided queryParams as valid component dependency coverage', () => {
+  it('should treat a listed queryParams definition as valid component dependency coverage', () => {
     craftRoutes('test', [
       {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<{
           missingProvider: {
-            TestListQueryParams: unknown;
+            PaginationQueryParams: unknown;
           };
         }>),
-        queryParams: function* () {
-          const pagination = yield* queryParams('pagination', {
+        queryParams: [
+          routeQueryParams('pagination', {
             state: {
               page: {
                 fallbackValue: 1,
@@ -2489,9 +2485,8 @@ describe('craftRoutes', () => {
                 },
               },
             },
-          });
-          return pagination;
-        },
+          }),
+        ],
       },
     ]);
   });
@@ -3089,7 +3084,7 @@ describe('AppRoutes.META_DATA', () => {
     >();
   });
 
-  it('should include queryParams deps in META_DATA, including outer generator yields', () => {
+  it('should include the deps of a queryParams definition in META_DATA', () => {
     const { PaginationRules } = craftService(
       { name: 'PaginationRules', providedIn: 'global' },
       function* () {
@@ -3107,10 +3102,8 @@ describe('AppRoutes.META_DATA', () => {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
-        queryParams: function* () {
-          yield* Console.log('init list queryParams');
-
-          return yield* queryParams(
+        queryParams: [
+          routeQueryParams(
             'queryParams',
             {
               state: {
@@ -3141,8 +3134,8 @@ describe('AppRoutes.META_DATA', () => {
                 }));
               });
             },
-          );
-        },
+          ),
+        ],
       },
     ]);
 
@@ -3152,7 +3145,6 @@ describe('AppRoutes.META_DATA', () => {
           path: 'list';
           queryParams: { page: string };
           deps: {
-            ConsoleService: GetServiceDependencies<typeof ConsoleService>;
             PaginationRules: {
               providedIn: 'global';
               dependencies: {};
@@ -3190,21 +3182,25 @@ describe('AppRoutes.META_DATA', () => {
       craftRoute('counter', {
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
-        queryParams: function* () {
-          yield* Counter();
-
-          return yield* queryParams('queryParams', {
-            state: {
-              page: {
-                fallbackValue: 1,
-                codec: {
-                  decode: (value: string) => parseInt(value, 10),
-                  encode: (value: number) => String(value),
+        queryParams: [
+          routeQueryParams(
+            'queryParams',
+            {
+              state: {
+                page: {
+                  fallbackValue: 1,
+                  codec: {
+                    decode: (value: string) => parseInt(value, 10),
+                    encode: (value: number) => String(value),
+                  },
                 },
               },
             },
-          });
-        },
+            function* () {
+              yield* Counter();
+            },
+          ),
+        ],
       }).withProviders(() => [provideCounter()]),
     ]);
 
@@ -3218,7 +3214,7 @@ describe('AppRoutes.META_DATA', () => {
       provided: {};
       publicProperties: {};
       missingProvider: {
-        ParentLayoutQueryParams: unknown;
+        PaginationQueryParams: unknown;
       };
     }>;
 
@@ -3232,8 +3228,8 @@ describe('AppRoutes.META_DATA', () => {
     const { parentRoutes } = craftRoutes('parent', [
       {
         path: 'layout',
-        queryParams: function* () {
-          const pagination = yield* queryParams('pagination', {
+        queryParams: [
+          routeQueryParams('pagination', {
             state: {
               page: {
                 fallbackValue: 1,
@@ -3243,9 +3239,8 @@ describe('AppRoutes.META_DATA', () => {
                 },
               },
             },
-          });
-          return pagination;
-        },
+          }),
+        ],
         loadChildren: () => childRoutes.childRoutes,
       },
     ]);
@@ -3484,5 +3479,198 @@ describe('AppRoutes.META_DATA', () => {
     expectTypeOf(appRoutes.META_PATHS).toEqualTypeOf<
       readonly [{ path: 'users/:userId' }, { path: 'users/:userId/details' }]
     >();
+  });
+});
+
+describe('route param definitions', () => {
+  const pageCodec = {
+    decode: (raw: string) => parseInt(raw, 10),
+    encode: (page: number) => String(page),
+  };
+  const textCodec = {
+    decode: (raw: string) => raw,
+    encode: (text: string) => text,
+  };
+  const contactsQueryParams = routeQueryParams(
+    'contacts',
+    { state: { page: { fallbackValue: 1, codec: pageCodec } } },
+    function* ({ patch }) {
+      yield* craftExpose('patch', patch);
+    },
+  );
+  const filtersQueryParams = routeQueryParams('filters', {
+    state: { search: { fallbackValue: '', codec: textCodec } },
+  });
+  const userIdPathParam = pathParams('userId');
+  const load = async () => null as unknown as Type<unknown>;
+  const needs = {} as ComponentDepsCarrier<{
+    deps: Record<never, never>;
+    provided: Record<never, never>;
+    publicProperties: Record<never, never>;
+    missingProvider: {
+      ContactsQueryParams: unknown;
+      FiltersQueryParams: unknown;
+      UserIdPathParams: unknown;
+    };
+  }>;
+
+  it('provides to the component the services of the definitions the route lists', () => {
+    const { listedRoutes } = craftRoutes('listed', [
+      craftRoute('contacts/:userId', {
+        loadComponent: load,
+        ...needs,
+        queryParams: [contactsQueryParams, filtersQueryParams],
+        pathParams: { userId: userIdPathParam },
+      }),
+      craftRoute('plain/:userId', {
+        loadComponent: load,
+        ...needs,
+        queryParams: [contactsQueryParams],
+        pathParams: { userId: userIdPathParam },
+      }),
+    ]);
+
+    expectTypeOf<
+      ValidateCascadeRoutesFile<never, never, typeof listedRoutes>
+    >().toEqualTypeOf<
+      [
+        'The FiltersQueryParams service is not provided in path: "plain/:userId"',
+      ]
+    >();
+  });
+
+  it('refuses a route that does not list the definition its page reads', () => {
+    const { unlistedRoutes } = craftRoutes('unlisted', [
+      craftRoute('contacts', { loadComponent: load, ...needs }),
+    ]);
+
+    expectTypeOf<
+      ValidateCascadeRoutesFile<never, never, typeof unlistedRoutes>
+    >().toEqualTypeOf<
+      [
+        'The ContactsQueryParams service is not provided in path: "contacts"',
+        'The FiltersQueryParams service is not provided in path: "contacts"',
+        'The UserIdPathParams service is not provided in path: "contacts"',
+      ]
+    >();
+  });
+
+  it('types the navigation of a route with the keys of all its definitions', () => {
+    const { keyedRoutes: _keyedRoutes } = craftRoutes('keyed', [
+      craftRoute('contacts', {
+        loadComponent: load,
+        queryParams: [contactsQueryParams, filtersQueryParams],
+      }),
+    ]);
+
+    expectTypeOf<
+      keyof (typeof _keyedRoutes.META_DATA)[0]['queryParams']
+    >().toEqualTypeOf<'page' | 'search'>();
+  });
+
+  it('refuses two definitions of one route that own the same key, naming the key and both', () => {
+    const clash = routeQueryParams('clash', {
+      state: { page: { fallbackValue: 2, codec: pageCodec } },
+    });
+
+    if (false) {
+      craftRoute('contacts', {
+        loadComponent: load,
+        // @ts-expect-error the key "page" is declared by both ContactsQueryParams and ClashQueryParams
+        queryParams: [contactsQueryParams, clash],
+      });
+      craftRoute('contacts', {
+        loadComponent: load,
+        queryParams: [filtersQueryParams, clash],
+      });
+    }
+  });
+
+  it('refuses queryParamsHandling "" on a definition of a route', () => {
+    if (false) {
+      routeQueryParams('replace', {
+        state: { page: { fallbackValue: 1, codec: pageCodec } },
+        // @ts-expect-error a route's keys never replace the other keys of the URL
+        queryParamsHandling: '',
+      });
+    }
+    expect(() =>
+      routeQueryParams('replace', {
+        state: { page: { fallbackValue: 1, codec: pageCodec } },
+        queryParamsHandling: '' as 'merge',
+      }),
+    ).toThrow(/replaces the whole query string/);
+  });
+
+  it('reads each definition from the injector of the route and keeps the other keys when one writes', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { readableRoutes } = craftRoutes('readable', [
+        craftRoute('list', {
+          loadComponent: load,
+          queryParams: [contactsQueryParams, filtersQueryParams],
+        }),
+      ]);
+      const compiledRoutes = readableRoutes.toRoutes();
+
+      await CraftTestBed.configureTestingModule({
+        providers: [provideCraftRouter(compiledRoutes)],
+      }).compileComponents();
+      const router = CraftTestBed.runInCraftContext(
+        () => ɵinjectCraftRouterRuntime()! as CraftRouterNavigationApi,
+      );
+      await router.navigateByUrl('/list?page=2&search=ab');
+      await vi.runAllTimersAsync();
+
+      const injector = createRouteInjector(
+        compiledRoutes[0].providers,
+        createActivatedRouteStub().route,
+        CraftTestBed.inject(CraftInjector),
+        compiledRoutes[0].path,
+      );
+      const contacts = resolveRouteYield(contactsQueryParams(), injector);
+      const filters = resolveRouteYield(filtersQueryParams(), injector);
+
+      expect(craftUse(contacts.page())).toBe(2);
+      expect(craftUse(filters.search())).toBe('ab');
+
+      contacts.patch({ page: 3 });
+      await vi.runAllTimersAsync();
+
+      expect(craftUse(contacts.page())).toBe(3);
+      expect(craftUse(filters.search())).toBe('ab');
+      expect(router.url).toContain('page=3');
+      expect(router.url).toContain('search=ab');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads a pathParams definition from the injector of the route that declares it', async () => {
+    const { pathsRoutes } = craftRoutes('paths', [
+      craftRoute('users/:userId', {
+        loadComponent: load,
+        pathParams: { userId: userIdPathParam },
+      }),
+    ]);
+    const route = pathsRoutes.toRoutes()[0];
+    const activatedRoute = createActivatedRouteStub({
+      params: { userId: '42' },
+    });
+    await CraftTestBed.configureTestingModule({
+      providers: [provideCraftRouter([])],
+    }).compileComponents();
+    const injector = createRouteInjector(
+      route.providers,
+      activatedRoute.route,
+      CraftTestBed.inject(CraftInjector),
+      route.path,
+      '/users/42',
+    );
+
+    const userId = resolveRouteYield(userIdPathParam(), injector);
+
+    expect(craftUse(userId.value())).toBe('42');
   });
 });

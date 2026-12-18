@@ -39,6 +39,9 @@ module.exports = {
   // A route parameter is cast by its codec, which carries a typed failure; a
   // `Number(...)` of the raw value hides the failure and types the cast by hand.
   'craft-ts/prefer-route-param-codec': 'error',
+  // A warning on purpose: a URL state that belongs to no route (an app without
+  // a router) is a legitimate `queryParams`; it carries a disable with its reason.
+  'craft-ts/no-query-params-outside-route': 'warn',
   'craft-ts/prefer-craft-computed-for-reactive-generator': 'error',
   'craft-ts/prefer-craft-computed-for-reactive-array-length': 'error',
   'craft-ts/prefer-computed-local-dependency': 'error',

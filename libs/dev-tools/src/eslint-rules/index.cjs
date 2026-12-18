@@ -13,6 +13,7 @@ const requireCraftServiceInputScope = require('./require-craft-service-input-sco
 const preferDirectCraftServiceExposure = require('./prefer-direct-craft-service-exposure.cjs');
 const preferQueryInlineServiceRead = require('./prefer-query-inline-service-read.cjs');
 const preferRouteParamCodec = require('./prefer-route-param-codec.cjs');
+const noQueryParamsOutsideRoute = require('./no-query-params-outside-route.cjs');
 const preferCraftComputedForReactiveGenerator = require('./prefer-craft-computed-for-reactive-generator.cjs');
 const preferCraftComputedForReactiveArrayLength = require('./prefer-craft-computed-for-reactive-array-length.cjs');
 const preferComputedLocalDependency = require('./prefer-computed-local-dependency.cjs');
@@ -204,6 +205,7 @@ const plugin = {
     'prefer-direct-craft-service-exposure': preferDirectCraftServiceExposure,
     'prefer-query-inline-service-read': preferQueryInlineServiceRead,
     'prefer-route-param-codec': preferRouteParamCodec,
+    'no-query-params-outside-route': noQueryParamsOutsideRoute,
     'prefer-craft-computed-for-reactive-generator':
       preferCraftComputedForReactiveGenerator,
     'prefer-craft-computed-for-reactive-array-length':

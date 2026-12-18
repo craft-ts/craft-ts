@@ -71,11 +71,11 @@ search.set({ q: '' }); //       /?tab=visual
 
 `queryParamsHandling` changes this, on the declaration or on one call:
 
-| Value | Effect |
-| --- | --- |
-| `'merge'` (default) | Writes the own keys, keeps the others. |
-| `'preserve'` | Leaves the query string untouched. |
-| `''` | Replaces the whole query string with the own keys. |
+| Value               | Effect                                             |
+| ------------------- | -------------------------------------------------- |
+| `'merge'` (default) | Writes the own keys, keeps the others.             |
+| `'preserve'`        | Leaves the query string untouched.                 |
+| `''`                | Replaces the whole query string with the own keys. |
 
 ## Path parameters
 
@@ -106,27 +106,22 @@ const positiveIntegerCodec = {
   },
 };
 
+export const pagePathParam = pathParams(
+  'page',
+  { codec: positiveIntegerCodec, fallbackValue: 1 },
+  function* ({ value, set }) {
+    yield* craftMethod('nextPage', function* () {
+      return yield* set(value() + 1);
+    });
+  },
+);
+
 export const { usersRoutes } = craftRoutes('users', [
   craftRoute('users/:userId/page/:page', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./users.page')).then((m) => m.UsersPage),
     ),
-    pathParams: {
-      userId: pathParams('userId'),
-      page: pathParams(
-        'page',
-        { codec: positiveIntegerCodec, fallbackValue: 1 },
-        function* ({ value, set }) {
-          yield* craftMethod('nextPage', function* () {
-            return yield* set(value() + 1);
-          });
-        },
-      ),
-    },
-  }).withProviders(({ PagePathParams }) => {
-    // PagePathParams() yields the route-scoped primitive to providers here.
-    void PagePathParams;
-    return [];
+    pathParams: { userId: pathParams('userId'), page: pagePathParam },
   }),
 ]);
 ```
@@ -149,10 +144,12 @@ route's exception handlers receive a codec-returned `craftException`, or a
 component consumes the decoded value. An encode failure is normalized to
 `PathParamEncodeError` before the URL changes.
 
-The generated collection helper is route-scoped, like the existing raw
-`UsersUserIdParams` helpers. Descendant providers can use the short helper from
-`withProviders`, such as `PagePathParams`; app-level services should pass
-destination parameters explicitly:
+`pathParams(...)` returns a definition. The route that lists it creates the
+primitive for its own URL, and a service of the page reads it where it needs it,
+importing the definition from its own file: `const page = yield* pagePathParam()`.
+A page that reads a definition its route does not list is refused at compile
+time. App-level services cannot read it; they pass destination parameters
+explicitly:
 
 ```typescript
 import { CraftRouter } from '@craft-ts/core';
@@ -293,59 +290,63 @@ every primitive.
 
 ::: details Advanced — declaring query params on the route
 Query parameters can live in the route rather than in a component, so they belong
-to the URL definition itself:
+to the URL definition itself. `routeQueryParams` has the signature of
+`queryParams`; list it in the `queryParams` array of the route that owns its
+keys, then read it with `yield*` where the page needs it:
 
 ```typescript
-export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
+export const paginationQueryParams = routeQueryParams(
+  'pagination',
   {
-    path: 'query-params',
+    state: {
+      page: { fallbackValue: 1, codec: numberCodec },
+      pageSize: { fallbackValue: 4, codec: numberCodec },
+    },
+  },
+  function* ({ patch, state }) {
+    yield* craftMethod('nextPage', function* () {
+      const current = yield* state();
+      return yield* patch({ page: current.page + 1 });
+    });
+    yield* craftMethod('previousPage', function* () {
+      const current = yield* state();
+      return yield* patch({ page: current.page - 1 });
+    });
+    yield* craftMethod('updatePageSize', function* (pageSize: number) {
+      return yield* patch({ pageSize, page: 1 });
+    });
+  },
+);
+
+export const { demoRoutes } = craftRoutes('demo', [
+  craftRoute('query-params', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./qp-list-with-pagination')).then(
         ({ default: component }) => component,
       ),
     ),
-    queryParams: function* () {
-      const pagination = yield* queryParams(
-        'pagination',
-        {
-          state: {
-            page: { fallbackValue: 1, codec: numberCodec },
-            pageSize: { fallbackValue: 4, codec: numberCodec },
-          },
-        },
-        function* ({ patch, state }) {
-          yield* craftMethod('nextPage', function* () {
-            const current = yield* state();
-            return yield* patch({ page: current.page + 1 });
-          });
-          yield* craftMethod('previousPage', function* () {
-            const current = yield* state();
-            return yield* patch({ page: current.page - 1 });
-          });
-          yield* craftMethod('updatePageSize', function* (pageSize: number) {
-            return yield* patch({ pageSize, page: 1 });
-          });
-        },
-      );
-      return pagination;
-    },
-  },
+    queryParams: [paginationQueryParams],
+  }),
 ]);
 ```
 
-The route collection exposes its route-level query params as the yieldable
-`DemoQueryParamsQueryParams()` helper. It is useful to consumers outside the
-route's provider setup:
+A service of the page reads it, importing the definition from its own file (not
+the route collection, so a lazy page has no import cycle):
 
 ```typescript
-const pagination = yield* DemoQueryParamsQueryParams();
+const pagination = yield* paginationQueryParams();
 ```
 
-For a lazy component rendered by that same route, pass the route's local
-`QueryParams` helper through `.withProviders(...)` to a service the component
-can yield. This keeps the component independent from the route collection and
-avoids importing the route module back into its own lazy component. See
-[route providers](/guide/routing/route-providers) for the full pattern.
+The route creates the state for its own URL and provides it to the page it
+renders, so `RouteCheckedDI` and `ValidateCascadeRoutesFile` refuse a page that
+reads a definition its route does not list. A route can list several
+definitions, one set of keys each; two definitions of one route cannot own the
+same key (a compile error naming the key and both definitions), and none can use
+`queryParamsHandling: ''`, which would erase the keys of the others. The keys
+type `navigate({ to, queryParams })` for that route. A `queryParams` outside a
+route stays available for a URL state that belongs to no route, and
+`craft-ts/no-query-params-outside-route` asks to declare it on its route.
+Read more in [route providers](/guide/routing/route-providers#route-params).
 
 Working source:
 [exception-query-params.ts](https://github.com/craft-ts/craft-ts/blob/main/apps/demo/src/app/examples/primitives/exceptions/exception-query-params.ts).

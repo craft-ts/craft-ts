@@ -164,7 +164,7 @@ a codec already decoded alone.
 Before — the service casts the segment where it reads it:
 
 ```ts
-const userId = yield* UserIdPathParams();
+const userId = yield* userIdPathParam();
 yield* query('userRequest', {
   params: function* () {
     return Number(yield* userId()); // ❌ craft-ts/prefer-route-param-codec
@@ -191,7 +191,7 @@ const userIdPathParam = pathParams('userId', {
 });
 
 // In the service:
-const userId = yield* UserIdPathParams();
+const userId = yield* userIdPathParam();
 yield* query('userRequest', {
   params: function* () {
     return yield* userId();
@@ -213,6 +213,61 @@ message names the one it found:
 The rule has no autofix: the codec belongs to the parameter's declaration, in
 another file, and choosing what an invalid value means is yours to decide. A
 `Number(raw)` inside the `decode` of a codec is the cast itself and stays.
+
+## Declare query params on their route {#declare-query-params-on-their-route}
+
+A page's query params belong to its URL, and the URL belongs to a route. A free
+`queryParams(...)` call in a service types nothing about the route that renders
+it: `navigate({ to, queryParams })` cannot check its keys, nothing says which
+route owns them, and two services can claim the same key.
+`craft-ts/no-query-params-outside-route` is a warning in the `recommended` and
+`plainFrontend` presets. It reports a call to `queryParams` imported from
+`@craft-ts/core`, and leaves specs alone. It is a warning, not an error, because
+a URL state that belongs to no route is legitimate; it then carries a disable
+with its reason. The rule has no autofix: the definition moves to its own file,
+the route lists it, and each reader changes.
+
+Before — a service declares the URL state it needs:
+
+```ts
+export const { Contacts, provideContacts } = craftService(
+  { name: 'Contacts', providedIn: 'toProvide' },
+  function* () {
+    const address = yield* queryParams('contacts', {
+      state: { page: { fallbackValue: 1, codec: pageCodec } },
+    }); // ⚠ craft-ts/no-query-params-outside-route
+    yield* query('pages', { params: address, loader });
+  },
+);
+```
+
+After — the route lists the definition, and the service reads it:
+
+```ts
+// contacts.route.ts
+export const contactsQueryParams = routeQueryParams('contacts', {
+  state: { page: { fallbackValue: 1, codec: pageCodec } },
+});
+
+// app.routes.ts
+craftRoute('contacts', { ...loadCraftComponent(/* … */), queryParams: [contactsQueryParams] });
+
+// contacts.ts
+const address = yield* contactsQueryParams();
+yield* query('pages', { params: address, loader });
+```
+
+The route provides what it created for its own URL, `RouteCheckedDI` knows it, and
+the keys type the navigation to that route. See
+[route params](/guide/routing/route-providers#route-params).
+
+Outside any route (an app with a single page whose sections are markers, say),
+keep the call and write why:
+
+```ts
+// eslint-disable-next-line craft-ts/no-query-params-outside-route -- one page: no route owns this key
+const view = yield* queryParams('view', { state: { view: { fallbackValue: '', codec } } });
+```
 
 ## Use Craft state and computed values
 

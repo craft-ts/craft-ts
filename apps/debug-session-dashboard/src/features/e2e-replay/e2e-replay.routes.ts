@@ -3,7 +3,7 @@ import {
   assertExhaustiveRouteExceptions,
   craftRoute,
   craftRoutes,
-  queryParams,
+  routeQueryParams,
 } from '@craft-ts/core';
 
 export const { e2eReplayRoutes } = craftRoutes('e2e-replay', [
@@ -13,8 +13,8 @@ export const { e2eReplayRoutes } = craftRoutes('e2e-replay', [
         (module) => module.E2eReplayRoute,
       ),
     ),
-    queryParams: function* () {
-      return yield* queryParams('e2eReplay', {
+    queryParams: [
+      routeQueryParams('e2eReplay', {
         state: {
           source: {
             fallbackValue: '',
@@ -24,8 +24,8 @@ export const { e2eReplayRoutes } = craftRoutes('e2e-replay', [
             },
           },
         },
-      });
-    },
+      }),
+    ],
   }),
 ]);
 assertExhaustiveRouteExceptions(e2eReplayRoutes);

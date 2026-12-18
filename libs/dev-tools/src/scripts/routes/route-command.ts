@@ -987,7 +987,6 @@ function deriveMovedHelperRenames(
     const childBase = routeBaseServiceName(childPath);
     for (const [property, suffix] of [
       ['data', 'Data'],
-      ['queryParams', 'QueryParams'],
       ['withLoaderViewTransitionImage', 'ViewTransition'],
     ] as const) {
       if (!definition.getProperty(property)) continue;
