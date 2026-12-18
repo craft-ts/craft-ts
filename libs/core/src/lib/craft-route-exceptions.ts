@@ -98,7 +98,9 @@ type CraftExceptionOutcomeOf<Kind extends CraftExceptionOutcome['kind']> =
  */
 export type CraftExceptionHandlerContext<Exception extends AnyCraftException> =
   {
+    /** The complete typed exception: its `_tag`, `scope` and `payload`. */
     readonly exception: Exception;
+    /** The payload given as the second argument of `craftException(...)`, typed for this code. */
     readonly payload: Exception extends { payload: infer Payload }
       ? Payload
       : unknown;
@@ -111,10 +113,19 @@ export type CraftExceptionHandlerContext<Exception extends AnyCraftException> =
      * `redirectUrl('/login?redirect=' + encodeURIComponent(attemptedUrl))`.
      */
     readonly attemptedUrl: string;
+    /** The router the handler runs under. Prefer returning a redirect outcome to using it. */
     readonly router: CraftRouter;
+    /** `router.createUrlTree`: builds a `UrlTree` to give to `redirectUrl(...)`. */
     readonly createUrlTree: CraftRouter['createUrlTree'];
+    /** `router.navigate`, imperative: prefer `yield* redirectTo(...)`. */
     readonly navigate: CraftRouter['navigate'];
+    /** `router.navigateByUrl`, imperative: prefer a redirect outcome. */
     readonly navigateByUrl: CraftRouter['navigateByUrl'];
+    /**
+     * Outcome: navigate to a registered route, with typed `params`, `queryParams` and
+     * `viewTransition`. The normal answer to a failed route, e.g. to a not-found page:
+     * `return yield* redirectTo({ to: 'not-found' })`. Delegate to it with `yield*`.
+     */
     redirectTo<Input extends CraftRouterUrlTreeInput<NavigableRoutePath>>(
       input: Input,
     ): Generator<
@@ -122,14 +133,27 @@ export type CraftExceptionHandlerContext<Exception extends AnyCraftException> =
       CraftExceptionOutcomeOf<'redirect'>,
       unknown
     >;
+    /**
+     * Outcome: navigate to an opaque string URL or a prebuilt `UrlTree` that `redirectTo`
+     * cannot express (an external or computed address).
+     */
     redirectUrl(
       target: CraftUrlTree | string,
     ): CraftExceptionOutcomeOf<'redirect'>;
+    /** Outcome: render a dedicated, DI-checked component (`{ component }` or `{ loadComponent }`) in place of the target. */
     renderComponent(
       component: CraftExceptionComponentDescriptor,
     ): CraftExceptionOutcomeOf<'render'>;
+    /** Outcome: render the application-wide error component, which reads the exception typed. */
     globalError(): CraftExceptionOutcomeOf<'global'>;
+    /** Outcome: cancel the navigation and keep the page the user is on (the URL is restored). */
     stay(): CraftExceptionOutcomeOf<'stay'>;
+    /**
+     * Outcome: render the target anyway, as if nothing had failed. Rarely the right answer:
+     * a failed route should send the user somewhere (`redirectTo`, `renderComponent`).
+     * Use it only when the target page shows the error itself, and not on a `holdUntil`
+     * route: the held query is still in exception and `settledValue()` throws.
+     */
     noop(): CraftExceptionOutcomeOf<'noop'>;
   };
 

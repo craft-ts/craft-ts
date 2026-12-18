@@ -39,7 +39,7 @@ it left unsent. The subject of an attempt is part of the log, like its cause.
 
 | Event       | Always carries                        | Also carries | Meaning                                                   |
 | ----------- | ------------------------------------- | ------------ | --------------------------------------------------------- |
-| `started`   | `attemptId`, `params`, `identifier`\* | —            | The loader is about to be called.                         |
+| `started`   | `attemptId`, `params`, `identifier`\* | `cause`\*\*  | The loader is about to be called.                         |
 | `resolved`  | `attemptId`, `params`, `identifier`\* | `value`      | The loader result was accepted and published.             |
 | `failed`    | `attemptId`, `params`, `identifier`\* | `error`      | The loader failed and the error was published.            |
 | `cancelled` | `attemptId`, `params`, `identifier`\* | `reason`     | The attempt will never settle. `reason` says why (below). |
@@ -47,6 +47,12 @@ it left unsent. The subject of an attempt is part of the log, like its cause.
 \* `identifier` only on an indexed resource. `params` is read-only and is never
 `unknown`: `mutation('send', { method: (order: Order) => order, … })` emits
 `params: Order`.
+
+\*\* `cause` is `'mutation'` on the `started` of a reload that
+`insertReactOnMutation` asked for (`reload: { onMutationResolved: true }`, …),
+and absent on every other attempt: a first load, new parameters, a call, a
+reload policy. It lets an insertion tell a reaction from an ordinary reload (the
+[entity cache](#sharing-entities-between-queries) evicts on the first only).
 
 | `reason`         | The attempt was cancelled because…                                         |
 | ---------------- | -------------------------------------------------------------------------- |
@@ -369,6 +375,141 @@ const userQuery = yield* query(
 ```
 
 Full options on [Reacting to mutations](/guide/state/react-on-mutation).
+
+## Sharing entities between queries
+
+A list already holds the users a detail page is about to display. **Opening the
+page should show the listed user at once**, then replace it with what the page
+loads.
+
+**Use it when** several queries load the same entities under different keys (a
+list and a detail, two pages of one list).
+**Not when** one query already holds everything: it is its own cache
+(`insertQueryCache` judges its freshness).
+
+```typescript
+import {
+  craftEntityCache,
+  insertEntityCache,
+  insertQueryPipe,
+  insertReactOnMutation,
+} from '@craft-ts/core';
+```
+
+The cache is a service of its own:
+
+<<< @/tests/snippets/guide/state/entity-cache/users-cache.ts#users-cache
+
+The list feeds it:
+
+<<< @/tests/snippets/guide/state/entity-cache/users-list.ts#users-list
+
+The detail reads it, and reacts to a rename:
+
+<<< @/tests/snippets/guide/state/entity-cache/user-detail.ts#rename-user
+
+<<< @/tests/snippets/guide/state/entity-cache/user-detail.ts#user-detail
+
+`craftEntityCache` declares the cache in a service, so the cache **lives in the
+instance of that service**: one injector, one cache. Two mounts, or two server
+requests, share nothing. Each query then says what it feeds and what it reads:
+
+| In a query                                  | It writes the cache with…                                  | It exposes                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `insertEntityCache(Cache, { entities: … })` | each entity its value holds, every time the query receives | `entities`: those entities, each as the cache now holds it                                   |
+| `insertEntityCache(Cache, { entity: … })`   | the entity its value is, every time the query receives     | `entity`: the cached version while the query has no value of its own, then follows the cache |
+
+Four rules, none of them negotiable:
+
+- **Only queries write the cache.** A mutation has no `insertEntityCache`: it
+  makes a query react (`insertReactOnMutation`), and the new value of that query
+  enters the cache. That is how a rename made on the detail reaches the list.
+- **The last version received wins.** `merge({ cached, incoming })` decides what
+  the cache keeps; without it the incoming version replaces the cached one.
+- **A seed is read, never written.** The cached version `entity` shows while the
+  loader runs is not a value the query received: the cache does not change, the
+  loader still runs once and its answer replaces the seed.
+- **Nothing cached, nothing seeded.** An entity the cache does not hold (an empty
+  list, another entity) loads exactly as without the cache.
+
+### Several shapes of one entity
+
+A list rarely carries what a detail does. Declare the shapes the cache sees:
+
+```typescript
+yield* craftEntityCache<User, User | UserSummary>('users', {
+  id: (user) => user.id,
+  merge: ({ cached, incoming }) => ({ ...cached, ...incoming }),
+});
+```
+
+- `merge` is **required** as soon as the cache declares a union: replacing a
+  complete user with its summary would lose fields without a word.
+- Every query is checked against the union: a query whose value is not one of
+  its shapes is a compile error.
+- The union is read **only by the seed** (`entity` is a `User | UserSummary`).
+  What a query holds itself keeps its own type: `userRequest.value()` is still a
+  `User`.
+
+### What leaves the cache
+
+An entity that a list **loses after a reaction** leaves the cache: an `update`,
+a `patch` or an `optimistic*` write, or a `reload` a mutation asked for
+(`cause: 'mutation'` above). One it loses by an ordinary reload or by a change
+of page stays: the server stopped listing it on this page, not forgot it.
+
+With an `identifier`, every entry of the query writes the cache, not only the
+selected one.
+
+### Keeping the cache between visits
+
+`craftEntityCache` takes a third argument that keeps the cache in the storage
+the application chose, so the next visit starts from the entities of this one:
+
+<<< @/tests/snippets/guide/state/entity-cache/stored-users-cache.ts#stored-users-cache
+
+There is no `storage` option. The insertion reads the abstract
+`StoragePersister`, which the application provides **once**
+(`LocalStoragePersister` or `SessionStoragePersister`):
+
+<<< @/tests/snippets/guide/state/entity-cache/stored-users-cache.ts#provide-persistence
+
+Without that provider the service that declares the cache has an unprovided
+dependency, and a route or a component that uses it does not compile
+(`The StoragePersister service is not provided in path: "…"`).
+
+- **What is kept:** the whole cache, as JSON (entities must be serializable),
+  each time a query changes it, and nothing before a query wrote. It expires as
+  one: `keepStoredFor` (5 minutes by default) counts from the last change.
+- **What a restored entity is:** a seed, like any cached one. A detail shows it
+  while its query loads, and the loader still runs. It never gives a query a
+  value or a status (a list still loads its own rows), and it never replaces an
+  entity that a query received since.
+- **On the server:** nothing is kept and nothing is read, and the persister is
+  not asked for. On a server platform the storage is a memory one, thrown away
+  with the request; without a platform and without a `window`, the browser
+  boundary refuses (`Browser boundary "window" is not available outside a
+browser environment.`). The insertion does nothing in both.
+- Do not add `insertQueryCache(craftUnique(...))` to the queries of the same
+  entities: the cache is their shared copy.
+
+### `asyncStateNode`
+
+The seed answers `loading` where the data is displayed, as the rows of
+[`insertPaginationPlaceholderData`](/guide/state/pagination-placeholder) do:
+`entity` declares its source as _replaced_, so
+[`asyncStateNode`](/guide/components/async-state-node) demands no `loading`
+handler for it.
+
+The seed answers `loading`, never an exception. `entity` carries the exception
+codes of its query, as `currentPageStatus` does: a template that reads it must
+answer them (`asyncStateNode(user, { exception: … })` or a `catchNode`), seed or
+not.
+
+One limit, measured: **inside `insertQueryPipe` it declares no source.**
+`query(name, config, insertion)` takes a single insertion; several go through
+`insertQueryPipe`, which does not know the name of the query, so there is no
+name for `asyncStateNode` to relax. The codes still reach `entity` there.
 
 ## Reloading when the user comes back
 

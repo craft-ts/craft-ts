@@ -769,9 +769,8 @@ function isFunctionNativeProperty(property: PropertyKey): boolean {
 }
 
 /**
- * Explicitly adapts a reader so data properties become stable lazy readers.
- * Ordinary readers are deliberately left untouched until this function is
- * called.
+ * Makes each property of an object (or of the items of a list) its own lazy reader, so a `forNode` item binds `row.name` instead of `yield* row.name()`.
+ * Wrap a `craftComputed` read: `forNode(deepYieldable(Directory.rows), { track: (row) => row.id }, (row) => td(row.name))`; for a primitive's own value, prefer `insertDeepYieldable()`.
  */
 export function deepYieldable<Reader>(
   reader: Reader,
